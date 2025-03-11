@@ -1,0 +1,74 @@
+image: ubuntu:22.04
+
+variables:
+  ANDROID_COMPILE_SDK: "34"
+  ANDROID_BUILD_TOOLS: "34.0.0"
+  ANDROID_SDK_VERSION: "10406996"
+  ANDROID_NDK_VERSION: "21.4.7075529"
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  ANDROID_SDK_ROOT: "$CI_PROJECT_DIR/android-sdk"
+
+stages:
+  - prepare
+  - build-thirdparty
+  - build-crengine
+  - build-app
+
+before_script:
+  - apt-get update
+  - apt-get install -y --no-install-recommends openjdk-17-jdk git cmake curl unzip build-essential pkg-config zlib1g-dev libpng-dev libjpeg-dev libfreetype6-dev libfontconfig1-dev libharfbuzz-dev libfribidi-dev libunibreak-dev libutf8proc-dev libzstd-dev
+  # Android SDK/NDK Setup
+  - mkdir -p $CI_PROJECT_DIR/android-sdk
+  - export ANDROID_SDK_ROOT=$CI_PROJECT_DIR/android-sdk
+  - curl -o sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-10406996_latest.zip
+  - unzip sdk.zip -d $ANDROID_SDK_ROOT/cmdline-tools
+  - mv $ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools $ANDROID_SDK_ROOT/cmdline-tools/latest
+  - yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_SDK_ROOT "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}" "build-tools;${ANDROID_BUILD_TOOLS}" "ndk;$ANDROID_NDK_VERSION" "cmake;3.22.1" || true
+  - yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_SDK_ROOT --licenses || true
+
+prepare:
+  stage: prepare
+  script:
+    - echo "✅ Environment prepared"
+
+build-thirdparty:
+  stage: build-thirdparty
+  script:
+    - cd $CI_PROJECT_DIR/tools/thirdparty-bldtool
+    - echo -e "CFLAGS=\"-fPIC -DPIC\"\nCXXFLAGS=\"\$CFLAGS\"\nANDROID_HOME=${CI_PROJECT_DIR}/android-sdk\nANDROID_NDK_HOST_TAG=linux-x86_64\nANDROID_NDK_ROOT=\${ANDROID_HOME}/ndk/21.4.7075529\nANDROID_CMAKE=\${ANDROID_HOME}/cmake/3.22.1\nMAKE_OPTS=\"-j10\"\nANDROID_PAGE_SIZE_16K=OFF" > make.conf
+    - ./build.sh aarch64-linux-android libpng libjpeg-turbo freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd
+    - ./build.sh arm-linux-androideabi libpng libjpeg-turbo freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd
+    - ./build.sh x86_64-linux-android libpng libjpeg-turbo freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd
+    - ./build.sh i686-linux-android libpng libjpeg-turbo freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd
+  artifacts:
+    paths:
+      - native-libs
+    expire_in: 1 day
+
+build-crengine:
+  stage: build-crengine
+  needs:
+    - job: build-thirdparty
+      artifacts: true
+  script:
+    - cd $CI_PROJECT_DIR/tools/crengine-ng-build
+    - echo -e "ANDROID_HOME=${CI_PROJECT_DIR}/android-sdk\nANDROID_NDK_HOST_TAG=linux-x86_64\nANDROID_NDK_ROOT=\${ANDROID_HOME}/ndk/21.4.7075529\nANDROID_CMAKE=\${ANDROID_HOME}/cmake/3.22.1\nMAKE_OPTS=\"-j10\"\nANDROID_PAGE_SIZE_16K=OFF" > make.conf
+    - ./build-all.sh release
+  artifacts:
+    paths:
+      - native-libs/
+    expire_in: 1 day
+
+build-app:
+  stage: build-app
+  needs:
+    - job: build-crengine
+      artifacts: true
+  script:
+    - cd $CI_PROJECT_DIR
+    - export ANDROID_SDK_ROOT=$CI_PROJECT_DIR/android-sdk
+    - ./gradlew assembleRelease
+  artifacts:
+    paths:
+      - $CI_PROJECT_DIR/app/build/outputs/apk/release/app-release.apk
+    expire_in: 7 days
