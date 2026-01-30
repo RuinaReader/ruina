@@ -5,10 +5,10 @@ plugins {
 
 android {
     namespace = "io.gitlab.coolreader_ng.mycolorselectorview"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
-        minSdk = 16
+        minSdk = 21
 
         consumerProguardFiles("consumer-rules.pro")
     }
@@ -39,9 +39,9 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.12.0")
-    implementation("androidx.appcompat:appcompat:1.6.1")
-    implementation("com.google.android.material:material:1.11.0")
+    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("com.google.android.material:material:1.13.0")
     implementation("com.google.android.flexbox:flexbox:3.0.0")
-    implementation(project(mapOf("path" to ":TextValidators")))
+    implementation(project(":TextValidators"))
 }

@@ -30,12 +30,17 @@ import android.content.res.Resources.NotFoundException
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -48,7 +53,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
-import androidx.annotation.RequiresApi
+import androidx.annotation.ColorInt
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.Insets
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.minus
@@ -70,6 +76,7 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.UnsupportedEncodingException
 import java.text.DecimalFormatSymbols
+import java.text.NumberFormat
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -91,19 +98,18 @@ class ReaderView : SurfaceView, Recyclable {
         setup()
     }
 
-    @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
     constructor(context: Context?, attrs: AttributeSet?, defStyleAttr: Int, defStyleRes: Int) :
             super(context, attrs, defStyleAttr, defStyleRes) {
         setup()
     }
 
     enum class PageAnimationType {
-        None, Paper, Slide;
+        None, Paper, Slide, VertSlide;
 
         companion object {
             fun byOrdinal(ord: Int): PageAnimationType {
-                if (ord >= 0 && ord < values().size)
-                    return values()[ord]
+                if (ord >= 0 && ord < entries.size)
+                    return entries[ord]
                 return None
             }
         }
@@ -152,6 +158,9 @@ class ReaderView : SurfaceView, Recyclable {
         get() = mAnimationAllowed || mForceUseAnimation
     val pageInsets: Insets
         get() = mPageInsets
+
+    @ColorInt
+    var surrogateStatusBarColor = Color.TRANSPARENT
     internal val lvDocViewWrapper: LVDocViewWrapper
         get() = mDoc
 
@@ -191,11 +200,13 @@ class ReaderView : SurfaceView, Recyclable {
     private var mLastRequestedHeight = 0
     private var mPageInsets = Insets.NONE
     private var mAllowPageHeaderOverlap = false
+    private var mFullscreen = false
     private var mDPI = 160
     private var mSurfaceCreated = false
     private var mCurrentPageCache: PageImageCache? = null
     private var mNextPageCache: PageImageCache? = null
     private var mCurrentPos: PositionProperties? = null
+    private var mInPageViewMode = true
     private var mInvalidateImages = true
     private val mPageImageLocker = Any()
     private val mGestureListener = GestureListener()
@@ -228,6 +239,15 @@ class ReaderView : SurfaceView, Recyclable {
     private var mSensorBrightnessControlType = BrightnessControlType.None
     private var mCurrentBrightnessValue = -1
     private var mCurrentBrightnessPrevYPos = -1
+    private var mUpdateBrightnessControlPrevYPos = -1
+    private val mBrightnessResetRunnable = Runnable {
+        stopBrightnessControl(0, 0)
+        mCurrentBrightnessValue = -1
+        activityControl?.setScreenBacklightLevel(mCurrentBrightnessValue)
+        showBrightnessIndicator()
+    }
+    private val mBrightnessIndicatorHandle = Handler(Looper.getMainLooper())
+    private lateinit var mBrightnessHideRunnable: Runnable
 
     private var mSettings = SRProperties()
     private val haveAnyOpenPopups: Boolean
@@ -309,6 +329,29 @@ class ReaderView : SurfaceView, Recyclable {
     private var mTextSelectionLeftHandleStartPos = Point()
     private var mTextSelectionRightHandleStartPos = Point()
     private var mSystemGestureExclusionRects = ArrayList<Rect>(2)
+
+    // Brightness indicator stuff
+    private class BrightnessIntData {
+        var alpha = 0
+        val spaceRect = RectF()
+        var spaceRectRx = 1.0f
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        var brightnessIconDrawable: Drawable? = null
+        val iconRect = Rect()
+        var progressFullHeight = 0.0f
+        val progressFullRect = RectF()
+        val progressRect = RectF()
+        var progressRx = 1.0f
+        var progressOffsetY = 0
+        val progressFullPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        lateinit var numberFormat: NumberFormat
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.HINTING_ON)
+        val textBounds = Rect()
+        var showTimeout = false
+    }
+
+    private val mBrightnessIntData = BrightnessIntData()
 
     // TTS stuff
     private var mTTSControlServiceAccessor: TTSControlServiceAccessor? = null
@@ -504,7 +547,6 @@ class ReaderView : SurfaceView, Recyclable {
 
     private inner class GestureListener : MyGestureDetector.MyOnGestureListener {
         private var mmInScrollEvent = false
-        private var mmIsPageMode = false
         private var mmLastDir = 0
         private var mmScrollSpeedX = 0f
         private var mmScrollSpeedY = 0f
@@ -622,10 +664,6 @@ class ReaderView : SurfaceView, Recyclable {
                         }
                     }
                     mmInBrightnessControl = false
-                } ?: run {
-                    mmInBrightnessControl = isInBrightnessControlArea(e)
-                    if (mmInBrightnessControl)
-                        startBrightnessControl(e.x.toInt(), e.y.toInt())
                 }
             }
             if (isAnimationAllowed && isAnimationInProgress) {
@@ -649,9 +687,10 @@ class ReaderView : SurfaceView, Recyclable {
             }
             if (mmInBrightnessControl) {
                 stopBrightnessControl(e.x.toInt(), e.y.toInt())
+                mmInBrightnessControl = false
                 return true
             }
-            if (isAnimationAllowed || !mmIsPageMode) {
+            if (isAnimationAllowed || !mInPageViewMode) {
                 if (mmInScrollEvent) {
                     mmInScrollEvent = false
                     synchronized(mAnimationLocker) {
@@ -663,7 +702,8 @@ class ReaderView : SurfaceView, Recyclable {
                             } else {
                                 val forward = abs(mCurrentAnimation!!.position) > mRenderWidth / 2
                                 //log.d("onUp(): forward=$forward");
-                                mAnimationThread.startAnimation(mCurrentAnimation!!,
+                                mAnimationThread.startAnimation(
+                                    mCurrentAnimation!!,
                                     forward,
                                     50f,
                                     0f,
@@ -674,11 +714,11 @@ class ReaderView : SurfaceView, Recyclable {
                                                     val curr_dir = mCurrentAnimation!!.direction
                                                     val cmd: ReaderCommand
                                                     val param: Int
-                                                    val isPageMode =
-                                                        mCurrentAnimation is PageFlipAnimation || mCurrentAnimation is NaturalPageFlipAnimation
-                                                    if (isPageMode) {
-                                                        cmd =
-                                                            if (curr_dir > 0) ReaderCommand.DCMD_PAGEDOWN else ReaderCommand.DCMD_PAGEUP
+                                                    if (mInPageViewMode) {
+                                                        cmd = if (curr_dir > 0)
+                                                            ReaderCommand.DCMD_PAGEDOWN
+                                                        else
+                                                            ReaderCommand.DCMD_PAGEUP
                                                         param = 1
                                                     } else {
                                                         cmd = ReaderCommand.DCMD_SCROLL_BY
@@ -794,15 +834,20 @@ class ReaderView : SurfaceView, Recyclable {
                     return true
                 }
             }
-            //log.debug("onScroll(): dX=$dX; dY=$dY")
-            if (mmInBrightnessControl)
-                mmInBrightnessControl = isInBrightnessControlArea(e2)
+            val prevInBrightnessControl = mmInBrightnessControl
+            if (!mmInBrightnessControl)
+                mmInBrightnessControl =
+                    isInBrightnessControlArea(e1) &&
+                            isInBrightnessControlArea(e2) &&
+                            abs(dY) > 2 * abs(dX)
             if (mmInBrightnessControl) {
-                updateBrightnessControl(e2.x.toInt(), e2.y.toInt())
+                if (!prevInBrightnessControl)
+                    startBrightnessControl(e2.x.toInt(), e2.y.toInt())
+                else
+                    updateBrightnessControl(e2.x.toInt(), e2.y.toInt())
                 return true
             }
-            mmIsPageMode = isInPageViewMode()
-            if (isAnimationAllowed || !mmIsPageMode) {
+            if (isAnimationAllowed || !mInPageViewMode) {
                 if (!mmInScrollEvent) {
                     mmScrollSpeedX = 50.0f
                     mmScrollSpeedY = 50.0f
@@ -828,18 +873,28 @@ class ReaderView : SurfaceView, Recyclable {
                 }
                 mmScrollSpeedX = abs(mAnimAvgFrameTime * offset_x / elapsedTime.toFloat())
                 mmScrollSpeedY = abs(mAnimAvgFrameTime * offset_y / elapsedTime.toFloat())
+                val vertPageShift = mPageAnimationType == PageAnimationType.VertSlide
                 synchronized(mAnimationLocker) {
                     if (null == mCurrentAnimation) {
                         // 1. Checking if we have images of both pages
                         val page1 = getPageImage(0)
                         if (null != page1?.bitmap && !page1.isReleased) {
-                            mmIsPageMode = 0 != page1.position?.pageMode
-                            if (mmIsPageMode) {
-                                if (abs(dX) < 10) {
-                                    log.verbose("Ignoring too small x offset; dX=$dX")
-                                    return true
+                            if (mInPageViewMode) {
+                                if (vertPageShift) {
+                                    if (abs(dY) < SENSORS_THRESHOLD) {
+                                        log.verbose("Ignoring too small y offset; dX=$dX")
+                                        return true
+                                    }
+                                } else {
+                                    if (abs(dX) < SENSORS_THRESHOLD) {
+                                        log.verbose("Ignoring too small x offset; dX=$dX")
+                                        return true
+                                    }
                                 }
-                                val dir = if (dX < 0) 1 else -1
+                                val dir = if (vertPageShift)
+                                    if (dY < 0) 1 else -1
+                                else
+                                    if (dX < 0) 1 else -1
                                 // check/prepare next page image
                                 val offset = if (dir > 0) 1 else -1
                                 val page2 = getPageImage(offset)
@@ -864,12 +919,18 @@ class ReaderView : SurfaceView, Recyclable {
                                             page2
                                         )
 
+                                        PageAnimationType.VertSlide -> PageVertFlipAnimation(
+                                            dir,
+                                            page1,
+                                            page2
+                                        )
+
                                         else -> PageFlipAnimation(dir, page1, page2)
                                     }
                                     log.debug("animation created using cached images")
                                 }
                             } else {
-                                if (abs(dY) < 10) {
+                                if (abs(dY) < SENSORS_THRESHOLD) {
                                     log.verbose("Ignoring too small y offset; dY=$dY")
                                     return true
                                 }
@@ -902,13 +963,22 @@ class ReaderView : SurfaceView, Recyclable {
                                             log.error("page1 is null or incomplete!")
                                             return@postBackground
                                         }
-                                        mmIsPageMode = 0 != page1.position?.pageMode
-                                        if (mmIsPageMode) {
-                                            if (abs(dX) < 10) {
-                                                log.verbose("Ignoring too small x offset; dX=$dX")
-                                                return@postBackground
+                                        if (mInPageViewMode) {
+                                            if (vertPageShift) {
+                                                if (abs(dY) < SENSORS_THRESHOLD) {
+                                                    log.verbose("Ignoring too small y offset; dX=$dX")
+                                                    return@postBackground
+                                                }
+                                            } else {
+                                                if (abs(dX) < SENSORS_THRESHOLD) {
+                                                    log.verbose("Ignoring too small x offset; dX=$dX")
+                                                    return@postBackground
+                                                }
                                             }
-                                            val dir = if (dX < 0) 1 else -1
+                                            val dir = if (vertPageShift)
+                                                if (dY < 0) 1 else -1
+                                            else
+                                                if (dX < 0) 1 else -1
                                             // check/prepare next page image
                                             val offset = if (dir > 0) 1 else -1
                                             val page2 = preparePageImage(offset)
@@ -931,6 +1001,12 @@ class ReaderView : SurfaceView, Recyclable {
                                                 )
 
                                                 PageAnimationType.Slide -> PageFlipAnimation(
+                                                    dir,
+                                                    page1,
+                                                    page2
+                                                )
+
+                                                PageAnimationType.VertSlide -> PageVertFlipAnimation(
                                                     dir,
                                                     page1,
                                                     page2
@@ -973,16 +1049,20 @@ class ReaderView : SurfaceView, Recyclable {
                             asyncDrawPage()
                         }
                         // Save this direction for onFling() method
-                        mmLastDir =
-                            if (mmIsPageMode) (if (distanceX > 0) 1 else -1) else (if (distanceY > 0) 1 else -1)
+                        mmLastDir = if (mInPageViewMode) {
+                            if (vertPageShift)
+                                if (distanceY > 0) 1 else -1
+                            else
+                                if (distanceX > 0) 1 else -1
+                        } else
+                            if (distanceY > 0) 1 else -1
                     }
                 }
             } else {
                 // TODO: filter small offset (test dX, dY)
                 if (null != mCurrentPageCache && null != mCurrentPageCache!!.position) {
-                    mmIsPageMode = mCurrentPageCache!!.position!!.pageMode != 0
                     // Save this direction for onFling() method
-                    if (mmIsPageMode) {
+                    if (mInPageViewMode) {
                         if (abs(dX) < abs(3 * dY)) {
                             // filter non horizontal scroll
                             return true
@@ -1048,7 +1128,8 @@ class ReaderView : SurfaceView, Recyclable {
                                     bi_bm = bm
                                 }
                                 val savedBm = Bookmark(bi_bm)
-                                activityControl?.showBookmarkEditFragment(bi_bm, false,
+                                activityControl?.showBookmarkEditFragment(
+                                    bi_bm, false,
                                     object : BookmarkEditDialogFragment.OnActionsListener {
                                         override fun onAddBookmark(bookmark: Bookmark) {
                                             if (savedBm != bi_bm) {
@@ -1143,7 +1224,7 @@ class ReaderView : SurfaceView, Recyclable {
             if (mInStartSelectionMode && !mSelectionGestureCompleted) {
                 return true
             }
-            if (isAnimationAllowed || !mmIsPageMode) {
+            if (isAnimationAllowed || !mInPageViewMode) {
                 if (mmInScrollEvent) {
                     mmInScrollEvent = false
                     synchronized(mAnimationLocker) {
@@ -1151,9 +1232,7 @@ class ReaderView : SurfaceView, Recyclable {
                             val forward = mmLastDir == mCurrentAnimation!!.direction
                             var acceleration = 0.0f
                             var speed = 50.0f
-                            val isPageMode =
-                                mCurrentAnimation is PageFlipAnimation || mCurrentAnimation is NaturalPageFlipAnimation
-                            if (isPageMode) {
+                            if (mInPageViewMode) {
                                 acceleration = 0.0f
                                 speed = mmScrollSpeedX
                                 if (speed < 20.0f)
@@ -1179,7 +1258,7 @@ class ReaderView : SurfaceView, Recyclable {
                                                 val curr_dir = mCurrentAnimation!!.direction
                                                 val cmd: ReaderCommand
                                                 var param = 0
-                                                if (isPageMode) {
+                                                if (mInPageViewMode) {
                                                     cmd =
                                                         if (curr_dir > 0) ReaderCommand.DCMD_PAGEDOWN else ReaderCommand.DCMD_PAGEUP
                                                     param = 1
@@ -1689,6 +1768,14 @@ class ReaderView : SurfaceView, Recyclable {
                                 log.info("Created new book file: $savedBi")
                                 bi = BookInfo(savedBi)
                                 bi.updateAccess()
+                                val allowEmbeddedStylesDef = mSettings.getInt(
+                                    PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF,
+                                    -1
+                                )
+                                bi.flags = if (0 == allowEmbeddedStylesDef)
+                                    bi.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
+                                else
+                                    bi.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
                                 val biToSave = BookInfo(bi)
                                 binder.saveBookInfo(biToSave)
                             } else {
@@ -1748,26 +1835,43 @@ class ReaderView : SurfaceView, Recyclable {
             mCurrentBrightnessValue = it.getScreenBacklightLevel()
         }
         mCurrentBrightnessPrevYPos = y
-        updateBrightnessControl(x, y)
+        mUpdateBrightnessControlPrevYPos = y
     }
 
     private fun updateBrightnessControl(x: Int, y: Int) {
-        val diff = 100 * (mCurrentBrightnessPrevYPos - y) / this@ReaderView.height
-        var newValue = mCurrentBrightnessValue + diff
-        if (newValue < -1)
-            newValue = -1
-        else if (newValue > 100)
-            newValue = 100
-        if (newValue != mCurrentBrightnessValue) {
-            mCurrentBrightnessValue = newValue
-            activityControl?.setScreenBacklightLevel(mCurrentBrightnessValue)
-            mCurrentBrightnessPrevYPos = y
+        if (mCurrentBrightnessPrevYPos > -1) {
+            val ydiff = abs(mUpdateBrightnessControlPrevYPos - y)
+            mUpdateBrightnessControlPrevYPos = y
+            if (ydiff < SENSORS_THRESHOLD)
+                return
+            val base = if (mCurrentBrightnessValue < 30) 15 + 3 * mCurrentBrightnessValue else 100
+            val pdiff = base * (mCurrentBrightnessPrevYPos - y) / this@ReaderView.height
+            var newValue = mCurrentBrightnessValue + pdiff
+            if (newValue < 0) {
+                newValue = 0
+                mBrightnessIndicatorHandle.removeCallbacks(mBrightnessResetRunnable)
+                mBrightnessIndicatorHandle.postDelayed(
+                    mBrightnessResetRunnable,
+                    BRIGHTNESS_RESET_TIME
+                )
+            } else {
+                if (newValue > 100)
+                    newValue = 100
+                mBrightnessIndicatorHandle.removeCallbacks(mBrightnessResetRunnable)
+            }
+            if (newValue != mCurrentBrightnessValue) {
+                mCurrentBrightnessValue = newValue
+                activityControl?.setScreenBacklightLevel(mCurrentBrightnessValue)
+                mCurrentBrightnessPrevYPos = y
+                showBrightnessIndicator()
+            }
         }
     }
 
     private fun stopBrightnessControl(x: Int, y: Int) {
         if (mCurrentBrightnessPrevYPos > -1) {
-            updateBrightnessControl(x, y)
+            //updateBrightnessControl(x, y)
+            mBrightnessIndicatorHandle.removeCallbacks(mBrightnessResetRunnable)
             activityControl?.setSetting(
                 PropNames.App.SCREEN_BACKLIGHT,
                 mCurrentBrightnessValue,
@@ -1776,6 +1880,15 @@ class ReaderView : SurfaceView, Recyclable {
             mCurrentBrightnessPrevYPos = -1
             mCurrentBrightnessValue = -1
         }
+        drawOnSurface()
+    }
+
+    private fun showBrightnessIndicator() {
+        mBrightnessIndicatorHandle.removeCallbacks(mBrightnessHideRunnable)
+        mBrightnessIntData.alpha = 255
+        mBrightnessIntData.showTimeout = false
+        mBrightnessIndicatorHandle.postDelayed(mBrightnessHideRunnable, BRIGHTNESS_SHOW_TIME)
+        drawOnSurface()
     }
 
     private fun startImageViewer(image: PageImageCache) {
@@ -1790,11 +1903,12 @@ class ReaderView : SurfaceView, Recyclable {
         mNextPageCache = null
         val layoutInflater = LayoutInflater.from(context)
         val imageViewBarView = layoutInflater.inflate(R.layout.imageview_bar, null)
-        mImageViewer = ImageViewer(this, image, imageViewBarView)
-        mImageViewer!!.onCloseListener = object : OnCloseListener {
-            override fun onClose() {
-                mImageViewer = null
-                asyncDrawPage()
+        mImageViewer = ImageViewer(this, image, imageViewBarView).apply {
+            onCloseListener = object : OnCloseListener {
+                override fun onClose() {
+                    mImageViewer = null
+                    asyncDrawPage()
+                }
             }
         }
         asyncDrawPage()
@@ -2048,7 +2162,8 @@ class ReaderView : SurfaceView, Recyclable {
                                 bm.posText = text
                                 bm.percent = sel.percent
                                 bm.readingTime = bookReadingDuration
-                                activityControl?.showBookmarkEditFragment(bm, true,
+                                activityControl?.showBookmarkEditFragment(
+                                    bm, true,
                                     object : BookmarkEditDialogFragment.OnActionsListener {
                                         override fun onAddBookmark(bookmark: Bookmark) {
                                             if (bi.addBookmark(bm)) {
@@ -2195,7 +2310,37 @@ class ReaderView : SurfaceView, Recyclable {
                     mCurrentAnimation = null
                 }
             }
+            setPostFrameRenderCallback { canvas ->
+                drawAssets(canvas)
+            }
             start()
+        }
+        mBrightnessHideRunnable = Runnable {
+            mBrightnessIntData.apply {
+                if (showTimeout) {
+                    alpha -= BRIGHTNESS_DEC_VALUE
+                    if (isAnimationInProgress) {
+                        // Stop hide animation
+                        alpha = 0
+                    } else {
+                        drawOnSurface()
+                        if (alpha > 0) {
+                            // repeat
+                            mBrightnessIndicatorHandle.postDelayed(
+                                mBrightnessHideRunnable,
+                                BRIGHTNESS_HIDE_INTERVAL
+                            )
+                        }
+                    }
+                } else {
+                    showTimeout = true
+                    // repeat
+                    mBrightnessIndicatorHandle.postDelayed(
+                        mBrightnessHideRunnable,
+                        BRIGHTNESS_HIDE_INTERVAL
+                    )
+                }
+            }
         }
         // Setting up some default properties
         mPageAnimationType = PageAnimationType.Paper
@@ -2664,6 +2809,11 @@ class ReaderView : SurfaceView, Recyclable {
                 )
             }
 
+            PropNames.App.FULLSCREEN -> {
+                // See also ReaderActivity.onAppSettingChanged()
+                mFullscreen = Utils.parseBool(value, false)
+            }
+
             PropNames.App.PAGE_ANIM_TYPE -> {
                 mPageAnimationType = PageAnimationType.byOrdinal(Utils.parseInt(value, 0))
                 mAnimationAllowed = mPageAnimationType != PageAnimationType.None
@@ -2676,6 +2826,7 @@ class ReaderView : SurfaceView, Recyclable {
                     // Reset screen brightness to the value corresponding to the system level
                     activityControl?.setSetting(PropNames.App.SCREEN_BACKLIGHT, -1, true)
                 }
+                updateProgressIndicatorData()
             }
 
             PropNames.App.TTS_ENGINE -> {
@@ -2823,9 +2974,28 @@ class ReaderView : SurfaceView, Recyclable {
                         if (bookInfo?.isBookFileExists == true) {
                             // file found in DB & exists
                             bi = BookInfo(bookInfo)
+                            if (bi.notReadingYet) {
+                                log.debug("Book found, but not reading yet, applying embedded styles flags if required...")
+                                val allowEmbeddedStylesDef = mSettings.getInt(
+                                    PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF,
+                                    -1
+                                )
+                                bi.flags = if (0 == allowEmbeddedStylesDef)
+                                    bi.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
+                                else
+                                    bi.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
+                            }
                         } else {
                             // file omitted in DB or not exists
                             bi = BookInfo(fileInfo)
+                            val allowEmbeddedStylesDef = mSettings.getInt(
+                                PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF,
+                                -1
+                            )
+                            bi.flags = if (0 == allowEmbeddedStylesDef)
+                                bi.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
+                            else
+                                bi.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
                             // Set maximum supported DOM version & block rendering flags
                             bi.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
                             bi.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
@@ -2861,6 +3031,12 @@ class ReaderView : SurfaceView, Recyclable {
         // TODO: calculate fingerprint for this memory stream to
         //  find existing file in DB
         val bi = BookInfo(fileInfo)
+        val allowEmbeddedStylesDef =
+            mSettings.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1)
+        bi.flags = if (0 == allowEmbeddedStylesDef)
+            bi.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
+        else
+            bi.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
         // Set maximum supported DOM version & block rendering flags
         bi.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
         bi.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
@@ -3010,9 +3186,13 @@ class ReaderView : SurfaceView, Recyclable {
                         )
 
                         PageAnimationType.Slide -> PageFlipAnimation(dir, page1, page2)
+                        PageAnimationType.VertSlide -> PageVertFlipAnimation(dir, page1, page2)
                         else -> PageFlipAnimation(dir, page1, page2)
                     }
-                    speed =
+                    val vertPageShift = mPageAnimationType == PageAnimationType.VertSlide
+                    speed = if (vertPageShift)
+                        (mAnimAvgFrameTime * page1.position!!.pageHeight).toFloat() / DEF_ANIMATION_DURATION.toFloat()
+                    else
                         (mAnimAvgFrameTime * page1.position!!.pageWidth).toFloat() / DEF_ANIMATION_DURATION.toFloat()
                 } else {
                     mCurrentAnimation = ScrollAnimation(dir, page1, page2, scrollLimit)
@@ -3087,6 +3267,7 @@ class ReaderView : SurfaceView, Recyclable {
 
                 override fun done() {
                     invalidate()
+                    updateProgressIndicatorData()
                     asyncDrawPage {
                         // Additional redraw required on hardware accelerated canvas
                         drawOnSurface()
@@ -3154,6 +3335,7 @@ class ReaderView : SurfaceView, Recyclable {
                 currPosPageInCache = mCurrentPageCache
             else if (mNextPageCache?.position == currPos)
                 currPosPageInCache = mNextPageCache
+            mInPageViewMode = isPageView
             if (off == 0) {
                 // Current page requested
                 if (null != currPosPageInCache) {
@@ -3442,6 +3624,153 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
+    private fun drawAssets(canvas: Canvas) {
+        drawStatusBar_impl(canvas)
+        drawBrightnessIndicator(canvas)
+    }
+
+    private fun drawStatusBar_impl(canvas: Canvas) {
+        if (!mFullscreen && (!mInPageViewMode || mOverriddenScrollMode)) {
+            if (mPageInsets.top > 0) {
+                val rect = Rect(0, 0, canvas.width, mPageInsets.top)
+                val paint = Paint().apply { setColor(surrogateStatusBarColor) }
+                canvas.drawRect(rect, paint)
+            }
+        }
+    }
+
+    private fun updateProgressIndicatorData() {
+        mBrightnessIntData.apply {
+            val attrs = context.obtainStyledAttributes(
+                intArrayOf(
+                    androidx.appcompat.R.attr.colorPrimary,
+                    com.google.android.material.R.attr.colorPrimaryContainer,
+                    //com.google.android.material.R.attr.colorSecondary,
+                    android.R.attr.colorBackground
+                )
+            )
+            val colorPrimary = attrs.getColor(0, Color.BLACK)
+            val colorPrimaryContainer = attrs.getColor(1, Color.GRAY)
+            //val colorSecondary = attrs.getColor(2, Color.BLACK)
+            val colorBackground = attrs.getColor(2, Color.WHITE)
+            attrs.recycle()
+
+            val w = Utils.convertUnits(48.0f, Utils.Units.DP, Utils.Units.PX)
+            val h = Utils.convertUnits(192.0f, Utils.Units.DP, Utils.Units.PX)
+            val xOffset = Utils.convertUnits(24.0f, Utils.Units.DP, Utils.Units.PX)
+            spaceRectRx = Utils.convertUnits(12.0f, Utils.Units.DP, Utils.Units.PX)
+            if (BrightnessControlType.LeftEdge == mSensorBrightnessControlType) {
+                // indicator on the right edge of the screen
+                spaceRect.apply {
+                    left = mRenderWidth - w - xOffset
+                    top = (mRenderHeight - h) / 2
+                    right = mRenderWidth - xOffset
+                    bottom = (mRenderHeight + h) / 2
+                }
+            } else {
+                // indicator on the left edge of the screen
+                spaceRect.apply {
+                    left = xOffset
+                    top = (mRenderHeight - h) / 2
+                    right = xOffset + w
+                    bottom = (mRenderHeight + h) / 2
+                }
+            }
+            fillPaint.setColor(colorBackground)
+            fillPaint.alpha = 204   // 80%
+
+            AppCompatResources.getDrawable(
+                this@ReaderView.context,
+                R.drawable.ic_brightness_indicator
+            )?.let {
+                val dw = DrawableCompat.wrap(it)
+                DrawableCompat.setTint(dw, colorPrimary)
+                brightnessIconDrawable = dw
+            }
+            val iconOffset = Utils.convertUnits(12.0f, Utils.Units.DP, Utils.Units.PX)
+            val iconWidth = Utils.convertUnits(24.0f, Utils.Units.DP, Utils.Units.PX)
+            val iconHeight = Utils.convertUnits(24.0f, Utils.Units.DP, Utils.Units.PX)
+            iconRect.apply {
+                left = (spaceRect.left + iconOffset).roundToInt()
+                top = (spaceRect.bottom - iconHeight - iconOffset).roundToInt()
+                right = (spaceRect.left + iconOffset + iconWidth).roundToInt()
+                bottom = (spaceRect.bottom - iconOffset).roundToInt()
+            }
+            val progressWidth = Utils.convertUnits(8.0f, Utils.Units.DP, Utils.Units.PX)
+            // 192 - 48 (icon) - 29 (value)
+            progressFullHeight = Utils.convertUnits(115.0f, Utils.Units.DP, Utils.Units.PX)
+            progressOffsetY = Utils.convertUnits(29.0f, Utils.Units.DP, Utils.Units.PX).toInt()
+            progressFullRect.apply {
+                left = spaceRect.left + (spaceRect.width() - progressWidth) / 2
+                top = spaceRect.top + progressOffsetY
+                right = spaceRect.left + (spaceRect.width() - progressWidth) / 2 + progressWidth
+                bottom = spaceRect.top + progressOffsetY + progressFullHeight
+            }
+            progressRect.apply {
+                left = spaceRect.left + (spaceRect.width() - progressWidth) / 2
+                right = spaceRect.left + (spaceRect.width() - progressWidth) / 2 + progressWidth
+                bottom = spaceRect.top + progressOffsetY + progressFullHeight
+            }
+            progressRx = Utils.convertUnits(4.0f, Utils.Units.DP, Utils.Units.PX)
+            progressFullPaint.setColor(colorPrimaryContainer)
+            progressPaint.setColor(colorPrimary)
+
+            numberFormat = NumberFormat.getPercentInstance(SettingsManager.activeLang.locale)
+            numberFormat.minimumFractionDigits = 0
+            numberFormat.maximumFractionDigits = 1
+            val textSize = Utils.convertUnits(13.0f, Utils.Units.DP, Utils.Units.PX)
+            val typeface = Typeface.defaultFromStyle(Typeface.BOLD)
+            textPaint.typeface = typeface
+            textPaint.color = colorPrimary
+            textPaint.textSize = textSize
+        }
+    }
+
+    private fun drawBrightnessIndicator(canvas: Canvas) {
+        if (mBrightnessIntData.alpha < 1)
+            return
+        // Draw screen brightness indicator
+        val brightness = activityControl?.getScreenBacklightLevel()
+        brightness?.let { value ->
+            mBrightnessIntData.apply {
+                // Update alpha on all Paint objects
+                fillPaint.alpha = alpha
+                progressPaint.alpha = alpha
+                progressFullPaint.alpha = alpha
+                textPaint.alpha = alpha
+                brightnessIconDrawable?.alpha = alpha
+                // Draw background
+                canvas.drawRoundRect(spaceRect, spaceRectRx, spaceRectRx, fillPaint)
+                // Draw icon
+                brightnessIconDrawable?.let {
+                    it.bounds = iconRect
+                    it.draw(canvas)
+                }
+                // Draw progress bar
+                canvas.drawRoundRect(progressFullRect, progressRx, progressRx, progressFullPaint)
+                if (value > 1) {
+                    val ky = progressFullRect.height() / 100.0f
+                    val brightnessYPos = progressFullRect.bottom - value * ky
+                    progressRect.top = brightnessYPos
+                    canvas.drawRoundRect(progressRect, progressRx, progressRx, progressPaint)
+                }
+                // Draw brightness value
+                val text = if (value >= 0) {
+                    numberFormat.format(value.toFloat() / 100f)
+                } else {
+                    context.getString(R.string.brightness_system_short)
+                }
+                textPaint.getTextBounds(text, 0, text.length, textBounds)
+                val textWidth = textBounds.width()
+                val textHeight = textBounds.height()
+                val textOffset = Utils.convertUnits(8.0f, Utils.Units.DP, Utils.Units.PX)
+                val textPosX = spaceRect.left + (spaceRect.width() - textWidth) / 2
+                val textPosY = spaceRect.top + textOffset + textHeight
+                canvas.drawText(text, textPosX, textPosY.toFloat(), textPaint)
+            }
+        }
+    }
+
     private fun drawOnSurfaceUsingCallback(callback: (Canvas) -> Unit) {
         if (!mSurfaceCreated)
             return
@@ -3470,6 +3799,7 @@ class ReaderView : SurfaceView, Recyclable {
                     }
                      */
                     callback(it)
+                    drawAssets(it)
                 }
             } finally {
                 //log.verbose("exiting finally");
@@ -3582,6 +3912,7 @@ class ReaderView : SurfaceView, Recyclable {
         // Recreate all popups to use the new theme on them
         updatePopupsForTheme()
         updateTextSelectHandleAssets()
+        updateProgressIndicatorData()
         val symbols = DecimalFormatSymbols(SettingsManager.activeLang.locale)
         BackgroundThread.postBackground {
             mDoc.setDecimalPointChar(symbols.decimalSeparator)
@@ -4296,7 +4627,6 @@ class ReaderView : SurfaceView, Recyclable {
                 invalidateImageCache()
                 asyncDrawPage { mCurrentSelection?.let { ensureSelectionVisible(it) } }
             }
-            activityControl?.overrideToScrollViewMode()
         }
     }
 
@@ -4309,7 +4639,6 @@ class ReaderView : SurfaceView, Recyclable {
                 invalidateImageCache()
                 asyncDrawPage()
             }
-            activityControl?.restoreViewMode()
         }
     }
 
@@ -4575,12 +4904,14 @@ class ReaderView : SurfaceView, Recyclable {
                                 override fun onResult(current: Int, max: Int) {
                                     mTTSVolume = current
                                     mTTSMaxVolume = max
-                                    mTTSPanelPopup.update(
-                                        mTTSIsSpeaking,
-                                        mTTSVolume,
-                                        mTTSMaxVolume,
-                                        mTTSSpeechRate
-                                    )
+                                    BackgroundThread.postGUI {
+                                        mTTSPanelPopup.update(
+                                            mTTSIsSpeaking,
+                                            mTTSVolume,
+                                            mTTSMaxVolume,
+                                            mTTSSpeechRate
+                                        )
+                                    }
                                 }
                             })
                         setupTTSVoice()
@@ -4639,31 +4970,27 @@ class ReaderView : SurfaceView, Recyclable {
             }
         } else {
             val selectVoiceLambda =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    {
-                        if (mTTSVoice.isNotEmpty() && mTTSVoice != mTTSCurrentVoiceName) {
-                            mTTSControlServiceAccessor?.runWithService(
-                                object : TTSControlServiceAccessor.Callback {
-                                    override fun run(ttsbinder: TTSControlBinder) {
-                                        ttsbinder.setVoice(
-                                            mTTSVoice,
-                                            object : TTSControlService.BooleanResultCallback {
-                                                override fun onResult(result: Boolean) {
-                                                    mTTSCurrentVoiceName = mTTSVoice
-                                                    if (result) {
-                                                        log.debug("Set voice \"$mTTSVoice\" successful")
-                                                    } else {
-                                                        log.error("Failed to set voice \"$mTTSVoice\"!")
-                                                    }
+                {
+                    if (mTTSVoice.isNotEmpty() && mTTSVoice != mTTSCurrentVoiceName) {
+                        mTTSControlServiceAccessor?.runWithService(
+                            object : TTSControlServiceAccessor.Callback {
+                                override fun run(ttsbinder: TTSControlBinder) {
+                                    ttsbinder.setVoice(
+                                        mTTSVoice,
+                                        object : TTSControlService.BooleanResultCallback {
+                                            override fun onResult(result: Boolean) {
+                                                mTTSCurrentVoiceName = mTTSVoice
+                                                if (result) {
+                                                    log.debug("Set voice \"$mTTSVoice\" successful")
+                                                } else {
+                                                    log.error("Failed to set voice \"$mTTSVoice\"!")
                                                 }
-                                            })
-                                    }
+                                            }
+                                        })
                                 }
-                            )
-                        }
+                            }
+                        )
                     }
-                } else {
-                    {}
                 }
             if (mTTSForceLang.isNotEmpty() && mTTSForceLang != mTTSCurrentLanguage) {
                 mTTSControlServiceAccessor?.runWithService(
@@ -4833,6 +5160,7 @@ class ReaderView : SurfaceView, Recyclable {
         private const val DEF_ANIMATION_DURATION = 300 // animation duration (ms)
         private const val DONT_STRETCH_WHILE_DRAWING = true
         private const val CENTER_PAGE_INSTEAD_OF_RESIZING = true
+        private const val SENSORS_THRESHOLD = 5
         private val TTS_SPEECH_RATE_VALUES = floatArrayOf(
             0.30f, 0.33f, 0.36f, 0.39f, 0.42f, 0.45f, 0.48f, 0.51f, 0.54f, 0.57f,
             0.60f, 0.63f, 0.66f, 0.69f, 0.72f, 0.75f, 0.78f, 0.81f, 0.84f, 0.87f,
@@ -4840,5 +5168,9 @@ class ReaderView : SurfaceView, Recyclable {
             1.70f, 1.80f, 1.90f, 2.00f, 2.10f, 2.20f, 2.30f, 2.40f, 2.50f, 2.60f,
             2.70f, 2.80f, 2.90f, 3.00f, 3.10f, 3.20f, 3.30f, 3.40f, 3.50f
         )
+        private const val BRIGHTNESS_RESET_TIME = 1000L     // 1 sec
+        private const val BRIGHTNESS_SHOW_TIME = 1000L      // 1 sec
+        private const val BRIGHTNESS_HIDE_INTERVAL = 17L    // 17 ms
+        private const val BRIGHTNESS_DEC_VALUE = 5          // alpha decrement value
     }
 }

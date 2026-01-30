@@ -203,6 +203,7 @@
     <string name="interface_theme">Тема интерфейса</string>
     <string name="interface_language">Язык интерфейса</string>
     <string name="mode_by_page">Постраничный</string>
+    <string name="mode_by_page_vertically">Постраничный вертикально</string>
     <string name="mode_scroll">Прокрутка</string>
     <string name="view_mode">Режим просмотра</string>
     <string name="double_tap_mode">Режим двойного нажатия</string>
@@ -239,7 +240,8 @@
     <string name="_9_lower_right">9: нижний правый угол</string>
     <string name="page_flip_animation">Анимация перелистывания</string>
     <string name="none">Отсутствует</string>
-    <string name="shift">Сдвиг</string>
+    <string name="horizontal_shift">Горизонтальный сдвиг</string>
+    <string name="vertical_shift">Вертикальный сдвиг</string>
     <string name="pseudo_page_flip">Псевдолистание</string>
     <string name="pages_in_landscape">Число страниц в ландшафтной ориентации</string>
     <string name="cancel">Отмена</string>
@@ -496,4 +498,6 @@
     <string name="adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen">Управление яркостью экрана скольжением по краю экрана</string>
     <string name="left_edge">Левый край</string>
     <string name="right_edge">Правый край</string>
+    <string name="use_by_default_for_new_files">использовать по умолчанию для новых файлов</string>
+    <string name="brightness_system_short">Сист.</string>
 </resources>

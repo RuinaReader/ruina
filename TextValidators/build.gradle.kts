@@ -5,10 +5,10 @@ plugins {
 
 android {
     namespace = "io.gitlab.coolreader_ng.textvalidators"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
-        minSdk = 16
+        minSdk = 21
 
         consumerProguardFiles("consumer-rules.pro")
     }
@@ -39,5 +39,5 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.12.0")
+    implementation("androidx.core:core-ktx:1.17.0")
 }

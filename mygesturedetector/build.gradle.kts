@@ -4,10 +4,10 @@ plugins {
 
 android {
     namespace = "io.gitlab.coolreader_ng.mygesturedetector"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
-        minSdk = 16
+        minSdk = 21
 
         consumerProguardFiles("consumer-rules.pro")
     }

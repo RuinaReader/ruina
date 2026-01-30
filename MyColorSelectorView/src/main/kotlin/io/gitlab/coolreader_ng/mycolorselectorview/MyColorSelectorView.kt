@@ -1,6 +1,6 @@
 /*
  * Color selection view
- * Copyright (C) 2024 by Aleksey Chernov <valexlin@gmail.com>
+ * Copyright (C) 2024,2025 by Aleksey Chernov <valexlin@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -22,7 +22,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
@@ -119,7 +118,8 @@ class MyColorSelectorView @JvmOverloads constructor(
         // The program crashes if we try to use the showAsDropDown() method with API < 26
         //  when this view is hosted in another PopupWindow.
         //  In this case, the popupParent property must be set and then the showAtLocation() method will be used.
-        val showAsDropDown = (null == popupParent) || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+        val showAsDropDown =
+            (null == popupParent) || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
         if (0 == mDropDownWidth) {
             mDropDownWidth =
                 if (showAsDropDown) mTextInputLayout.width else 3 * metrics.widthPixels / 4
@@ -132,13 +132,7 @@ class MyColorSelectorView @JvmOverloads constructor(
             val heightSpec = MeasureSpec.makeMeasureSpec(maxAvailHeight, MeasureSpec.AT_MOST)
             view.measure(widthSpec, heightSpec)
             val height = view.measuredHeight
-            var padding = 0
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
-                val paddingRect = Rect()
-                mDropDownPopup.background?.getPadding(paddingRect)
-                padding = paddingRect.top + paddingRect.bottom
-            }
-            mDropDownHeight = height + view.paddingTop + view.paddingBottom + padding
+            mDropDownHeight = height + view.paddingTop + view.paddingBottom
         }
         mDropDownPopup.width = mDropDownWidth
         mDropDownPopup.height = mDropDownHeight
@@ -191,8 +185,7 @@ class MyColorSelectorView @JvmOverloads constructor(
         val layoutInflater = LayoutInflater.from(context)
         val formView = layoutInflater.inflate(R.layout.mcsv2_color_compose_form, null, false)
         val form = MyColorComposeForm(formView, mCurrentColor)
-        val formPopup =
-            PopupWindow(context, null, com.google.android.material.R.attr.popupWindowStyle)
+        val formPopup = PopupWindow(context, null, androidx.appcompat.R.attr.popupWindowStyle)
         formPopup.contentView = formView
         formPopup.isOutsideTouchable = true
         formPopup.isTouchable = true
@@ -262,8 +255,6 @@ class MyColorSelectorView @JvmOverloads constructor(
         mTextInputLayout.setStartIconTintList(ColorStateList.valueOf(color or 0xFF000000.toInt()))
         // On API16-API20 without setStartIconDrawable the color is not updated
         //  Note: using 'com.google.android.material:material:1.9.0'
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP)
-            mTextInputLayout.setStartIconDrawable(R.drawable.mcsv2_ic_colorbox)
         val str = ("#%06x").format(color and 0x00FFFFFF)
         mEditText.setText(str)
     }
@@ -412,7 +403,7 @@ class MyColorSelectorView @JvmOverloads constructor(
         val dropDownView = layoutInflater.inflate(R.layout.mcsv2_dropdown_container, null, false)
         mFlexbox = dropDownView.findViewById(R.id.mcsv2_flexbox)
         mDropDownPopup =
-            PopupWindow(context, null, com.google.android.material.R.attr.popupMenuStyle)
+            PopupWindow(context, null, androidx.appcompat.R.attr.popupMenuStyle)
         mDropDownPopup.contentView = dropDownView
         mDropDownPopup.isOutsideTouchable = true
         mDropDownPopup.isTouchable = true
