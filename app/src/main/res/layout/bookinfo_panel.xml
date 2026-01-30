@@ -152,6 +152,29 @@
                 style="@style/PanelLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:text="@string/reading_time" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/readingTimeTextLayout"
+                style="?attr/textInputOutlinedDenseStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:hint="@string/reading_time">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/readingTimeTextEdit"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:editable="false"
+                    android:inputType="none" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView
+                style="@style/PanelLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:text="@string/authors" />
 
             <LinearLayout

@@ -113,6 +113,8 @@ class BookInfoDialogFragment(
         val subject1TextEdit = contentView.findViewById<TextInputEditText>(R.id.subject1TextEdit)
         val annotationTextEdit =
             contentView.findViewById<TextInputEditText>(R.id.annotationTextEdit)
+        val readingTimeTextEdit =
+            contentView.findViewById<TextInputEditText>(R.id.readingTimeTextEdit)
         val locationTextEdit = contentView.findViewById<TextInputEditText>(R.id.locationTextEdit)
 
         val a: TypedArray = requireContext().obtainStyledAttributes(
@@ -344,6 +346,19 @@ class BookInfoDialogFragment(
             // Annotation & other
             bookInfo.description?.let {
                 annotationTextEdit.setText(it)
+            }
+            // Reading time
+            bookInfo.lastPosition?.let {
+                val totalSeconds = it.readingTime / 1000
+                val hours = totalSeconds / 3600
+                val minutes = (totalSeconds % 3600) / 60
+                val seconds = totalSeconds % 60
+                val timeString = if (hours > 0) {
+                    String.format("%02d:%02d:%02d", hours, minutes, seconds)
+                } else {
+                    String.format("%02d:%02d", minutes, seconds)
+                }
+                readingTimeTextEdit.setText(timeString)
             }
             // File location
             if (Utils.isBookCopiedToInternalAppStorage(requireContext(), bookInfo))
