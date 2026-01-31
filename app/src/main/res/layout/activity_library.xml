@@ -13,11 +13,30 @@
         android:layout_height="0dp"
         android:layout_weight="10" />
 
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/tabLayout"
+    <LinearLayout
+        android:id="@+id/bottomContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        app:tabMode="fixed" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="?android:attr/windowBackground">
+
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/tabLayout"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            app:tabMode="fixed" />
+
+        <ImageButton
+            android:id="@+id/btnSettings"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/action_settings"
+            android:src="@drawable/ic_action_preferences"
+            app:tint="?android:attr/textColorPrimary" />
+
+    </LinearLayout>
 
 </LinearLayout>

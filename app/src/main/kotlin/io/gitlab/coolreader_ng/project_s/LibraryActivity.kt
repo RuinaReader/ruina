@@ -26,6 +26,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageButton
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -68,12 +69,31 @@ class LibraryActivity : AppCompatActivity() {
     private var mFinishWhenOpeningBook = false
     private val mAppSettingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            val action = intent?.getStringExtra("action")
+            val action = intent?.action
             log.debug("received action: $action")
             when (action) {
-                "finish" -> {
-                    log.debug("finish this activity")
-                    this@LibraryActivity.finish()
+                "${ReaderActivity::class.qualifiedName}.action" -> {
+                    val appAction = intent.getStringExtra("action")
+                    log.debug("received app action: $appAction")
+                    if (appAction == "finish") {
+                        log.debug("finish this activity")
+                        this@LibraryActivity.finish()
+                    }
+                }
+
+                "${SettingsActivity::class.qualifiedName}.get_settings" -> {
+                    val bundle = intent.getBundleExtra("settings")
+                    val props = bundle?.let { SRProperties(it) } ?: SRProperties()
+                    if (props.isNotEmpty()) {
+                        // new settings received from Settings activity
+                        val changedProps =
+                            props.diff(mSettingsManager?.properties ?: SRProperties())
+                        log.debug("New settings received (size=${changedProps.size})")
+                        mSettingsManager?.putSettings(changedProps, true)
+                    } else {
+                        // Canceled, do nothing
+                        log.debug("Settings: canceled")
+                    }
                 }
             }
         }
@@ -192,6 +212,8 @@ class LibraryActivity : AppCompatActivity() {
         val adapter = LibraryPagerAdapter(this, mDBServiceAccessor, bookCoverManager)
         mViewPager = findViewById(R.id.viewPager)
         mTabLayout = findViewById(R.id.tabLayout)
+        val btnSettings: ImageButton = findViewById(R.id.btnSettings)
+        btnSettings.setOnClickListener { showSettings() }
         mViewPager.adapter = adapter
         TabLayoutMediator(
             mTabLayout, mViewPager
@@ -225,7 +247,7 @@ class LibraryActivity : AppCompatActivity() {
                         WindowInsetsCompat.Type.displayCutout()
             )
             val consumedInsets = Insets.of(0, 0, 0, insets.bottom)
-            mTabLayout.updatePadding(
+            findViewById<View>(R.id.bottomContainer).updatePadding(
                 left = insets.left,
                 right = insets.right,
                 bottom = insets.bottom
@@ -258,11 +280,14 @@ class LibraryActivity : AppCompatActivity() {
             }
         )
 
-        // Register broadcast receiver for ReaderActivity
+        // Register broadcast receiver for ReaderActivity and SettingsActivity
+        val filter = IntentFilter()
+        filter.addAction("${ReaderActivity::class.qualifiedName}.action")
+        filter.addAction("${SettingsActivity::class.qualifiedName}.get_settings")
         ContextCompat.registerReceiver(
             this,
             mAppSettingsReceiver,
-            IntentFilter("${ReaderActivity::class.qualifiedName}.action"),
+            filter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
     }
@@ -337,6 +362,19 @@ class LibraryActivity : AppCompatActivity() {
         } else {
             log.debug("  ...skipping since this theme already applied")
         }
+    }
+
+    private fun showSettings() {
+        startActivity(Intent(applicationContext, SettingsActivity::class.java).apply {
+            setPackage(packageName)
+            putExtra("parent", LibraryActivity::class.qualifiedName)
+            putExtra("settings", settings.toBundle())
+            putExtra("theme", settings.getProperty(PropNames.App.THEME))
+            putExtra(
+                "toolbar",
+                settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
+            )
+        })
     }
 
     @SuppressLint("ResourceType")
