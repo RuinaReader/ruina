@@ -21,7 +21,7 @@ android {
         crengine_ng_git_bin_base_path
 
     defaultConfig {
-        applicationId = "io.gitlab.coolreader_ng.lxreader"
+        applicationId = "io.gitlab.coolreader_ng.lxreader.test"
         minSdk = 21
         targetSdk = 35
         // 1.2.3   -> 01020300

@@ -249,27 +249,13 @@ do_strip()
 {
 	local target1="${prefix}/lib/libcrengine-ng.a"
 	local target2="${prefix}/lib/libcrengine-ng.so"
-	local strip_exe=
-	local strip_args="--strip-debug -v"
+	local strip_exe="llvm-strip"
+	local strip_args="--strip-debug"
 	local have_strip=
-	case "${arch}" in
-	"arm64-v8a")
-		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/aarch64-linux-android-strip"
-		;;
-	"armeabi-v7a")
-		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/arm-linux-androideabi-strip"
-		;;
-	"x86_64")
-		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/x86_64-linux-android-strip"
-		;;
-	"x86")
-		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/i686-linux-android-strip"
-		;;
-	esac
 	which ${strip_exe} > /dev/null 2>&1 && have_strip=yes
 	if [ "x${have_strip}" != "xyes" ]
 	then
-		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/llvm-objcopy"
+		strip_exe="llvm-objcopy"
 		strip_args="--strip-debug"
 	fi
 	which ${strip_exe} > /dev/null 2>&1 && have_strip=yes

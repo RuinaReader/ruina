@@ -132,7 +132,7 @@ strip_files()
 	local have_strip=
 	case "${spec_target}" in
 		*-linux-android*)
-			strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/${spec_target}-strip"
+			strip_exe="llvm-strip"
 			strip_args="--strip-debug"
 			;;
 		*)
@@ -327,22 +327,31 @@ deploy_package()
 		fi
 		if [ ! -d "${ANDROID_HOME}" ]
 		then
-			echo "Path in ANDROID_HOME is not exist!"
+			echo "Path in ANDROID_HOME does not exist!"
 			echo "ANDROID_HOME=${ANDROID_HOME}"
 			die "abort"
 		fi
-		ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk/21.4.7075529"
+		# Auto-detect latest NDK if not specified
+		if [ -d "${ANDROID_HOME}/ndk" ]; then
+			LATEST_NDK=$(ls -1 "${ANDROID_HOME}/ndk" | sort -V | tail -n 1)
+			ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk/${LATEST_NDK}"
+		else
+			die "NDK not found in ${ANDROID_HOME}/ndk"
+		fi
 	else
 		if [ ! -d "${ANDROID_NDK_ROOT}" ]
 		then
-			echo "Path in ${ANDROID_NDK_ROOT} is not exist!"
+			echo "Path in ${ANDROID_NDK_ROOT} does not exist!"
 			echo "ANDROID_NDK_ROOT=${ANDROID_NDK_ROOT}"
 			die "abort"
 		fi
 	fi
 	if [ -z "${ANDROID_CMAKE}" ]
 	then
-		ANDROID_CMAKE="${ANDROID_HOME}/cmake/3.22.1"
+		if [ -d "${ANDROID_HOME}/cmake" ]; then
+			LATEST_CMAKE=$(ls -1 "${ANDROID_HOME}/cmake" | sort -V | tail -n 1)
+			ANDROID_CMAKE="${ANDROID_HOME}/cmake/${LATEST_CMAKE}"
+		fi
 	fi
 	ANDROID_TOOLCHAIN_PATH_BIN="${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/${ANDROID_NDK_HOST_TAG}/bin"
 	ANDROID_TOOLS_PATH_BIN="${ANDROID_NDK_ROOT}/prebuilt/${ANDROID_NDK_HOST_TAG}/bin:${ANDROID_CMAKE}/bin"
