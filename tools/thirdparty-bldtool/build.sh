@@ -378,10 +378,18 @@ deploy_package()
 		CMAKE_ADD_ARGS="-DCMAKE_TOOLCHAIN_FILE=${_cmake_toolchain_file} -DANDROID_ABI=x86_64 -DANDROID_STL=c++_static"
 		;;
 	esac
+	if [ -z "${ANDROID_PAGE_SIZE_16K}" ]
+	then
+		case "${spec_target}" in
+		aarch64-*|x86_64-*)
+			ANDROID_PAGE_SIZE_16K=yes
+			;;
+		esac
+	fi
 	if _var_value_is_true "${ANDROID_PAGE_SIZE_16K}"
 	then
 		CMAKE_ADD_ARGS="${CMAKE_ADD_ARGS} -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
-		add_ldflags="${add_ldflags} -Wl,-z,max-page-size=16384"
+		add_ldflags="${add_ldflags} -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 	fi
 	CMAKE_GENERATOR="Unix Makefiles"
 	case "${ANDROID_NDK_HOST_TAG}" in

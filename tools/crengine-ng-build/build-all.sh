@@ -306,7 +306,15 @@ do
 
 	export PKG_CONFIG_PATH="${libs_prefix}/lib/pkgconfig"
 	cmake_toolchain_file=${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake
-	cmake_add_args="-DCMAKE_TOOLCHAIN_FILE=${cmake_toolchain_file} -DANDROID_ABI=${arch} -DANDROID_STL=c++_static"
+	cmake_add_args="-DCMAKE_TOOLCHAIN_FILE=${cmake_toolchain_file} -DANDROID_ABI=${arch} -DANDROID_STL=c++_static -DZLIB_LIBRARY=z"
+	if [ -z "${ANDROID_PAGE_SIZE_16K}" ]
+	then
+		case "${arch}" in
+		arm64-v8a|x86_64)
+			ANDROID_PAGE_SIZE_16K=yes
+			;;
+		esac
+	fi
 	if _var_value_is_true "${ANDROID_PAGE_SIZE_16K}"
 	then
 		cmake_add_args="${cmake_add_args} -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
