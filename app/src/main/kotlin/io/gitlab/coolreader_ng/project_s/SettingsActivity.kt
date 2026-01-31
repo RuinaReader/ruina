@@ -1311,5 +1311,8 @@ class SettingsActivity : AppCompatActivity(),
         const val PREF_KEY_TTS_IMMOBILITY_TIMEOUT_VALUE = "pref_tts_immobility_timeout_value"
         const val PREF_KEY_STARTUP_ACTION = "pref_startup_action"
         const val PREF_BRIGHTNESS_CONTROL_TYPE = "pref_brightness_control_type"
+
+        const val PREF_KEY_BACKUP_EXPORT_READING_INFO = "pref_export_reading_info"
+        const val PREF_KEY_BACKUP_IMPORT_READING_INFO = "pref_import_reading_info"
     }
 }

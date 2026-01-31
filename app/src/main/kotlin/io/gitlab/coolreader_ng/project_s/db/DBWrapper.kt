@@ -1363,12 +1363,14 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             add(
                 DBContract.BookTable.COLUMN_NAME_FORMAT,
                 documentFormatToInt(newValue.format),
-                documentFormatToInt(oldValue.format)
+                documentFormatToInt(oldValue.format),
+                true
             )
             add(
                 DBContract.BookTable.COLUMN_NAME_FILESIZE,
                 newValue.fileInfo.size,
-                oldValue.fileInfo.size
+                oldValue.fileInfo.size,
+                true
             )
             add(
                 DBContract.BookTable.COLUMN_NAME_ARCSIZE,
@@ -1458,16 +1460,16 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             )
         }
 
-        fun add(fieldName: String, value: Int?, oldValue: Int?): QueryHelper {
-            if (oldValue != value) {
+        fun add(fieldName: String, value: Int?, oldValue: Int?, mandatory: Boolean = false): QueryHelper {
+            if (mandatory || oldValue != value) {
                 fields.add(fieldName)
                 values.add(value)
             }
             return this
         }
 
-        fun add(fieldName: String, value: Long?, oldValue: Long?): QueryHelper {
-            if (oldValue != value) {
+        fun add(fieldName: String, value: Long?, oldValue: Long?, mandatory: Boolean = false): QueryHelper {
+            if (mandatory || oldValue != value) {
                 fields.add(fieldName)
                 values.add(value)
             }
@@ -2150,6 +2152,81 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         return res
     }
 
+    /**
+     * Load all books with reading information (status, rating, progress or bookmarks)
+     * @return collection of books with reading info
+     */
+    fun loadAllReadingInfo(): Collection<BookInfo>? {
+        val resList = ArrayList<BookInfo>()
+        val query = "${DBContract.BookTable.SQL_QUERY_ALL} " +
+                "WHERE ${DBContract.BookTable.COLUMN_NAME_STATUS} > 0 " +
+                "OR ${DBContract.BookTable.COLUMN_NAME_RATING} > 0 " +
+                "OR EXISTS (SELECT 1 FROM ${DBContract.BookmarkTable.TABLE_NAME} B " +
+                "WHERE B.${DBContract.BookmarkTable.COLUMN_NAME_BOOK} = ${DBContract.BookTable.TABLE_NAME}.${BaseColumns._ID})"
+        try {
+            db.rawQuery(query, null).use { rs ->
+                if (rs.moveToFirst()) {
+                    do {
+                        val bi = BookInfo()
+                        readBookInfoFromCursor(bi, rs)
+                        resList.add(bi)
+                    } while (rs.moveToNext())
+                }
+            }
+        } catch (e: SQLException) {
+            log.error("loadAllReadingInfo() error", e)
+        }
+        for (bi in resList) {
+            loadBookmarks(bi)
+        }
+        return if (resList.isEmpty()) null else resList
+    }
+
+    /**
+     * Restore reading information for multiple books.
+     * Searches existing books by fingerprint and updates them,
+     * or creates a placeholder record if book is not found.
+     * @param books collection of books with reading info to restore
+     * @return true if at least one book was restored
+     */
+    fun restoreReadingInfo(books: Collection<BookInfo>): Boolean {
+        var successCount = 0
+        try {
+            db.beginTransaction()
+            for (book in books) {
+                val fingerprint = book.fileInfo.fingerprint
+                if (fingerprint.isNullOrEmpty()) continue
+
+                val existingList = findBooksByFingerprint(fingerprint)
+                if (existingList != null && existingList.isNotEmpty()) {
+                    for (existing in existingList) {
+                        existing.readingStatus = book.readingStatus
+                        existing.rating = book.rating
+                        existing.setBookmarks(book.allBookmarks)
+                        if (saveBookInfo(existing)) {
+                            successCount++
+                        }
+                    }
+                } else {
+                    val placeholder = BookInfo(book)
+                    placeholder.id = null
+                    placeholder.fileInfo.pathName = "restored://$fingerprint"
+                    placeholder.fileInfo.dirPath = null
+                    if (saveBookInfo(placeholder)) {
+                        successCount++
+                    }
+                }
+            }
+            db.setTransactionSuccessful()
+        } catch (e: Exception) {
+            log.error("restoreReadingInfo() failed", e)
+            return false
+        } finally {
+            db.endTransaction()
+        }
+        return successCount > 0
+    }
+
     private fun readBookInfoFromCursor(bookInfo: BookInfo, rs: Cursor) {
         val fileInfo = bookInfo.fileInfo
         bookInfo.id = rs.getLong(0)
@@ -2163,7 +2240,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         val unsupportedGenresRead = rs.getString(8)
         bookInfo.series = rs.getStringWithNull(9)
         bookInfo.seriesNumber = rs.getIntWithNull(10)
-        bookInfo.format = intToDocumentFormat(rs.getInt(11))
+        bookInfo.format = DocumentFormat.byId(rs.getInt(11))
         fileInfo.size = rs.getLongAllowNull(12, 0)
         fileInfo.arcSize = rs.getLongAllowNull(13, 0)
         fileInfo.packSize = rs.getLongAllowNull(14, 0)
@@ -2176,7 +2253,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookInfo.domVersion = rs.getIntAllowNull(21, CREngineNGBinding.DOM_VERSION_CURRENT)
         bookInfo.blockRenderingFlags =
             rs.getIntAllowNull(22, CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB)
-        bookInfo.readingStatus = intToReadingStatus(rs.getInt(23))
+        bookInfo.readingStatus = BookInfo.ReadingStatus.byOrdinal(rs.getInt(23))
         bookInfo.rating = rs.getInt(24)
         bookInfo.extraData = rs.getBlobWithNull(25)
 
@@ -2269,16 +2346,8 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             return format.ordinal
         }
 
-        private fun intToDocumentFormat(value: Int): DocumentFormat {
-            return DocumentFormat.byId(value)
-        }
-
         private fun readingStatusToInt(status: BookInfo.ReadingStatus): Int {
             return status.ordinal
-        }
-
-        private fun intToReadingStatus(value: Int): BookInfo.ReadingStatus {
-            return BookInfo.ReadingStatus.byOrdinal(value)
         }
     }
 }

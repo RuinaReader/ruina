@@ -600,6 +600,60 @@ class DBService : AbstractService("db") {
     }
 
     /**
+     * Load all books with reading information (status, rating, progress or bookmarks)
+     * @param callback callback to run at the end of the loading
+     * @param callerHandler handler to run callback
+     */
+    internal fun loadAllReadingInfo(
+        callback: BooksLoadingCallback,
+        callerHandler: Handler
+    ) {
+        var list: Collection<BookInfo>? = null
+        postTask(object : AbstractTask("loadAllReadingInfo") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { list = it.loadAllReadingInfo() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadAllReadingInfo.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onBooksListLoaded(list) }
+            }
+        })
+    }
+
+    /**
+     * Restore reading information for multiple books
+     * @param books reading info for books
+     * @param callback callback to run at the end of operation
+     * @param callerHandler handler to run callback
+     */
+    internal fun restoreReadingInfo(
+        books: Collection<BookInfo>,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("restoreReadingInfo") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.restoreReadingInfo(books) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("restoreReadingInfo.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    /**
      * Delete book record from database
      * @param bookInfo book to be deleted
      * @param callback callback to run at the end of operation

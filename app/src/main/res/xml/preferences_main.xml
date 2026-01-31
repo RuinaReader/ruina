@@ -212,6 +212,26 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        app:key="category_backup_restore"
+        app:title="@string/category_backup_restore">
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="pref_export_reading_info"
+            app:singleLineTitle="false"
+            app:summary="@string/tap_to_export_reading_info"
+            app:title="@string/export_reading_info" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="pref_import_reading_info"
+            app:singleLineTitle="false"
+            app:summary="@string/tap_to_import_reading_info"
+            app:title="@string/import_reading_info" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:key="category_debug"
         app:title="@string/title_debug">
 

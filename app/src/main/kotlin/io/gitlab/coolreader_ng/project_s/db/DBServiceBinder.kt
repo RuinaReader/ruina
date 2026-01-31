@@ -366,4 +366,24 @@ class DBServiceBinder(val service: DBService) : Binder() {
     fun unsetCurrentBook(callback: DBService.BooleanResultCallback? = null) {
         service.unsetCurrentBook(callback, Handler(Looper.myLooper()!!))
     }
+
+    /**
+     * Load all books with reading information (status, rating, progress or bookmarks)
+     * @param callback callback to run at the end of the loading
+     */
+    fun loadAllReadingInfo(callback: DBService.BooksLoadingCallback) {
+        service.loadAllReadingInfo(callback, Handler(Looper.myLooper()!!))
+    }
+
+    /**
+     * Restore reading information for multiple books
+     * @param books reading info for books
+     * @param callback callback to run at the end of operation
+     */
+    fun restoreReadingInfo(
+        books: Collection<BookInfo>,
+        callback: DBService.BooleanResultCallback? = null
+    ) {
+        service.restoreReadingInfo(books, callback, Handler(Looper.myLooper()!!))
+    }
 }

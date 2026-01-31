@@ -20,6 +20,8 @@ package io.gitlab.coolreader_ng.project_s
 
 import android.app.Activity
 import android.content.Intent
+import android.content.ContextWrapper
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
@@ -29,7 +31,16 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
+import io.gitlab.coolreader_ng.project_s.db.DBService
+import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
+import io.gitlab.coolreader_ng.project_s.db.DBServiceBinder
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.BufferedWriter
 import java.io.File
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,6 +50,9 @@ class SettingsFragmentMain : PreferenceFragmentCompat(),
 
     private var mProperties = SRProperties()
     private var mODTSaveLogsLauncher: ActivityResultLauncher<Intent>? = null
+    private var mExportReadingInfoLauncher: ActivityResultLauncher<String>? = null
+    private var mImportReadingInfoLauncher: ActivityResultLauncher<Array<String>>? = null
+    private lateinit var mDBServiceAccessor: DBServiceAccessor
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,6 +113,166 @@ class SettingsFragmentMain : PreferenceFragmentCompat(),
                     }
                 }
             }
+
+        mExportReadingInfoLauncher =
+            registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                uri?.let { exportReadingInfoToUri(it) }
+            }
+
+        mImportReadingInfoLauncher =
+            registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                uri?.let { importReadingInfoFromUri(it) }
+            }
+
+        mDBServiceAccessor = DBServiceAccessor(requireActivity() as ContextWrapper)
+        mDBServiceAccessor.bind()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        mDBServiceAccessor.unbind()
+    }
+
+    private fun exportReadingInfoToUri(uri: Uri) {
+        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
+                    override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                        if (books != null) {
+                            try {
+                                val jsonArray = JSONArray()
+                                for (book in books) {
+                                    val bookJson = JSONObject()
+                                    bookJson.put("fingerprint", book.fileInfo.fingerprint)
+                                    bookJson.put("fileName", book.fileInfo.fileName)
+                                    bookJson.put("title", book.title)
+                                    bookJson.put("authors", book.authors?.joinToString("|"))
+                                    bookJson.put("status", book.readingStatus.ordinal)
+                                    bookJson.put("rating", book.rating)
+
+                                    val bookmarksArray = JSONArray()
+                                    for (bm in book.allBookmarks) {
+                                        val bmJson = JSONObject()
+                                        bmJson.put("type", bm.type)
+                                        bmJson.put("percent", bm.percent)
+                                        bmJson.put("timeStamp", bm.timeStamp)
+                                        bmJson.put("startPos", bm.startPos)
+                                        bmJson.put("endPos", bm.endPos)
+                                        bmJson.put("titleText", bm.titleText)
+                                        bmJson.put("posText", bm.posText)
+                                        bmJson.put("commentText", bm.commentText)
+                                        bmJson.put("readingTime", bm.readingTime)
+                                        bookmarksArray.put(bmJson)
+                                    }
+                                    bookJson.put("bookmarks", bookmarksArray)
+                                    jsonArray.put(bookJson)
+                                }
+
+                                requireContext().contentResolver.openOutputStream(uri)?.use { os ->
+                                    BufferedWriter(OutputStreamWriter(os)).use { writer ->
+                                        writer.write(jsonArray.toString(2))
+                                    }
+                                }
+                                Toast.makeText(
+                                    requireContext(),
+                                    getString(R.string.reading_info_exported_successfully, uri.lastPathSegment ?: ""),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } catch (e: Exception) {
+                                log.error("Failed to export reading info", e)
+                                Toast.makeText(
+                                    requireContext(),
+                                    R.string.failed_to_export_reading_info,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        } else {
+                            Toast.makeText(
+                                requireContext(),
+                                R.string.no_reading_info_to_export,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                })
+            }
+        })
+    }
+
+    private fun importReadingInfoFromUri(uri: Uri) {
+        try {
+            val jsonString = requireContext().contentResolver.openInputStream(uri)?.use { `is` ->
+                BufferedReader(InputStreamReader(`is`)).readText()
+            } ?: return
+
+            val jsonArray = JSONArray(jsonString)
+            val books = ArrayList<BookInfo>()
+            for (i in 0 until jsonArray.length()) {
+                val bookJson = jsonArray.getJSONObject(i)
+                val book = BookInfo()
+                book.fileInfo.fingerprint = bookJson.optString("fingerprint")
+                book.title = bookJson.optString("title")
+                val fileName = bookJson.optString("fileName")
+                book.fileInfo.fileName = fileName
+                book.format = DocumentFormat.byExtension(fileName) ?: DocumentFormat.NONE
+                val authors = bookJson.optString("authors")
+                if (authors.isNotEmpty()) {
+                    book.authors = authors.split("|").toHashSet()
+                }
+                book.readingStatus = BookInfo.ReadingStatus.byOrdinal(bookJson.optInt("status", 0))
+                book.rating = bookJson.optInt("rating", 0)
+
+                val bookmarksArray = bookJson.optJSONArray("bookmarks")
+                if (bookmarksArray != null) {
+                    val bookmarks = ArrayList<Bookmark>()
+                    for (j in 0 until bookmarksArray.length()) {
+                        val bmJson = bookmarksArray.getJSONObject(j)
+                        val bm = Bookmark()
+                        bm.type = bmJson.optInt("type")
+                        bm.percent = bmJson.optInt("percent")
+                        bm.timeStamp = bmJson.optLong("timeStamp")
+                        bm.startPos = bmJson.optString("startPos")
+                        bm.endPos = bmJson.optString("endPos")
+                        bm.titleText = bmJson.optString("titleText")
+                        bm.posText = bmJson.optString("posText")
+                        bm.setCommentText(bmJson.optString("commentText"))
+                        bm.readingTime = bmJson.optLong("readingTime")
+                        bookmarks.add(bm)
+                    }
+                    book.setBookmarks(bookmarks)
+                }
+                books.add(book)
+            }
+
+            mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                override fun run(binder: DBServiceBinder) {
+                    binder.restoreReadingInfo(books, object : DBService.BooleanResultCallback {
+                        override fun onResult(result: Boolean) {
+                            if (result) {
+                                Toast.makeText(
+                                    requireContext(),
+                                    R.string.reading_info_imported_successfully,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                Toast.makeText(
+                                    requireContext(),
+                                    R.string.failed_to_import_reading_info,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    })
+                }
+            })
+        } catch (e: Exception) {
+            log.error("Failed to import reading info", e)
+            Toast.makeText(
+                requireContext(),
+                R.string.failed_to_import_reading_info,
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -221,6 +395,26 @@ class SettingsFragmentMain : PreferenceFragmentCompat(),
                 mODTSaveLogsLauncher?.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
             }
             dialog.showDialog(requireContext())
+            return@setOnPreferenceClickListener true
+        }
+
+        val exportReadingInfoPreference =
+            findPreference<Preference>(SettingsActivity.PREF_KEY_BACKUP_EXPORT_READING_INFO)
+        exportReadingInfoPreference?.setOnPreferenceClickListener {
+            val fileName = "lxreader-backup-${
+                SimpleDateFormat(
+                    "yyyy-MM-dd",
+                    Locale.US
+                ).format(Date())
+            }.json"
+            mExportReadingInfoLauncher?.launch(fileName)
+            return@setOnPreferenceClickListener true
+        }
+
+        val importReadingInfoPreference =
+            findPreference<Preference>(SettingsActivity.PREF_KEY_BACKUP_IMPORT_READING_INFO)
+        importReadingInfoPreference?.setOnPreferenceClickListener {
+            mImportReadingInfoLauncher?.launch(arrayOf("application/json", "application/octet-stream"))
             return@setOnPreferenceClickListener true
         }
     }

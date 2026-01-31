@@ -521,4 +521,15 @@
     <string name="use_by_default_for_new_files">use by default for new files</string>
     <string name="brightness_system_short">Sys.</string>
     <string name="reading_time">Reading time</string>
+    <string name="category_backup_restore">Backup &amp; Restore</string>
+    <string name="export_reading_info">Export reading info</string>
+    <string name="import_reading_info">Import reading info</string>
+    <string name="tap_to_export_reading_info">Tap to export reading progress, bookmarks, and settings</string>
+    <string name="tap_to_import_reading_info">Tap to restore reading progress, bookmarks, and settings</string>
+    <string name="reading_info_exported_successfully">Reading information exported successfully to \"%s\"</string>
+    <string name="failed_to_export_reading_info">Failed to export reading information!</string>
+    <string name="no_reading_info_to_export">No reading information to export</string>
+    <string name="reading_info_imported_successfully">Reading information imported successfully</string>
+    <string name="failed_to_import_reading_info">Failed to import reading information!</string>
+    <string name="reading_info_restore_confirmation">Importing reading information will overwrite current settings and reading progress. Continue?</string>
 </resources>
