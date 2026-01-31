@@ -301,12 +301,12 @@ class ReaderView : SurfaceView, Recyclable {
     private val mKeyLongPressActions = HashMap<Int, ReaderAction?>()
     private var mAllowVolumeKeys = true
     private var mHandleLongKeyPress = false
+
+    @Volatile
     private var mBookReadingStartTime = 0L
+
+    @Volatile
     private var bookReadingDuration = 0L
-        get() {
-            field += Utils.uptimeElapsed(mBookReadingStartTime)
-            return field
-        }
     private var mCurrentBackgroundInfo: SettingsManager.PageBackgroundInfo? = null
     private var mCurrentBackgroundColor: Int = 0
     private var mCanGoBack = false
@@ -1630,8 +1630,10 @@ class ReaderView : SurfaceView, Recyclable {
                                     mBookInfo?.lastPosition?.let {
                                         mmStartPos = it.startPos
                                         bookReadingDuration = it.readingTime
+                                        mBookReadingStartTime = 0L
                                     } ?: run {
                                         bookReadingDuration = 0
+                                        mBookReadingStartTime = 0L
                                     }
                                     applyPerDocumentPropertiesByEngine(initBookInfo, bookInfo)
                                     BackgroundThread.postBackground {
@@ -1718,8 +1720,10 @@ class ReaderView : SurfaceView, Recyclable {
             bookInfo.lastPosition?.let {
                 mmStartPos = it.startPos
                 bookReadingDuration = it.readingTime
+                mBookReadingStartTime = 0L
             } ?: run {
                 bookReadingDuration = 0
+                mBookReadingStartTime = 0L
             }
             log.verbose("LoadDocumentTask : book info $mBookInfo")
             log.verbose("LoadDocumentTask : last position = $mmStartPos")
@@ -3071,16 +3075,32 @@ class ReaderView : SurfaceView, Recyclable {
         mChapterViews.add(chapterView)
     }
 
+    fun updateReadingTimeInBookInfo() {
+        if (mBookOpened) {
+            updateBookReadingStats()
+            mBookInfo?.updateReadingTime(bookReadingDuration)
+        }
+    }
+
+    /**
+     * Sync internal reading duration from BookInfo (e.g. after manual edit in dialog)
+     */
+    fun syncReadingTimeFromBookInfo() {
+        mBookInfo?.lastPosition?.let {
+            bookReadingDuration = it.readingTime
+            log.debug("stats: synced duration from BookInfo: ${bookReadingDuration}ms")
+        }
+    }
+
     /**
      * Save current open book to database
      */
     private fun saveCurrentBookInfo() {
         if (mBookOpened) {
-            updateBookReadingStats()
+            updateReadingTimeInBookInfo()
             mBookInfo?.let {
                 log.verbose("saving last immediately")
                 it.updateAccess()
-                it.updateReadingTime(bookReadingDuration)
                 dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                     override fun run(binder: DBServiceBinder) {
                         binder.saveBookInfo(it)
@@ -5075,7 +5095,10 @@ class ReaderView : SurfaceView, Recyclable {
 
     private fun updateBookReadingStats() {
         if (mBookReadingStartTime > 0L) {
-            bookReadingDuration += Utils.uptimeElapsed(mBookReadingStartTime)
+            val elapsed = Utils.uptimeElapsed(mBookReadingStartTime)
+            bookReadingDuration += elapsed
+            mBookReadingStartTime = Utils.uptime()
+            log.debug("stats: added ${elapsed}ms, total duration: ${bookReadingDuration}ms")
         }
     }
 

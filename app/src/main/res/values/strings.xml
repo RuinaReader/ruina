@@ -98,6 +98,7 @@
     <string name="selectAll">Select all</string>
     <string name="stub" translatable="false">stub</string>
     <string name="stub_long" translatable="false">stub stub stub stub stub stub stub stub stub</string>
+    <string name="invalid_input">Invalid input</string>
     <string name="stub_number" translatable="false">256</string>
     <string name="stub_chapter" translatable="false">Chapter IV</string>
     <string name="stub_comment" translatable="false">Some comment</string>

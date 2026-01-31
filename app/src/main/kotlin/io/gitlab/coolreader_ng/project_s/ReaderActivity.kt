@@ -1505,6 +1505,7 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showBookInfoImpl(bookInfo: BookInfo) {
+        mReaderView?.updateReadingTimeInBookInfo()
         val bookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
             BookCoverManager(
                 this,
@@ -1520,6 +1521,7 @@ class ReaderActivity : AppCompatActivity() {
             }
 
             override fun onInfoChanged(bookInfo: BookInfo) {
+                mReaderView?.syncReadingTimeFromBookInfo()
                 mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                     override fun run(binder: DBServiceBinder) {
                         binder.saveBookInfo(bookInfo, object : DBService.BooleanResultCallback {

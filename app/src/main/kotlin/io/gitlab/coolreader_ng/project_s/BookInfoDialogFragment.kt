@@ -41,6 +41,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.RatingBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.widget.Toolbar
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -48,6 +49,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
@@ -57,6 +59,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import io.gitlab.coolreader_ng.genrescollection.GenresCollection
 import io.gitlab.coolreader_ng.project_s.extensions.inFullscreenWindow
+import java.util.Locale
 import kotlin.math.roundToInt
 
 class BookInfoDialogFragment(
@@ -354,11 +357,33 @@ class BookInfoDialogFragment(
                 val minutes = (totalSeconds % 3600) / 60
                 val seconds = totalSeconds % 60
                 val timeString = if (hours > 0) {
-                    String.format("%02d:%02d:%02d", hours, minutes, seconds)
+                    String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
                 } else {
-                    String.format("%02d:%02d", minutes, seconds)
+                    String.format(Locale.US, "%02d:%02d", minutes, seconds)
                 }
-                readingTimeTextEdit.setText(timeString)
+                readingTimeTextEdit.setText(timeString as CharSequence)
+            }
+            readingTimeTextEdit.doAfterTextChanged {
+                val input = it?.toString() ?: ""
+                try {
+                    val parts = input.split(":").map { s -> s.trim().toLong() }
+                    val millis = when (parts.size) {
+                        1 -> parts[0] * 1000 // ss -> ms
+                        2 -> (parts[0] * 60 + parts[1]) * 1000 // mm:ss -> ms
+                        3 -> (parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000 // hh:mm:ss -> ms
+                        else -> -1L
+                    }
+                    if (millis >= 0) {
+                        bookInfo?.lastPosition?.let { lastPos ->
+                            if (lastPos.readingTime != millis) {
+                                lastPos.readingTime = millis
+                                onActionsListener?.onInfoChanged(bookInfo)
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(context, R.string.invalid_input, Toast.LENGTH_SHORT).show()
+                }
             }
             // File location
             if (Utils.isBookCopiedToInternalAppStorage(requireContext(), bookInfo))
