@@ -305,7 +305,36 @@ do
 	esac
 
 	export PKG_CONFIG_PATH="${libs_prefix}/lib/pkgconfig"
+	if [ -z "${ANDROID_NDK_ROOT}" ]
+	then
+		# Auto-detect latest NDK if not specified
+		if [ -d "${ANDROID_HOME}/ndk" ]; then
+			LATEST_NDK=$(ls -1 "${ANDROID_HOME}/ndk" | sort -V | tail -n 1)
+			ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk/${LATEST_NDK}"
+		elif [ -d "${ANDROID_HOME}/ndk-bundle" ]; then
+			ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk-bundle"
+		else
+			die "NDK not found in ${ANDROID_HOME}/ndk or ${ANDROID_HOME}/ndk-bundle"
+		fi
+	else
+		if [ ! -d "${ANDROID_NDK_ROOT}" ]
+		then
+			echo "Path in ANDROID_NDK_ROOT does not exist!"
+			echo "ANDROID_NDK_ROOT=${ANDROID_NDK_ROOT}"
+			die "abort"
+		fi
+	fi
 	cmake_toolchain_file=${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake
+	if [ -z "${ANDROID_CMAKE}" ]
+	then
+		if [ -d "${ANDROID_HOME}/cmake" ]; then
+			LATEST_CMAKE=$(ls -1 "${ANDROID_HOME}/cmake" | sort -V | tail -n 1)
+			ANDROID_CMAKE="${ANDROID_HOME}/cmake/${LATEST_CMAKE}"
+		else
+			# fallback to system cmake
+			ANDROID_CMAKE=$(which cmake | xargs dirname | xargs dirname)
+		fi
+	fi
 	cmake_add_args="-DCMAKE_TOOLCHAIN_FILE=${cmake_toolchain_file} -DANDROID_ABI=${arch} -DANDROID_STL=c++_static -DZLIB_LIBRARY=z"
 	if [ -z "${ANDROID_PAGE_SIZE_16K}" ]
 	then

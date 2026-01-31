@@ -335,8 +335,10 @@ deploy_package()
 		if [ -d "${ANDROID_HOME}/ndk" ]; then
 			LATEST_NDK=$(ls -1 "${ANDROID_HOME}/ndk" | sort -V | tail -n 1)
 			ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk/${LATEST_NDK}"
+		elif [ -d "${ANDROID_HOME}/ndk-bundle" ]; then
+			ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk-bundle"
 		else
-			die "NDK not found in ${ANDROID_HOME}/ndk"
+			die "NDK not found in ${ANDROID_HOME}/ndk or ${ANDROID_HOME}/ndk-bundle"
 		fi
 	else
 		if [ ! -d "${ANDROID_NDK_ROOT}" ]
@@ -351,6 +353,9 @@ deploy_package()
 		if [ -d "${ANDROID_HOME}/cmake" ]; then
 			LATEST_CMAKE=$(ls -1 "${ANDROID_HOME}/cmake" | sort -V | tail -n 1)
 			ANDROID_CMAKE="${ANDROID_HOME}/cmake/${LATEST_CMAKE}"
+		else
+			# fallback to system cmake
+			ANDROID_CMAKE=$(which cmake | xargs dirname | xargs dirname)
 		fi
 	fi
 	ANDROID_TOOLCHAIN_PATH_BIN="${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/${ANDROID_NDK_HOST_TAG}/bin"
