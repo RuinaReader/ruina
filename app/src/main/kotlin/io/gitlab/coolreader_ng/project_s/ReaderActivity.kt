@@ -725,22 +725,30 @@ class ReaderActivity : AppCompatActivity() {
         super.onStart()
         val isLauncherIntent =
             intent?.action == Intent.ACTION_MAIN && intent?.categories?.contains(Intent.CATEGORY_LAUNCHER) == true
+        log.debug("onStart(): mJustCreated=$mJustCreated, isLauncherIntent=$isLauncherIntent")
         if (mJustCreated || isLauncherIntent) {
             mJustCreated = false
-            if (!processIntent(intent)) {
+            val processed = processIntent(intent)
+            log.debug("onStart(): processIntent(intent) result: $processed")
+            if (!processed) {
                 // the intent can't be processed, running startup action
                 var startupAction = settings.getInt(PropNames.App.STARTUP_ACTION, 0)
+                log.debug("onStart(): startupAction=$startupAction")
                 if (startupAction < PropNames.App.STARTUP_ACTION_LAST_BOOK ||
                     startupAction > PropNames.App.STARTUP_ACTION_LIBRARY
-                )
+                ) {
+                    log.debug("onStart(): startupAction out of range, defaulting to LAST_BOOK")
                     startupAction = PropNames.App.STARTUP_ACTION_LAST_BOOK
+                }
                 when (startupAction) {
                     PropNames.App.STARTUP_ACTION_LIBRARY -> {
+                        log.debug("onStart(): executing STARTUP_ACTION_LIBRARY")
                         openLibraryImpl(-1, false)
                         finish()
                     }
 
                     PropNames.App.STARTUP_ACTION_LAST_BOOK -> {
+                        log.debug("onStart(): executing STARTUP_ACTION_LAST_BOOK")
                         mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                             override fun run(binder: DBServiceBinder) {
                                 binder.getCurrentBook(object : DBService.StringResultCallback {
