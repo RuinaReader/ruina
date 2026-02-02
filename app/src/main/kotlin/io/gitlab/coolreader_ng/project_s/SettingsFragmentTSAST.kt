@@ -31,7 +31,8 @@ class SettingsFragmentTSAST : PreferenceFragmentCompat(),
     private var mProperties = SRProperties()
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        preferenceManager.preferenceDataStore = SettingsActivity.CREPropsDataStorage(mProperties)
+        preferenceManager.preferenceDataStore =
+            SettingsActivity.CREPropsDataStorage(requireContext(), mProperties)
 
         setPreferencesFromResource(R.xml.preferences_tsa_st, rootKey)
 

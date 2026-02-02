@@ -53,23 +53,31 @@ import java.util.Stack
 class SettingsActivity : AppCompatActivity(),
     PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
-    class CREPropsDataStorage(val properties: SRProperties) : PreferenceDataStore() {
+    class CREPropsDataStorage(val context: Context, val properties: SRProperties) :
+        PreferenceDataStore() {
         override fun putBoolean(key: String, value: Boolean) {
             val props = translatePrefKey(key, value.toString())
             for (prop in props)
                 properties.setProperty(prop.first, prop.second ?: "")
+            persist()
         }
 
         override fun putInt(key: String, value: Int) {
             val props = translatePrefKey(key, value.toString())
             for (prop in props)
                 properties.setProperty(prop.first, prop.second ?: "")
+            persist()
         }
 
         override fun putString(key: String, value: String?) {
             val props = translatePrefKey(key, value)
             for (prop in props)
                 properties.setProperty(prop.first, prop.second ?: "")
+            persist()
+        }
+
+        private fun persist() {
+            persistProperties(context, properties)
         }
 
         override fun getBoolean(key: String, defValue: Boolean): Boolean {
@@ -1148,6 +1156,7 @@ class SettingsActivity : AppCompatActivity(),
             if (recreatedFragment is SettingsFragmentStorageHolder) {
                 recreatedFragment.setProperties(mProperties)
             }
+            persistProperties(this, mProperties)
             val emptyBackStack = (0 == supportFragmentManager.backStackEntryCount)
             if (!emptyBackStack)
                 supportFragmentManager.popBackStack()
@@ -1218,6 +1227,15 @@ class SettingsActivity : AppCompatActivity(),
 
     companion object {
         private val log = SRLog.create("settings")
+
+        fun persistProperties(context: Context, properties: SRProperties) {
+            val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            val editor = appPrefs.edit()
+            for (entry in properties.entries) {
+                editor.putString(entry.key.toString(), entry.value.toString())
+            }
+            editor.apply()
+        }
 
         const val PREF_KEY_THEME = "pref_theme"
         const val PREF_KEY_LANG = "pref_language"
