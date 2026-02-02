@@ -19,3 +19,4 @@ local.properties
 *.rej
 /*.diff
 /*.patch
+/tmp
