@@ -1449,7 +1449,7 @@ class ReaderView : SurfaceView, Recyclable {
     } // class DrawPageTask
 
     private inner class UpdateCacheTask : EngineTask() {
-        private var mmTimeout = 10000L
+        private var mmTimeout = 500L
         private var mmIsTimeout = false
 
         fun reschedule() {
