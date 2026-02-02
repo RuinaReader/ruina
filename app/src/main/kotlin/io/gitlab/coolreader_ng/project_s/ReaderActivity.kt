@@ -723,7 +723,9 @@ class ReaderActivity : AppCompatActivity() {
     override fun onStart() {
         log.debug("onStart() enter")
         super.onStart()
-        if (mJustCreated) {
+        val isLauncherIntent =
+            intent?.action == Intent.ACTION_MAIN && intent?.categories?.contains(Intent.CATEGORY_LAUNCHER) == true
+        if (mJustCreated || isLauncherIntent) {
             mJustCreated = false
             if (!processIntent(intent)) {
                 // the intent can't be processed, running startup action
@@ -797,6 +799,8 @@ class ReaderActivity : AppCompatActivity() {
 
     // called that we set launchMode for this activity to "singleInstance"
     override fun onNewIntent(intent: Intent) {
+        log.debug("onNewIntent(): $intent")
+        setIntent(intent)
         super.onNewIntent(intent)
         processIntent(intent)
     }
@@ -1164,6 +1168,8 @@ class ReaderActivity : AppCompatActivity() {
 
         props.applyDefault(PropNames.Engine.PROP_CACHE_VALIDATION_ENABLED, true)
         props.applyDefault(PropNames.Engine.PROP_MIN_FILE_SIZE_TO_CACHE, 1 * 1024 * 1024)
+
+        props.applyDefault(PropNames.App.STARTUP_ACTION, PropNames.App.STARTUP_ACTION_LAST_BOOK)
 
         mSettingsManager?.setSettings(props, false)
     }
