@@ -120,9 +120,13 @@ class LVDocViewWrapper {
             log.error("Attempt to call a native function with an uninitialized object.")
             return false
         }
+        val start = System.currentTimeMillis()
         synchronized(mSyncObject) {
             renderPageBitmap_native(mNativeDataPointer, bitmap, render_bpp)
         }
+        val duration = System.currentTimeMillis() - start
+        if (duration > 50)
+            log.info("renderPageBitmap took $duration ms")
         return true
     }
 
@@ -146,9 +150,15 @@ class LVDocViewWrapper {
             log.error("Attempt to call a native function with an uninitialized object.")
             return false
         }
+        val start = System.currentTimeMillis()
+        val res: Boolean
         synchronized(mSyncObject) {
-            return processCommand_native(mNativeDataPointer, command, param)
+            res = processCommand_native(mNativeDataPointer, command, param)
         }
+        val duration = System.currentTimeMillis() - start
+        if (duration > 50)
+            log.info("processCommand($command, $param) took $duration ms")
+        return res
     }
 
     fun requestRender(): Boolean {
