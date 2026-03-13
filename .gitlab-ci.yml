@@ -7,6 +7,7 @@ variables:
   ANDROID_NDK_VERSION: "29.0.14206865"
   ANDROID_SDK_VERSION: "10406996"
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  ANDROID_HOME: "$CI_PROJECT_DIR/android-sdk"
   ANDROID_SDK_ROOT: "$CI_PROJECT_DIR/android-sdk"
 
 stages:
@@ -16,14 +17,17 @@ stages:
   - build-app
 
 before_script:
+  - export DEBIAN_FRONTEND=noninteractive
   - apt-get update
   - apt-get install -y --no-install-recommends openjdk-17-jdk git cmake curl unzip build-essential pkg-config zlib1g-dev libpng-dev libjpeg-dev libfreetype6-dev libfontconfig1-dev libharfbuzz-dev libfribidi-dev libunibreak-dev libutf8proc-dev libzstd-dev
   # Android SDK/NDK Setup
-  - mkdir -p $CI_PROJECT_DIR/android-sdk
-  - export ANDROID_SDK_ROOT=$CI_PROJECT_DIR/android-sdk
-  - curl -o sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip
-  - unzip sdk.zip -d $ANDROID_SDK_ROOT/cmdline-tools
+  - mkdir -p $ANDROID_SDK_ROOT ~/.android
+  - touch ~/.android/repositories.cfg
+  - curl -fsSL -o sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip
+  - rm -rf $ANDROID_SDK_ROOT/cmdline-tools/latest
+  - unzip -q -o sdk.zip -d $ANDROID_SDK_ROOT/cmdline-tools
   - mv $ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools $ANDROID_SDK_ROOT/cmdline-tools/latest
+  - rm -f sdk.zip
   - yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_SDK_ROOT "platform-tools" "platforms;android-${ANDROID_COMPILE_SDK}" "build-tools;${ANDROID_BUILD_TOOLS}" "ndk;${ANDROID_NDK_VERSION}" "cmake;${ANDROID_CMAKE_VERSION}"
   - yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_SDK_ROOT --licenses
 
@@ -54,7 +58,7 @@ build-crengine:
   script:
     - cd $CI_PROJECT_DIR/tools/crengine-ng-build
     - echo -e "ANDROID_HOME=${CI_PROJECT_DIR}/android-sdk\nANDROID_NDK_ROOT=${CI_PROJECT_DIR}/android-sdk/ndk/${ANDROID_NDK_VERSION}\nANDROID_CMAKE=${CI_PROJECT_DIR}/android-sdk/cmake/${ANDROID_CMAKE_VERSION}\nANDROID_NDK_HOST_TAG=linux-x86_64\nMAKE_OPTS=\"-j10\"\nANDROID_PAGE_SIZE_16K=OFF\nCRENGINE_CMAKE_EXTRA_ARGS=\"-DWITH_POPPLER=OFF\"" > make.conf
-    - ./build-all.sh release --verbose
+    - ./build-all.sh release --clean --verbose
   artifacts:
     paths:
       - native-libs/
@@ -67,8 +71,10 @@ build-app:
       artifacts: true
   script:
     - cd $CI_PROJECT_DIR
+    - export ANDROID_HOME=$CI_PROJECT_DIR/android-sdk
     - export ANDROID_SDK_ROOT=$CI_PROJECT_DIR/android-sdk
-    - ./gradlew assembleRelease
+    - chmod +x ./gradlew
+    - ./gradlew --no-daemon assembleRelease
   artifacts:
     paths:
       - $CI_PROJECT_DIR/app/build/outputs/apk/release/app-release.apk

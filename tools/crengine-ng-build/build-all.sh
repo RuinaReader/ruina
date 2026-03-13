@@ -314,7 +314,9 @@ do_configure()
 		-DFREETYPE_INCLUDE_DIRS="${libs_prefix}/include/freetype2" \
 		-DFREETYPE_LIBRARY="${libs_prefix}/lib/libfreetype.a" \
 		-DHarfBuzz_INCLUDE_DIR="${libs_prefix}/include/harfbuzz" \
+		-DHarfBuzz_INCLUDE_DIRS="${libs_prefix}/include/harfbuzz" \
 		-DHarfBuzz_LIBRARY="${libs_prefix}/lib/libharfbuzz.a" \
+		-DHARFBUZZ_HB_FT_H_FILE="${libs_prefix}/include/harfbuzz/hb-ft.h" \
 		-DFRIBIDI_INCLUDE_DIR="${libs_prefix}/include/fribidi" \
 		-DFRIBIDI_LIBRARY="${libs_prefix}/lib/libfribidi.a" \
 		-DLIBUNIBREAK_INCLUDE_DIR="${libs_prefix}/include/" \
