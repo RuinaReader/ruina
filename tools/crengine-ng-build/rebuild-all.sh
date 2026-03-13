@@ -35,5 +35,6 @@ then
 	echo "  relwithdebinfo"
 	die "Terminated"
 fi
+shift
 
-./build-all.sh ${buildtype} clean
+./build-all.sh ${buildtype} --clean "$@"

@@ -44,6 +44,7 @@ export PATH="${ANDROID_TOOLCHAIN_PATH_BIN}:${ANDROID_TOOLS_PATH_BIN}:${PATH}"
 tmpd="./tmp"
 libs_prefix_base=`realpath ../../native-libs/prefix`
 target_dir_base=`realpath ../../native-libs`
+cre_source_dir=
 
 die()
 {
@@ -62,12 +63,20 @@ then
 	echo "  relwithdebinfo"
 	die "Terminated"
 fi
+shift
 clean_mode=no
-mode=$2
-if [ "x${mode}" = "xclean" ]
-then
-	clean_mode=yes
-fi
+verbose_mode=no
+while [ -n "$1" ]
+do
+	if [ "x$1" = "xclean" -o "x$1" = "x--clean" ]
+	then
+		clean_mode=yes
+	elif [ "x$1" = "x--verbose" -o "x$1" = "x-V" ]
+	then
+		verbose_mode=yes
+	fi
+	shift
+done
 
 cmake_build_type=
 prefix_prefix=
@@ -165,6 +174,32 @@ do_prepare_git_source()
 			return 1
 		fi
 		git clone "${CRENGINE_NG_GIT_URL}" "${clone_dir}" || return 1
+	else
+		# If directory exists but is not a git repo, only auto-clone if it is empty.
+		if [ ! -e "${clone_dir}/.git" ]
+		then
+			if [ -z "${CRENGINE_NG_GIT_URL}" ]
+			then
+				echo "${clone_dir} exists but is not a git repository and CRENGINE_NG_GIT_URL is empty"
+				return 1
+			fi
+			if [ -z "$(ls -A "${clone_dir}")" ]
+			then
+				rmdir "${clone_dir}" || return 1
+				git clone "${CRENGINE_NG_GIT_URL}" "${clone_dir}" || return 1
+			else
+				echo "${clone_dir} exists, is not a git repository, and is not empty"
+				return 1
+			fi
+		fi
+	fi
+
+	local repo_root
+	repo_root=$(git -C "${clone_dir}" rev-parse --show-toplevel 2>/dev/null) || return 1
+	if [ "x${repo_root}" != "x${clone_dir}" ]
+	then
+		echo "${clone_dir} does not point to its own git repository root"
+		return 1
 	fi
 
 	local remote="${CRENGINE_NG_GIT_REMOTE}"
@@ -186,21 +221,50 @@ do_prepare_git_source()
 	return 0
 }
 
+do_resolve_source_dir()
+{
+	local base="${tmpd}/${SRCDIR}"
+	if [ -f "${base}/CMakeLists.txt" ]
+	then
+		cre_source_dir="${base}"
+		return 0
+	fi
+	if [ -f "${base}/crengine/CMakeLists.txt" ]
+	then
+		cre_source_dir="${base}/crengine"
+		return 0
+	fi
+	if [ -f "${base}/crengine-ng/CMakeLists.txt" ]
+	then
+		cre_source_dir="${base}/crengine-ng"
+		return 0
+	fi
+	echo "Cannot locate CMakeLists.txt in source tree: ${base}"
+	return 1
+}
+
 do_unpack()
 {
+	local tar_verbose_opts=
+	local rm_verbose_opts=
+	if [ "x${verbose_mode}" = "xyes" ]
+	then
+		tar_verbose_opts="-v"
+		rm_verbose_opts="-v"
+	fi
 	pushd "$tmpd"
 	local ret=
 	test -f "${SRCDIR}" && exist=y
 	if [ ! -d "${SRCDIR}" ]
 	then
-		tar -xvjf ${SRCFILE}
+		tar -xj ${tar_verbose_opts} -f ${SRCFILE}
 		ret=$?
 	else
 		ret=0
 	fi
 	if [ $ret -ne 0 ]
 	then
-		rm -rfv ./${SRCDIR}
+		rm -rf ${rm_verbose_opts} ./${SRCDIR}
 	fi
 	popd
 	return $ret
@@ -208,17 +272,35 @@ do_unpack()
 
 do_clean()
 {
-	rm -v *.log
-	make clean
+	local rm_verbose_opts=
+	local cmake_verbose_opts=
+	if [ "x${verbose_mode}" = "xyes" ]
+	then
+		rm_verbose_opts="-v"
+		cmake_verbose_opts="--verbose"
+	fi
+	rm -f ${rm_verbose_opts} *.log
+	if [ ! -f "CMakeCache.txt" ]
+	then
+		return 0
+	fi
+	if [ ! -f "build.ninja" -a ! -f "Makefile" ]
+	then
+		return 0
+	fi
+	cmake --build . --target=clean ${cmake_verbose_opts}
+	return $?
 }
 
 do_configure()
 {
+	local cmake_user_args=
+	cmake_user_args="${CRENGINE_CMAKE_EXTRA_ARGS}"
 	# We cannot set CMAKE_FIND_ROOT_PATH_MODE_LIBRARY to "BOTH" 
 	# because there is a risk that libraries from the host system 
 	# will be found instead of the CMAKE_PREFIX_PATH path.
 	# Therefore, specifying CMAKE_PREFIX_PATH does not make sense.
-	cmake -G 'Unix Makefiles' \
+	cmake -G "${CMAKE_GENERATOR}" \
 		-DCMAKE_BUILD_TYPE=${cmake_build_type} \
 		-DCMAKE_INSTALL_PREFIX="${prefix}" \
 		${cmake_add_args} \
@@ -274,33 +356,66 @@ do_configure()
 		-DBUILD_TOOLS=OFF \
 		-DENABLE_UNITTESTING=OFF \
 		-DENABLE_LTO=OFF \
-		"${tmpd}/${SRCDIR}" 2>&1 | tee conf.log
+		${cmake_user_args} \
+		"${cre_source_dir}" 2>&1 | tee conf.log
+	return ${PIPESTATUS[0]}
 }
 
 do_make()
 {
-	make ${MAKE_OPTS} VERBOSE=1 2>&1 | tee make.log
+	local cmake_verbose_opts=
+	if [ "x${verbose_mode}" = "xyes" ]
+	then
+		cmake_verbose_opts="--verbose"
+	fi
+	cmake --build . ${MAKE_OPTS} ${cmake_verbose_opts} 2>&1 | tee make.log
+	return ${PIPESTATUS[0]}
 }
 
 do_install()
 {
-	make install 2>&1 | tee install.log
+	local cmake_verbose_opts=
+	if [ "x${verbose_mode}" = "xyes" ]
+	then
+		cmake_verbose_opts="--verbose"
+	fi
+	cmake --build . ${MAKE_OPTS} --target=install ${cmake_verbose_opts} 2>&1 | tee install.log
+	return ${PIPESTATUS[0]}
 }
 
 do_strip()
 {
+	local strip_verbose_opts=
+	if [ "x${verbose_mode}" = "xyes" ]
+	then
+		strip_verbose_opts="-v"
+	fi
 	local target1="${prefix}/lib/libcrengine-ng.a"
 	local target2="${prefix}/lib/libcrengine-ng.so"
-	local strip_exe="llvm-strip"
-	local strip_args="--strip-debug"
+	local strip_exe=
+	local strip_args="--strip-debug ${strip_verbose_opts}"
 	local have_strip=
+	case "${arch}" in
+	"arm64-v8a")
+		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/aarch64-linux-android-strip"
+		;;
+	"armeabi-v7a")
+		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/arm-linux-androideabi-strip"
+		;;
+	"x86_64")
+		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/x86_64-linux-android-strip"
+		;;
+	"x86")
+		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/i686-linux-android-strip"
+		;;
+	esac
 	which ${strip_exe} > /dev/null 2>&1 && have_strip=yes
 	if [ "x${have_strip}" != "xyes" ]
 	then
-		strip_exe="llvm-objcopy"
+		strip_exe="${ANDROID_TOOLCHAIN_PATH_BIN}/llvm-objcopy"
 		strip_args="--strip-debug"
+		which ${strip_exe} > /dev/null 2>&1 && have_strip=yes
 	fi
-	which ${strip_exe} > /dev/null 2>&1 && have_strip=yes
 	if [ "x${have_strip}" != "xyes" ]
 	then
 		echo "I'm sorry, 'strip' tool not found, skipping..."
@@ -325,6 +440,33 @@ else
 	do_fetch || die "fetch failed!"
 	do_unpack || die "unpack failed"
 fi
+do_resolve_source_dir || die "source layout check failed"
+echo "Using cmake source dir: ${cre_source_dir}"
+
+which ninja > /dev/null 2>&1 && have_ninja=yes
+if [ "x${have_ninja}" = "xyes" ]
+then
+	CMAKE_GENERATOR="Ninja"
+fi
+if [ -z "${CMAKE_GENERATOR}" ]
+then
+	case "${ANDROID_NDK_HOST_TAG}" in
+	windows-*)
+		case "$SHELL" in
+		*bash|*sh)
+			CMAKE_GENERATOR="MSYS Makefiles"
+			;;
+		*)
+			CMAKE_GENERATOR="MinGW Makefiles"
+			;;
+		esac
+		;;
+	*)
+		CMAKE_GENERATOR="Unix Makefiles"
+		;;
+	esac
+fi
+export CMAKE_GENERATOR
 
 for arch in $arch_list
 do
@@ -382,7 +524,7 @@ do
 			ANDROID_CMAKE=$(which cmake | xargs dirname | xargs dirname)
 		fi
 	fi
-	cmake_add_args="-DCMAKE_TOOLCHAIN_FILE=${cmake_toolchain_file} -DANDROID_ABI=${arch} -DANDROID_STL=c++_static -DZLIB_LIBRARY=z"
+	cmake_add_args="-DCMAKE_TOOLCHAIN_FILE=${cmake_toolchain_file} -DANDROID_ABI=${arch} -DANDROID_PLATFORM=android-21 -DANDROID_STL=c++_static -DZLIB_LIBRARY=z"
 	if [ -z "${ANDROID_PAGE_SIZE_16K}" ]
 	then
 		case "${arch}" in
@@ -414,8 +556,13 @@ do
 	popd
 
 	# Cleanup
+	rm_verbose_opts=
+	if [ "x${verbose_mode}" = "xyes" ]
+	then
+		rm_verbose_opts="-v"
+	fi
 	if [ "x${clean_mode}" = "xyes" ]
 	then
-		rm -rfv "./${build_dir}"
+		rm -rf ${rm_verbose_opts} "./${build_dir}"
 	fi
 done
