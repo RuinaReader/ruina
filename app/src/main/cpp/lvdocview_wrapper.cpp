@@ -29,14 +29,81 @@
 #include "crjni-accessors.h"
 #include "jnigraphicslib.h"
 #include "lvdocviewcallback-jnibridge.h"
+#include "lvdocviewcmd_extra.h"
 
+#include <lvcolordrawbuf.h>
 #include <lvgraydrawbuf.h>
 #include <lvstreamutils.h>
 #include <ldomdocument.h>
+#include <crbookformats.h>
+
+#include <sys/stat.h>
+#include <algorithm>
+#include <ctime>
+#include <string>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+static bool isPdfFileName(const lString32 &fileName) {
+    lString32 lower = fileName;
+    lower.lowercase();
+    return lower.endsWith(cs32(".pdf"));
+}
+
+static int getPdfPercent(const LVPdfViewWrapperPrivate *pdfView) {
+    const int pageCount = pdfView->getPageCount();
+    const int currentPage = pdfView->getCurrentPage();
+    if (pageCount <= 1)
+        return 0;
+    int percent = (int) ((lInt64) currentPage * 10000 / (pageCount - 1));
+    if (percent < 0)
+        percent = 0;
+    if (percent > 10000)
+        percent = 10000;
+    return percent;
+}
+
+static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo, LVPdfViewWrapperPrivate *pdfView) {
+    CRObjectAccessor bookinfo(env_, jinfo);
+
+    const lString32 filePath = pdfView->getFilePath();
+    const lString32 fileName = LVExtractFilename(filePath);
+    const lString32 title = LVExtractFilenameWithoutExtension(filePath);
+
+    CRStringField(bookinfo, "title").set(title);
+    CRObjectField(bookinfo, "authors", "Ljava/util/Set;").set(nullptr);
+    CRStringField(bookinfo, "series").setObject(nullptr);
+    CRObjectField(bookinfo, "seriesNumber", "Ljava/lang/Integer;").set(nullptr);
+    CRStringField(bookinfo, "language").setObject(nullptr);
+    CRObjectField(bookinfo, "keywords", "Ljava/util/Set;").set(nullptr);
+    CRStringField(bookinfo, "description").setObject(nullptr);
+
+    CRObjectField formatField(bookinfo, "format", "L" PACKAGE_SIG "/DocumentFormat;");
+    jobject currentFormat = formatField.getObject();
+    if (currentFormat != nullptr) {
+        jclass formatClazz = env_->GetObjectClass(currentFormat);
+        jmethodID byId = env_->GetStaticMethodID(formatClazz, "byId",
+                                                 "(I)L" PACKAGE_SIG "/DocumentFormat;");
+        jobject jformat = env_->CallStaticObjectMethod(formatClazz, byId, doc_format_pdf);
+        formatField.set(jformat);
+    }
+
+    CRObjectAccessor fileinfo(env_, CRFieldAccessor(bookinfo, "fileInfo", "L" PACKAGE_SIG "/FileInfo;").getObject());
+    CRStringField(fileinfo, "fingerprint").set(lString32::empty_str);
+    CRStringField(fileinfo, "pathName").set(filePath);
+    CRStringField(fileinfo, "fileName").set(fileName);
+    CRStringField(fileinfo, "dirPath").set(LVExtractPath(filePath, false));
+    CRBooleanField(fileinfo, "isArchive").set(false);
+    CRStringField(fileinfo, "archiveName").setObject(nullptr);
+    CRLongField(fileinfo, "arcSize").set(0);
+    CRLongField(fileinfo, "packSize").set(0);
+
+    struct stat st;
+    const std::string filePathUtf8 = UnicodeToUtf8(filePath).c_str();
+    CRLongField(fileinfo, "size").set((stat(filePathUtf8.c_str(), &st) == 0) ? st.st_size : 0);
+}
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
@@ -75,6 +142,20 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_loadDocument_1native
     auto *wrapper = (LVDocViewWrapperPrivate *) instance;
     auto *doc = wrapper->getDocView();
     auto filename = env.fromJavaString(jfilename);
+
+    if (isPdfFileName(filename)) {
+        CRLog::info("Loading PDF document %s", LCSTR(filename));
+        wrapper->closeBook();
+        auto *pdfView = new LVPdfViewWrapperPrivate();
+        if (!pdfView->loadDocument(filename)) {
+            delete pdfView;
+            CRLog::error("PDF document %s was not loaded", LCSTR(filename));
+            return JNI_FALSE;
+        }
+        wrapper->setPdfView(pdfView);
+        return JNI_TRUE;
+    }
+
     LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
     CRLog::info("Loading document %s", LCSTR(filename));
     auto res = doc->LoadDocument(filename.c_str(), metadataOnly != JNI_FALSE);
@@ -153,7 +234,16 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_renderPageBitmap_1nati
     //CRLog::trace("syncPageBitmap_native() calling bitmap->lock");
     LVDrawBuf *drawbuf = BitmapAccessorInterface::getInstance()->lock(env, bitmap);
     if (nullptr != drawbuf) {
-        if (render_bpp >= 16) {
+        if (wrapper->isPdfDocumentOpened()) {
+            auto *pdfView = wrapper->getPdfView();
+            if (render_bpp >= 16) {
+                pdfView->draw(*drawbuf);
+            } else {
+                LVColorDrawBuf colorBuf(drawbuf->GetWidth(), drawbuf->GetHeight(), 32);
+                pdfView->draw(colorBuf);
+                colorBuf.DrawTo(drawbuf, 0, 0, 0, nullptr);
+            }
+        } else if (render_bpp >= 16) {
             // native color depth
             docview->Draw(*drawbuf, false);
         } else {
@@ -178,6 +268,10 @@ JNIEXPORT void JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_resize_1native
         (JNIEnv *_env, jobject _this, jlong instance, jint width, jint height) {
     auto *wrapper = (LVDocViewWrapperPrivate *) instance;
+    if (wrapper->isPdfDocumentOpened()) {
+        wrapper->getPdfView()->resize(width, height);
+        return;
+    }
     auto *doc = wrapper->getDocView();
     LVDocViewCallbackJNIBridge callback(_env, doc, _this);
     doc->Resize(width, height);
@@ -193,6 +287,11 @@ JNIEXPORT jboolean JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_processCommand_1native
         (JNIEnv *_env, jobject _this, jlong instance, jint command, jint param) {
     auto *wrapper = (LVDocViewWrapperPrivate *) instance;
+    if (wrapper->isPdfDocumentOpened()) {
+        if (command == DCMD_CLOSE_BOOK)
+            return wrapper->closeBook() ? JNI_TRUE : JNI_FALSE;
+        return wrapper->getPdfView()->processCommand(command, param) ? JNI_TRUE : JNI_FALSE;
+    }
     LVDocViewCallbackJNIBridge callback(_env, wrapper->getDocView(), _this);
     //CRLog::trace("processCommand_native(%d, %d) -- passing to LVDocView", cmd, param);
     return wrapper->processCommand((LVDocCmd) command, param) != 0 ? JNI_TRUE : JNI_FALSE;
@@ -207,6 +306,25 @@ JNIEXPORT jobject JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getCurrentPageBookmark_1native
         (JNIEnv *_env, jobject _this, jlong instance) {
     auto *wrapper = (LVDocViewWrapperPrivate *) instance;
+    if (wrapper->isPdfDocumentOpened()) {
+        auto *pdfView = wrapper->getPdfView();
+        jclass cls = _env->FindClass(PACKAGE_SIG "/Bookmark");
+        jmethodID mid = _env->GetMethodID(cls, "<init>", "()V");
+        jobject obj = _env->NewObject(cls, mid);
+        CRObjectAccessor acc(_env, obj);
+        const int pageNo = pdfView->getCurrentPage();
+        const int pageCount = pdfView->getPageCount();
+        lString32 pageText = cs32("Page ") + lString32::itoa(pageNo + 1) + cs32(" / ") + lString32::itoa(pageCount);
+        CRStringField(acc, "startPos").set(cs32("pdf:") + lString32::itoa(pageNo));
+        CRStringField(acc, "endPos").set(lString32::empty_str);
+        CRStringField(acc, "titleText").set(pageText);
+        CRStringField(acc, "posText").set(pageText);
+        CRStringField(acc, "commentText").set(lString32::empty_str);
+        CRIntField(acc, "percent").set(getPdfPercent(pdfView));
+        CRIntField(acc, "type").set(0);
+        CRLongField(acc, "timeStamp").set((lInt64) time(nullptr) * 1000);
+        return obj;
+    }
     auto *doc = wrapper->getDocView();
     if (!doc->isDocumentOpened())
         return nullptr;
@@ -261,6 +379,27 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getPositionProps_1nati
         (JNIEnv *_env, jobject _this, jlong instance, jstring _path, jboolean extInfo) {
     CRJNIEnv env(_env);
     auto *wrapper = (LVDocViewWrapperPrivate *) instance;
+    if (wrapper->isPdfDocumentOpened()) {
+        auto *pdfView = wrapper->getPdfView();
+        jclass cls = _env->FindClass(PACKAGE_SIG "/PositionProperties");
+        jmethodID mid = _env->GetMethodID(cls, "<init>", "()V");
+        jobject obj = _env->NewObject(cls, mid);
+        CRObjectAccessor v(_env, obj);
+        int pageNo = pdfView->getCurrentPage();
+        int pageCount = pdfView->getPageCount();
+        CRIntField(v, "x").set(0);
+        CRIntField(v, "y").set(pageNo);
+        CRIntField(v, "fullHeight").set(std::max(1, pageCount));
+        CRIntField(v, "pageHeight").set(1);
+        CRIntField(v, "pageWidth").set(1);
+        CRIntField(v, "pageNo").set(pageNo);
+        CRIntField(v, "pageCount").set(pageCount);
+        CRIntField(v, "pageMode").set(1);
+        CRIntField(v, "charCount").set(0);
+        CRIntField(v, "imageCount").set(0);
+        CR_UNUSED3(env, _path, extInfo);
+        return obj;
+    }
     auto *doc = wrapper->getDocView();
     if (!doc->isDocumentOpened())
         CRLog::warn("getPositionProps_native: document is not opened");
@@ -596,6 +735,11 @@ JNIEXPORT void JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_updateBookInfo_1native
         (JNIEnv *env_, jobject this_, jlong instance, jobject jinfo, jboolean updatePath) {
     auto *wrapper = (LVDocViewWrapperPrivate *) instance;
+    if (wrapper->isPdfDocumentOpened()) {
+        CR_UNUSED2(this_, updatePath);
+        updatePdfBookInfo(env_, jinfo, wrapper->getPdfView());
+        return;
+    }
     auto *doc = wrapper->getDocView();
     if (!doc->isDocumentOpened()) {
         CRLog::warn("updateBookInfo_native(): document is not open!");

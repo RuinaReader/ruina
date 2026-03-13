@@ -11,3 +11,4 @@
 *.patch
 *.bak
 .DS_*
+/git-src

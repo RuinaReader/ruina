@@ -32,6 +32,7 @@ static void s_getBatteryIcons(LVRefVec<LVImageSource> &icons, lUInt32 color, int
 
 LVDocViewWrapperPrivate::LVDocViewWrapperPrivate() {
     m_doc = new LVDocView(32, false);
+    pdfView = nullptr;
     m_batteryIconColor = 0x000000;
     m_batteryIconSize = -1;
     m_doc->setMinFontSize(8);
@@ -80,14 +81,21 @@ lString32 LVDocViewWrapperPrivate::getLink(int x, int y, int r) {
 }
 
 bool LVDocViewWrapperPrivate::closeBook() {
+    bool closed = false;
+    if (pdfView != nullptr) {
+        pdfView->close();
+        delete pdfView;
+        pdfView = nullptr;
+        closed = true;
+    }
     if (m_doc->isDocumentOpened()) {
         m_doc->savePosition();
         m_doc->getDocument()->updateMap();
         //saveHistory(lString32::empty_str);
         m_doc->close();
-        return true;
+        closed = true;
     }
-    return false;
+    return closed;
 }
 
 int LVDocViewWrapperPrivate::processCommand(LVDocCmd command, int param) {

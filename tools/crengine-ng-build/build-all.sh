@@ -148,6 +148,44 @@ do_fetch()
 	test "x$valid" = "xy" && return 0 || return 1
 }
 
+do_prepare_git_source()
+{
+	if [ -z "${CRENGINE_NG_GIT_CLONE_DIR}" ]
+	then
+		return 1
+	fi
+
+	local clone_dir
+	clone_dir=`realpath -m "${CRENGINE_NG_GIT_CLONE_DIR}"`
+	if [ ! -d "${clone_dir}" ]
+	then
+		if [ -z "${CRENGINE_NG_GIT_URL}" ]
+		then
+			echo "CRENGINE_NG_GIT_URL is empty, cannot clone source"
+			return 1
+		fi
+		git clone "${CRENGINE_NG_GIT_URL}" "${clone_dir}" || return 1
+	fi
+
+	local remote="${CRENGINE_NG_GIT_REMOTE}"
+	local ref="${CRENGINE_NG_GIT_REF}"
+	[ -z "${remote}" ] && remote="origin"
+	[ -z "${ref}" ] && ref="main"
+
+	if _var_value_is_true "${CRENGINE_NG_GIT_CLONE_UPDATE}"
+	then
+		git -C "${clone_dir}" fetch "${remote}" || return 1
+	fi
+
+	git -C "${clone_dir}" checkout "${ref}" || return 1
+
+	mkdir -p "${tmpd}" || return 1
+	rm -rf "${tmpd}/${SRCDIR}"
+	ln -s "${clone_dir}" "${tmpd}/${SRCDIR}" || return 1
+
+	return 0
+}
+
 do_unpack()
 {
 	pushd "$tmpd"
@@ -221,6 +259,10 @@ do_configure()
 		-DWITH_FRIBIDI=ON \
 		-DWITH_ZSTD=ON \
 		-DWITH_UTF8PROC=ON \
+		-DWITH_POPPLER=ON \
+		-DPOPPLER_CPP_INCLUDE_DIR="${libs_prefix}/include" \
+		-DPOPPLER_CPP_LIBRARY="${libs_prefix}/lib/libpoppler-cpp.a" \
+		-DPOPPLER_CORE_LIBRARY="${libs_prefix}/lib/libpoppler.a" \
 		-DUSE_GIF=ON \
 		-DUSE_NANOSVG=ON \
 		-DUSE_CHM=ON \
@@ -276,8 +318,13 @@ do_strip()
 
 mkdir -p "${tmpd}" || die "mkdir failed!"
 tmpd=`realpath ${tmpd}`
-do_fetch || die "fetch failed!"
-do_unpack || die "unpack failed"
+if do_prepare_git_source
+then
+	echo "Using git source: ${tmpd}/${SRCDIR}"
+else
+	do_fetch || die "fetch failed!"
+	do_unpack || die "unpack failed"
+fi
 
 for arch in $arch_list
 do

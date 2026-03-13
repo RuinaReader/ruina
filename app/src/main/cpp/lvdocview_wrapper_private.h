@@ -29,6 +29,8 @@
 #include <crprops.h>
 #include <crtimerutil.h>
 
+#include "lvpdfview_wrapper_private.h"
+
 class LVDocViewWrapperPrivate {
 public:
     LVDocViewWrapperPrivate();
@@ -67,8 +69,21 @@ public:
         m_pendingViewMode = mode;
     }
 
+    bool isPdfDocumentOpened() const {
+        return pdfView != nullptr && pdfView->isDocumentOpened();
+    }
+
+    LVPdfViewWrapperPrivate *getPdfView() const {
+        return pdfView;
+    }
+
+    void setPdfView(LVPdfViewWrapperPrivate *view) {
+        pdfView = view;
+    }
+
 private:
     LVDocView *m_doc;
+    LVPdfViewWrapperPrivate *pdfView;
     CRPropRef m_props;
     lUInt32 m_batteryIconColor;
     int m_batteryIconSize;

@@ -186,7 +186,17 @@ enum class DocumentFormat(
         9,
         arrayOf(".md", ".mkd", ".markdown"),
         arrayOf("text/markdown")
-    );  // doc_format_md,
+    ),  // doc_format_md,
+    PDF(
+        "htm.css",
+        R.raw.htm,
+        R.mipmap.cr3_browser_book_md,
+        false,
+        false,
+        14,
+        arrayOf(".pdf"),
+        arrayOf("application/pdf")
+    );  // doc_format_pdf,
     // don't forget update getDocFormatName() when changing this enum
     // Add new types of formats only at the end of this enum to save the correct format number in the history file/database!
     //} doc_format_t;
