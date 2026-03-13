@@ -11,8 +11,8 @@
 #ifndef LVPDFVIEW_H
 #define LVPDFVIEW_H
 
-#include <lvstring.h>
 #include <lvdrawbuf.h>
+#include <lvstring.h>
 
 /**
  * Fixed-layout PDF viewer backed by the Poppler C++ library.
@@ -26,55 +26,55 @@
  */
 class LVPdfView {
 public:
-    LVPdfView();
-    ~LVPdfView();
+  LVPdfView();
+  ~LVPdfView();
 
-    /**
-     * Open a PDF file from the file-system.
-     * Returns true on success.
-     */
-    bool LoadDocument(const lString32 &path);
+  /**
+   * Open a PDF file from the file-system.
+   * Returns true on success.
+   */
+  bool LoadDocument(const lString32 &path);
 
-    /** Close the current document and free all resources. */
-    void Close();
+  /** Close the current document and free all resources. */
+  void Close();
 
-    /** Update the viewport dimensions (pixels). Triggers a zoom recalculation. */
-    void Resize(int width, int height);
+  /** Update the viewport dimensions (pixels). Triggers a zoom recalculation. */
+  void Resize(int width, int height);
 
-    /**
-     * Render the current page into drawBuf.
-     * The buffer is filled with a white background first; the PDF page is
-     * rendered on top at the current zoom and scroll position.
-     *
-     * Pixels are written in crengine's internal BGRX 32-bit format so that
-     * LVColorDrawBufEx::convert() produces the correct Android RGBA_8888 output.
-     */
-    void Draw(LVDrawBuf &drawBuf);
+  /**
+   * Render the current page into drawBuf.
+   * The buffer is filled with a white background first; the PDF page is
+   * rendered on top at the current zoom and scroll position.
+   *
+   * Pixels are written in crengine's internal BGRX 32-bit format so that
+   * LVColorDrawBufEx::convert() produces the correct Android RGBA_8888 output.
+   */
+  void Draw(LVDrawBuf &drawBuf);
 
-    /**
-     * Handle a DCMD_* navigation command.
-     * Supported: DCMD_BEGIN(100), DCMD_END(110),
-     *            DCMD_PAGEUP(102), DCMD_PAGEDOWN(103),
-     *            DCMD_LINEUP(101), DCMD_LINEDOWN(104),
-     *            DCMD_SCROLL_BY(127),
-     *            DCMD_GO_PAGE(112),
-     *            DCMD_ZOOM_IN(113), DCMD_ZOOM_OUT(114).
-     * Returns true if the command was consumed and a redraw is necessary.
-     */
-    bool ProcessCommand(int cmd, int param);
+  /**
+   * Handle a DCMD_* navigation command.
+   * Supported: DCMD_BEGIN(100), DCMD_END(110),
+   *            DCMD_PAGEUP(102), DCMD_PAGEDOWN(103),
+   *            DCMD_LINEUP(101), DCMD_LINEDOWN(104),
+   *            DCMD_SCROLL_BY(127),
+   *            DCMD_GO_PAGE(112),
+   *            DCMD_ZOOM_IN(113), DCMD_ZOOM_OUT(114).
+   * Returns true if the command was consumed and a redraw is necessary.
+   */
+  bool ProcessCommand(int cmd, int param);
 
-    bool IsDocumentOpened() const;
-    int  GetPageCount()    const;
-    int  GetCurrentPage()  const;   ///< 0-based
-    lString32 GetFilePath() const;
+  bool IsDocumentOpened() const;
+  int GetPageCount() const;
+  int GetCurrentPage() const; ///< 0-based
+  lString32 GetFilePath() const;
 
 private:
-    struct Impl;
-    Impl *m_impl;
+  struct Impl;
+  Impl *m_impl;
 
-    // Non-copyable
-    LVPdfView(const LVPdfView &) = delete;
-    LVPdfView &operator=(const LVPdfView &) = delete;
+  // Non-copyable
+  LVPdfView(const LVPdfView &) = delete;
+  LVPdfView &operator=(const LVPdfView &) = delete;
 };
 
 #endif // LVPDFVIEW_H

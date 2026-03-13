@@ -40,6 +40,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.Menu
 import android.view.MenuItem
@@ -72,6 +73,7 @@ import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
 import io.gitlab.coolreader_ng.project_s.db.DBServiceBinder
 import io.gitlab.coolreader_ng.project_s.tts.TTSControlServiceAccessor
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.Date
 import java.util.regex.Pattern
@@ -1021,20 +1023,64 @@ class ReaderActivity : AppCompatActivity() {
         doneRunnable: Runnable? = null,
         errorRunnable: Runnable? = null
     ) {
-        val inputStream: InputStream?
         try {
-            inputStream = contentResolver.openInputStream(uri)
-            inputStream?.let { stream ->
-                uri.path?.let { path ->
-                    mReaderView?.loadDocument(stream, path, doneRunnable, errorRunnable)
-                } ?: run {
-                    throw RuntimeException("failed to get path from URI $uri")
+            val displayName = queryDisplayNameFromUri(uri)
+            val mimeType = contentResolver.getType(uri)?.lowercase()
+            val isPdf = (displayName?.lowercase()?.endsWith(".pdf") == true) ||
+                    (mimeType == "application/pdf") ||
+                    (uri.path?.lowercase()?.endsWith(".pdf") == true)
+
+            if (isPdf) {
+                val tmpFile = copyUriToCache(uri, displayName ?: "opened_document.pdf")
+                if (tmpFile != null) {
+                    loadDocument(tmpFile.absolutePath, doneRunnable, errorRunnable)
+                    return
                 }
-            } ?: run {
-                throw RuntimeException("failed to get stream from URI $uri")
+                throw RuntimeException("failed to copy pdf stream from URI $uri")
+            }
+
+            val inputStream: InputStream = contentResolver.openInputStream(uri)
+                ?: throw RuntimeException("failed to get stream from URI $uri")
+            inputStream.use { stream ->
+                val path = displayName ?: uri.path
+                if (path.isNullOrEmpty())
+                    throw RuntimeException("failed to get path from URI $uri")
+                mReaderView?.loadDocument(stream, path, doneRunnable, errorRunnable)
             }
         } catch (e: Exception) {
+            log.error("failed to load document from uri: $uri", e)
             errorRunnable?.run()
+        }
+    }
+
+    private fun queryDisplayNameFromUri(uri: Uri): String? {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0 && cursor.moveToFirst())
+                        cursor.getString(idx)
+                    else
+                        null
+                }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun copyUriToCache(uri: Uri, fileNameHint: String): File? {
+        val safeName = fileNameHint.replace("/", "_").replace("\\", "_")
+        val outFile = File(cacheDir, "open_${Utils.timeStamp()}_${safeName}")
+        return try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(outFile).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return null
+            outFile
+        } catch (_: Exception) {
+            outFile.delete()
+            null
         }
     }
 

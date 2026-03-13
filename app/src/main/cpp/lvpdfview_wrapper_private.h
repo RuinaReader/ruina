@@ -15,23 +15,23 @@
 
 class LVPdfViewWrapperPrivate {
 public:
-    LVPdfViewWrapperPrivate();
-    ~LVPdfViewWrapperPrivate();
+  LVPdfViewWrapperPrivate();
+  ~LVPdfViewWrapperPrivate();
 
-    bool loadDocument(const lString32 &fileName);
-    void resize(int width, int height);
-    void draw(LVDrawBuf &drawBuf);
-    bool processCommand(int command, int param);
+  bool loadDocument(const lString32 &fileName);
+  void resize(int width, int height);
+  void draw(LVDrawBuf &drawBuf);
+  bool processCommand(int command, int param);
 
-    bool isDocumentOpened() const;
-    int getPageCount() const;
-    int getCurrentPage() const;
-    lString32 getFilePath() const;
+  bool isDocumentOpened() const;
+  int getPageCount() const;
+  int getCurrentPage() const;
+  lString32 getFilePath() const;
 
-    void close();
+  void close();
 
 private:
-    LVPdfView *m_view;
+  LVPdfView *m_view;
 };
 
 #endif // LVPDFVIEW_WRAPPER_PRIVATE_H

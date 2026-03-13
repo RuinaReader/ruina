@@ -10,46 +10,40 @@
 
 #include "lvpdfview_wrapper_private.h"
 
-LVPdfViewWrapperPrivate::LVPdfViewWrapperPrivate() {
-    m_view = new LVPdfView();
-}
+LVPdfViewWrapperPrivate::LVPdfViewWrapperPrivate() { m_view = new LVPdfView(); }
 
-LVPdfViewWrapperPrivate::~LVPdfViewWrapperPrivate() {
-    delete m_view;
-}
+LVPdfViewWrapperPrivate::~LVPdfViewWrapperPrivate() { delete m_view; }
 
 bool LVPdfViewWrapperPrivate::loadDocument(const lString32 &fileName) {
-    return m_view->LoadDocument(fileName);
+  return m_view->LoadDocument(fileName);
 }
 
 void LVPdfViewWrapperPrivate::resize(int width, int height) {
-    m_view->Resize(width, height);
+  m_view->Resize(width, height);
 }
 
 void LVPdfViewWrapperPrivate::draw(LVDrawBuf &drawBuf) {
-    m_view->Draw(drawBuf);
+  m_view->Draw(drawBuf);
 }
 
 bool LVPdfViewWrapperPrivate::processCommand(int command, int param) {
-    return m_view->ProcessCommand(command, param);
+  return m_view->ProcessCommand(command, param);
 }
 
 bool LVPdfViewWrapperPrivate::isDocumentOpened() const {
-    return m_view->IsDocumentOpened();
+  return m_view->IsDocumentOpened();
 }
 
 int LVPdfViewWrapperPrivate::getPageCount() const {
-    return m_view->GetPageCount();
+  return m_view->GetPageCount();
 }
 
 int LVPdfViewWrapperPrivate::getCurrentPage() const {
-    return m_view->GetCurrentPage();
+  return m_view->GetCurrentPage();
 }
 
 lString32 LVPdfViewWrapperPrivate::getFilePath() const {
-    return m_view->GetFilePath();
+  return m_view->GetFilePath();
 }
 
-void LVPdfViewWrapperPrivate::close() {
-    m_view->Close();
-}
+void LVPdfViewWrapperPrivate::close() { m_view->Close(); }

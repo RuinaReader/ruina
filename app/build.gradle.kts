@@ -1,6 +1,8 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application") version "8.13.2"
-    id("org.jetbrains.kotlin.android") version "1.9.22"
+    id("org.jetbrains.kotlin.android") version "2.3.10"
 }
 
 android {
@@ -8,17 +10,17 @@ android {
     compileSdk = 36
 
     // Use stable version of the cregine-ng library or not
-    val crengine_ng_use_stable = true
+    val crengineNgUseStable = true
 
     // Path to binary files of the stable crengine-ng (which are built using scripts in ${topsrc}/tools/)
-    val crengine_ng_stable_bin_base_path = "${rootDir}/native-libs"
+    val crengineNgStableBinBasePath = "${rootDir}/native-libs"
     // Path to binary files of the current/unstable crengine-ng (which are built externally)
-    val crengine_ng_git_bin_base_path = "${rootDir}/../build-android"
+    val crengineNgGitBinBasePath = "${rootDir}/../build-android"
 
-    val crengine_ng_bin_base_path = if (crengine_ng_use_stable)
-        crengine_ng_stable_bin_base_path
+    val crengineNgBinBasePath = if (crengineNgUseStable)
+        crengineNgStableBinBasePath
     else
-        crengine_ng_git_bin_base_path
+        crengineNgGitBinBasePath
 
     defaultConfig {
         applicationId = "io.gitlab.coolreader_ng.lxreader.test"
@@ -41,7 +43,7 @@ android {
             )
             externalNativeBuild {
                 cmake {
-                    val creCommonPath = file("${crengine_ng_bin_base_path}/image").canonicalPath
+                    val creCommonPath = file("${crengineNgBinBasePath}/image").canonicalPath
                     arguments += "-DCRENGINE_NG_COMMON_PREFIX_PATH=${creCommonPath}"
                     arguments += "-DCMAKE_BUILD_TYPE=Release"
                     arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
@@ -56,7 +58,7 @@ android {
             externalNativeBuild {
                 cmake {
                     val creCommonPath =
-                        file("${crengine_ng_bin_base_path}/image-debug").canonicalPath
+                        file("${crengineNgBinBasePath}/image-debug").canonicalPath
                     arguments += "-DCRENGINE_NG_COMMON_PREFIX_PATH=${creCommonPath}"
                     arguments += "-DCMAKE_BUILD_TYPE=Debug"
                     arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
@@ -76,7 +78,7 @@ android {
             externalNativeBuild {
                 cmake {
                     val creCommonPath =
-                        file("${crengine_ng_bin_base_path}/image-relwithdebinfo").canonicalPath
+                        file("${crengineNgBinBasePath}/image-relwithdebinfo").canonicalPath
                     arguments += "-DCRENGINE_NG_COMMON_PREFIX_PATH=${creCommonPath}"
                     arguments += "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
                     arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
@@ -124,17 +126,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-    kotlinOptions {
-        jvmTarget = "21"
+    kotlin {
+        compilerOptions {
+            jvmTarget = JvmTarget.fromTarget("21")
+        }
     }
     ndkVersion = "27.2.12479018"
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.constraintlayout:constraintlayout:2.2.1")
-    implementation("androidx.activity:activity-ktx:1.11.0")
+    implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("androidx.fragment:fragment-ktx:1.8.9")
 
     // documentfile
@@ -150,7 +154,7 @@ dependencies {
     // Flexbox Layout
     implementation("com.google.android.flexbox:flexbox:3.0.0")
     // SwipeRefreshLayout
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
 
     implementation(project(":genrescollection"))
     implementation(project(":mygesturedetector"))

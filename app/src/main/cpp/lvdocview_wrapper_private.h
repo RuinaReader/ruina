@@ -25,71 +25,59 @@
 #ifndef LVDOCVIEW_WRAPPER_PRIVATE_H
 #define LVDOCVIEW_WRAPPER_PRIVATE_H
 
-#include <lvdocview.h>
 #include <crprops.h>
 #include <crtimerutil.h>
+#include <lvdocview.h>
 
 #include "lvpdfview_wrapper_private.h"
 
 class LVDocViewWrapperPrivate {
 public:
-    LVDocViewWrapperPrivate();
+  LVDocViewWrapperPrivate();
 
-    virtual ~LVDocViewWrapperPrivate();
+  virtual ~LVDocViewWrapperPrivate();
 
-    LVDocView *getDocView() {
-        return m_doc;
-    }
+  LVDocView *getDocView() { return m_doc; }
 
-    CRPropRef getProps() {
-        return m_props;
-    }
+  CRPropRef getProps() { return m_props; }
 
-    lString32 getLink(int x, int y);
+  lString32 getLink(int x, int y);
 
-    lString32 getLink(int x, int y, int r);
+  lString32 getLink(int x, int y, int r);
 
-    bool closeBook();
+  bool closeBook();
 
-    int processCommand(LVDocCmd command, int param);
+  int processCommand(LVDocCmd command, int param);
 
-    void updateBatteryIcons();
+  void updateBatteryIcons();
 
-    ContinuousOperationResult updateCache(long timeout);
+  ContinuousOperationResult updateCache(long timeout);
 
-    void cancelLongCachingOperation();
+  void cancelLongCachingOperation();
 
-    bool isForcedScrollViewMode() {
-        return m_forcedScrollViewMode;
-    }
+  bool isForcedScrollViewMode() { return m_forcedScrollViewMode; }
 
-    bool setForceScrollViewMode(bool value);
+  bool setForceScrollViewMode(bool value);
 
-    void setPendingViewMode(LVDocViewMode mode) {
-        m_pendingViewMode = mode;
-    }
+  void setPendingViewMode(LVDocViewMode mode) { m_pendingViewMode = mode; }
 
-    bool isPdfDocumentOpened() const {
-        return pdfView != nullptr && pdfView->isDocumentOpened();
-    }
+  bool isPdfDocumentOpened() const {
+    return pdfView != nullptr && pdfView->isDocumentOpened();
+  }
 
-    LVPdfViewWrapperPrivate *getPdfView() const {
-        return pdfView;
-    }
+  LVPdfViewWrapperPrivate *getPdfView() const { return pdfView; }
 
-    void setPdfView(LVPdfViewWrapperPrivate *view) {
-        pdfView = view;
-    }
+  void setPdfView(LVPdfViewWrapperPrivate *view) { pdfView = view; }
 
 private:
-    LVDocView *m_doc;
-    LVPdfViewWrapperPrivate *pdfView;
-    CRPropRef m_props;
-    lUInt32 m_batteryIconColor;
-    int m_batteryIconSize;
-    CRTimerUtil m_timeoutControl;
-    bool m_forcedScrollViewMode;
-    LVDocViewMode m_pendingViewMode;
+  LVDocView *m_doc;
+  LVPdfViewWrapperPrivate *pdfView;
+  CRPropRef m_props;
+  lUInt32 m_batteryIconColor;
+  int m_batteryIconSize;
+  CRTimerUtil m_timeoutControl;
+  bool m_forcedScrollViewMode;
+  LVDocViewMode m_pendingViewMode;
 };
 
 #endif // LVDOCVIEW_WRAPPER_PRIVATE_H
