@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.fragment.app.DialogFragment
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.screens.SearchScreen
-import org.eu.nl.syu.yareader.ui.theme.LxReaderTheme
+import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 
 class SearchDialogFragment(private var bookInfo: BookInfo? = null) : DialogFragment() {
 
@@ -47,7 +47,7 @@ class SearchDialogFragment(private var bookInfo: BookInfo? = null) : DialogFragm
     ): View {
         return ComposeView(requireContext()).apply {
             setContent {
-                LxReaderTheme {
+                YAReaderTheme {
                     SearchScreen(
                         dbServiceAccessor = dbServiceAccessor,
                         docView = docView,

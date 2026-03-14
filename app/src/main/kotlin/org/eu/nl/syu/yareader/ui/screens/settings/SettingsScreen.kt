@@ -23,6 +23,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import android.view.ViewConfiguration
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.R
@@ -45,7 +50,7 @@ sealed class SettingsSubScreen {
     object Main : SettingsSubScreen()
     object GenericFonts : SettingsSubScreen()
     data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen()
-    data class KeyActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen()
+    object KeyActions : SettingsSubScreen()
     object TTS : SettingsSubScreen()
 }
 
@@ -81,13 +86,7 @@ fun SettingsScreen(
                                     SettingsManager.PressOrTapType.DOUBLE -> stringResource(R.string.touch_screen_actions_double_tap)
                                 }
                             }
-                            is SettingsSubScreen.KeyActions -> {
-                                when (screen.type) {
-                                    SettingsManager.PressOrTapType.NORMAL -> stringResource(R.string.keys_actions)
-                                    SettingsManager.PressOrTapType.LONG -> stringResource(R.string.keys_actions_long_press)
-                                    else -> ""
-                                }
-                            }
+                            is SettingsSubScreen.KeyActions -> stringResource(R.string.keys_actions)
                             is SettingsSubScreen.TTS -> stringResource(R.string.read_aloud_settings)
                         }
                     )
@@ -216,6 +215,10 @@ fun MainSettings(
             ClickablePreference(
                 title = stringResource(R.string.touch_screen_actions_long_tap),
                 onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG)) }
+            )
+            ClickablePreference(
+                title = stringResource(R.string.keys_actions),
+                onClick = { onNavigate(SettingsSubScreen.KeyActions) }
             )
             
             PreferenceCategory(title = stringResource(R.string.read_aloud))
@@ -348,7 +351,213 @@ private fun getTapZoneNameResId(zone: Int): Int {
 
 @Composable
 fun KeyActionsSettings(viewModel: SettingsViewModel) {
-    // Hardware key actions implementation omitted for brevity, can be added later if needed.
+    val properties by viewModel.properties.collectAsState()
+    val context = LocalContext.current
+    val configuration = context.resources.configuration
+
+    val actionNames = Array(ReaderActionRegistry.AVAILABLE_ACTIONS.size) { i ->
+        stringResource(ReaderActionRegistry.AVAILABLE_ACTIONS[i].nameResId)
+    }
+    val actionIds = Array(ReaderActionRegistry.AVAILABLE_ACTIONS.size) { i ->
+        ReaderActionRegistry.AVAILABLE_ACTIONS[i].id
+    }
+    val actionsMap = actionIds.zip(actionNames).toMap()
+
+    val allowVolumeKeys = properties.getBool(PropNames.App.KEY_ACTIONS_ENABLE_VOLUME_KEYS, true)
+    val handleLongPress = properties.getBool(PropNames.App.KEY_ACTIONS_HANDLE_LONG_PRESS, true)
+
+    val hasPermanentMenuKey = ViewConfiguration.get(context).hasPermanentMenuKey()
+    val hasHardwareKeyboard = when (configuration.keyboard) {
+        Configuration.KEYBOARD_QWERTY, Configuration.KEYBOARD_12KEY -> true
+        else -> false
+    }
+    val haveDpadKeys = Configuration.NAVIGATION_DPAD == configuration.navigation
+
+    LazyColumn {
+        item {
+            PreferenceCategory(title = stringResource(R.string.keys_actions))
+            SwitchPreference(
+                title = stringResource(R.string.allow_volume_keys),
+                checked = allowVolumeKeys,
+                onCheckedChange = { viewModel.setSetting(PropNames.App.KEY_ACTIONS_ENABLE_VOLUME_KEYS, if (it) "1" else "0") }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.handle_long_key_press),
+                checked = handleLongPress,
+                onCheckedChange = { viewModel.setSetting(PropNames.App.KEY_ACTIONS_HANDLE_LONG_PRESS, if (it) "1" else "0") }
+            )
+        }
+
+        item { PreferenceCategory(title = stringResource(R.string.keys_actions)) }
+        item {
+            Column {
+                if (hasPermanentMenuKey && KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_MENU)) {
+                    ListPreference(
+                        title = stringResource(R.string.key_menu),
+                        currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_SP_MENU),
+                        entries = actionsMap,
+                        onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_SP_MENU, it) }
+                    )
+                }
+                if (haveDpadKeys) {
+                    val dpadKeys = listOf(
+                        KeyEvent.KEYCODE_DPAD_LEFT to (SettingsActivity.PREF_KEY_KEYS_SP_LEFT to R.string.key_left),
+                        KeyEvent.KEYCODE_DPAD_RIGHT to (SettingsActivity.PREF_KEY_KEYS_SP_RIGHT to R.string.key_right),
+                        KeyEvent.KEYCODE_DPAD_UP to (SettingsActivity.PREF_KEY_KEYS_SP_UP to R.string.key_up),
+                        KeyEvent.KEYCODE_DPAD_DOWN to (SettingsActivity.PREF_KEY_KEYS_SP_DOWN to R.string.key_down)
+                    )
+                    dpadKeys.forEach { (keyCode, pref) ->
+                        if (KeyCharacterMap.deviceHasKey(keyCode)) {
+                            ListPreference(
+                                title = stringResource(pref.second),
+                                currentValue = properties.getProperty(pref.first),
+                                entries = actionsMap,
+                                onValueChange = { viewModel.setSetting(pref.first, it) }
+                            )
+                        }
+                    }
+                }
+                if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_SEARCH)) {
+                    ListPreference(
+                        title = stringResource(R.string.key_search),
+                        currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_SP_SEARCH),
+                        entries = actionsMap,
+                        onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_SP_SEARCH, it) }
+                    )
+                }
+                if (hasHardwareKeyboard) {
+                    if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_UP)) {
+                        ListPreference(
+                            title = stringResource(R.string.key_page_up),
+                            currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_SP_PAGE_UP),
+                            entries = actionsMap,
+                            onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_SP_PAGE_UP, it) }
+                        )
+                    }
+                    if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_DOWN)) {
+                        ListPreference(
+                            title = stringResource(R.string.key_page_down),
+                            currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_SP_PAGE_DOWN),
+                            entries = actionsMap,
+                            onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_SP_PAGE_DOWN, it) }
+                        )
+                    }
+                }
+                if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_UP)) {
+                    ListPreference(
+                        title = stringResource(R.string.key_volume_up),
+                        currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_SP_VOLUME_UP),
+                        entries = actionsMap,
+                        enabled = allowVolumeKeys,
+                        onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_SP_VOLUME_UP, it) }
+                    )
+                }
+                if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_DOWN)) {
+                    ListPreference(
+                        title = stringResource(R.string.key_volume_down),
+                        currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_SP_VOLUME_DOWN),
+                        entries = actionsMap,
+                        enabled = allowVolumeKeys,
+                        onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_SP_VOLUME_DOWN, it) }
+                    )
+                }
+                if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_CAMERA)) {
+                    ListPreference(
+                        title = stringResource(R.string.key_camera),
+                        currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_SP_CAMERA),
+                        entries = actionsMap,
+                        onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_SP_CAMERA, it) }
+                    )
+                }
+            }
+        }
+
+        if (handleLongPress) {
+            item { PreferenceCategory(title = stringResource(R.string.keys_actions_long_press)) }
+            item {
+                Column {
+                    if (hasPermanentMenuKey && KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_MENU)) {
+                        ListPreference(
+                            title = stringResource(R.string.key_menu),
+                            currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_LP_MENU),
+                            entries = actionsMap,
+                            onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_LP_MENU, it) }
+                        )
+                    }
+                    if (haveDpadKeys) {
+                        val dpadKeys = listOf(
+                            KeyEvent.KEYCODE_DPAD_LEFT to (SettingsActivity.PREF_KEY_KEYS_LP_LEFT to R.string.key_left),
+                            KeyEvent.KEYCODE_DPAD_RIGHT to (SettingsActivity.PREF_KEY_KEYS_LP_RIGHT to R.string.key_right),
+                            KeyEvent.KEYCODE_DPAD_UP to (SettingsActivity.PREF_KEY_KEYS_LP_UP to R.string.key_up),
+                            KeyEvent.KEYCODE_DPAD_DOWN to (SettingsActivity.PREF_KEY_KEYS_LP_DOWN to R.string.key_down)
+                        )
+                        dpadKeys.forEach { (keyCode, pref) ->
+                            if (KeyCharacterMap.deviceHasKey(keyCode)) {
+                                ListPreference(
+                                    title = stringResource(pref.second),
+                                    currentValue = properties.getProperty(pref.first),
+                                    entries = actionsMap,
+                                    onValueChange = { viewModel.setSetting(pref.first, it) }
+                                )
+                            }
+                        }
+                    }
+                    if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_SEARCH)) {
+                        ListPreference(
+                            title = stringResource(R.string.key_search),
+                            currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_LP_SEARCH),
+                            entries = actionsMap,
+                            onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_LP_SEARCH, it) }
+                        )
+                    }
+                    if (hasHardwareKeyboard) {
+                        if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_UP)) {
+                            ListPreference(
+                                title = stringResource(R.string.key_page_up),
+                                currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_LP_PAGE_UP),
+                                entries = actionsMap,
+                                onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_LP_PAGE_UP, it) }
+                            )
+                        }
+                        if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_DOWN)) {
+                            ListPreference(
+                                title = stringResource(R.string.key_page_down),
+                                currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_LP_PAGE_DOWN),
+                                entries = actionsMap,
+                                onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_LP_PAGE_DOWN, it) }
+                            )
+                        }
+                    }
+                    if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_UP)) {
+                        ListPreference(
+                            title = stringResource(R.string.key_volume_up),
+                            currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_LP_VOLUME_UP),
+                            entries = actionsMap,
+                            enabled = allowVolumeKeys,
+                            onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_LP_VOLUME_UP, it) }
+                        )
+                    }
+                    if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_DOWN)) {
+                        ListPreference(
+                            title = stringResource(R.string.key_volume_down),
+                            currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_LP_VOLUME_DOWN),
+                            entries = actionsMap,
+                            enabled = allowVolumeKeys,
+                            onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_LP_VOLUME_DOWN, it) }
+                        )
+                    }
+                    if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_CAMERA)) {
+                        ListPreference(
+                            title = stringResource(R.string.key_camera),
+                            currentValue = properties.getProperty(SettingsActivity.PREF_KEY_KEYS_LP_CAMERA),
+                            entries = actionsMap,
+                            onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_KEYS_LP_CAMERA, it) }
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -419,12 +628,25 @@ fun PreferenceCategory(title: String) {
 fun ClickablePreference(
     title: String,
     summary: String? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = summary?.let { { Text(it) } },
-        modifier = Modifier.clickable { onClick() }
+        headlineContent = { 
+            Text(
+                text = title,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            ) 
+        },
+        supportingContent = summary?.let { 
+            { 
+                Text(
+                    text = it,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                ) 
+            } 
+        },
+        modifier = Modifier.clickable(enabled = enabled) { onClick() }
     )
 }
 
@@ -432,16 +654,29 @@ fun ClickablePreference(
 fun SwitchPreference(
     title: String,
     summary: String? = null,
+    enabled: Boolean = true,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
     ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = summary?.let { { Text(it) } },
-        trailingContent = {
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        headlineContent = { 
+            Text(
+                text = title,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            ) 
         },
-        modifier = Modifier.clickable { onCheckedChange(!checked) }
+        supportingContent = summary?.let { 
+            { 
+                Text(
+                    text = it,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                ) 
+            } 
+        },
+        trailingContent = {
+            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        },
+        modifier = Modifier.clickable(enabled = enabled) { onCheckedChange(!checked) }
     )
 }
 
@@ -450,14 +685,25 @@ fun ListPreference(
     title: String,
     currentValue: String?,
     entries: Map<String, String>,
+    enabled: Boolean = true,
     onValueChange: (String) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
     ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(entries[currentValue] ?: stringResource(R.string.value_not_set)) },
-        modifier = Modifier.clickable { showDialog = true }
+        headlineContent = { 
+            Text(
+                text = title,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            ) 
+        },
+        supportingContent = { 
+            Text(
+                text = entries[currentValue] ?: stringResource(R.string.value_not_set),
+                color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            ) 
+        },
+        modifier = Modifier.clickable(enabled = enabled) { showDialog = true }
     )
 
     if (showDialog) {

@@ -47,7 +47,7 @@ private val BlackColorScheme = darkColorScheme(
 )
 
 @Composable
-fun LxReaderTheme(
+fun YAReaderTheme(
     themeMode: SettingsManager.Theme = SettingsManager.Theme.DAYNIGHT,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit

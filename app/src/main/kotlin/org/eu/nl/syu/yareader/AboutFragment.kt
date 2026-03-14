@@ -7,7 +7,7 @@ import android.view.ViewGroup
 import androidx.compose.ui.platform.ComposeView
 import androidx.fragment.app.Fragment
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
-import org.eu.nl.syu.yareader.ui.theme.LxReaderTheme
+import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 
 class AboutFragment : Fragment(), AbleBackwards {
 
@@ -27,7 +27,7 @@ class AboutFragment : Fragment(), AbleBackwards {
     ): View {
         return ComposeView(requireContext()).apply {
             setContent {
-                LxReaderTheme {
+                YAReaderTheme {
                     AboutScreen(
                         version = mVersion,
                         onNavigateBack = {

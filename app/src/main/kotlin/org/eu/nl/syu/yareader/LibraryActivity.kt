@@ -21,7 +21,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.ui.theme.LxReaderTheme
+import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import java.io.File
 import androidx.fragment.app.Fragment
@@ -147,7 +147,7 @@ class LibraryActivity : AppCompatActivity() {
             val showReadingHistory by viewModel.showReadingHistory.collectAsState()
             val selectedBookId by viewModel.selectedBookId.collectAsState()
 
-            LxReaderTheme(themeMode = theme, dynamicColor = true) {
+            YAReaderTheme(themeMode = theme, dynamicColor = true) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     LibraryScreen(
                         onShowSettings = { showSettings() },

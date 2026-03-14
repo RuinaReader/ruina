@@ -31,7 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
-import org.eu.nl.syu.yareader.ui.theme.LxReaderTheme
+import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 class SettingsActivity : ComponentActivity() {
@@ -56,7 +56,7 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
             
-            LxReaderTheme(themeMode = theme) {
+            YAReaderTheme(themeMode = theme) {
                 SettingsScreen(
                     viewModel = viewModel,
                     onBack = { finish() }
