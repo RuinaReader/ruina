@@ -26,6 +26,7 @@ import io.gitlab.coolreader_ng.project_s.AbstractService
 import io.gitlab.coolreader_ng.project_s.AbstractTask
 import io.gitlab.coolreader_ng.project_s.BookInfo
 import io.gitlab.coolreader_ng.project_s.FileInfo
+import io.gitlab.coolreader_ng.project_s.ReadingSession
 import io.gitlab.coolreader_ng.project_s.SRLog
 import java.io.Serial
 import java.io.Serializable
@@ -67,6 +68,10 @@ class DBService : AbstractService("db") {
 
     interface BooksOperationCallback {
         fun onBooksProcessed(result: Map<BookInfo, Boolean>?)
+    }
+
+    interface ReadingSessionsLoadingCallback {
+        fun onSessionsLoaded(sessions: List<ReadingSession>)
     }
 
     enum class BookSortType {
@@ -1094,6 +1099,72 @@ class DBService : AbstractService("db") {
                 }
             })
         }
+    }
+
+    /**
+     * Save reading session
+     */
+    fun saveReadingSession(
+        session: ReadingSession,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("saveReadingSession") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.saveReadingSession(session) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("saveReadingSession.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    /**
+     * Load global reading history
+     */
+    fun loadGlobalReadingHistory(callback: ReadingSessionsLoadingCallback, callerHandler: Handler) {
+        var sessions = emptyList<ReadingSession>()
+        postTask(object : AbstractTask("loadGlobalReadingHistory") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { sessions = it.loadGlobalReadingHistory() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadGlobalReadingHistory.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onSessionsLoaded(sessions) }
+            }
+        })
+    }
+
+    /**
+     * Load book reading history
+     */
+    fun loadBookReadingHistory(bookId: Long, callback: ReadingSessionsLoadingCallback, callerHandler: Handler) {
+        var sessions = emptyList<ReadingSession>()
+        postTask(object : AbstractTask("loadBookReadingHistory") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { sessions = it.loadBookReadingHistory(bookId) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadBookReadingHistory.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onSessionsLoaded(sessions) }
+            }
+        })
     }
 
     companion object {

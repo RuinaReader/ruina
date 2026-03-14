@@ -214,6 +214,8 @@ class LibraryActivity : AppCompatActivity() {
         mTabLayout = findViewById(R.id.tabLayout)
         val btnSettings: ImageButton = findViewById(R.id.btnSettings)
         btnSettings.setOnClickListener { showSettings() }
+        val btnHistory: ImageButton = findViewById(R.id.btnHistory)
+        btnHistory.setOnClickListener { showGlobalReadingHistory() }
         mViewPager.adapter = adapter
         TabLayoutMediator(
             mTabLayout, mViewPager
@@ -375,6 +377,14 @@ class LibraryActivity : AppCompatActivity() {
                 settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
             )
         })
+    }
+
+    private fun showGlobalReadingHistory() {
+        val fragment = ReadingHistoryDialogFragment(mDBServiceAccessor, null)
+        fragment.arguments = Bundle().apply {
+            putBoolean("asDialog", true)
+        }
+        fragment.show(supportFragmentManager, "global_reading_history")
     }
 
     @SuppressLint("ResourceType")

@@ -71,6 +71,7 @@ class BookInfoDialogFragment(
     interface OnActionsListener {
         fun onOpenBook(bookInfo: BookInfo)
         fun onInfoChanged(bookInfo: BookInfo)
+        fun onShowReadingHistory(bookInfo: BookInfo) {}
     }
 
     var onActionsListener: OnActionsListener? = null
@@ -458,6 +459,11 @@ class BookInfoDialogFragment(
                 R.id.open -> {
                     bookInfo?.let { onActionsListener?.onOpenBook(it) }
                     closeAction()
+                    true
+                }
+
+                R.id.reading_history -> {
+                    bookInfo?.let { onActionsListener?.onShowReadingHistory(it) }
                     true
                 }
 

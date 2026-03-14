@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import io.gitlab.coolreader_ng.project_s.BookInfo
 import io.gitlab.coolreader_ng.project_s.FileInfo
+import io.gitlab.coolreader_ng.project_s.ReadingSession
 
 
 /**
@@ -386,4 +387,17 @@ class DBServiceBinder(val service: DBService) : Binder() {
     ) {
         service.restoreReadingInfo(books, callback, Handler(Looper.myLooper()!!))
     }
+
+    fun saveReadingSession(session: ReadingSession, callback: DBService.BooleanResultCallback? = null) {
+        service.saveReadingSession(session, callback, Handler(Looper.myLooper()!!))
+    }
+
+    fun loadGlobalReadingHistory(callback: DBService.ReadingSessionsLoadingCallback) {
+        service.loadGlobalReadingHistory(callback, Handler(Looper.myLooper()!!))
+    }
+
+    fun loadBookReadingHistory(bookId: Long, callback: DBService.ReadingSessionsLoadingCallback) {
+        service.loadBookReadingHistory(bookId, callback, Handler(Looper.myLooper()!!))
+    }
+
 }

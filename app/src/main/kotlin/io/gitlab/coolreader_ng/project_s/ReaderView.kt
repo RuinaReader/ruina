@@ -5084,7 +5084,9 @@ class ReaderView : SurfaceView, Recyclable {
 
     private fun stopBookReadingStats() {
         if (mBookReadingStartTime > 0L) {
-            bookReadingDuration += Utils.uptimeElapsed(mBookReadingStartTime)
+            val elapsed = Utils.uptimeElapsed(mBookReadingStartTime)
+            bookReadingDuration += elapsed
+            saveReadingSessionToDb(mBookReadingStartTime, elapsed)
             mBookReadingStartTime = 0L
             log.debug("stats: stopped reading")
         }
@@ -5094,8 +5096,27 @@ class ReaderView : SurfaceView, Recyclable {
         if (mBookReadingStartTime > 0L) {
             val elapsed = Utils.uptimeElapsed(mBookReadingStartTime)
             bookReadingDuration += elapsed
+            saveReadingSessionToDb(mBookReadingStartTime, elapsed)
             mBookReadingStartTime = Utils.uptime()
             log.debug("stats: added ${elapsed}ms, total duration: ${bookReadingDuration}ms")
+        }
+    }
+
+    private fun saveReadingSessionToDb(startUptime: Long, duration: Long) {
+        if (duration < 1000) return // Ignore very short sessions
+        mBookInfo?.id?.let { bookId ->
+            // Convert uptime start to real timestamp
+            val realStartTime = System.currentTimeMillis() - duration
+            val session = ReadingSession(
+                bookId = bookId,
+                startTime = realStartTime,
+                duration = duration
+            )
+            dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
+                override fun run(binder: DBServiceBinder) {
+                    binder.saveReadingSession(session)
+                }
+            })
         }
     }
 

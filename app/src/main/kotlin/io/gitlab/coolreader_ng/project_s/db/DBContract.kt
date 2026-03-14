@@ -575,4 +575,39 @@ object DBContract {
 
         const val SQL_DELETE_ALL = "DELETE FROM $TABLE_NAME"
     }
+
+    /**
+     * Reading sessions history
+     */
+    object ReadingSessionTable : BaseColumns {
+        const val TABLE_NAME = "reading_session"
+
+        // Foreign key to the book
+        const val COLUMN_NAME_BOOK_ID = "book_id"
+
+        // Session start time (timestamp in milliseconds)
+        const val COLUMN_NAME_START_TIME = "start_time"
+
+        // Duration of the session (milliseconds)
+        const val COLUMN_NAME_DURATION = "duration"
+
+        private const val SQL_CREATE_TABLE =
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$COLUMN_NAME_BOOK_ID INTEGER NOT NULL, " +
+                    "$COLUMN_NAME_START_TIME INTEGER NOT NULL, " +
+                    "$COLUMN_NAME_DURATION INTEGER NOT NULL, " +
+                    "FOREIGN KEY ($COLUMN_NAME_BOOK_ID) REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE" +
+                    ")"
+        private const val SQL_CREATE_BOOK_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_BOOK_ID}_idx ON $TABLE_NAME($COLUMN_NAME_BOOK_ID)"
+        val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_BOOK_INDEX)
+
+        const val SQL_QUERY_ALL = "SELECT " +
+                "  ${BaseColumns._ID}" +
+                ", $COLUMN_NAME_BOOK_ID" +
+                ", $COLUMN_NAME_START_TIME" +
+                ", $COLUMN_NAME_DURATION" +
+                " FROM $TABLE_NAME"
+    }
 }

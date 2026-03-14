@@ -6,5 +6,9 @@
         android:title="@string/open"
         app:showAsAction="ifRoom"
         android:icon="@drawable/ic_action_go"/>
-
+    <item
+        android:id="@+id/reading_history"
+        android:title="@string/reading_history"
+        app:showAsAction="never"
+        android:icon="@drawable/ic_action_bookmarks"/>
 </menu>

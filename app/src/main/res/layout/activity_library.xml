@@ -29,6 +29,15 @@
             app:tabMode="fixed" />
 
         <ImageButton
+            android:id="@+id/btnHistory"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/reading_history"
+            android:src="@drawable/ic_action_bookmarks"
+            app:tint="?android:attr/textColorPrimary" />
+
+        <ImageButton
             android:id="@+id/btnSettings"
             android:layout_width="48dp"
             android:layout_height="48dp"

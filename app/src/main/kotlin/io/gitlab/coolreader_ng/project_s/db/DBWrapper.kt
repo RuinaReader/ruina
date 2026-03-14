@@ -39,6 +39,7 @@ import io.gitlab.coolreader_ng.project_s.Bookmark
 import io.gitlab.coolreader_ng.project_s.CREngineNGBinding
 import io.gitlab.coolreader_ng.project_s.DocumentFormat
 import io.gitlab.coolreader_ng.project_s.FileInfo
+import io.gitlab.coolreader_ng.project_s.ReadingSession
 import io.gitlab.coolreader_ng.project_s.SRLog
 import io.gitlab.coolreader_ng.project_s.Utils
 import java.io.Closeable
@@ -2329,6 +2330,90 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookmark.posText = rs.getString(8)
         bookmark.setCommentText(rs.getString(9))
         bookmark.readingTime = rs.getLong(10)
+    }
+
+    fun saveReadingSession(session: ReadingSession): Boolean {
+        try {
+            val cv = ContentValues()
+            cv.put(DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID, session.bookId)
+            cv.put(DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME, session.startTime)
+            cv.put(DBContract.ReadingSessionTable.COLUMN_NAME_DURATION, session.duration)
+            val id = db.insertOrThrow(DBContract.ReadingSessionTable.TABLE_NAME, null, cv)
+            if (id > 0) return true
+        } catch (e: Exception) {
+            log.error("saveReadingSession() failed", e)
+        }
+        return false
+    }
+
+    fun loadGlobalReadingHistory(): List<ReadingSession> {
+        val list = mutableListOf<ReadingSession>()
+        var cursor: Cursor? = null
+        try {
+            cursor = db.query(
+                DBContract.ReadingSessionTable.TABLE_NAME,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME} DESC"
+            )
+            val idCol = cursor.getColumnIndexOrThrow(BaseColumns._ID)
+            val bookIdCol = cursor.getColumnIndexOrThrow(DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID)
+            val startTimeCol = cursor.getColumnIndexOrThrow(DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME)
+            val durationCol = cursor.getColumnIndexOrThrow(DBContract.ReadingSessionTable.COLUMN_NAME_DURATION)
+            while (cursor.moveToNext()) {
+                list.add(
+                    ReadingSession(
+                        id = cursor.getLong(idCol),
+                        bookId = cursor.getLong(bookIdCol),
+                        startTime = cursor.getLong(startTimeCol),
+                        duration = cursor.getLong(durationCol)
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            log.error("loadGlobalReadingHistory() failed", e)
+        } finally {
+            cursor?.close()
+        }
+        return list
+    }
+
+    fun loadBookReadingHistory(bookId: Long): List<ReadingSession> {
+        val list = mutableListOf<ReadingSession>()
+        var cursor: Cursor? = null
+        try {
+            cursor = db.query(
+                DBContract.ReadingSessionTable.TABLE_NAME,
+                null,
+                "${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID} = ?",
+                arrayOf(bookId.toString()),
+                null,
+                null,
+                "${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME} DESC"
+            )
+            val idCol = cursor.getColumnIndexOrThrow(BaseColumns._ID)
+            val bookIdCol = cursor.getColumnIndexOrThrow(DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID)
+            val startTimeCol = cursor.getColumnIndexOrThrow(DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME)
+            val durationCol = cursor.getColumnIndexOrThrow(DBContract.ReadingSessionTable.COLUMN_NAME_DURATION)
+            while (cursor.moveToNext()) {
+                list.add(
+                    ReadingSession(
+                        id = cursor.getLong(idCol),
+                        bookId = cursor.getLong(bookIdCol),
+                        startTime = cursor.getLong(startTimeCol),
+                        duration = cursor.getLong(durationCol)
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            log.error("loadBookReadingHistory() failed", e)
+        } finally {
+            cursor?.close()
+        }
+        return list
     }
 
     init {
