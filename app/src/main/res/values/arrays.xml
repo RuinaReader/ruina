@@ -110,11 +110,13 @@
     </string-array>
     <string-array name="action_on_startup_titles">
         <item>@string/open_last_book</item>
+        <item>@string/open_recent_books</item>
         <item>@string/open_library</item>
     </string-array>
     <string-array name="action_on_startup_values">
         <item>0</item>
         <item>1</item>
+        <item>2</item>
     </string-array>
     <string-array name="immobility_period_titles">
         <item>@string/_1_min</item>

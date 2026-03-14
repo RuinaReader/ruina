@@ -32,8 +32,8 @@ extern "C" {
  * Signature: (I)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineInit_1native
-        (JNIEnv *, jobject, jint);
+Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineInit_1native(
+    JNIEnv *, jobject, jint);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -41,8 +41,8 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineInit_1native
  * Signature: ()V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineCleanup_1native
-        (JNIEnv *, jobject);
+Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineCleanup_1native(
+    JNIEnv *, jobject);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -50,8 +50,8 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineCleanup_1native
  * Signature: (Ljava/lang/String;J)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setCacheDir_1native
-        (JNIEnv *, jobject, jstring, jlong);
+Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setCacheDir_1native(
+    JNIEnv *, jobject, jstring, jlong);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -59,8 +59,8 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setCacheDir_1native
  * Signature: ([Lio/gitlab/coolreader_ng/project_s/HyphenationDict;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setupHyphenations_1native
-        (JNIEnv *, jobject, jobjectArray);
+Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setupHyphenations_1native(
+    JNIEnv *, jobject, jobjectArray);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -69,7 +69,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setupHyphenations_1na
  */
 JNIEXPORT jboolean JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_initFontsFromDir_1native(
-        JNIEnv *, jobject, jstring);
+    JNIEnv *, jobject, jstring);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -78,7 +78,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_initFontsFromDir_1nat
  */
 JNIEXPORT jobject JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getBookInfo_1native(
-        JNIEnv *, jobject, jstring);
+    JNIEnv *, jobject, jstring);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -87,27 +87,27 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getBookInfo_1native(
  */
 JNIEXPORT jbyteArray JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getBookCoverData_1native(
-        JNIEnv *, jobject, jstring);
+    JNIEnv *, jobject, jstring);
+
+/*
+ * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
+ * Method:    getPdfCoverBitmap_native
+ * Signature: (Ljava/lang/String;II)Landroid/graphics/Bitmap;
+ */
+JNIEXPORT jobject JNICALL
+Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getPdfCoverBitmap_1native(
+    JNIEnv *, jobject, jstring, jint, jint);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
  * Method:    drawBookCover_native
- * Signature: ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Landroid/graphics/Bitmap;
+ * Signature:
+ * ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Landroid/graphics/Bitmap;
  */
 JNIEXPORT jobject JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_drawBookCover_1native(
-        JNIEnv *,
-        jobject,
-        jbyteArray,
-        jint,
-        jint,
-        jboolean,
-        jstring,
-        jstring,
-        jstring,
-        jstring,
-        jint,
-        jint);
+    JNIEnv *, jobject, jbyteArray, jint, jint, jboolean, jstring, jstring,
+    jstring, jstring, jint, jint);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -116,7 +116,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_drawBookCover_1native
  */
 JNIEXPORT jobjectArray JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getArchiveItems_1native(
-        JNIEnv *, jclass, jstring);
+    JNIEnv *, jclass, jstring);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -125,16 +125,17 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getArchiveItems_1nati
  */
 JNIEXPORT jobjectArray JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getFontFaceList_1native(
-        JNIEnv *, jobject);
+    JNIEnv *, jobject);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
  * Method:    getFontFaceListFiltered_native
- * Signature: (Lio/gitlab/coolreader_ng/project_s/CREngineNGBinding$FontFamily;Ljava/lang/String;)Ljava/lang/String;
+ * Signature:
+ * (Lio/gitlab/coolreader_ng/project_s/CREngineNGBinding$FontFamily;Ljava/lang/String;)Ljava/lang/String;
  */
 JNIEXPORT jobjectArray JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getFontFaceListFiltered_1native(
-        JNIEnv *, jobject, jobject, jstring);
+    JNIEnv *, jobject, jobject, jstring);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -143,7 +144,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getFontFaceListFilter
  */
 JNIEXPORT jint JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getDOMVersionCurrent_1native(
-        JNIEnv *, jclass);
+    JNIEnv *, jclass);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -152,7 +153,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getDOMVersionCurrent_
  */
 JNIEXPORT jstring JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_hyphenateWord_1native(
-        JNIEnv *, jclass, jstring, jstring);
+    JNIEnv *, jclass, jstring, jstring);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -161,7 +162,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_hyphenateWord_1native
  */
 JNIEXPORT jintArray JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getAvailableFontWeight_1native(
-        JNIEnv *, jclass, jstring);
+    JNIEnv *, jclass, jstring);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -170,7 +171,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getAvailableFontWeigh
  */
 JNIEXPORT jintArray JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getAvailableSynthFontWeight_1native(
-        JNIEnv *, jclass);
+    JNIEnv *, jclass);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -179,7 +180,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getAvailableSynthFont
  */
 JNIEXPORT jstring JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getHumanReadableLocaleName_1native(
-        JNIEnv *, jclass, jstring);
+    JNIEnv *, jclass, jstring);
 
 /*
  * Class:     io_gitlab_coolreader_ng_project_s_CREngineNGBinding
@@ -188,10 +189,10 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getHumanReadableLocal
  */
 JNIEXPORT jobjectArray JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_listFiles_1native(
-        JNIEnv *, jobject, jobject);
+    JNIEnv *, jobject, jobject);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // CRENGINE_NG_BINDING_H
+#endif // CRENGINE_NG_BINDING_H

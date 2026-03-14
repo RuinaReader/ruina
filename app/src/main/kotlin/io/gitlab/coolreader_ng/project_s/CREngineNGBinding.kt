@@ -170,6 +170,13 @@ class CREngineNGBinding {
         }
     }
 
+    fun getPdfCoverBitmap(filePath: String, maxWidth: Int, maxHeight: Int): Bitmap? {
+        BackgroundThread.ensureBackground()
+        synchronized(mSyncObject) {
+            return getPdfCoverBitmap_native(filePath, maxWidth, maxHeight)
+        }
+    }
+
     /**
      * Draw book cover into bitmap buffer.
      * If cover image specified, this image will be drawn (resized to buffer size).
@@ -236,6 +243,11 @@ class CREngineNGBinding {
     private external fun initFontsFromDir_native(dir: String): Boolean
     private external fun getBookInfo_native(path: String): BookInfo?
     private external fun getBookCoverData_native(filePath: String): ByteArray?
+    private external fun getPdfCoverBitmap_native(
+        filePath: String,
+        maxWidth: Int,
+        maxHeight: Int
+    ): Bitmap?
     private external fun drawBookCover_native(
         data: ByteArray?,
         maxWidth: Int,

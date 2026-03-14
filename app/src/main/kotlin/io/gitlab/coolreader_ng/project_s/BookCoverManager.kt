@@ -207,6 +207,22 @@ class BookCoverManager(
                                         var imgData =
                                             crEngineNGBinding.getBookCoverData(bookInfo.fileInfo.pathNameWA!!)
                                         if (null == imgData) {
+                                            val pathLower = bookInfo.fileInfo.pathNameWA!!.lowercase()
+                                            if (pathLower.endsWith(".pdf")) {
+                                                val pdfBitmap = crEngineNGBinding.getPdfCoverBitmap(
+                                                    bookInfo.fileInfo.pathNameWA!!,
+                                                    maxWidth,
+                                                    maxHeight
+                                                )
+                                                if (pdfBitmap != null) {
+                                                    imgData = bitmapToPng(pdfBitmap)
+                                                    if (imgData == null) {
+                                                        log.error("Failed to compress PDF thumbnail to png")
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (null == imgData) {
                                             // there is no cover in the book file or it could not be obtained
                                             // make image & draw to the image book name, author, etc.
                                             log.debug("Book without cover or cover can't be obtained, generating from metadata...")
@@ -231,23 +247,9 @@ class BookCoverManager(
                                                 16
                                             )
                                             if (null != bitmap) {
-                                                try {
-                                                    val outputStream = ByteArrayOutputStream()
-                                                    // param quality ignored for Bitmap.CompressFormat.PNG
-                                                    val res = bitmap.compress(
-                                                        Bitmap.CompressFormat.PNG,
-                                                        0,
-                                                        outputStream
-                                                    )
-                                                    if (res) {
-                                                        // copy binary data from byte array stream to separate byte array
-                                                        imgData = outputStream.toByteArray()
-                                                    } else {
-                                                        log.error("Failed to compress generated book cover to png!")
-                                                    }
-                                                    outputStream.close()
-                                                } catch (e: IOException) {
-                                                    log.error("I/O error: $e")
+                                                imgData = bitmapToPng(bitmap)
+                                                if (imgData == null) {
+                                                    log.error("Failed to compress generated book cover to png")
                                                 }
                                             }
                                         }
@@ -271,5 +273,19 @@ class BookCoverManager(
 
     companion object {
         private val log = SRLog.create("bcover")
+    }
+
+    private fun bitmapToPng(bitmap: Bitmap): ByteArray? {
+        return try {
+            val outputStream = ByteArrayOutputStream()
+            // parameter quality is ignored for PNG format
+            val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 0, outputStream)
+            val bytes = if (ok) outputStream.toByteArray() else null
+            outputStream.close()
+            bytes
+        } catch (e: IOException) {
+            log.error("I/O error: $e")
+            null
+        }
     }
 }

@@ -172,6 +172,8 @@ class SettingsActivity : AppCompatActivity(),
 
                 PREF_KEY_DEBUG_EXPORT_LOGS -> res = "0" // no associated property
 
+                PREF_KEY_DEBUG_CLEAR_COVER_CACHE -> res = "0" // action only, no associated property
+
                 PREF_KEY_TSA_ST_0 -> res =
                     properties.getProperty(
                         PropNames.App.TAP_ZONE_ACTIONS_TAP_BASE + "0",
@@ -600,6 +602,8 @@ class SettingsActivity : AppCompatActivity(),
 
                 PREF_KEY_DEBUG_ENABLE_LOG -> list.add(Pair(PropNames.App.LOGGING_ALWAYS, value))
                 PREF_KEY_DEBUG_EXPORT_LOGS -> { /* nothing to add */
+                }
+                PREF_KEY_DEBUG_CLEAR_COVER_CACHE -> { /* action only, no associated property */
                 }
 
                 PREF_KEY_TSA_ST_0 ->
@@ -1318,6 +1322,7 @@ class SettingsActivity : AppCompatActivity(),
         const val PREF_KEY_DICTIONARY = "pref_dictionary"
         const val PREF_KEY_DEBUG_ENABLE_LOG = "pref_enable_log"
         const val PREF_KEY_DEBUG_EXPORT_LOGS = "pref_export_logs"
+        const val PREF_KEY_DEBUG_CLEAR_COVER_CACHE = "pref_clear_cover_cache"
         const val PREF_KEY_TTS = "pref_tts_entry"
         const val PREF_KEY_TTS_ENGINE = "pref_tts_engine"
         const val PREF_KEY_TTS_AUTOSET_LANGUAGE = "pref_tts_autoset_language"

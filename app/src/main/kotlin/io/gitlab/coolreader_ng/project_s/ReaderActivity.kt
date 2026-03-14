@@ -745,7 +745,13 @@ class ReaderActivity : AppCompatActivity() {
                 when (startupAction) {
                     PropNames.App.STARTUP_ACTION_LIBRARY -> {
                         log.debug("onStart(): executing STARTUP_ACTION_LIBRARY")
-                        openLibraryImpl(-1, false)
+                        openLibraryImpl(1, false) // Tab 1 is Library
+                        finish()
+                    }
+
+                    PropNames.App.STARTUP_ACTION_RECENT_BOOKS -> {
+                        log.debug("onStart(): executing STARTUP_ACTION_RECENT_BOOKS")
+                        openLibraryImpl(0, false) // Tab 0 is Recent
                         finish()
                     }
 

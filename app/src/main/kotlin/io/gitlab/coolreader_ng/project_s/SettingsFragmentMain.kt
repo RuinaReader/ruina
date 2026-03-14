@@ -418,6 +418,40 @@ class SettingsFragmentMain : PreferenceFragmentCompat(),
             mImportReadingInfoLauncher?.launch(arrayOf("application/json", "application/octet-stream"))
             return@setOnPreferenceClickListener true
         }
+
+        val clearCoverCachePreference =
+            findPreference<Preference>(SettingsActivity.PREF_KEY_DEBUG_CLEAR_COVER_CACHE)
+        clearCoverCachePreference?.setOnPreferenceClickListener {
+            val dialog = MessageDialog(
+                R.string.pref_clear_cover_cache_title,
+                R.string.clear_cover_cache_confirm
+            )
+            dialog.setButton(MessageDialog.StandardButtons.No)
+            dialog.setButton(MessageDialog.StandardButtons.Yes) {
+                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        binder.clearAllBookCovers(object : DBService.BooleanResultCallback {
+                            override fun onResult(result: Boolean) {
+                                if (result) {
+                                    Toast.makeText(requireContext(), R.string.cover_cache_cleared, Toast.LENGTH_SHORT).show()
+                                    // Navigate to library so covers re-load immediately
+                                    val ctx = requireContext()
+                                    val intent = Intent(ctx, LibraryActivity::class.java).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                    }
+                                    ctx.startActivity(intent)
+                                    requireActivity().finish()
+                                } else {
+                                    Toast.makeText(requireContext(), R.string.cover_cache_clear_failed, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        })
+                    }
+                })
+            }
+            dialog.showDialog(requireContext())
+            return@setOnPreferenceClickListener true
+        }
     }
 
     override fun setProperties(props: SRProperties) {

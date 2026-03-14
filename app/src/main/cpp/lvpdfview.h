@@ -52,6 +52,13 @@ public:
   void Draw(LVDrawBuf &drawBuf, bool invertColors = false);
 
   /**
+   * Render a page thumbnail fit-into drawBuf for use as a document cover.
+   * Returns true when a page image is rendered into drawBuf.
+   */
+  bool DrawPageThumbnail(LVDrawBuf &drawBuf, int pageIndex = 0,
+                         bool invertColors = false);
+
+  /**
    * Handle a DCMD_* navigation command.
    * Supported: DCMD_BEGIN(100), DCMD_END(110),
    *            DCMD_PAGEUP(102), DCMD_PAGEDOWN(103),

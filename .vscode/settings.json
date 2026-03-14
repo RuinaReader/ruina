@@ -3,6 +3,7 @@
     "chat.tools.terminal.autoApprove": {
         "git clone": true,
         "./rebuild-all.sh": true,
-        "./gradlew": true
+        "./gradlew": true,
+        "./build-all.sh": true
     }
 }

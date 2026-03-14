@@ -135,6 +135,14 @@ class DBServiceBinder(val service: DBService) : Binder() {
     }
 
     /**
+     * Delete all stored book cover images so they will be re-extracted on next access.
+     * @param callback callback with success result
+     */
+    fun clearAllBookCovers(callback: DBService.BooleanResultCallback? = null) {
+        service.clearAllBookCovers(callback, Handler(Looper.myLooper()!!))
+    }
+
+    /**
      * Load recent books (with bookmarks)
      * @param maxCount maximum items count in result
      * @param callback callback to run at the end of the search

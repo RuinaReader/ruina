@@ -226,11 +226,76 @@ void LVPdfView::Draw(LVDrawBuf &drawBuf, bool invertColors) {
       const lUInt32 popplerArgb = ((const lUInt32 *)srcRow)[x];
       lUInt32 color = popplerArgb & 0x00FFFFFFu;
       if (invertColors) {
-          color = (~color) & 0x00FFFFFFu;
+        color = (~color) & 0x00FFFFFFu;
       }
       dstRow[x] = color;
     }
   }
+}
+
+bool LVPdfView::DrawPageThumbnail(LVDrawBuf &drawBuf, int pageIndex,
+                                  bool invertColors) {
+  drawBuf.Clear(invertColors ? 0x00000000 : 0x00FFFFFF);
+  if (!m_impl->isOpened() || drawBuf.GetBitsPerPixel() != 32)
+    return false;
+
+  if (pageIndex < 0)
+    pageIndex = 0;
+  if (pageIndex >= m_impl->pageCount)
+    pageIndex = m_impl->pageCount - 1;
+
+  poppler::page *page = m_impl->doc->create_page(pageIndex);
+  if (page == nullptr)
+    return false;
+
+  const int dstW = drawBuf.GetWidth();
+  const int dstH = drawBuf.GetHeight();
+  poppler::rectf rect = page->page_rect();
+  const double pageW = rect.width();
+  const double pageH = rect.height();
+  if (dstW <= 0 || dstH <= 0 || pageW <= 0.0 || pageH <= 0.0) {
+    delete page;
+    return false;
+  }
+
+  const double sx = (double)dstW / pageW;
+  const double sy = (double)dstH / pageH;
+  const double scale = std::min(sx, sy);
+  if (scale <= 0.0) {
+    delete page;
+    return false;
+  }
+  const double dpi = 72.0 * scale;
+
+  poppler::image img = m_impl->renderer.render_page(page, dpi, dpi);
+  delete page;
+  if (!img.is_valid() || img.format() != poppler::image::format_argb32)
+    return false;
+
+  const int srcW = img.width();
+  const int srcH = img.height();
+  const int srcRowBytes = img.bytes_per_row();
+  const int copyW = std::max(0, std::min(dstW, srcW));
+  const int copyH = std::max(0, std::min(dstH, srcH));
+  if (copyW <= 0 || copyH <= 0)
+    return false;
+
+  const int dstX0 = std::max(0, (dstW - copyW) / 2);
+  const int dstY0 = std::max(0, (dstH - copyH) / 2);
+  const lUInt8 *srcData = (const lUInt8 *)img.const_data();
+  for (int y = 0; y < copyH; ++y) {
+    const lUInt8 *srcRow = srcData + y * srcRowBytes;
+    lUInt32 *dstRow = (lUInt32 *)drawBuf.GetScanLine(dstY0 + y);
+    dstRow += dstX0;
+    for (int x = 0; x < copyW; ++x) {
+      const lUInt32 popplerArgb = ((const lUInt32 *)srcRow)[x];
+      lUInt32 color = popplerArgb & 0x00FFFFFFu;
+      if (invertColors)
+        color = (~color) & 0x00FFFFFFu;
+      dstRow[x] = color;
+    }
+  }
+  return true;
 }
 
 bool LVPdfView::ProcessCommand(int cmd, int param) {

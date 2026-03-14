@@ -479,6 +479,33 @@ class DBService : AbstractService("db") {
     }
 
     /**
+     * Clear all stored book cover images so they are re-extracted on next access.
+     * @param callback callback with result (true = success)
+     * @param callerHandler handler to run callback
+     */
+    internal fun clearAllBookCovers(
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("clearAllBookCovers") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.clearAllBookCovers() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("clearAllBookCovers.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    /**
      * Load recent books (with bookmarks)
      * @param maxCount maximum items count in result
      * @param callback callback to run at the end of the search

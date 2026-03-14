@@ -256,7 +256,8 @@ object PropNames {
 
         // available options for STARTUP_ACTION
         const val STARTUP_ACTION_LAST_BOOK = 0
-        const val STARTUP_ACTION_LIBRARY = 1
+        const val STARTUP_ACTION_RECENT_BOOKS = 1
+        const val STARTUP_ACTION_LIBRARY = 2
     }
 
     // per document properties

@@ -248,6 +248,13 @@
             app:summary="@string/tap_to_export_logs"
             app:title="@string/export_program_log" />
 
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="pref_clear_cover_cache"
+            app:singleLineTitle="false"
+            app:summary="@string/pref_clear_cover_cache_summary"
+            app:title="@string/pref_clear_cover_cache_title" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

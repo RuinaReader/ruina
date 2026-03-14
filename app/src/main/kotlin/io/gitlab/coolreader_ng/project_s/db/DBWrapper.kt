@@ -410,6 +410,20 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     }
 
     /**
+     * Delete all stored book cover images so they will be re-extracted on next access.
+     * @return true if successful
+     */
+    fun clearAllBookCovers(): Boolean {
+        return try {
+            db.execSQL("DELETE FROM ${DBContract.BookCoverTable.TABLE_NAME}")
+            true
+        } catch (e: SQLException) {
+            log.error("clearAllBookCovers(): $e")
+            false
+        }
+    }
+
+    /**
      * Load recent books list (with bookmarks)
      * @param maxCount is max number of recent books to get
      * @return list of loaded books

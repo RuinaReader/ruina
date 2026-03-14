@@ -466,6 +466,11 @@
     <string name="file_location">File location</string>
     <string name="internal_application_storage">Internal application storage</string>
     <string name="tap_to_export_logs">Tap to export the program log</string>
+    <string name="pref_clear_cover_cache_title">Clear book cover cache</string>
+    <string name="pref_clear_cover_cache_summary">Delete all cached covers so they are re-extracted with improved detection</string>
+    <string name="clear_cover_cache_confirm">All cached book covers will be deleted and re-extracted in the background. Would you like to restart the app now to apply changes?</string>
+    <string name="cover_cache_cleared">Book cover cache cleared</string>
+    <string name="cover_cache_clear_failed">Failed to clear book cover cache</string>
     <string name="export_program_log">Export program log</string>
     <string name="the_archive_with_log_files_was_saved_to_file__s">The archive with log files was saved to file \"%s\"</string>
     <string name="failed_to_save_archive_with_log_files_">Failed to save archive with log files!</string>
@@ -483,7 +488,8 @@
     <string name="action_more">More…</string>
     <string name="action_on_startup">Action on startup</string>
     <string name="open_last_book">Open the last book</string>
-    <string name="open_library">Open library</string>
+    <string name="open_recent_books">Open recent books menu</string>
+    <string name="open_library">Open library menu</string>
     <string name="tab_filesystem">Filesystem</string>
     <string name="file_type_icon">file type icon</string>
     <string name="_dir_">[dir]</string>
