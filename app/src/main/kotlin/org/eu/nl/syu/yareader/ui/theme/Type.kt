@@ -1,4 +1,4 @@
-package io.gitlab.coolreader_ng.project_s.ui.theme
+package org.eu.nl.syu.yareader.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

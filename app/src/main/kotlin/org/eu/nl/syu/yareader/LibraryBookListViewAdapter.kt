@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.content.Context
 import android.graphics.drawable.Drawable

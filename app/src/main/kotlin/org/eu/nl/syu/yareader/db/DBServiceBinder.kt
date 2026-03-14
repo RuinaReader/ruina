@@ -16,14 +16,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s.db
+package org.eu.nl.syu.yareader.db
 
 import android.os.Binder
 import android.os.Handler
 import android.os.Looper
-import io.gitlab.coolreader_ng.project_s.BookInfo
-import io.gitlab.coolreader_ng.project_s.FileInfo
-import io.gitlab.coolreader_ng.project_s.ReadingSession
+import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.FileInfo
+import org.eu.nl.syu.yareader.ReadingSession
 
 
 /**

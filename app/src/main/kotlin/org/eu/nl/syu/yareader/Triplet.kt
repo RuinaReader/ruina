@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 @UsedInJNI
 data class Triplet<T1, T2, T3> constructor(val field1: T1, val field2: T2, val field3: T3)

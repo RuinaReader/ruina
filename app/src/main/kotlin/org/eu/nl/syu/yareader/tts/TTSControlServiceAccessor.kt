@@ -22,14 +22,14 @@
  * Copyright (C) 2020,2021 by Aleksey Chernov <valexlin@gmail.com>
  */
 
-package io.gitlab.coolreader_ng.project_s.tts
+package org.eu.nl.syu.yareader.tts
 
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import io.gitlab.coolreader_ng.project_s.SRLog
+import org.eu.nl.syu.yareader.SRLog
 import kotlin.concurrent.Volatile
 
 class TTSControlServiceAccessor(private val context: Context) {

@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.content.Intent
 import android.net.Uri
@@ -48,12 +48,12 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.search.SearchBar
 import com.google.android.material.search.SearchView
-import io.gitlab.coolreader_ng.project_s.db.DBService
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
-import io.gitlab.coolreader_ng.project_s.db.DBServiceBinder
-import io.gitlab.coolreader_ng.project_s.extensions.disableAllMenuItems
-import io.gitlab.coolreader_ng.project_s.extensions.enableAllMenuItems
-import io.gitlab.coolreader_ng.project_s.recyclerview.utils.RecyclerViewSimpleItemOnClickListener
+import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.extensions.disableAllMenuItems
+import org.eu.nl.syu.yareader.extensions.enableAllMenuItems
+import org.eu.nl.syu.yareader.recyclerview.utils.RecyclerViewSimpleItemOnClickListener
 import java.io.Serial
 import kotlin.math.roundToInt
 

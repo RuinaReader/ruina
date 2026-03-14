@@ -21,7 +21,7 @@
  * Copyright (C) 2010-2021 by Vadim Lopatin <coolreader.org@gmail.com>
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -61,14 +61,14 @@ import androidx.core.graphics.minus
 import androidx.core.view.ViewCompat
 import io.gitlab.coolreader_ng.genrescollection.GenresCollection
 import io.gitlab.coolreader_ng.mygesturedetector.MyGestureDetector
-import io.gitlab.coolreader_ng.project_s.db.DBService
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
-import io.gitlab.coolreader_ng.project_s.db.DBServiceBinder
-import io.gitlab.coolreader_ng.project_s.tts.OnTTSCreatedListener
-import io.gitlab.coolreader_ng.project_s.tts.OnTTSStatusListener
-import io.gitlab.coolreader_ng.project_s.tts.TTSControlBinder
-import io.gitlab.coolreader_ng.project_s.tts.TTSControlService
-import io.gitlab.coolreader_ng.project_s.tts.TTSControlServiceAccessor
+import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.tts.OnTTSCreatedListener
+import org.eu.nl.syu.yareader.tts.OnTTSStatusListener
+import org.eu.nl.syu.yareader.tts.TTSControlBinder
+import org.eu.nl.syu.yareader.tts.TTSControlService
+import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -2304,7 +2304,7 @@ class ReaderView : SurfaceView, Recyclable {
                 }
 
                 override fun onOpenOptions() {
-                    activityControl?.openSettings("io.gitlab.coolreader_ng.project_s.SettingsFragmentTTS")
+                    activityControl?.openSettings("org.eu.nl.syu.yareader.SettingsFragmentTTS")
                 }
             }
         mAnimationThread = AnimationThread(this@ReaderView.holder).apply {

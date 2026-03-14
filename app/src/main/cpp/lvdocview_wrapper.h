@@ -28,7 +28,7 @@ extern "C" {
 #endif
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    newLVDocView_native
  * Signature: ()J
  */
@@ -37,7 +37,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_newLVDocView_1native
         (JNIEnv *, jobject);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    deleteLVDocView_native
  * Signature: (J)V
  */
@@ -46,7 +46,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_deleteLVDocView_1nativ
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    loadDocument_native
  * Signature: (JLjava/lang/String;Z)Z
  */
@@ -55,7 +55,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_loadDocument_1native
         (JNIEnv *, jobject, jlong, jstring, jboolean);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    loadDocumentBuff_native
  * Signature: (J[BLjava/lang/String;Z)Z
  */
@@ -64,7 +64,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_loadDocumentBuff_1nati
         (JNIEnv *, jobject, jlong, jbyteArray, jstring, jboolean);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    renderPageBitmap_native
  * Signature: (JLandroid/graphics/Bitmap;B)V
  */
@@ -73,7 +73,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_renderPageBitmap_1nati
         (JNIEnv *, jobject, jlong, jobject, jbyte);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    resize_native
  * Signature: (JII)V
  */
@@ -82,7 +82,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_resize_1native
         (JNIEnv *, jobject, jlong, jint, jint);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    processCommand_native
  * Signature: (JII)Z
  */
@@ -91,25 +91,25 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_processCommand_1native
         (JNIEnv *, jobject, jlong, jint, jint);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    getCurrentPageBookmark_native
- * Signature: (J)Lio/gitlab/coolreader_ng/project_s/Bookmark;
+ * Signature: (J)Lorg.eu.nl.syu.yareader/Bookmark;
  */
 JNIEXPORT jobject JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getCurrentPageBookmark_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    getPositionProps_native
- * Signature: (Ljava/lang/String;Z)Lio/gitlab/coolreader_ng/project_s/PositionProperties;
+ * Signature: (Ljava/lang/String;Z)Lorg.eu.nl.syu.yareader/PositionProperties;
  */
 JNIEXPORT jobject JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getPositionProps_1native
         (JNIEnv *, jobject, jlong, jstring, jboolean);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    getAvgTextLineHeight_native
  * Signature: (J)I
  */
@@ -118,7 +118,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getAvgTextLineHeight_1
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    checkLink_native
  * Signature: (JIII)Ljava/lang/String;
  */
@@ -127,25 +127,25 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_checkLink_1native
         (JNIEnv *, jobject, jlong, jint, jint, jint);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    checkBookmark_native
- * Signature: (JIILio/gitlab/coolreader_ng/project_s/Bookmark;)Z
+ * Signature: (JIILorg.eu.nl.syu.yareader/Bookmark;)Z
  */
 JNIEXPORT jboolean JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_checkBookmark_1native
         (JNIEnv *, jobject, jlong, jint, jint, jobject);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    getEmbeddedImage_native
- * Signature: (JIILio/gitlab/coolreader_ng/project_s/PageImageCache;B)Z
+ * Signature: (JIILorg.eu.nl.syu.yareader/PageImageCache;B)Z
  */
 JNIEXPORT jboolean JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getEmbeddedImage_1native
         (JNIEnv *, jobject, jlong, jint, jint, jobject, jbyte);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    goLink_native
  * Signature: (JLjava/lang/String;)Z
  */
@@ -154,7 +154,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_goLink_1native
         (JNIEnv *, jobject, jlong, jstring);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    goToPosition_native
  * Signature: (JLjava/lang/String;Z)Z
  */
@@ -163,7 +163,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_goToPosition_1native
         (JNIEnv *, jobject, jlong, jstring, jboolean);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    getSettings_native
  * Signature: (JLjava/util/Properties;)Z
  */
@@ -172,7 +172,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getSettings_1native
         (JNIEnv *, jobject, jlong, jobject);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    applySettings_native
  * Signature: (JLjava/util/Properties;)Z
  */
@@ -181,7 +181,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_applySettings_1native
         (JNIEnv *, jobject, jlong, jobject);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    setBatteryState_native
  * Signature: (JIII)V
  */
@@ -190,7 +190,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setBatteryState_1nativ
         (JNIEnv *, jobject, jlong, jint, jint, jint);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    isTimeChanged_native
  * Signature: (J)Z
  */
@@ -199,7 +199,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_isTimeChanged_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    updateCache_native
  * Signature: (JJ)I
  */
@@ -208,7 +208,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_updateCache_1native
         (JNIEnv *, jobject, jlong, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    cancelLongCachingOperation_native
  * Signature: (J)V
  */
@@ -217,16 +217,16 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_cancelLongCachingOpera
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    updateBookInfo_native
- * Signature: (JLio/gitlab/coolreader_ng/project_s/BookInfo;Z)V
+ * Signature: (JLorg.eu.nl.syu.yareader/BookInfo;Z)V
  */
 JNIEXPORT void JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_updateBookInfo_1native
         (JNIEnv *, jobject, jlong, jobject, jboolean);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    createDefaultDocument_native
  * Signature: (JLjava/lang/String;Ljava/lang/String;)V
  */
@@ -235,7 +235,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_createDefaultDocument_
         (JNIEnv *, jobject, jlong, jstring, jstring);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    setPageBackgroundTexture_native
  * Signature: (J[BZ)V
  */
@@ -244,16 +244,16 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setPageBackgroundTextu
         (JNIEnv *, jobject, jlong, jbyteArray, jboolean);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    getTOC_native
- * Signature: (J)Lio/gitlab/coolreader_ng/project_s/DocumentTOCItem;
+ * Signature: (J)Lorg.eu.nl.syu.yareader/DocumentTOCItem;
  */
 JNIEXPORT jobject JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getTOC_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    canGoBack_native
  * Signature: (J)Z
  */
@@ -262,7 +262,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_canGoBack_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    getBookCoverData_native
  * Signature: (J)[B
  */
@@ -271,16 +271,16 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getBookCoverData_1nati
         JNIEnv *, jobject, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    getSelection_native
- * Signature: (JLio/gitlab/coolreader_ng/project_s/Selection;)Z
+ * Signature: (JLorg.eu.nl.syu.yareader/Selection;)Z
  */
 JNIEXPORT jboolean JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getSelection_1native
         (JNIEnv *, jobject, jlong, jobject);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    selectText_native
  * Signature: (JIIIIZ)Z
  */
@@ -289,7 +289,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_selectText_1native
         (JNIEnv *, jobject, jlong, jint, jint, jint, jint, jboolean);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    clearSelection_native
  * Signature: (J)V
  */
@@ -298,7 +298,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_clearSelection_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    docToWindowPoint_native
  * Signature: (JLandroid/graphics/Point;Landroid/graphics/Point;)V
  */
@@ -307,16 +307,16 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_docToWindowPoint_1nati
         (JNIEnv *, jobject, jlong, jobject, jobject);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    setBookmarks_native
- * Signature: (J[Lio/gitlab/coolreader_ng/project_s/Bookmark;)V
+ * Signature: (J[Lorg.eu.nl.syu.yareader/Bookmark;)V
  */
 JNIEXPORT void JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setBookmarks_1native
         (JNIEnv *, jobject, jlong, jobjectArray);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    setForceScrollViewMode_native
  * Signature: (JZ)Z
  */
@@ -325,7 +325,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setForceScrollViewMode
         (JNIEnv *, jobject, jlong, jboolean);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    setDecimalPointChar_native
  * Signature: (JC)V
  */
@@ -334,7 +334,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setDecimalPointChar_1n
         (JNIEnv *, jobject, jlong, jchar);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    applyPageInsets_native
  * Signature: (JIIIIZ)V
  */
@@ -343,18 +343,18 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_applyPageInsets_1nativ
         (JNIEnv *env, jobject, jlong, jint, jint, jint, jint, jboolean);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    findTextAll_native
- * Signature: (JLjava/lang/String;ZI)[Lio/gitlab/coolreader_ng/project_s/SearchResultItem;
+ * Signature: (JLjava/lang/String;ZI)[Lorg.eu.nl.syu.yareader/SearchResultItem;
  */
 JNIEXPORT jobjectArray JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_findTextAll_1native
         (JNIEnv *, jobject, jlong, jstring, jboolean, jint);
 
 /*
- * Class:     io_gitlab_coolreader_ng_project_s_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
  * Method:    selectSearchResult_native
- * Signature: (JLio/gitlab/coolreader_ng/project_s/SearchResultItem;)Z
+ * Signature: (JLorg.eu.nl.syu.yareader/SearchResultItem;)Z
  */
 JNIEXPORT jboolean JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_selectSearchResult_1native

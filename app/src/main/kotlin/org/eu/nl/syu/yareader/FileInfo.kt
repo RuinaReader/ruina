@@ -21,7 +21,7 @@
  * Copyright (C) 2010-2021 by Vadim Lopatin <coolreader.org@gmail.com>
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.os.Parcel
 import android.os.Parcelable

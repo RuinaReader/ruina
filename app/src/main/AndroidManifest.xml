@@ -41,7 +41,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <intent-filter>
-                <action android:name="io.gitlab.coolreader_ng.project_s.ReaderActivity" />
+                <action android:name="org.eu.nl.syu.yareader.ReaderActivity" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
@@ -179,7 +179,7 @@
             android:label="@string/title_activity_library"
             android:launchMode="singleInstance">
             <intent-filter>
-                <action android:name="io.gitlab.coolreader_ng.project_s.LibraryActivity" />
+                <action android:name="org.eu.nl.syu.yareader.LibraryActivity" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -190,7 +190,7 @@
             android:label="@string/title_activity_settings"
             android:launchMode="singleTop">
             <intent-filter>
-                <action android:name="io.gitlab.coolreader_ng.project_s.SettingsActivity" />
+                <action android:name="org.eu.nl.syu.yareader.SettingsActivity" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

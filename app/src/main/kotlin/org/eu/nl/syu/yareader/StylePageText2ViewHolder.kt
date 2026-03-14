@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.os.Build
 import android.text.Editable
@@ -29,10 +29,10 @@ import android.widget.TextView
 import com.google.android.material.slider.LabelFormatter
 import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
-import io.gitlab.coolreader_ng.project_s.extensions.getCurrentSelectedPosition
-import io.gitlab.coolreader_ng.project_s.extensions.setCurrentSelectedItem
-import io.gitlab.coolreader_ng.project_s.extensions.setHyphenatedText
-import io.gitlab.coolreader_ng.project_s.extensions.setSimpleItems
+import org.eu.nl.syu.yareader.extensions.getCurrentSelectedPosition
+import org.eu.nl.syu.yareader.extensions.setCurrentSelectedItem
+import org.eu.nl.syu.yareader.extensions.setHyphenatedText
+import org.eu.nl.syu.yareader.extensions.setSimpleItems
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 

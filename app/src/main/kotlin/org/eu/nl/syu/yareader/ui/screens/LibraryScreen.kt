@@ -1,4 +1,4 @@
-package io.gitlab.coolreader_ng.project_s.ui.screens
+package org.eu.nl.syu.yareader.ui.screens
 
 import android.view.View
 import androidx.compose.foundation.layout.*
@@ -15,9 +15,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.commit
-import io.gitlab.coolreader_ng.project_s.R
-import io.gitlab.coolreader_ng.project_s.BuildConfig
-import io.gitlab.coolreader_ng.project_s.LibraryFragmentBase
+import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.BuildConfig
+import org.eu.nl.syu.yareader.LibraryFragmentBase
 import kotlinx.coroutines.launch
 
 @Composable

@@ -1,22 +1,4 @@
-/*
- * book reader based on crengine-ng
- * Copyright (C) 2024,2025 by Aleksey Chernov <valexlin@gmail.com>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -35,15 +17,15 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import io.gitlab.coolreader_ng.genrescollection.GenresCollection
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
-import io.gitlab.coolreader_ng.project_s.ui.screens.LibraryScreen
-import io.gitlab.coolreader_ng.project_s.ui.theme.LxReaderTheme
-import io.gitlab.coolreader_ng.project_s.viewmodel.MainViewModel
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.ui.screens.LibraryScreen
+import org.eu.nl.syu.yareader.ui.theme.LxReaderTheme
+import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import java.io.File
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.RecyclerView
-import io.gitlab.coolreader_ng.project_s.ui.screens.FragmentHost
+import org.eu.nl.syu.yareader.ui.screens.FragmentHost
 import androidx.compose.runtime.remember
 import android.view.View
 import android.widget.ImageButton
@@ -150,7 +132,7 @@ class LibraryActivity : AppCompatActivity() {
         mBookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
             BookCoverManager(this, mDBServiceAccessor, it)
         }
-
+        
         setContent {
             val settingsState by viewModel.settings.collectAsState()
             val themeCode = settingsState.getProperty(PropNames.App.THEME) ?: "DAYNIGHT"
@@ -175,7 +157,6 @@ class LibraryActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    // TODO: Handle back press correctly in Compose or via the fragments
                     this@LibraryActivity.finish()
                 }
             }
@@ -215,7 +196,6 @@ class LibraryActivity : AppCompatActivity() {
         when (key) {
             PropNames.App.THEME -> setActivityTheme(value)
             PropNames.App.LOCALE -> setLanguage(value)
-            // TODO: other library options
         }
     }
 
@@ -239,8 +219,6 @@ class LibraryActivity : AppCompatActivity() {
             AppCompatDelegate.setApplicationLocales(locales)
             SettingsManager.activeLang = lang
             GenresCollection.reloadGenresFromResource(this)
-        } else {
-            log.debug("  ...skipping since this language already applied")
         }
     }
 
@@ -257,11 +235,8 @@ class LibraryActivity : AppCompatActivity() {
             if (theme == SettingsManager.Theme.DAYNIGHT)
                 theme = SettingsManager.Theme.LIGHT
         }
-        log.debug("setAppTheme(): theme=${theme}")
         if (mCurrentThemeResId != theme.themeId) {
             setTheme(theme.themeId)
-        } else {
-            log.debug("  ...skipping since this theme already applied")
         }
     }
 

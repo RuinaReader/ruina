@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.annotation.SuppressLint
 import android.content.res.TypedArray
@@ -40,7 +40,7 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomappbar.BottomAppBar
-import io.gitlab.coolreader_ng.project_s.extensions.inFullscreenWindow
+import org.eu.nl.syu.yareader.extensions.inFullscreenWindow
 import java.io.ByteArrayInputStream
 import java.io.FileNotFoundException
 import java.io.InputStream

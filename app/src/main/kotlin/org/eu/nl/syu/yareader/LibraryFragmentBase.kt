@@ -16,12 +16,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.os.Build
 import android.os.Bundle
 import androidx.fragment.app.Fragment
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
 
 // Each fragment must have a default constructor
 abstract class LibraryFragmentBase() : Fragment() {

@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.app.Activity
 import android.content.Intent
@@ -31,10 +31,10 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
-import io.gitlab.coolreader_ng.project_s.tts.OnTTSCreatedListener
-import io.gitlab.coolreader_ng.project_s.tts.TTSControlBinder
-import io.gitlab.coolreader_ng.project_s.tts.TTSControlService
-import io.gitlab.coolreader_ng.project_s.tts.TTSControlServiceAccessor
+import org.eu.nl.syu.yareader.tts.OnTTSCreatedListener
+import org.eu.nl.syu.yareader.tts.TTSControlBinder
+import org.eu.nl.syu.yareader.tts.TTSControlService
+import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
 import java.util.Locale
 
 @Keep

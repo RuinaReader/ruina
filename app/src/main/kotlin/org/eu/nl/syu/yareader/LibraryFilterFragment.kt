@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.app.Dialog
 import android.graphics.Color
@@ -42,12 +42,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.gitlab.coolreader_ng.genrescollection.GenreRecord
 import io.gitlab.coolreader_ng.genrescollection.GenresCollection
-import io.gitlab.coolreader_ng.project_s.db.DBService
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
-import io.gitlab.coolreader_ng.project_s.db.DBServiceBinder
-import io.gitlab.coolreader_ng.project_s.db.Handbook
-import io.gitlab.coolreader_ng.project_s.recyclerview.utils.RecyclerViewListAdapter
-import io.gitlab.coolreader_ng.project_s.recyclerview.utils.RecyclerViewSimpleItemOnClickListener
+import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.Handbook
+import org.eu.nl.syu.yareader.recyclerview.utils.RecyclerViewListAdapter
+import org.eu.nl.syu.yareader.recyclerview.utils.RecyclerViewSimpleItemOnClickListener
 
 internal class LibraryFilterFragment(
     private var filters: DBService.BookFilters? = null,

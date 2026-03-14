@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s.library
+package org.eu.nl.syu.yareader.library
 
 import android.Manifest
 import android.app.Notification
@@ -38,22 +38,22 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import io.gitlab.coolreader_ng.genrescollection.GenresCollection
-import io.gitlab.coolreader_ng.project_s.AbstractService
-import io.gitlab.coolreader_ng.project_s.AbstractTask
-import io.gitlab.coolreader_ng.project_s.BackgroundThread
-import io.gitlab.coolreader_ng.project_s.BookInfo
-import io.gitlab.coolreader_ng.project_s.Bookmark
-import io.gitlab.coolreader_ng.project_s.CREngineNGBinding
-import io.gitlab.coolreader_ng.project_s.DocumentFormat
-import io.gitlab.coolreader_ng.project_s.FileInfo
-import io.gitlab.coolreader_ng.project_s.LVDocViewWrapper
-import io.gitlab.coolreader_ng.project_s.R
-import io.gitlab.coolreader_ng.project_s.ReaderEngineObjectsAccessor
-import io.gitlab.coolreader_ng.project_s.SRLog
-import io.gitlab.coolreader_ng.project_s.Utils
-import io.gitlab.coolreader_ng.project_s.db.DBService
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
-import io.gitlab.coolreader_ng.project_s.db.DBServiceBinder
+import org.eu.nl.syu.yareader.AbstractService
+import org.eu.nl.syu.yareader.AbstractTask
+import org.eu.nl.syu.yareader.BackgroundThread
+import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.Bookmark
+import org.eu.nl.syu.yareader.CREngineNGBinding
+import org.eu.nl.syu.yareader.DocumentFormat
+import org.eu.nl.syu.yareader.FileInfo
+import org.eu.nl.syu.yareader.LVDocViewWrapper
+import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.Utils
+import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceBinder
 import java.io.File
 import java.io.FileOutputStream
 import java.util.regex.Pattern

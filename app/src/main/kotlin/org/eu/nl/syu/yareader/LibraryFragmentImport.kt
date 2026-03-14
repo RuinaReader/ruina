@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.Manifest
 import android.app.Activity
@@ -41,9 +41,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.FragmentTransaction
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
-import io.gitlab.coolreader_ng.project_s.library.LibraryProcessingAccessor
-import io.gitlab.coolreader_ng.project_s.library.LibraryProcessingBinder
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
+import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import java.io.File
 
 class LibraryFragmentImport(

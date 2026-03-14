@@ -1,4 +1,4 @@
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 data class ReadingSession(
     val id: Long = 0,

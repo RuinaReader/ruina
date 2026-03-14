@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.app.Activity
 import android.content.Intent
@@ -31,9 +31,9 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
-import io.gitlab.coolreader_ng.project_s.db.DBService
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
-import io.gitlab.coolreader_ng.project_s.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader

@@ -58,7 +58,7 @@
         app:title="@string/rendering">
 
         <Preference
-            app:fragment="io.gitlab.coolreader_ng.project_s.SettingsFragmentGenericFontFamilies"
+            app:fragment="org.eu.nl.syu.yareader.SettingsFragmentGenericFontFamilies"
             app:iconSpaceReserved="false"
             app:key="generic_font_families"
             app:summary="@string/tap_to_customize"
@@ -117,21 +117,21 @@
             app:useSimpleSummaryProvider="true" />
 
         <Preference
-            app:fragment="io.gitlab.coolreader_ng.project_s.SettingsFragmentTSAST"
+            app:fragment="org.eu.nl.syu.yareader.SettingsFragmentTSAST"
             app:iconSpaceReserved="false"
             app:key="touch_screen_actions_st"
             app:summary="@string/tap_to_customize"
             app:title="@string/touch_screen_actions_single_tap" />
 
         <Preference
-            app:fragment="io.gitlab.coolreader_ng.project_s.SettingsFragmentTSALT"
+            app:fragment="org.eu.nl.syu.yareader.SettingsFragmentTSALT"
             app:iconSpaceReserved="false"
             app:key="touch_screen_actions_lt"
             app:summary="@string/tap_to_customize"
             app:title="@string/touch_screen_actions_long_tap" />
 
         <Preference
-            app:fragment="io.gitlab.coolreader_ng.project_s.SettingsFragmentTSADT"
+            app:fragment="org.eu.nl.syu.yareader.SettingsFragmentTSADT"
             app:iconSpaceReserved="false"
             app:isPreferenceVisible="false"
             app:key="touch_screen_actions_dt"
@@ -151,14 +151,14 @@
             app:title="@string/handle_long_key_press" />
 
         <Preference
-            app:fragment="io.gitlab.coolreader_ng.project_s.SettingsFragmentKeysSP"
+            app:fragment="org.eu.nl.syu.yareader.SettingsFragmentKeysSP"
             app:iconSpaceReserved="false"
             app:key="keys_actions_sp"
             app:summary="@string/tap_to_customize"
             app:title="@string/keys_actions" />
 
         <Preference
-            app:fragment="io.gitlab.coolreader_ng.project_s.SettingsFragmentKeysLP"
+            app:fragment="org.eu.nl.syu.yareader.SettingsFragmentKeysLP"
             app:iconSpaceReserved="false"
             app:isPreferenceVisible="false"
             app:key="keys_actions_lp"
@@ -190,7 +190,7 @@
         app:title="@string/read_aloud">
 
         <Preference
-            app:fragment="io.gitlab.coolreader_ng.project_s.SettingsFragmentTTS"
+            app:fragment="org.eu.nl.syu.yareader.SettingsFragmentTTS"
             app:iconSpaceReserved="false"
             app:key="pref_tts_entry"
             app:summary="@string/tap_to_customize"

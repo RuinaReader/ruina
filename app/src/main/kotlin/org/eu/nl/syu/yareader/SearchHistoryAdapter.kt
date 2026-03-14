@@ -16,14 +16,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
-import io.gitlab.coolreader_ng.project_s.db.DBService
+import org.eu.nl.syu.yareader.db.DBService
 
 internal class SearchHistoryAdapter(private val itemList: List<DBService.SearchHistoryItem>) :
     RecyclerView.Adapter<SearchHistoryAdapter.SearchHistoryItemViewHolder>() {

@@ -22,7 +22,7 @@
  * Copyright (C) 2020,2021 by Aleksey Chernov <valexlin@gmail.com>
  */
 
-package io.gitlab.coolreader_ng.project_s.tts
+package org.eu.nl.syu.yareader.tts
 
 interface OnTTSStatusListener {
     /**

@@ -21,14 +21,14 @@
  * Copyright (C) 2010-2021 by Vadim Lopatin <coolreader.org@gmail.com>
  */
 
-package io.gitlab.coolreader_ng.project_s.library
+package org.eu.nl.syu.yareader.library
 
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import io.gitlab.coolreader_ng.project_s.SRLog
+import org.eu.nl.syu.yareader.SRLog
 
 
 class LibraryProcessingAccessor(private var context: Context) {

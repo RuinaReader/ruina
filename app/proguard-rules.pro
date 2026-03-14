@@ -21,35 +21,35 @@
 #-renamesourcefileattribute SourceFile
 
 # Keep classes and members marked @UsedInJNI
--keep,allowobfuscation @interface io.gitlab.coolreader_ng.project_s.UsedInJNI
+-keep,allowobfuscation @interface org.eu.nl.syu.yareader.UsedInJNI
 
--keep @io.gitlab.coolreader_ng.project_s.UsedInJNI class * {*;}
+-keep @org.eu.nl.syu.yareader.UsedInJNI class * {*;}
 
 -keepclasseswithmembers class * {
-    @io.gitlab.coolreader_ng.project_s.UsedInJNI <methods>;
+    @org.eu.nl.syu.yareader.UsedInJNI <methods>;
 }
 
 -keepclasseswithmembers class * {
-    @io.gitlab.coolreader_ng.project_s.UsedInJNI <fields>;
+    @org.eu.nl.syu.yareader.UsedInJNI <fields>;
 }
 
 -keepclasseswithmembers class * {
-    @io.gitlab.coolreader_ng.project_s.UsedInJNI <init>(...);
+    @org.eu.nl.syu.yareader.UsedInJNI <init>(...);
 }
 
 # below are the classes and fields used on the JNI side.
--keep public class io.gitlab.coolreader_ng.project_s.CREngineNGBinding {
+-keep public class org.eu.nl.syu.yareader.CREngineNGBinding {
     native <methods>;
 }
 
--keep public class io.gitlab.coolreader_ng.project_s.LVDocViewWrapper {
+-keep public class org.eu.nl.syu.yareader.LVDocViewWrapper {
     native <methods>;
-    private io.gitlab.coolreader_ng.project_s.DocViewCallback jni_docviewCallback;
+    private org.eu.nl.syu.yareader.DocViewCallback jni_docviewCallback;
 }
 
--keepclassmembers class * implements io.gitlab.coolreader_ng.project_s.DocViewCallback {
+-keepclassmembers class * implements org.eu.nl.syu.yareader.DocViewCallback {
     void onLoadFileStart(java.lang.String);
-    java.lang.String onLoadFileFormatDetected(io.gitlab.coolreader_ng.project_s.DocumentFormat);
+    java.lang.String onLoadFileFormatDetected(org.eu.nl.syu.yareader.DocumentFormat);
     void onLoadFileEnd();
     void onLoadFileFirstPagesReady();
     boolean onLoadFileProgress(int);
@@ -64,6 +64,6 @@
 }
 
 # For some reasons @UsedInJNI not work here...
--keepclassmembers public class io.gitlab.coolreader_ng.project_s.CREngineNGBinding$FontFamily {
+-keepclassmembers public class org.eu.nl.syu.yareader.CREngineNGBinding$FontFamily {
     int code;
 }

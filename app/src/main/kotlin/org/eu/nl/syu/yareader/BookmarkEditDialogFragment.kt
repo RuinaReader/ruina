@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.annotation.SuppressLint
 import android.app.Dialog
@@ -44,7 +44,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomappbar.BottomAppBar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
-import io.gitlab.coolreader_ng.project_s.extensions.inFullscreenWindow
+import org.eu.nl.syu.yareader.extensions.inFullscreenWindow
 
 class BookmarkEditDialogFragment(private var bookmark: Bookmark? = null) : DialogFragment() {
 

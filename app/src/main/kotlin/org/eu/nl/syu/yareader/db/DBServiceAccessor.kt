@@ -21,7 +21,7 @@
  * Copyright (C) 2010-2021 by Vadim Lopatin <coolreader.org@gmail.com>
  */
 
-package io.gitlab.coolreader_ng.project_s.db
+package org.eu.nl.syu.yareader.db
 
 import android.content.ComponentName
 import android.content.Context
@@ -29,7 +29,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import io.gitlab.coolreader_ng.project_s.SRLog
+import org.eu.nl.syu.yareader.SRLog
 
 
 class DBServiceAccessor(private var contextWrapper: ContextWrapper) {

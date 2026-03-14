@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.graphics.Typeface
 import android.os.Build
@@ -41,9 +41,9 @@ import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import io.gitlab.coolreader_ng.project_s.extensions.isFullscreenWindow
-import io.gitlab.coolreader_ng.project_s.extensions.setHyphenatedText
-import io.gitlab.coolreader_ng.project_s.recyclerview.utils.RecyclerViewSimpleItemOnClickListener
+import org.eu.nl.syu.yareader.extensions.isFullscreenWindow
+import org.eu.nl.syu.yareader.extensions.setHyphenatedText
+import org.eu.nl.syu.yareader.recyclerview.utils.RecyclerViewSimpleItemOnClickListener
 import java.util.Stack
 
 class DocContentsPopup(private val parent: View, contentView: View) {

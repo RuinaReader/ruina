@@ -46,7 +46,7 @@
                 android:textAppearance="?attr/textAppearanceTitleMedium"
                 android:layout_marginBottom="8dp"/>
 
-            <io.gitlab.coolreader_ng.project_s.ReadingChartView
+            <org.eu.nl.syu.yareader.ReadingChartView
                 android:id="@+id/readingChart"
                 android:layout_width="match_parent"
                 android:layout_height="200dp"

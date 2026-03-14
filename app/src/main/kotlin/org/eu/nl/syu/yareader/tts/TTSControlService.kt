@@ -22,7 +22,7 @@
  * Copyright (C) 2020,2021 by Aleksey Chernov <valexlin@gmail.com>
  */
 
-package io.gitlab.coolreader_ng.project_s.tts
+package org.eu.nl.syu.yareader.tts
 
 import android.app.Notification
 import android.app.Notification.MediaStyle
@@ -66,16 +66,16 @@ import android.speech.tts.Voice
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.os.BundleCompat
-import io.gitlab.coolreader_ng.project_s.AbstractService
-import io.gitlab.coolreader_ng.project_s.AbstractTask
-import io.gitlab.coolreader_ng.project_s.BookCoverManager
-import io.gitlab.coolreader_ng.project_s.BookInfo
-import io.gitlab.coolreader_ng.project_s.R
-import io.gitlab.coolreader_ng.project_s.ReaderActivity
-import io.gitlab.coolreader_ng.project_s.ReaderEngineObjectsAccessor
-import io.gitlab.coolreader_ng.project_s.SRLog
-import io.gitlab.coolreader_ng.project_s.Utils
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.AbstractService
+import org.eu.nl.syu.yareader.AbstractTask
+import org.eu.nl.syu.yareader.BookCoverManager
+import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ReaderActivity
+import org.eu.nl.syu.yareader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.Utils
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileInputStream
@@ -2224,14 +2224,14 @@ class TTSControlService : AbstractService("tts") {
         private const val NOTIFICATION_ID = 1
         private const val NOTIFICATION_CHANNEL_ID = "LxReader TTS C1"
 
-        const val TTS_CONTROL_ACTION_PREPARE = "io.gitlab.coolreader_ng.project_s.tts.prepare"
+        const val TTS_CONTROL_ACTION_PREPARE = "org.eu.nl.syu.yareader.tts.prepare"
         const val TTS_CONTROL_ACTION_PLAY_PAUSE =
-            "io.gitlab.coolreader_ng.project_s.tts.tts_play_pause"
+            "org.eu.nl.syu.yareader.tts.tts_play_pause"
         const val TTS_CONTROL_ACTION_SKIP_NEXT =
-            "io.gitlab.coolreader_ng.project_s.tts.tts_skip_next"
+            "org.eu.nl.syu.yareader.tts.tts_skip_next"
         const val TTS_CONTROL_ACTION_SKIP_PREV =
-            "io.gitlab.coolreader_ng.project_s.tts.tts_skip_prev"
-        const val TTS_CONTROL_ACTION_STOP = "io.gitlab.coolreader_ng.project_s.tts.tts_stop"
+            "org.eu.nl.syu.yareader.tts.tts_skip_prev"
+        const val TTS_CONTROL_ACTION_STOP = "org.eu.nl.syu.yareader.tts.tts_stop"
 
         private const val MEDIA_COVER_WIDTH: Int = 300
         private const val MEDIA_COVER_HEIGHT: Int = 400

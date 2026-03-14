@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.content.Context
 import android.os.Build
@@ -35,7 +35,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
-import io.gitlab.coolreader_ng.project_s.extensions.isFullscreenWindow
+import org.eu.nl.syu.yareader.extensions.isFullscreenWindow
 
 
 class StylePanelPopup(private val parent: View, contentView: View) {

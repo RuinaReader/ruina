@@ -1,10 +1,10 @@
-package io.gitlab.coolreader_ng.project_s.viewmodel
+package org.eu.nl.syu.yareader.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.gitlab.coolreader_ng.project_s.SRProperties
-import io.gitlab.coolreader_ng.project_s.SettingsManager
+import org.eu.nl.syu.yareader.SRProperties
+import org.eu.nl.syu.yareader.SettingsManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

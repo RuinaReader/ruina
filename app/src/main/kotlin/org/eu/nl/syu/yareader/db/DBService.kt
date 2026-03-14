@@ -16,18 +16,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s.db
+package org.eu.nl.syu.yareader.db
 
 import android.content.Intent
 import android.database.SQLException
 import android.os.Handler
 import android.os.IBinder
-import io.gitlab.coolreader_ng.project_s.AbstractService
-import io.gitlab.coolreader_ng.project_s.AbstractTask
-import io.gitlab.coolreader_ng.project_s.BookInfo
-import io.gitlab.coolreader_ng.project_s.FileInfo
-import io.gitlab.coolreader_ng.project_s.ReadingSession
-import io.gitlab.coolreader_ng.project_s.SRLog
+import org.eu.nl.syu.yareader.AbstractService
+import org.eu.nl.syu.yareader.AbstractTask
+import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.FileInfo
+import org.eu.nl.syu.yareader.ReadingSession
+import org.eu.nl.syu.yareader.SRLog
 import java.io.Serial
 import java.io.Serializable
 

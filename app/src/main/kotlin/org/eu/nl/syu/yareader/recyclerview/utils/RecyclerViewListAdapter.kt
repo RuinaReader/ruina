@@ -16,14 +16,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s.recyclerview.utils
+package org.eu.nl.syu.yareader.recyclerview.utils
 
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
-import io.gitlab.coolreader_ng.project_s.R
+import org.eu.nl.syu.yareader.R
 
 internal class RecyclerViewListAdapter<E>(private val list: List<E>) :
     RecyclerView.Adapter<RecyclerViewListAdapter<E>.ItemViewHolder>() {

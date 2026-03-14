@@ -16,13 +16,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s.extensions
+package org.eu.nl.syu.yareader.extensions
 
 import android.graphics.text.LineBreaker
 import android.os.Build
 import android.text.Layout
 import android.widget.TextView
-import io.gitlab.coolreader_ng.project_s.CREngineNGBinding
+import org.eu.nl.syu.yareader.CREngineNGBinding
 
 fun TextView.setHyphenatedText(langTag: String?, text: String?) {
     var hyphenatedText: String? = null

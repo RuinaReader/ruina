@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -35,8 +35,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.card.MaterialCardView
 import io.gitlab.coolreader_ng.mycolorselectorview.MyColorSelectorView
-import io.gitlab.coolreader_ng.project_s.extensions.setHyphenatedText
-import io.gitlab.coolreader_ng.project_s.recyclerview.utils.RecyclerViewSimpleItemOnClickListener
+import org.eu.nl.syu.yareader.extensions.setHyphenatedText
+import org.eu.nl.syu.yareader.recyclerview.utils.RecyclerViewSimpleItemOnClickListener
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 

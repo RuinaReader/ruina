@@ -1,4 +1,4 @@
-package io.gitlab.coolreader_ng.project_s.ui.theme
+package org.eu.nl.syu.yareader.ui.theme
 
 import android.app.Activity
 import android.os.Build
@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import io.gitlab.coolreader_ng.project_s.SettingsManager
+import org.eu.nl.syu.yareader.SettingsManager
 
 private val LightColorScheme = lightColorScheme(
     primary = LightGray,

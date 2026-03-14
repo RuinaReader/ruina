@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s
+package org.eu.nl.syu.yareader
 
 import android.annotation.SuppressLint
 import android.app.Dialog
@@ -58,7 +58,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import io.gitlab.coolreader_ng.genrescollection.GenresCollection
-import io.gitlab.coolreader_ng.project_s.extensions.inFullscreenWindow
+import org.eu.nl.syu.yareader.extensions.inFullscreenWindow
 import java.util.Locale
 import kotlin.math.roundToInt
 

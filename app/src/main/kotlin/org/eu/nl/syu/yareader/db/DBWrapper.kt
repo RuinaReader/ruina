@@ -21,7 +21,7 @@
  * Copyright (C) 2010-2021 by Vadim Lopatin <coolreader.org@gmail.com>
  */
 
-package io.gitlab.coolreader_ng.project_s.db
+package org.eu.nl.syu.yareader.db
 
 import android.content.ContentValues
 import android.content.Context
@@ -34,14 +34,14 @@ import android.database.sqlite.SQLiteStatement
 import android.provider.BaseColumns
 import io.gitlab.coolreader_ng.genrescollection.GenreRecord
 import io.gitlab.coolreader_ng.genrescollection.GenresCollection
-import io.gitlab.coolreader_ng.project_s.BookInfo
-import io.gitlab.coolreader_ng.project_s.Bookmark
-import io.gitlab.coolreader_ng.project_s.CREngineNGBinding
-import io.gitlab.coolreader_ng.project_s.DocumentFormat
-import io.gitlab.coolreader_ng.project_s.FileInfo
-import io.gitlab.coolreader_ng.project_s.ReadingSession
-import io.gitlab.coolreader_ng.project_s.SRLog
-import io.gitlab.coolreader_ng.project_s.Utils
+import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.Bookmark
+import org.eu.nl.syu.yareader.CREngineNGBinding
+import org.eu.nl.syu.yareader.DocumentFormat
+import org.eu.nl.syu.yareader.FileInfo
+import org.eu.nl.syu.yareader.ReadingSession
+import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.Utils
 import java.io.Closeable
 import java.util.regex.Pattern
 

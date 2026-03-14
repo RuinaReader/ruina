@@ -19,7 +19,7 @@
 #ifndef CRENGINE_NG_JNI_H
 #define CRENGINE_NG_JNI_H
 
-#define PACKAGE_NAM "io.gitlab.coolreader_ng.project_s"
-#define PACKAGE_SIG "io/gitlab/coolreader_ng/project_s"
+#define PACKAGE_NAM "org.eu.nl.syu.yareader"
+#define PACKAGE_SIG "org.eu.nl.syu.yareader"
 
 #endif  // CRENGINE_NG_JNI_H

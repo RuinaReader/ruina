@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s.library
+package org.eu.nl.syu.yareader.library
 
 import android.net.Uri
 import android.os.Binder

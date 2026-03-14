@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.project_s.recyclerview.utils
+package org.eu.nl.syu.yareader.recyclerview.utils
 
 import android.content.Context
 import android.view.GestureDetector
@@ -26,7 +26,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import androidx.recyclerview.widget.RecyclerView
 import io.gitlab.coolreader_ng.mygesturedetector.MyGestureDetector
-import io.gitlab.coolreader_ng.project_s.extensions.getViewAt
+import org.eu.nl.syu.yareader.extensions.getViewAt
 
 internal class RecyclerViewSimpleItemOnClickListener(
     context: Context,
