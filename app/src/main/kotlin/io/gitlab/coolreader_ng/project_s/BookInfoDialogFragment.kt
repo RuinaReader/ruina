@@ -77,6 +77,8 @@ class BookInfoDialogFragment(
     var onActionsListener: OnActionsListener? = null
 
     private var mShowAsDialog = false
+    private var mOldSoftInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreateView(
@@ -408,10 +410,11 @@ class BookInfoDialogFragment(
 
         ViewCompat.setOnApplyWindowInsetsListener(contentView) { _, windowInsets ->
             val mask = if (inFullscreenWindow)
-                WindowInsetsCompat.Type.displayCutout()
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
             else
                 WindowInsetsCompat.Type.systemBars() or
-                        WindowInsetsCompat.Type.displayCutout()
+                        WindowInsetsCompat.Type.displayCutout() or
+                        WindowInsetsCompat.Type.ime()
             val insets = windowInsets.getInsets(mask)
             var nsInsets = insets
             if (appBarLayout.isVisible) {
@@ -519,6 +522,21 @@ class BookInfoDialogFragment(
         return contentView
     }
 
+    override fun onResume() {
+        super.onResume()
+        activity?.window?.let { window ->
+            mOldSoftInputMode = window.attributes.softInputMode
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        activity?.window?.let { window ->
+            window.setSoftInputMode(mOldSoftInputMode)
+        }
+    }
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState)
         // Without Window.FEATURE_LEFT_ICON for some reason the bottom content of the dialog is cut off
@@ -561,6 +579,7 @@ class BookInfoDialogFragment(
                 else
                     layoutParams.height = 8 * displayHeight / 10
                 layoutParams.width = 8 * displayWidth / 10
+                layoutParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 dialog.window?.attributes = layoutParams
             }
         }
