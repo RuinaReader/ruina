@@ -179,9 +179,9 @@ class MyFlexRowLayout @JvmOverloads constructor(
                             val lp = it.layoutParams
                             if (lp is MarginLayoutParams) {
                                 mTmpContainerRect.left += lp.leftMargin
-                                mTmpContainerRect.right += lp.rightMargin
+                                mTmpContainerRect.right -= lp.rightMargin
                                 mTmpContainerRect.top += lp.topMargin
-                                mTmpContainerRect.bottom += lp.bottomMargin
+                                mTmpContainerRect.bottom -= lp.bottomMargin
                             }
                             it.layout(
                                 mTmpContainerRect.left, mTmpContainerRect.top,
@@ -414,9 +414,12 @@ class MyFlexRowLayout @JvmOverloads constructor(
                 if (page.isEmpty())
                     break
 
-                // 1. Determine maximum width for each column across all rows in the page
+                // Determine maximum width for each column across all rows in the page.
                 val colWidths = mutableMapOf<Int, Int>()
+                var maxCols = 0
                 for (row in page) {
+                    if (row.size > maxCols)
+                        maxCols = row.size
                     for (i in row.indices) {
                         val cld = row[i]
                         val currentMax = colWidths[i] ?: 0
@@ -426,7 +429,7 @@ class MyFlexRowLayout @JvmOverloads constructor(
                     }
                 }
 
-                // 2. Uniform size as requested.
+                // Uniform size to all items when it fits available width/height.
                 var maxGlobalWidth = 0
                 var maxGlobalHeight = 0
                 for (row in page) {
@@ -436,33 +439,43 @@ class MyFlexRowLayout @JvmOverloads constructor(
                     }
                 }
 
-                // 3. Apply alignment. Update top positions as well to ensure uniform row spacing.
+                val availableWidth = (wLimit - paddingLeft - paddingRight).coerceAtLeast(0)
+                val useUniformWidth = maxCols > 0 && maxCols * maxGlobalWidth <= availableWidth
+                val useUniformHeight = maxGlobalHeight > 0 &&
+                    page.size * maxGlobalHeight + paddingTop + paddingBottom <= hLimit
+
+                val pageGridWidth = if (useUniformWidth) {
+                    maxCols * maxGlobalWidth
+                } else {
+                    var sum = 0
+                    for (i in 0 until maxCols)
+                        sum += colWidths[i] ?: 0
+                    sum
+                }
+
+                // Left-aligned grid positioning.
                 var currentTop = paddingTop
                 for (row in page) {
                     var currentLeft = paddingLeft
                     row.topPos = currentTop
-                    row.rowHeight = maxGlobalHeight
+                    row.rowHeight = if (useUniformHeight) maxGlobalHeight else row.rowHeight
                     for (i in row.indices) {
                         val cld = row[i]
                         cld.leftPos = currentLeft
-                        cld.cellWidth = maxGlobalWidth
-                        cld.cellHeight = maxGlobalHeight
-                        
-                        currentLeft += maxGlobalWidth
+                        val colWidth = if (useUniformWidth) maxGlobalWidth else (colWidths[i] ?: cld.cellWidth)
+                        cld.cellWidth = colWidth
+                        cld.cellHeight = if (useUniformHeight) maxGlobalHeight else cld.cellHeight
+                        currentLeft += colWidth
                     }
                     row.rowWidth = currentLeft - paddingLeft
-                    currentTop += maxGlobalHeight
+                    currentTop += row.rowHeight
                 }
-                
+
                 // Update page height
                 page.pageHeight = currentTop + paddingBottom
-                
+
                 // Update page width
-                var maxRowWidth = 0
-                for (row in page) {
-                    if (row.rowWidth > maxRowWidth) maxRowWidth = row.rowWidth
-                }
-                page.pageWidth = paddingLeft + paddingRight + maxRowWidth
+                page.pageWidth = paddingLeft + paddingRight + pageGridWidth
             }
         }
     }
