@@ -154,6 +154,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_loadDocument_1native(
     CRLog::info("Loading PDF document %s", LCSTR(filename));
     wrapper->closeBook();
     auto *pdfView = new LVPdfViewWrapperPrivate();
+    pdfView->resize(doc->GetWidth(), doc->GetHeight());
     if (!pdfView->loadDocument(filename)) {
       delete pdfView;
       CRLog::error("PDF document %s was not loaded", LCSTR(filename));
@@ -248,12 +249,24 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_renderPageBitmap_1nati
   if (nullptr != drawbuf) {
     if (wrapper->isPdfDocumentOpened()) {
       auto *pdfView = wrapper->getPdfView();
+      bool invertColors = docview->propsGetCurrent()->getIntDef("app.night.mode", 0) != 0;
       if (render_bpp >= 16) {
-        pdfView->draw(*drawbuf);
+        pdfView->draw(*drawbuf, invertColors);
       } else {
         LVColorDrawBuf colorBuf(drawbuf->GetWidth(), drawbuf->GetHeight(), 32);
-        pdfView->draw(colorBuf);
+        pdfView->draw(colorBuf, invertColors);
         colorBuf.DrawTo(drawbuf, 0, 0, 0, nullptr);
+      }
+      if (docview->getViewMode() == DVM_PAGES) {
+          lUInt32 phi = docview->getPageHeaderInfo();
+          int pageHeaderPos = docview->getPageheaderPosition();
+          if (pageHeaderPos != 0 && phi != 0) {
+              lvRect headerRc;
+              docview->getPageHeaderRectangle(0, headerRc);
+              int pageIndex = pdfView->getCurrentPage();
+              int pageCount = pdfView->getPageCount();
+              docview->drawPageHeader(drawbuf, headerRc, pageIndex, phi, pageCount);
+          }
       }
     } else if (render_bpp >= 16) {
       // native color depth
@@ -281,14 +294,14 @@ JNIEXPORT void JNICALL
 Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_resize_1native(
     JNIEnv *_env, jobject _this, jlong instance, jint width, jint height) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
-  if (wrapper->isPdfDocumentOpened()) {
-    wrapper->getPdfView()->resize(width, height);
-    return;
-  }
   auto *doc = wrapper->getDocView();
   LVDocViewCallbackJNIBridge callback(_env, doc, _this);
   doc->Resize(width, height);
   wrapper->updateBatteryIcons();
+  
+  if (wrapper->isPdfDocumentOpened()) {
+    wrapper->getPdfView()->resize(width, height);
+  }
 }
 
 /*

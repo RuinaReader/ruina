@@ -49,7 +49,7 @@ public:
    * Pixels are written in crengine's internal BGRX 32-bit format so that
    * LVColorDrawBufEx::convert() produces the correct Android RGBA_8888 output.
    */
-  void Draw(LVDrawBuf &drawBuf);
+  void Draw(LVDrawBuf &drawBuf, bool invertColors = false);
 
   /**
    * Handle a DCMD_* navigation command.

@@ -183,8 +183,8 @@ void LVPdfView::Resize(int width, int height) {
   m_impl->clampScroll();
 }
 
-void LVPdfView::Draw(LVDrawBuf &drawBuf) {
-  drawBuf.Clear(0x00FFFFFF);
+void LVPdfView::Draw(LVDrawBuf &drawBuf, bool invertColors) {
+  drawBuf.Clear(invertColors ? 0x00000000 : 0x00FFFFFF);
 
   if (!m_impl->isOpened() || drawBuf.GetBitsPerPixel() != 32)
     return;
@@ -224,7 +224,11 @@ void LVPdfView::Draw(LVDrawBuf &drawBuf) {
       // poppler::image::format_argb32 is 0xAARRGGBB in uint32 value.
       // crengine 32bpp internal color is 0x00RRGGBB; alpha is applied later.
       const lUInt32 popplerArgb = ((const lUInt32 *)srcRow)[x];
-      dstRow[x] = popplerArgb & 0x00FFFFFFu;
+      lUInt32 color = popplerArgb & 0x00FFFFFFu;
+      if (invertColors) {
+          color = (~color) & 0x00FFFFFFu;
+      }
+      dstRow[x] = color;
     }
   }
 }
@@ -261,6 +265,7 @@ bool LVPdfView::ProcessCommand(int cmd, int param) {
     }
     return false;
 
+  case DCMD_GO_POS:
   case DCMD_GO_PAGE: {
     if (m_impl->pageCount <= 0)
       return false;

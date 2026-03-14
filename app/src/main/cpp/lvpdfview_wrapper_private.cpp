@@ -22,8 +22,8 @@ void LVPdfViewWrapperPrivate::resize(int width, int height) {
   m_view->Resize(width, height);
 }
 
-void LVPdfViewWrapperPrivate::draw(LVDrawBuf &drawBuf) {
-  m_view->Draw(drawBuf);
+void LVPdfViewWrapperPrivate::draw(LVDrawBuf &drawBuf, bool invertColors) {
+  m_view->Draw(drawBuf, invertColors);
 }
 
 bool LVPdfViewWrapperPrivate::processCommand(int command, int param) {

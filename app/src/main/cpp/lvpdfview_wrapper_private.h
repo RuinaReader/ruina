@@ -20,7 +20,7 @@ public:
 
   bool loadDocument(const lString32 &fileName);
   void resize(int width, int height);
-  void draw(LVDrawBuf &drawBuf);
+  void draw(LVDrawBuf &drawBuf, bool invertColors = false);
   bool processCommand(int command, int param);
 
   bool isDocumentOpened() const;
