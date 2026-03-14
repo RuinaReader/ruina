@@ -793,9 +793,7 @@ class LibraryFragmentContents(
 
             override fun onShowReadingHistory(bookInfo: BookInfo) {
                 val bookId = bookInfo.id ?: return
-                val historyFragment = ReadingHistoryDialogFragment(dbServiceAccessor, bookId)
-                historyFragment.arguments = Bundle().apply { putBoolean("asDialog", true) }
-                historyFragment.show(childFragmentManager, "book_reading_history")
+                (activity as? LibraryActivity)?.viewModel?.showReadingHistory(bookId)
             }
         }
         val args = Bundle()

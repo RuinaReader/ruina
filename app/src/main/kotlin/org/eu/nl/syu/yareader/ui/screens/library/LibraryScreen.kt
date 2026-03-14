@@ -1,4 +1,4 @@
-package org.eu.nl.syu.yareader.ui.screens
+package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.view.View
 import androidx.compose.foundation.layout.*

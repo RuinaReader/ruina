@@ -12,7 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
-import org.eu.nl.syu.yareader.ui.screens.LibraryScreen
+import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.collectAsState
@@ -26,10 +26,18 @@ import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import java.io.File
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 class LibraryActivity : AppCompatActivity() {
 
-    private val viewModel: MainViewModel by viewModels()
+    internal val viewModel: MainViewModel by viewModels()
     private var mSettingsManager: SettingsManager? = null
     private val settings: SRProperties
         get() = viewModel.settings.value
@@ -136,11 +144,15 @@ class LibraryActivity : AppCompatActivity() {
 
             val libraryViewModel: LibraryViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 
+            val showReadingHistory by viewModel.showReadingHistory.collectAsState()
+            val selectedBookId by viewModel.selectedBookId.collectAsState()
+
             LxReaderTheme(themeMode = theme, dynamicColor = true) {
-                LibraryScreen(
-                    onShowSettings = { showSettings() },
-                    onShowHistory = { showGlobalReadingHistory() },
-                    activity = this,
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LibraryScreen(
+                        onShowSettings = { showSettings() },
+                        onShowHistory = { viewModel.showReadingHistory() },
+                    activity = this@LibraryActivity,
                     libraryViewModel = libraryViewModel,
                     bookCoverManager = mBookCoverManager,
                     onBookClick = { bookInfo -> openBookInReaderViewImpl(bookInfo) },
@@ -150,6 +162,17 @@ class LibraryActivity : AppCompatActivity() {
                         }
                     }
                 )
+                    
+                if (showReadingHistory) {
+                        Surface(modifier = Modifier.fillMaxSize()) {
+                            org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen(
+                                dbServiceAccessor = mDBServiceAccessor,
+                                bookId = selectedBookId,
+                                onNavigateBack = { viewModel.hideReadingHistory() }
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -283,10 +306,7 @@ class LibraryActivity : AppCompatActivity() {
     }
 
     private fun showGlobalReadingHistory() {
-        val historyFragment = ReadingHistoryDialogFragment(mDBServiceAccessor, null)
-        val isLargeLayout = resources.getBoolean(R.bool.large_layout)
-        historyFragment.arguments = Bundle().apply { putBoolean("asDialog", isLargeLayout) }
-        historyFragment.show(supportFragmentManager, "reading_history")
+        // Obsolete: Handled dynamically inside Compose hierarchy now.
     }
 
     private val mTabFragments: HashMap<Int, LibraryFragmentBase> = HashMap()

@@ -1,4 +1,4 @@
-package org.eu.nl.syu.yareader.ui.screens
+package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable

@@ -17,6 +17,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application), S
     private val _settings = MutableStateFlow(settingsManager.properties)
     val settings: StateFlow<SRProperties> = _settings.asStateFlow()
 
+    private val _showReadingHistory = MutableStateFlow(false)
+    val showReadingHistory: StateFlow<Boolean> = _showReadingHistory.asStateFlow()
+
+    private val _selectedBookId = MutableStateFlow<Long?>(null)
+    val selectedBookId: StateFlow<Long?> = _selectedBookId.asStateFlow()
+
+    fun showReadingHistory(bookId: Long? = null) {
+        _selectedBookId.value = bookId
+        _showReadingHistory.value = true
+    }
+
+    fun hideReadingHistory() {
+        _showReadingHistory.value = false
+        _selectedBookId.value = null
+    }
+
     override fun onSettingsChanged(props: SRProperties, oldProps: SRProperties?) {
         viewModelScope.launch {
             _settings.value = SRProperties(props)

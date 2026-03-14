@@ -1,4 +1,4 @@
-package org.eu.nl.syu.yareader.ui.screens
+package org.eu.nl.syu.yareader.ui.screens.library
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
