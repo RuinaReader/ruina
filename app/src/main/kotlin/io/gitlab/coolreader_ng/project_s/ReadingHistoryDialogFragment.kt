@@ -11,6 +11,9 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.DialogFragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -19,6 +22,7 @@ import io.gitlab.coolreader_ng.project_s.db.DBService
 import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
 import io.gitlab.coolreader_ng.project_s.db.DBServiceBinder
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -29,6 +33,8 @@ class ReadingHistoryDialogFragment(
 
     private lateinit var historyRecyclerView: RecyclerView
     private lateinit var adapter: HistoryAdapter
+    private lateinit var readingChart: ReadingChartView
+    private val bookTitleCache = mutableMapOf<Long, String>()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -49,6 +55,53 @@ class ReadingHistoryDialogFragment(
         historyRecyclerView.layoutManager = LinearLayoutManager(context)
         adapter = HistoryAdapter()
         historyRecyclerView.adapter = adapter
+
+        readingChart = view.findViewById(R.id.readingChart)
+
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, systemBars.top, 0, systemBars.bottom)
+            insets
+        }
+
+        readingChart.onDayClickListener = object : ReadingChartView.OnDayClickListener {
+            override fun onDayClick(dayStats: ReadingChartView.DayStats) {
+                if (dayStats.segments.isEmpty()) return
+                
+                dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        val books = mutableListOf<String>()
+                        var pending = dayStats.segments.size
+                        dayStats.segments.forEach { (bookId, duration) ->
+                            if (bookId <= 0) {
+                                books.add("Unknown System Session: ${formatDuration(duration)}")
+                                pending--
+                                if (pending == 0) showDayToast(dayStats.label, books)
+                            } else {
+                                val cached = bookTitleCache[bookId]
+                                if (cached != null) {
+                                    books.add("$cached: ${formatDuration(duration)}")
+                                    pending--
+                                    if (pending == 0) showDayToast(dayStats.label, books)
+                                } else {
+                                    val fakeInfo = BookInfo()
+                                    fakeInfo.id = bookId
+                                    binder.findBooks(fakeInfo, object : DBService.BookSearchCallback {
+                                        override fun onBooksFound(found: Collection<BookInfo>?) {
+                                            val title = found?.firstOrNull()?.title ?: "Unknown Book ($bookId)"
+                                            bookTitleCache[bookId] = title
+                                            books.add("$title: ${formatDuration(duration)}")
+                                            pending--
+                                            if (pending == 0) showDayToast(dayStats.label, books)
+                                        }
+                                    })
+                                }
+                            }
+                        }
+                    }
+                })
+            }
+        }
 
         loadHistory()
 
@@ -91,6 +144,25 @@ class ReadingHistoryDialogFragment(
         }
     }
 
+    private fun showDayToast(dayLabel: String, books: List<String>) {
+        BackgroundThread.postGUI {
+            val message = "Read on $dayLabel:\n" + books.joinToString("\n")
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun formatDuration(millis: Long): String {
+        val seconds = millis / 1000
+        val h = seconds / 3600
+        val m = (seconds % 3600) / 60
+        val s = seconds % 60
+        return when {
+            h > 0 -> "${h}h ${m}m"
+            m > 0 -> "${m}m ${s}s"
+            else -> "${s}s"
+        }
+    }
+
     private fun loadHistory() {
         dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
             override fun run(binder: DBServiceBinder) {
@@ -99,6 +171,7 @@ class ReadingHistoryDialogFragment(
                         override fun onSessionsLoaded(sessions: List<ReadingSession>) {
                             BackgroundThread.postGUI {
                                 adapter.setSessions(sessions)
+                                updateChart(sessions)
                             }
                         }
                     })
@@ -107,6 +180,7 @@ class ReadingHistoryDialogFragment(
                         override fun onSessionsLoaded(sessions: List<ReadingSession>) {
                             BackgroundThread.postGUI {
                                 adapter.setSessions(sessions)
+                                updateChart(sessions)
                             }
                         }
                     })
@@ -115,13 +189,50 @@ class ReadingHistoryDialogFragment(
         })
     }
 
+    private fun updateChart(sessions: List<ReadingSession>) {
+        val dayLabels = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        
+        val stats = mutableListOf<ReadingChartView.DayStats>()
+        for (i in 6 downTo 0) {
+            val d = Calendar.getInstance()
+            d.add(Calendar.DAY_OF_YEAR, -i)
+            val label = dayLabels[d.get(Calendar.DAY_OF_WEEK) - 1]
+            val dayStart = d.run { 
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                timeInMillis
+            }
+            val dayEnd = dayStart + 24 * 60 * 60 * 1000L
+            
+            val daySessions = sessions.filter { it.startTime in dayStart until dayEnd }
+            val bookGroups = daySessions.groupBy { it.bookId }
+                .map { (id, list) -> id to list.sumOf { it.duration } }
+            
+            stats.add(ReadingChartView.DayStats(label, bookGroups))
+        }
+        readingChart.setData(stats)
+    }
+
+    class CombinedSession(val bookId: Long, val dayLabel: String, var duration: Long, val lastStartTime: Long)
+
     inner class HistoryAdapter : RecyclerView.Adapter<HistoryAdapter.ViewHolder>() {
-        private var sessions = emptyList<ReadingSession>()
-        private val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+        private var displayItems = emptyList<CombinedSession>()
+        private val dateFormat = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
 
         @SuppressLint("NotifyDataSetChanged")
         fun setSessions(newSessions: List<ReadingSession>) {
-            sessions = newSessions
+            val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val grouped = newSessions.groupBy { session ->
+                session.bookId.toString() + "_" + dayFormat.format(Date(session.startTime))
+            }.map { (_, list) ->
+                val first = list.first()
+                val dayLabel = dateFormat.format(Date(first.startTime))
+                CombinedSession(first.bookId, dayLabel, list.sumOf { it.duration }, list.maxOf { it.startTime })
+            }.sortedByDescending { it.lastStartTime }
+            
+            displayItems = grouped
             notifyDataSetChanged()
         }
 
@@ -132,10 +243,10 @@ class ReadingHistoryDialogFragment(
 
         @SuppressLint("SetTextI18n")
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            val session = sessions[position]
-            holder.dateText.text = dateFormat.format(Date(session.startTime))
+            val item = displayItems[position]
+            holder.dateText.text = item.dayLabel
             
-            val totalSeconds = session.duration / 1000
+            val totalSeconds = item.duration / 1000
             val hours = totalSeconds / 3600
             val minutes = (totalSeconds % 3600) / 60
             val seconds = totalSeconds % 60
@@ -149,29 +260,33 @@ class ReadingHistoryDialogFragment(
             
             if (bookId == null) {
                 holder.bookTitleText.visibility = View.VISIBLE
-                
-                // Fetch book title asynchronously if global history
-                holder.bookTitleText.text = "Loading title..."
-                dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        val fakeBookInfo = BookInfo()
-                        fakeBookInfo.id = session.bookId
-                        binder.findBooks(fakeBookInfo, object : DBService.BookSearchCallback {
-                            override fun onBooksFound(books: Collection<BookInfo>?) {
-                                BackgroundThread.postGUI {
-                                    val title = books?.firstOrNull()?.title ?: "Unknown Book"
-                                    holder.bookTitleText.text = title
+                val cachedTitle = bookTitleCache[item.bookId]
+                if (cachedTitle != null) {
+                    holder.bookTitleText.text = cachedTitle
+                } else {
+                    holder.bookTitleText.text = "Loading title..."
+                    dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
+                        override fun run(binder: DBServiceBinder) {
+                            val fakeBookInfo = BookInfo()
+                            fakeBookInfo.id = item.bookId
+                            binder.findBooks(fakeBookInfo, object : DBService.BookSearchCallback {
+                                override fun onBooksFound(books: Collection<BookInfo>?) {
+                                    BackgroundThread.postGUI {
+                                        val title = books?.firstOrNull()?.title ?: "Unknown Book"
+                                        bookTitleCache[item.bookId] = title
+                                        holder.bookTitleText.text = title
+                                    }
                                 }
-                            }
-                        })
-                    }
-                })
+                            })
+                        }
+                    })
+                }
             } else {
                 holder.bookTitleText.visibility = View.GONE
             }
         }
 
-        override fun getItemCount() = sessions.size
+        override fun getItemCount() = displayItems.size
 
         inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val dateText: TextView = view.findViewById(R.id.dateText)

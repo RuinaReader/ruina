@@ -256,9 +256,12 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
      */
     fun findBooks(bookInfo: BookInfo): Collection<BookInfo>? {
         var resList: Collection<BookInfo>? = null
-        if (bookInfo.fileInfo.fingerprint?.isNotEmpty() == true)
+        if (bookInfo.id != null) {
+            resList = findBooksBy("${DBContract.BookTable.TABLE_NAME}.${BaseColumns._ID}", bookInfo.id)
+        }
+        if (null == resList && bookInfo.fileInfo.fingerprint?.isNotEmpty() == true)
             resList = findBooksBy(
-                DBContract.BookTable.COLUMN_NAME_FINGERPRINT,
+                "${DBContract.BookTable.TABLE_NAME}.${DBContract.BookTable.COLUMN_NAME_FINGERPRINT}",
                 bookInfo.fileInfo.fingerprint
             )
         if (null == resList)
@@ -278,7 +281,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
      */
     fun findBooksByPathName(path: String): Collection<BookInfo>? {
         val resList: Collection<BookInfo>? =
-            findBooksBy(DBContract.BookTable.COLUMN_NAME_FILEPATH, path)?.also {
+            findBooksBy("${DBContract.BookTable.TABLE_NAME}.${DBContract.BookTable.COLUMN_NAME_FILEPATH}", path)?.also {
                 for (bi in it) {
                     loadBookmarks(bi)
                 }
@@ -293,7 +296,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
      */
     fun findBooksByFingerprint(fingerprint: String): Collection<BookInfo>? {
         val resList: Collection<BookInfo>? =
-            findBooksBy(DBContract.BookTable.COLUMN_NAME_FINGERPRINT, fingerprint)?.also {
+            findBooksBy("${DBContract.BookTable.TABLE_NAME}.${DBContract.BookTable.COLUMN_NAME_FINGERPRINT}", fingerprint)?.also {
                 for (bi in it) {
                     loadBookmarks(bi)
                 }

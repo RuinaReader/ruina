@@ -43,6 +43,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
+import androidx.core.view.isVisible
+import androidx.fragment.app.FragmentTransaction
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import io.gitlab.coolreader_ng.genrescollection.GenresCollection
@@ -380,11 +382,19 @@ class LibraryActivity : AppCompatActivity() {
     }
 
     private fun showGlobalReadingHistory() {
-        val fragment = ReadingHistoryDialogFragment(mDBServiceAccessor, null)
-        fragment.arguments = Bundle().apply {
-            putBoolean("asDialog", true)
-        }
-        fragment.show(supportFragmentManager, "global_reading_history")
+        val historyFragment = ReadingHistoryDialogFragment(mDBServiceAccessor, null)
+        val isLargeLayout = resources.getBoolean(R.bool.large_layout)
+        historyFragment.arguments = Bundle().apply { putBoolean("asDialog", isLargeLayout) }
+                if (isLargeLayout) {
+                    historyFragment.show(supportFragmentManager, "reading_history")
+                } else {
+                    supportFragmentManager.beginTransaction()
+                        .setReorderingAllowed(true)
+                        .setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN)
+                        .replace(R.id.globalFragmentView, historyFragment)
+                        .addToBackStack(null)
+                        .commit()
+                }
     }
 
     @SuppressLint("ResourceType")

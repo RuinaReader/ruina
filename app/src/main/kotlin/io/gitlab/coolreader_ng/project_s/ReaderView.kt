@@ -3000,6 +3000,13 @@ class ReaderView : SurfaceView, Recyclable {
                             // Set maximum supported DOM version & block rendering flags
                             bi.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
                             bi.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+
+                            // Save it right away if it's new to get an ID
+                            dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
+                                override fun run(binder: DBServiceBinder) {
+                                    binder.saveBookInfo(bi!!)
+                                }
+                            })
                         }
                         BackgroundThread.postEngineTask(
                             LoadDocumentTask(
@@ -5104,7 +5111,12 @@ class ReaderView : SurfaceView, Recyclable {
 
     private fun saveReadingSessionToDb(startUptime: Long, duration: Long) {
         if (duration < 1000) return // Ignore very short sessions
-        mBookInfo?.id?.let { bookId ->
+        val bookId = mBookInfo?.id ?: 0
+        if (bookId <= 0) {
+            log.warn("stats: skipping save, book has no ID yet")
+            return
+        }
+        mBookInfo?.let { bookInfo ->
             // Convert uptime start to real timestamp
             val realStartTime = System.currentTimeMillis() - duration
             val session = ReadingSession(
@@ -5155,6 +5167,7 @@ class ReaderView : SurfaceView, Recyclable {
      * Stop (and wait stopping) any animation threads
      */
     fun onActivityPause() {
+        stopBookReadingStats()
         mAnimationThread.stopAnimation()
         BackgroundThread.postBackground {
             getCurrentPositionBookmark()?.let { savePositionBookmark(it) }
