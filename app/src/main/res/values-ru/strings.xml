@@ -85,7 +85,7 @@
     <string name="action_to_next_chapter">к следующей главе</string>
     <string name="action_to_previous_page">к предыдущей странице</string>
     <string name="action_to_next_page">к следующей странице</string>
-    <string name="go_panel_page_pos">%d из %d</string>
+    <string name="go_panel_page_pos">%1$d из %2$d</string>
     <string name="bookmark_emblem">Эмблема закладки</string>
     <string name="bookmark_add_new">Добавить закладку</string>
     <string name="delete">Удалить</string>
@@ -172,7 +172,7 @@
     <string name="format_number_px">%d px</string>
     <string name="format_number_percent">%d %%</string>
     <string name="format_font_size_str_pt">%s пт</string>
-    <string name="format_font_spec">%s; %s пт</string>
+    <string name="format_font_spec">%1$s; %2$s пт</string>
     <string name="size">Размер</string>
     <string name="decrease_font_size">Уменьшить размер шрифта</string>
     <string name="specify_font_size">Указать размер шрифта</string>
@@ -365,7 +365,7 @@
     <string name="сompleted">Завершено</string>
     <string name="read_permission_is_missing">Отсутствует разрешение на чтение</string>
     <string name="busy">Занято</string>
-    <string name="processed_____files">Обработан(о) %d/%d файл(а,ов)</string>
+    <string name="processed_____files">Обработан(о) %1$d/%2$d файл(а,ов)</string>
     <string name="of_these___files_are_skipped">Из них пропущен(о) %d файл(а,ов)</string>
     <string name="canceled">Отменено</string>
     <string name="data_input">Ввод данных</string>

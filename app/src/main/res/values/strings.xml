@@ -87,7 +87,7 @@
     <string name="action_to_next_chapter">to the next chapter</string>
     <string name="action_to_previous_page">to previous page</string>
     <string name="action_to_next_page">to next page</string>
-    <string name="go_panel_page_pos">%d of %d</string>
+    <string name="go_panel_page_pos">%1$d of %2$d</string>
     <string name="bookmark_emblem">Bookmark emblem</string>
     <string name="bookmark_add_new">Add bookmark</string>
     <string name="delete">Delete</string>
@@ -192,7 +192,7 @@
     <string name="format_number_px">%d px</string>
     <string name="format_number_percent">%d %%</string>
     <string name="format_font_size_str_pt">%s pt</string>
-    <string name="format_font_spec">%s; %s pt</string>
+    <string name="format_font_spec">%1$s; %2$s pt</string>
     <string name="size">Size</string>
     <string name="decrease_font_size">Decrease font size</string>
     <string name="specify_font_size">Specify font size</string>
@@ -386,7 +386,7 @@
     <string name="сompleted">Completed</string>
     <string name="read_permission_is_missing">Read permission is missing</string>
     <string name="busy">Busy</string>
-    <string name="processed_____files">Processed %d/%d file(s)</string>
+    <string name="processed_____files">Processed %1$d/%2$d file(s)</string>
     <string name="of_these___files_are_skipped">Of these, %d file(s) are skipped</string>
     <string name="canceled">Canceled</string>
     <string name="data_input">Data input</string>

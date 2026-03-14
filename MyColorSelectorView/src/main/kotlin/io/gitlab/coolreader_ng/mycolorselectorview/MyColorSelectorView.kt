@@ -40,6 +40,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import androidx.annotation.ColorInt
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.os.BundleCompat
 import androidx.core.widget.PopupWindowCompat
 import com.google.android.flexbox.FlexboxLayout
 import com.google.android.material.textfield.TextInputLayout
@@ -142,13 +143,7 @@ class MyColorSelectorView @JvmOverloads constructor(
             return
         }
         if (showAsDropDown) {
-            PopupWindowCompat.showAsDropDown(
-                mDropDownPopup,
-                mTextInputLayout,
-                0,
-                0,
-                Gravity.NO_GRAVITY
-            )
+            mDropDownPopup.showAsDropDown(mTextInputLayout, 0, 0, Gravity.NO_GRAVITY)
         } else {
             // We can't use showAsDropDown() here since it's crashed
             //  if this dropDown created on top of the other PopupWindow
@@ -450,7 +445,7 @@ class MyColorSelectorView @JvmOverloads constructor(
 
     override fun onRestoreInstanceState(state: Parcelable?) {
         if (state is Bundle) {
-            val superState: Parcelable? = state.getParcelable("superState")
+            val superState = BundleCompat.getParcelable(state, "superState", Parcelable::class.java)
             super.onRestoreInstanceState(superState)
             setCurrentColor(state.getInt("color"))
         } else {

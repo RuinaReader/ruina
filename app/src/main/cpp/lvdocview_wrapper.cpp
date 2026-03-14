@@ -322,7 +322,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_processCommand_1native
   LVDocViewCallbackJNIBridge callback(_env, wrapper->getDocView(), _this);
   // CRLog::trace("processCommand_native(%d, %d) -- passing to LVDocView", cmd,
   // param);
-  return wrapper->processCommand((LVDocCmd)command, param) != 0 ? JNI_TRUE
+  return wrapper->processCommand(command, param) != 0 ? JNI_TRUE
                                                                 : JNI_FALSE;
 }
 

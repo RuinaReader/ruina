@@ -99,24 +99,25 @@ bool LVDocViewWrapperPrivate::closeBook() {
   return closed;
 }
 
-int LVDocViewWrapperPrivate::processCommand(LVDocCmd command, int param) {
-  switch (command) {
-  case DCMD_CLOSE_BOOK:
+int LVDocViewWrapperPrivate::processCommand(int command, int param) {
+  if (command == DCMD_CLOSE_BOOK)
     return closeBook();
+
+  switch (command) {
   case DCMD_PAGEUP:
     if (m_doc->getViewMode() == DVM_SCROLL) {
       int offset = -m_doc->GetHeight() + m_doc->getAvgTextLineHeight();
       return m_doc->doCommand(DCMD_SCROLL_BY, offset);
     }
-    return m_doc->doCommand(command, param);
+    return m_doc->doCommand((LVDocCmd)command, param);
   case DCMD_PAGEDOWN:
     if (m_doc->getViewMode() == DVM_SCROLL) {
       int offset = m_doc->GetHeight() - m_doc->getAvgTextLineHeight();
       return m_doc->doCommand(DCMD_SCROLL_BY, offset);
     }
-    return m_doc->doCommand(command, param);
+    return m_doc->doCommand((LVDocCmd)command, param);
   default:
-    return m_doc->doCommand(command, param);
+    return m_doc->doCommand((LVDocCmd)command, param);
   }
 }
 

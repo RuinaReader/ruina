@@ -47,7 +47,7 @@ public:
 
   bool closeBook();
 
-  int processCommand(LVDocCmd command, int param);
+  int processCommand(int command, int param);
 
   void updateBatteryIcons();
 
