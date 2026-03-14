@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "io.gitlab.coolreader_ng.project_s"
+    namespace = "org.eu.nl.syu.yareader"
     compileSdk = 36
 
     // Use stable version of the cregine-ng library or not
@@ -24,7 +24,7 @@ android {
         crengineNgGitBinBasePath
 
     defaultConfig {
-        applicationId = "io.gitlab.coolreader_ng.lxreader.test"
+        applicationId = "org.eu.nl.syu.yareader"
         minSdk = 23
         targetSdk = 35
         // 1.2.3   -> 01020300
