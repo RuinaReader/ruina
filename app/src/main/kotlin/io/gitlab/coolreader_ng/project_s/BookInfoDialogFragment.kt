@@ -110,7 +110,7 @@ class BookInfoDialogFragment(
         val seriesTextEdit = contentView.findViewById<TextInputEditText>(R.id.seriesTextEdit)
         val serialNumTextEdit = contentView.findViewById<TextInputEditText>(R.id.serialNumTextEdit)
         val languageTextEdit = contentView.findViewById<TextInputEditText>(R.id.languageTextEdit)
-        val subjectsLabel = contentView.findViewById<TextView>(R.id.subjectsLabel)
+        val languageTextLayout = contentView.findViewById<TextInputLayout>(R.id.languageTextLayout)
         val subjectsLayout = contentView.findViewById<LinearLayout>(R.id.subjectsLayout)
         val subject1TextLayout = contentView.findViewById<TextInputLayout>(R.id.subject1TextLayout)
         val subject1TextEdit = contentView.findViewById<TextInputEditText>(R.id.subject1TextEdit)
@@ -197,6 +197,13 @@ class BookInfoDialogFragment(
                 bookRating.rating = 0f
             // Title
             titleTextEdit.setText(bookInfo.title)
+            titleTextEdit.doAfterTextChanged {
+                val input = it?.toString() ?: ""
+                if (input != (bookInfo.title ?: "")) {
+                    bookInfo.title = if (input.isEmpty()) null else input
+                    onActionsListener?.onInfoChanged(bookInfo)
+                }
+            }
             // Authors
             var authorEdit = author1TextEdit
             bookInfo.authors?.let { authors ->
@@ -218,7 +225,7 @@ class BookInfoDialogFragment(
                             ) as TextInputLayout
                         nextAuthorInputLayout.setHint(R.string.author)
                         val nextAuthorTextEdit = nextAuthorInputLayout.editText as TextInputEditText
-                        nextAuthorTextEdit.inputType = EditorInfo.TYPE_NULL
+                        nextAuthorTextEdit.inputType = EditorInfo.TYPE_CLASS_TEXT
                         authorsLayout.addView(nextAuthorInputLayout, layoutParams)
                         authorEdit = nextAuthorTextEdit
                     }
@@ -237,8 +244,7 @@ class BookInfoDialogFragment(
             // Subjects/Genres
             val isFB2 = bookInfo.format == DocumentFormat.FB2
             if (isFB2) {
-                subjectsLabel.setText(R.string.genres)
-                subject1TextLayout.setHint(R.string.genre)
+                subject1TextLayout.hint = getString(R.string.genre)
             }
             var subjectEdit = subject1TextEdit
             var subjectEditAvailable = true
@@ -266,7 +272,7 @@ class BookInfoDialogFragment(
                             nextSubjectInputLayout.setHint(R.string.genre)
                             val nextSubjectTextEdit =
                                 nextSubjectInputLayout.editText as TextInputEditText
-                            nextSubjectTextEdit.inputType = EditorInfo.TYPE_NULL
+                            nextSubjectTextEdit.inputType = EditorInfo.TYPE_CLASS_TEXT
                             subjectsLayout.addView(nextSubjectInputLayout, layoutParams)
                             subjectEdit = nextSubjectTextEdit
                         }
@@ -284,7 +290,7 @@ class BookInfoDialogFragment(
                         ) as TextInputLayout
                     nextSubjectInputLayout.setHint(R.string.genre)
                     val nextSubjectTextEdit = nextSubjectInputLayout.editText as TextInputEditText
-                    nextSubjectTextEdit.inputType = EditorInfo.TYPE_NULL
+                    nextSubjectTextEdit.inputType = EditorInfo.TYPE_CLASS_TEXT
                     subjectsLayout.addView(nextSubjectInputLayout, layoutParams)
                     subjectEdit = nextSubjectTextEdit
                     subjectEditAvailable = true
@@ -304,7 +310,7 @@ class BookInfoDialogFragment(
                         nextSubjectInputLayout.setHint(R.string.genre)
                         val nextSubjectTextEdit =
                             nextSubjectInputLayout.editText as TextInputEditText
-                        nextSubjectTextEdit.inputType = EditorInfo.TYPE_NULL
+                        nextSubjectTextEdit.inputType = EditorInfo.TYPE_CLASS_TEXT
                         subjectsLayout.addView(nextSubjectInputLayout, layoutParams)
                         subjectEdit = nextSubjectTextEdit
                     }
@@ -321,7 +327,7 @@ class BookInfoDialogFragment(
                         ) as TextInputLayout
                     nextSubjectInputLayout.setHint(R.string.subject)
                     val nextSubjectTextEdit = nextSubjectInputLayout.editText as TextInputEditText
-                    nextSubjectTextEdit.inputType = EditorInfo.TYPE_NULL
+                    nextSubjectTextEdit.inputType = EditorInfo.TYPE_CLASS_TEXT
                     subjectsLayout.addView(nextSubjectInputLayout, layoutParams)
                     subjectEdit = nextSubjectTextEdit
                     subjectEditAvailable = true
@@ -340,7 +346,7 @@ class BookInfoDialogFragment(
                         nextSubjectInputLayout.setHint(R.string.subject)
                         val nextSubjectTextEdit =
                             nextSubjectInputLayout.editText as TextInputEditText
-                        nextSubjectTextEdit.inputType = EditorInfo.TYPE_NULL
+                        nextSubjectTextEdit.inputType = EditorInfo.TYPE_CLASS_TEXT
                         subjectsLayout.addView(nextSubjectInputLayout, layoutParams)
                         subjectEdit = nextSubjectTextEdit
                     }
@@ -349,6 +355,13 @@ class BookInfoDialogFragment(
             // Annotation & other
             bookInfo.description?.let {
                 annotationTextEdit.setText(it)
+            }
+            annotationTextEdit.doAfterTextChanged {
+                val input = it?.toString() ?: ""
+                if (input != (bookInfo.description ?: "")) {
+                    bookInfo.description = if (input.isEmpty()) null else input
+                    onActionsListener?.onInfoChanged(bookInfo)
+                }
             }
             // Reading time
             bookInfo.lastPosition?.let {

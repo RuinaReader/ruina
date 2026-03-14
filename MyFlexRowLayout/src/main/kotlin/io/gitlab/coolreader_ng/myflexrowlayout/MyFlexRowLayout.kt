@@ -413,20 +413,56 @@ class MyFlexRowLayout @JvmOverloads constructor(
             for (page in mPages) {
                 if (page.isEmpty())
                     break
+
+                // 1. Determine maximum width for each column across all rows in the page
+                val colWidths = mutableMapOf<Int, Int>()
                 for (row in page) {
-                    if (row.size < 2)
-                        break
-                    var occupied = 0
-                    for (cld in row) {
-                        occupied += cld.cellWidth
-                    }
-                    val freeSpace = wLimit - paddingLeft - paddingRight - occupied
-                    val padding = freeSpace / (row.size - 1)
-                    for (i in 1 until row.size) {
+                    for (i in row.indices) {
                         val cld = row[i]
-                        cld.leftPos += i * padding
+                        val currentMax = colWidths[i] ?: 0
+                        if (cld.cellWidth > currentMax) {
+                            colWidths[i] = cld.cellWidth
+                        }
                     }
                 }
+
+                // 2. Uniform size as requested.
+                var maxGlobalWidth = 0
+                var maxGlobalHeight = 0
+                for (row in page) {
+                    for (cld in row) {
+                        if (cld.cellWidth > maxGlobalWidth) maxGlobalWidth = cld.cellWidth
+                        if (cld.cellHeight > maxGlobalHeight) maxGlobalHeight = cld.cellHeight
+                    }
+                }
+
+                // 3. Apply alignment. Update top positions as well to ensure uniform row spacing.
+                var currentTop = paddingTop
+                for (row in page) {
+                    var currentLeft = paddingLeft
+                    row.topPos = currentTop
+                    row.rowHeight = maxGlobalHeight
+                    for (i in row.indices) {
+                        val cld = row[i]
+                        cld.leftPos = currentLeft
+                        cld.cellWidth = maxGlobalWidth
+                        cld.cellHeight = maxGlobalHeight
+                        
+                        currentLeft += maxGlobalWidth
+                    }
+                    row.rowWidth = currentLeft - paddingLeft
+                    currentTop += maxGlobalHeight
+                }
+                
+                // Update page height
+                page.pageHeight = currentTop + paddingBottom
+                
+                // Update page width
+                var maxRowWidth = 0
+                for (row in page) {
+                    if (row.rowWidth > maxRowWidth) maxRowWidth = row.rowWidth
+                }
+                page.pageWidth = paddingLeft + paddingRight + maxRowWidth
             }
         }
     }

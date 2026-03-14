@@ -110,12 +110,6 @@
                 android:indeterminateOnly="false"
                 android:progress="0" />
 
-            <TextView
-                style="@style/PanelLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/rating" />
-
             <RatingBar
                 android:id="@+id/bookRating"
                 android:layout_width="wrap_content"
@@ -124,12 +118,6 @@
                 android:isIndicator="false"
                 android:numStars="5"
                 android:stepSize="1" />
-
-            <TextView
-                style="@style/PanelLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/title" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/titleTextLayout"
@@ -143,16 +131,9 @@
                     android:id="@+id/titleTextEdit"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:editable="false"
-                    android:inputType="none" />
+                    android:inputType="text" />
 
             </com.google.android.material.textfield.TextInputLayout>
-
-            <TextView
-                style="@style/PanelLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/reading_time" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/readingTimeTextLayout"
@@ -169,12 +150,6 @@
                     android:inputType="text" />
 
             </com.google.android.material.textfield.TextInputLayout>
-
-            <TextView
-                style="@style/PanelLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/authors" />
 
             <LinearLayout
                 android:id="@+id/authorsLayout"
@@ -193,8 +168,7 @@
                         android:id="@+id/author1TextEdit"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:editable="false"
-                        android:inputType="none" />
+                        android:inputType="textPersonName" />
 
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
@@ -211,12 +185,6 @@
                     android:layout_weight="10"
                     android:orientation="vertical">
 
-                    <TextView
-                        style="@style/PanelLabel"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/series" />
-
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/seriesTextLayout"
                         style="?attr/textInputOutlinedDenseStyle"
@@ -229,8 +197,7 @@
                             android:id="@+id/seriesTextEdit"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:editable="false"
-                            android:inputType="none" />
+                            android:inputType="text" />
 
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -241,12 +208,6 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="0"
                     android:orientation="vertical">
-
-                    <TextView
-                        style="@style/PanelLabel"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/number_sign" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/serialNumTextLayout"
@@ -260,20 +221,13 @@
                             android:id="@+id/serialNumTextEdit"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:editable="false"
-                            android:inputType="none" />
+                            android:inputType="number" />
 
                     </com.google.android.material.textfield.TextInputLayout>
 
                 </LinearLayout>
 
             </LinearLayout>
-
-            <TextView
-                style="@style/PanelLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/language" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/languageTextLayout"
@@ -287,17 +241,9 @@
                     android:id="@+id/languageTextEdit"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:editable="false"
-                    android:inputType="none" />
+                    android:inputType="text" />
 
             </com.google.android.material.textfield.TextInputLayout>
-
-            <TextView
-                android:id="@+id/subjectsLabel"
-                style="@style/PanelLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/subjects" />
 
             <LinearLayout
                 android:id="@+id/subjectsLayout"
@@ -316,45 +262,33 @@
                         android:id="@+id/subject1TextEdit"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:editable="false"
-                        android:inputType="none" />
+                        android:inputType="text" />
 
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
 
-            <TextView
-                style="@style/PanelLabel"
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/annotationTextLayout"
+                style="?attr/textInputOutlinedDenseStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="@string/annotation" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/annotationTextLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
                 android:hint="@string/annotation">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/annotationTextEdit"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:editable="false"
-                    android:inputType="none" />
+                    android:inputType="textMultiLine" />
 
             </com.google.android.material.textfield.TextInputLayout>
 
-            <TextView
-                style="@style/PanelLabel"
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/locationTextLayout"
+                style="?attr/textInputOutlinedDenseStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="@string/file_location" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/locationTextLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
                 android:hint="@string/file_location">
 
                 <com.google.android.material.textfield.TextInputEditText
