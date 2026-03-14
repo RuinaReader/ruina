@@ -15,36 +15,52 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.commit
+import androidx.compose.material3.TabRowDefaults.SecondaryIndicator
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.BuildConfig
-import org.eu.nl.syu.yareader.LibraryFragmentBase
 import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.BookCoverManager
+import org.eu.nl.syu.yareader.LibraryFragmentBase
+import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 
 @Composable
 fun LibraryScreen(
     onShowSettings: () -> Unit,
     onShowHistory: () -> Unit,
     activity: FragmentActivity,
+    libraryViewModel: LibraryViewModel,
+    bookCoverManager: BookCoverManager?,
+    onBookClick: (org.eu.nl.syu.yareader.BookInfo) -> Unit,
     getFragment: (Int) -> LibraryFragmentBase
 ) {
-    val tabsCount = if (BuildConfig.ENABLE_INT_FM) 4 else 3
+    val tabsCount = 4
     val pagerState = rememberPagerState(pageCount = { tabsCount })
     val scope = rememberCoroutineScope()
 
     Scaffold(
         bottomBar = {
             Surface(
-                tonalElevation = 3.dp
+                tonalElevation = 8.dp,
+                shadowElevation = 8.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding(),
+                        .navigationBarsPadding()
+                        .height(64.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TabRow(
+                    SecondaryTabRow(
                         selectedTabIndex = pagerState.currentPage,
                         modifier = Modifier.weight(1f),
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        indicator = {
+                            SecondaryIndicator(
+                                modifier = Modifier.tabIndicatorOffset(pagerState.currentPage),
+                                color = MaterialTheme.colorScheme.primary,
+                                height = 3.dp
+                            )
+                        },
                         divider = {}
                     ) {
                         for (i in 0 until tabsCount) {
@@ -53,43 +69,75 @@ fun LibraryScreen(
                                 onClick = { scope.launch { pagerState.animateScrollToPage(i) } },
                                 text = {
                                     Text(
-                                        when (i) {
+                                        text = when (i) {
                                             0 -> stringResource(R.string.tab_recent)
                                             1 -> stringResource(R.string.tab_library)
                                             2 -> stringResource(R.string.tab_import)
                                             3 -> stringResource(R.string.tab_filesystem)
                                             else -> ""
-                                        }
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (pagerState.currentPage == i) 
+                                            MaterialTheme.colorScheme.primary 
+                                        else 
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
                                     )
                                 }
                             )
                         }
                     }
                     
+                    VerticalDivider(
+                        modifier = Modifier.height(32.dp).padding(horizontal = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+                    
                     IconButton(onClick = onShowHistory) {
                         Icon(
                             painter = painterResource(R.drawable.ic_action_bookmarks),
-                            contentDescription = stringResource(R.string.reading_history)
+                            contentDescription = stringResource(R.string.reading_history),
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     
                     IconButton(onClick = onShowSettings) {
                         Icon(
                             painter = painterResource(R.drawable.ic_action_preferences),
-                            contentDescription = stringResource(R.string.action_settings)
+                            contentDescription = stringResource(R.string.action_settings),
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                 }
             }
         }
-    ) { paddingValues ->
+    )
+ { paddingValues ->
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) { page ->
-            FragmentHost(page, activity, getFragment)
+            when (page) {
+                0 -> RecentBooksScreen(
+                    viewModel = libraryViewModel,
+                    bookCoverManager = bookCoverManager,
+                    onBookClick = onBookClick
+                )
+                1 -> LibraryCatalogScreen(
+                    activity = activity,
+                    viewModel = libraryViewModel,
+                    bookCoverManager = bookCoverManager,
+                    onBookClick = onBookClick
+                )
+                2 -> ImportScreen(activity = activity)
+                3 -> FolderViewScreen(
+                    activity = activity,
+                    bookCoverManager = bookCoverManager
+                )
+                else -> FragmentHost(page, activity, getFragment)
+            }
         }
     }
 }
@@ -103,7 +151,7 @@ fun FragmentHost(page: Int, activity: FragmentActivity, getFragment: (Int) -> Li
                 id = fragmentId
             }
         },
-        update = { view ->
+        update = { _ ->
             val fragment = getFragment(page)
             val manager = activity.supportFragmentManager
             if (manager.findFragmentByTag("page_$page") == null) {

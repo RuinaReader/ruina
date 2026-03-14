@@ -117,7 +117,7 @@ static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
  * Signature: ()J
  */
 JNIEXPORT jlong JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_newLVDocView_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_newLVDocView_1native(
     JNIEnv *, jobject) {
   auto *wrapper = new LVDocViewWrapperPrivate;
   return (jlong)wrapper;
@@ -129,7 +129,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_newLVDocView_1native(
  * Signature: (J)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_deleteLVDocView_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_deleteLVDocView_1native(
     JNIEnv *, jobject, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   delete wrapper;
@@ -142,7 +142,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_deleteLVDocView_1nativ
  * Signature: (JLjava/lang/String;Z)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_loadDocument_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_loadDocument_1native(
     JNIEnv *env_, jobject _this, jlong instance, jstring jfilename,
     jboolean metadataOnly) {
   CRJNIEnv env(env_);
@@ -195,7 +195,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_loadDocument_1native(
  * Signature: (J[BLjava/lang/String;Z)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_loadDocumentBuff_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_loadDocumentBuff_1native(
     JNIEnv *env_, jobject _this, jlong instance, jbyteArray jbuff,
     jstring jStreamName, jboolean metadataOnly) {
   CRJNIEnv env(env_);
@@ -235,7 +235,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_loadDocumentBuff_1nati
  * Signature: (JLandroid/graphics/Bitmap;B)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_renderPageBitmap_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_renderPageBitmap_1native(
     JNIEnv *env, jobject _this, jlong instance, jobject bitmap,
     jbyte render_bpp) {
   // CRLog::trace("syncPageBitmap_native() entered : render_bpp=%d",
@@ -291,7 +291,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_renderPageBitmap_1nati
  * Signature: (II)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_resize_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_resize_1native(
     JNIEnv *_env, jobject _this, jlong instance, jint width, jint height) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -310,7 +310,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_resize_1native(
  * Signature: (II)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_processCommand_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_processCommand_1native(
     JNIEnv *_env, jobject _this, jlong instance, jint command, jint param) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   if (wrapper->isPdfDocumentOpened()) {
@@ -332,7 +332,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_processCommand_1native
  * Signature: (J)Lorg.eu.nl.syu.yareader/Bookmark;
  */
 JNIEXPORT jobject JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getCurrentPageBookmark_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getCurrentPageBookmark_1native(
     JNIEnv *_env, jobject _this, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   if (wrapper->isPdfDocumentOpened()) {
@@ -406,7 +406,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getCurrentPageBookmark
  * (Ljava/lang/String;Z)Lorg.eu.nl.syu.yareader/PositionProperties;
  */
 JNIEXPORT jobject JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getPositionProps_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getPositionProps_1native(
     JNIEnv *_env, jobject _this, jlong instance, jstring _path,
     jboolean extInfo) {
   CRJNIEnv env(_env);
@@ -504,7 +504,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getPositionProps_1nati
  * Signature: (J)I
  */
 JNIEXPORT jint JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getAvgTextLineHeight_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getAvgTextLineHeight_1native(
     JNIEnv *, jobject, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -517,7 +517,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getAvgTextLineHeight_1
  * Signature: (JIII)Ljava/lang/String;
  */
 JNIEXPORT jstring JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_checkLink_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_checkLink_1native(
     JNIEnv *env_, jobject, jlong instance, jint x, jint y, jint delta) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   CRJNIEnv env(env_);
@@ -536,7 +536,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_checkLink_1native(
  * Signature: (JIILorg.eu.nl.syu.yareader/Bookmark;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_checkBookmark_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_checkBookmark_1native(
     JNIEnv *env_, jobject, jlong instance, jint x, jint y, jobject bmk) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -564,7 +564,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_checkBookmark_1native(
  * Signature: (JIILorg.eu.nl.syu.yareader/PageImageCache;B)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getEmbeddedImage_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getEmbeddedImage_1native(
     JNIEnv *env_, jobject, jlong instance, jint x, jint y, jobject dstImage,
     jbyte render_bpp) {
   // CRLog::trace("getEmbeddedImage_native entered");
@@ -626,7 +626,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getEmbeddedImage_1nati
  * Signature: (JLjava/lang/String;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_goLink_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_goLink_1native(
     JNIEnv *env_, jobject, jlong instance, jstring link_) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -642,7 +642,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_goLink_1native(
  * Signature: (JLjava/lang/String;Z)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_goToPosition_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_goToPosition_1native(
     JNIEnv *env_, jobject this_, jlong instance, jstring jxPath,
     jboolean saveToHistory) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
@@ -667,7 +667,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_goToPosition_1native(
  * Signature: (JLjava/util/Properties;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getSettings_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getSettings_1native(
     JNIEnv *env_, jobject, jlong instance, jobject jprops) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -682,7 +682,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getSettings_1native(
  * Signature: (JLjava/util/Properties;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_applySettings_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_applySettings_1native(
     JNIEnv *env_, jobject this_, jlong instance, jobject jProps) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -722,7 +722,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_applySettings_1native(
  * Signature: (JIII)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setBatteryState_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setBatteryState_1native(
     JNIEnv *, jobject, jlong instance, jint batteryState, jint batteryCharger,
     jint chargeLevel) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
@@ -736,7 +736,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setBatteryState_1nativ
  * Signature: (J)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_isTimeChanged_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_isTimeChanged_1native(
     JNIEnv *, jobject, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -749,7 +749,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_isTimeChanged_1native(
  * Signature: (JJ)I
  */
 JNIEXPORT jint JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_updateCache_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_updateCache_1native(
     JNIEnv *, jobject, jlong instance, jlong timeout) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   return wrapper->updateCache(timeout);
@@ -761,7 +761,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_updateCache_1native(
  * Signature: (J)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_cancelLongCachingOperation_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_cancelLongCachingOperation_1native(
     JNIEnv *, jobject, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   return wrapper->cancelLongCachingOperation();
@@ -773,7 +773,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_cancelLongCachingOpera
  * Signature: (JLorg.eu.nl.syu.yareader/BookInfo;Z)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_updateBookInfo_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_updateBookInfo_1native(
     JNIEnv *env_, jobject this_, jlong instance, jobject jinfo,
     jboolean updatePath) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
@@ -798,7 +798,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_updateBookInfo_1native
  * Signature: (JLjava/lang/String;Ljava/lang/String;)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_createDefaultDocument_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_createDefaultDocument_1native(
     JNIEnv *env_, jobject, jlong instance, jstring title, jstring message) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -814,7 +814,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_createDefaultDocument_
  * Signature: (J[BZ)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setPageBackgroundTexture_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setPageBackgroundTexture_1native(
     JNIEnv *env_, jobject, jlong instance, jbyteArray jdata, jboolean tiled) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -835,7 +835,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setPageBackgroundTextu
  * Signature: (J)Lorg.eu.nl.syu.yareader/DocumentTOCItem;
  */
 JNIEXPORT jobject JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getTOC_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getTOC_1native(
     JNIEnv *env_, jobject _this, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -852,7 +852,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getTOC_1native(
  * Signature: (J)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_canGoBack_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_canGoBack_1native(
     JNIEnv *, jobject, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
@@ -865,7 +865,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_canGoBack_1native(
  * Signature: (J)[B
  */
 JNIEXPORT jbyteArray JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getBookCoverData_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getBookCoverData_1native(
     JNIEnv *env_, jobject, jlong instance) {
   CRJNIEnv env(env_);
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
@@ -885,7 +885,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getBookCoverData_1nati
  * Signature: (JLorg.eu.nl.syu.yareader/Selection;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getSelection_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getSelection_1native(
     JNIEnv *env_, jobject, jlong instance, jobject jSelection) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docView = wrapper->getDocView();
@@ -970,7 +970,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_getSelection_1native(
  * Signature: (JIIIIZ)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_selectText_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_selectText_1native(
     JNIEnv *, jobject, jlong instance, jint start_x, jint start_y, jint end_x,
     jint end_y, jboolean sticky_bounds) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
@@ -1012,7 +1012,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_selectText_1native(
  * Signature: (J)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_clearSelection_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_clearSelection_1native(
     JNIEnv *, jobject, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docView = wrapper->getDocView();
@@ -1029,7 +1029,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_clearSelection_1native
  * Signature: (JLandroid/graphics/Point;Landroid/graphics/Point;)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_docToWindowPoint_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_docToWindowPoint_1native(
     JNIEnv *env_, jobject, jlong instance, jobject jDst, jobject jSrc) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docView = wrapper->getDocView();
@@ -1055,7 +1055,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_docToWindowPoint_1nati
  * Signature: (J[Lorg.eu.nl.syu.yareader/Bookmark;)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setBookmarks_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setBookmarks_1native(
     JNIEnv *env_, jobject, jlong instance, jobjectArray jbookmarks) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docView = wrapper->getDocView();
@@ -1097,7 +1097,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setBookmarks_1native(
  * Signature: (JZ)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setForceScrollViewMode_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setForceScrollViewMode_1native(
     JNIEnv *, jobject, jlong instance, jboolean value) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docView = wrapper->getDocView();
@@ -1114,7 +1114,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setForceScrollViewMode
  * Signature: (JC)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setDecimalPointChar_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setDecimalPointChar_1native(
     JNIEnv *, jobject, jlong instance, jchar jChar) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docView = wrapper->getDocView();
@@ -1127,7 +1127,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setDecimalPointChar_1n
  * Signature: (JIIIIZ)V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_applyPageInsets_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_applyPageInsets_1native(
     JNIEnv *, jobject, jlong instance, jint left, jint top, jint right,
     jint bottom, jboolean allowPageHeaderOverlap) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
@@ -1185,7 +1185,7 @@ static ldomXPointerEx &moveXPtrRightOrToSentenceEnd(ldomXPointerEx &xptr,
  * (JLjava/lang/String;ZI)[Lorg.eu.nl.syu.yareader/SearchResultItem;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_findTextAll_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_findTextAll_1native(
     JNIEnv *env_, jobject, jlong instance, jstring text,
     jboolean caseSensitivity, jint maxCount) {
   CRJNIEnv env(env_);
@@ -1281,7 +1281,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_findTextAll_1native(
  * Signature: (JLorg.eu.nl.syu.yareader/SearchResultItem;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_selectSearchResult_1native(
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_selectSearchResult_1native(
     JNIEnv *env_, jobject, jlong instance, jobject jitem) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docView = wrapper->getDocView();

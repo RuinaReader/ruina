@@ -1,0 +1,189 @@
+package org.eu.nl.syu.yareader.ui.screens
+
+import android.content.pm.ActivityInfo
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import org.eu.nl.syu.yareader.BackgroundThread
+import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.Utils
+import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
+import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
+
+@Composable
+fun ImportProgressScreen(
+    libraryProcessingAccessor: LibraryProcessingAccessor,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val activity = context as? FragmentActivity
+
+    var taskNameResId by remember { mutableStateOf<Int?>(null) }
+    var errorResId by remember { mutableStateOf<Int?>(null) }
+    
+    var percent by remember { mutableIntStateOf(0) }
+    var addedCount by remember { mutableIntStateOf(0) }
+    var skippedCount by remember { mutableIntStateOf(0) }
+    var totalFiles by remember { mutableIntStateOf(0) }
+    var currentItem by remember { mutableStateOf("") }
+    var completed by remember { mutableStateOf(false) }
+
+    // Lock screen orientation while processing
+    DisposableEffect(Unit) {
+        var savedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        var isLocked = false
+        if (activity != null) {
+            savedOrientation = Utils.getScreenOrientation(activity)
+            Utils.applyScreenOrientation(activity, activity.resources.configuration.orientation)
+            isLocked = true
+        }
+        onDispose {
+            if (isLocked && activity != null) {
+                Utils.applyScreenOrientation(activity, savedOrientation)
+            }
+        }
+    }
+
+    DisposableEffect(libraryProcessingAccessor) {
+        val handler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
+        
+        val progressCallback = object : LibraryProcessingBinder.ProcessingProgressCallback {
+            override fun onStarted() {
+            }
+
+            override fun onItemProcessing(item: String) {
+                currentItem = item
+            }
+
+            override fun onItemProcessed(item: String, status: LibraryProcessingBinder.ItemStatus) {}
+
+            override fun onProgress(p: Int, added: Int, skipped: Int, total: Int) {
+                percent = p
+                addedCount = added
+                skippedCount = skipped
+                totalFiles = total
+            }
+
+            override fun onDone() {
+                libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                    override fun run(binder: LibraryProcessingBinder) {
+                        val status = binder.getProcessStatus()
+                        BackgroundThread.postGUI {
+                            completed = status.completed
+                            percent = status.percent
+                            addedCount = status.addedCount
+                            skippedCount = status.skippedCount
+                            totalFiles = status.totalFiles
+                            currentItem = status.currentItem ?: ""
+                        }
+                    }
+                })
+            }
+
+            override fun onError(errorStatus: LibraryProcessingBinder.ErrorStatus) {
+                errorResId = when (errorStatus) {
+                    LibraryProcessingBinder.ErrorStatus.None -> null
+                    LibraryProcessingBinder.ErrorStatus.Busy -> R.string.busy
+                    LibraryProcessingBinder.ErrorStatus.NoPermissions -> R.string.no_read_permissions
+                    LibraryProcessingBinder.ErrorStatus.Canceled -> R.string.canceled
+                    LibraryProcessingBinder.ErrorStatus.StreamFailed, LibraryProcessingBinder.ErrorStatus.ReadDataFailed -> R.string.failed_to_get_object_contents
+                }
+            }
+        }
+
+        libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+            override fun run(binder: LibraryProcessingBinder) {
+                val status = binder.getProcessStatus()
+                BackgroundThread.postGUI {
+                    completed = status.completed
+                    percent = status.percent
+                    addedCount = status.addedCount
+                    skippedCount = status.skippedCount
+                    totalFiles = status.totalFiles
+                    currentItem = status.currentItem ?: ""
+                    
+                    taskNameResId = when (status.lastOperation) {
+                        LibraryProcessingBinder.OperationType.None -> null
+                        LibraryProcessingBinder.OperationType.FolderCopy,
+                        LibraryProcessingBinder.OperationType.FileCopy -> R.string.copy_process
+                        LibraryProcessingBinder.OperationType.FolderLink -> R.string.indexing_process
+                        LibraryProcessingBinder.OperationType.ImportFonts -> R.string.copy_fonts
+                    }
+                }
+                binder.registerProgressCallback(progressCallback, handler)
+            }
+        })
+        
+        onDispose {
+             libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                override fun run(binder: LibraryProcessingBinder) {
+                    binder.unregisterProgressCallback()
+                }
+            })
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        if (taskNameResId != null) {
+            Text(stringResource(taskNameResId!!), style = MaterialTheme.typography.titleLarge)
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        if (completed) {
+            Text("Completed", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        LinearProgressIndicator(
+            progress = { percent / 100f },
+            modifier = Modifier.fillMaxWidth().height(8.dp)
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(stringResource(R.string.progress_, percent))
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(stringResource(R.string.processed_____files, addedCount + skippedCount, totalFiles))
+        Text(stringResource(R.string.of_these___files_are_skipped, skippedCount))
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(currentItem, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+
+        errorResId?.let {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(stringResource(it), color = MaterialTheme.colorScheme.error)
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Button(onClick = {
+            if (completed) {
+                onClose()
+            } else {
+                libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                    override fun run(binder: LibraryProcessingBinder) {
+                        binder.requestStop()
+                    }
+                })
+            }
+        }) {
+            Text(stringResource(if (completed) R.string.action_exit else R.string.stop))
+        }
+    }
+}

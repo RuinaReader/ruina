@@ -52,17 +52,27 @@ fun LxReaderTheme(
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when (themeMode) {
-        SettingsManager.Theme.WHITE -> WhiteColorScheme
-        SettingsManager.Theme.BLACK -> BlackColorScheme
-        SettingsManager.Theme.LIGHT -> LightColorScheme
-        SettingsManager.Theme.DARK -> DarkColorScheme
-        SettingsManager.Theme.DAYNIGHT -> {
-            if (isSystemInDarkTheme()) DarkColorScheme else LightColorScheme
-        }
+    val isDarkTheme = when (themeMode) {
+        SettingsManager.Theme.WHITE, SettingsManager.Theme.LIGHT -> false
+        SettingsManager.Theme.BLACK, SettingsManager.Theme.DARK -> true
+        SettingsManager.Theme.DAYNIGHT -> isSystemInDarkTheme()
     }
 
-    val isDarkTheme = isSystemInDarkTheme()
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        themeMode == SettingsManager.Theme.WHITE -> WhiteColorScheme
+        themeMode == SettingsManager.Theme.BLACK -> BlackColorScheme
+        themeMode == SettingsManager.Theme.LIGHT -> LightColorScheme
+        themeMode == SettingsManager.Theme.DARK -> DarkColorScheme
+        themeMode == SettingsManager.Theme.DAYNIGHT -> {
+            if (isDarkTheme) DarkColorScheme else LightColorScheme
+        }
+        else -> LightColorScheme
+    }
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

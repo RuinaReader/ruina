@@ -67,7 +67,7 @@ extern "C" {
  * Signature: ()V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineInit_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_engineInit_1native(
     JNIEnv *, jobject, jint sdk_int) {
   CRJNIEnv::sdk_int = sdk_int;
   // to catch crashes and remove current cache file on crash (SIGSEGV, etc.)
@@ -97,7 +97,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineInit_1native(
  * Signature: ()V
  */
 JNIEXPORT void JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineCleanup_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_engineCleanup_1native(
     JNIEnv *, jobject) {
   HyphMan::uninit();
   ShutdownFontManager();
@@ -111,7 +111,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_engineCleanup_1native
  * Signature: (Ljava/lang/String;J)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setCacheDir_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_setCacheDir_1native(
     JNIEnv *env_, jobject, jstring path, jlong size) {
   CRJNIEnv env(env_);
   return ldomDocCache::init(env.fromJavaString(path), size);
@@ -123,7 +123,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setCacheDir_1native(
  * Signature: ([Lorg.eu.nl.syu.yareader/HyphenationDict;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setupHyphenations_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_setupHyphenations_1native(
     JNIEnv *env_, jobject creEnv, jobjectArray dictArray) {
   CRJNIEnv env(env_);
   jclass pjcHyphDict = env->FindClass(PACKAGE_SIG "/HyphenationDict");
@@ -203,7 +203,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_setupHyphenations_1na
  * Signature: (Ljava/lang/String;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_initFontsFromDir_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_initFontsFromDir_1native(
     JNIEnv *env_, jobject, jstring jdir) {
   CRJNIEnv env(env_);
   return InitFontsFromDir(env.fromJavaString(jdir)) ? JNI_TRUE : JNI_FALSE;
@@ -215,7 +215,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_initFontsFromDir_1nat
  * Signature: (Ljava/lang/String;)Lorg.eu.nl.syu.yareader/BookInfo;
  */
 JNIEXPORT jobject JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getBookInfo_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getBookInfo_1native(
     JNIEnv *env_, jobject, jstring jpath) {
   CRJNIEnv env(env_);
   // open document (only metadata)
@@ -247,7 +247,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getBookInfo_1native(
  * Signature: (Ljava/lang/String;)[B
  */
 JNIEXPORT jbyteArray JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getBookCoverData_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getBookCoverData_1native(
     JNIEnv *env_, jobject, jstring jFilePath) {
   CRJNIEnv env(env_);
   // open document (only metadata)
@@ -271,7 +271,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getBookCoverData_1nat
  * Signature: (Ljava/lang/String;II)Landroid/graphics/Bitmap;
  */
 JNIEXPORT jobject JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getPdfCoverBitmap_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getPdfCoverBitmap_1native(
     JNIEnv *env_, jobject, jstring jFilePath, jint maxWidth, jint maxHeight) {
   CRJNIEnv env(env_);
   if (jFilePath == nullptr)
@@ -335,7 +335,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getPdfCoverBitmap_1na
  * ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Landroid/graphics/Bitmap;
  */
 JNIEXPORT jobject JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_drawBookCover_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_drawBookCover_1native(
     JNIEnv *env_, jobject, jbyteArray jdata, jint maxWidth, jint maxHeight,
     jboolean respectAspectRatio, jstring jfontFace, jstring jtitle,
     jstring jauthors, jstring jseriesName, jint seriesNumber, jint bpp) {
@@ -444,7 +444,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_drawBookCover_1native
  * Signature: (Ljava/lang/String;)[Lorg.eu.nl.syu.yareader/Triplet;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getArchiveItems_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getArchiveItems_1native(
     JNIEnv *env_, jclass, jstring jarcName) {
   CRJNIEnv env(env_);
   lString32 arcName = env.fromJavaString(jarcName);
@@ -509,7 +509,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getArchiveItems_1nati
  * Signature: ()[Ljava/lang/String;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getFontFaceList_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getFontFaceList_1native(
     JNIEnv *env_, jobject) {
   CRJNIEnv env(env_);
   lString32Collection faceList;
@@ -524,7 +524,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getFontFaceList_1nati
  * (Lorg.eu.nl.syu.yareader/CREngineNGBinding$FontFamily;Ljava/lang/String;)Ljava/lang/String;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getFontFaceListFiltered_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getFontFaceListFiltered_1native(
     JNIEnv *env_, jobject, jobject jFontFamily, jstring jLangTag) {
   CRJNIEnv env(env_);
   jclass pjcFontFamily = env->GetObjectClass(jFontFamily);
@@ -590,7 +590,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getFontFaceListFilter
  * Signature: ()I
  */
 JNIEXPORT jint JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getDOMVersionCurrent_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getDOMVersionCurrent_1native(
     JNIEnv *, jclass) {
   return gDOMVersionCurrent;
 }
@@ -601,7 +601,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getDOMVersionCurrent_
  * Signature: (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
  */
 JNIEXPORT jstring JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_hyphenateWord_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_hyphenateWord_1native(
     JNIEnv *env_, jclass, jstring jLangTag, jstring jWord) {
   CRJNIEnv env(env_);
   lString32 langTag = env.fromJavaString(jLangTag);
@@ -651,7 +651,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_hyphenateWord_1native
  * Signature: (Ljava/lang/String;)[I
  */
 JNIEXPORT jintArray JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getAvailableFontWeight_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getAvailableFontWeight_1native(
     JNIEnv *env_, jclass clazz, jstring font_face) {
   CRJNIEnv env(env_);
   lString32 fontFace32 = env.fromJavaString(font_face);
@@ -670,7 +670,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getAvailableFontWeigh
  * Signature: ()[I
  */
 JNIEXPORT jintArray JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getAvailableSynthFontWeight_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getAvailableSynthFontWeight_1native(
     JNIEnv *env_, jclass clazz) {
   CRJNIEnv env(env_);
 #if USE_FT_EMBOLDEN
@@ -691,7 +691,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getAvailableSynthFont
  * Signature: (Ljava/lang/String;)Ljava/lang/String;
  */
 JNIEXPORT jstring JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getHumanReadableLocaleName_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getHumanReadableLocaleName_1native(
     JNIEnv *env_, jclass, jstring lang_tag) {
   CRJNIEnv env(env_);
   lString32 res;
@@ -721,7 +721,7 @@ Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_getHumanReadableLocal
  * Signature: (Ljava/io/File;)[Ljava/io/File;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_io_gitlab_coolreader_1ng_project_1s_CREngineNGBinding_listFiles_1native(
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_listFiles_1native(
     JNIEnv *env_, jobject, jobject jdir) {
   CRJNIEnv env(env_);
   if (nullptr == jdir)

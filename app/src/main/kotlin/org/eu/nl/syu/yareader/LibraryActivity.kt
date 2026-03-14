@@ -7,9 +7,12 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+import org.eu.nl.syu.yareader.ui.screens.LibraryScreen
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.collectAsState
@@ -18,7 +21,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.ui.screens.LibraryScreen
 import org.eu.nl.syu.yareader.ui.theme.LxReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import java.io.File
@@ -132,11 +134,16 @@ class LibraryActivity : AppCompatActivity() {
                 SettingsManager.Theme.DAYNIGHT
             }
 
-            LxReaderTheme(themeMode = theme) {
+            val libraryViewModel: LibraryViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+
+            LxReaderTheme(themeMode = theme, dynamicColor = true) {
                 LibraryScreen(
                     onShowSettings = { showSettings() },
                     onShowHistory = { showGlobalReadingHistory() },
                     activity = this,
+                    libraryViewModel = libraryViewModel,
+                    bookCoverManager = mBookCoverManager,
+                    onBookClick = { bookInfo -> openBookInReaderViewImpl(bookInfo) },
                     getFragment = { position: Int ->
                         mTabFragments[position] ?: createLibraryFragment(position).also {
                             mTabFragments[position] = it
@@ -245,6 +252,34 @@ class LibraryActivity : AppCompatActivity() {
                 settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
             )
         })
+    }
+
+    private fun openBookInReaderViewImpl(bookInfo: org.eu.nl.syu.yareader.BookInfo) {
+        if (!bookInfo.isBookFileExists) {
+            val dialog =
+                MessageDialog(R.string.error, R.string.file_is_missing_it_may_have_been_deleted)
+            dialog.setButton(MessageDialog.StandardButtons.Ok)
+            dialog.showDialog(this)
+        } else if (!bookInfo.isBookFileAvailable) {
+            val dialog = MessageDialog(
+                R.string.error,
+                R.string.file_is_unavailable_may_not_have_read_permissions
+            )
+            dialog.setButton(MessageDialog.StandardButtons.Ok)
+            dialog.showDialog(this)
+        } else {
+            // open book for reading
+            startActivity(Intent(
+                Intent.ACTION_VIEW,
+                android.net.Uri.Builder().scheme("file").path(bookInfo.fileInfo.pathNameWA).build(),
+                this,
+                ReaderActivity::class.java
+            ).apply {
+                setPackage(packageName)
+            })
+            if (mFinishWhenOpeningBook)
+                finish()
+        }
     }
 
     private fun showGlobalReadingHistory() {
