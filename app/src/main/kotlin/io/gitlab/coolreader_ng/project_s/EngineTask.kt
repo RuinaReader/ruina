@@ -32,6 +32,7 @@ abstract class EngineTask() {
 
     internal var requireWait = AtomicBoolean(false)
 
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     internal val waitObject = Object()
 
     /**

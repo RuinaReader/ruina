@@ -26,6 +26,7 @@ package io.gitlab.coolreader_ng.project_s
 import android.os.Build
 import android.os.Parcel
 import android.os.Parcelable
+import androidx.core.os.ParcelCompat
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.ObjectInputStream
@@ -238,10 +239,11 @@ class BookInfo() : Parcelable {
             null
         else
             parcel.readLong()
-        val fi: FileInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            parcel.readParcelable(FileInfo::class.java.classLoader, FileInfo::class.java)
-        else
-            parcel.readParcelable(FileInfo::class.java.classLoader)
+        val fi: FileInfo? = ParcelCompat.readParcelable(
+            parcel,
+            FileInfo::class.java.classLoader,
+            FileInfo::class.java
+        )
         fileInfo = fi ?: FileInfo("")
         title = parcel.readString()
         val authorsRead = parcel.readString()
@@ -314,10 +316,11 @@ class BookInfo() : Parcelable {
         blockRenderingFlags = parcel.readInt()
         readingStatus = ReadingStatus.byOrdinal(parcel.readInt())
         rating = parcel.readInt()
-        lastPosition = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            parcel.readParcelable(Bookmark::class.java.classLoader, Bookmark::class.java)
-        else
-            parcel.readParcelable(Bookmark::class.java.classLoader)
+        lastPosition = ParcelCompat.readParcelable(
+            parcel,
+            Bookmark::class.java.classLoader,
+            Bookmark::class.java
+        )
         bookmarks = parcel.createTypedArrayList(Bookmark.CREATOR) ?: ArrayList()
         extraData = parcel.createByteArray()
     }

@@ -63,6 +63,9 @@ import android.speech.tts.TextToSpeech.EngineInfo
 import android.speech.tts.TextToSpeech.OnInitListener
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import androidx.core.os.BundleCompat
 import io.gitlab.coolreader_ng.project_s.AbstractService
 import io.gitlab.coolreader_ng.project_s.AbstractTask
 import io.gitlab.coolreader_ng.project_s.BookCoverManager
@@ -512,10 +515,7 @@ class TTSControlService : AbstractService("tts") {
                 val notification = buildNotification(null)
                 if (null != notification) {
                     mNotificationManager?.notify(NOTIFICATION_ID, notification)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-                        stopForeground(STOP_FOREGROUND_DETACH)
-                    else
-                        stopForeground(false)
+                    ServiceCompat.stopForeground(this@TTSControlService, ServiceCompat.STOP_FOREGROUND_DETACH)
                 } else {
                     log.error("Failed to build notification!")
                 }
@@ -545,10 +545,7 @@ class TTSControlService : AbstractService("tts") {
                     )?.build()
                 )
                 mNotificationManager?.cancel(NOTIFICATION_ID)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                else
-                    stopForeground(true)
+                ServiceCompat.stopForeground(this@TTSControlService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 abandonAudioFocusRequestWrapper()
                 mMediaSession?.isActive = false
                 try {
@@ -579,14 +576,7 @@ class TTSControlService : AbstractService("tts") {
                         or PlaybackState.ACTION_SKIP_TO_PREVIOUS
             )
         mMediaSession = MediaSession(this, "LxReader TTS").apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                setFlags(0)
-            } else {
-                // This constant was deprecated in API level 26.
-                // https://developer.android.com/reference/android/media/session/MediaSession#FLAG_HANDLES_MEDIA_BUTTONS
-                // https://developer.android.com/reference/android/media/session/MediaSession#FLAG_HANDLES_TRANSPORT_CONTROLS
-                setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
-            }
+            setFlags(0)
             setCallback(mMediaSessionCallback)
             setPlaybackState(
                 mPlaybackStateBuilder?.setState(
@@ -607,13 +597,13 @@ class TTSControlService : AbstractService("tts") {
         filter.addAction(TTS_CONTROL_ACTION_SKIP_NEXT)
         filter.addAction(TTS_CONTROL_ACTION_SKIP_PREV)
         filter.addAction(TTS_CONTROL_ACTION_STOP)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            registerReceiver(mTTSControlActionReceiver, filter, Context.RECEIVER_EXPORTED)
-        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            registerReceiver(mTTSControlActionReceiver, filter, RECEIVER_VISIBLE_TO_INSTANT_APPS)
-        else
-            registerReceiver(mTTSControlActionReceiver, filter)
-        mVolumeSettingsContentObserver = VolumeSettingsContentObserver(Handler())
+        ContextCompat.registerReceiver(
+            this,
+            mTTSControlActionReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        mVolumeSettingsContentObserver = VolumeSettingsContentObserver(Handler(Looper.getMainLooper()))
         applicationContext.contentResolver.registerContentObserver(
             Settings.System.CONTENT_URI,
             true,
@@ -636,10 +626,7 @@ class TTSControlService : AbstractService("tts") {
             val data = intent?.extras
             if (null != data) {
                 data.classLoader = BookInfo::class.java.classLoader
-                val bookInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                    data.getParcelable("bookInfo", BookInfo::class.java)
-                else
-                    data.getParcelable("bookInfo")
+                val bookInfo = BundleCompat.getParcelable(data, "bookInfo", BookInfo::class.java)
                 bookInfo?.let {
                     mTitle = it.title
                     mAuthors = getBookAuthors(it)
@@ -885,10 +872,7 @@ class TTSControlService : AbstractService("tts") {
                             else
                                 startForeground(NOTIFICATION_ID, notification)
                         } else {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-                                stopForeground(STOP_FOREGROUND_DETACH)
-                            else
-                                stopForeground(false)
+                            ServiceCompat.stopForeground(this@TTSControlService, ServiceCompat.STOP_FOREGROUND_DETACH)
                             mNotificationManager?.notify(NOTIFICATION_ID, notification)
                         }
                     } else {
@@ -988,12 +972,12 @@ class TTSControlService : AbstractService("tts") {
                                 map[locale] = true
 
                             TextToSpeech.LANG_COUNTRY_AVAILABLE -> {
-                                val newLocale = Locale(locale.language, locale.country)
+                                val newLocale = Locale.forLanguageTag("${locale.language}-${locale.country}")
                                 map[newLocale] = true
                             }
 
                             TextToSpeech.LANG_AVAILABLE -> {
-                                val newLocale = Locale(locale.language)
+                                val newLocale = Locale.forLanguageTag(locale.language)
                                 map[newLocale] = true
                             }
                         }
@@ -1502,6 +1486,7 @@ class TTSControlService : AbstractService("tts") {
 
     // private helper functions
 
+    @Suppress("DEPRECATION")
     private fun buildNotification(utterance: String?): Notification? {
         var title = mAuthors ?: ""
         if (!mTitle.isNullOrEmpty()) {
@@ -1817,6 +1802,7 @@ class TTSControlService : AbstractService("tts") {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun requestAudioFocusWrapper(): Boolean {
         mAudioManager?.let { audioManager ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1866,6 +1852,7 @@ class TTSControlService : AbstractService("tts") {
         return mPlaybackNowAuthorized
     }
 
+    @Suppress("DEPRECATION")
     private fun abandonAudioFocusRequestWrapper() {
         mAudioManager?.let { audioManager ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1889,7 +1876,11 @@ class TTSControlService : AbstractService("tts") {
             val map = objectInputStream.readObject()
             if (map is HashMap<*, *>) {
                 mReplaceDictionary.clear()
-                mReplaceDictionary.putAll(map as Map<out String, String>)
+                for ((key, value) in map) {
+                    if (key is String && value is String) {
+                        mReplaceDictionary[key] = value
+                    }
+                }
             }
             objectInputStream.close()
             inputStream.close()

@@ -600,6 +600,7 @@ class LibraryProcessingService : AbstractService("library") {
         var skippedCount = 0
         var canceled = false
         var docViewInstance: LVDocViewWrapper? = null
+        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val sema = Object()
         val contentResolver = applicationContext.contentResolver
         val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
@@ -667,9 +668,9 @@ class LibraryProcessingService : AbstractService("library") {
                                 if (null != nativeFile || null != fileData) {
                                     val docView = docViewInstance ?: run {
                                         log.debug("Creating LVDocViewWrapper")
-                                        docViewInstance =
-                                            LVDocViewWrapper().apply { createDocView() }
-                                        docViewInstance!!
+                                        val created = LVDocViewWrapper().apply { createDocView() }
+                                        docViewInstance = created
+                                        created
                                     }
                                     val openRes = if (null != nativeFile)
                                         docView.loadDocument(nativeFile.absolutePath, true)
@@ -1070,6 +1071,7 @@ class LibraryProcessingService : AbstractService("library") {
         log.info("${files.size} items including files inside archives")
 
         // find books in DB
+        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val sema = Object()
         if (fileList.isNotEmpty()) {
             log.info("search in DB previously added...")
@@ -1173,8 +1175,9 @@ class LibraryProcessingService : AbstractService("library") {
                                 }
                                 val docView = docViewInstance ?: run {
                                     log.debug("Creating LVDocViewWrapper")
-                                    docViewInstance = LVDocViewWrapper().apply { createDocView() }
-                                    docViewInstance!!
+                                    val created = LVDocViewWrapper().apply { createDocView() }
+                                    docViewInstance = created
+                                    created
                                 }
                                 // No CSS applied, we just need to check if the document can be opened
                                 if (docView.loadDocument(item.fileName, true)) {

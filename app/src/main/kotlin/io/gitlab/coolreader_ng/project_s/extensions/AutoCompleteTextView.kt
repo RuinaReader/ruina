@@ -18,25 +18,16 @@
 
 package io.gitlab.coolreader_ng.project_s.extensions
 
-import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 
 fun AutoCompleteTextView.getItemPosition(value: String): Int {
     var idx = -1
     val adapter = this.adapter
-    if (adapter is ArrayAdapter<*>) {
-        try {
-            val arrayAdapter = adapter as ArrayAdapter<String>
-            idx = arrayAdapter.getPosition(value)
-        } catch (_: Exception) {
-        }
-    } else {
-        for (i in 0 until adapter.count) {
-            val item = adapter.getItem(i).toString()
-            if (item == value) {
-                idx = i
-                break
-            }
+    for (i in 0 until adapter.count) {
+        val item = adapter.getItem(i)?.toString() ?: continue
+        if (item == value) {
+            idx = i
+            break
         }
     }
     return idx

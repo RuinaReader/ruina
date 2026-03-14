@@ -19,6 +19,7 @@
 package io.gitlab.coolreader_ng.project_s
 
 import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.OnTouchListener
@@ -38,7 +39,7 @@ class RepeatOnTouchListener(
     private val initialInterval: Int,
     private val normalInterval: Int
 ) : OnTouchListener {
-    private val handler = Handler()
+    private val handler = Handler(Looper.getMainLooper())
     private var touchedView: View? = null
 
     private val handlerRunnable: Runnable = object : Runnable {

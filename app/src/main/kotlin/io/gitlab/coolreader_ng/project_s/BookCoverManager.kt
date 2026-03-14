@@ -130,7 +130,7 @@ class BookCoverManager(
                                 }
                             }
                         } else {
-                            getBookCoverDrawable(bookInfo!!, maxWidth, maxHeight, resultCallback)
+                            getBookCoverDrawable(bookInfo, maxWidth, maxHeight, resultCallback)
                         }
                     }
                 })

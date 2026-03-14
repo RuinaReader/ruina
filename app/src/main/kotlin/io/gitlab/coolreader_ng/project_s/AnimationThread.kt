@@ -34,7 +34,9 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
     private var mAcceleration = 0f
     private val mStopRequested = AtomicBoolean(false)
     private val mIsAnimationActive = AtomicBoolean(false)
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val mWaitObject = Object()
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val mSyncObject = Object()
     private val mRingBuffer = RingBuffer(32, 17)
 

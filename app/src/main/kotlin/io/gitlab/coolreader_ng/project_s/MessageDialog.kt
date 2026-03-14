@@ -248,7 +248,7 @@ class MessageDialog() {
                 textInputLayout.helperText = mInputHelperText
             else if (0 != mInputHelperTextId)
                 textInputLayout.helperText = context.getString(mInputHelperTextId)
-            dialogView?.addView(textInputLayout, layoutParams)
+            dialogView.addView(textInputLayout, layoutParams)
             val editText = textInputLayout.editText
             mInputPlaceholder?.let { editText?.hint = it }
             editText?.addTextChangedListener(object : TextWatcher {

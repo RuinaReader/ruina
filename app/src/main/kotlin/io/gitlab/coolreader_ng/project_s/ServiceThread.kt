@@ -99,6 +99,7 @@ class ServiceThread(name: String) : Thread(name) {
     }
 
     private fun waitForCompletion(timeout: Long): Boolean {
+        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val lock = Object()
         synchronized(lock) {
             synchronized(mLocker) {

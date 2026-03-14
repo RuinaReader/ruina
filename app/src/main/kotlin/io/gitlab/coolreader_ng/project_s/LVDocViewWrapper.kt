@@ -44,7 +44,7 @@ class LVDocViewWrapper {
 
     // internal native data
     private var mNativeDataPointer: Long = 0
-    private val mSyncObject = Object()
+    private val mSyncObject = Any()
     private var mWidth = 0
     private var mHeight = 0
 

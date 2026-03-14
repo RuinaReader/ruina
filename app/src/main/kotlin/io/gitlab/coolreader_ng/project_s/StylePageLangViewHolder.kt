@@ -262,7 +262,8 @@ class StylePageLangViewHolder(itemView: View, props: SRProperties, var bookLang:
             override fun afterTextChanged(s: Editable?) {
                 val prevHyphenDictCode =
                     mProps.getProperty(PropNames.Engine.PROP_HYPHENATION_DICT, "")
-                val hyphenDictIdx = mHyphenDictEdit!!.getCurrentSelectedPosition()
+                val hyphenDictEdit = mHyphenDictEdit
+                val hyphenDictIdx = hyphenDictEdit.getCurrentSelectedPosition()
                 val hyphenDictCode =
                     if (hyphenDictIdx >= 0 && hyphenDictIdx < mAllowedHyphenDicts.size) mAllowedHyphenDicts[hyphenDictIdx].code else ""
                 if (prevHyphenDictCode != hyphenDictCode && hyphenDictCode.isNotEmpty()) {

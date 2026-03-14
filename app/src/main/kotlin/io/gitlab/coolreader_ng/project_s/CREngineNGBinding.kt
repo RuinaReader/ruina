@@ -46,7 +46,7 @@ class CREngineNGBinding {
 
     private var mContext: Context? = null
     private var mDataDir: File = File(".")
-    private val mSyncObject = Object()
+    private val mSyncObject = Any()
 
     fun setupEngineData(ctx: Context?) {
         mContext = ctx

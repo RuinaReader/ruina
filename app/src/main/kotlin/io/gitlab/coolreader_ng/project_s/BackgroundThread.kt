@@ -284,6 +284,7 @@ class BackgroundThread private constructor() : Thread() {
         @JvmStatic
         fun bootstrap(): Boolean {
             var res = false
+            @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
             val synchro = Object()
             synchronized(synchro) {
                 instance.postBackgroundImpl({ synchronized(synchro) { synchro.notify() } }, 0)
@@ -311,6 +312,7 @@ class BackgroundThread private constructor() : Thread() {
         fun gentlyQuit() {
             mInstance?.let { thread ->
                 // Wait for all posted but not completed tasks
+                @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
                 val sema = Object()
                 synchronized(sema) {
                     thread.postBackgroundImpl({

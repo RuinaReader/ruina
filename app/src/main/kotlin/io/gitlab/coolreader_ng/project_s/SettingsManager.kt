@@ -108,7 +108,7 @@ class SettingsManager(var context: Context) {
                 if (code == SYSTEM.code) {
                     return Locale.getDefault()
                 } else if (!code.contains('-') && !code.contains('_')) {
-                    return Locale(code)
+                    return Locale.forLanguageTag(code)
                 } else {
                     val delimiter: Char = if (code.contains('-'))
                         '-'
@@ -116,9 +116,9 @@ class SettingsManager(var context: Context) {
                         '_'
                     val parts = code.split(delimiter)
                     if (parts.size > 1) {
-                        return Locale(parts[0], parts[1])
+                        return Locale.forLanguageTag("${parts[0]}-${parts[1]}")
                     }
-                    return Locale(code)
+                    return Locale.forLanguageTag(code.replace('_', '-'))
                 }
             }
 

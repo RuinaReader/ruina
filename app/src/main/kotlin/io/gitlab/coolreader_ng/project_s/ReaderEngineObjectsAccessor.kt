@@ -63,6 +63,7 @@ class ReaderEngineObjectsAccessor {
             }
             data.recyclableList = null
             data.crEngineNGBinding?.let { engineBinding ->
+                @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
                 val sema = Object()
                 synchronized(sema) {
                     BackgroundThread.postBackground {

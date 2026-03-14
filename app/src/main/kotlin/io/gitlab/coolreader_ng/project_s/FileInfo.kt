@@ -294,7 +294,8 @@ class FileInfo : Parcelable {
         get() {
             if (!isDirectory || isArchive)
                 return false
-            val f = File(pathName)
+            val path = pathName ?: return false
+            val f = File(path)
             val isDir = f.isDirectory
             val canWr = f.canWrite()
             /*
@@ -322,7 +323,8 @@ class FileInfo : Parcelable {
         get() {
             if (!isDirectory || isArchive)
                 return false
-            val f = File(pathName)
+            val path = pathName ?: return false
+            val f = File(path)
             val isDir = f.isDirectory
             val canRd = f.canRead()
             return isDir && canRd
