@@ -64,8 +64,9 @@ class ReaderMenuPopup(private val parent: View, contentView: View) {
     private fun buildActionButton(context: Context, action: ReaderAction): Button {
         val button =
             MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle)
-        button.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        button.gravity = Gravity.CENTER_HORIZONTAL
+        button.textAlignment = View.TEXT_ALIGNMENT_GRAVITY
+        button.gravity = Gravity.CENTER
+        button.isSingleLine = false
         // Get interface language
         val text = context.getString(action.nameResId)
         button.setHyphenatedText(SettingsManager.activeLang.langTag, text)

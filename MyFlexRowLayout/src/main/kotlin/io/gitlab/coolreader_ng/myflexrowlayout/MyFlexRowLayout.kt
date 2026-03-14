@@ -172,21 +172,32 @@ class MyFlexRowLayout @JvmOverloads constructor(
                 for (cld in row) {
                     cld.view?.let {
                         if (it.visibility != GONE) {
-                            mTmpContainerRect.left = cld.leftPos
-                            mTmpContainerRect.right = mTmpContainerRect.left + cld.cellWidth
-                            mTmpContainerRect.top = row.topPos
-                            mTmpContainerRect.bottom = mTmpContainerRect.top + row.rowHeight
+                            val childW = it.measuredWidth
+                            val childH = it.measuredHeight
+
+                            var boxLeft = cld.leftPos
+                            var boxTop = row.topPos
+                            var boxRight = boxLeft + cld.cellWidth
+                            var boxBottom = boxTop + row.rowHeight
+
+                            val rightLimit = width - paddingRight
+                            if (boxRight > rightLimit) boxRight = rightLimit
+
                             val lp = it.layoutParams
                             if (lp is MarginLayoutParams) {
-                                mTmpContainerRect.left += lp.leftMargin
-                                mTmpContainerRect.right -= lp.rightMargin
-                                mTmpContainerRect.top += lp.topMargin
-                                mTmpContainerRect.bottom -= lp.bottomMargin
+                                boxLeft += lp.leftMargin
+                                boxRight -= lp.rightMargin
+                                boxTop += lp.topMargin
+                                boxBottom -= lp.bottomMargin
                             }
-                            it.layout(
-                                mTmpContainerRect.left, mTmpContainerRect.top,
-                                mTmpContainerRect.right, mTmpContainerRect.bottom
-                            )
+
+                            val availableW = boxRight - boxLeft
+                            val availableH = boxBottom - boxTop
+
+                            val finalLeft = boxLeft + (availableW - childW) / 2
+                            val finalTop = boxTop + (availableH - childH) / 2
+
+                            it.layout(finalLeft, finalTop, finalLeft + childW, finalTop + childH)
                         }
                     }
                     i++
@@ -414,22 +425,16 @@ class MyFlexRowLayout @JvmOverloads constructor(
                 if (page.isEmpty())
                     break
 
-                // Determine maximum width for each column across all rows in the page.
-                val colWidths = mutableMapOf<Int, Int>()
+                // Determine max columns on the page (dynamic based on available width).
                 var maxCols = 0
                 for (row in page) {
                     if (row.size > maxCols)
                         maxCols = row.size
-                    for (i in row.indices) {
-                        val cld = row[i]
-                        val currentMax = colWidths[i] ?: 0
-                        if (cld.cellWidth > currentMax) {
-                            colWidths[i] = cld.cellWidth
-                        }
-                    }
                 }
+                if (maxCols == 0)
+                    continue
 
-                // Uniform size to all items when it fits available width/height.
+                // Uniform size to all items, but always fit available width.
                 var maxGlobalWidth = 0
                 var maxGlobalHeight = 0
                 for (row in page) {
@@ -440,18 +445,12 @@ class MyFlexRowLayout @JvmOverloads constructor(
                 }
 
                 val availableWidth = (wLimit - paddingLeft - paddingRight).coerceAtLeast(0)
-                val useUniformWidth = maxCols > 0 && maxCols * maxGlobalWidth <= availableWidth
+                val fitUniformWidth = (availableWidth / maxCols).coerceAtLeast(1)
+                val uniformWidth = minOf(maxGlobalWidth, fitUniformWidth)
                 val useUniformHeight = maxGlobalHeight > 0 &&
                     page.size * maxGlobalHeight + paddingTop + paddingBottom <= hLimit
 
-                val pageGridWidth = if (useUniformWidth) {
-                    maxCols * maxGlobalWidth
-                } else {
-                    var sum = 0
-                    for (i in 0 until maxCols)
-                        sum += colWidths[i] ?: 0
-                    sum
-                }
+                val pageGridWidth = maxCols * uniformWidth
 
                 // Left-aligned grid positioning.
                 var currentTop = paddingTop
@@ -462,10 +461,9 @@ class MyFlexRowLayout @JvmOverloads constructor(
                     for (i in row.indices) {
                         val cld = row[i]
                         cld.leftPos = currentLeft
-                        val colWidth = if (useUniformWidth) maxGlobalWidth else (colWidths[i] ?: cld.cellWidth)
-                        cld.cellWidth = colWidth
+                        cld.cellWidth = uniformWidth
                         cld.cellHeight = if (useUniformHeight) maxGlobalHeight else cld.cellHeight
-                        currentLeft += colWidth
+                        currentLeft += uniformWidth
                     }
                     row.rowWidth = currentLeft - paddingLeft
                     currentTop += row.rowHeight
