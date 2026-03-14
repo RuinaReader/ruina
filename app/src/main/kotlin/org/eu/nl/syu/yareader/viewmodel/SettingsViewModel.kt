@@ -1,0 +1,384 @@
+/*
+ * book reader based on crengine-ng
+ * Copyright (C) 2024,2025 by Aleksey Chernov <valexlin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.eu.nl.syu.yareader.viewmodel
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.*
+import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.tts.OnTTSCreatedListener
+import org.eu.nl.syu.yareader.tts.TTSControlBinder
+import org.eu.nl.syu.yareader.tts.TTSControlService
+import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.BufferedWriter
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.util.Locale
+
+class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val _properties = MutableStateFlow(SRProperties())
+    val properties: StateFlow<SRProperties> = _properties.asStateFlow()
+
+    private val _ttsEngines = MutableStateFlow<Map<String, String>>(emptyMap())
+    val ttsEngines: StateFlow<Map<String, String>> = _ttsEngines.asStateFlow()
+
+    private val _ttsLanguages = MutableStateFlow<Map<String, String>>(emptyMap())
+    val ttsLanguages: StateFlow<Map<String, String>> = _ttsLanguages.asStateFlow()
+
+    private val _ttsVoices = MutableStateFlow<Map<String, String>>(emptyMap())
+    val ttsVoices: StateFlow<Map<String, String>> = _ttsVoices.asStateFlow()
+
+    private val _fontFamilies = MutableStateFlow<List<String>>(emptyList())
+    val fontFamilies: StateFlow<List<String>> = _fontFamilies.asStateFlow()
+
+    private val _monospaceFontFamilies = MutableStateFlow<List<String>>(emptyList())
+    val monospaceFontFamilies: StateFlow<List<String>> = _monospaceFontFamilies.asStateFlow()
+
+    private val _dictionarySize = MutableStateFlow(0)
+    val dictionarySize: StateFlow<Int> = _dictionarySize.asStateFlow()
+
+    private val dbServiceAccessor = DBServiceAccessor(application)
+    private val ttsControlServiceAccessor = TTSControlServiceAccessor(application)
+    private var ttsBinder: TTSControlBinder? = null
+
+    init {
+        loadSettings()
+        dbServiceAccessor.bind()
+        ttsControlServiceAccessor.bind(object : TTSControlServiceAccessor.Callback {
+            override fun run(binder: TTSControlBinder) {
+                ttsBinder = binder
+                initTTS()
+            }
+        })
+        loadFontFamilies()
+    }
+
+    private fun loadSettings() {
+        val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val props = SRProperties()
+        props.putAll(appPrefs.all)
+        _properties.value = props
+    }
+
+    fun setSetting(name: String, value: String) {
+        val current = _properties.value
+        if (current.getProperty(name) == value) return
+        
+        val newProps = SRProperties(current)
+        newProps.setProperty(name, value)
+        _properties.value = newProps
+        saveSettings(newProps)
+    }
+
+    private fun saveSettings(props: SRProperties) {
+        val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val editor = appPrefs.edit()
+        for (entry in props.entries) {
+            editor.putString(entry.key.toString(), entry.value.toString())
+        }
+        editor.apply()
+    }
+
+    fun resetToDefaults(defaults: Map<String, String>) {
+        val newProps = SRProperties()
+        for ((key, value) in defaults) {
+            newProps.setProperty(key, value)
+        }
+        _properties.value = newProps
+        saveSettings(newProps)
+    }
+
+    // --- TTS Logic ---
+
+    private fun initTTS() {
+        val engine = _properties.value.getProperty(PropNames.App.TTS_ENGINE)
+        ttsBinder?.initTTS(engine, object : OnTTSCreatedListener {
+            override fun onCreated() {
+                updateEngines()
+                updateDictionarySize()
+            }
+            override fun onFailed() {}
+            override fun onTimedOut() {}
+        })
+    }
+
+    fun updateTTSEngine(engine: String) {
+        setSetting(PropNames.App.TTS_ENGINE, engine)
+        ttsBinder?.initTTS(engine, object : OnTTSCreatedListener {
+            override fun onCreated() {
+                updateLanguages()
+            }
+            override fun onFailed() {}
+            override fun onTimedOut() {}
+        })
+    }
+
+    private fun updateEngines() {
+        ttsBinder?.retrieveAvailableEngines(object : TTSControlService.RetrieveEnginesListCallback {
+            override fun onResult(list: List<TextToSpeech.EngineInfo>?) {
+                list?.let {
+                    val map = it.associate { engine -> engine.name to engine.label }
+                    _ttsEngines.value = map
+                    updateLanguages()
+                }
+            }
+        })
+    }
+
+    private fun updateLanguages() {
+        ttsBinder?.retrieveAvailableLocales(object : TTSControlService.RetrieveLocalesListCallback {
+            override fun onResult(list: List<Locale>?) {
+                list?.let {
+                    val map = it.associate { locale -> locale.toLanguageTag() to locale.displayName }
+                    _ttsLanguages.value = map
+                    
+                    val currentLang = _properties.value.getProperty(PropNames.App.TTS_FORCE_LANGUAGE) ?: ""
+                    if (currentLang.isNotEmpty()) {
+                        updateVoices(Locale.forLanguageTag(currentLang))
+                    }
+                }
+            }
+        })
+    }
+
+    fun updateTTSLanguage(languageTag: String) {
+        setSetting(PropNames.App.TTS_FORCE_LANGUAGE, languageTag)
+        val locale = Locale.forLanguageTag(languageTag)
+        ttsBinder?.setLanguage(languageTag, object : TTSControlService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                if (result) updateVoices(locale)
+            }
+        })
+    }
+
+    private fun updateVoices(locale: Locale) {
+        ttsBinder?.retrieveAvailableVoices(locale, object : TTSControlService.RetrieveVoicesListCallback {
+            override fun onResult(list: List<android.speech.tts.Voice>?) {
+                list?.let {
+                    val map = it.associate { voice -> voice.name to voice.name }
+                    _ttsVoices.value = map
+                }
+            }
+        })
+    }
+
+    private fun loadFontFamilies() {
+        viewModelScope.launch {
+            val engineAcc = ReaderEngineObjectsAccessor.leaseEngineObjects()
+            val fonts = engineAcc.crEngineNGBinding?.getFontFaceList()?.toList() ?: emptyList()
+            val monoFonts = engineAcc.crEngineNGBinding?.getFontFaceListFiltered(
+                CREngineNGBinding.FontFamily.MONOSPACE,
+                ""
+            )?.toList() ?: emptyList()
+            ReaderEngineObjectsAccessor.releaseEngineObject(engineAcc)
+            
+            _fontFamilies.value = fonts
+            _monospaceFontFamilies.value = monoFonts
+        }
+    }
+
+    fun updateTTSVoice(voiceName: String) {
+        setSetting(PropNames.App.TTS_VOICE, voiceName)
+        ttsBinder?.setVoice(voiceName, object : TTSControlService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {}
+        })
+    }
+
+    fun importTTSDictionary(uri: Uri) {
+        ttsBinder?.importDictionary(uri, object : TTSControlService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                updateDictionarySize()
+                BackgroundThread.postGUI {
+                    Toast.makeText(getApplication(), if (result) R.string.the_file_was_imported_successfully else R.string.failed_to_import_file_, Toast.LENGTH_LONG).show()
+                }
+            }
+        })
+    }
+
+    private fun updateDictionarySize() {
+        ttsBinder?.retrieveDictionarySize(object : TTSControlService.IntResultCallback {
+            override fun onResult(result: Int) {
+                _dictionarySize.value = result
+            }
+        })
+    }
+
+    // --- Backup & Restore Logic ---
+
+    fun exportReadingInfo(uri: Uri) {
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
+                    override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                        if (books != null) {
+                            try {
+                                val jsonArray = JSONArray()
+                                for (book in books) {
+                                    val bookJson = JSONObject()
+                                    bookJson.put("fingerprint", book.fileInfo.fingerprint)
+                                    bookJson.put("fileName", book.fileInfo.fileName)
+                                    bookJson.put("title", book.title)
+                                    bookJson.put("authors", book.authors?.joinToString("|"))
+                                    bookJson.put("status", book.readingStatus.ordinal)
+                                    bookJson.put("rating", book.rating)
+
+                                    val bookmarksArray = JSONArray()
+                                    for (bm in book.allBookmarks) {
+                                        val bmJson = JSONObject()
+                                        bmJson.put("type", bm.type)
+                                        bmJson.put("percent", bm.percent)
+                                        bmJson.put("timeStamp", bm.timeStamp)
+                                        bmJson.put("startPos", bm.startPos)
+                                        bmJson.put("endPos", bm.endPos)
+                                        bmJson.put("titleText", bm.titleText)
+                                        bmJson.put("posText", bm.posText)
+                                        bmJson.put("commentText", bm.commentText)
+                                        bmJson.put("readingTime", bm.readingTime)
+                                        bookmarksArray.put(bmJson)
+                                    }
+                                    bookJson.put("bookmarks", bookmarksArray)
+                                    jsonArray.put(bookJson)
+                                }
+
+                                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { os ->
+                                    BufferedWriter(OutputStreamWriter(os)).use { writer ->
+                                        writer.write(jsonArray.toString(2))
+                                    }
+                                }
+                                BackgroundThread.postGUI {
+                                    Toast.makeText(getApplication(), R.string.reading_info_exported_successfully, Toast.LENGTH_SHORT).show()
+                                }
+                            } catch (e: Exception) {
+                                BackgroundThread.postGUI {
+                                    Toast.makeText(getApplication(), R.string.failed_to_export_reading_info, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    }
+                })
+            }
+        })
+    }
+
+    fun importReadingInfo(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val jsonString = getApplication<Application>().contentResolver.openInputStream(uri)?.use { `is` ->
+                    BufferedReader(InputStreamReader(`is`)).readText()
+                } ?: return@launch
+
+                val jsonArray = JSONArray(jsonString)
+                val books = ArrayList<BookInfo>()
+                for (i in 0 until jsonArray.length()) {
+                    val bookJson = jsonArray.getJSONObject(i)
+                    val book = BookInfo()
+                    book.fileInfo.fingerprint = bookJson.optString("fingerprint")
+                    book.title = bookJson.optString("title")
+                    val fileName = bookJson.optString("fileName")
+                    book.fileInfo.fileName = fileName
+                    book.format = DocumentFormat.byExtension(fileName) ?: DocumentFormat.NONE
+                    val authors = bookJson.optString("authors")
+                    if (authors.isNotEmpty()) {
+                        book.authors = authors.split("|").toHashSet()
+                    }
+                    book.readingStatus = BookInfo.ReadingStatus.byOrdinal(bookJson.optInt("status", 0))
+                    book.rating = bookJson.optInt("rating", 0)
+
+                    val bookmarksArray = bookJson.optJSONArray("bookmarks")
+                    if (bookmarksArray != null) {
+                        val bookmarks = ArrayList<Bookmark>()
+                        for (j in 0 until bookmarksArray.length()) {
+                            val bmJson = bookmarksArray.getJSONObject(j)
+                            val bm = Bookmark()
+                            bm.type = bmJson.optInt("type")
+                            bm.percent = bmJson.optInt("percent")
+                            bm.timeStamp = bmJson.optLong("timeStamp")
+                            bm.startPos = bmJson.optString("startPos")
+                            bm.endPos = bmJson.optString("endPos")
+                            bm.titleText = bmJson.optString("titleText")
+                            bm.posText = bmJson.optString("posText")
+                            bm.setCommentText(bmJson.optString("commentText"))
+                            bm.readingTime = bmJson.optLong("readingTime")
+                            bookmarks.add(bm)
+                        }
+                        book.setBookmarks(bookmarks)
+                    }
+                    books.add(book)
+                }
+
+                dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        binder.restoreReadingInfo(books, object : DBService.BooleanResultCallback {
+                            override fun onResult(result: Boolean) {
+                                BackgroundThread.postGUI {
+                                    Toast.makeText(getApplication(), if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        })
+                    }
+                })
+            } catch (e: Exception) {
+                BackgroundThread.postGUI {
+                    Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    fun clearCoverCache(onSuccess: () -> Unit) {
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.clearAllBookCovers(object : DBService.BooleanResultCallback {
+                    override fun onResult(result: Boolean) {
+                        BackgroundThread.postGUI {
+                            if (result) {
+                                Toast.makeText(getApplication(), R.string.cover_cache_cleared, Toast.LENGTH_SHORT).show()
+                                onSuccess()
+                            } else {
+                                Toast.makeText(getApplication(), R.string.cover_cache_clear_failed, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                })
+            }
+        })
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        dbServiceAccessor.unbind()
+        ttsControlServiceAccessor.unbind()
+    }
+}
