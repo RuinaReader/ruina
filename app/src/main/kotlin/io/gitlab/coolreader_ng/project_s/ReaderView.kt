@@ -77,6 +77,7 @@ import java.io.InputStreamReader
 import java.io.UnsupportedEncodingException
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
+import java.util.concurrent.CountDownLatch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -1760,9 +1761,9 @@ class ReaderView : SurfaceView, Recyclable {
                         }
                         if (null != existsBook) {
                             log.info("existing book found: $existsBook")
-                            bi = BookInfo(existsBook!!)
+                            bi = BookInfo(existsBook)
                             moreRecentBook?.let {
-                                bi!!.setBookmarks(it.allBookmarks)
+                                bi.setBookmarks(it.allBookmarks)
                             }
                         } else {
                             // save docBinaryData to file
@@ -2624,18 +2625,14 @@ class ReaderView : SurfaceView, Recyclable {
         BackgroundThread.ensureGUI()
         val engineSettings = SRProperties()
         // Run on a background thread and wait for completion
-        val syncObject = Object()
-        synchronized(syncObject) {
-            BackgroundThread.postBackground {
-                mDoc.getSettings(engineSettings)
-                synchronized(syncObject) {
-                    syncObject.notify()
-                }
-            }
-            try {
-                syncObject.wait()
-            } catch (_: InterruptedException) {
-            }
+        val settingsReady = CountDownLatch(1)
+        BackgroundThread.postBackground {
+            mDoc.getSettings(engineSettings)
+            settingsReady.countDown()
+        }
+        try {
+            settingsReady.await()
+        } catch (_: InterruptedException) {
         }
         return engineSettings
     }
@@ -3786,7 +3783,7 @@ class ReaderView : SurfaceView, Recyclable {
                 val textOffset = Utils.convertUnits(8.0f, Utils.Units.DP, Utils.Units.PX)
                 val textPosX = spaceRect.left + (spaceRect.width() - textWidth) / 2
                 val textPosY = spaceRect.top + textOffset + textHeight
-                canvas.drawText(text, textPosX, textPosY.toFloat(), textPaint)
+                canvas.drawText(text, textPosX, textPosY, textPaint)
             }
         }
     }

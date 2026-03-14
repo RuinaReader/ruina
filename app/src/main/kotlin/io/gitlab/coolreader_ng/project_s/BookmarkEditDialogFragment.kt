@@ -242,8 +242,10 @@ class BookmarkEditDialogFragment(private var bookmark: Bookmark? = null) : Dialo
         if (null == bookmark) {
             bookmark = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
                 savedInstanceState?.getParcelable("bookmark", Bookmark::class.java)
-            else
+            else {
+                @Suppress("DEPRECATION")
                 savedInstanceState?.getParcelable("bookmark")
+            }
         }
         // Note: onCreateView() function will be called later
     }

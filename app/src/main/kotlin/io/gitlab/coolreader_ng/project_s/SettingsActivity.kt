@@ -1043,6 +1043,7 @@ class SettingsActivity : AppCompatActivity(),
                 // will simply terminate the application.
                 // To avoid this, we must explicitly specify the activity to return to.
                 mParentActivityName?.let {
+                    @Suppress("DEPRECATION")
                     NavUtils.navigateUpTo(this, Intent(it).apply { setPackage(packageName) })
                 } ?: run { finish() }
             }

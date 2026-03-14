@@ -427,8 +427,10 @@ class SearchDialogFragment(private var bookInfo: BookInfo? = null) : DialogFragm
         if (null == bookInfo) {
             bookInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
                 savedInstanceState?.getParcelable("bookInfo", BookInfo::class.java)
-            else
+            else {
+                @Suppress("DEPRECATION")
                 savedInstanceState?.getParcelable("bookInfo")
+            }
         }
         mShowAsDialog = arguments?.getBoolean("asDialog") ?: false
         // Note: onCreateView() function will be called later

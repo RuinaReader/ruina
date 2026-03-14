@@ -387,7 +387,7 @@ class BookInfoDialogFragment(
                         else -> -1L
                     }
                     if (millis >= 0) {
-                        bookInfo?.lastPosition?.let { lastPos ->
+                        bookInfo.lastPosition?.let { lastPos ->
                             if (lastPos.readingTime != millis) {
                                 lastPos.readingTime = millis
                                 onActionsListener?.onInfoChanged(bookInfo)
@@ -527,8 +527,10 @@ class BookInfoDialogFragment(
         if (null == bookInfo) {
             bookInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
                 savedInstanceState?.getParcelable("bookInfo", BookInfo::class.java)
-            else
+            else {
+                @Suppress("DEPRECATION")
                 savedInstanceState?.getParcelable("bookInfo")
+            }
         }
         // Note: onCreateView() function will be called later
     }

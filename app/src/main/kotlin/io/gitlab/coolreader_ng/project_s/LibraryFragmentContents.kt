@@ -225,9 +225,11 @@ class LibraryFragmentContents(
             savedFilters =
                 savedInstanceState?.getSerializable("filters", DBService.BookFilters::class.java)
         } else {
+            @Suppress("DEPRECATION")
             savedSorting = savedInstanceState?.getSerializable("sorting") as DBService.BooksSorting?
             // TODO: exception:
             //  Caused by: java.lang.ClassCastException: java.util.ArrayList cannot be cast to io.gitlab.coolreader_ng.lxreader.db.DBService$BookFilters
+            @Suppress("DEPRECATION")
             savedFilters = savedInstanceState?.getSerializable("filters") as DBService.BookFilters?
         }
         val savedSearchText = savedInstanceState?.getString("searchText")
@@ -477,7 +479,7 @@ class LibraryFragmentContents(
 
         mSearchView.addTransitionListener { searchView, previousState, newState ->
             if (SearchView.TransitionState.HIDDEN == newState) {
-                val text = mSearchView.text ?: ""
+                val text = mSearchView.text
                 if (text.isEmpty() && mSearchText.isNotEmpty()) {
                     mSearchText = ""
                     mSearchBar.setText("")

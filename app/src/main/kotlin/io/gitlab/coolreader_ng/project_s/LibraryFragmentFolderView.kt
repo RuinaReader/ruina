@@ -126,8 +126,10 @@ class LibraryFragmentFolderView(
         super.onCreate(savedInstanceState)
         val savedSorting = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             savedInstanceState?.getSerializable("sorting", FileSorting::class.java)
-        else
+        else {
+            @Suppress("DEPRECATION")
             savedInstanceState?.getSerializable("sorting") as FileSorting?
+        }
         val savedPath: String? = savedInstanceState?.getString("path")
         savedSorting?.let {
             mFileSorting.sortType = it.sortType

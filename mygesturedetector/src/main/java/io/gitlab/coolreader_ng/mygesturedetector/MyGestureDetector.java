@@ -26,6 +26,7 @@ package io.gitlab.coolreader_ng.mygesturedetector;
 
 import android.content.Context;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
@@ -98,12 +99,8 @@ public class MyGestureDetector {
     private VelocityTracker mVelocityTracker;
 
     private class GestureHandler extends Handler {
-        GestureHandler() {
-            super();
-        }
-
-        GestureHandler(Handler handler) {
-            super(handler.getLooper());
+        GestureHandler(Looper looper) {
+            super(looper);
         }
 
         @Override
@@ -163,9 +160,13 @@ public class MyGestureDetector {
      */
     public MyGestureDetector(Context context, GestureDetector.OnGestureListener listener, Handler handler) {
         if (handler != null) {
-            mHandler = new GestureHandler(handler);
+            mHandler = new GestureHandler(handler.getLooper());
         } else {
-            mHandler = new GestureHandler();
+            final Looper looper = Looper.myLooper();
+            if (looper == null) {
+                throw new NullPointerException("GestureDetector must be created on a Looper thread");
+            }
+            mHandler = new GestureHandler(looper);
         }
         mListener = listener;
         if (listener instanceof GestureDetector.OnDoubleTapListener) {
@@ -178,26 +179,18 @@ public class MyGestureDetector {
         if (mListener == null) {
             throw new NullPointerException("OnGestureListener must not be null");
         }
+        if (context == null) {
+            throw new NullPointerException("Context must not be null");
+        }
         mIsLongpressEnabled = true;
 
-        // Fallback to support pre-donuts releases
         int touchSlop, doubleTapSlop, doubleTapTouchSlop;
-        if (context == null) {
-            //noinspection deprecation
-            touchSlop = ViewConfiguration.getTouchSlop();
-            doubleTapTouchSlop = touchSlop; // Hack rather than adding a hiden method for this
-            doubleTapSlop = DOUBLE_TAP_SLOP;
-            //noinspection deprecation
-            mMinimumFlingVelocity = ViewConfiguration.getMinimumFlingVelocity();
-            mMaximumFlingVelocity = ViewConfiguration.getMaximumFlingVelocity();
-        } else {
-            final ViewConfiguration configuration = ViewConfiguration.get(context);
-            touchSlop = configuration.getScaledTouchSlop();
-            doubleTapTouchSlop = touchSlop;
-            doubleTapSlop = configuration.getScaledDoubleTapSlop();
-            mMinimumFlingVelocity = configuration.getScaledMinimumFlingVelocity();
-            mMaximumFlingVelocity = configuration.getScaledMaximumFlingVelocity();
-        }
+        final ViewConfiguration configuration = ViewConfiguration.get(context);
+        touchSlop = configuration.getScaledTouchSlop();
+        doubleTapTouchSlop = touchSlop;
+        doubleTapSlop = configuration.getScaledDoubleTapSlop();
+        mMinimumFlingVelocity = configuration.getScaledMinimumFlingVelocity();
+        mMaximumFlingVelocity = configuration.getScaledMaximumFlingVelocity();
         mTouchSlopSquare = touchSlop * touchSlop;
         mDoubleTapTouchSlopSquare = doubleTapTouchSlop * doubleTapTouchSlop;
         mDoubleTapSlopSquare = doubleTapSlop * doubleTapSlop;
@@ -243,15 +236,14 @@ public class MyGestureDetector {
      * else false.
      */
     public boolean onTouchEvent(MotionEvent ev) {
-        final int action = ev.getAction();
+        final int action = ev.getActionMasked();
 
         if (mVelocityTracker == null) {
             mVelocityTracker = VelocityTracker.obtain();
         }
         mVelocityTracker.addMovement(ev);
 
-        final boolean pointerUp =
-                (action & MotionEvent.ACTION_MASK) == MotionEvent.ACTION_POINTER_UP;
+        final boolean pointerUp = action == MotionEvent.ACTION_POINTER_UP;
         final int skipIndex = pointerUp ? ev.getActionIndex() : -1;
 
         // Determine focal point
@@ -268,7 +260,7 @@ public class MyGestureDetector {
 
         boolean handled = false;
 
-        switch (action & MotionEvent.ACTION_MASK) {
+        switch (action) {
             case MotionEvent.ACTION_POINTER_DOWN:
                 mDownFocusX = mLastFocusX = focusX;
                 mDownFocusY = mLastFocusY = focusY;

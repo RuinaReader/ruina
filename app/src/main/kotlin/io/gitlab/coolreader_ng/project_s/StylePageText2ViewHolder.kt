@@ -182,7 +182,7 @@ class StylePageText2ViewHolder(itemView: View, props: SRProperties) :
             override fun afterTextChanged(s: Editable?) {
                 val prevFontHintingCode = mProps.getInt(PropNames.Engine.PROP_FONT_HINTING, 0)
                 // Font hinting engine's codes equals with R.array.font_hinting array
-                val fontHintingCode = mFontHintingEdit!!.getCurrentSelectedPosition()
+                val fontHintingCode = mFontHintingEdit.getCurrentSelectedPosition()
                 if (prevFontHintingCode != fontHintingCode) {
                     mProps.setInt(PropNames.Engine.PROP_FONT_HINTING, fontHintingCode)
                     commitChanges()

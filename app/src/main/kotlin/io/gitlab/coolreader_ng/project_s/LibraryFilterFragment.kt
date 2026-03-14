@@ -624,8 +624,10 @@ internal class LibraryFilterFragment(
         if (null == filters) {
             filters = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
                 savedInstanceState?.getSerializable("filters", DBService.BookFilters::class.java)
-            else
+            else {
+                @Suppress("DEPRECATION")
                 savedInstanceState?.getSerializable("filters") as DBService.BookFilters?
+            }
         }
         mShowAsDialog = arguments?.getBoolean("asDialog") ?: false
         // Note: onCreateView() function will be called later

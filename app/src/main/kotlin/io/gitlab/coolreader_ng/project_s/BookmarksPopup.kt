@@ -146,7 +146,7 @@ class BookmarksPopup(private val parent: View, contentView: View) {
 
         inner class BookmarksViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
             var item: Bookmark? = null
-            val checkBox: CheckBox = itemView.findViewById<CheckBox?>(R.id.checkBox).also {
+            val checkBox: CheckBox = itemView.findViewById<CheckBox>(R.id.checkBox).also {
                 it.setOnCheckedChangeListener { _, isChecked ->
                     item?.viewProps?.selected = isChecked
                 }
