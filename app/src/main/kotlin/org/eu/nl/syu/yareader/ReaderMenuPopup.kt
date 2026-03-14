@@ -33,7 +33,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.google.android.material.button.MaterialButton
-import io.gitlab.coolreader_ng.myflexrowlayout.MyFlexRowLayout
+import org.eu.nl.syu.myflexrowlayout.MyFlexRowLayout
 import org.eu.nl.syu.yareader.extensions.isFullscreenWindow
 import org.eu.nl.syu.yareader.extensions.setHyphenatedText
 import kotlin.math.roundToInt

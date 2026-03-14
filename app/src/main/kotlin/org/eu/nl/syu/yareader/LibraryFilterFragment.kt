@@ -40,8 +40,8 @@ import androidx.fragment.app.DialogFragment
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import io.gitlab.coolreader_ng.genrescollection.GenreRecord
-import io.gitlab.coolreader_ng.genrescollection.GenresCollection
+import org.eu.nl.syu.genrescollection.GenreRecord
+import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder

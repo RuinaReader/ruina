@@ -20,6 +20,6 @@
 #define CRENGINE_NG_JNI_H
 
 #define PACKAGE_NAM "org.eu.nl.syu.yareader"
-#define PACKAGE_SIG "org.eu.nl.syu.yareader"
+#define PACKAGE_SIG "org/eu/nl/syu/yareader"
 
 #endif  // CRENGINE_NG_JNI_H

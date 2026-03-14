@@ -38,7 +38,7 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.Button
 import android.widget.PopupWindow
-import io.gitlab.coolreader_ng.mygesturedetector.MyGestureDetector
+import org.eu.nl.syu.mygesturedetector.MyGestureDetector
 
 internal class ImageViewer(
     private val mReaderView: ReaderView,

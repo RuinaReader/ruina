@@ -32,8 +32,8 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteStatement
 import android.provider.BaseColumns
-import io.gitlab.coolreader_ng.genrescollection.GenreRecord
-import io.gitlab.coolreader_ng.genrescollection.GenresCollection
+import org.eu.nl.syu.genrescollection.GenreRecord
+import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.CREngineNGBinding
@@ -296,7 +296,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
      */
     fun findBooksByFingerprint(fingerprint: String): Collection<BookInfo>? {
         val resList: Collection<BookInfo>? =
-            findBooksBy("${DBContract.BookTable.TABLE_NAME}.${DBContract.BookTable.COLUMN_NAME_FINGERPRINT}", fingerprint)?.also {
+            findBooksBy(
+                "${DBContract.BookTable.TABLE_NAME}.${DBContract.BookTable.COLUMN_NAME_FINGERPRINT}",
+                fingerprint
+            )?.also {
                 for (bi in it) {
                     loadBookmarks(bi)
                 }

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "io.gitlab.coolreader_ng.genrescollection"
+    namespace = "org.eu.nl.syu.genrescollection"
     compileSdk = 36
 
     defaultConfig {

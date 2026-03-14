@@ -37,7 +37,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
-import io.gitlab.coolreader_ng.genrescollection.GenresCollection
+import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.AbstractService
 import org.eu.nl.syu.yareader.AbstractTask
 import org.eu.nl.syu.yareader.BackgroundThread
@@ -600,6 +600,7 @@ class LibraryProcessingService : AbstractService("library") {
         var skippedCount = 0
         var canceled = false
         var docViewInstance: LVDocViewWrapper? = null
+
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val sema = Object()
         val contentResolver = applicationContext.contentResolver

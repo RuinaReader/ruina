@@ -34,7 +34,7 @@ import android.widget.ViewFlipper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.card.MaterialCardView
-import io.gitlab.coolreader_ng.mycolorselectorview.MyColorSelectorView
+import org.eu.nl.syu.mycolorselectorview.MyColorSelectorView
 import org.eu.nl.syu.yareader.extensions.setHyphenatedText
 import org.eu.nl.syu.yareader.recyclerview.utils.RecyclerViewSimpleItemOnClickListener
 import java.text.NumberFormat

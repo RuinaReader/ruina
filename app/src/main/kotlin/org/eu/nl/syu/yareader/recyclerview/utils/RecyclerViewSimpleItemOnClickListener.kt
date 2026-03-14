@@ -25,7 +25,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import androidx.recyclerview.widget.RecyclerView
-import io.gitlab.coolreader_ng.mygesturedetector.MyGestureDetector
+import org.eu.nl.syu.mygesturedetector.MyGestureDetector
 import org.eu.nl.syu.yareader.extensions.getViewAt
 
 internal class RecyclerViewSimpleItemOnClickListener(

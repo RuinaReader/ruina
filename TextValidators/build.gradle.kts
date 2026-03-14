@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "io.gitlab.coolreader_ng.textvalidators"
+    namespace = "org.eu.nl.syu.textvalidators"
     compileSdk = 36
 
     defaultConfig {

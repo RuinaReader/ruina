@@ -16,7 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
-import io.gitlab.coolreader_ng.genrescollection.GenresCollection
+import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.screens.LibraryScreen
 import org.eu.nl.syu.yareader.ui.theme.LxReaderTheme
@@ -24,16 +24,6 @@ import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import java.io.File
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
-import androidx.recyclerview.widget.RecyclerView
-import org.eu.nl.syu.yareader.ui.screens.FragmentHost
-import androidx.compose.runtime.remember
-import android.view.View
-import android.widget.ImageButton
-import androidx.viewpager2.widget.ViewPager2
-import com.google.android.material.tabs.TabLayout
-import com.google.android.material.tabs.TabLayoutMediator
-import androidx.viewpager2.adapter.FragmentStateAdapter
-import androidx.fragment.app.FragmentTransaction
 
 class LibraryActivity : AppCompatActivity() {
 
@@ -41,7 +31,7 @@ class LibraryActivity : AppCompatActivity() {
     private var mSettingsManager: SettingsManager? = null
     private val settings: SRProperties
         get() = viewModel.settings.value
-    
+
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
     private var mFinishWhenOpeningBook = false
@@ -132,18 +122,22 @@ class LibraryActivity : AppCompatActivity() {
         mBookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
             BookCoverManager(this, mDBServiceAccessor, it)
         }
-        
+
         setContent {
             val settingsState by viewModel.settings.collectAsState()
             val themeCode = settingsState.getProperty(PropNames.App.THEME) ?: "DAYNIGHT"
-            val theme = try { SettingsManager.Theme.valueOf(themeCode) } catch (e: Exception) { SettingsManager.Theme.DAYNIGHT }
-            
+            val theme = try {
+                SettingsManager.Theme.valueOf(themeCode)
+            } catch (e: Exception) {
+                SettingsManager.Theme.DAYNIGHT
+            }
+
             LxReaderTheme(themeMode = theme) {
                 LibraryScreen(
                     onShowSettings = { showSettings() },
                     onShowHistory = { showGlobalReadingHistory() },
                     activity = this,
-                    getFragment = { position ->
+                    getFragment = { position: Int ->
                         mTabFragments[position] ?: createLibraryFragment(position).also {
                             mTabFragments[position] = it
                         }

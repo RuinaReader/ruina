@@ -147,7 +147,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                     reinterpret_cast<void *>(Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_clearSelection_1native)},
             {"docToWindowPoint_native",           "(JLandroid/graphics/Point;Landroid/graphics/Point;)V",
                     reinterpret_cast<void *>(Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_docToWindowPoint_1native)},
-            {"setBookmarks_native",               "(J[Lorg.eu.nl.syu.yareader/Bookmark;)V",
+            {"setBookmarks_native",               "(J[Lorg/eu/nl/syu/yareader/Bookmark;)V",
                     reinterpret_cast<void *>(Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setBookmarks_1native)},
             {"setForceScrollViewMode_native",     "(JZ)Z",
                     reinterpret_cast<void *>(Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setForceScrollViewMode_1native)},
@@ -155,9 +155,9 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                     reinterpret_cast<void *>(Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_setDecimalPointChar_1native)},
             {"applyPageInsets_native",            "(JIIIIZ)V",
                     reinterpret_cast<void *>(Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_applyPageInsets_1native)},
-            {"findTextAll_native",                "(JLjava/lang/String;ZI)[Lorg.eu.nl.syu.yareader/SearchResultItem;",
+            {"findTextAll_native",                "(JLjava/lang/String;ZI)[Lorg/eu/nl/syu/yareader/SearchResultItem;",
                     reinterpret_cast<void *>(Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_findTextAll_1native)},
-            {"selectSearchResult_native",         "(JLorg.eu.nl.syu.yareader/SearchResultItem;)Z",
+            {"selectSearchResult_native",         "(JLorg/eu/nl/syu/yareader/SearchResultItem;)Z",
                     reinterpret_cast<void *>(Java_io_gitlab_coolreader_1ng_project_1s_LVDocViewWrapper_selectSearchResult_1native)},
     };
     // Register CREngineNGBinding class' native methods.

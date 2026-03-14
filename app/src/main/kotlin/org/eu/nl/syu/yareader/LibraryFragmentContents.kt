@@ -228,7 +228,7 @@ class LibraryFragmentContents(
             @Suppress("DEPRECATION")
             savedSorting = savedInstanceState?.getSerializable("sorting") as DBService.BooksSorting?
             // TODO: exception:
-            //  Caused by: java.lang.ClassCastException: java.util.ArrayList cannot be cast to io.gitlab.coolreader_ng.lxreader.db.DBService$BookFilters
+            //  Caused by: java.lang.ClassCastException: java.util.ArrayList cannot be cast to org.eu.nl.syu.lxreader.db.DBService$BookFilters
             @Suppress("DEPRECATION")
             savedFilters = savedInstanceState?.getSerializable("filters") as DBService.BookFilters?
         }

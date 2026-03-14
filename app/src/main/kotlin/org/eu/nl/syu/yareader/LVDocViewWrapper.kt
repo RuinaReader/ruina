@@ -26,7 +26,7 @@ package org.eu.nl.syu.yareader
 import android.graphics.Bitmap
 import android.graphics.Point
 import androidx.core.graphics.Insets
-import io.gitlab.coolreader_ng.genrescollection.GenresCollection
+import org.eu.nl.syu.genrescollection.GenresCollection
 import java.util.Properties
 
 /**

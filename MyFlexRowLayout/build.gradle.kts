@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "io.gitlab.coolreader_ng.myflexrowlayout"
+    namespace = "org.eu.nl.syu.myflexrowlayout"
     compileSdk = 36
 
     defaultConfig {

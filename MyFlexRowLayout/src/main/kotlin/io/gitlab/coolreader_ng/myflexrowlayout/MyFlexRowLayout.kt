@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.myflexrowlayout
+package org.eu.nl.syu.myflexrowlayout
 
 import android.content.Context
 import android.graphics.Rect
@@ -448,7 +448,7 @@ class MyFlexRowLayout @JvmOverloads constructor(
                 val fitUniformWidth = (availableWidth / maxCols).coerceAtLeast(1)
                 val uniformWidth = minOf(maxGlobalWidth, fitUniformWidth)
                 val useUniformHeight = maxGlobalHeight > 0 &&
-                    page.size * maxGlobalHeight + paddingTop + paddingBottom <= hLimit
+                        page.size * maxGlobalHeight + paddingTop + paddingBottom <= hLimit
 
                 val pageGridWidth = maxCols * uniformWidth
 

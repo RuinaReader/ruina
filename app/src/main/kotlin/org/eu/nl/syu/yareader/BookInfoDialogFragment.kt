@@ -57,7 +57,7 @@ import com.google.android.material.bottomappbar.BottomAppBar
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
-import io.gitlab.coolreader_ng.genrescollection.GenresCollection
+import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.extensions.inFullscreenWindow
 import java.util.Locale
 import kotlin.math.roundToInt

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.genrescollection
+package org.eu.nl.syu.genrescollection
 
 import android.content.Context
 import android.content.res.Resources.NotFoundException
@@ -237,6 +237,7 @@ class GenresCollection private constructor() {
                         }
                         text = ""
                     }
+
                     XmlPullParser.END_TAG -> {
                         //Log.d(TAG, "END_TAG: " + parser.getName());
                         tag = if (!tagStack.empty()) tagStack.pop() else ""
@@ -253,11 +254,13 @@ class GenresCollection private constructor() {
                                 genreCode = null
                                 genreName = null
                             }
+
                             "group" -> {
                                 groupId = -1
                                 groupCode = null
                                 groupName = null
                             }
+
                             "alias" -> {
                                 // save alias to temporary container
                                 aliasCode = text
@@ -275,6 +278,7 @@ class GenresCollection private constructor() {
                             }
                         }
                     }
+
                     XmlPullParser.TEXT -> {
                         //Log.d(TAG, "TEXT: " + parser.getText());
                         text = parser.text

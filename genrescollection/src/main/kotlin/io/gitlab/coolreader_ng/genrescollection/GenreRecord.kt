@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.genrescollection
+package org.eu.nl.syu.genrescollection
 
 class GenreRecord internal constructor(val id: Int, val code: String, var name: String, val level: Int) {
     val childs: MutableList<GenreRecord> = ArrayList()

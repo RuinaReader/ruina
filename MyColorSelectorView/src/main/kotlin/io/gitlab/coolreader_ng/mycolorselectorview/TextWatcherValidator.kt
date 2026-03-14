@@ -16,12 +16,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.mycolorselectorview
+package org.eu.nl.syu.mycolorselectorview
 
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.EditText
-import io.gitlab.coolreader_ng.textvalidators.AbstractValidator
+import org.eu.nl.syu.textvalidators.AbstractValidator
 
 open class TextWatcherValidator(
     private val validator: AbstractValidator,

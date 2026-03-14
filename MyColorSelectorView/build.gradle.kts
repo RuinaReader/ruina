@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "io.gitlab.coolreader_ng.mycolorselectorview"
+    namespace = "org.eu.nl.syu.mycolorselectorview"
     compileSdk = 36
 
     defaultConfig {

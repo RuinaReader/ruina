@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.mycolorselectorview
+package org.eu.nl.syu.mycolorselectorview
 
 import android.content.Context
 import android.content.res.ColorStateList

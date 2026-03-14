@@ -20,7 +20,7 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
--keep class io.gitlab.coolreader_ng.myflexrowlayout.MyFlexRowLayout {
+-keep class org.eu.nl.syu.myflexrowlayout.MyFlexRowLayout {
    <init>(android.content.Context);
    <init>(android.content.Context, android.util.AttributeSet);
    <init>(android.content.Context, android.util.AttributeSet, int);

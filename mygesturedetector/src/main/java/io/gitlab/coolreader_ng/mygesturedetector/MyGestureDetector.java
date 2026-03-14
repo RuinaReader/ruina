@@ -22,7 +22,7 @@
  * Copyright (C) 2024 Aleksey Chernov <valexlin@gmail.com>
  */
 
-package io.gitlab.coolreader_ng.mygesturedetector;
+package org.eu.nl.syu.mygesturedetector;
 
 import android.content.Context;
 import android.os.Handler;

@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.textvalidators
+package org.eu.nl.syu.textvalidators
 
 import android.content.Context
 import android.text.InputType

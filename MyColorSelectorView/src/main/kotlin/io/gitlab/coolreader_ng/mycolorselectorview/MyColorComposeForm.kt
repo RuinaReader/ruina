@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package io.gitlab.coolreader_ng.mycolorselectorview
+package org.eu.nl.syu.mycolorselectorview
 
 import android.content.Context
 import android.view.View
@@ -26,8 +26,8 @@ import android.widget.EditText
 import androidx.annotation.ColorInt
 import com.google.android.material.slider.LabelFormatter
 import com.google.android.material.slider.Slider
-import io.gitlab.coolreader_ng.textvalidators.IntValidator
-import io.gitlab.coolreader_ng.textvalidators.RegExpValidator
+import org.eu.nl.syu.textvalidators.IntValidator
+import org.eu.nl.syu.textvalidators.RegExpValidator
 import java.text.NumberFormat
 import java.util.regex.Pattern
 import kotlin.math.roundToInt
