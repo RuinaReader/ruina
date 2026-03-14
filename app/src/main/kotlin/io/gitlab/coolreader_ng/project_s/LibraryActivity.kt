@@ -18,57 +18,54 @@
 
 package io.gitlab.coolreader_ng.project_s
 
-import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
-import android.view.View
-import android.widget.ImageButton
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.Insets
 import androidx.core.os.LocaleListCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+import io.gitlab.coolreader_ng.genrescollection.GenresCollection
+import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
+import io.gitlab.coolreader_ng.project_s.ui.screens.LibraryScreen
+import io.gitlab.coolreader_ng.project_s.ui.theme.LxReaderTheme
+import io.gitlab.coolreader_ng.project_s.viewmodel.MainViewModel
+import java.io.File
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.RecyclerView
-import androidx.viewpager2.adapter.FragmentStateAdapter
+import io.gitlab.coolreader_ng.project_s.ui.screens.FragmentHost
+import androidx.compose.runtime.remember
+import android.view.View
+import android.widget.ImageButton
 import androidx.viewpager2.widget.ViewPager2
-import androidx.core.view.isVisible
-import androidx.fragment.app.FragmentTransaction
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
-import io.gitlab.coolreader_ng.genrescollection.GenresCollection
-import io.gitlab.coolreader_ng.project_s.db.DBServiceAccessor
-import io.gitlab.coolreader_ng.project_s.extensions.reduce
-import java.io.File
+import androidx.viewpager2.adapter.FragmentStateAdapter
+import androidx.fragment.app.FragmentTransaction
 
 class LibraryActivity : AppCompatActivity() {
 
-    private var mCurrentThemeResId = -1
+    private val viewModel: MainViewModel by viewModels()
     private var mSettingsManager: SettingsManager? = null
     private val settings: SRProperties
-        get() {
-            return mSettingsManager?.properties ?: SRProperties()
-        }
-    private lateinit var mMainLayout: View
-    private lateinit var mViewPager: ViewPager2
-    private lateinit var mTabLayout: TabLayout
-    private val mTabFragments: HashMap<Int, LibraryFragmentBase> = HashMap()
-    private var mActiveLibraryFragment: LibraryFragmentBase? = null
-    private var mActiveLibraryFragmentPos = 0
+        get() = viewModel.settings.value
+    
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
     private var mFinishWhenOpeningBook = false
+    private var mBookCoverManager: BookCoverManager? = null
+    private var mCurrentThemeResId: Int = -1
+
     private val mAppSettingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action
@@ -101,55 +98,6 @@ class LibraryActivity : AppCompatActivity() {
         }
     }
 
-    private inner class LibraryPagerAdapter(
-        fa: FragmentActivity,
-        private val dbServiceAccessor: DBServiceAccessor,
-        private val bookCoverManager: BookCoverManager?
-    ) : FragmentStateAdapter(fa) {
-        override fun getItemCount(): Int = TABS_COUNT
-        override fun createFragment(position: Int): Fragment {
-            val fragment = when (position) {
-                0 -> LibraryFragmentRecent(dbServiceAccessor, bookCoverManager, settings)
-                1 -> LibraryFragmentContents(dbServiceAccessor, bookCoverManager, settings)
-                2 -> LibraryFragmentImport(dbServiceAccessor, bookCoverManager, settings)
-                3 -> LibraryFragmentFolderView(dbServiceAccessor, bookCoverManager, settings)
-                else -> throw IllegalArgumentException("Invalid position $position")
-            }
-            // Save the fragment's position in the fragment itself
-            fragment.customTag = position.toString()
-            fragment.finishWhenOpeningBook = mFinishWhenOpeningBook
-            mTabFragments[position] = fragment
-            if (position == mActiveLibraryFragmentPos)
-                mActiveLibraryFragment = fragment
-            return fragment
-        }
-
-        override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
-            super.onAttachedToRecyclerView(recyclerView)
-            // Reassign *major* fragment properties
-            // They are lost when an activity is destroyed and then recreated,
-            //  since fragments are saved differently
-            // And we cannot save these properties in the onSaveInstanceState() fragment function,
-            //  since they are not parcelable
-            // Here (and now) the fragments have already been restored, but their properties have not.
-            // (They are recreated using the default constructor in Activity.onCreate() from savedInstanceState)
-            // Also here we must restore the contents of mTabFragments
-            // Note: onBindViewHolder() will be called *after* this function
-            val libraryFragments =
-                supportFragmentManager.fragments.filterIsInstance<LibraryFragmentBase>()
-            for (fragment in libraryFragments) {
-                val position = fragment.customTag?.toString()?.toInt()
-                position?.let { mTabFragments[it] = fragment }
-                if (null == fragment.dbServiceAccessor)
-                    fragment.dbServiceAccessor = dbServiceAccessor
-                if (null == fragment.bookCoverManager)
-                    fragment.bookCoverManager = bookCoverManager
-                if (null == fragment.settings)
-                    fragment.settings = settings
-            }
-        }
-    }
-
     override fun setTheme(resId: Int) {
         super.setTheme(resId)
         mCurrentThemeResId = resId
@@ -160,9 +108,7 @@ class LibraryActivity : AppCompatActivity() {
         savedInstanceState?.let {
             mFinishWhenOpeningBook = it.getBoolean("finishWhenOpeningBook", false)
         }
-        var pageNo = -1
         intent?.let {
-            pageNo = it.getIntExtra("pageNo", -1)
             mFinishWhenOpeningBook = it.getBooleanExtra("finishWhenOpeningBook", false)
         }
         mSettingsManager = SettingsManager(this, object : SettingsManager.OnSettingsChangeListener {
@@ -183,7 +129,6 @@ class LibraryActivity : AppCompatActivity() {
 
         // Only after theme & language is set we can init UI
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_library)
 
         Utils.retrieveAndUseDPI(this)
 
@@ -202,65 +147,27 @@ class LibraryActivity : AppCompatActivity() {
             engineObjects.crEngineNGBinding?.initFontsFromDir(File(entry.path, "fonts"))
         }
         mEngineObjects = engineObjects
-        val bookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
-            BookCoverManager(
-                this,
-                mDBServiceAccessor,
-                it
-            )
+        mBookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
+            BookCoverManager(this, mDBServiceAccessor, it)
         }
 
-        mMainLayout = findViewById(R.id.mainLayout)
-        val adapter = LibraryPagerAdapter(this, mDBServiceAccessor, bookCoverManager)
-        mViewPager = findViewById(R.id.viewPager)
-        mTabLayout = findViewById(R.id.tabLayout)
-        val btnSettings: ImageButton = findViewById(R.id.btnSettings)
-        btnSettings.setOnClickListener { showSettings() }
-        val btnHistory: ImageButton = findViewById(R.id.btnHistory)
-        btnHistory.setOnClickListener { showGlobalReadingHistory() }
-        mViewPager.adapter = adapter
-        TabLayoutMediator(
-            mTabLayout, mViewPager
-        ) { tab, position ->
-            tab.text = when (position) {
-                0 -> getString(R.string.tab_recent)  // tab "Recent"
-                1 -> getString(R.string.tab_library) // tab "Library"
-                2 -> getString(R.string.tab_import)  // tab "Import"
-                3 -> getString(R.string.tab_filesystem)  // tab "Folder"
-                else -> throw IllegalArgumentException("Invalid position $position")
+        setContent {
+            val settingsState by viewModel.settings.collectAsState()
+            val themeCode = settingsState.getProperty(PropNames.App.THEME) ?: "DAYNIGHT"
+            val theme = try { SettingsManager.Theme.valueOf(themeCode) } catch (e: Exception) { SettingsManager.Theme.DAYNIGHT }
+            
+            LxReaderTheme(themeMode = theme) {
+                LibraryScreen(
+                    onShowSettings = { showSettings() },
+                    onShowHistory = { showGlobalReadingHistory() },
+                    activity = this,
+                    getFragment = { position ->
+                        mTabFragments[position] ?: createLibraryFragment(position).also {
+                            mTabFragments[position] = it
+                        }
+                    }
+                )
             }
-        }.attach()
-        mViewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                super.onPageSelected(position)
-                val prevActiveFragment = mActiveLibraryFragment
-                mActiveLibraryFragmentPos = position
-                if (position in 0..<TABS_COUNT)
-                    mActiveLibraryFragment = mTabFragments[position]
-                if (prevActiveFragment != mActiveLibraryFragment)
-                    prevActiveFragment?.onHideFragment()
-            }
-        })
-        if (pageNo >= 0)
-            mViewPager.currentItem = pageNo
-
-        updateSystemBars()
-        ViewCompat.setOnApplyWindowInsetsListener(mMainLayout) { _, windowInsets ->
-            val insets = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or
-                        WindowInsetsCompat.Type.displayCutout()
-            )
-            val consumedInsets = Insets.of(0, 0, 0, insets.bottom)
-            findViewById<View>(R.id.bottomContainer).updatePadding(
-                left = insets.left,
-                right = insets.right,
-                bottom = insets.bottom
-            )
-            windowInsets.reduce(
-                WindowInsetsCompat.Type.systemBars() or
-                        WindowInsetsCompat.Type.displayCutout(),
-                consumedInsets
-            )
         }
 
         // Register OnBackPressedCallback
@@ -268,18 +175,8 @@ class LibraryActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    var processed = false
-                    mActiveLibraryFragment?.let {
-                        if (it is AbleBackwards)
-                            processed = it.onBackPressed()
-                    }
-                    if (!processed) {
-                        if (supportFragmentManager.backStackEntryCount > 0) {
-                            supportFragmentManager.popBackStack()
-                        } else {
-                            this@LibraryActivity.finish()
-                        }
-                    }
+                    // TODO: Handle back press correctly in Compose or via the fragments
+                    this@LibraryActivity.finish()
                 }
             }
         )
@@ -385,45 +282,21 @@ class LibraryActivity : AppCompatActivity() {
         val historyFragment = ReadingHistoryDialogFragment(mDBServiceAccessor, null)
         val isLargeLayout = resources.getBoolean(R.bool.large_layout)
         historyFragment.arguments = Bundle().apply { putBoolean("asDialog", isLargeLayout) }
-                if (isLargeLayout) {
-                    historyFragment.show(supportFragmentManager, "reading_history")
-                } else {
-                    supportFragmentManager.beginTransaction()
-                        .setReorderingAllowed(true)
-                        .setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN)
-                        .replace(R.id.globalFragmentView, historyFragment)
-                        .addToBackStack(null)
-                        .commit()
-                }
+        historyFragment.show(supportFragmentManager, "reading_history")
     }
 
-    @SuppressLint("ResourceType")
-    private fun updateSystemBars() {
-        var windowLightStatusBar = false
-        var windowLightNavigationBar = false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val attrs = theme.obtainStyledAttributes(
-                intArrayOf(android.R.attr.windowLightStatusBar)
-            )
-            windowLightStatusBar = attrs.getBoolean(0, true)
-            attrs.recycle()
-        } else {
-            // Force the status bar color to be black because the light background color
-            // doesn't match the light color of the indicators, which we can't change.
-            windowLightStatusBar = false
+    private val mTabFragments: HashMap<Int, LibraryFragmentBase> = HashMap()
+
+    private fun createLibraryFragment(position: Int): LibraryFragmentBase {
+        val fragment = when (position) {
+            0 -> LibraryFragmentRecent(mDBServiceAccessor, mBookCoverManager, settings)
+            1 -> LibraryFragmentContents(mDBServiceAccessor, mBookCoverManager, settings)
+            2 -> LibraryFragmentImport(mDBServiceAccessor, mBookCoverManager, settings)
+            3 -> LibraryFragmentFolderView(mDBServiceAccessor, mBookCoverManager, settings)
+            else -> throw IllegalArgumentException("Invalid position $position")
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            val attrs = theme.obtainStyledAttributes(
-                intArrayOf(android.R.attr.windowLightNavigationBar)
-            )
-            windowLightNavigationBar = attrs.getBoolean(0, true)
-            attrs.recycle()
-        } else {
-            windowLightNavigationBar = false
-        }
-        val ctrl = WindowCompat.getInsetsController(window, mMainLayout)
-        ctrl.isAppearanceLightStatusBars = windowLightStatusBar
-        ctrl.isAppearanceLightNavigationBars = windowLightNavigationBar
+        fragment.finishWhenOpeningBook = mFinishWhenOpeningBook
+        return fragment
     }
 
     companion object {

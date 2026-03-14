@@ -2,6 +2,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
+    // id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
@@ -91,6 +93,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        compose = true
     }
 
     flavorDimensions += "market"
@@ -130,7 +133,6 @@ android {
             jvmTarget = JvmTarget.fromTarget("21")
         }
     }
-    ndkVersion = "27.2.12479018"
 }
 
 dependencies {
@@ -154,6 +156,15 @@ dependencies {
     implementation("com.google.android.flexbox:flexbox:3.0.0")
     // SwipeRefreshLayout
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
+
+    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.navigation:navigation-compose:2.8.8")
 
     implementation(project(":genrescollection"))
     implementation(project(":mygesturedetector"))
