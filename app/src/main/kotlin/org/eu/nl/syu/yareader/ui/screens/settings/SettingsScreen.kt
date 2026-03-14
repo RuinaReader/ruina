@@ -51,6 +51,7 @@ sealed class SettingsSubScreen {
     object GenericFonts : SettingsSubScreen()
     data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen()
     object KeyActions : SettingsSubScreen()
+    object Rendering : SettingsSubScreen()
     object TTS : SettingsSubScreen()
 }
 
@@ -87,6 +88,7 @@ fun SettingsScreen(
                                 }
                             }
                             is SettingsSubScreen.KeyActions -> stringResource(R.string.keys_actions)
+                            is SettingsSubScreen.Rendering -> stringResource(R.string.rendering)
                             is SettingsSubScreen.TTS -> stringResource(R.string.read_aloud_settings)
                         }
                     )
@@ -107,6 +109,7 @@ fun SettingsScreen(
                 is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel)
                 is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type)
                 is SettingsSubScreen.KeyActions -> KeyActionsSettings(viewModel)
+                is SettingsSubScreen.Rendering -> RenderingSettings(viewModel) { currentScreen = it }
                 is SettingsSubScreen.TTS -> TTSSettings(viewModel)
             }
         }
@@ -152,6 +155,11 @@ fun MainSettings(
                 checked = properties.getBool(PropNames.App.FULLSCREEN, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.FULLSCREEN, if (it) "1" else "0") }
             )
+            SwitchPreference(
+                title = stringResource(R.string.night_mode),
+                checked = properties.getBool(PropNames.App.NIGHT_MODE, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.NIGHT_MODE, if (it) "1" else "0") }
+            )
             if (!properties.getBool(PropNames.App.FULLSCREEN, false)) {
                 ListPreference(
                     title = stringResource(R.string.toolbar_position),
@@ -172,27 +180,24 @@ fun MainSettings(
                 entries = stringArrayResource(R.array.pages_in_landscape_titles).zip(stringArrayResource(R.array.pages_in_landscape_values)).associate { it.second to it.first },
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_LANDSCAPE_PAGES, it) }
             )
-            
-            PreferenceCategory(title = stringResource(R.string.rendering))
-            ClickablePreference(
-                title = stringResource(R.string.generic_font_families),
-                summary = stringResource(R.string.tap_to_customize),
-                onClick = { onNavigate(SettingsSubScreen.GenericFonts) }
+            ListPreference(
+                title = stringResource(R.string.leave_screen_on_for_up_to),
+                currentValue = properties.getProperty(PropNames.App.SCREEN_BACKLIGHT_LOCK),
+                entries = stringArrayResource(R.array.screen_lock_titles).zip(stringArrayResource(R.array.screen_lock_values)).associate { it.second to it.first },
+                onValueChange = { viewModel.setSetting(PropNames.App.SCREEN_BACKLIGHT_LOCK, it) }
             )
             ListPreference(
-                title = stringResource(R.string.view_mode),
-                currentValue = properties.getProperty(PropNames.Engine.PROP_PAGE_VIEW_MODE),
-                entries = stringArrayResource(R.array.viewMode_titles).zip(stringArrayResource(R.array.viewMode_values)).associate { it.second to it.first },
-                onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_PAGE_VIEW_MODE, it) }
+                title = stringResource(R.string.action_on_startup),
+                currentValue = properties.getProperty(PropNames.App.STARTUP_ACTION),
+                entries = stringArrayResource(R.array.action_on_startup_titles).zip(stringArrayResource(R.array.action_on_startup_values)).associate { it.second to it.first },
+                onValueChange = { viewModel.setSetting(PropNames.App.STARTUP_ACTION, it) }
             )
-            if (properties.getInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1) == 1) {
-                ListPreference(
-                    title = stringResource(R.string.page_flip_animation),
-                    currentValue = properties.getProperty(PropNames.App.PAGE_ANIM_TYPE),
-                    entries = stringArrayResource(R.array.page_flip_anim_titles).zip(stringArrayResource(R.array.page_flip_anim_values)).associate { it.second to it.first },
-                    onValueChange = { viewModel.setSetting(PropNames.App.PAGE_ANIM_TYPE, it) }
-                )
-            }
+
+            PreferenceCategory(title = stringResource(R.string.rendering))
+            ClickablePreference(
+                title = stringResource(R.string.rendering),
+                onClick = { onNavigate(SettingsSubScreen.Rendering) }
+            )
             
             PreferenceCategory(title = stringResource(R.string.control))
             // Double tap mode
@@ -201,6 +206,35 @@ fun MainSettings(
                 currentValue = properties.getProperty(SettingsActivity.PREF_KEY_DOUBLE_TAP_MODE),
                 entries = stringArrayResource(R.array.dbltap_titles).zip(stringArrayResource(R.array.dbltap_values)).associate { it.second to it.first },
                 onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_DOUBLE_TAP_MODE, it) }
+            )
+            ListPreference(
+                title = stringResource(R.string.long_tap_mode),
+                currentValue = properties.getProperty(SettingsActivity.PREF_KEY_LONG_TAP_MODE),
+                entries = stringArrayResource(R.array.longtap_titles).zip(stringArrayResource(R.array.longtap_values)).associate { it.second to it.first },
+                onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_LONG_TAP_MODE, it) }
+            )
+            ListPreference(
+                title = stringResource(R.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen),
+                currentValue = properties.getProperty(PropNames.App.FLICK_BACKLIGHT_CONTROL),
+                entries = stringArrayResource(R.array.brightness_control_titles).zip(stringArrayResource(R.array.brightness_control_values)).associate { it.second to it.first },
+                onValueChange = { viewModel.setSetting(PropNames.App.FLICK_BACKLIGHT_CONTROL, it) }
+            )
+
+            val actionOptions = ReaderActionRegistry.AVAILABLE_ACTIONS.associate { it.id to stringResource(it.nameResId) }
+            ListPreference(
+                title = stringResource(R.string.selection_action),
+                currentValue = properties.getProperty(PropNames.App.SELECTION_ACTION),
+                entries = actionOptions,
+                onValueChange = { viewModel.setSetting(PropNames.App.SELECTION_ACTION, it) }
+            )
+            ListPreference(
+                title = stringResource(R.string.dictionary),
+                currentValue = properties.getProperty(PropNames.App.DICTIONARY),
+                entries = mapOf(
+                    ExtDictionaryRegistry.DEFAULT.id to ExtDictionaryRegistry.DEFAULT.name,
+                    // TODO: load other dictionaries if any
+                ),
+                onValueChange = { viewModel.setSetting(PropNames.App.DICTIONARY, it) }
             )
             if (properties.getInt(PropNames.App.DOUBLE_TAP_ACTIONS, 0) == 1) {
                 ClickablePreference(
@@ -300,6 +334,99 @@ fun GenericFontsSettings(viewModel: SettingsViewModel) {
                 currentValue = properties.getProperty(PropNames.Engine.PROP_GENERIC_MONOSPACE_FONT_FACE),
                 entries = monoFonts,
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_GENERIC_MONOSPACE_FONT_FACE, it) }
+            )
+        }
+    }
+}
+
+@Composable
+fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScreen) -> Unit) {
+    val properties by viewModel.properties.collectAsState()
+    
+    LazyColumn {
+        item {
+            PreferenceCategory(title = stringResource(R.string.category_rendering_title))
+            ClickablePreference(
+                title = stringResource(R.string.generic_font_families),
+                summary = stringResource(R.string.tap_to_customize),
+                onClick = { onNavigate(SettingsSubScreen.GenericFonts) }
+            )
+            ListPreference(
+                title = stringResource(R.string.view_mode),
+                currentValue = properties.getProperty(PropNames.Engine.PROP_PAGE_VIEW_MODE),
+                entries = stringArrayResource(R.array.viewMode_titles).zip(stringArrayResource(R.array.viewMode_values)).associate { it.second to it.first },
+                onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_PAGE_VIEW_MODE, it) }
+            )
+            if (properties.getInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1) == 1) {
+                ListPreference(
+                    title = stringResource(R.string.page_flip_animation),
+                    currentValue = properties.getProperty(PropNames.App.PAGE_ANIM_TYPE),
+                    entries = stringArrayResource(R.array.page_flip_anim_titles).zip(stringArrayResource(R.array.page_flip_anim_values)).associate { it.second to it.first },
+                    onValueChange = { viewModel.setSetting(PropNames.App.PAGE_ANIM_TYPE, it) }
+                )
+            }
+
+            PreferenceCategory(title = stringResource(R.string.rendering_options))
+            SwitchPreference(
+                title = stringResource(R.string.show_footnotes_at_bottom_of_page),
+                checked = properties.getBool(PropNames.Engine.PROP_FOOTNOTES, true),
+                onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_FOOTNOTES, if (it) "1" else "0") }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.allow_embedded_document_styles),
+                checked = properties.getBool(PropNames.Engine.PROP_EMBEDDED_STYLES, true),
+                onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_EMBEDDED_STYLES, if (it) "1" else "0") }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.allow_embedded_document_fonts),
+                checked = properties.getBool(PropNames.Engine.PROP_EMBEDDED_FONTS, true),
+                onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_EMBEDDED_FONTS, if (it) "1" else "0") }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.allow_hyphenations),
+                checked = properties.getBool(PropNames.Engine.PROP_TEXTLANG_HYPHENATION_ENABLED, true),
+                onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_TEXTLANG_HYPHENATION_ENABLED, if (it) "1" else "0") }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.hanging_punctuation),
+                checked = properties.getBool(PropNames.Engine.PROP_FLOATING_PUNCTUATION, true),
+                onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_FLOATING_PUNCTUATION, if (it) "1" else "0") }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.kerning),
+                checked = properties.getBool(PropNames.Engine.PROP_FONT_KERNING_ENABLED, true),
+                onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_KERNING_ENABLED, if (it) "1" else "0") }
+            )
+            ListPreference(
+                title = stringResource(R.string.font_hinting),
+                currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_HINTING),
+                entries = stringArrayResource(R.array.font_hinting).indices.associate { it.toString() to stringArrayResource(R.array.font_hinting)[it] },
+                onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_HINTING, it) }
+            )
+            ListPreference(
+                title = stringResource(R.string.text_shaping),
+                currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_SHAPING),
+                entries = stringArrayResource(R.array.text_shaping).indices.associate { it.toString() to stringArrayResource(R.array.text_shaping)[it] },
+                onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_SHAPING, it) }
+            )
+            ListPreference(
+                title = stringResource(R.string.font_antialiasing),
+                currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_ANTIALIASING),
+                entries = mapOf(
+                    "0" to stringResource(R.string.disabled),
+                    "2" to "Gray",
+                    "4" to "LCD RGB",
+                    "5" to "LCD BGR"
+                ),
+                onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_ANTIALIASING, it) }
+            )
+
+            PreferenceCategory(title = stringResource(R.string.bookmarks_title))
+            ListPreference(
+                title = stringResource(R.string.show_bookmarks),
+                currentValue = properties.getProperty(PropNames.Engine.PROP_HIGHLIGHT_COMMENT_BOOKMARKS),
+                entries = stringArrayResource(R.array.show_bookmarks_titles).zip(stringArrayResource(R.array.show_bookmarks_values)).associate { it.second to it.first },
+                onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_HIGHLIGHT_COMMENT_BOOKMARKS, it) }
             )
         }
     }
