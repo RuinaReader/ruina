@@ -24,7 +24,7 @@ android {
 
     defaultConfig {
         applicationId = "io.gitlab.coolreader_ng.lxreader.test"
-        minSdk = 21
+        minSdk = 23
         targetSdk = 35
         // 1.2.3   -> 01020300
         // 1.2.3.0 -> 01020300

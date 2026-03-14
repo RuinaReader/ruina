@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">LxReader</string>
+    <string name="app_name">LxReader2</string>
     <string name="action_none">(No action)</string>
     <string name="action_repeat">(autorepeat)</string>
     <string name="action_pagedown">To next page</string>
