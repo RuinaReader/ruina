@@ -7,15 +7,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
@@ -41,13 +47,23 @@ fun LibraryCatalogScreen(
 ) {
     val books by viewModel.catalogBooks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
 
     val sorting by viewModel.sorting.collectAsState()
     val filters by viewModel.filters.collectAsState()
+    val keyboardController = LocalSoftwareKeyboardController.current
     
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var filterSessionId by rememberSaveable { mutableIntStateOf(0) }
+    var searchDraft by rememberSaveable(searchQuery) { mutableStateOf(searchQuery) }
+
+    fun submitSearch() {
+        val normalized = searchDraft.trim()
+        if (normalized != searchQuery) {
+            viewModel.updateSearchQuery(normalized)
+        }
+    }
 
     if (showFilters) {
         LibraryFiltersDialog(
@@ -63,7 +79,54 @@ fun LibraryCatalogScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Top Bar for Search, Sort, Filter
+        OutlinedTextField(
+            value = searchDraft,
+            onValueChange = { searchDraft = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            placeholder = { Text(stringResource(R.string.library_searchbar_hint)) },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (searchDraft.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                submitSearch()
+                                keyboardController?.hide()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = stringResource(R.string.action_search)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                searchDraft = ""
+                                if (searchQuery.isNotEmpty()) {
+                                    viewModel.updateSearchQuery("")
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Clear,
+                                contentDescription = stringResource(R.string.clear)
+                            )
+                        }
+                    }
+                }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(
+                onSearch = {
+                    submitSearch()
+                    keyboardController?.hide()
+                }
+            )
+        )
+
+        // Top bar for sorting and filters.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -109,13 +172,21 @@ fun LibraryCatalogScreen(
             
             Spacer(Modifier.weight(1f))
             
-            TextButton(onClick = {
-                filterSessionId += 1
-                showFilters = true
-            }) {
-                Text(stringResource(R.string.filters))
-                Spacer(Modifier.width(8.dp))
-                Icon(painterResource(R.drawable.ic_action_filter), contentDescription = null)
+            if (searchQuery.isEmpty()) {
+                TextButton(onClick = {
+                    filterSessionId += 1
+                    showFilters = true
+                }) {
+                    Text(stringResource(R.string.filters))
+                    Spacer(Modifier.width(8.dp))
+                    Icon(painterResource(R.drawable.ic_action_filter), contentDescription = null)
+                }
+            } else {
+                Text(
+                    text = stringResource(R.string.searching_results),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
