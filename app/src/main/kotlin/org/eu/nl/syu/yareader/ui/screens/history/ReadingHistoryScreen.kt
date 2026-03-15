@@ -1,7 +1,6 @@
 package org.eu.nl.syu.yareader.ui.screens.history
 
 import android.annotation.SuppressLint
-import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,9 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,7 +35,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.max
 
-data class DayStats(val label: String, val segments: List<Pair<Long, Long>>)
+data class DayStats(val label: String, val dayStart: Long, val segments: List<Pair<Long, Long>>)
 
 class CombinedSession(
     val bookId: Long,
@@ -92,9 +89,9 @@ fun ReadingHistoryScreen(
     bookId: Long? = null,
     onNavigateBack: () -> Unit
 ) {
-    val context = LocalContext.current
-    var sessions by remember { mutableStateOf<List<ReadingSession>>(emptyList()) }
+    var readingSessions by remember { mutableStateOf<List<ReadingSession>>(emptyList()) }
     var chartData by remember { mutableStateOf<List<DayStats>>(emptyList()) }
+    var selectedDayStart by remember { mutableStateOf<Long?>(null) }
     val bookTitleCache = remember { mutableStateMapOf<Long, String>() }
 
     LaunchedEffect(dbServiceAccessor, bookId) {
@@ -102,19 +99,21 @@ fun ReadingHistoryScreen(
             override fun run(binder: DBServiceBinder) {
                 if (bookId != null) {
                     binder.loadBookReadingHistory(bookId, object : DBService.ReadingSessionsLoadingCallback {
-                        override fun onSessionsLoaded(loadedSessions: List<ReadingSession>) {
+                        override fun onSessionsLoaded(sessions: List<ReadingSession>) {
                             BackgroundThread.postGUI {
-                                sessions = loadedSessions
-                                chartData = calculateChartData(loadedSessions)
+                                readingSessions = sessions
+                                chartData = calculateChartData(sessions)
+                                selectedDayStart = null
                             }
                         }
                     })
                 } else {
                     binder.loadGlobalReadingHistory(object : DBService.ReadingSessionsLoadingCallback {
-                        override fun onSessionsLoaded(loadedSessions: List<ReadingSession>) {
+                        override fun onSessionsLoaded(sessions: List<ReadingSession>) {
                             BackgroundThread.postGUI {
-                                sessions = loadedSessions
-                                chartData = calculateChartData(loadedSessions)
+                                readingSessions = sessions
+                                chartData = calculateChartData(sessions)
+                                selectedDayStart = null
                             }
                         }
                     })
@@ -147,46 +146,40 @@ fun ReadingHistoryScreen(
                     .height(200.dp)
                     .padding(16.dp),
                 onDayClick = { dayStats ->
-                    if (dayStats.segments.isEmpty()) return@ReadingChart
-                    
-                    dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-                        override fun run(binder: DBServiceBinder) {
-                            val books = mutableListOf<String>()
-                            var pending = dayStats.segments.size
-                            dayStats.segments.forEach { (currentBookId, duration) ->
-                                if (currentBookId <= 0) {
-                                    books.add("Unknown System Session: ${formatDuration(duration)}")
-                                    pending--
-                                    if (pending == 0) showDayToast(context, dayStats.label, books)
-                                } else {
-                                    val cached = bookTitleCache[currentBookId]
-                                    if (cached != null) {
-                                        books.add("$cached: ${formatDuration(duration)}")
-                                        pending--
-                                        if (pending == 0) showDayToast(context, dayStats.label, books)
-                                    } else {
-                                        val fakeInfo = BookInfo()
-                                        fakeInfo.id = currentBookId
-                                        binder.findBooks(fakeInfo, object : DBService.BookSearchCallback {
-                                            override fun onBooksFound(found: Collection<BookInfo>?) {
-                                                val title = found?.firstOrNull()?.title ?: "Unknown Book ($currentBookId)"
-                                                BackgroundThread.postGUI { bookTitleCache[currentBookId] = title }
-                                                books.add("$title: ${formatDuration(duration)}")
-                                                pending--
-                                                if (pending == 0) showDayToast(context, dayStats.label, books)
-                                            }
-                                        })
-                                    }
-                                }
-                            }
-                        }
-                    })
+                    selectedDayStart = if (selectedDayStart == dayStats.dayStart) null else dayStats.dayStart
                 }
             )
 
             HorizontalDivider()
 
-            val displayItems = remember(sessions) { formatSessions(sessions) }
+            selectedDayStart?.let { dayStart ->
+                val selectedDay = chartData.firstOrNull { it.dayStart == dayStart }
+                if (selectedDay != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AssistChip(
+                            onClick = {},
+                            label = { Text(selectedDay.label) }
+                        )
+                        TextButton(onClick = { selectedDayStart = null }) {
+                            Text(stringResource(R.string.clear))
+                        }
+                    }
+                }
+            }
+
+            val filteredSessions = remember(readingSessions, selectedDayStart) {
+                selectedDayStart?.let { dayStart ->
+                    val dayEnd = dayStart + 24 * 60 * 60 * 1000L
+                    readingSessions.filter { it.startTime in dayStart until dayEnd }
+                } ?: readingSessions
+            }
+            val displayItems = remember(filteredSessions) { formatSessions(filteredSessions) }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
@@ -222,12 +215,12 @@ fun HistoryItemView(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(text = item.dayLabel, style = MaterialTheme.typography.titleMedium)
-            
+
             val totalSeconds = item.duration / 1000
             val hours = totalSeconds / 3600
             val minutes = (totalSeconds % 3600) / 60
             val seconds = totalSeconds % 60
-            
+
             val timeString = if (hours > 0) {
                 String.format(Locale.getDefault(), "%dh %02dm %02ds", hours, minutes, seconds)
             } else {
@@ -263,17 +256,10 @@ fun HistoryItemView(
     }
 }
 
-private fun showDayToast(context: android.content.Context, dayLabel: String, books: List<String>) {
-    BackgroundThread.postGUI {
-        val message = "Read on $dayLabel:\n" + books.joinToString("\n")
-        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-    }
-}
-
 private fun calculateChartData(sessions: List<ReadingSession>): List<DayStats> {
     val dayLabels = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
     val stats = mutableListOf<DayStats>()
-    
+
     for (i in 6 downTo 0) {
         val d = Calendar.getInstance()
         d.add(Calendar.DAY_OF_YEAR, -i)
@@ -286,12 +272,12 @@ private fun calculateChartData(sessions: List<ReadingSession>): List<DayStats> {
             timeInMillis
         }
         val dayEnd = dayStart + 24 * 60 * 60 * 1000L
-        
+
         val daySessions = sessions.filter { it.startTime in dayStart until dayEnd }
         val bookGroups = daySessions.groupBy { it.bookId }
             .map { (id, list) -> id to list.sumOf { it.duration } }
-        
-        stats.add(DayStats(label, bookGroups))
+
+        stats.add(DayStats(label, dayStart, bookGroups))
     }
     return stats
 }
@@ -300,7 +286,7 @@ private fun calculateChartData(sessions: List<ReadingSession>): List<DayStats> {
 private fun formatSessions(sessions: List<ReadingSession>): List<CombinedSession> {
     val dateFormat = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
     val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    
+
     return sessions.groupBy { session ->
         session.bookId.toString() + "_" + dayFormat.format(Date(session.startTime))
     }.map { (_, list) ->
@@ -320,15 +306,15 @@ fun ReadingChart(
     val maxDuration = remember(data) {
         max(1L, data.maxOfOrNull { day -> day.segments.sumOf { it.second } } ?: 1L)
     }
-    
+
     val dpToPx = with(LocalDensity.current) { 1.dp.toPx() }
     val twelveSp = with(LocalDensity.current) { 12.dp.toPx() }
-    
+
     val leftPadding = 16f * dpToPx
     val rightPadding = 48f * dpToPx
     val bottomPadding = 24f * dpToPx
     val topPadding = 16f * dpToPx
-    
+
     Canvas(
         modifier = modifier.pointerInput(data) {
             detectTapGestures { tapOffset ->
@@ -344,7 +330,7 @@ fun ReadingChart(
         val chartWidth = size.width - leftPadding - rightPadding
         val chartHeight = size.height - bottomPadding - topPadding
         val baselineY = size.height - bottomPadding
-        
+
         val barWidth = chartWidth / data.size
         val barSpacing = barWidth * 0.2f
         val actualBarWidth = barWidth - barSpacing
@@ -353,19 +339,19 @@ fun ReadingChart(
             isAntiAlias = true
             textSize = twelveSp
         }
-        
+
         // Draw scales
         textPaint.color = android.graphics.Color.GRAY
         textPaint.textAlign = android.graphics.Paint.Align.LEFT
-        
+
         val topY = baselineY - chartHeight
         val maxDurationText = formatDuration(maxDuration)
         drawContext.canvas.nativeCanvas.drawText(maxDurationText, size.width - rightPadding + 4f, topY + 4f, textPaint)
-        
+
         val midY = baselineY - (chartHeight / 2)
         val halfDurationText = formatDuration(maxDuration / 2)
         drawContext.canvas.nativeCanvas.drawText(halfDurationText, size.width - rightPadding + 4f, midY + 4f, textPaint)
-        
+
         // Lines
         drawLine(
             color = Color.LightGray.copy(alpha = 0.5f),
@@ -384,11 +370,11 @@ fun ReadingChart(
         data.forEachIndexed { index, day ->
             val x = leftPadding + (index * barWidth) + (barSpacing / 2)
             var currentY = baselineY
-            
+
             day.segments.forEach { (bookId, duration) ->
                 val segmentHeight = (duration.toFloat() / maxDuration) * chartHeight
                 val rectColor = getBookColor(bookId)
-                
+
                 drawRoundRect(
                     color = rectColor,
                     topLeft = Offset(x, currentY - segmentHeight),
@@ -397,7 +383,7 @@ fun ReadingChart(
                 )
                 currentY -= segmentHeight
             }
-            
+
             // Label
             drawContext.canvas.nativeCanvas.drawText(day.label, x + actualBarWidth / 2, size.height - 8f, textPaint)
         }

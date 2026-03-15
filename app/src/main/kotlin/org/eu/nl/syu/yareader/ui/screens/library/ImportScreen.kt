@@ -304,7 +304,7 @@ fun ImportScreen(
 
             // Sync Folder
             val settings by settingsViewModel.properties.collectAsState()
-            val syncDir = settings.getProperty(PropNames.App.SYNC_DIR, "") ?: ""
+            val syncDir = settings.getProperty(PropNames.App.SYNC_DIR, "")
             val autoImport = settings.getBool(PropNames.App.SYNC_AUTO_IMPORT, false)
             
             Text(
@@ -363,7 +363,7 @@ fun ImportScreen(
     }
 }
 
-// Helper translated from LibraryFragmentImport
+// Convert SAF tree paths into absolute readable directories when possible
 private fun convertTreePathToAbsolutePath(treePath: String?): String? {
     if (treePath?.startsWith("/tree/") == true) {
         val path = treePath.substring(6)

@@ -78,6 +78,10 @@ fun YAReaderTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
+                // Keep for now or use WindowInsetsController for background color if available.
+                // statusBarColor is deprecated but there is no direct replacement for just setting the color
+                // without using insets which might be overkill here.
+                @Suppress("DEPRECATION")
                 window.statusBarColor = colorScheme.surface.toArgb()
                 WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = 
                     themeMode == SettingsManager.Theme.WHITE || (themeMode == SettingsManager.Theme.DAYNIGHT && !isDarkTheme)

@@ -28,6 +28,19 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
+private enum class FileSortType {
+    SortNone,
+    SortByName,
+    SortByExt,
+    SortBySize,
+    SortByDate
+}
+
+private data class FileSorting(
+    var sortType: FileSortType = FileSortType.SortNone,
+    var sortDesc: Boolean = false
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderViewScreen(
@@ -62,7 +75,7 @@ fun FolderViewScreen(
     
     var fileList by remember { mutableStateOf<List<FileInfo>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
-    var sortType by remember { mutableStateOf(LibraryFragmentFolderView.FileSortType.SortByName) }
+    var sortType by remember { mutableStateOf(FileSortType.SortByName) }
     var sortDesc by remember { mutableStateOf(false) }
 
     // Load files when path or sort changes
@@ -76,7 +89,7 @@ fun FolderViewScreen(
             val list = cre?.listFiles(f)
             val mapped = list?.mapNotNull { it?.let { fileInfoFile -> FileInfo(fileInfoFile) } } ?: emptyList()
             
-            val sorting = LibraryFragmentFolderView.FileSorting(sortType, sortDesc)
+            val sorting = FileSorting(sortType, sortDesc)
             val sortedList = mapped.sortedWith { f1, f2 -> 
                 // Simple comparator reimplementation or reuse existing if accessible
                 if (f1.isDirectory && !f2.isDirectory) return@sortedWith 1
@@ -85,25 +98,25 @@ fun FolderViewScreen(
                 val f1Name = if (f1.isArchive) File(f1.archiveName.toString()).name else f1.fileName.toString()
                 val f2Name = if (f2.isArchive) File(f2.archiveName.toString()).name else f2.fileName.toString()
                 
-                var res = when (sortType) {
-                    LibraryFragmentFolderView.FileSortType.SortByName -> f1Name.compareTo(f2Name)
-                    LibraryFragmentFolderView.FileSortType.SortByExt -> {
+                var res = when (sorting.sortType) {
+                    FileSortType.SortByName -> f1Name.compareTo(f2Name)
+                    FileSortType.SortByExt -> {
                         val ext1 = f1Name.substringAfterLast('.', "")
                         val ext2 = f2Name.substringAfterLast('.', "")
                         val extCmp = ext1.compareTo(ext2)
                         if (extCmp == 0) f1Name.compareTo(f2Name) else extCmp
                     }
-                    LibraryFragmentFolderView.FileSortType.SortBySize -> {
+                    FileSortType.SortBySize -> {
                         val szCmp = f1.size.compareTo(f2.size)
                         if (szCmp == 0) f1Name.compareTo(f2Name) else szCmp
                     }
-                    LibraryFragmentFolderView.FileSortType.SortByDate -> {
+                    FileSortType.SortByDate -> {
                         val dtCmp = f1.modificationTime.compareTo(f2.modificationTime)
                         if (dtCmp == 0) f1Name.compareTo(f2Name) else dtCmp
                     }
                     else -> 0
                 }
-                if (sortDesc) res = -res
+                if (sorting.sortDesc) res = -res
                 res
             }
             
@@ -141,10 +154,10 @@ fun FolderViewScreen(
                             Icon(painterResource(R.drawable.ic_action_sort_desc), contentDescription = "Sort")
                         }
                         DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_name_asc)) }, onClick = { sortType = LibraryFragmentFolderView.FileSortType.SortByName; sortDesc = false; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_name_desc)) }, onClick = { sortType = LibraryFragmentFolderView.FileSortType.SortByName; sortDesc = true; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_type_asc)) }, onClick = { sortType = LibraryFragmentFolderView.FileSortType.SortByExt; sortDesc = false; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_type_desc)) }, onClick = { sortType = LibraryFragmentFolderView.FileSortType.SortByExt; sortDesc = true; showSortMenu = false })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_name_asc)) }, onClick = { sortType = FileSortType.SortByName; sortDesc = false; showSortMenu = false })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_name_desc)) }, onClick = { sortType = FileSortType.SortByName; sortDesc = true; showSortMenu = false })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_type_asc)) }, onClick = { sortType = FileSortType.SortByExt; sortDesc = false; showSortMenu = false })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_type_desc)) }, onClick = { sortType = FileSortType.SortByExt; sortDesc = true; showSortMenu = false })
                         }
                     }
 

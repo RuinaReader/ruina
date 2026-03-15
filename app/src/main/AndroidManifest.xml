@@ -176,21 +176,9 @@
         <activity
             android:name=".LibraryActivity"
             android:exported="false"
-            android:label="@string/title_activity_library"
-            android:launchMode="singleInstance">
+            android:label="@string/title_activity_library">
             <intent-filter>
                 <action android:name="org.eu.nl.syu.yareader.LibraryActivity" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="false"
-            android:label="@string/title_activity_settings"
-            android:launchMode="singleTop">
-            <intent-filter>
-                <action android:name="org.eu.nl.syu.yareader.SettingsActivity" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

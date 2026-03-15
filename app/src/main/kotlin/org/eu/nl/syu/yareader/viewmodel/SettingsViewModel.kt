@@ -367,7 +367,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     }
                                     
                                     // Also copy to sync directory if configured
-                                    val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "") ?: ""
+                                    val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
                                     if (syncDirUriString.isNotEmpty()) {
                                         val syncDirUri = Uri.parse(syncDirUriString)
                                         val root = DocumentFile.fromTreeUri(application, syncDirUri)
@@ -408,7 +408,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 } ?: return@launch
 
                 val jsonArray = JSONArray(jsonString)
-                val books = ArrayList<BookInfo>()
+                val importedBooks = ArrayList<BookInfo>()
                 val importWarnings = ArrayList<String>()
                 for (i in 0 until jsonArray.length()) {
                     val bookJson = jsonArray.getJSONObject(i)
@@ -444,23 +444,23 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         }
                         book.setBookmarks(bookmarks)
                     }
-                    books.add(book)
+                    importedBooks.add(book)
                 }
 
                 dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                     override fun run(binder: DBServiceBinder) {
                         binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
-                            override fun onBooksListLoaded(existingBooks: Collection<BookInfo>?) {
+                            override fun onBooksListLoaded(books: Collection<BookInfo>?) {
                                 val existingByFingerprint = HashMap<String, MutableList<BookInfo>>()
-                                existingBooks?.forEach { existing ->
+                                books?.forEach { existing ->
                                     val fp = existing.fileInfo.fingerprint
                                     if (!fp.isNullOrEmpty()) {
                                         existingByFingerprint.getOrPut(fp) { mutableListOf() }.add(existing)
                                     }
                                 }
 
-                                val mergedBooks = ArrayList<BookInfo>(books.size)
-                                for (imported in books) {
+                                val mergedBooks = ArrayList<BookInfo>(importedBooks.size)
+                                for (imported in importedBooks) {
                                     val fp = imported.fileInfo.fingerprint
                                     val displayName = imported.fileInfo.fileName
                                         ?: imported.title
@@ -595,7 +595,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun syncNow(forceImport: Boolean = false) {
-        val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "") ?: ""
+        val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
         if (syncDirUriString.isNotEmpty()) {
             try {
                 val syncDirUri = Uri.parse(syncDirUriString)

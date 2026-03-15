@@ -30,10 +30,10 @@ fun ImportProgressScreen(
     var taskNameResId by remember { mutableStateOf<Int?>(null) }
     var errorResId by remember { mutableStateOf<Int?>(null) }
     
-    var percent by remember { mutableIntStateOf(0) }
-    var addedCount by remember { mutableIntStateOf(0) }
-    var skippedCount by remember { mutableIntStateOf(0) }
-    var totalFiles by remember { mutableIntStateOf(0) }
+    var progressPercent by remember { mutableIntStateOf(0) }
+    var progressAddedCount by remember { mutableIntStateOf(0) }
+    var progressSkippedCount by remember { mutableIntStateOf(0) }
+    var progressTotalFiles by remember { mutableIntStateOf(0) }
     var currentItem by remember { mutableStateOf("") }
     var completed by remember { mutableStateOf(false) }
 
@@ -66,11 +66,11 @@ fun ImportProgressScreen(
 
             override fun onItemProcessed(item: String, status: LibraryProcessingBinder.ItemStatus) {}
 
-            override fun onProgress(p: Int, added: Int, skipped: Int, total: Int) {
-                percent = p
-                addedCount = added
-                skippedCount = skipped
-                totalFiles = total
+            override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) {
+                progressPercent = percent
+                progressAddedCount = addedCount
+                progressSkippedCount = skippedCount
+                progressTotalFiles = totalFiles
             }
 
             override fun onDone() {
@@ -79,11 +79,11 @@ fun ImportProgressScreen(
                         val status = binder.getProcessStatus()
                         BackgroundThread.postGUI {
                             completed = status.completed
-                            percent = status.percent
-                            addedCount = status.addedCount
-                            skippedCount = status.skippedCount
-                            totalFiles = status.totalFiles
-                            currentItem = status.currentItem ?: ""
+                            progressPercent = status.percent
+                            progressAddedCount = status.addedCount
+                            progressSkippedCount = status.skippedCount
+                            progressTotalFiles = status.totalFiles
+                            currentItem = status.currentItem
                         }
                     }
                 })
@@ -105,11 +105,11 @@ fun ImportProgressScreen(
                 val status = binder.getProcessStatus()
                 BackgroundThread.postGUI {
                     completed = status.completed
-                    percent = status.percent
-                    addedCount = status.addedCount
-                    skippedCount = status.skippedCount
-                    totalFiles = status.totalFiles
-                    currentItem = status.currentItem ?: ""
+                    progressPercent = status.percent
+                    progressAddedCount = status.addedCount
+                    progressSkippedCount = status.skippedCount
+                    progressTotalFiles = status.totalFiles
+                    currentItem = status.currentItem
                     
                     taskNameResId = when (status.lastOperation) {
                         LibraryProcessingBinder.OperationType.None -> null
@@ -152,15 +152,15 @@ fun ImportProgressScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         LinearProgressIndicator(
-            progress = { percent / 100f },
+            progress = { progressPercent / 100f },
             modifier = Modifier.fillMaxWidth().height(8.dp)
         )
 
         Spacer(modifier = Modifier.height(16.dp))
-        Text(stringResource(R.string.progress_, percent))
+        Text(stringResource(R.string.progress_, progressPercent))
         Spacer(modifier = Modifier.height(8.dp))
-        Text(stringResource(R.string.processed_____files, addedCount + skippedCount, totalFiles))
-        Text(stringResource(R.string.of_these___files_are_skipped, skippedCount))
+        Text(stringResource(R.string.processed_____files, progressAddedCount + progressSkippedCount, progressTotalFiles))
+        Text(stringResource(R.string.of_these___files_are_skipped, progressSkippedCount))
 
         Spacer(modifier = Modifier.height(16.dp))
         Text(currentItem, style = MaterialTheme.typography.bodySmall, maxLines = 1)

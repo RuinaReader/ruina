@@ -1131,7 +1131,7 @@ class ReaderView : SurfaceView, Recyclable {
                                 val savedBm = Bookmark(bi_bm)
                                 activityControl?.showBookmarkEditFragment(
                                     bi_bm, false,
-                                    object : BookmarkEditDialogFragment.OnActionsListener {
+                                    object : BookmarkEditActionsListener {
                                         override fun onAddBookmark(bookmark: Bookmark) {
                                             if (savedBm != bi_bm) {
                                                 saveCurrentBookInfo()
@@ -2169,7 +2169,7 @@ class ReaderView : SurfaceView, Recyclable {
                                 bm.readingTime = bookReadingDuration
                                 activityControl?.showBookmarkEditFragment(
                                     bm, true,
-                                    object : BookmarkEditDialogFragment.OnActionsListener {
+                                    object : BookmarkEditActionsListener {
                                         override fun onAddBookmark(bookmark: Bookmark) {
                                             if (bi.addBookmark(bm)) {
                                                 saveCurrentBookInfo()
@@ -3004,7 +3004,7 @@ class ReaderView : SurfaceView, Recyclable {
                             // Save it right away if it's new to get an ID
                             dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                                 override fun run(binder: DBServiceBinder) {
-                                    binder.saveBookInfo(bi!!)
+                                    binder.saveBookInfo(bi)
                                 }
                             })
                         }

@@ -1978,7 +1978,7 @@ class LibraryProcessingService : AbstractService("library") {
                                             result?.forEach { (bi, res) -> if (res) bookCovers[bi]?.let { savedCovers[bi] = it } }
                                             if (savedCovers.isNotEmpty()) {
                                                 binder.saveMultipleBookCoverData(savedCovers, object : DBService.BooksOperationCallback {
-                                                    override fun onBooksProcessed(res: Map<BookInfo, Boolean>?) {
+                                                    override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
                                                         synchronized(sema) { sema.notify() }
                                                     }
                                                 })

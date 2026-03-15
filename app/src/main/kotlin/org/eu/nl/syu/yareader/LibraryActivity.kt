@@ -9,6 +9,7 @@ import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
@@ -23,8 +24,6 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import java.io.File
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -33,8 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
+import org.eu.nl.syu.yareader.ui.screens.AboutScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
+import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 class LibraryActivity : AppCompatActivity() {
 
@@ -46,7 +49,7 @@ class LibraryActivity : AppCompatActivity() {
 
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
-    private var mFinishWhenOpeningBook = false
+    private var mReturnToReaderOnOpenBook = false
     private var mBookCoverManager: BookCoverManager? = null
     private var mCurrentThemeResId: Int = -1
 
@@ -63,21 +66,6 @@ class LibraryActivity : AppCompatActivity() {
                         this@LibraryActivity.finish()
                     }
                 }
-
-                "${SettingsActivity::class.qualifiedName}.get_settings" -> {
-                    val bundle = intent.getBundleExtra("settings")
-                    val props = bundle?.let { SRProperties(it) } ?: SRProperties()
-                    if (props.isNotEmpty()) {
-                        // new settings received from Settings activity
-                        val changedProps =
-                            props.diff(mSettingsManager?.properties ?: SRProperties())
-                        log.debug("New settings received (size=${changedProps.size})")
-                        mSettingsManager?.putSettings(changedProps, true)
-                    } else {
-                        // Canceled, do nothing
-                        log.debug("Settings: canceled")
-                    }
-                }
             }
         }
     }
@@ -90,10 +78,12 @@ class LibraryActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         log.debug("onCreate()")
         savedInstanceState?.let {
-            mFinishWhenOpeningBook = it.getBoolean("finishWhenOpeningBook", false)
+            mReturnToReaderOnOpenBook =
+                it.getBoolean(EXTRA_RETURN_TO_READER_ON_OPEN_BOOK, false)
         }
         intent?.let {
-            mFinishWhenOpeningBook = it.getBooleanExtra("finishWhenOpeningBook", false)
+            mReturnToReaderOnOpenBook =
+                it.getBooleanExtra(EXTRA_RETURN_TO_READER_ON_OPEN_BOOK, false)
         }
         mSettingsManager = SettingsManager(this, object : SettingsManager.OnSettingsChangeListener {
             override fun onSettingsChanged(props: SRProperties, oldProps: SRProperties?) {
@@ -146,17 +136,43 @@ class LibraryActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 SettingsManager.Theme.DAYNIGHT
             }
+            val settingsViewModel: SettingsViewModel = viewModel()
 
             var composeBookInfo by remember { mutableStateOf<BookInfo?>(null) }
+            var showSettingsScreen by remember { mutableStateOf(false) }
+            var showAboutScreen by remember { mutableStateOf(false) }
+            var readingHistoryReturnBookInfo by remember { mutableStateOf<BookInfo?>(null) }
 
             val showReadingHistory by viewModel.showReadingHistory.collectAsState()
             val selectedBookId by viewModel.selectedBookId.collectAsState()
 
+            BackHandler(
+                enabled = showSettingsScreen || showAboutScreen || showReadingHistory || composeBookInfo != null
+            ) {
+                when {
+                    showSettingsScreen -> {
+                        showSettingsScreen = false
+                        mSettingsManager?.reloadSettings(true)
+                    }
+                    showAboutScreen -> showAboutScreen = false
+                    showReadingHistory -> {
+                        viewModel.hideReadingHistory()
+                        composeBookInfo = readingHistoryReturnBookInfo
+                        readingHistoryReturnBookInfo = null
+                    }
+                    composeBookInfo != null -> composeBookInfo = null
+                }
+            }
+
             YAReaderTheme(themeMode = theme, dynamicColor = true) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     LibraryScreen(
-                        onShowSettings = { showSettings() },
-                        onShowHistory = { viewModel.showReadingHistory() },
+                        onShowSettings = { showSettingsScreen = true },
+                        onShowAbout = { showAboutScreen = true },
+                        onShowHistory = {
+                            readingHistoryReturnBookInfo = null
+                            viewModel.showReadingHistory()
+                        },
                     activity = this@LibraryActivity,
                     libraryViewModel = libraryViewModel,
                     bookCoverManager = mBookCoverManager,
@@ -181,20 +197,19 @@ class LibraryActivity : AppCompatActivity() {
                                 dialog.showDialog(this@LibraryActivity)
                             }
                         }
-                    },
-                    getFragment = { position: Int ->
-                        mTabFragments[position] ?: createLibraryFragment(position).also {
-                            mTabFragments[position] = it
-                        }
                     }
                 )
-                    
+
                 if (showReadingHistory) {
                         Surface(modifier = Modifier.fillMaxSize()) {
                             org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen(
                                 dbServiceAccessor = mDBServiceAccessor,
                                 bookId = selectedBookId,
-                                onNavigateBack = { viewModel.hideReadingHistory() }
+                                onNavigateBack = {
+                                    viewModel.hideReadingHistory()
+                                    composeBookInfo = readingHistoryReturnBookInfo
+                                    readingHistoryReturnBookInfo = null
+                                }
                             )
                         }
                     }
@@ -229,9 +244,31 @@ class LibraryActivity : AppCompatActivity() {
                             },
                             onShowReadingHistory = {
                                 val bookId = it.id ?: return@BookInfoScreen
+                                readingHistoryReturnBookInfo = BookInfo(it)
                                 composeBookInfo = null
                                 viewModel.showReadingHistory(bookId)
                             }
+                        )
+                    }
+                }
+
+                if (showSettingsScreen) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        SettingsScreen(
+                            viewModel = settingsViewModel,
+                            onBack = {
+                                showSettingsScreen = false
+                                mSettingsManager?.reloadSettings(true)
+                            }
+                        )
+                    }
+                }
+
+                if (showAboutScreen) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        AboutScreen(
+                            version = BuildConfig.VERSION_NAME,
+                            onNavigateBack = { showAboutScreen = false }
                         )
                     }
                 }
@@ -249,10 +286,9 @@ class LibraryActivity : AppCompatActivity() {
             }
         )
 
-        // Register broadcast receiver for ReaderActivity and SettingsActivity
+        // Register broadcast receiver for ReaderActivity
         val filter = IntentFilter()
         filter.addAction("${ReaderActivity::class.qualifiedName}.action")
-        filter.addAction("${SettingsActivity::class.qualifiedName}.get_settings")
         ContextCompat.registerReceiver(
             this,
             mAppSettingsReceiver,
@@ -263,7 +299,7 @@ class LibraryActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean("finishWhenOpeningBook", mFinishWhenOpeningBook)
+        outState.putBoolean(EXTRA_RETURN_TO_READER_ON_OPEN_BOOK, mReturnToReaderOnOpenBook)
     }
 
     override fun onResume() {
@@ -329,19 +365,6 @@ class LibraryActivity : AppCompatActivity() {
         }
     }
 
-    private fun showSettings() {
-        startActivity(Intent(applicationContext, SettingsActivity::class.java).apply {
-            setPackage(packageName)
-            putExtra("parent", LibraryActivity::class.qualifiedName)
-            putExtra("settings", settings.toBundle())
-            putExtra("theme", settings.getProperty(PropNames.App.THEME))
-            putExtra(
-                "toolbar",
-                settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
-            )
-        })
-    }
-
     private fun openBookInReaderViewImpl(bookInfo: org.eu.nl.syu.yareader.BookInfo) {
         val openUri = bookInfo.fileInfo.getReadableUri(this)
         if (!bookInfo.fileInfo.isFileExists(this) || openUri == null) {
@@ -366,7 +389,7 @@ class LibraryActivity : AppCompatActivity() {
             ).apply {
                 setPackage(packageName)
             })
-            if (mFinishWhenOpeningBook)
+            if (mReturnToReaderOnOpenBook)
                 finish()
         }
     }
@@ -375,8 +398,8 @@ class LibraryActivity : AppCompatActivity() {
         mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
             override fun run(binder: org.eu.nl.syu.yareader.db.DBServiceBinder) {
                 binder.loadBookInfo(bookInfo.fileInfo, object : org.eu.nl.syu.yareader.db.DBService.BookInfoLoadingCallback {
-                    override fun onBooksInfoLoaded(bookInfoLoaded: BookInfo?) {
-                        onLoaded(BookInfo(bookInfoLoaded ?: bookInfo))
+                    override fun onBooksInfoLoaded(loadedBookInfo: BookInfo?) {
+                        onLoaded(BookInfo(loadedBookInfo ?: bookInfo))
                     }
                 })
             }
@@ -387,21 +410,8 @@ class LibraryActivity : AppCompatActivity() {
         // Obsolete: Handled dynamically inside Compose hierarchy now.
     }
 
-    private val mTabFragments: HashMap<Int, LibraryFragmentBase> = HashMap()
-
-    private fun createLibraryFragment(position: Int): LibraryFragmentBase {
-        val fragment = when (position) {
-            0 -> LibraryFragmentRecent(mDBServiceAccessor, mBookCoverManager, settings)
-            1 -> LibraryFragmentContents(mDBServiceAccessor, mBookCoverManager, settings)
-            2 -> LibraryFragmentImport(mDBServiceAccessor, mBookCoverManager, settings)
-            3 -> LibraryFragmentFolderView(mDBServiceAccessor, mBookCoverManager, settings)
-            else -> throw IllegalArgumentException("Invalid position $position")
-        }
-        fragment.finishWhenOpeningBook = mFinishWhenOpeningBook
-        return fragment
-    }
-
     companion object {
+        const val EXTRA_RETURN_TO_READER_ON_OPEN_BOOK = "returnToReaderOnOpenBook"
         val TABS_COUNT = if (BuildConfig.ENABLE_INT_FM) 4 else 3
         private val log = SRLog.create("library")
     }

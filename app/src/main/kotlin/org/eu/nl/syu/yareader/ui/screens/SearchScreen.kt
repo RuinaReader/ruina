@@ -194,7 +194,7 @@ fun SearchResultsList(
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        text = item.title ?: "",
+                        text = item.title,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
@@ -207,7 +207,7 @@ fun SearchResultsList(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = item.textFragment ?: "",
+                    text = item.textFragment,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }

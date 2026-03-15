@@ -14,6 +14,8 @@ import java.io.BufferedWriter
 import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
 import java.util.*
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worker(context, workerParams) {
 
@@ -39,37 +41,29 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
     }
 
     private fun performBackup(autoBackupDir: DocumentFile): Boolean {
-        // We need to access DBService to get reading info. 
+        // We need to access DBService to get reading info.
         // Since we are in a worker, we should probably do this synchronously if possible or use a latch.
         val context = applicationContext
         val dbServiceAccessor = DBServiceAccessor(context as android.content.ContextWrapper)
-        val lock = java.lang.Object()
-        var success = false
         var booksList: Collection<BookInfo>? = null
+        val latch = CountDownLatch(1)
 
         dbServiceAccessor.bind()
-        // This is a bit tricky since DBServiceAccessor is async. 
-        // For simplicity in this implementation, I'll assume we can use a wait/notify pattern.
-        // But a better way would be to have a synchronous DB access method.
-        
-        // Let's try to get the data.
-        // Actually, let's look at SettingsViewModel.exportReadingInfo for the logic.
-        
-        // Since I cannot easily change the binding logic right now, I'll implement a simple wait.
-        synchronized(lock) {
-            dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                override fun run(binder: DBServiceBinder) {
-                    binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
-                        override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                            booksList = books
-                            synchronized(lock) {
-                                lock.notify()
-                            }
-                        }
-                    })
-                }
-            })
-            lock.wait(10000) // 10s timeout
+
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
+                    override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                        booksList = books
+                        latch.countDown()
+                    }
+                })
+            }
+        })
+
+        if (!latch.await(10, TimeUnit.SECONDS)) {
+            dbServiceAccessor.unbind()
+            return false
         }
 
         val books = booksList ?: return false
@@ -105,19 +99,18 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
 
             val fileName = "autobackup-${SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.US).format(Date())}.json"
             val file = autoBackupDir.createFile("application/json", fileName) ?: return false
-            
+
             context.contentResolver.openOutputStream(file.uri)?.use { os ->
                 BufferedWriter(OutputStreamWriter(os)).use { writer ->
                     writer.write(jsonArray.toString(2))
                 }
             }
-            success = true
+            return true
         } catch (e: Exception) {
-            success = false
+            return false
+        } finally {
+            dbServiceAccessor.unbind()
         }
-
-        dbServiceAccessor.unbind()
-        return success
     }
 
     private fun pruneOldBackups(autoBackupDir: DocumentFile, maxBackups: Int) {

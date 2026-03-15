@@ -1,6 +1,5 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import android.view.View
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -9,24 +8,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
-import androidx.fragment.app.FragmentContainerView
-import androidx.fragment.app.commit
 import androidx.compose.material3.TabRowDefaults.SecondaryIndicator
 import org.eu.nl.syu.yareader.R
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.BookCoverManager
-import org.eu.nl.syu.yareader.LibraryFragmentBase
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 
 @Composable
 fun LibraryScreen(
     onShowSettings: () -> Unit,
+    onShowAbout: () -> Unit,
     onShowHistory: () -> Unit,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
@@ -35,12 +31,12 @@ fun LibraryScreen(
     onOpenBook: (org.eu.nl.syu.yareader.BookInfo) -> Unit,
     onOpenBookInfo: (org.eu.nl.syu.yareader.BookInfo) -> Unit,
     onRemoveBookFromRecent: (org.eu.nl.syu.yareader.BookInfo) -> Unit,
-    onDeleteBooks: (Collection<org.eu.nl.syu.yareader.BookInfo>) -> Unit,
-    getFragment: (Int) -> LibraryFragmentBase
+    onDeleteBooks: (Collection<org.eu.nl.syu.yareader.BookInfo>) -> Unit
 ) {
     val tabsCount = 4
     val pagerState = rememberPagerState(pageCount = { tabsCount })
     val scope = rememberCoroutineScope()
+    var actionsMenuExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         bottomBar = {
@@ -97,21 +93,41 @@ fun LibraryScreen(
                         modifier = Modifier.height(32.dp).padding(horizontal = 8.dp),
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
-                    
-                    IconButton(onClick = onShowHistory) {
-                        Icon(
-                            imageVector = Icons.Filled.History,
-                            contentDescription = stringResource(R.string.reading_history),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    
-                    IconButton(onClick = onShowSettings) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_action_preferences),
-                            contentDescription = stringResource(R.string.action_settings),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
+
+                    Box {
+                        IconButton(onClick = { actionsMenuExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = stringResource(R.string.action_show_menu),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = actionsMenuExpanded,
+                            onDismissRequest = { actionsMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reading_history)) },
+                                onClick = {
+                                    actionsMenuExpanded = false
+                                    onShowHistory()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_settings)) },
+                                onClick = {
+                                    actionsMenuExpanded = false
+                                    onShowSettings()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.title_activity_about)) },
+                                onClick = {
+                                    actionsMenuExpanded = false
+                                    onShowAbout()
+                                }
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                 }
@@ -149,30 +165,8 @@ fun LibraryScreen(
                     activity = activity,
                     bookCoverManager = bookCoverManager
                 )
-                else -> FragmentHost(page, activity, getFragment)
+                else -> Unit
             }
         }
     }
-}
-
-@Composable
-fun FragmentHost(page: Int, activity: FragmentActivity, getFragment: (Int) -> LibraryFragmentBase) {
-    val fragmentId = remember { View.generateViewId() }
-    AndroidView(
-        factory = { context ->
-            FragmentContainerView(context).apply {
-                id = fragmentId
-            }
-        },
-        update = { _ ->
-            val fragment = getFragment(page)
-            val manager = activity.supportFragmentManager
-            if (manager.findFragmentByTag("page_$page") == null) {
-                manager.commit {
-                    replace(fragmentId, fragment, "page_$page")
-                }
-            }
-        },
-        modifier = Modifier.fillMaxSize()
-    )
 }

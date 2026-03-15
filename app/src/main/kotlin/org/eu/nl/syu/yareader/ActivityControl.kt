@@ -35,7 +35,7 @@ interface ActivityControl {
     fun showBookmarkEditFragment(
         bookmark: Bookmark,
         isNew: Boolean,
-        actionsListener: BookmarkEditDialogFragment.OnActionsListener
+        actionsListener: BookmarkEditActionsListener
     )
 
     fun saveDataToFile(bookInfo: BookInfo, data: ByteArray): BookInfo?

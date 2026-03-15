@@ -321,7 +321,7 @@ class MyColorComposeForm(contentView: View, @ColorInt color: Int) {
                 // Hide the soft keyboard if it is active (fullscreen dialog)
                 val focusedView = contentView.findFocus() ?: View(mContext)
                 val imm =
-                    mContext?.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    mContext.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                 imm.hideSoftInputFromWindow(focusedView.windowToken, 0);
                 contentView.clearFocus()
             }

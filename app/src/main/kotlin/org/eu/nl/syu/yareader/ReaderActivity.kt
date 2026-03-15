@@ -26,8 +26,8 @@ package org.eu.nl.syu.yareader
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Dialog
 import android.content.ActivityNotFoundException
-import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -48,16 +48,24 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.PopupMenu
+import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
 import androidx.core.os.LocaleListCompat
@@ -66,12 +74,23 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.google.android.material.button.MaterialButton
 import org.eu.nl.syu.genrescollection.GenresCollection
+import org.eu.nl.syu.yareader.ui.screens.AboutScreen
+import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
+import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
+import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
+import org.eu.nl.syu.yareader.ui.screens.SearchScreen
+import org.eu.nl.syu.yareader.ui.screens.reader.BookmarkEditScreen
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
+import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -81,6 +100,8 @@ import kotlin.math.abs
 
 
 class ReaderActivity : AppCompatActivity() {
+
+    private val settingsViewModel: SettingsViewModel by viewModels()
 
     private inner class ScreenBacklightControl {
         private var mmLastUserActivityTime: Long = 0
@@ -256,7 +277,7 @@ class ReaderActivity : AppCompatActivity() {
         override fun showBookmarkEditFragment(
             bookmark: Bookmark,
             isNew: Boolean,
-            actionsListener: BookmarkEditDialogFragment.OnActionsListener
+            actionsListener: BookmarkEditActionsListener
         ) {
             showBookmarkEditFragmentImpl(bookmark, isNew, actionsListener)
         }
@@ -305,7 +326,7 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         override fun openLibrary(pageNo: Int) {
-            openLibraryImpl(pageNo, true)
+            openLibraryImpl(pageNo, returnToReaderOnOpenBook = true)
         }
 
         override fun openFileSelector() {
@@ -351,6 +372,7 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var mTopReaderToolbarView: ViewGroup
     private lateinit var mBottomReaderToolbarView: ViewGroup
     private var mReaderOverflowMenu: PopupMenu? = null
+    private var mComposeOverlayDialog: Dialog? = null
     private var mSettingsManager: SettingsManager? = null
     private val settings: SRProperties
         get() {
@@ -358,7 +380,7 @@ class ReaderActivity : AppCompatActivity() {
         }
     private var mFullscreen = false
 
-    private val mBatteryChangeReceiver: BroadcastReceiver = object : BroadcastReceiver() {
+    private val mBatteryChangeReceiver: android.content.BroadcastReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent) {
             val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, 0)
             val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
@@ -380,24 +402,9 @@ class ReaderActivity : AppCompatActivity() {
             mReaderView?.setBatteryState(batteryState, charger, level)
         }
     }
-    private val mTimeTickReceiver: BroadcastReceiver = object : BroadcastReceiver() {
+    private val mTimeTickReceiver: android.content.BroadcastReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             mReaderView?.onTimeTickReceived()
-        }
-    }
-    private val mAppSettingsReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val bundle = intent?.getBundleExtra("settings")
-            val props = bundle?.let { SRProperties(it) } ?: SRProperties()
-            if (props.isNotEmpty()) {
-                // new settings received from Settings activity
-                val changedProps = props.diff(mSettingsManager?.properties ?: SRProperties())
-                log.debug("New settings received (size=${changedProps.size})")
-                mSettingsManager?.putSettings(changedProps, true)
-            } else {
-                // Canceled, do nothing
-                log.debug("Settings: canceled")
-            }
         }
     }
     private var mBatteryChangeReceiverRegistered = false
@@ -559,17 +566,6 @@ class ReaderActivity : AppCompatActivity() {
             mBatteryChangeReceiver.onReceive(null, intent)
         }
 
-        supportFragmentManager.addFragmentOnAttachListener { _, fragment ->
-            if (fragment is SearchDialogFragment) {
-                fragment.dbServiceAccessor = mDBServiceAccessor
-                fragment.docView = readerView.lvDocViewWrapper
-                fragment.onActionsListener = object : SearchDialogFragment.OnActionsListener {
-                    override fun onJumpTo(bookInfo: BookInfo, searchResult: SearchResultItem) {
-                        readerView.selectSearchResult(searchResult)
-                    }
-                }
-            }
-        }
 
         // Register OnApplyWindowInsetsListener
         ViewCompat.setOnApplyWindowInsetsListener(mReaderViewGroup) { _, windowInsets ->
@@ -639,32 +635,12 @@ class ReaderActivity : AppCompatActivity() {
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
                     var processed = false
-                    val fragment =
-                        supportFragmentManager.findFragmentById(R.id.substituteFragmentView)
-                    fragment?.let {
-                        if (it is AbleBackwards)
-                            processed = it.onBackPressed()
-                        if (!processed) {
-                            if (supportFragmentManager.backStackEntryCount > 0) {
-                                supportFragmentManager.popBackStack()
-                                processed = true
-                            }
-                        }
-                    }
                     if (!processed)
                         processed = mReaderView?.onBackPressed() ?: false
                     if (!processed)
                         this@ReaderActivity.finish()
                 }
             }
-        )
-
-        // Register broadcast receiver for SettingsActivity
-        ContextCompat.registerReceiver(
-            this,
-            mAppSettingsReceiver,
-            IntentFilter("${SettingsActivity::class.qualifiedName}.get_settings"),
-            ContextCompat.RECEIVER_NOT_EXPORTED
         )
 
         // Register a callback to request opening a file selector (API19+)
@@ -745,13 +721,13 @@ class ReaderActivity : AppCompatActivity() {
                 when (startupAction) {
                     PropNames.App.STARTUP_ACTION_LIBRARY -> {
                         log.debug("onStart(): executing STARTUP_ACTION_LIBRARY")
-                        openLibraryImpl(1, false) // Tab 1 is Library
+                        openLibraryImpl(1, returnToReaderOnOpenBook = false) // Tab 1 is Library
                         finish()
                     }
 
                     PropNames.App.STARTUP_ACTION_RECENT_BOOKS -> {
                         log.debug("onStart(): executing STARTUP_ACTION_RECENT_BOOKS")
-                        openLibraryImpl(0, false) // Tab 0 is Recent
+                        openLibraryImpl(0, returnToReaderOnOpenBook = false) // Tab 0 is Recent
                         finish()
                     }
 
@@ -796,8 +772,9 @@ class ReaderActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         log.debug("onDestroy() enter")
+        mComposeOverlayDialog?.dismiss()
+        mComposeOverlayDialog = null
         super.onDestroy()
-        unregisterReceiver(mAppSettingsReceiver)
         mDBServiceAccessor.unbind()
         mTTSServiceAccessor?.unbind()
         // Even if the system kills this application without calling onDestroy(),
@@ -1105,6 +1082,7 @@ class ReaderActivity : AppCompatActivity() {
         props.applyDefault(PropNames.App.FM_COVERPAGE_SIZE, 1)
         // TODO: set defaults for this
         //props.applyDefault(PropNames.App.FM_BOOK_SORT_ORDER, ?)
+        //props.applyDefault(PropNames.App.FM_BOOK_PROPERTY_SCAN_ENABLED, ?)
         //props.applyDefault(PropNames.App.DICTIONARY, ?)
         props.applyDefault(PropNames.App.SELECTION_ACTION, 0)
         props.applyDefault(PropNames.App.MULTI_SELECTION_ACTION, 0)
@@ -1145,7 +1123,7 @@ class ReaderActivity : AppCompatActivity() {
         // TODO: For e-ink must be "#000000"
         props.applyDefault(PropNames.App.BACKGROUND_COLOR_NIGHT, "#101010")
         props.applyDefault(PropNames.App.STATUS_FONT_COLOR_DAY, "#FF000000")
-        props.applyDefault(PropNames.App.BACKGROUND_COLOR_NIGHT, "#80000000")
+        props.applyDefault(PropNames.App.STATUS_FONT_COLOR_NIGHT, "#80000000")
         props.applyDefault(PropNames.App.HIGHLIGHT_SELECTION_COLOR_DAY, "#AAAAAA")
         props.applyDefault(PropNames.App.HIGHLIGHT_BOOKMARK_COLOR_COMMENT_DAY, "#AAAA55")
         props.applyDefault(PropNames.App.HIGHLIGHT_BOOKMARK_COLOR_CORRECTION_DAY, "#C07070")
@@ -1534,149 +1512,192 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showSettingsImpl(fragmentClassName: String? = null) {
-        // We cant use startActivityForResult or registerForActivityResult()
-        //  since with launchMode="singleInstance" the onActivityResult() callback (and ActivityResultContract family)
-        //  is called right after startActivityForResult() on old APIs and we lost the result.
-        // So we have to use broadcasts for this case.
-        startActivity(Intent(applicationContext, SettingsActivity::class.java).apply {
-            setPackage(packageName)
-            putExtra("parent", ReaderActivity::class.qualifiedName)
-            putExtra("settings", settings.toBundle())
-            putExtra("theme", settings.getProperty(PropNames.App.THEME))
-            putExtra(
-                "toolbar",
-                settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
-            )
-            fragmentClassName?.let { putExtra("fragment", fragmentClassName) }
-        })
+        if (!fragmentClassName.isNullOrEmpty()) {
+            log.warn("showSettingsImpl(): fragmentClassName is ignored in Compose settings flow: $fragmentClassName")
+        }
+        showComposeOverlay(onDismiss = { mSettingsManager?.reloadSettings(true) }) {
+            YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
+                SettingsScreen(
+                    viewModel = settingsViewModel,
+                    onBack = { dismissComposeOverlay() }
+                )
+            }
+        }
     }
 
     private fun showAboutDialogImpl() {
-        val dialogFragment = AboutFragment()
-        val args = Bundle()
-        args.putInt(
-            "toolbar",
-            settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
+        showComposeOverlay {
+            YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
+                AboutScreen(
+                    version = mVersion,
+                    onNavigateBack = { dismissComposeOverlay() }
+                )
+            }
+        }
+    }
+
+    private fun showComposeOverlay(onDismiss: (() -> Unit)? = null, content: @Composable () -> Unit) {
+        mComposeOverlayDialog?.dismiss()
+        val dialog = Dialog(this, R.style.ThemeOverlay_YAReader_FullscreenDialog)
+        dialog.setCancelable(true)
+        dialog.setCanceledOnTouchOutside(false)
+        val composeView = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@ReaderActivity)
+            setViewTreeViewModelStoreOwner(this@ReaderActivity)
+            setViewTreeSavedStateRegistryOwner(this@ReaderActivity)
+            setViewTreeOnBackPressedDispatcherOwner(this@ReaderActivity)
+            setContent {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    content()
+                }
+            }
+        }
+        dialog.setContentView(
+            composeView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         )
-        args.putString("version", mVersion)
-        dialogFragment.arguments = args
-        val transaction = supportFragmentManager.beginTransaction()
-        transaction.setReorderingAllowed(true)
-        // setTransition() is not used here as it don't work correctly in full screen mode.
-        // TODO: Check it out in the latest version of the androidx.fragment library.
-        //transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN)
-        transaction.add(R.id.substituteFragmentView, dialogFragment)
-        transaction.addToBackStack(null)
-        transaction.commit()
+        dialog.setOnDismissListener {
+            if (mComposeOverlayDialog === dialog) {
+                mComposeOverlayDialog = null
+            }
+            if (!isFinishing && !isDestroyed) {
+                onDismiss?.invoke()
+            }
+        }
+        mComposeOverlayDialog = dialog
+        dialog.show()
+        dialog.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+    }
+
+    private fun dismissComposeOverlay() {
+        mComposeOverlayDialog?.dismiss()
+        mComposeOverlayDialog = null
+    }
+
+    private fun resolveThemeMode(themeCode: String?): SettingsManager.Theme {
+        return try {
+            SettingsManager.Theme.valueOf(themeCode ?: "DAYNIGHT")
+        } catch (_: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                SettingsManager.Theme.DAYNIGHT
+            else
+                SettingsManager.Theme.LIGHT
+        }
     }
 
     private fun showBookInfoImpl(bookInfo: BookInfo) {
         mReaderView?.updateReadingTimeInBookInfo()
         val bookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
-            BookCoverManager(
-                this,
-                mDBServiceAccessor,
-                it
-            )
+            BookCoverManager(this, mDBServiceAccessor, it)
         }
-        val dialogFragment = BookInfoComposeDialogFragment(bookInfo, bookCoverManager)
-        dialogFragment.onActionsListener = object : BookInfoComposeDialogFragment.OnActionsListener {
-            override fun onOpenBook(bookInfo: BookInfo) {
-                val fileInfo = bookInfo.fileInfo
-                val openUri = fileInfo.getReadableUri(this@ReaderActivity)
-                if (!fileInfo.isFileExists(this@ReaderActivity) || openUri == null) {
-                    MessageDialog(R.string.error, R.string.file_is_missing_it_may_have_been_deleted)
-                        .setButton(MessageDialog.StandardButtons.Ok)
-                        .showDialog(this@ReaderActivity)
-                    return
-                }
-                if (!fileInfo.isFileReadable(this@ReaderActivity)) {
-                    MessageDialog(
-                        R.string.error,
-                        R.string.file_is_unavailable_may_not_have_read_permissions
-                    )
-                        .setButton(MessageDialog.StandardButtons.Ok)
-                        .showDialog(this@ReaderActivity)
-                    return
-                }
-                if (openUri.scheme == "file") {
-                    val path = fileInfo.pathNameWA
-                    if (!path.isNullOrEmpty()) {
-                        loadDocument(path)
-                    }
-                } else {
-                    loadDocumentFromUri(openUri)
-                }
-            }
-
-            override fun onInfoChanged(bookInfo: BookInfo) {
-                mReaderView?.syncReadingTimeFromBookInfo()
-                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        binder.saveBookInfo(bookInfo, object : DBService.BooleanResultCallback {
-                            override fun onResult(result: Boolean) {
-                                if (!result)
-                                    showToast(
-                                        getString(R.string.failed_to_save_info_),
-                                        Toast.LENGTH_LONG
-                                    )
+        val sourceBookInfo = BookInfo(bookInfo)
+        showComposeOverlay {
+            YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
+                BookInfoScreen(
+                    initialBookInfo = sourceBookInfo,
+                    bookCoverManager = bookCoverManager,
+                    onClose = { dismissComposeOverlay() },
+                    onOpenBook = { info ->
+                        val fileInfo = info.fileInfo
+                        val openUri = fileInfo.getReadableUri(this@ReaderActivity)
+                        when {
+                            !fileInfo.isFileExists(this@ReaderActivity) || openUri == null ->
+                                MessageDialog(R.string.error, R.string.file_is_missing_it_may_have_been_deleted)
+                                    .setButton(MessageDialog.StandardButtons.Ok)
+                                    .showDialog(this@ReaderActivity)
+                            !fileInfo.isFileReadable(this@ReaderActivity) ->
+                                MessageDialog(
+                                    R.string.error,
+                                    R.string.file_is_unavailable_may_not_have_read_permissions
+                                )
+                                    .setButton(MessageDialog.StandardButtons.Ok)
+                                    .showDialog(this@ReaderActivity)
+                            else -> {
+                                dismissComposeOverlay()
+                                if (openUri.scheme == "file") {
+                                    val path = fileInfo.pathNameWA
+                                    if (!path.isNullOrEmpty()) loadDocument(path)
+                                } else {
+                                    loadDocumentFromUri(openUri)
+                                }
+                            }
+                        }
+                    },
+                    onInfoChanged = { info ->
+                        mReaderView?.syncReadingTimeFromBookInfo()
+                        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                            override fun run(binder: DBServiceBinder) {
+                                binder.saveBookInfo(info, object : DBService.BooleanResultCallback {
+                                    override fun onResult(result: Boolean) {
+                                        if (!result)
+                                            showToast(
+                                                getString(R.string.failed_to_save_info_),
+                                                Toast.LENGTH_LONG
+                                            )
+                                    }
+                                })
                             }
                         })
-                    }
-                })
+                    },
+                    onShowReadingHistory = { info -> showReadingHistoryImpl(info) }
+                )
             }
         }
-        val args = Bundle()
-        args.putBoolean("asDialog", mIsLargeLayout)
-        args.putInt(
-            "toolbar",
-            settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
-        )
-        dialogFragment.arguments = args
-        if (mIsLargeLayout) {
-            dialogFragment.show(supportFragmentManager, "bookInfo")
-        } else {
-            val transaction = supportFragmentManager.beginTransaction()
-            transaction.setReorderingAllowed(true)
-            //transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN)
-            transaction.add(R.id.substituteFragmentView, dialogFragment)
-                .addToBackStack(null)
-            transaction.commit()
+    }
+
+    private fun showReadingHistoryImpl(bookInfo: BookInfo) {
+        val sourceBookInfo = BookInfo(bookInfo)
+        showComposeOverlay(
+            onDismiss = { showBookInfoImpl(sourceBookInfo) }
+        ) {
+            YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
+                ReadingHistoryScreen(
+                    dbServiceAccessor = mDBServiceAccessor,
+                    bookId = sourceBookInfo.id,
+                    onNavigateBack = { dismissComposeOverlay() }
+                )
+            }
         }
     }
 
     private fun showBookmarkEditFragmentImpl(
         bookmark: Bookmark,
         isNew: Boolean,
-        actionsListener: BookmarkEditDialogFragment.OnActionsListener
+        actionsListener: BookmarkEditActionsListener
     ) {
-        val dialogFragment = BookmarkEditDialogFragment(bookmark)
-        dialogFragment.onActionsListener = actionsListener
-        val args = Bundle()
-        args.putBoolean("asDialog", mIsLargeLayout)
-        args.putInt(
-            "toolbar",
-            settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
-        )
-        args.putBoolean("isEditMode", !isNew)
-        dialogFragment.arguments = args
-        if (mIsLargeLayout) {
-            dialogFragment.show(supportFragmentManager, "bookmark")
-        } else {
-            val transaction = supportFragmentManager.beginTransaction()
-            transaction.setReorderingAllowed(true)
-            //transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN)
-            transaction.add(R.id.substituteFragmentView, dialogFragment)
-                .addToBackStack(null)
-            transaction.commit()
+        showComposeOverlay {
+            YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
+                BookmarkEditScreen(
+                    initialBookmark = Bookmark(bookmark),
+                    isEditMode = !isNew,
+                    onClose = { dismissComposeOverlay() },
+                    onSave = { updatedBookmark ->
+                        actionsListener.onAddBookmark(updatedBookmark)
+                        dismissComposeOverlay()
+                    },
+                    onDelete = { updatedBookmark ->
+                        actionsListener.onRemoveBookmark(updatedBookmark)
+                        dismissComposeOverlay()
+                    }
+                )
+            }
         }
     }
 
-    private fun openLibraryImpl(pageNo: Int, finishWhenOpeningBook: Boolean) {
+    private fun openLibraryImpl(pageNo: Int, returnToReaderOnOpenBook: Boolean) {
         startActivity(Intent(applicationContext, LibraryActivity::class.java).apply {
             setPackage(packageName)
             putExtra("pageNo", pageNo)
-            putExtra("finishWhenOpeningBook", finishWhenOpeningBook)
+            putExtra(
+                LibraryActivity.EXTRA_RETURN_TO_READER_ON_OPEN_BOOK,
+                returnToReaderOnOpenBook
+            )
         })
     }
 
@@ -1723,23 +1744,19 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun openSearchFragmentImpl(bookInfo: BookInfo) {
-        val dialogFragment = SearchDialogFragment(bookInfo)
-        val args = Bundle()
-        args.putBoolean("asDialog", mIsLargeLayout)
-        args.putInt(
-            "toolbar",
-            settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
-        )
-        dialogFragment.arguments = args
-        if (mIsLargeLayout) {
-            dialogFragment.show(supportFragmentManager, "search")
-        } else {
-            val transaction = supportFragmentManager.beginTransaction()
-            transaction.setReorderingAllowed(true)
-            //transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN)
-            transaction.add(R.id.substituteFragmentView, dialogFragment)
-                .addToBackStack(null)
-            transaction.commit()
+        showComposeOverlay {
+            YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
+                SearchScreen(
+                    dbServiceAccessor = mDBServiceAccessor,
+                    docView = mReaderView?.lvDocViewWrapper,
+                    bookInfo = bookInfo,
+                    onNavigateBack = { dismissComposeOverlay() },
+                    onSearchResultClick = { item ->
+                        dismissComposeOverlay()
+                        mReaderView?.selectSearchResult(item)
+                    }
+                )
+            }
         }
     }
 
@@ -1913,7 +1930,7 @@ class ReaderActivity : AppCompatActivity() {
             R.id.read_aloud -> action = ReaderActionRegistry.TTS_PLAY
             //R.id.search -> action = ReaderActionRegistry.SEARCH
             R.id.library -> {
-                openLibraryImpl(1, true)
+                openLibraryImpl(1, returnToReaderOnOpenBook = true)
                 return true
             }
 
