@@ -213,6 +213,11 @@ class LibraryActivity : AppCompatActivity() {
                                             updated,
                                             object : org.eu.nl.syu.yareader.db.DBService.BooleanResultCallback {
                                                 override fun onResult(result: Boolean) {
+                                                    if (result) {
+                                                        libraryViewModel.loadRecentBooks()
+                                                        libraryViewModel.loadCatalogBooks()
+                                                        composeBookInfo = BookInfo(updated)
+                                                    }
                                                 }
                                             }
                                         )

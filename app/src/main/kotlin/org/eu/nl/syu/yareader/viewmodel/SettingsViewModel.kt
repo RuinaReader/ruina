@@ -75,6 +75,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _dictionarySize = MutableStateFlow(0)
     val dictionarySize: StateFlow<Int> = _dictionarySize.asStateFlow()
 
+    private val _importInfoDialogMessage = MutableStateFlow<String?>(null)
+    val importInfoDialogMessage: StateFlow<String?> = _importInfoDialogMessage.asStateFlow()
+
     private val dbServiceAccessor = DBServiceAccessor(application)
     private val ttsControlServiceAccessor = TTSControlServiceAccessor(application)
     private val libraryProcessingAccessor = LibraryProcessingAccessor(application)
@@ -406,6 +409,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
                 val jsonArray = JSONArray(jsonString)
                 val books = ArrayList<BookInfo>()
+                val importWarnings = ArrayList<String>()
                 for (i in 0 until jsonArray.length()) {
                     val bookJson = jsonArray.getJSONObject(i)
                     val book = BookInfo()
@@ -445,12 +449,107 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
                 dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                     override fun run(binder: DBServiceBinder) {
-                        binder.restoreReadingInfo(books, object : DBService.BooleanResultCallback {
-                            override fun onResult(result: Boolean) {
-                                BackgroundThread.postGUI {
-                                    val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
-                                    Toast.makeText(getApplication(), messageResId, Toast.LENGTH_SHORT).show()
+                        binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
+                            override fun onBooksListLoaded(existingBooks: Collection<BookInfo>?) {
+                                val existingByFingerprint = HashMap<String, MutableList<BookInfo>>()
+                                existingBooks?.forEach { existing ->
+                                    val fp = existing.fileInfo.fingerprint
+                                    if (!fp.isNullOrEmpty()) {
+                                        existingByFingerprint.getOrPut(fp) { mutableListOf() }.add(existing)
+                                    }
                                 }
+
+                                val mergedBooks = ArrayList<BookInfo>(books.size)
+                                for (imported in books) {
+                                    val fp = imported.fileInfo.fingerprint
+                                    val displayName = imported.fileInfo.fileName
+                                        ?: imported.title
+                                        ?: getApplication<Application>().getString(R.string.untitled)
+                                    if (fp.isNullOrEmpty()) {
+                                        importWarnings.add("$displayName: skipped (missing fingerprint)")
+                                        continue
+                                    }
+
+                                    val existingCandidates = existingByFingerprint[fp]
+                                    if (existingCandidates.isNullOrEmpty()) {
+                                        mergedBooks.add(imported)
+                                        continue
+                                    }
+
+                                    val bestExisting = existingCandidates.maxWithOrNull(
+                                        compareBy<BookInfo> {
+                                            it.lastPosition?.readingTime ?: 0L
+                                        }.thenBy {
+                                            it.lastPosition?.percent ?: 0
+                                        }
+                                    ) ?: existingCandidates.first()
+
+                                    val importedLast = imported.lastPosition
+                                    val importedTime = importedLast?.readingTime ?: 0L
+                                    val importedPercent = importedLast?.percent ?: 0
+                                    val existingTime = bestExisting.lastPosition?.readingTime ?: 0L
+                                    val existingPercent = bestExisting.lastPosition?.percent ?: 0
+
+                                    val reasons = ArrayList<String>()
+
+                                    if (importedTime < existingTime || importedPercent < existingPercent) {
+                                        if (imported.lastPosition == null && bestExisting.lastPosition != null) {
+                                            imported.setLastPosition(Bookmark(bestExisting.lastPosition!!))
+                                        }
+                                        imported.lastPosition?.let { bm ->
+                                            if (bm.startPos.isNullOrEmpty()) {
+                                                bm.startPos = ""
+                                            }
+                                            if (bm.readingTime < existingTime) {
+                                                bm.readingTime = existingTime
+                                                reasons.add("reading time kept local")
+                                            }
+                                            if (bm.percent < existingPercent) {
+                                                bm.percent = existingPercent
+                                                reasons.add("position kept local")
+                                            }
+                                        }
+                                    }
+
+                                    if (imported.rating < bestExisting.rating) {
+                                        imported.rating = bestExisting.rating
+                                        reasons.add("rating kept local")
+                                    }
+
+                                    if (readingStatusRank(imported.readingStatus) < readingStatusRank(bestExisting.readingStatus)) {
+                                        imported.readingStatus = bestExisting.readingStatus
+                                        reasons.add("status kept local")
+                                    }
+
+                                    if (reasons.isNotEmpty()) {
+                                        importWarnings.add("$displayName: ${reasons.joinToString(", ")}")
+                                    }
+                                    mergedBooks.add(imported)
+                                }
+
+                                binder.restoreReadingInfo(mergedBooks, object : DBService.BooleanResultCallback {
+                                    override fun onResult(result: Boolean) {
+                                        BackgroundThread.postGUI {
+                                            val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
+                                            Toast.makeText(getApplication(), messageResId, Toast.LENGTH_SHORT).show()
+
+                                            val summary = if (importWarnings.isEmpty()) {
+                                                getApplication<Application>().getString(R.string.import_summary_no_skips)
+                                            } else {
+                                                buildString {
+                                                    append(getApplication<Application>().getString(R.string.import_summary_title))
+                                                    append("\n\n")
+                                                    importWarnings.forEach { warn ->
+                                                        append("- ")
+                                                        append(warn)
+                                                        append('\n')
+                                                    }
+                                                }.trimEnd()
+                                            }
+                                            _importInfoDialogMessage.value = summary
+                                        }
+                                    }
+                                })
                             }
                         })
                     }
@@ -460,6 +559,19 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
                 }
             }
+        }
+    }
+
+    fun dismissImportInfoDialog() {
+        _importInfoDialogMessage.value = null
+    }
+
+    private fun readingStatusRank(status: BookInfo.ReadingStatus): Int {
+        return when (status) {
+            BookInfo.ReadingStatus.NONE -> 0
+            BookInfo.ReadingStatus.PLANNED -> 1
+            BookInfo.ReadingStatus.IN_READING -> 2
+            BookInfo.ReadingStatus.DONE -> 3
         }
     }
 

@@ -40,6 +40,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
@@ -52,6 +54,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +74,7 @@ import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.R
 import java.util.Locale
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -113,6 +117,11 @@ fun BookInfoScreen(
     var readingSeconds by remember {
         mutableStateOf(readingTimeParts(initialBookInfo.lastPosition?.readingTime ?: 0L).third.toString())
     }
+    var positionPercentText by remember {
+        mutableStateOf(readingPositionPercent(initialBookInfo.lastPosition?.percent ?: 0))
+    }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     val readingProgress = remember(initialBookInfo.lastPosition) {
         ((initialBookInfo.lastPosition?.percent ?: 0).toFloat() / 100f).roundToInt().coerceIn(0, 100)
@@ -123,6 +132,11 @@ fun BookInfoScreen(
         val minutes = (readingMinutes.filter { it.isDigit() }.toIntOrNull() ?: 0).coerceIn(0, 59)
         val seconds = (readingSeconds.filter { it.isDigit() }.toIntOrNull() ?: 0).coerceIn(0, 59)
         return ((hours * 3600L) + (minutes * 60L) + seconds) * 1000L
+    }
+
+    fun currentReadingPercentHundredths(): Int {
+        val percent = positionPercentText.toFloatOrNull()?.coerceIn(0f, 100f) ?: 0f
+        return (percent * 100f).roundToInt().coerceIn(0, 10000)
     }
 
     fun buildBookInfo(): BookInfo {
@@ -138,13 +152,18 @@ fun BookInfoScreen(
             updated.rating = rating.roundToInt().coerceIn(0, 5)
             updated.readingStatus = BookInfo.ReadingStatus.byOrdinal(statusOrdinal)
             val totalMillis = currentReadingTimeMillis()
+            val progressHundredths = currentReadingPercentHundredths()
             if (updated.lastPosition != null) {
                 updated.lastPosition?.readingTime = totalMillis
-            } else if (totalMillis > 0L) {
+                updated.lastPosition?.percent = progressHundredths
+                if (updated.lastPosition?.startPos.isNullOrEmpty()) {
+                    updated.lastPosition?.startPos = ""
+                }
+            } else if (totalMillis > 0L || progressHundredths > 0) {
                 val bookmark = Bookmark().apply {
                     type = Bookmark.TYPE_LAST_POSITION
-                    percent = 0
-                    startPos = null
+                    percent = progressHundredths
+                    startPos = ""
                     endPos = null
                     titleText = null
                     posText = null
@@ -167,7 +186,8 @@ fun BookInfoScreen(
                 baseline.description.orEmpty() != description.trim() ||
                 baseline.rating != rating.roundToInt().coerceIn(0, 5) ||
                 baseline.readingStatus.ordinal != statusOrdinal ||
-                (baseline.lastPosition?.readingTime ?: 0L) != currentReadingTimeMillis()
+                (baseline.lastPosition?.readingTime ?: 0L) != currentReadingTimeMillis() ||
+                (baseline.lastPosition?.percent ?: 0) != currentReadingPercentHundredths()
     }
 
     fun requestExit(action: PendingExitAction) {
@@ -183,10 +203,17 @@ fun BookInfoScreen(
         }
     }
 
-    fun saveInfo(): BookInfo {
+    val savedFeedbackMessage = stringResource(R.string.saved)
+
+    fun saveInfo(showFeedback: Boolean = true): BookInfo {
         val updated = buildBookInfo()
         onInfoChanged(updated)
         lastAppliedBookInfo = BookInfo(updated)
+        if (showFeedback) {
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(message = savedFeedbackMessage)
+            }
+        }
         return updated
     }
 
@@ -207,7 +234,7 @@ fun BookInfoScreen(
                     val action = pendingExitAction
                     showUnsavedChangesDialog = false
                     pendingExitAction = null
-                    saveInfo()
+                    saveInfo(showFeedback = true)
                     when (action) {
                         PendingExitAction.Close -> onClose()
                         PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
@@ -245,6 +272,9 @@ fun BookInfoScreen(
     }
 
     Scaffold(
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState)
+        },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.title_dialog_bookinfo)) },
@@ -408,6 +438,25 @@ fun BookInfoScreen(
                 )
             }
 
+            OutlinedTextField(
+                value = positionPercentText,
+                onValueChange = {
+                    val filtered = it.filter { ch -> ch.isDigit() || ch == '.' }
+                    val oneDot = filtered.indexOf('.')
+                    positionPercentText = if (oneDot >= 0) {
+                        val head = filtered.substring(0, oneDot + 1)
+                        val tail = filtered.substring(oneDot + 1).replace(".", "").take(2)
+                        (head + tail).take(6)
+                    } else {
+                        filtered.take(3)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(stringResource(R.string.status_position_percent)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+
             HorizontalDivider()
 
             OutlinedTextField(
@@ -456,7 +505,7 @@ fun BookInfoScreen(
             )
 
             Button(
-                onClick = { saveInfo() },
+                onClick = { saveInfo(showFeedback = true) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.apply))
@@ -607,4 +656,14 @@ private fun readingTimeParts(readingTimeMillis: Long): Triple<Int, Int, Int> {
     val minutes = ((totalSeconds % 3600L) / 60L).toInt()
     val seconds = (totalSeconds % 60L).toInt()
     return Triple(hours, minutes, seconds)
+}
+
+private fun readingPositionPercent(percentHundredths: Int): String {
+    val normalized = percentHundredths.coerceIn(0, 10000)
+    val value = normalized / 100f
+    return if (normalized % 100 == 0) {
+        (normalized / 100).toString()
+    } else {
+        String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+    }
 }

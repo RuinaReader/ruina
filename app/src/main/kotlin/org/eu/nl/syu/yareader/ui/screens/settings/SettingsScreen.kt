@@ -63,6 +63,7 @@ fun SettingsScreen(
 ) {
     var currentScreen by remember { mutableOf<SettingsSubScreen>(SettingsSubScreen.Main) }
     val properties by viewModel.properties.collectAsState()
+    val importInfoDialogMessage by viewModel.importInfoDialogMessage.collectAsState()
 
     BackHandler {
         if (currentScreen is SettingsSubScreen.Main) {
@@ -111,6 +112,19 @@ fun SettingsScreen(
                 is SettingsSubScreen.KeyActions -> KeyActionsSettings(viewModel)
                 is SettingsSubScreen.Rendering -> RenderingSettings(viewModel) { currentScreen = it }
                 is SettingsSubScreen.TTS -> TTSSettings(viewModel)
+            }
+
+            if (importInfoDialogMessage != null) {
+                AlertDialog(
+                    onDismissRequest = { viewModel.dismissImportInfoDialog() },
+                    title = { Text(stringResource(R.string.import_summary_dialog_title)) },
+                    text = { Text(importInfoDialogMessage ?: "") },
+                    confirmButton = {
+                        TextButton(onClick = { viewModel.dismissImportInfoDialog() }) {
+                            Text(stringResource(R.string.close))
+                        }
+                    }
+                )
             }
         }
     }

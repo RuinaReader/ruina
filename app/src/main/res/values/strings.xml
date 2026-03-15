@@ -53,6 +53,7 @@
     <string name="no">No</string>
     <string name="close">Close</string>
     <string name="apply">Apply</string>
+    <string name="saved">Saved</string>
     <string name="reset">Reset</string>
     <string name="error">Error</string>
     <string name="file_not_found">File \"%s\" not found!</string>
@@ -557,6 +558,9 @@
     <string name="reading_info_imported_successfully">Reading information imported successfully</string>
     <string name="failed_to_import_reading_info">Failed to import reading information!</string>
     <string name="reading_info_restore_confirmation">Importing reading information will overwrite current settings and reading progress. Continue?</string>
+    <string name="import_summary_dialog_title">Import Summary</string>
+    <string name="import_summary_title">Some data was not imported because local data is newer:</string>
+    <string name="import_summary_no_skips">Everything eligible was imported.</string>
     <string name="night_mode">Night mode</string>
     <string name="selection_action">Action on selection</string>
     <string name="category_rendering_title">Rendering</string>

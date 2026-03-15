@@ -166,31 +166,33 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 return@launch
             }
 
-            dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                override fun run(binder: DBServiceBinder) {
-                    binder.removeMultipleBookInfo(deletedBooks, object : DBService.BooksOperationCallback {
-                        override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
-                            val infoDeleteFailed = ArrayList<BookInfo>()
-                            result?.forEach { (book, removed) ->
-                                if (!removed) {
-                                    infoDeleteFailed.add(book)
+            viewModelScope.launch {
+                dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        binder.removeMultipleBookInfo(deletedBooks, object : DBService.BooksOperationCallback {
+                            override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
+                                val infoDeleteFailed = ArrayList<BookInfo>()
+                                result?.forEach { (book, removed) ->
+                                    if (!removed) {
+                                        infoDeleteFailed.add(book)
+                                    }
+                                }
+                                viewModelScope.launch {
+                                    loadRecentBooks()
+                                    loadCatalogBooks()
+                                    onComplete(
+                                        DeleteBooksResult(
+                                            deletedCount = deletedBooks.size,
+                                            deleteFailed = deleteFailed,
+                                            infoDeleteFailed = infoDeleteFailed
+                                        )
+                                    )
                                 }
                             }
-                            viewModelScope.launch {
-                                loadRecentBooks()
-                                loadCatalogBooks()
-                                onComplete(
-                                    DeleteBooksResult(
-                                        deletedCount = deletedBooks.size,
-                                        deleteFailed = deleteFailed,
-                                        infoDeleteFailed = infoDeleteFailed
-                                    )
-                                )
-                            }
-                        }
-                    })
-                }
-            })
+                        })
+                    }
+                })
+            }
         }
     }
 
