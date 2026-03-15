@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -57,18 +58,31 @@ internal class LibraryFilterFragment(
                 LaunchedEffect(Unit) {
                     viewModel.init(filters, dbServiceAccessor)
                 }
-
-                LibraryFilterScreen(
-                    viewModel = viewModel,
-                    onDismiss = { 
-                        onActionsListener?.onDismiss()
-                        dismiss() 
-                    },
-                    onAccept = { newFilters ->
-                        onActionsListener?.onAccept(newFilters)
-                        dismiss()
+                
+                val settingsManager = remember { org.eu.nl.syu.yareader.SettingsManager(requireContext()) }
+                val props = settingsManager.properties
+                val themeCode = props.getProperty(org.eu.nl.syu.yareader.SettingsActivity.PREF_KEY_THEME, "DAYNIGHT") ?: "DAYNIGHT"
+                val theme = remember(themeCode) {
+                    try {
+                        org.eu.nl.syu.yareader.SettingsManager.Theme.valueOf(themeCode)
+                    } catch (e: Exception) {
+                        org.eu.nl.syu.yareader.SettingsManager.Theme.DAYNIGHT
                     }
-                )
+                }
+
+                org.eu.nl.syu.yareader.ui.theme.YAReaderTheme(themeMode = theme) {
+                    LibraryFilterScreen(
+                        viewModel = viewModel,
+                        onDismiss = { 
+                            onActionsListener?.onDismiss()
+                            dismiss() 
+                        },
+                        onAccept = { newFilters ->
+                            onActionsListener?.onAccept(newFilters)
+                            dismiss()
+                        }
+                    )
+                }
             }
         }
     }
@@ -84,16 +98,12 @@ internal class LibraryFilterFragment(
         super.onStart()
         if (mShowAsDialog) {
             dialog?.let { dialog ->
-                val metrics = resources.displayMetrics
-                val displayWidth = metrics.widthPixels
-                val displayHeight = metrics.heightPixels
                 val layoutParams = WindowManager.LayoutParams()
                 val oldParams = dialog.window?.attributes
                 if (null != oldParams)
-                    layoutParams.copyFrom(dialog.window?.attributes)
-                else
-                    layoutParams.height = 8 * displayHeight / 10
-                layoutParams.width = 8 * displayWidth / 10
+                    layoutParams.copyFrom(oldParams)
+                layoutParams.width = WindowManager.LayoutParams.MATCH_PARENT
+                layoutParams.height = WindowManager.LayoutParams.MATCH_PARENT
                 dialog.window?.attributes = layoutParams
             }
         }

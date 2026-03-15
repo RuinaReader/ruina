@@ -161,6 +161,7 @@ fun FilterCategoriesList(
 
             ListItem(
                 headlineContent = { Text(valueText) },
+                supportingContent = { Text(stringResource(R.string.tap_to_customize)) },
                 leadingContent = {
                     Checkbox(
                         checked = isChecked,
