@@ -1,0 +1,610 @@
+package org.eu.nl.syu.yareader.ui.screens.library
+
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.eu.nl.syu.yareader.BookCoverManager
+import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.Bookmark
+import org.eu.nl.syu.yareader.R
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+private enum class PendingExitAction {
+    Close,
+    OpenBook,
+    ShowHistory
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookInfoScreen(
+    initialBookInfo: BookInfo,
+    bookCoverManager: BookCoverManager?,
+    onClose: () -> Unit,
+    onOpenBook: (BookInfo) -> Unit,
+    onInfoChanged: (BookInfo) -> Unit,
+    onShowReadingHistory: (BookInfo) -> Unit
+) {
+    var title by remember { mutableStateOf(initialBookInfo.title ?: "") }
+    var authors by remember { mutableStateOf(initialBookInfo.authorsToString(", ")) }
+    var series by remember { mutableStateOf(initialBookInfo.series ?: "") }
+    var seriesNumber by remember { mutableStateOf(initialBookInfo.seriesNumber?.toString() ?: "") }
+    var keywords by remember { mutableStateOf(initialBookInfo.keywords?.joinToString(", ") ?: "") }
+    var language by remember { mutableStateOf(initialBookInfo.language ?: "") }
+    var description by remember { mutableStateOf(initialBookInfo.description ?: "") }
+    var rating by remember { mutableFloatStateOf(initialBookInfo.rating.toFloat().coerceIn(0f, 5f)) }
+    var statusOrdinal by remember { mutableIntStateOf(initialBookInfo.readingStatus.ordinal) }
+    var statusMenuExpanded by remember { mutableStateOf(false) }
+    var showUnsavedChangesDialog by remember { mutableStateOf(false) }
+    var pendingExitAction by remember { mutableStateOf<PendingExitAction?>(null) }
+    var lastAppliedBookInfo by remember { mutableStateOf(BookInfo(initialBookInfo)) }
+    var readingHours by remember {
+        mutableStateOf(readingTimeParts(initialBookInfo.lastPosition?.readingTime ?: 0L).first.toString())
+    }
+    var readingMinutes by remember {
+        mutableStateOf(readingTimeParts(initialBookInfo.lastPosition?.readingTime ?: 0L).second.toString())
+    }
+    var readingSeconds by remember {
+        mutableStateOf(readingTimeParts(initialBookInfo.lastPosition?.readingTime ?: 0L).third.toString())
+    }
+
+    val readingProgress = remember(initialBookInfo.lastPosition) {
+        ((initialBookInfo.lastPosition?.percent ?: 0).toFloat() / 100f).roundToInt().coerceIn(0, 100)
+    }
+
+    fun currentReadingTimeMillis(): Long {
+        val hours = readingHours.filter { it.isDigit() }.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        val minutes = (readingMinutes.filter { it.isDigit() }.toIntOrNull() ?: 0).coerceIn(0, 59)
+        val seconds = (readingSeconds.filter { it.isDigit() }.toIntOrNull() ?: 0).coerceIn(0, 59)
+        return ((hours * 3600L) + (minutes * 60L) + seconds) * 1000L
+    }
+
+    fun buildBookInfo(): BookInfo {
+        return BookInfo(lastAppliedBookInfo).also { updated ->
+            updated.title = title.trim().ifEmpty { null }
+            updated.authors = parseSet(authors)
+            updated.series = series.trim().ifEmpty { null }
+            updated.seriesNumber = seriesNumber.trim().toIntOrNull()
+            updated.keywords = parseSet(keywords)
+            updated.language = language.trim().ifEmpty { null }
+            updated.description = description.trim().ifEmpty { null }
+            // Storage currently persists integer ratings, so we round quarter-step UI input here.
+            updated.rating = rating.roundToInt().coerceIn(0, 5)
+            updated.readingStatus = BookInfo.ReadingStatus.byOrdinal(statusOrdinal)
+            val totalMillis = currentReadingTimeMillis()
+            if (updated.lastPosition != null) {
+                updated.lastPosition?.readingTime = totalMillis
+            } else if (totalMillis > 0L) {
+                val bookmark = Bookmark().apply {
+                    type = Bookmark.TYPE_LAST_POSITION
+                    percent = 0
+                    startPos = null
+                    endPos = null
+                    titleText = null
+                    posText = null
+                    timeStamp = System.currentTimeMillis()
+                    readingTime = totalMillis
+                }
+                updated.setLastPosition(bookmark)
+            }
+        }
+    }
+
+    fun hasUnsavedChanges(): Boolean {
+        val baseline = lastAppliedBookInfo
+        return baseline.title.orEmpty() != title.trim() ||
+                baseline.authors != parseSet(authors) ||
+                baseline.series.orEmpty() != series.trim() ||
+                (baseline.seriesNumber?.toString().orEmpty()) != seriesNumber.trim() ||
+                baseline.keywords != parseSet(keywords) ||
+                baseline.language.orEmpty() != language.trim() ||
+                baseline.description.orEmpty() != description.trim() ||
+                baseline.rating != rating.roundToInt().coerceIn(0, 5) ||
+                baseline.readingStatus.ordinal != statusOrdinal ||
+                (baseline.lastPosition?.readingTime ?: 0L) != currentReadingTimeMillis()
+    }
+
+    fun requestExit(action: PendingExitAction) {
+        if (hasUnsavedChanges()) {
+            pendingExitAction = action
+            showUnsavedChangesDialog = true
+        } else {
+            when (action) {
+                PendingExitAction.Close -> onClose()
+                PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
+                PendingExitAction.ShowHistory -> onShowReadingHistory(BookInfo(lastAppliedBookInfo))
+            }
+        }
+    }
+
+    fun saveInfo(): BookInfo {
+        val updated = buildBookInfo()
+        onInfoChanged(updated)
+        lastAppliedBookInfo = BookInfo(updated)
+        return updated
+    }
+
+    BackHandler {
+        requestExit(PendingExitAction.Close)
+    }
+
+    if (showUnsavedChangesDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showUnsavedChangesDialog = false
+                pendingExitAction = null
+            },
+            title = { Text(stringResource(R.string.confirmation)) },
+            text = { Text(stringResource(R.string.book_info_unsaved_changes_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val action = pendingExitAction
+                    showUnsavedChangesDialog = false
+                    pendingExitAction = null
+                    saveInfo()
+                    when (action) {
+                        PendingExitAction.Close -> onClose()
+                        PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
+                        PendingExitAction.ShowHistory -> onShowReadingHistory(BookInfo(lastAppliedBookInfo))
+                        null -> {}
+                    }
+                }) {
+                    Text(stringResource(R.string.apply))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        val action = pendingExitAction
+                        showUnsavedChangesDialog = false
+                        pendingExitAction = null
+                        when (action) {
+                            PendingExitAction.Close -> onClose()
+                            PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
+                            PendingExitAction.ShowHistory -> onShowReadingHistory(BookInfo(lastAppliedBookInfo))
+                            null -> {}
+                        }
+                    }) {
+                        Text(stringResource(R.string.discard_changes))
+                    }
+                    TextButton(onClick = {
+                        showUnsavedChangesDialog = false
+                        pendingExitAction = null
+                    }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            }
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.title_dialog_bookinfo)) },
+                navigationIcon = {
+                    IconButton(onClick = { requestExit(PendingExitAction.Close) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_action_back),
+                            contentDescription = stringResource(R.string.close)
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { requestExit(PendingExitAction.ShowHistory) }) {
+                        Icon(
+                            imageVector = Icons.Filled.History,
+                            contentDescription = stringResource(R.string.reading_history)
+                        )
+                    }
+                    IconButton(onClick = { requestExit(PendingExitAction.OpenBook) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_action_go),
+                            contentDescription = stringResource(R.string.open)
+                        )
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    BookInfoCover(
+                        book = initialBookInfo,
+                        bookCoverManager = bookCoverManager,
+                        modifier = Modifier.size(96.dp, 140.dp)
+                    )
+                    Spacer(modifier = Modifier.size(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = initialBookInfo.fileInfo.fileName ?: stringResource(R.string.untitled),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.reading_progress_),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        LinearProgressIndicator(
+                            progress = { readingProgress / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        )
+                        Text(text = "$readingProgress%", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
+            Text(text = stringResource(R.string.reading_status), style = MaterialTheme.typography.titleSmall)
+            ExposedDropdownMenuBox(
+                expanded = statusMenuExpanded,
+                onExpandedChange = { statusMenuExpanded = !statusMenuExpanded }
+            ) {
+                OutlinedTextField(
+                    value = stringResource(readingStatusLabelRes(statusOrdinal)),
+                    onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusMenuExpanded)
+                    },
+                    modifier = Modifier
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
+                    expanded = statusMenuExpanded,
+                    onDismissRequest = { statusMenuExpanded = false }
+                ) {
+                    BookInfo.ReadingStatus.entries.forEach { status ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(stringResource(readingStatusLabelRes(status.ordinal)))
+                            },
+                            onClick = {
+                                statusOrdinal = status.ordinal
+                                statusMenuExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(text = stringResource(R.string.rating), style = MaterialTheme.typography.titleSmall)
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        text = String.format(Locale.getDefault(), "%.2f/5", rating),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            QuarterStepStarRating(
+                rating = rating,
+                onRatingChange = { rating = it }
+            )
+
+            Text(text = stringResource(R.string.reading_time), style = MaterialTheme.typography.titleSmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = readingHours,
+                    onValueChange = { readingHours = it.filter(Char::isDigit).take(3) },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.reading_time_hours_short)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                OutlinedTextField(
+                    value = readingMinutes,
+                    onValueChange = {
+                        readingMinutes = it.filter(Char::isDigit).take(2)
+                    },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.reading_time_minutes_short)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                OutlinedTextField(
+                    value = readingSeconds,
+                    onValueChange = {
+                        readingSeconds = it.filter(Char::isDigit).take(2)
+                    },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.reading_time_seconds_short)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            }
+
+            HorizontalDivider()
+
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.title)) }
+            )
+            OutlinedTextField(
+                value = authors,
+                onValueChange = { authors = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.authors)) }
+            )
+            OutlinedTextField(
+                value = series,
+                onValueChange = { series = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.series)) }
+            )
+            OutlinedTextField(
+                value = seriesNumber,
+                onValueChange = { seriesNumber = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.number_sign)) }
+            )
+            OutlinedTextField(
+                value = language,
+                onValueChange = { language = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.language)) }
+            )
+            OutlinedTextField(
+                value = keywords,
+                onValueChange = { keywords = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.keyword)) }
+            )
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp),
+                label = { Text(stringResource(R.string.annotation)) }
+            )
+
+            Button(
+                onClick = { saveInfo() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.apply))
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuarterStepStarRating(
+    rating: Float,
+    onRatingChange: (Float) -> Unit
+) {
+    var rowWidthPx by remember { mutableStateOf(1f) }
+
+    fun updateByX(x: Float) {
+        val normalized = min(max(x / rowWidthPx, 0f), 1f)
+        val raw = normalized * 5f
+        val quarter = (raw * 4f).roundToInt() / 4f
+        onRatingChange(quarter)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { offset -> updateByX(offset.x) },
+                    onDrag = { change, _ -> updateByX(change.position.x) }
+                )
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { offset -> updateByX(offset.x) }
+                )
+            }
+            .onSizeChanged { rowWidthPx = it.width.toFloat() },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (index in 0 until 5) {
+            val fill = min(max(rating - index, 0f), 1f)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .alpha(0.28f)
+                )
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .graphicsLayer {
+                            val scale = fill.coerceIn(0f, 1f)
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
+                        }
+                )
+            }
+        }
+    }
+}
+
+private fun readingStatusLabelRes(statusOrdinal: Int): Int {
+    return when (BookInfo.ReadingStatus.byOrdinal(statusOrdinal)) {
+        BookInfo.ReadingStatus.NONE -> R.string.unspecified
+        BookInfo.ReadingStatus.IN_READING -> R.string.in_reading
+        BookInfo.ReadingStatus.DONE -> R.string.finished_reading
+        BookInfo.ReadingStatus.PLANNED -> R.string.planned
+    }
+}
+
+@Composable
+private fun BookInfoCover(
+    book: BookInfo,
+    bookCoverManager: BookCoverManager?,
+    modifier: Modifier
+) {
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(book.id, bookCoverManager) {
+        if (bookCoverManager == null) {
+            isLoading = false
+            return@LaunchedEffect
+        }
+        bookCoverManager.getBookCoverDrawable(
+            book,
+            200,
+            300,
+            object : BookCoverManager.BookCoverDrawableResultCallback {
+                override fun onResult(drawable: android.graphics.drawable.Drawable?) {
+                    if (drawable is BitmapDrawable) {
+                        bitmap = drawable.bitmap
+                    }
+                    isLoading = false
+                }
+            }
+        )
+    }
+
+    Card(modifier = modifier) {
+        if (isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+            }
+        } else if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = stringResource(R.string.book_cover),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(imageVector = Icons.Default.Book, contentDescription = stringResource(R.string.book_cover))
+            }
+        }
+    }
+}
+
+private fun parseSet(source: String): Set<String>? {
+    val items = source
+        .split(',', ';', '|', '\n')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+    return if (items.isEmpty()) null else items
+}
+
+private fun readingTimeParts(readingTimeMillis: Long): Triple<Int, Int, Int> {
+    val totalSeconds = (readingTimeMillis / 1000L).coerceAtLeast(0L)
+    val hours = (totalSeconds / 3600L).toInt()
+    val minutes = ((totalSeconds % 3600L) / 60L).toInt()
+    val seconds = (totalSeconds % 60L).toInt()
+    return Triple(hours, minutes, seconds)
+}

@@ -97,66 +97,68 @@ fun RecentBookItem(
         )
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = {
+                        when (tapAction) {
+                            LibraryBookTapAction.OpenBook -> onOpenBook()
+                            LibraryBookTapAction.OpenBookInfo -> onOpenBookInfo()
+                        }
+                    },
+                    onLongClick = { menuExpanded = true }
+                )
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BookCover(
+                book = book,
+                bookCoverManager = bookCoverManager,
+                modifier = Modifier.size(60.dp, 90.dp)
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2
+                )
+                Text(
+                    text = book.authorsToString(", ") ?: "Unknown Author",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_open_book)) },
                 onClick = {
-                    when (tapAction) {
-                        LibraryBookTapAction.OpenBook -> onOpenBook()
-                        LibraryBookTapAction.OpenBookInfo -> onOpenBookInfo()
-                    }
-                },
-                onLongClick = { menuExpanded = true }
+                    menuExpanded = false
+                    onOpenBook()
+                }
             )
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        BookCover(
-            book = book,
-            bookCoverManager = bookCoverManager,
-            modifier = Modifier.size(60.dp, 90.dp)
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.book_info)) },
+                onClick = {
+                    menuExpanded = false
+                    onOpenBookInfo()
+                }
             )
-            Text(
-                text = book.authorsToString(", ") ?: "Unknown Author",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.remove_book)) },
+                onClick = {
+                    menuExpanded = false
+                    showRemoveDialog = true
+                }
             )
         }
-    }
-
-    DropdownMenu(
-        expanded = menuExpanded,
-        onDismissRequest = { menuExpanded = false }
-    ) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.action_open_book)) },
-            onClick = {
-                menuExpanded = false
-                onOpenBook()
-            }
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.book_info)) },
-            onClick = {
-                menuExpanded = false
-                onOpenBookInfo()
-            }
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.remove_book)) },
-            onClick = {
-                menuExpanded = false
-                showRemoveDialog = true
-            }
-        )
     }
 }
 

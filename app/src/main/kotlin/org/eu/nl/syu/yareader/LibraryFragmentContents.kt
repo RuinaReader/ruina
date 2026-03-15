@@ -771,8 +771,8 @@ class LibraryFragmentContents(
     }
 
     private fun showBookInfoImpl(bookInfo: BookInfo) {
-        val dialogFragment = BookInfoDialogFragment(bookInfo, bookCoverManager)
-        dialogFragment.onActionsListener = object : BookInfoDialogFragment.OnActionsListener {
+        val dialogFragment = BookInfoComposeDialogFragment(bookInfo, bookCoverManager)
+        dialogFragment.onActionsListener = object : BookInfoComposeDialogFragment.OnActionsListener {
             override fun onOpenBook(bookInfo: BookInfo) {
                 openBookInReaderViewImpl(bookInfo)
             }

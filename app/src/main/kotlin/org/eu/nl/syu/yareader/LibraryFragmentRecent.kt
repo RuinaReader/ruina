@@ -262,8 +262,8 @@ class LibraryFragmentRecent(
     }
 
     private fun showBookInfoImpl(bookInfo: BookInfo) {
-        val dialogFragment = BookInfoDialogFragment(bookInfo, bookCoverManager)
-        dialogFragment.onActionsListener = object : BookInfoDialogFragment.OnActionsListener {
+        val dialogFragment = BookInfoComposeDialogFragment(bookInfo, bookCoverManager)
+        dialogFragment.onActionsListener = object : BookInfoComposeDialogFragment.OnActionsListener {
             override fun onOpenBook(bookInfo: BookInfo) {
                 openBookInReaderViewImpl(bookInfo)
             }
@@ -402,9 +402,9 @@ class LibraryFragmentRecent(
             }
 
             override fun bookCoverManagerIsSet(bookCoverManager: BookCoverManager?) {
-                // Find BookInfoDialogFragment & set bookCoverManager
+                // Find BookInfoComposeDialogFragment & set bookCoverManager
                 val bookInfoFragments =
-                    childFragmentManager.fragments.filterIsInstance(BookInfoDialogFragment::class.java)
+                    childFragmentManager.fragments.filterIsInstance(BookInfoComposeDialogFragment::class.java)
                 for (fragment in bookInfoFragments) {
                     if (null == fragment.bookCoverManager)
                         fragment.bookCoverManager = bookCoverManager

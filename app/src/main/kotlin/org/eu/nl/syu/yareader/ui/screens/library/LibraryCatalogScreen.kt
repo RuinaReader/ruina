@@ -2,29 +2,60 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.fragment.app.FragmentActivity
@@ -37,7 +68,6 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryCatalogScreen(
     activity: FragmentActivity,
@@ -51,14 +81,13 @@ fun LibraryCatalogScreen(
     val books by viewModel.catalogBooks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-
     val sorting by viewModel.sorting.collectAsState()
     val filters by viewModel.filters.collectAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
-    
+
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    var filterSessionId by rememberSaveable { mutableIntStateOf(0) }
+    var filterSessionId by rememberSaveable { mutableStateOf(0) }
     var searchDraft by rememberSaveable(searchQuery) { mutableStateOf(searchQuery) }
     var isSelectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedBookKeys by rememberSaveable { mutableStateOf(setOf<String>()) }
@@ -145,25 +174,21 @@ fun LibraryCatalogScreen(
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (searchDraft.isNotEmpty()) {
-                            IconButton(
-                                onClick = {
-                                    submitSearch()
-                                    keyboardController?.hide()
-                                }
-                            ) {
+                            IconButton(onClick = {
+                                submitSearch()
+                                keyboardController?.hide()
+                            }) {
                                 Icon(
                                     imageVector = Icons.Filled.Search,
                                     contentDescription = stringResource(R.string.action_search)
                                 )
                             }
-                            IconButton(
-                                onClick = {
-                                    searchDraft = ""
-                                    if (searchQuery.isNotEmpty()) {
-                                        viewModel.updateSearchQuery("")
-                                    }
+                            IconButton(onClick = {
+                                searchDraft = ""
+                                if (searchQuery.isNotEmpty()) {
+                                    viewModel.updateSearchQuery("")
                                 }
-                            ) {
+                            }) {
                                 Icon(
                                     imageVector = Icons.Filled.Clear,
                                     contentDescription = stringResource(R.string.clear)
@@ -174,15 +199,12 @@ fun LibraryCatalogScreen(
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = {
-                        submitSearch()
-                        keyboardController?.hide()
-                    }
-                )
+                keyboardActions = KeyboardActions(onSearch = {
+                    submitSearch()
+                    keyboardController?.hide()
+                })
             )
 
-            // Top bar for sorting and filters.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -193,17 +215,22 @@ fun LibraryCatalogScreen(
                     TextButton(onClick = { sortMenuExpanded = true }) {
                         Icon(painterResource(R.drawable.ic_action_sort_desc), contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(
-                            when (sorting.sortType) {
-                                DBService.BookSortType.SortByAuthor -> if (sorting.sortDesc) R.string.by_author_descending else R.string.by_author_ascending
-                                DBService.BookSortType.SortByTitle -> if (sorting.sortDesc) R.string.by_title_descending else R.string.by_title_ascending
-                                DBService.BookSortType.SortBySeries -> if (sorting.sortDesc) R.string.by_series_descending else R.string.by_series_ascending
-                                DBService.BookSortType.SortByLastReadTime -> if (sorting.sortDesc) R.string.by_reading_date_descending else R.string.by_reading_date_ascending
-                                else -> R.string.by_author_ascending
-                            }
-                        ))
+                        Text(
+                            stringResource(
+                                when (sorting.sortType) {
+                                    DBService.BookSortType.SortByAuthor -> if (sorting.sortDesc) R.string.by_author_descending else R.string.by_author_ascending
+                                    DBService.BookSortType.SortByTitle -> if (sorting.sortDesc) R.string.by_title_descending else R.string.by_title_ascending
+                                    DBService.BookSortType.SortBySeries -> if (sorting.sortDesc) R.string.by_series_descending else R.string.by_series_ascending
+                                    DBService.BookSortType.SortByLastReadTime -> if (sorting.sortDesc) R.string.by_reading_date_descending else R.string.by_reading_date_ascending
+                                    else -> R.string.by_author_ascending
+                                }
+                            )
+                        )
                     }
-                    DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                    DropdownMenu(
+                        expanded = sortMenuExpanded,
+                        onDismissRequest = { sortMenuExpanded = false }
+                    ) {
                         val sortOptions = listOf(
                             Triple(DBService.BookSortType.SortByAuthor, false, R.string.by_author_ascending),
                             Triple(DBService.BookSortType.SortByAuthor, true, R.string.by_author_descending),
@@ -225,9 +252,9 @@ fun LibraryCatalogScreen(
                         }
                     }
                 }
-                
+
                 Spacer(Modifier.weight(1f))
-                
+
                 if (searchQuery.isEmpty()) {
                     TextButton(onClick = {
                         filterSessionId += 1
@@ -276,9 +303,7 @@ fun LibraryCatalogScreen(
                                 isSelectionMode = true
                                 selectedBookKeys = selectedBookKeys + bookStableKey(book)
                             },
-                            onRemoveBook = {
-                                onDeleteBooks(listOf(book))
-                            }
+                            onRemoveBook = { onDeleteBooks(listOf(book)) }
                         )
                     }
                 }
@@ -357,24 +382,18 @@ private fun CatalogBookItem(
         )
     }
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = { menuExpanded = true }
-            ),
-        shape = MaterialTheme.shapes.medium,
-        tonalElevation = 1.dp
-    ) {
-        Column(
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true }),
+            shape = MaterialTheme.shapes.medium,
+            tonalElevation = 1.dp
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CatalogBookCover(
@@ -401,52 +420,42 @@ private fun CatalogBookItem(
                 }
                 if (isSelectionMode) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Checkbox(
-                        checked = selected,
-                        onCheckedChange = { onClick() }
-                    )
+                    Checkbox(checked = selected, onCheckedChange = { onClick() })
                 }
             }
         }
-    }
 
-    DropdownMenu(
-        expanded = menuExpanded,
-        onDismissRequest = { menuExpanded = false }
-    ) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.action_open_book)) },
-            onClick = {
-                menuExpanded = false
-                onOpenBook()
-            }
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.book_info)) },
-            onClick = {
-                menuExpanded = false
-                onOpenBookInfo()
-            }
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.select_book)) },
-            onClick = {
-                menuExpanded = false
-                onSelectBook()
-            }
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.remove_book)) },
-            onClick = {
-                menuExpanded = false
-                showDeleteDialog = true
-            }
-        )
+        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_open_book)) },
+                onClick = {
+                    menuExpanded = false
+                    onOpenBook()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.book_info)) },
+                onClick = {
+                    menuExpanded = false
+                    onOpenBookInfo()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.select_book)) },
+                onClick = {
+                    menuExpanded = false
+                    onSelectBook()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.remove_book)) },
+                onClick = {
+                    menuExpanded = false
+                    showDeleteDialog = true
+                }
+            )
+        }
     }
-}
-
-private fun bookStableKey(book: BookInfo): String {
-    return book.id?.toString() ?: (book.fileInfo.pathNameWA ?: book.fileInfo.fileName ?: "")
 }
 
 @Composable
@@ -458,20 +467,18 @@ private fun CatalogBookCover(
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(book.id, bookCoverManager) {
-        if (bookCoverManager != null) {
-            bookCoverManager.getBookCoverDrawable(
-                book,
-                108,
-                160,
-                object : BookCoverManager.BookCoverDrawableResultCallback {
-                    override fun onResult(drawable: android.graphics.drawable.Drawable?) {
-                        if (drawable is BitmapDrawable) {
-                            bitmap = drawable.bitmap
-                        }
+        bookCoverManager?.getBookCoverDrawable(
+            book,
+            108,
+            160,
+            object : BookCoverManager.BookCoverDrawableResultCallback {
+                override fun onResult(drawable: android.graphics.drawable.Drawable?) {
+                    if (drawable is BitmapDrawable) {
+                        bitmap = drawable.bitmap
                     }
                 }
-            )
-        }
+            }
+        )
     }
 
     Surface(
@@ -487,10 +494,7 @@ private fun CatalogBookCover(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-        } ?: Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
+        } ?: Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.Default.Book,
                 contentDescription = null,
@@ -498,6 +502,10 @@ private fun CatalogBookCover(
             )
         }
     }
+}
+
+private fun bookStableKey(book: BookInfo): String {
+    return book.id?.toString() ?: (book.fileInfo.pathNameWA ?: book.fileInfo.fileName ?: "")
 }
 
 @Composable
@@ -513,9 +521,7 @@ private fun LibraryFiltersDialog(
 
     DisposableEffect(accessor) {
         accessor.bind()
-        onDispose {
-            accessor.unbind()
-        }
+        onDispose { accessor.unbind() }
     }
 
     LaunchedEffect(filterViewModel, initialFilters, accessor) {

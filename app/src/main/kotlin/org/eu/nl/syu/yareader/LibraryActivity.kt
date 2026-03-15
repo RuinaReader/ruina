@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
+import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 
 class LibraryActivity : AppCompatActivity() {
 
@@ -147,6 +148,7 @@ class LibraryActivity : AppCompatActivity() {
             }
 
             val libraryViewModel: LibraryViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+            var composeBookInfo by remember { mutableStateOf<BookInfo?>(null) }
 
             val showReadingHistory by viewModel.showReadingHistory.collectAsState()
             val selectedBookId by viewModel.selectedBookId.collectAsState()
@@ -161,7 +163,7 @@ class LibraryActivity : AppCompatActivity() {
                     bookCoverManager = mBookCoverManager,
                     bookTapAction = tapAction,
                     onOpenBook = { bookInfo -> openBookInReaderViewImpl(bookInfo) },
-                    onOpenBookInfo = { bookInfo -> showBookInfoImpl(bookInfo) },
+                    onOpenBookInfo = { bookInfo -> composeBookInfo = BookInfo(bookInfo) },
                     onRemoveBookFromRecent = { bookInfo ->
                         libraryViewModel.removeBooksFromRecent(listOf(bookInfo))
                     },
@@ -193,6 +195,38 @@ class LibraryActivity : AppCompatActivity() {
                             )
                         }
                     }
+
+                composeBookInfo?.let { bookInfo ->
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        BookInfoScreen(
+                            initialBookInfo = bookInfo,
+                            bookCoverManager = mBookCoverManager,
+                            onClose = { composeBookInfo = null },
+                            onOpenBook = {
+                                composeBookInfo = null
+                                openBookInReaderViewImpl(it)
+                            },
+                            onInfoChanged = { updated ->
+                                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                                    override fun run(binder: org.eu.nl.syu.yareader.db.DBServiceBinder) {
+                                        binder.saveBookInfo(
+                                            updated,
+                                            object : org.eu.nl.syu.yareader.db.DBService.BooleanResultCallback {
+                                                override fun onResult(result: Boolean) {
+                                                }
+                                            }
+                                        )
+                                    }
+                                })
+                            },
+                            onShowReadingHistory = {
+                                val bookId = it.id ?: return@BookInfoScreen
+                                composeBookInfo = null
+                                viewModel.showReadingHistory(bookId)
+                            }
+                        )
+                    }
+                }
                 }
             }
         }
@@ -329,42 +363,6 @@ class LibraryActivity : AppCompatActivity() {
 
     private fun showGlobalReadingHistory() {
         // Obsolete: Handled dynamically inside Compose hierarchy now.
-    }
-
-    private fun showBookInfoImpl(bookInfo: BookInfo) {
-        val dialogFragment = BookInfoDialogFragment(bookInfo, mBookCoverManager)
-        dialogFragment.onActionsListener = object : BookInfoDialogFragment.OnActionsListener {
-            override fun onOpenBook(bookInfo: BookInfo) {
-                openBookInReaderViewImpl(bookInfo)
-            }
-
-            override fun onInfoChanged(bookInfo: BookInfo) {
-                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: org.eu.nl.syu.yareader.db.DBServiceBinder) {
-                        binder.saveBookInfo(
-                            bookInfo,
-                            object : org.eu.nl.syu.yareader.db.DBService.BooleanResultCallback {
-                                override fun onResult(result: Boolean) {
-                                }
-                            }
-                        )
-                    }
-                })
-            }
-
-            override fun onShowReadingHistory(bookInfo: BookInfo) {
-                val bookId = bookInfo.id ?: return
-                viewModel.showReadingHistory(bookId)
-            }
-        }
-        val args = Bundle()
-        args.putBoolean("asDialog", true)
-        args.putInt(
-            "toolbar",
-            settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
-        )
-        dialogFragment.arguments = args
-        dialogFragment.show(supportFragmentManager, "bookInfo")
     }
 
     private val mTabFragments: HashMap<Int, LibraryFragmentBase> = HashMap()

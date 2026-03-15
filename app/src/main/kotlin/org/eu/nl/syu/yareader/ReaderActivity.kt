@@ -1579,8 +1579,8 @@ class ReaderActivity : AppCompatActivity() {
                 it
             )
         }
-        val dialogFragment = BookInfoDialogFragment(bookInfo, bookCoverManager)
-        dialogFragment.onActionsListener = object : BookInfoDialogFragment.OnActionsListener {
+        val dialogFragment = BookInfoComposeDialogFragment(bookInfo, bookCoverManager)
+        dialogFragment.onActionsListener = object : BookInfoComposeDialogFragment.OnActionsListener {
             override fun onOpenBook(bookInfo: BookInfo) {
                 val fileInfo = bookInfo.fileInfo
                 val openUri = fileInfo.getReadableUri(this@ReaderActivity)
