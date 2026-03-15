@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import androidx.core.content.edit
 
 class SettingsActivity : ComponentActivity() {
 
@@ -74,9 +75,9 @@ class SettingsActivity : ComponentActivity() {
             else
                 SettingsManager.Theme.LIGHT
         }
-        // Themes are handled by LXReaderTheme in Compose, 
+        // Themes are handled by YAReaderTheme in Compose,
         // but we might need to update the activity theme resid if we still use some system-level styling.
-        // For now, let's just make sure LXReaderTheme responds to it.
+        // For now, let's just make sure YAReaderTheme responds to it.
     }
 
     companion object {
@@ -84,11 +85,11 @@ class SettingsActivity : ComponentActivity() {
 
         fun persistProperties(context: Context, properties: SRProperties) {
             val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-            val editor = appPrefs.edit()
-            for (entry in properties.entries) {
-                editor.putString(entry.key.toString(), entry.value.toString())
+            appPrefs.edit {
+                for (entry in properties.entries) {
+                    putString(entry.key.toString(), entry.value.toString())
+                }
             }
-            editor.apply()
         }
 
         const val PREF_KEY_THEME = "pref_theme"

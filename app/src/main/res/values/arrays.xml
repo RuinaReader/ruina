@@ -118,6 +118,14 @@
         <item>1</item>
         <item>2</item>
     </string-array>
+    <string-array name="library_item_tap_action_titles">
+        <item>@string/action_open_book</item>
+        <item>@string/title_dialog_bookinfo</item>
+    </string-array>
+    <string-array name="library_item_tap_action_values">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
     <string-array name="immobility_period_titles">
         <item>@string/_1_min</item>
         <item>@string/_2_min</item>

@@ -29,7 +29,11 @@ fun LibraryScreen(
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
     bookCoverManager: BookCoverManager?,
-    onBookClick: (org.eu.nl.syu.yareader.BookInfo) -> Unit,
+    bookTapAction: LibraryBookTapAction,
+    onOpenBook: (org.eu.nl.syu.yareader.BookInfo) -> Unit,
+    onOpenBookInfo: (org.eu.nl.syu.yareader.BookInfo) -> Unit,
+    onRemoveBookFromRecent: (org.eu.nl.syu.yareader.BookInfo) -> Unit,
+    onDeleteBooks: (Collection<org.eu.nl.syu.yareader.BookInfo>) -> Unit,
     getFragment: (Int) -> LibraryFragmentBase
 ) {
     val tabsCount = 4
@@ -123,13 +127,20 @@ fun LibraryScreen(
                 0 -> RecentBooksScreen(
                     viewModel = libraryViewModel,
                     bookCoverManager = bookCoverManager,
-                    onBookClick = onBookClick
+                    tapAction = bookTapAction,
+                    onOpenBook = onOpenBook,
+                    onOpenBookInfo = onOpenBookInfo,
+                    onRemoveBookFromRecent = onRemoveBookFromRecent,
+                    onDeleteBook = { book -> onDeleteBooks(listOf(book)) }
                 )
                 1 -> LibraryCatalogScreen(
                     activity = activity,
                     viewModel = libraryViewModel,
                     bookCoverManager = bookCoverManager,
-                    onBookClick = onBookClick
+                    tapAction = bookTapAction,
+                    onOpenBook = onOpenBook,
+                    onOpenBookInfo = onOpenBookInfo,
+                    onDeleteBooks = onDeleteBooks
                 )
                 2 -> ImportScreen(activity = activity)
                 3 -> FolderViewScreen(

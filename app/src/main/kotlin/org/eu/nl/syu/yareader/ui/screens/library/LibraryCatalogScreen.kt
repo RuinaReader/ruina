@@ -3,7 +3,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.Image
@@ -43,7 +43,10 @@ fun LibraryCatalogScreen(
     activity: FragmentActivity,
     viewModel: LibraryViewModel,
     bookCoverManager: BookCoverManager?,
-    onBookClick: (BookInfo) -> Unit
+    tapAction: LibraryBookTapAction,
+    onOpenBook: (BookInfo) -> Unit,
+    onOpenBookInfo: (BookInfo) -> Unit,
+    onDeleteBooks: (Collection<BookInfo>) -> Unit
 ) {
     val books by viewModel.catalogBooks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -57,6 +60,58 @@ fun LibraryCatalogScreen(
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var filterSessionId by rememberSaveable { mutableIntStateOf(0) }
     var searchDraft by rememberSaveable(searchQuery) { mutableStateOf(searchQuery) }
+    var isSelectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedBookKeys by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var showDeleteSelectionDialog by rememberSaveable { mutableStateOf(false) }
+
+    fun clearSelection() {
+        selectedBookKeys = emptySet()
+        isSelectionMode = false
+    }
+
+    fun toggleSelected(book: BookInfo) {
+        val key = bookStableKey(book)
+        selectedBookKeys = if (selectedBookKeys.contains(key)) {
+            selectedBookKeys - key
+        } else {
+            selectedBookKeys + key
+        }
+    }
+
+    fun executeItemTap(book: BookInfo) {
+        if (isSelectionMode) {
+            toggleSelected(book)
+            return
+        }
+        when (tapAction) {
+            LibraryBookTapAction.OpenBook -> onOpenBook(book)
+            LibraryBookTapAction.OpenBookInfo -> onOpenBookInfo(book)
+        }
+    }
+
+    val selectedBooks = books.filter { selectedBookKeys.contains(bookStableKey(it)) }
+
+    if (showDeleteSelectionDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteSelectionDialog = false },
+            title = { Text(stringResource(R.string.confirmation)) },
+            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_these_books_)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteSelectionDialog = false
+                    onDeleteBooks(selectedBooks)
+                    clearSelection()
+                }) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteSelectionDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 
     fun submitSearch() {
         val normalized = searchDraft.trim()
@@ -78,137 +133,189 @@ fun LibraryCatalogScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = searchDraft,
-            onValueChange = { searchDraft = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            placeholder = { Text(stringResource(R.string.library_searchbar_hint)) },
-            trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (searchDraft.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                submitSearch()
-                                keyboardController?.hide()
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = stringResource(R.string.action_search)
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                searchDraft = ""
-                                if (searchQuery.isNotEmpty()) {
-                                    viewModel.updateSearchQuery("")
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            OutlinedTextField(
+                value = searchDraft,
+                onValueChange = { searchDraft = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                placeholder = { Text(stringResource(R.string.library_searchbar_hint)) },
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (searchDraft.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    submitSearch()
+                                    keyboardController?.hide()
                                 }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
+                                    contentDescription = stringResource(R.string.action_search)
+                                )
                             }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Clear,
-                                contentDescription = stringResource(R.string.clear)
+                            IconButton(
+                                onClick = {
+                                    searchDraft = ""
+                                    if (searchQuery.isNotEmpty()) {
+                                        viewModel.updateSearchQuery("")
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Clear,
+                                    contentDescription = stringResource(R.string.clear)
+                                )
+                            }
+                        }
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        submitSearch()
+                        keyboardController?.hide()
+                    }
+                )
+            )
+
+            // Top bar for sorting and filters.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box {
+                    TextButton(onClick = { sortMenuExpanded = true }) {
+                        Icon(painterResource(R.drawable.ic_action_sort_desc), contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(
+                            when (sorting.sortType) {
+                                DBService.BookSortType.SortByAuthor -> if (sorting.sortDesc) R.string.by_author_descending else R.string.by_author_ascending
+                                DBService.BookSortType.SortByTitle -> if (sorting.sortDesc) R.string.by_title_descending else R.string.by_title_ascending
+                                DBService.BookSortType.SortBySeries -> if (sorting.sortDesc) R.string.by_series_descending else R.string.by_series_ascending
+                                DBService.BookSortType.SortByLastReadTime -> if (sorting.sortDesc) R.string.by_reading_date_descending else R.string.by_reading_date_ascending
+                                else -> R.string.by_author_ascending
+                            }
+                        ))
+                    }
+                    DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                        val sortOptions = listOf(
+                            Triple(DBService.BookSortType.SortByAuthor, false, R.string.by_author_ascending),
+                            Triple(DBService.BookSortType.SortByAuthor, true, R.string.by_author_descending),
+                            Triple(DBService.BookSortType.SortByTitle, false, R.string.by_title_ascending),
+                            Triple(DBService.BookSortType.SortByTitle, true, R.string.by_title_descending),
+                            Triple(DBService.BookSortType.SortBySeries, false, R.string.by_series_ascending),
+                            Triple(DBService.BookSortType.SortBySeries, true, R.string.by_series_descending),
+                            Triple(DBService.BookSortType.SortByLastReadTime, false, R.string.by_reading_date_ascending),
+                            Triple(DBService.BookSortType.SortByLastReadTime, true, R.string.by_reading_date_descending)
+                        )
+                        sortOptions.forEach { (type, desc, resId) ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(resId)) },
+                                onClick = {
+                                    viewModel.updateSorting(DBService.BooksSorting(type, desc))
+                                    sortMenuExpanded = false
+                                }
                             )
                         }
                     }
                 }
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(
-                onSearch = {
-                    submitSearch()
-                    keyboardController?.hide()
-                }
-            )
-        )
-
-        // Top bar for sorting and filters.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box {
-                TextButton(onClick = { sortMenuExpanded = true }) {
-                    Icon(painterResource(R.drawable.ic_action_sort_desc), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(
-                        when (sorting.sortType) {
-                            DBService.BookSortType.SortByAuthor -> if (sorting.sortDesc) R.string.by_author_descending else R.string.by_author_ascending
-                            DBService.BookSortType.SortByTitle -> if (sorting.sortDesc) R.string.by_title_descending else R.string.by_title_ascending
-                            DBService.BookSortType.SortBySeries -> if (sorting.sortDesc) R.string.by_series_descending else R.string.by_series_ascending
-                            DBService.BookSortType.SortByLastReadTime -> if (sorting.sortDesc) R.string.by_reading_date_descending else R.string.by_reading_date_ascending
-                            else -> R.string.by_author_ascending
-                        }
-                    ))
-                }
-                DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
-                    val sortOptions = listOf(
-                        Triple(DBService.BookSortType.SortByAuthor, false, R.string.by_author_ascending),
-                        Triple(DBService.BookSortType.SortByAuthor, true, R.string.by_author_descending),
-                        Triple(DBService.BookSortType.SortByTitle, false, R.string.by_title_ascending),
-                        Triple(DBService.BookSortType.SortByTitle, true, R.string.by_title_descending),
-                        Triple(DBService.BookSortType.SortBySeries, false, R.string.by_series_ascending),
-                        Triple(DBService.BookSortType.SortBySeries, true, R.string.by_series_descending),
-                        Triple(DBService.BookSortType.SortByLastReadTime, false, R.string.by_reading_date_ascending),
-                        Triple(DBService.BookSortType.SortByLastReadTime, true, R.string.by_reading_date_descending)
+                
+                Spacer(Modifier.weight(1f))
+                
+                if (searchQuery.isEmpty()) {
+                    TextButton(onClick = {
+                        filterSessionId += 1
+                        showFilters = true
+                    }) {
+                        Text(stringResource(R.string.filters))
+                        Spacer(Modifier.width(8.dp))
+                        Icon(painterResource(R.drawable.ic_action_filter), contentDescription = null)
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.searching_results),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    sortOptions.forEach { (type, desc, resId) ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(resId)) },
-                            onClick = {
-                                viewModel.updateSorting(DBService.BooksSorting(type, desc))
-                                sortMenuExpanded = false
+                }
+            }
+
+            HorizontalDivider()
+
+            if (isLoading && books.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = if (isSelectionMode) 96.dp else 16.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    items(books, key = { bookStableKey(it) }) { book ->
+                        CatalogBookItem(
+                            book = book,
+                            bookCoverManager = bookCoverManager,
+                            isSelectionMode = isSelectionMode,
+                            selected = selectedBookKeys.contains(bookStableKey(book)),
+                            onClick = { executeItemTap(book) },
+                            onOpenBook = { onOpenBook(book) },
+                            onOpenBookInfo = { onOpenBookInfo(book) },
+                            onSelectBook = {
+                                isSelectionMode = true
+                                selectedBookKeys = selectedBookKeys + bookStableKey(book)
+                            },
+                            onRemoveBook = {
+                                onDeleteBooks(listOf(book))
                             }
                         )
                     }
                 }
             }
-            
-            Spacer(Modifier.weight(1f))
-            
-            if (searchQuery.isEmpty()) {
-                TextButton(onClick = {
-                    filterSessionId += 1
-                    showFilters = true
-                }) {
-                    Text(stringResource(R.string.filters))
-                    Spacer(Modifier.width(8.dp))
-                    Icon(painterResource(R.drawable.ic_action_filter), contentDescription = null)
-                }
-            } else {
-                Text(
-                    text = stringResource(R.string.searching_results),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
 
-        HorizontalDivider()
-
-        if (isLoading && books.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            items(books) { book ->
-                CatalogBookItem(
-                    book = book,
-                    bookCoverManager = bookCoverManager,
-                    onClick = { onBookClick(book) }
-                )
-            }
+        if (isSelectionMode) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+                tonalElevation = 8.dp,
+                shadowElevation = 8.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { clearSelection() }) {
+                        Text(stringResource(R.string.deselect))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = stringResource(R.string.library_selected_count, selectedBookKeys.size),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(Modifier.weight(1f))
+                    FilledTonalButton(
+                        onClick = { showDeleteSelectionDialog = true },
+                        enabled = selectedBookKeys.isNotEmpty()
+                    ) {
+                        Text(stringResource(R.string.delete))
+                    }
+                }
             }
         }
     }
@@ -218,12 +325,45 @@ fun LibraryCatalogScreen(
 private fun CatalogBookItem(
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
-    onClick: () -> Unit
+    isSelectionMode: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onOpenBook: () -> Unit,
+    onOpenBookInfo: () -> Unit,
+    onSelectBook: () -> Unit,
+    onRemoveBook: () -> Unit
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text(stringResource(R.string.confirmation)) },
+            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_this_book_)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    onRemoveBook()
+                }) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = { menuExpanded = true }
+            ),
         shape = MaterialTheme.shapes.medium,
         tonalElevation = 1.dp
     ) {
@@ -259,9 +399,54 @@ private fun CatalogBookItem(
                         maxLines = 1
                     )
                 }
+                if (isSelectionMode) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = { onClick() }
+                    )
+                }
             }
         }
     }
+
+    DropdownMenu(
+        expanded = menuExpanded,
+        onDismissRequest = { menuExpanded = false }
+    ) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_open_book)) },
+            onClick = {
+                menuExpanded = false
+                onOpenBook()
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.book_info)) },
+            onClick = {
+                menuExpanded = false
+                onOpenBookInfo()
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.select_book)) },
+            onClick = {
+                menuExpanded = false
+                onSelectBook()
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.remove_book)) },
+            onClick = {
+                menuExpanded = false
+                showDeleteDialog = true
+            }
+        )
+    }
+}
+
+private fun bookStableKey(book: BookInfo): String {
+    return book.id?.toString() ?: (book.fileInfo.pathNameWA ?: book.fileInfo.fileName ?: "")
 }
 
 @Composable

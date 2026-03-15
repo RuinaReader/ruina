@@ -220,6 +220,9 @@ object PropNames {
         // Action of startup: 0 - open last book, 1 - open library
         const val STARTUP_ACTION = "app.startup.action"
 
+        // Single tap action on library/recent book item: 0 - open book, 1 - open book info
+        const val LIBRARY_ITEM_TAP_ACTION = "app.library.item.tap.action"
+
         // Day/Night bookmarks/comments colors
         const val HIGHLIGHT_SELECTION_COLOR_DAY = "crengine.highlight.selection.color.day"
         const val HIGHLIGHT_BOOKMARK_COLOR_COMMENT_DAY =

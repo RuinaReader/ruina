@@ -214,6 +214,14 @@ fun MainSettings(
                 onValueChange = { viewModel.setSetting(SettingsActivity.PREF_KEY_LONG_TAP_MODE, it) }
             )
             ListPreference(
+                title = stringResource(R.string.library_item_single_tap_action),
+                currentValue = properties.getProperty(PropNames.App.LIBRARY_ITEM_TAP_ACTION, "1"),
+                entries = stringArrayResource(R.array.library_item_tap_action_titles)
+                    .zip(stringArrayResource(R.array.library_item_tap_action_values))
+                    .associate { it.second to it.first },
+                onValueChange = { viewModel.setSetting(PropNames.App.LIBRARY_ITEM_TAP_ACTION, it) }
+            )
+            ListPreference(
                 title = stringResource(R.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen),
                 currentValue = properties.getProperty(PropNames.App.FLICK_BACKLIGHT_CONTROL),
                 entries = stringArrayResource(R.array.brightness_control_titles).zip(stringArrayResource(R.array.brightness_control_values)).associate { it.second to it.first },

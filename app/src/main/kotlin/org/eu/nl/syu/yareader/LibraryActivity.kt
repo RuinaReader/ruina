@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
 
 class LibraryActivity : AppCompatActivity() {
 
@@ -136,6 +137,9 @@ class LibraryActivity : AppCompatActivity() {
         setContent {
             val settingsState by viewModel.settings.collectAsState()
             val themeCode = settingsState.getProperty(PropNames.App.THEME) ?: "DAYNIGHT"
+            val tapAction = LibraryBookTapAction.fromCode(
+                settingsState.getProperty(PropNames.App.LIBRARY_ITEM_TAP_ACTION)
+            )
             val theme = try {
                 SettingsManager.Theme.valueOf(themeCode)
             } catch (e: Exception) {
@@ -155,7 +159,24 @@ class LibraryActivity : AppCompatActivity() {
                     activity = this@LibraryActivity,
                     libraryViewModel = libraryViewModel,
                     bookCoverManager = mBookCoverManager,
-                    onBookClick = { bookInfo -> openBookInReaderViewImpl(bookInfo) },
+                    bookTapAction = tapAction,
+                    onOpenBook = { bookInfo -> openBookInReaderViewImpl(bookInfo) },
+                    onOpenBookInfo = { bookInfo -> showBookInfoImpl(bookInfo) },
+                    onRemoveBookFromRecent = { bookInfo ->
+                        libraryViewModel.removeBooksFromRecent(listOf(bookInfo))
+                    },
+                    onDeleteBooks = { books ->
+                        libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
+                            if (result.deleteFailed.isNotEmpty()) {
+                                val dialog = MessageDialog(
+                                    R.string.error,
+                                    R.string.following_files_could_not_be_deleted_
+                                )
+                                dialog.setButton(MessageDialog.StandardButtons.Ok)
+                                dialog.showDialog(this@LibraryActivity)
+                            }
+                        }
+                    },
                     getFragment = { position: Int ->
                         mTabFragments[position] ?: createLibraryFragment(position).also {
                             mTabFragments[position] = it
@@ -308,6 +329,42 @@ class LibraryActivity : AppCompatActivity() {
 
     private fun showGlobalReadingHistory() {
         // Obsolete: Handled dynamically inside Compose hierarchy now.
+    }
+
+    private fun showBookInfoImpl(bookInfo: BookInfo) {
+        val dialogFragment = BookInfoDialogFragment(bookInfo, mBookCoverManager)
+        dialogFragment.onActionsListener = object : BookInfoDialogFragment.OnActionsListener {
+            override fun onOpenBook(bookInfo: BookInfo) {
+                openBookInReaderViewImpl(bookInfo)
+            }
+
+            override fun onInfoChanged(bookInfo: BookInfo) {
+                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: org.eu.nl.syu.yareader.db.DBServiceBinder) {
+                        binder.saveBookInfo(
+                            bookInfo,
+                            object : org.eu.nl.syu.yareader.db.DBService.BooleanResultCallback {
+                                override fun onResult(result: Boolean) {
+                                }
+                            }
+                        )
+                    }
+                })
+            }
+
+            override fun onShowReadingHistory(bookInfo: BookInfo) {
+                val bookId = bookInfo.id ?: return
+                viewModel.showReadingHistory(bookId)
+            }
+        }
+        val args = Bundle()
+        args.putBoolean("asDialog", true)
+        args.putInt(
+            "toolbar",
+            settings.getInt(PropNames.App.TOOLBAR_LOCATION, PropNames.App.TOOLBAR_LOCATION_NONE)
+        )
+        dialogFragment.arguments = args
+        dialogFragment.show(supportFragmentManager, "bookInfo")
     }
 
     private val mTabFragments: HashMap<Int, LibraryFragmentBase> = HashMap()

@@ -494,6 +494,15 @@
     <string name="open_last_book">Open the last book</string>
     <string name="open_recent_books">Open recent books menu</string>
     <string name="open_library">Open library menu</string>
+    <string name="library_item_single_tap_action">Library/Recent item single tap action</string>
+    <string name="book_info">Book info</string>
+    <string name="remove_book">Remove book</string>
+    <string name="select_book">Select book</string>
+    <string name="remove_from_recents">Remove from recents</string>
+    <string name="delete_book">Delete book</string>
+    <string name="are_you_sure_you_want_to_delete_this_book_">Are you sure you want to delete this book?</string>
+    <string name="remove_book_from_recents_or_delete_it_">Choose whether to remove this book from recents only or delete it from storage.</string>
+    <string name="library_selected_count">%d selected</string>
     <string name="tab_filesystem">Filesystem</string>
     <string name="file_type_icon">file type icon</string>
     <string name="_dir_">[dir]</string>
