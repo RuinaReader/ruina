@@ -10,7 +10,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import androidx.appcompat.app.AppCompatActivity
@@ -40,6 +39,7 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 class LibraryActivity : AppCompatActivity() {
 
     internal val viewModel: MainViewModel by viewModels()
+    private val libraryViewModel: LibraryViewModel by viewModels()
     private var mSettingsManager: SettingsManager? = null
     private val settings: SRProperties
         get() = viewModel.settings.value
@@ -147,7 +147,6 @@ class LibraryActivity : AppCompatActivity() {
                 SettingsManager.Theme.DAYNIGHT
             }
 
-            val libraryViewModel: LibraryViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
             var composeBookInfo by remember { mutableStateOf<BookInfo?>(null) }
 
             val showReadingHistory by viewModel.showReadingHistory.collectAsState()
@@ -163,7 +162,11 @@ class LibraryActivity : AppCompatActivity() {
                     bookCoverManager = mBookCoverManager,
                     bookTapAction = tapAction,
                     onOpenBook = { bookInfo -> openBookInReaderViewImpl(bookInfo) },
-                    onOpenBookInfo = { bookInfo -> composeBookInfo = BookInfo(bookInfo) },
+                    onOpenBookInfo = { bookInfo ->
+                        openBookInfoFresh(bookInfo) { freshBookInfo ->
+                            composeBookInfo = freshBookInfo
+                        }
+                    },
                     onRemoveBookFromRecent = { bookInfo ->
                         libraryViewModel.removeBooksFromRecent(listOf(bookInfo))
                     },
@@ -266,6 +269,8 @@ class LibraryActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         mSettingsManager?.reloadSettings(true)
+        libraryViewModel.loadRecentBooks()
+        libraryViewModel.loadCatalogBooks()
     }
 
     override fun onDestroy() {
@@ -364,6 +369,18 @@ class LibraryActivity : AppCompatActivity() {
             if (mFinishWhenOpeningBook)
                 finish()
         }
+    }
+
+    private fun openBookInfoFresh(bookInfo: BookInfo, onLoaded: (BookInfo) -> Unit) {
+        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: org.eu.nl.syu.yareader.db.DBServiceBinder) {
+                binder.loadBookInfo(bookInfo.fileInfo, object : org.eu.nl.syu.yareader.db.DBService.BookInfoLoadingCallback {
+                    override fun onBooksInfoLoaded(bookInfoLoaded: BookInfo?) {
+                        onLoaded(BookInfo(bookInfoLoaded ?: bookInfo))
+                    }
+                })
+            }
+        })
     }
 
     private fun showGlobalReadingHistory() {
