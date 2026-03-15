@@ -308,27 +308,29 @@ class LibraryFragmentRecent(
     }
 
     private fun openBookInReaderViewImpl(bookInfo: BookInfo) {
-        if (!bookInfo.isBookFileExists) {
+        val context = requireContext()
+        val openUri = bookInfo.fileInfo.getReadableUri(context)
+        if (!bookInfo.fileInfo.isFileExists(context) || openUri == null) {
             val dialog =
                 MessageDialog(R.string.error, R.string.file_is_missing_it_may_have_been_deleted)
             dialog.setButton(MessageDialog.StandardButtons.Ok)
-            dialog.showDialog(requireContext())
-        } else if (!bookInfo.isBookFileAvailable) {
+            dialog.showDialog(context)
+        } else if (!bookInfo.fileInfo.isFileReadable(context)) {
             val dialog = MessageDialog(
                 R.string.error,
                 R.string.file_is_unavailable_may_not_have_read_permissions
             )
             dialog.setButton(MessageDialog.StandardButtons.Ok)
-            dialog.showDialog(requireContext())
+            dialog.showDialog(context)
         } else {
             // open book for reading
             startActivity(Intent(
                 Intent.ACTION_VIEW,
-                Uri.Builder().scheme("file").path(bookInfo.fileInfo.pathNameWA).build(),
+                openUri,
                 context,
                 ReaderActivity::class.java
             ).apply {
-                setPackage(requireContext().packageName)
+                setPackage(context.packageName)
             })
             if (finishWhenOpeningBook)
                 requireActivity().finish()

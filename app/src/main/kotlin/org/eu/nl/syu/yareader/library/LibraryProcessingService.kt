@@ -343,7 +343,7 @@ class LibraryProcessingService : AbstractService("library") {
         })
     }
 
-    internal fun indexFolderUri(folderUri: Uri) {
+    internal fun indexFolderUri(folderUri: Uri, forceImport: Boolean = false) {
         postTask(object : AbstractTask("indexFolderUri") {
             override fun work() {
                 synchronized(mLocker) {
@@ -362,9 +362,24 @@ class LibraryProcessingService : AbstractService("library") {
                     mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderLink
                     mBusy = true
                 }
-                indexFolderUriImpl(folderUri)
-                synchronized(mLocker) {
-                    mBusy = false
+                try {
+                    indexFolderUriImpl(folderUri, forceImport)
+                } catch (e: Exception) {
+                    log.error("indexFolderUri() failed", e)
+                    synchronized(mLocker) {
+                        mProcessStatus.completed = true
+                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.ReadDataFailed
+                    }
+                    mProgressCallback?.let {
+                        mCallbackHandler?.post {
+                            it.onError(LibraryProcessingBinder.ErrorStatus.ReadDataFailed)
+                            it.onDone()
+                        }
+                    }
+                } finally {
+                    synchronized(mLocker) {
+                        mBusy = false
+                    }
                 }
             }
         })
@@ -1728,7 +1743,7 @@ class LibraryProcessingService : AbstractService("library") {
         return false
     }
 
-    private fun indexFolderUriImpl(folderUri: Uri) {
+    private fun indexFolderUriImpl(folderUri: Uri, forceImport: Boolean) {
         val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             ActivityCompat.checkSelfPermission(
                 this@LibraryProcessingService,
@@ -1792,7 +1807,7 @@ class LibraryProcessingService : AbstractService("library") {
 
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val sema = Object()
-        if (fileList.isNotEmpty()) {
+        if (!forceImport && fileList.isNotEmpty()) {
             log.info("search in DB previously added...")
             var existCount = 0
             synchronized(sema) {
@@ -1805,8 +1820,14 @@ class LibraryProcessingService : AbstractService("library") {
                                     object : DBService.BookSearchCallback {
                                         override fun onBooksFound(books: Collection<BookInfo>?) {
                                             if (!books.isNullOrEmpty()) {
-                                                file.status = LibraryProcessingBinder.ItemStatus.SkippedCopy
-                                                existCount++
+                                                val hasUsableDuplicate = books.any {
+                                                    it.fileInfo.isFileExists(applicationContext) &&
+                                                            it.fileInfo.isFileReadable(applicationContext)
+                                                }
+                                                if (hasUsableDuplicate) {
+                                                    file.status = LibraryProcessingBinder.ItemStatus.SkippedCopy
+                                                    existCount++
+                                                }
                                             }
                                             if (i == fileList.size - 1) {
                                                 synchronized(sema) { sema.notify() }
@@ -1820,6 +1841,8 @@ class LibraryProcessingService : AbstractService("library") {
                 sema.wait()
             }
             log.info("search complete, $existCount books already in DB (from ${fileList.size})")
+        } else if (forceImport) {
+            log.info("force import enabled: skipping pre-check for existing paths")
         }
 
         val exclPatterns = ArrayList<Pattern>().also {
@@ -1847,6 +1870,34 @@ class LibraryProcessingService : AbstractService("library") {
                             val item = if (i < fileList.size) fileList[i] else break
                             if (item.status != LibraryProcessingBinder.ItemStatus.Unprocessed) {
                                 skippedCount++
+                                if (allowNotify) {
+                                    mNotificationManagerCompat.notify(
+                                        NOTIFICATION_PROGRESS_ID,
+                                        buildProgressNotification(
+                                            pseudoFolderName,
+                                            LibraryProcessingBinder.OperationType.FolderLink,
+                                            i + 1,
+                                            fileList.size
+                                        )
+                                    )
+                                }
+                                synchronized(mLocker) {
+                                    mProcessStatus.processedItems[item.filePath] = item.status
+                                    mProcessStatus.percent = 100 * (i + 1) / fileList.size
+                                    mProcessStatus.addedCount = addedCount
+                                    mProcessStatus.skippedCount = skippedCount
+                                }
+                                mProgressCallback?.let {
+                                    mCallbackHandler?.post {
+                                        it.onItemProcessed(item.filePath, item.status)
+                                        it.onProgress(
+                                            100 * (i + 1) / fileList.size,
+                                            addedCount,
+                                            skippedCount,
+                                            fileList.size
+                                        )
+                                    }
+                                }
                                 continue
                             }
                             synchronized(mLocker) {
@@ -1944,7 +1995,20 @@ class LibraryProcessingService : AbstractService("library") {
                 }
             }
         }
-        docViewInstance?.recycle()
+        docViewInstance?.let {
+            synchronized(sema) {
+                BackgroundThread.postBackground {
+                    try {
+                        it.recycle()
+                    } finally {
+                        synchronized(sema) {
+                            sema.notify()
+                        }
+                    }
+                }
+                sema.wait()
+            }
+        }
         synchronized(mLocker) {
             mProcessStatus.completed = true
             mProcessStatus.percent = 100

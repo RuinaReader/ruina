@@ -1047,12 +1047,12 @@ class ReaderActivity : AppCompatActivity() {
 
             val inputStream: InputStream = contentResolver.openInputStream(uri)
                 ?: throw RuntimeException("failed to get stream from URI $uri")
-            inputStream.use { stream ->
-                val path = displayName ?: uri.path
-                if (path.isNullOrEmpty())
-                    throw RuntimeException("failed to get path from URI $uri")
-                mReaderView?.loadDocument(stream, path, doneRunnable, errorRunnable)
-            }
+            // ReaderView consumes and closes this stream asynchronously in background.
+            // Do not use `use {}` here, otherwise the stream can be closed too early.
+            val streamName = displayName
+                ?: (uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotEmpty() })
+                ?: "opened_document"
+            mReaderView?.loadDocument(inputStream, streamName, doneRunnable, errorRunnable)
         } catch (e: Exception) {
             log.error("failed to load document from uri: $uri", e)
             errorRunnable?.run()
@@ -1582,8 +1582,31 @@ class ReaderActivity : AppCompatActivity() {
         val dialogFragment = BookInfoDialogFragment(bookInfo, bookCoverManager)
         dialogFragment.onActionsListener = object : BookInfoDialogFragment.OnActionsListener {
             override fun onOpenBook(bookInfo: BookInfo) {
-                mReaderView?.loadDocument(bookInfo.fileInfo, null, null)
-                // TODO: check if it is all what we need
+                val fileInfo = bookInfo.fileInfo
+                val openUri = fileInfo.getReadableUri(this@ReaderActivity)
+                if (!fileInfo.isFileExists(this@ReaderActivity) || openUri == null) {
+                    MessageDialog(R.string.error, R.string.file_is_missing_it_may_have_been_deleted)
+                        .setButton(MessageDialog.StandardButtons.Ok)
+                        .showDialog(this@ReaderActivity)
+                    return
+                }
+                if (!fileInfo.isFileReadable(this@ReaderActivity)) {
+                    MessageDialog(
+                        R.string.error,
+                        R.string.file_is_unavailable_may_not_have_read_permissions
+                    )
+                        .setButton(MessageDialog.StandardButtons.Ok)
+                        .showDialog(this@ReaderActivity)
+                    return
+                }
+                if (openUri.scheme == "file") {
+                    val path = fileInfo.pathNameWA
+                    if (!path.isNullOrEmpty()) {
+                        loadDocument(path)
+                    }
+                } else {
+                    loadDocumentFromUri(openUri)
+                }
             }
 
             override fun onInfoChanged(bookInfo: BookInfo) {

@@ -350,6 +350,10 @@ fun ImportScreen(
                         Text(stringResource(R.string.sync_now))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedButton(onClick = { settingsViewModel.syncNow(forceImport = true); isImportProgressVisible = true }) {
+                        Text(stringResource(R.string.force_import))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
                     OutlinedButton(onClick = { syncFolderLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) }) {
                         Text(stringResource(R.string.change_folder))
                     }

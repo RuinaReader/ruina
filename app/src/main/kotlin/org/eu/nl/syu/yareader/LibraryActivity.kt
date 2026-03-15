@@ -278,12 +278,13 @@ class LibraryActivity : AppCompatActivity() {
     }
 
     private fun openBookInReaderViewImpl(bookInfo: org.eu.nl.syu.yareader.BookInfo) {
-        if (!bookInfo.isBookFileExists) {
+        val openUri = bookInfo.fileInfo.getReadableUri(this)
+        if (!bookInfo.fileInfo.isFileExists(this) || openUri == null) {
             val dialog =
                 MessageDialog(R.string.error, R.string.file_is_missing_it_may_have_been_deleted)
             dialog.setButton(MessageDialog.StandardButtons.Ok)
             dialog.showDialog(this)
-        } else if (!bookInfo.isBookFileAvailable) {
+        } else if (!bookInfo.fileInfo.isFileReadable(this)) {
             val dialog = MessageDialog(
                 R.string.error,
                 R.string.file_is_unavailable_may_not_have_read_permissions
@@ -294,7 +295,7 @@ class LibraryActivity : AppCompatActivity() {
             // open book for reading
             startActivity(Intent(
                 Intent.ACTION_VIEW,
-                android.net.Uri.Builder().scheme("file").path(bookInfo.fileInfo.pathNameWA).build(),
+                openUri,
                 this,
                 ReaderActivity::class.java
             ).apply {

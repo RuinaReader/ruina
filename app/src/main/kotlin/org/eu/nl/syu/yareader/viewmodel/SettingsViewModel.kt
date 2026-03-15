@@ -50,7 +50,6 @@ import java.util.concurrent.TimeUnit
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
-import org.eu.nl.syu.yareader.library.LibraryProcessingService
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val log = SRLog.create("settings.viewmodel")
@@ -85,8 +84,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         loadSettings()
         dbServiceAccessor.bind()
         ttsControlServiceAccessor.bind(object : TTSControlServiceAccessor.Callback {
-            override fun run(binder: TTSControlBinder) {
-                ttsBinder = binder
+            override fun run(ttsbinder: TTSControlBinder) {
+                ttsBinder = ttsbinder
                 initTTS()
             }
         })
@@ -124,7 +123,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private fun scheduleAutoBackup() {
         val context = getApplication<Application>()
         val workManager = WorkManager.getInstance(context)
-        val frequency = _properties.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")?.toIntOrNull() ?: 0
+        val frequency = _properties.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")
+            .toIntOrNull()
+            ?: 0
         
         workManager.cancelUniqueWork("auto_backup")
 
@@ -481,7 +482,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
-    fun syncNow() {
+    fun syncNow(forceImport: Boolean = false) {
         val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "") ?: ""
         if (syncDirUriString.isNotEmpty()) {
             try {
@@ -491,7 +492,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 if (filesDir != null && filesDir.isDirectory) {
                     libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                         override fun run(binder: LibraryProcessingBinder) {
-                            binder.indexFolderUri(filesDir.uri)
+                            binder.indexFolderUri(filesDir.uri, forceImport)
                         }
                     })
                 } else {

@@ -319,6 +319,41 @@ class FileInfo : Parcelable {
             return file.canRead()
         }
 
+    fun isFileExists(context: Context): Boolean {
+        if (isDirectory)
+            return false
+        val fullPath = pathNameWA ?: return false
+        if (!fullPath.startsWith(STREAM_PATH_PREFIX))
+            return isFileExists
+        val docFile = findStreamDocFile(context, fullPath)
+        return docFile?.isFile == true && docFile.exists()
+    }
+
+    fun isFileReadable(context: Context): Boolean {
+        if (isDirectory)
+            return false
+        val fullPath = pathNameWA ?: return false
+        if (!fullPath.startsWith(STREAM_PATH_PREFIX))
+            return isFileReadable
+        val docFile = findStreamDocFile(context, fullPath) ?: return false
+        if (!docFile.isFile)
+            return false
+        return try {
+            context.contentResolver.openInputStream(docFile.uri)?.use { true } ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun getReadableUri(context: Context): Uri? {
+        val fullPath = pathNameWA ?: return null
+        if (fullPath.startsWith("restored://"))
+            return null
+        if (!fullPath.startsWith(STREAM_PATH_PREFIX))
+            return Uri.Builder().scheme("file").path(fullPath).build()
+        return findStreamDocFile(context, fullPath)?.uri
+    }
+
     /**
      * @return true if item is a directory, which exists and can be written to
      */
@@ -441,6 +476,7 @@ class FileInfo : Parcelable {
 
     companion object {
         private val log = SRLog.create("finfo")
+        private const val STREAM_PATH_PREFIX = "stream:/"
 
         @JvmField
         val CREATOR: Parcelable.Creator<FileInfo?> = object : Parcelable.Creator<FileInfo?> {
@@ -478,6 +514,30 @@ class FileInfo : Parcelable {
 
         fun eq(s1: String?, s2: String?): Boolean {
             return if (s1 == null) s2 == null else s1 == s2
+        }
+
+        private fun findStreamDocFile(context: Context, streamPath: String): DocumentFile? {
+            val relPath = streamPath.removePrefix(STREAM_PATH_PREFIX).trimStart('/')
+            if (relPath.isEmpty())
+                return null
+            val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
+            if (syncDirUriString.isEmpty())
+                return null
+            val root = try {
+                DocumentFile.fromTreeUri(context, Uri.parse(syncDirUriString))
+            } catch (_: Exception) {
+                null
+            } ?: return null
+            var current: DocumentFile? = root
+            for (segment in relPath.split('/')) {
+                if (segment.isEmpty())
+                    continue
+                current = current?.findFile(segment)
+                if (current == null)
+                    return null
+            }
+            return current
         }
     }
 }

@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader
 
 import android.content.Context
+import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -26,11 +27,14 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.util.LruCache
 import androidx.core.content.res.ResourcesCompat
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 
 class BookCoverManager(
@@ -144,6 +148,29 @@ class BookCoverManager(
         maxHeight: Int,
         resultCallback: BookCoverDrawableResultCallback
     ) {
+        val cacheKey = buildCoverCacheKey(bookInfo, maxWidth, maxHeight)
+        synchronized(bitmapCacheLocker) {
+            bitmapCache.get(cacheKey)
+        }?.let { cachedBitmap ->
+            if (!cachedBitmap.isRecycled) {
+                resultCallback.onResult(makeCoverDrawable(cachedBitmap, bookInfo))
+                return
+            }
+        }
+
+        val shouldStartLoading = synchronized(pendingRequestsLocker) {
+            val callbacks = pendingCoverRequests[cacheKey]
+            if (callbacks != null) {
+                callbacks.add(resultCallback)
+                false
+            } else {
+                pendingCoverRequests[cacheKey] = mutableListOf(resultCallback)
+                true
+            }
+        }
+        if (!shouldStartLoading)
+            return
+
         getBookCoverImageData(
             bookInfo,
             maxWidth,
@@ -166,22 +193,18 @@ class BookCoverManager(
                             )
                             if (null != bitmap) {
                                 log.debug("Successfully drawing cover on bitmap")
-                                var drawable: Drawable = BitmapDrawable(context.resources, bitmap)
-                                if (!bookInfo.isBookFileAvailable)
-                                    drawable = UnavailableDrawable(
-                                        context,
-                                        drawable,
-                                        R.drawable.overlay_book_unavailable
-                                    )
-                                resultCallback.onResult(drawable)
+                                synchronized(bitmapCacheLocker) {
+                                    bitmapCache.put(cacheKey, bitmap)
+                                }
+                                notifyPendingRequests(cacheKey, makeCoverDrawable(bitmap, bookInfo))
                             } else {
                                 log.error("Failed to draw cover on bitmap for book $bookInfo")
-                                resultCallback.onResult(null)
+                                notifyPendingRequests(cacheKey, null)
                             }
                         }
                     } else {
                         log.error("Failed obtain/generate cover for book $bookInfo")
-                        resultCallback.onResult(null)
+                        notifyPendingRequests(cacheKey, null)
                     }
                 }
             })
@@ -204,24 +227,7 @@ class BookCoverManager(
                                     log.debug("Book cover not found in database")
                                     // Not found in DB, fetch cover from file
                                     BackgroundThread.postBackground {
-                                        var imgData =
-                                            crEngineNGBinding.getBookCoverData(bookInfo.fileInfo.pathNameWA!!)
-                                        if (null == imgData) {
-                                            val pathLower = bookInfo.fileInfo.pathNameWA!!.lowercase()
-                                            if (pathLower.endsWith(".pdf")) {
-                                                val pdfBitmap = crEngineNGBinding.getPdfCoverBitmap(
-                                                    bookInfo.fileInfo.pathNameWA!!,
-                                                    maxWidth,
-                                                    maxHeight
-                                                )
-                                                if (pdfBitmap != null) {
-                                                    imgData = bitmapToPng(pdfBitmap)
-                                                    if (imgData == null) {
-                                                        log.error("Failed to compress PDF thumbnail to png")
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        var imgData = extractCoverDataFromBookSource(bookInfo, maxWidth, maxHeight)
                                         if (null == imgData) {
                                             // there is no cover in the book file or it could not be obtained
                                             // make image & draw to the image book name, author, etc.
@@ -273,6 +279,122 @@ class BookCoverManager(
 
     companion object {
         private val log = SRLog.create("bcover")
+        private val bitmapCacheLocker = Any()
+        private val pendingRequestsLocker = Any()
+        private val pendingCoverRequests = HashMap<String, MutableList<BookCoverDrawableResultCallback>>()
+        private val bitmapCache: LruCache<String, Bitmap> by lazy {
+            val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024L).toInt()
+            val cacheSizeKb = (maxMemoryKb / 16).coerceAtLeast(2048)
+            object : LruCache<String, Bitmap>(cacheSizeKb) {
+                override fun sizeOf(key: String, value: Bitmap): Int {
+                    return (value.byteCount / 1024).coerceAtLeast(1)
+                }
+            }
+        }
+    }
+
+    private fun makeCoverDrawable(bitmap: Bitmap, bookInfo: BookInfo): Drawable {
+        var drawable: Drawable = BitmapDrawable(context.resources, bitmap)
+        if (!isBookProbablyReadableFast(bookInfo.fileInfo)) {
+            drawable = UnavailableDrawable(
+                context,
+                drawable,
+                R.drawable.overlay_book_unavailable
+            )
+        }
+        return drawable
+    }
+
+    private fun buildCoverCacheKey(bookInfo: BookInfo, maxWidth: Int, maxHeight: Int): String {
+        val fileInfo = bookInfo.fileInfo
+        val identity = fileInfo.pathNameWA
+            ?: fileInfo.fingerprint
+            ?: fileInfo.fileName
+            ?: "unknown"
+        return "$identity|${fileInfo.modificationTime}|$maxWidth|$maxHeight"
+    }
+
+    private fun notifyPendingRequests(cacheKey: String, drawable: Drawable?) {
+        val callbacks = synchronized(pendingRequestsLocker) {
+            pendingCoverRequests.remove(cacheKey)
+        }
+        callbacks?.forEach { cb ->
+            try {
+                cb.onResult(drawable)
+            } catch (e: Exception) {
+                log.error("Failed to notify cover callback: $e")
+            }
+        }
+    }
+
+    private fun isBookProbablyReadableFast(fileInfo: FileInfo): Boolean {
+        val path = fileInfo.pathNameWA ?: return false
+        if (path.startsWith("stream:/") || path.contains("://"))
+            return true
+        return fileInfo.isFileReadable
+    }
+
+    private fun extractCoverDataFromBookSource(
+        bookInfo: BookInfo,
+        maxWidth: Int,
+        maxHeight: Int
+    ): ByteArray? {
+        val pathName = bookInfo.fileInfo.pathNameWA ?: return null
+        if (!pathName.contains("://") && !pathName.startsWith("stream:/")) {
+            var imgData = crEngineNGBinding.getBookCoverData(pathName)
+            if (imgData == null && pathName.lowercase().endsWith(".pdf")) {
+                val pdfBitmap = crEngineNGBinding.getPdfCoverBitmap(pathName, maxWidth, maxHeight)
+                if (pdfBitmap != null)
+                    imgData = bitmapToPng(pdfBitmap)
+            }
+            return imgData
+        }
+
+        val uri = bookInfo.fileInfo.getReadableUri(context) ?: return null
+        val tmpFile = if (uri.scheme == "file") {
+            uri.path?.let { File(it) }
+        } else {
+            copyUriToTempFile(uri, bookInfo.fileInfo.fileName ?: "cover_source")
+        }
+        tmpFile ?: return null
+
+        try {
+            var imgData = crEngineNGBinding.getBookCoverData(tmpFile.absolutePath)
+            if (imgData == null && tmpFile.name.lowercase().endsWith(".pdf")) {
+                val pdfBitmap = crEngineNGBinding.getPdfCoverBitmap(
+                    tmpFile.absolutePath,
+                    maxWidth,
+                    maxHeight
+                )
+                if (pdfBitmap != null)
+                    imgData = bitmapToPng(pdfBitmap)
+            }
+            return imgData
+        } finally {
+            if (uri.scheme != "file") {
+                try {
+                    tmpFile.delete()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    private fun copyUriToTempFile(uri: Uri, fileNameHint: String): File? {
+        val safeName = fileNameHint.replace('/', '_').replace('\\', '_')
+        val outFile = File(context.cacheDir, "cover_${Utils.timeStamp()}_${safeName}")
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(outFile).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return null
+            outFile
+        } catch (e: Exception) {
+            log.error("Failed to copy cover source to temp file: $e")
+            outFile.delete()
+            null
+        }
     }
 
     private fun bitmapToPng(bitmap: Bitmap): ByteArray? {

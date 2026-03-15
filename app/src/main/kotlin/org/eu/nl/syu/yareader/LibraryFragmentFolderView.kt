@@ -506,35 +506,37 @@ class LibraryFragmentFolderView(
     private fun openBookInReaderViewImpl(fileInfo: FileInfo) {
         val format = fileInfo.fileName?.let { DocumentFormat.byExtension(it) }
         val isSupportedFormat = format != null && format != DocumentFormat.NONE
-        if (!fileInfo.isFileExists) {
+        val context = requireContext()
+        val openUri = fileInfo.getReadableUri(context)
+        if (!fileInfo.isFileExists(context) || openUri == null) {
             val dialog =
                 MessageDialog(R.string.error, R.string.file_is_missing_it_may_have_been_deleted)
             dialog.setButton(MessageDialog.StandardButtons.Ok)
-            dialog.showDialog(requireContext())
-        } else if (!fileInfo.isFileReadable) {
+            dialog.showDialog(context)
+        } else if (!fileInfo.isFileReadable(context)) {
             val dialog = MessageDialog(
                 R.string.error,
                 R.string.file_is_unavailable_may_not_have_read_permissions
             )
             dialog.setButton(MessageDialog.StandardButtons.Ok)
-            dialog.showDialog(requireContext())
+            dialog.showDialog(context)
         } else if (!isSupportedFormat) {
             val dialog = MessageDialog(
                 R.string.error,
                 R.string.unfortunately_this_file_type_is_not_supported
             )
             dialog.setButton(MessageDialog.StandardButtons.Ok)
-            dialog.showDialog(requireContext())
+            dialog.showDialog(context)
         } else {
             // open book for reading
             startActivity(
                 Intent(
                     Intent.ACTION_VIEW,
-                    Uri.Builder().scheme("file").path(fileInfo.pathNameWA).build(),
+                    openUri,
                     context,
                     ReaderActivity::class.java
                 ).apply {
-                    setPackage(requireContext().packageName)
+                    setPackage(context.packageName)
                 })
             if (finishWhenOpeningBook)
                 requireActivity().finish()
