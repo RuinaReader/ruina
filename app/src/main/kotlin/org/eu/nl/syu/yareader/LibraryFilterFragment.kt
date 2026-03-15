@@ -11,14 +11,15 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.android.material.color.MaterialColors
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryFilterScreen
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
+import androidx.core.graphics.drawable.toDrawable
 
 internal class LibraryFilterFragment(
     private var filters: DBService.BookFilters? = null,
@@ -42,7 +43,7 @@ internal class LibraryFilterFragment(
                 savedInstanceState?.getSerializable("filters") as DBService.BookFilters?
             }
         }
-        mShowAsDialog = arguments?.getBoolean("asDialog") ?: false
+        mShowAsDialog = arguments?.getBoolean("asDialog") ?: true
     }
 
     override fun onCreateView(
@@ -58,31 +59,18 @@ internal class LibraryFilterFragment(
                 LaunchedEffect(Unit) {
                     viewModel.init(filters, dbServiceAccessor)
                 }
-                
-                val settingsManager = remember { org.eu.nl.syu.yareader.SettingsManager(requireContext()) }
-                val props = settingsManager.properties
-                val themeCode = props.getProperty(org.eu.nl.syu.yareader.SettingsActivity.PREF_KEY_THEME, "DAYNIGHT") ?: "DAYNIGHT"
-                val theme = remember(themeCode) {
-                    try {
-                        org.eu.nl.syu.yareader.SettingsManager.Theme.valueOf(themeCode)
-                    } catch (e: Exception) {
-                        org.eu.nl.syu.yareader.SettingsManager.Theme.DAYNIGHT
-                    }
-                }
 
-                org.eu.nl.syu.yareader.ui.theme.YAReaderTheme(themeMode = theme) {
-                    LibraryFilterScreen(
-                        viewModel = viewModel,
-                        onDismiss = { 
-                            onActionsListener?.onDismiss()
-                            dismiss() 
-                        },
-                        onAccept = { newFilters ->
-                            onActionsListener?.onAccept(newFilters)
-                            dismiss()
-                        }
-                    )
-                }
+                LibraryFilterScreen(
+                    viewModel = viewModel,
+                    onDismiss = {
+                        onActionsListener?.onDismiss()
+                        dismiss()
+                    },
+                    onAccept = { newFilters ->
+                        onActionsListener?.onAccept(newFilters)
+                        dismiss()
+                    }
+                )
             }
         }
     }
@@ -90,7 +78,8 @@ internal class LibraryFilterFragment(
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        val surfaceColor = MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorSurface, Color.WHITE)
+        dialog.window?.setBackgroundDrawable(surfaceColor.toDrawable())
         return dialog
     }
 

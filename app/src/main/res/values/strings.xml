@@ -341,6 +341,10 @@
     <string name="language_arg">Language: %s</string>
     <string name="status_arg">Status: %s</string>
     <string name="rating_arg">Rating: %s</string>
+    <plurals name="filter_selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
     <string name="unrated">Unrated</string>
     <string name="confirmation">Confirmation</string>
     <string name="are_you_sure_you_want_to_delete_these_bookmarks_">Are you sure you want to delete these bookmarks?</string>

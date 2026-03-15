@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,97 +32,122 @@ fun LibraryFilterScreen(
     val selectionMode by viewModel.selectionMode.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val context = LocalContext.current
+    val titleRes = when (selectionMode) {
+        SelectionMode.Author -> R.string.author
+        SelectionMode.Series -> R.string.series
+        SelectionMode.Genre -> R.string.genre
+        SelectionMode.Keyword -> R.string.keyword
+        SelectionMode.Language -> R.string.language
+        SelectionMode.Status -> R.string.reading_status
+        SelectionMode.Rating -> R.string.rating
+        null -> R.string.filters
+    }
 
     BackHandler(enabled = selectionMode != null) {
         viewModel.setSelectionMode(null)
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (selectionMode == null) stringResource(R.string.filters)
-                        else selectionMode!!.name
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        if (selectionMode == null) onDismiss()
-                        else viewModel.setSelectionMode(null)
-                    }) {
-                        Icon(
-                            imageVector = if (selectionMode == null) Icons.Default.Close else Icons.Default.ArrowBack,
-                            contentDescription = null
-                        )
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.surface,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    title = { Text(stringResource(titleRes)) },
+                    navigationIcon = {
+                        IconButton(onClick = {
+                            if (selectionMode == null) onDismiss()
+                            else viewModel.setSelectionMode(null)
+                        }) {
+                            Icon(
+                                imageVector = if (selectionMode == null) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null
+                            )
+                        }
                     }
-                }
-            )
-        },
-        bottomBar = {
-            if (selectionMode == null) {
-                Surface(tonalElevation = 2.dp) {
-                    Button(
-                        onClick = { filters?.let { onAccept(it) } ?: onDismiss() },
-                        modifier = Modifier.fillMaxWidth().padding(16.dp)
-                    ) {
-                        Text(stringResource(R.string.show))
+                )
+            },
+            bottomBar = {
+                if (selectionMode == null) {
+                    Surface(tonalElevation = 2.dp) {
+                        Button(
+                            onClick = { filters?.let { onAccept(it) } ?: onDismiss() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                        ) {
+                            Text(stringResource(R.string.show))
+                        }
                     }
                 }
             }
-        }
-    ) { padding ->
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (selectionMode == null) {
-                FilterCategoriesList(
-                    filters = filters,
-                    onCategoryClick = { viewModel.setSelectionMode(it) },
-                    onToggleFilter = { mode, checked -> viewModel.toggleFilter(mode, checked) }
-                )
-            } else {
-                val items by viewModel.handbookItems.collectAsState()
-                val onlyReferenced by viewModel.onlyReferencedGenres.collectAsState()
+        ) { padding ->
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+                if (selectionMode == null) {
+                    FilterCategoriesList(
+                        filters = filters,
+                        onCategoryClick = { viewModel.setSelectionMode(it) },
+                        onToggleFilter = { mode, checked -> viewModel.toggleFilter(mode, checked) }
+                    )
+                } else {
+                    val items by viewModel.handbookItems.collectAsState()
+                    val onlyReferenced by viewModel.onlyReferencedGenres.collectAsState()
 
-                Column {
-                    if (selectionMode == SelectionMode.Genre) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Checkbox(
-                                checked = onlyReferenced,
-                                onCheckedChange = { viewModel.setOnlyReferencedGenres(it) }
-                            )
-                            Text(stringResource(R.string.only_involved))
-                        }
-                        HorizontalDivider()
-                    }
-
-                    if (isLoading) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    } else {
-                        LazyColumn {
-                            items(items) { item ->
-                                val displayName = if (selectionMode == SelectionMode.Language) {
-                                    CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
-                                } else item.name
-
-                                ListItem(
-                                    headlineContent = { Text(displayName) },
-                                    modifier = Modifier.clickable { viewModel.selectItem(item) }
+                    Column {
+                        if (selectionMode == SelectionMode.Genre) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Checkbox(
+                                    checked = onlyReferenced,
+                                    onCheckedChange = { viewModel.setOnlyReferencedGenres(it) }
                                 )
-                                HorizontalDivider()
+                                Text(stringResource(R.string.only_involved))
+                            }
+                            HorizontalDivider()
+                        }
+
+                        if (isLoading) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        } else {
+                            LazyColumn {
+                                items(items) { item ->
+                                    val displayName = if (selectionMode == SelectionMode.Language) {
+                                        CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
+                                    } else item.name
+                                    val isChecked = isItemSelectedForMode(filters, selectionMode, item)
+
+                                    ListItem(
+                                        headlineContent = { Text(displayName) },
+                                        leadingContent = {
+                                            Checkbox(
+                                                checked = isChecked,
+                                                onCheckedChange = null
+                                            )
+                                        },
+                                        modifier = Modifier.clickable { viewModel.selectItem(item) }
+                                    )
+                                    HorizontalDivider()
+                                }
                             }
                         }
                     }
-                }
-                
-                // Trigger loading with context for genres if needed
-                LaunchedEffect(selectionMode) {
-                    if (selectionMode == SelectionMode.Genre) {
-                        viewModel.loadGenreHandbookWithContext(context)
+
+                    // Trigger loading with context for genres if needed.
+                    LaunchedEffect(selectionMode) {
+                        if (selectionMode == SelectionMode.Genre) {
+                            viewModel.loadGenreHandbookWithContext(context)
+                        }
                     }
                 }
             }
@@ -139,24 +164,28 @@ fun FilterCategoriesList(
     val context = LocalContext.current
 
     val categories = listOf(
-        SelectionMode.Author to R.string.author_arg,
-        SelectionMode.Series to R.string.series_arg,
-        SelectionMode.Genre to R.string.genre_arg,
-        SelectionMode.Keyword to R.string.keyword_arg,
-        SelectionMode.Language to R.string.language_arg,
-        SelectionMode.Status to R.string.status_arg,
-        SelectionMode.Rating to R.string.rating_arg
+        Triple(SelectionMode.Author, R.string.author, R.string.author_arg),
+        Triple(SelectionMode.Series, R.string.series, R.string.series_arg),
+        Triple(SelectionMode.Genre, R.string.genre, R.string.genre_arg),
+        Triple(SelectionMode.Keyword, R.string.keyword, R.string.keyword_arg),
+        Triple(SelectionMode.Language, R.string.language, R.string.language_arg),
+        Triple(SelectionMode.Status, R.string.reading_status, R.string.status_arg),
+        Triple(SelectionMode.Rating, R.string.rating, R.string.rating_arg)
     )
 
     LazyColumn {
-        items(categories) { (mode, stringRes) ->
-            val filter = findFilterForMode(filters, mode)
-            val isChecked = filter != null
+        items(categories) { (mode, titleRes, valueRes) ->
+            val selectedCount = countFiltersForMode(filters, mode)
+            val isChecked = selectedCount > 0
             val valueText = if (isChecked) {
-                // Formatting matches Fragment logic
-                context.getString(stringRes, filter?.filterValue ?: "")
+                val selectedLabel = context.resources.getQuantityString(
+                    R.plurals.filter_selected_count,
+                    selectedCount,
+                    selectedCount
+                )
+                context.getString(valueRes, selectedLabel)
             } else {
-                mode.name
+                context.getString(titleRes)
             }
 
             ListItem(
@@ -175,8 +204,8 @@ fun FilterCategoriesList(
     }
 }
 
-private fun findFilterForMode(filters: DBService.BookFilters?, mode: SelectionMode): DBService.BookFilter? {
-    if (filters == null) return null
+private fun countFiltersForMode(filters: DBService.BookFilters?, mode: SelectionMode): Int {
+    if (filters == null) return 0
     val types = when (mode) {
         SelectionMode.Author -> listOf(DBService.BookFilterType.FilterAuthor, DBService.BookFilterType.FilterAuthorId)
         SelectionMode.Series -> listOf(DBService.BookFilterType.FilterSeries, DBService.BookFilterType.FilterSeriesId)
@@ -186,5 +215,25 @@ private fun findFilterForMode(filters: DBService.BookFilters?, mode: SelectionMo
         SelectionMode.Status -> listOf(DBService.BookFilterType.FilterStatus)
         SelectionMode.Rating -> listOf(DBService.BookFilterType.FilterRating)
     }
-    return filters.find { it.filterField in types }
+    return filters.count { it.filterField in types }
+}
+
+private fun isItemSelectedForMode(
+    filters: DBService.BookFilters?,
+    mode: SelectionMode?,
+    item: org.eu.nl.syu.yareader.db.Handbook.HandbookItem
+): Boolean {
+    if (filters == null || mode == null) return false
+
+    val probe = when (mode) {
+        SelectionMode.Author -> DBService.BookFilter(DBService.BookFilterType.FilterAuthorId, item.id.toString())
+        SelectionMode.Series -> DBService.BookFilter(DBService.BookFilterType.FilterSeriesId, item.id.toString())
+        SelectionMode.Genre -> DBService.BookFilter(DBService.BookFilterType.FilterGenreId, item.id.toString())
+        SelectionMode.Keyword -> DBService.BookFilter(DBService.BookFilterType.FilterKeywordId, item.id.toString())
+        SelectionMode.Language -> DBService.BookFilter(DBService.BookFilterType.FilterLanguage, item.name)
+        SelectionMode.Status -> DBService.BookFilter(DBService.BookFilterType.FilterStatus, item.id.toString())
+        SelectionMode.Rating -> DBService.BookFilter(DBService.BookFilterType.FilterRating, item.id.toString())
+    }
+
+    return filters.any { it.filterField == probe.filterField && it.filterValue == probe.filterValue }
 }

@@ -501,11 +501,14 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         var haveUnsupportedBookGenreJoin = false
         var haveBookKeywordJoin = false
         var haveKeywordJoin = false
+        val categoryConditions = linkedMapOf<String, MutableList<String>>()
+
+        fun addCategoryCondition(category: String, condition: String) {
+            categoryConditions.getOrPut(category) { mutableListOf() }.add(condition)
+        }
+
         if (filters.isNotEmpty()) {
-            whereClause.append(" WHERE")
-            val filterIter = filters.iterator()
-            while (filterIter.hasNext()) {
-                val filter = filterIter.next()
+            for (filter in filters) {
                 when (filter.filterField) {
                     DBService.BookFilterType.FilterAuthor -> {
                         insertDistinctClause = true
@@ -519,24 +522,37 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                             joinClause.append(" ${DBContract.AuthorTable.TABLE_NAME}.${BaseColumns._ID}=${DBContract.BookAuthorTable.TABLE_NAME}.${DBContract.BookAuthorTable.COLUMN_NAME_AUTHOR}")
                             haveAuthorJoin = true
                         }
-                        whereClause.append(" ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'")
+                        addCategoryCondition(
+                            "author",
+                            " ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'"
+                        )
                     }
 
                     DBService.BookFilterType.FilterAuthorId -> {
+                        insertDistinctClause = true
                         if (!haveBookAuthorJoin) {
                             joinClause.append(" LEFT JOIN ${DBContract.BookAuthorTable.TABLE_NAME} ON")
                             joinClause.append(" ${DBContract.BookAuthorTable.TABLE_NAME}.${DBContract.BookAuthorTable.COLUMN_NAME_BOOK}=${DBContract.BookTable.TABLE_NAME}.${BaseColumns._ID}")
                             haveBookAuthorJoin = true
                         }
-                        whereClause.append(" ${DBContract.BookAuthorTable.TABLE_NAME}.${DBContract.BookAuthorTable.COLUMN_NAME_AUTHOR}=${filter.filterValue}")
+                        addCategoryCondition(
+                            "author",
+                            " ${DBContract.BookAuthorTable.TABLE_NAME}.${DBContract.BookAuthorTable.COLUMN_NAME_AUTHOR}=${filter.filterValue}"
+                        )
                     }
 
                     DBService.BookFilterType.FilterSeries -> {
-                        whereClause.append(" ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'")
+                        addCategoryCondition(
+                            "series",
+                            " ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'"
+                        )
                     }
 
                     DBService.BookFilterType.FilterSeriesId -> {
-                        whereClause.append(" ${DBContract.SeriesTable.TABLE_NAME}.${BaseColumns._ID}=${filter.filterValue}")
+                        addCategoryCondition(
+                            "series",
+                            " ${DBContract.SeriesTable.TABLE_NAME}.${BaseColumns._ID}=${filter.filterValue}"
+                        )
                     }
 
                     DBService.BookFilterType.FilterGenreId -> {
@@ -551,7 +567,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                                 joinClause.append(" ${DBContract.BookUnsupportedGenreTable.TABLE_NAME}.${DBContract.BookUnsupportedGenreTable.COLUMN_NAME_BOOK}=${DBContract.BookTable.TABLE_NAME}.${BaseColumns._ID}")
                                 haveUnsupportedBookGenreJoin = true
                             }
-                            whereClause.append(" ${DBContract.BookUnsupportedGenreTable.TABLE_NAME}.${DBContract.BookUnsupportedGenreTable.COLUMN_NAME_UNSUPPORTED_GENRE}=${genreId - DBService.UnsupportedGenreIdBase}")
+                            addCategoryCondition(
+                                "genre",
+                                " ${DBContract.BookUnsupportedGenreTable.TABLE_NAME}.${DBContract.BookUnsupportedGenreTable.COLUMN_NAME_UNSUPPORTED_GENRE}=${genreId - DBService.UnsupportedGenreIdBase}"
+                            )
                         } else {
                             if (!haveBookGenreJoin) {
                                 joinClause.append(" LEFT JOIN ${DBContract.BookGenreTable.TABLE_NAME} ON")
@@ -571,7 +590,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                             val genre = GenresCollection.getInstance(context).byId(genreId)
                             genre?.let { getChildGenreIdsList(genresIds, genre) }
                             if (genresIds.isEmpty())
-                                whereClause.append(" ${DBContract.BookGenreTable.TABLE_NAME}.${DBContract.BookGenreTable.COLUMN_NAME_GENRE}=$genreId")
+                                addCategoryCondition(
+                                    "genre",
+                                    " ${DBContract.BookGenreTable.TABLE_NAME}.${DBContract.BookGenreTable.COLUMN_NAME_GENRE}=$genreId"
+                                )
                             else {
                                 val genresIdsStr = StringBuilder()
                                 val iter = genresIds.iterator()
@@ -580,7 +602,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                                     if (iter.hasNext())
                                         genresIdsStr.append(",")
                                 }
-                                whereClause.append(" ${DBContract.BookGenreTable.TABLE_NAME}.${DBContract.BookGenreTable.COLUMN_NAME_GENRE} IN ($genresIdsStr)")
+                                addCategoryCondition(
+                                    "genre",
+                                    " ${DBContract.BookGenreTable.TABLE_NAME}.${DBContract.BookGenreTable.COLUMN_NAME_GENRE} IN ($genresIdsStr)"
+                                )
                             }
                         }
                     }
@@ -597,32 +622,58 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                             joinClause.append(" ${DBContract.KeywordTable.TABLE_NAME}.${BaseColumns._ID}=${DBContract.BookKeywordTable.TABLE_NAME}.${DBContract.BookKeywordTable.COLUMN_NAME_KEYWORD}")
                             haveKeywordJoin = true
                         }
-                        whereClause.append(" ${DBContract.KeywordTable.TABLE_NAME}.${DBContract.KeywordTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'")
+                        addCategoryCondition(
+                            "keyword",
+                            " ${DBContract.KeywordTable.TABLE_NAME}.${DBContract.KeywordTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'"
+                        )
                     }
 
                     DBService.BookFilterType.FilterKeywordId -> {
+                        insertDistinctClause = true
                         if (!haveBookKeywordJoin) {
                             joinClause.append(" LEFT JOIN ${DBContract.BookKeywordTable.TABLE_NAME} ON")
                             joinClause.append(" ${DBContract.BookKeywordTable.TABLE_NAME}.${DBContract.BookKeywordTable.COLUMN_NAME_BOOK}=${DBContract.BookTable.TABLE_NAME}.${BaseColumns._ID}")
                             haveBookKeywordJoin = true
                         }
-                        whereClause.append(" ${DBContract.BookKeywordTable.TABLE_NAME}.${DBContract.BookKeywordTable.COLUMN_NAME_KEYWORD}=${filter.filterValue}")
+                        addCategoryCondition(
+                            "keyword",
+                            " ${DBContract.BookKeywordTable.TABLE_NAME}.${DBContract.BookKeywordTable.COLUMN_NAME_KEYWORD}=${filter.filterValue}"
+                        )
                     }
 
                     DBService.BookFilterType.FilterLanguage -> {
-                        whereClause.append(" ${DBContract.BookTable.COLUMN_NAME_LANGUAGE}='${filter.filterValue}'")
+                        addCategoryCondition(
+                            "language",
+                            " ${DBContract.BookTable.COLUMN_NAME_LANGUAGE}='${filter.filterValue}'"
+                        )
                     }
 
                     DBService.BookFilterType.FilterStatus -> {
-                        whereClause.append(" ${DBContract.BookTable.COLUMN_NAME_STATUS}=${filter.filterValue}")
+                        addCategoryCondition(
+                            "status",
+                            " ${DBContract.BookTable.COLUMN_NAME_STATUS}=${filter.filterValue}"
+                        )
                     }
 
                     DBService.BookFilterType.FilterRating -> {
-                        whereClause.append(" ${DBContract.BookTable.COLUMN_NAME_RATING}=${filter.filterValue}")
+                        addCategoryCondition(
+                            "rating",
+                            " ${DBContract.BookTable.COLUMN_NAME_RATING}=${filter.filterValue}"
+                        )
                     }
                 }
-                if (filterIter.hasNext())
-                    whereClause.append(" AND")
+            }
+
+            if (categoryConditions.isNotEmpty()) {
+                whereClause.append(" WHERE ")
+                val categoryParts = categoryConditions.values.map { conditions ->
+                    if (conditions.size == 1) {
+                        conditions.first().trim()
+                    } else {
+                        conditions.joinToString(separator = " OR ", prefix = "(", postfix = ")") { it.trim() }
+                    }
+                }
+                whereClause.append(categoryParts.joinToString(" AND "))
             }
         }
         var sortingEnabled = true

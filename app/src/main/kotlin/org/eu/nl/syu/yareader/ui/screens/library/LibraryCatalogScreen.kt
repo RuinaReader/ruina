@@ -1,22 +1,34 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.LibraryFilterFragment
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,6 +46,21 @@ fun LibraryCatalogScreen(
     val filters by viewModel.filters.collectAsState()
     
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var filterSessionId by rememberSaveable { mutableIntStateOf(0) }
+
+    if (showFilters) {
+        LibraryFiltersDialog(
+            activity = activity,
+            sessionId = filterSessionId,
+            initialFilters = filters.copy(),
+            onDismiss = { showFilters = false },
+            onAccept = {
+                viewModel.updateFilters(it)
+                showFilters = false
+            }
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Top Bar for Search, Sort, Filter
@@ -83,19 +110,8 @@ fun LibraryCatalogScreen(
             Spacer(Modifier.weight(1f))
             
             TextButton(onClick = {
-                val accessor = DBServiceAccessor(activity)
-                accessor.bind()
-                val dialogFragment = LibraryFilterFragment(filters.copy(), accessor)
-                dialogFragment.onActionsListener = object : LibraryFilterFragment.OnActionsListener {
-                    override fun onDismiss() {
-                        accessor.unbind()
-                    }
-                    override fun onAccept(newFilters: DBService.BookFilters) {
-                        viewModel.updateFilters(newFilters)
-                        accessor.unbind()
-                    }
-                }
-                dialogFragment.show(activity.supportFragmentManager, "libraryFilters")
+                filterSessionId += 1
+                showFilters = true
             }) {
                 Text(stringResource(R.string.filters))
                 Spacer(Modifier.width(8.dp))
@@ -115,9 +131,8 @@ fun LibraryCatalogScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Reusing RecentBookItem to maintain consistency for now
             items(books) { book ->
-                RecentBookItem(
+                CatalogBookItem(
                     book = book,
                     bookCoverManager = bookCoverManager,
                     onClick = { onBookClick(book) }
@@ -125,5 +140,145 @@ fun LibraryCatalogScreen(
             }
             }
         }
+    }
+}
+
+@Composable
+private fun CatalogBookItem(
+    book: BookInfo,
+    bookCoverManager: BookCoverManager?,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        tonalElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CatalogBookCover(
+                    book = book,
+                    bookCoverManager = bookCoverManager,
+                    modifier = Modifier.size(54.dp, 80.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2
+                    )
+                    Text(
+                        text = book.authorsToString(", ") ?: "Unknown Author",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogBookCover(
+    book: BookInfo,
+    bookCoverManager: BookCoverManager?,
+    modifier: Modifier
+) {
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(book.id, bookCoverManager) {
+        if (bookCoverManager != null) {
+            bookCoverManager.getBookCoverDrawable(
+                book,
+                108,
+                160,
+                object : BookCoverManager.BookCoverDrawableResultCallback {
+                    override fun onResult(drawable: android.graphics.drawable.Drawable?) {
+                        if (drawable is BitmapDrawable) {
+                            bitmap = drawable.bitmap
+                        }
+                    }
+                }
+            )
+        }
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 1.dp
+    ) {
+        bitmap?.let {
+            Image(
+                bitmap = it.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } ?: Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Book,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryFiltersDialog(
+    activity: FragmentActivity,
+    sessionId: Int,
+    initialFilters: DBService.BookFilters,
+    onDismiss: () -> Unit,
+    onAccept: (DBService.BookFilters) -> Unit
+) {
+    val accessor = remember(sessionId) { DBServiceAccessor(activity) }
+    val filterViewModel: LibraryFilterViewModel = viewModel(key = "libraryFilters_$sessionId")
+
+    DisposableEffect(accessor) {
+        accessor.bind()
+        onDispose {
+            accessor.unbind()
+        }
+    }
+
+    LaunchedEffect(filterViewModel, initialFilters, accessor) {
+        filterViewModel.init(initialFilters, accessor)
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        LibraryFilterScreen(
+            viewModel = filterViewModel,
+            onDismiss = onDismiss,
+            onAccept = onAccept
+        )
     }
 }

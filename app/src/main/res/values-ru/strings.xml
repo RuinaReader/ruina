@@ -320,6 +320,12 @@
     <string name="language_arg">Язык: %s</string>
     <string name="status_arg">Статус: %s</string>
     <string name="rating_arg">Рейтинг: %s</string>
+    <plurals name="filter_selected_count">
+        <item quantity="one">Выбрано: %d</item>
+        <item quantity="few">Выбрано: %d</item>
+        <item quantity="many">Выбрано: %d</item>
+        <item quantity="other">Выбрано: %d</item>
+    </plurals>
     <string name="unrated">Без рейтинга</string>
     <string name="confirmation">Подтверждение</string>
     <string name="are_you_sure_you_want_to_delete_these_bookmarks_">Вы действительно хотите удалить эти закладки?</string>

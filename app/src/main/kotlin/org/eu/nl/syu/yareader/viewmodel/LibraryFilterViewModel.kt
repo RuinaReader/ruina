@@ -194,53 +194,44 @@ class LibraryFilterViewModel : ViewModel() {
         }
     }
 
+    fun isItemSelected(item: Handbook.HandbookItem): Boolean {
+        val mode = _selectionMode.value ?: return false
+        val filter = getFilterForItem(mode, item)
+        return _filters.value?.any {
+            it.filterField == filter.filterField && it.filterValue == filter.filterValue
+        } == true
+    }
+
     fun selectItem(item: Handbook.HandbookItem) {
         val mode = _selectionMode.value ?: return
         val current = _filters.value ?: DBService.BookFilters()
-        
-        val filterType1ToRemove: DBService.BookFilterType?
-        var filterType2ToRemove: DBService.BookFilterType? = null
-        val filterToAdd: DBService.BookFilter
 
-        when (mode) {
-            SelectionMode.Author -> {
-                filterType1ToRemove = DBService.BookFilterType.FilterAuthor
-                filterType2ToRemove = DBService.BookFilterType.FilterAuthorId
-                filterToAdd = DBService.BookFilter(DBService.BookFilterType.FilterAuthorId, item.id.toString())
-            }
-            SelectionMode.Series -> {
-                filterType1ToRemove = DBService.BookFilterType.FilterSeries
-                filterType2ToRemove = DBService.BookFilterType.FilterSeriesId
-                filterToAdd = DBService.BookFilter(DBService.BookFilterType.FilterSeriesId, item.id.toString())
-            }
-            SelectionMode.Genre -> {
-                filterType1ToRemove = DBService.BookFilterType.FilterGenreId
-                filterToAdd = DBService.BookFilter(DBService.BookFilterType.FilterGenreId, item.id.toString())
-            }
-            SelectionMode.Keyword -> {
-                filterType1ToRemove = DBService.BookFilterType.FilterKeyword
-                filterType2ToRemove = DBService.BookFilterType.FilterKeywordId
-                filterToAdd = DBService.BookFilter(DBService.BookFilterType.FilterKeywordId, item.id.toString())
-            }
-            SelectionMode.Language -> {
-                filterType1ToRemove = DBService.BookFilterType.FilterLanguage
-                filterToAdd = DBService.BookFilter(DBService.BookFilterType.FilterLanguage, item.name)
-            }
-            SelectionMode.Status -> {
-                filterType1ToRemove = DBService.BookFilterType.FilterStatus
-                filterToAdd = DBService.BookFilter(DBService.BookFilterType.FilterStatus, item.id.toString())
-            }
-            SelectionMode.Rating -> {
-                filterType1ToRemove = DBService.BookFilterType.FilterRating
-                filterToAdd = DBService.BookFilter(DBService.BookFilterType.FilterRating, item.id.toString())
-            }
+        val filterToToggle = getFilterForItem(mode, item)
+        val hasFilter = current.any {
+            it.filterField == filterToToggle.filterField && it.filterValue == filterToToggle.filterValue
         }
 
-        val filtered = current.filter { it.filterField != filterType1ToRemove && (filterType2ToRemove == null || it.filterField != filterType2ToRemove) }
         val newFilters = DBService.BookFilters()
-        newFilters.addAll(filtered)
-        newFilters.add(filterToAdd)
+        if (hasFilter) {
+            newFilters.addAll(current.filterNot {
+                it.filterField == filterToToggle.filterField && it.filterValue == filterToToggle.filterValue
+            })
+        } else {
+            newFilters.addAll(current)
+            newFilters.add(filterToToggle)
+        }
         _filters.value = newFilters
-        _selectionMode.value = null
+    }
+
+    private fun getFilterForItem(mode: SelectionMode, item: Handbook.HandbookItem): DBService.BookFilter {
+        return when (mode) {
+            SelectionMode.Author -> DBService.BookFilter(DBService.BookFilterType.FilterAuthorId, item.id.toString())
+            SelectionMode.Series -> DBService.BookFilter(DBService.BookFilterType.FilterSeriesId, item.id.toString())
+            SelectionMode.Genre -> DBService.BookFilter(DBService.BookFilterType.FilterGenreId, item.id.toString())
+            SelectionMode.Keyword -> DBService.BookFilter(DBService.BookFilterType.FilterKeywordId, item.id.toString())
+            SelectionMode.Language -> DBService.BookFilter(DBService.BookFilterType.FilterLanguage, item.name)
+            SelectionMode.Status -> DBService.BookFilter(DBService.BookFilterType.FilterStatus, item.id.toString())
+            SelectionMode.Rating -> DBService.BookFilter(DBService.BookFilterType.FilterRating, item.id.toString())
+        }
     }
 }
