@@ -23,8 +23,11 @@
 
 package org.eu.nl.syu.yareader
 
+import android.content.Context
+import android.net.Uri
 import android.os.Parcel
 import android.os.Parcelable
+import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.util.zip.ZipEntry
 
@@ -208,9 +211,38 @@ class FileInfo : Parcelable {
         )
     }
 
-    fun deleteFile(): Boolean {
+    fun deleteFile(context: Context? = null): Boolean {
         log.debug("deleting book file $this")
         var res = false
+        
+        // Check if we should move to 'removed' folder instead of deleting
+        if (context != null) {
+            val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
+            if (syncDirUriString.isNotEmpty()) {
+                try {
+                    val root = DocumentFile.fromTreeUri(context, Uri.parse(syncDirUriString))
+                    val removedDir = root?.findFile("removed")
+                    if (removedDir != null && removedDir.isDirectory) {
+                        val sourceFile = File(if (isArchive) archiveName!! else pathName!!)
+                        if (sourceFile.exists()) {
+                            val destFile = removedDir.createFile("application/octet-stream", sourceFile.name)
+                            if (destFile != null) {
+                                context.contentResolver.openOutputStream(destFile.uri)?.use { os ->
+                                    sourceFile.inputStream().use { it.copyTo(os) }
+                                }
+                                res = sourceFile.delete()
+                                log.debug("Moved to removed folder: $res")
+                                return res
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    log.error("Failed to move to removed folder: ${e.message}")
+                }
+            }
+        }
+
         if (isArchive) {
             if (isDirectory)
                 return false

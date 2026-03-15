@@ -261,7 +261,37 @@ fun MainSettings(
                 onClick = { onNavigate(SettingsSubScreen.TTS) }
             )
 
+            val syncDirLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocumentTree()
+            ) { uri ->
+                uri?.let { viewModel.setSyncDirectory(it) }
+            }
+
             PreferenceCategory(title = stringResource(R.string.category_backup_restore))
+            ClickablePreference(
+                title = stringResource(R.string.sync_dir),
+                summary = (properties.getProperty(PropNames.App.SYNC_DIR) ?: "").ifEmpty { stringResource(R.string.sync_dir_summary) },
+                onClick = { syncDirLauncher.launch(null) }
+            )
+            ListPreference(
+                title = stringResource(R.string.backup_frequency),
+                currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY),
+                entries = mapOf(
+                    "0" to stringResource(R.string.backup_manual),
+                    "1" to stringResource(R.string.backup_6h),
+                    "2" to stringResource(R.string.backup_12h),
+                    "3" to stringResource(R.string.backup_daily),
+                    "4" to stringResource(R.string.backup_2d),
+                    "5" to stringResource(R.string.backup_weekly)
+                ),
+                onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_FREQUENCY, it) }
+            )
+            ListPreference(
+                title = stringResource(R.string.backup_count),
+                currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_COUNT),
+                entries = (1..20).associate { it.toString() to it.toString() },
+                onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_COUNT, it) }
+            )
             ClickablePreference(
                 title = stringResource(R.string.export_reading_info),
                 onClick = {

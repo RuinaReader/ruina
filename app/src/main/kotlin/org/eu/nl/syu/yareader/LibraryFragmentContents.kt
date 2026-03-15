@@ -850,12 +850,13 @@ class LibraryFragmentContents(
         saveBookInfo: Boolean,
         onCompleteCallback: () -> Unit
     ) {
+        val context = requireContext().applicationContext
         BackgroundThread.postBackground {
             val toRemoveInfoList = ArrayList<BookInfo>()
             val deleteFailedList = ArrayList<BookInfo>()
             var deletedCount = 0
             for (book in list) {
-                val res = if (book.isBookFileExists) book.deleteBookFile() else true
+                val res = if (book.isBookFileExists) book.deleteBookFile(context) else true
                 if (res) {
                     deletedCount++
                     if (!saveBookInfo)

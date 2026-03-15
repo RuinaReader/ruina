@@ -17,6 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.eu.nl.syu.yareader.PropNames
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,7 +46,8 @@ private val log = SRLog.create("library.import")
 @Composable
 fun ImportScreen(
     activity: FragmentActivity,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    settingsViewModel: SettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
     var intBooksFound by remember { mutableIntStateOf(0) }
@@ -168,6 +172,16 @@ fun ImportScreen(
         }
     }
 
+    val syncFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.data?.let { uri ->
+                val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                context.contentResolver.takePersistableUriPermission(uri, takeFlags)
+                settingsViewModel.setupSyncFolder(uri)
+            }
+        }
+    }
+
     if (isImportProgressVisible) {
         ImportProgressScreen(
             modifier = modifier,
@@ -284,6 +298,62 @@ fun ImportScreen(
             )
             OutlinedButton(onClick = { importFontsLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) }) {
                 Text(stringResource(R.string.select_folder))
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
+            // Sync Folder
+            val settings by settingsViewModel.properties.collectAsState()
+            val syncDir = settings.getProperty(PropNames.App.SYNC_DIR, "") ?: ""
+            val autoImport = settings.getBool(PropNames.App.SYNC_AUTO_IMPORT, false)
+            
+            Text(
+                text = stringResource(R.string.sync_folder),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center
+            )
+            
+            if (syncDir.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.no_sync_folder_selected),
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                )
+                OutlinedButton(onClick = { syncFolderLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) }) {
+                    Text(stringResource(R.string.select_sync_folder))
+                }
+            } else {
+                val folderUri = Uri.parse(syncDir)
+                val folderName = folderUri.lastPathSegment ?: syncDir
+                Text(
+                    text = stringResource(R.string.sync_folder_selected__, folderName),
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                )
+                
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                ) {
+                    Text(stringResource(R.string.auto_import_on_start))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = autoImport,
+                        onCheckedChange = { settingsViewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, it.toString()) }
+                    )
+                }
+                
+                Row {
+                    Button(onClick = { settingsViewModel.syncNow(); isImportProgressVisible = true }) {
+                        Text(stringResource(R.string.sync_now))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedButton(onClick = { syncFolderLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) }) {
+                        Text(stringResource(R.string.change_folder))
+                    }
+                }
             }
         }
     }

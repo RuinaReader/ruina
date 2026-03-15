@@ -23,6 +23,7 @@
 
 package org.eu.nl.syu.yareader
 
+import android.content.Context
 import android.os.Build
 import android.os.Parcel
 import android.os.Parcelable
@@ -516,8 +517,8 @@ class BookInfo() : Parcelable {
         return res.toString()
     }
 
-    fun deleteBookFile(): Boolean {
-        return fileInfo.deleteFile()
+    fun deleteBookFile(context: Context? = null): Boolean {
+        return fileInfo.deleteFile(context)
     }
 
     val isBookFileExists: Boolean

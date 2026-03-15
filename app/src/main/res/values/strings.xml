@@ -545,4 +545,27 @@
     <string name="rendering_options">Rendering Options</string>
     <string name="bookmarks_title">Bookmarks</string>
     <string name="show_bookmarks">Show bookmarks</string>
+    <string name="sync_dir">Sync directory</string>
+    <string name="sync_dir_summary">Select a folder to store files, removed books, and backups</string>
+    <string name="backup_frequency">Backup frequency</string>
+    <string name="backup_count">Number of backups to keep</string>
+    <string name="backup_manual">Manual</string>
+    <string name="backup_6h">Every 6 hours</string>
+    <string name="backup_12h">Every 12 hours</string>
+    <string name="backup_daily">Daily</string>
+    <string name="backup_2d">Every 2 days</string>
+    <string name="backup_weekly">Weekly</string>
+    <string name="sync_folders_created">Folders created: %s</string>
+    <string name="sync_folder">Sync folder</string>
+    <string name="sync_folder_summary">Import books from sync directory /files folder</string>
+    <string name="sync_now">Sync now</string>
+    <string name="auto_import_on_start">Auto import on start</string>
+    <string name="auto_import_on_start_summary">Check for new books in sync directory on app start</string>
+    <string name="sync_finished">Sync finished: %1$d new books imported</string>
+    <string name="no_sync_folder_selected">No sync folder selected</string>
+    <string name="select_sync_folder">Select sync folder</string>
+    <string name="sync_folder_selected__">Sync folder: %s</string>
+    <string name="sync_folder_setup_successful">Sync folder setup successful</string>
+    <string name="failed_to_setup_sync_folder">Failed to setup sync folder</string>
+    <string name="change_folder">Change folder</string>
 </resources>

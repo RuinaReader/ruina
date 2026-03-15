@@ -24,6 +24,7 @@ import android.content.Intent
 import android.net.Uri
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
+import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,13 +41,19 @@ import org.eu.nl.syu.yareader.tts.TTSControlService
 import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.BufferedWriter
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
+import androidx.work.*
+import java.io.*
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
+import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
+import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
+import org.eu.nl.syu.yareader.library.LibraryProcessingService
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+    private val log = SRLog.create("settings.viewmodel")
 
     private val _properties = MutableStateFlow(SRProperties())
     val properties: StateFlow<SRProperties> = _properties.asStateFlow()
@@ -71,6 +78,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val dbServiceAccessor = DBServiceAccessor(application)
     private val ttsControlServiceAccessor = TTSControlServiceAccessor(application)
+    private val libraryProcessingAccessor = LibraryProcessingAccessor(application)
     private var ttsBinder: TTSControlBinder? = null
 
     init {
@@ -82,7 +90,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 initTTS()
             }
         })
+        libraryProcessingAccessor.bind()
         loadFontFamilies()
+        scheduleAutoBackup()
+        
+        // Auto import on start if configured
+        if (_properties.value.getBool(PropNames.App.SYNC_AUTO_IMPORT, false)) {
+            syncNow()
+        }
     }
 
     private fun loadSettings() {
@@ -100,6 +115,41 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         newProps.setProperty(name, value)
         _properties.value = newProps
         saveSettings(newProps)
+
+        if (name == PropNames.App.SYNC_BACKUP_FREQUENCY) {
+            scheduleAutoBackup()
+        }
+    }
+
+    private fun scheduleAutoBackup() {
+        val context = getApplication<Application>()
+        val workManager = WorkManager.getInstance(context)
+        val frequency = _properties.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")?.toIntOrNull() ?: 0
+        
+        workManager.cancelUniqueWork("auto_backup")
+
+        if (frequency == 0) return
+
+        val intervalMinutes = when (frequency) {
+            1 -> 6 * 60L
+            2 -> 12 * 60L
+            3 -> 24 * 60L
+            4 -> 2 * 24 * 60L
+            5 -> 7 * 24 * 60L
+            else -> 0L
+        }
+
+        if (intervalMinutes > 0) {
+            val backupRequest = PeriodicWorkRequestBuilder<AutoBackupWorker>(intervalMinutes, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
+                .build()
+            
+            workManager.enqueueUniquePeriodicWork(
+                "auto_backup",
+                ExistingPeriodicWorkPolicy.UPDATE,
+                backupRequest
+            )
+        }
     }
 
     private fun saveSettings(props: SRProperties) {
@@ -109,6 +159,38 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             editor.putString(entry.key.toString(), entry.value.toString())
         }
         editor.apply()
+    }
+
+    fun setSyncDirectory(uri: Uri) {
+        val context = getApplication<Application>()
+        try {
+            // Take persistable URI permission
+            val takeFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            context.contentResolver.takePersistableUriPermission(uri, takeFlags)
+
+            // Create folder structure
+            val root = DocumentFile.fromTreeUri(context, uri)
+            if (root != null && root.isDirectory) {
+                val folders = listOf("files", "removed", "backup", "autobackup")
+                val created = mutableListOf<String>()
+                folders.forEach { name ->
+                    val existing = root.findFile(name)
+                    if (existing == null || !existing.isDirectory) {
+                        root.createDirectory(name)
+                        created.add(name)
+                    } else {
+                        created.add(name)
+                    }
+                }
+                
+                setSetting(PropNames.App.SYNC_DIR, uri.toString())
+                
+                Toast.makeText(context, context.getString(R.string.sync_folders_created, created.joinToString(", ")), Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(context, "Failed to set sync directory: ${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     fun resetToDefaults(defaults: Map<String, String>) {
@@ -221,7 +303,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             override fun onResult(result: Boolean) {
                 updateDictionarySize()
                 BackgroundThread.postGUI {
-                    Toast.makeText(getApplication(), if (result) R.string.the_file_was_imported_successfully else R.string.failed_to_import_file_, Toast.LENGTH_LONG).show()
+                    val messageResId = if (result) R.string.the_file_was_imported_successfully else R.string.failed_to_import_file_
+                    Toast.makeText(getApplication(), messageResId, Toast.LENGTH_LONG).show()
                 }
             }
         })
@@ -272,14 +355,35 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     jsonArray.put(bookJson)
                                 }
 
-                                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { os ->
-                                    BufferedWriter(OutputStreamWriter(os)).use { writer ->
-                                        writer.write(jsonArray.toString(2))
+                                    val application = getApplication<Application>()
+                                    application.contentResolver.openOutputStream(uri)?.use { os ->
+                                        BufferedWriter(OutputStreamWriter(os)).use { writer ->
+                                            writer.write(jsonArray.toString(2))
+                                        }
                                     }
-                                }
-                                BackgroundThread.postGUI {
-                                    Toast.makeText(getApplication(), R.string.reading_info_exported_successfully, Toast.LENGTH_SHORT).show()
-                                }
+                                    
+                                    // Also copy to sync directory if configured
+                                    val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "") ?: ""
+                                    if (syncDirUriString.isNotEmpty()) {
+                                        val syncDirUri = Uri.parse(syncDirUriString)
+                                        val root = DocumentFile.fromTreeUri(application, syncDirUri)
+                                        val backupDir = root?.findFile("backup")
+                                        if (backupDir != null && backupDir.isDirectory) {
+                                            val fileName = "manual-backup-${SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.US).format(Date())}.json"
+                                            val file = backupDir.createFile("application/json", fileName)
+                                            if (file != null) {
+                                                application.contentResolver.openOutputStream(file.uri)?.use { os ->
+                                                    BufferedWriter(OutputStreamWriter(os)).use { writer ->
+                                                        writer.write(jsonArray.toString(2))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    BackgroundThread.postGUI {
+                                        Toast.makeText(application, R.string.reading_info_exported_successfully, Toast.LENGTH_SHORT).show()
+                                    }
                             } catch (e: Exception) {
                                 BackgroundThread.postGUI {
                                     Toast.makeText(getApplication(), R.string.failed_to_export_reading_info, Toast.LENGTH_LONG).show()
@@ -343,7 +447,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         binder.restoreReadingInfo(books, object : DBService.BooleanResultCallback {
                             override fun onResult(result: Boolean) {
                                 BackgroundThread.postGUI {
-                                    Toast.makeText(getApplication(), if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
+                                    val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
+                                    Toast.makeText(getApplication(), messageResId, Toast.LENGTH_SHORT).show()
                                 }
                             }
                         })
@@ -376,9 +481,52 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
+    fun syncNow() {
+        val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "") ?: ""
+        if (syncDirUriString.isNotEmpty()) {
+            try {
+                val syncDirUri = Uri.parse(syncDirUriString)
+                val root = DocumentFile.fromTreeUri(getApplication(), syncDirUri)
+                val filesDir = root?.findFile("files")
+                if (filesDir != null && filesDir.isDirectory) {
+                    libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                        override fun run(binder: LibraryProcessingBinder) {
+                            binder.indexFolderUri(filesDir.uri)
+                        }
+                    })
+                } else {
+                    log.error("Sync directory 'files' folder not found")
+                }
+            } catch (e: Exception) {
+                log.error("Failed to start sync: $e")
+            }
+        }
+    }
+
+    fun setupSyncFolder(uri: Uri) {
+        val root = DocumentFile.fromTreeUri(getApplication(), uri) ?: return
+        if (!root.isDirectory) return
+        
+        val files = root.findFile("files") ?: root.createDirectory("files")
+        val removed = root.findFile("removed") ?: root.createDirectory("removed")
+        val backup = root.findFile("backup") ?: root.createDirectory("backup")
+        
+        if (files != null && removed != null && backup != null) {
+            setSetting(PropNames.App.SYNC_DIR, uri.toString())
+            BackgroundThread.postGUI {
+                Toast.makeText(getApplication(), R.string.sync_folder_setup_successful, Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            BackgroundThread.postGUI {
+                Toast.makeText(getApplication(), R.string.failed_to_setup_sync_folder, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         dbServiceAccessor.unbind()
         ttsControlServiceAccessor.unbind()
+        libraryProcessingAccessor.unbind()
     }
 }

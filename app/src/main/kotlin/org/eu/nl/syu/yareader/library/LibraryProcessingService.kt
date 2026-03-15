@@ -343,6 +343,33 @@ class LibraryProcessingService : AbstractService("library") {
         })
     }
 
+    internal fun indexFolderUri(folderUri: Uri) {
+        postTask(object : AbstractTask("indexFolderUri") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mProcessStatus.reset()
+                    if (mBusy) {
+                        mProgressCallback?.let {
+                            mCallbackHandler?.post {
+                                it.onError(
+                                    LibraryProcessingBinder.ErrorStatus.Busy
+                                )
+                            }
+                        }
+                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
+                        return
+                    }
+                    mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderLink
+                    mBusy = true
+                }
+                indexFolderUriImpl(folderUri)
+                synchronized(mLocker) {
+                    mBusy = false
+                }
+            }
+        })
+    }
+
     internal fun importFonts(folderUri: Uri) {
         postTask(object : AbstractTask("importFonts") {
             override fun work() {
@@ -1699,6 +1726,230 @@ class LibraryProcessingService : AbstractService("library") {
             return true
         }
         return false
+    }
+
+    private fun indexFolderUriImpl(folderUri: Uri) {
+        val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            ActivityCompat.checkSelfPermission(
+                this@LibraryProcessingService,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        else true
+        val pseudoFolderName = "${folderUri.path}"
+        if (allowNotify) {
+            val notification = buildProgressNotification(
+                pseudoFolderName,
+                LibraryProcessingBinder.OperationType.FolderLink,
+                -1,
+                -1
+            )
+            mNotificationManagerCompat.notify(NOTIFICATION_PROGRESS_ID, notification)
+        }
+        synchronized(mLocker) {
+            mProcessStatus.started = true
+        }
+        mProgressCallback?.let { mCallbackHandler?.post { it.onStarted() } }
+
+        // enumerate files in folder
+        val files = ArrayList<DocumentFile>()
+        try {
+            val dir = DocumentFile.fromTreeUri(this@LibraryProcessingService, folderUri)
+            if (null != dir) {
+                val enumRes = enumFilesInFolderUri(dir, files)
+                if (!enumRes) {
+                    synchronized(mLocker) {
+                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.NoPermissions
+                    }
+                    mProgressCallback?.let { mCallbackHandler?.post { it.onError(LibraryProcessingBinder.ErrorStatus.NoPermissions) } }
+                }
+            }
+        } catch (e: Exception) {
+            log.error("Failed to enumerate directory: $e")
+        }
+
+        if (allowNotify) {
+            val notification =
+                buildProgressNotification(
+                    pseudoFolderName,
+                    LibraryProcessingBinder.OperationType.FolderLink,
+                    0,
+                    files.size
+                )
+            mNotificationManagerCompat.notify(NOTIFICATION_PROGRESS_ID, notification)
+        }
+        log.info("${files.size} files found")
+
+        val fileList = ArrayList<DocfFileItem>()
+        for (file in files) {
+            val itemPath = Utils.getNativeFile(file, true)?.absolutePath ?: run {
+                Utils.getPseudoFilePath(file)?.let { "stream:/${it}" } ?: run { "" }
+            }
+            fileList.add(DocfFileItem(file, itemPath, LibraryProcessingBinder.ItemStatus.Unprocessed))
+        }
+        synchronized(mLocker) {
+            mProcessStatus.totalFiles = fileList.size
+        }
+
+        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+        val sema = Object()
+        if (fileList.isNotEmpty()) {
+            log.info("search in DB previously added...")
+            var existCount = 0
+            synchronized(sema) {
+                BackgroundThread.postBackground {
+                    mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                        override fun run(binder: DBServiceBinder) {
+                            for ((i, file) in fileList.withIndex()) {
+                                binder.findBooksByPathName(
+                                    file.filePath,
+                                    object : DBService.BookSearchCallback {
+                                        override fun onBooksFound(books: Collection<BookInfo>?) {
+                                            if (!books.isNullOrEmpty()) {
+                                                file.status = LibraryProcessingBinder.ItemStatus.SkippedCopy
+                                                existCount++
+                                            }
+                                            if (i == fileList.size - 1) {
+                                                synchronized(sema) { sema.notify() }
+                                            }
+                                        }
+                                    })
+                            }
+                        }
+                    })
+                }
+                sema.wait()
+            }
+            log.info("search complete, $existCount books already in DB (from ${fileList.size})")
+        }
+
+        val exclPatterns = ArrayList<Pattern>().also {
+            for (pattern in SCANDIR_IGNORE_FILE_PATTERNS)
+                it.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE))
+        }
+
+        var addedCount = 0
+        var skippedCount = 0
+        var canceled = false
+        var docViewInstance: LVDocViewWrapper? = null
+        val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
+        val contentResolver = applicationContext.contentResolver
+
+        if (fileList.isNotEmpty()) {
+            val partsCount = (fileList.size + MAX_PART_SIZE - 1) / MAX_PART_SIZE
+            for (partNo in 0 until partsCount) {
+                if (canceled) break
+                val bookInfoToSave = ArrayList<BookInfo>()
+                val bookCovers = HashMap<BookInfo, ByteArray>()
+                synchronized(sema) {
+                    BackgroundThread.postBackground {
+                        for (j in 0 until MAX_PART_SIZE) {
+                            val i = partNo * MAX_PART_SIZE + j
+                            val item = if (i < fileList.size) fileList[i] else break
+                            if (item.status != LibraryProcessingBinder.ItemStatus.Unprocessed) {
+                                skippedCount++
+                                continue
+                            }
+                            synchronized(mLocker) {
+                                canceled = mStopRequested
+                                mProcessStatus.processedItems[item.filePath] = item.status
+                            }
+                            if (canceled) break
+                            
+                            val basename = item.docFile.name ?: ""
+                            val docType = DocumentFormat.byExtension(basename)
+                            if (null == docType || DocumentFormat.NONE == docType)
+                                item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
+                            for (pattern in exclPatterns) {
+                                if (pattern.matcher(basename).matches())
+                                    item.status = LibraryProcessingBinder.ItemStatus.Excluded
+                            }
+
+                            if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
+                                synchronized(mLocker) { mProcessStatus.currentItem = item.filePath }
+                                mProgressCallback?.let { mCallbackHandler?.post { it.onItemProcessing(item.filePath) } }
+                                
+                                val nativeFile = Utils.getNativeFile(item.docFile, true)
+                                val fileData = if (null == nativeFile) Utils.readFromDocFile(contentResolver, item.docFile) else null
+                                
+                                if (null != nativeFile || null != fileData) {
+                                    val docView = docViewInstance ?: run {
+                                        LVDocViewWrapper().apply { createDocView() }.also { docViewInstance = it }
+                                    }
+                                    val openRes = if (null != nativeFile) docView.loadDocument(nativeFile.absolutePath, true)
+                                                  else if (null != fileData) docView.loadDocument(fileData, item.filePath, true)
+                                                  else false
+                                    if (openRes) {
+                                        val bookInfo = BookInfo(item.filePath)
+                                        docView.updateBookInfo(bookInfo, true, genresCollection)
+                                        item.status = LibraryProcessingBinder.ItemStatus.Ok
+                                        addedCount++
+                                        bookInfoToSave.add(bookInfo)
+                                        docView.getBookCoverData()?.let { bookCovers.put(bookInfo, it) }
+                                    } else {
+                                        item.status = LibraryProcessingBinder.ItemStatus.Failed
+                                        skippedCount++
+                                    }
+                                } else {
+                                    item.status = LibraryProcessingBinder.ItemStatus.Failed
+                                    skippedCount++
+                                }
+                            } else {
+                                skippedCount++
+                            }
+                            
+                            if (allowNotify) {
+                                mNotificationManagerCompat.notify(NOTIFICATION_PROGRESS_ID, buildProgressNotification(pseudoFolderName, LibraryProcessingBinder.OperationType.FolderLink, i + 1, fileList.size))
+                            }
+                            synchronized(mLocker) {
+                                mProcessStatus.processedItems[item.filePath] = item.status
+                                mProcessStatus.percent = 100 * (i + 1) / fileList.size
+                                mProcessStatus.addedCount = addedCount
+                                mProcessStatus.skippedCount = skippedCount
+                            }
+                            mProgressCallback?.let { mCallbackHandler?.post {
+                                it.onItemProcessed(item.filePath, item.status)
+                                it.onProgress(100 * (i + 1) / fileList.size, addedCount, skippedCount, fileList.size)
+                            }}
+                        }
+                        synchronized(sema) { sema.notify() }
+                    }
+                    sema.wait()
+                }
+
+                if (bookInfoToSave.isNotEmpty()) {
+                    synchronized(sema) {
+                        BackgroundThread.postBackground {
+                            mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                                override fun run(binder: DBServiceBinder) {
+                                    binder.saveMultipleBookInfo(bookInfoToSave, object : DBService.BooksOperationCallback {
+                                        override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
+                                            val savedCovers = HashMap<BookInfo, ByteArray>()
+                                            result?.forEach { (bi, res) -> if (res) bookCovers[bi]?.let { savedCovers[bi] = it } }
+                                            if (savedCovers.isNotEmpty()) {
+                                                binder.saveMultipleBookCoverData(savedCovers, object : DBService.BooksOperationCallback {
+                                                    override fun onBooksProcessed(res: Map<BookInfo, Boolean>?) {
+                                                        synchronized(sema) { sema.notify() }
+                                                    }
+                                                })
+                                            } else {
+                                                synchronized(sema) { sema.notify() }
+                                            }
+                                        }
+                                    })
+                                }
+                            })
+                        }
+                        sema.wait()
+                    }
+                }
+            }
+        }
+        docViewInstance?.recycle()
+        synchronized(mLocker) {
+            mProcessStatus.completed = true
+            mProcessStatus.percent = 100
+        }
+        mProgressCallback?.let { mCallbackHandler?.post { it.onDone() } }
     }
 
     private fun buildProgressNotification(

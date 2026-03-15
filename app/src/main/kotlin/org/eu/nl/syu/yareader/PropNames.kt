@@ -258,6 +258,12 @@ object PropNames {
         const val STARTUP_ACTION_LAST_BOOK = 0
         const val STARTUP_ACTION_RECENT_BOOKS = 1
         const val STARTUP_ACTION_LIBRARY = 2
+
+        // Sync and Backup
+        const val SYNC_DIR = "app.sync.dir"
+        const val SYNC_BACKUP_FREQUENCY = "app.sync.backup.frequency"
+        const val SYNC_BACKUP_COUNT = "app.sync.backup.count"
+        const val SYNC_AUTO_IMPORT = "app.sync.auto.import"
     }
 
     // per document properties

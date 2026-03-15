@@ -117,6 +117,10 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
         service.indexFolder(folderPath)
     }
 
+    fun indexFolderUri(folderUri: Uri) {
+        service.indexFolderUri(folderUri)
+    }
+
     fun importFonts(folderUri: Uri) {
         service.importFonts(folderUri)
     }
