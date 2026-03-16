@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Star
@@ -34,16 +35,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.R
@@ -68,7 +70,7 @@ internal fun LibraryBookItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp),
+                .padding(0.dp, 0.dp, 8.dp, 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LibraryBookCover(
@@ -170,8 +172,7 @@ private fun LibraryBookMetaInfo(book: BookInfo) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val percent = book.lastPosition?.percent
         if (percent != null) {
-            val progress = (percent / 100f).roundToInt().coerceIn(0, 100)
-            LibraryBookProgress(progress = progress)
+            LibraryBookProgress(percentHundredths = percent.coerceIn(0, 10000))
         }
         if (book.rating in 1..5) {
             LibraryBookRating(rating = book.rating.toFloat())
@@ -180,13 +181,16 @@ private fun LibraryBookMetaInfo(book: BookInfo) {
 }
 
 @Composable
-private fun LibraryBookProgress(progress: Int) {
+private fun LibraryBookProgress(percentHundredths: Int) {
+    val progress = (percentHundredths.toFloat() / 10000f).coerceIn(0f, 1f)
+    val progressLabel = "${formatProgressPercent(percentHundredths)}%"
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         LinearProgressIndicator(
-            progress = { progress / 100f },
+            progress = { progress },
             modifier = Modifier
                 .weight(1f)
                 .height(6.dp),
@@ -195,10 +199,12 @@ private fun LibraryBookProgress(progress: Int) {
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "($progress%)",
-            style = MaterialTheme.typography.labelSmall,
+            text = "($progressLabel)",
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(64.dp)
         )
     }
 }
@@ -224,13 +230,23 @@ private fun LibraryBookRating(rating: Float) {
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .size(14.dp)
-                        .graphicsLayer {
-                            scaleX = fill.coerceIn(0f, 1f)
-                            scaleY = fill.coerceIn(0f, 1f)
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
+                        .drawWithContent {
+                            clipRect(right = size.width * fill.coerceIn(0f, 1f)) {
+                                this@drawWithContent.drawContent()
+                            }
                         }
                 )
             }
         }
+    }
+}
+
+private fun formatProgressPercent(percentHundredths: Int): String {
+    val normalized = percentHundredths.coerceIn(0, 10000)
+    val value = normalized / 100f
+    return if (normalized % 100 == 0) {
+        (normalized / 100).toString()
+    } else {
+        String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
     }
 }

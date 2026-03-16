@@ -326,6 +326,7 @@
     <string name="tab_import">Import</string>
     <string name="navigation_debug">Navigation debug</string>
     <string name="reading_progress_">reading progress - %s</string>
+    <string name="reading_progress_label">Reading progress</string>
     <string name="last_read_at_">Last read at %s</string>
     <string name="library_searchbar_hint">Find your next read by title, author, or series</string>
     <string name="by_author_ascending">By author (ascending)</string>

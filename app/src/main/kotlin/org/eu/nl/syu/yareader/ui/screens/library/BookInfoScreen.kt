@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
@@ -133,12 +134,15 @@ fun BookInfoScreen(
     var positionPercentText by remember {
         mutableStateOf(readingPositionPercent(initialBookInfo.lastPosition?.percent ?: 0))
     }
+    val initialPageCounter = remember(initialBookInfo.id, initialBookInfo.lastPosition?.posText) {
+        parsePageCounter(initialBookInfo.lastPosition?.posText)
+    }
+    val maxPageCount = initialPageCounter?.second
+    var currentPageText by remember(initialBookInfo.id, maxPageCount) {
+        mutableStateOf(initialPageCounter?.first?.toString() ?: "")
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-
-    val readingProgress = remember(initialBookInfo.lastPosition) {
-        ((initialBookInfo.lastPosition?.percent ?: 0).toFloat() / 100f).roundToInt().coerceIn(0, 100)
-    }
 
     fun currentReadingTimeMillis(): Long {
         val hours = readingHours.filter { it.isDigit() }.toIntOrNull()?.coerceAtLeast(0) ?: 0
@@ -150,6 +154,20 @@ fun BookInfoScreen(
     fun currentReadingPercentHundredths(): Int {
         val percent = positionPercentText.toFloatOrNull()?.coerceIn(0f, 100f) ?: 0f
         return (percent * 100f).roundToInt().coerceIn(0, 10000)
+    }
+
+    fun pageCounterTextOrNull(): String? {
+        val maxPages = maxPageCount ?: return null
+        val currentPage = currentPageText.toIntOrNull()?.coerceIn(1, maxPages) ?: return null
+        return "$currentPage/$maxPages"
+    }
+
+    fun updatePercentFromPageCounter(input: String) {
+        val maxPages = maxPageCount ?: return
+        val currentPage = input.toIntOrNull()?.coerceIn(1, maxPages) ?: return
+        val rawPercent = ((currentPage - 1).toFloat() / maxPages.toFloat()) * 100f
+        val normalized = (rawPercent * 100f).roundToInt().coerceIn(0, 10000)
+        positionPercentText = readingPositionPercent(normalized)
     }
 
     fun buildBookInfo(): BookInfo {
@@ -166,9 +184,13 @@ fun BookInfoScreen(
             updated.readingStatus = BookInfo.ReadingStatus.byOrdinal(statusOrdinal)
             val totalMillis = currentReadingTimeMillis()
             val progressHundredths = currentReadingPercentHundredths()
+            val pageCounterText = pageCounterTextOrNull()
             if (updated.lastPosition != null) {
                 updated.lastPosition?.readingTime = totalMillis
                 updated.lastPosition?.percent = progressHundredths
+                if (maxPageCount != null && maxPageCount > 0) {
+                    updated.lastPosition?.posText = pageCounterText
+                }
                 if (updated.lastPosition?.startPos.isNullOrEmpty()) {
                     updated.lastPosition?.startPos = ""
                 }
@@ -179,7 +201,7 @@ fun BookInfoScreen(
                     startPos = ""
                     endPos = null
                     titleText = null
-                    posText = null
+                    posText = if (maxPageCount != null && maxPageCount > 0) pageCounterText else null
                     timeStamp = System.currentTimeMillis()
                     readingTime = totalMillis
                 }
@@ -200,7 +222,9 @@ fun BookInfoScreen(
                 baseline.rating != rating.roundToInt().coerceIn(0, 5) ||
                 baseline.readingStatus.ordinal != statusOrdinal ||
                 (baseline.lastPosition?.readingTime ?: 0L) != currentReadingTimeMillis() ||
-                (baseline.lastPosition?.percent ?: 0) != currentReadingPercentHundredths()
+                (baseline.lastPosition?.percent ?: 0) != currentReadingPercentHundredths() ||
+                ((maxPageCount != null && maxPageCount > 0) &&
+                    (baseline.lastPosition?.posText ?: "") != (pageCounterTextOrNull() ?: ""))
     }
 
     fun requestExit(action: PendingExitAction) {
@@ -346,6 +370,9 @@ fun BookInfoScreen(
                     )
                     Spacer(modifier = Modifier.size(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
+                        val progressHundredths = currentReadingPercentHundredths()
+                        val progressLabel = "${readingPositionPercent(progressHundredths)}%"
+
                         Text(
                             text = initialBookInfo.fileInfo.fileName ?: stringResource(R.string.untitled),
                             style = MaterialTheme.typography.titleSmall,
@@ -353,16 +380,48 @@ fun BookInfoScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = stringResource(R.string.reading_progress_),
+                            text = stringResource(R.string.reading_progress_label),
                             style = MaterialTheme.typography.labelMedium
                         )
                         LinearProgressIndicator(
-                            progress = { readingProgress / 100f },
+                            progress = { progressHundredths / 10000f },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp)
                         )
-                        Text(text = "$readingProgress%", style = MaterialTheme.typography.bodySmall)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (maxPageCount != null && maxPageCount > 0) {
+                                OutlinedTextField(
+                                    value = currentPageText,
+                                    onValueChange = { next ->
+                                        val filtered = next.filter(Char::isDigit)
+                                            .take(maxPageCount.toString().length)
+                                        currentPageText = filtered
+                                        updatePercentFromPageCounter(filtered)
+                                    },
+                                    modifier = Modifier.width(88.dp),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(
+                                    text = "/ $maxPageCount",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                            Text(
+                                text = progressLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }
@@ -412,7 +471,7 @@ fun BookInfoScreen(
                     color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
-                        text = String.format(Locale.getDefault(), "%.2f/5", rating),
+                        text = String.format(Locale.getDefault(), "%.2f", rating),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -459,24 +518,26 @@ fun BookInfoScreen(
                 )
             }
 
-            OutlinedTextField(
-                value = positionPercentText,
-                onValueChange = {
-                    val filtered = it.filter { ch -> ch.isDigit() || ch == '.' }
-                    val oneDot = filtered.indexOf('.')
-                    positionPercentText = if (oneDot >= 0) {
-                        val head = filtered.substring(0, oneDot + 1)
-                        val tail = filtered.substring(oneDot + 1).replace(".", "").take(2)
-                        (head + tail).take(6)
-                    } else {
-                        filtered.take(3)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(R.string.status_position_percent)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-            )
+            if (maxPageCount == null || maxPageCount <= 0) {
+                OutlinedTextField(
+                    value = positionPercentText,
+                    onValueChange = {
+                        val filtered = it.filter { ch -> ch.isDigit() || ch == '.' }
+                        val oneDot = filtered.indexOf('.')
+                        positionPercentText = if (oneDot >= 0) {
+                            val head = filtered.substring(0, oneDot + 1)
+                            val tail = filtered.substring(oneDot + 1).replace(".", "").take(2)
+                            (head + tail).take(6)
+                        } else {
+                            filtered.take(3)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.status_position_percent)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+            }
 
             HorizontalDivider()
 
@@ -764,4 +825,18 @@ private fun readingPositionPercent(percentHundredths: Int): String {
     } else {
         String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
     }
+}
+
+private fun parsePageCounter(posText: String?): Pair<Int, Int>? {
+    val text = posText?.trim().orEmpty()
+    if (text.isEmpty()) {
+        return null
+    }
+    val match = Regex("(\\d+)\\s*/\\s*(\\d+)").find(text) ?: return null
+    val current = match.groupValues[1].toIntOrNull() ?: return null
+    val total = match.groupValues[2].toIntOrNull() ?: return null
+    if (total <= 0) {
+        return null
+    }
+    return Pair(current.coerceIn(1, total), total)
 }
