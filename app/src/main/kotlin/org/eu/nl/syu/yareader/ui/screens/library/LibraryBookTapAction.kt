@@ -6,7 +6,7 @@ enum class LibraryBookTapAction(val code: String) {
 
     companion object {
         fun fromCode(code: String?): LibraryBookTapAction {
-            return values().firstOrNull { it.code == code } ?: OpenBookInfo
+            return entries.firstOrNull { it.code == code } ?: OpenBookInfo
         }
     }
 }

@@ -47,6 +47,9 @@ sealed interface AppNavigationEvent {
  */
 object NavigationCoordinator {
 
+    const val EXTRA_NAV_ORIGIN = "navOrigin"
+    private const val NAV_ORIGIN_COORDINATOR = "coordinator"
+
     data class NavTraceEntry(
         val timestampMs: Long,
         val from: String,
@@ -65,6 +68,7 @@ object NavigationCoordinator {
             is AppNavigationEvent.OpenLibrary -> {
                 from.startActivity(Intent(from, StartupActivity::class.java).apply {
                     setPackage(from.packageName)
+                    putExtra(EXTRA_NAV_ORIGIN, NAV_ORIGIN_COORDINATOR)
                     putExtra(LibraryActivity.EXTRA_PAGE_NO, event.pageNo)
                     putExtra(LibraryActivity.EXTRA_LAUNCH_SOURCE, event.launchSource.name)
                     putExtra(LibraryActivity.EXTRA_RETURN_TARGET, event.returnTarget.name)
@@ -80,6 +84,7 @@ object NavigationCoordinator {
                 }
                 from.startActivity(readerIntent.apply {
                     setPackage(from.packageName)
+                    putExtra(EXTRA_NAV_ORIGIN, NAV_ORIGIN_COORDINATOR)
                     putExtra(ReaderActivity.EXTRA_STARTUP_MODE, event.startupMode.name)
                 })
             }
@@ -98,6 +103,23 @@ object NavigationCoordinator {
 
     fun formatTimestamp(timestampMs: Long): String {
         return timeFormatter.format(Date(timestampMs))
+    }
+
+    fun isCoordinatorLaunch(intent: Intent?): Boolean {
+        return intent?.getStringExtra(EXTRA_NAV_ORIGIN) == NAV_ORIGIN_COORDINATOR
+    }
+
+    fun debugWarnIfBypassed(
+        entryPoint: String,
+        intent: Intent?,
+        expectedExternalEntry: Boolean
+    ) {
+        if (!BuildConfig.DEBUG || expectedExternalEntry) return
+        if (isCoordinatorLaunch(intent)) return
+        log.warn(
+            "debugWarnIfBypassed(): $entryPoint launched without coordinator marker; " +
+                "action=${intent?.action}, data=${intent?.dataString}"
+        )
     }
 
     private fun recordTrace(from: String, event: AppNavigationEvent) {

@@ -40,11 +40,13 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.NavigationDebugScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
+import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 open class LibraryActivity : AppCompatActivity() {
 
     internal val viewModel: MainViewModel by viewModels()
+    private val navContextViewModel: LibraryNavigationViewModel by viewModels()
     private val libraryViewModel: LibraryViewModel by viewModels()
     private var mSettingsManager: SettingsManager? = null
     private val settings: SRProperties
@@ -52,10 +54,6 @@ open class LibraryActivity : AppCompatActivity() {
 
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
-    private var mLaunchSource = LibraryLaunchSource.EXTERNAL
-    private var mReturnTarget = LibraryReturnTarget.NONE
-    private var mReaderSessionId: String? = null
-    private var mInitialPageNo = 0
     private var mBookCoverManager: BookCoverManager? = null
     private var mCurrentThemeResId: Int = -1
 
@@ -66,22 +64,14 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         log.debug("onCreate()")
-        savedInstanceState?.let {
-            mLaunchSource = parseLaunchSource(it.getString(EXTRA_LAUNCH_SOURCE))
-            mReturnTarget = parseReturnTarget(it.getString(EXTRA_RETURN_TARGET))
-            mReaderSessionId = it.getString(EXTRA_READER_SESSION_ID)
-            mInitialPageNo = it.getInt(EXTRA_PAGE_NO, 0)
-        }
-        intent?.let {
-            mLaunchSource = parseLaunchSource(it.getStringExtra(EXTRA_LAUNCH_SOURCE))
-            mReturnTarget = parseReturnTarget(it.getStringExtra(EXTRA_RETURN_TARGET))
-            mReaderSessionId = it.getStringExtra(EXTRA_READER_SESSION_ID)
-            mInitialPageNo = it.getIntExtra(EXTRA_PAGE_NO, mInitialPageNo)
-        }
-        log.debug(
-            "navContext: launchSource=$mLaunchSource, returnTarget=$mReturnTarget, " +
-                "readerSessionId=$mReaderSessionId, initialPage=$mInitialPageNo"
-        )
+        val savedPageNo = savedInstanceState?.getInt(EXTRA_PAGE_NO, 0) ?: 0
+        val intentPageNo = intent?.getIntExtra(EXTRA_PAGE_NO, savedPageNo) ?: savedPageNo
+        val launchSourceRaw = intent?.getStringExtra(EXTRA_LAUNCH_SOURCE)
+            ?: savedInstanceState?.getString(EXTRA_LAUNCH_SOURCE)
+        val returnTargetRaw = intent?.getStringExtra(EXTRA_RETURN_TARGET)
+            ?: savedInstanceState?.getString(EXTRA_RETURN_TARGET)
+        val readerSessionId = intent?.getStringExtra(EXTRA_READER_SESSION_ID)
+            ?: savedInstanceState?.getString(EXTRA_READER_SESSION_ID)
         mSettingsManager = SettingsManager(this, object : SettingsManager.OnSettingsChangeListener {
             override fun onSettingsChanged(props: SRProperties, oldProps: SRProperties?) {
                 // Firstly apply this activity options
@@ -100,6 +90,26 @@ open class LibraryActivity : AppCompatActivity() {
 
         // Only after theme & language is set we can init UI
         super.onCreate(savedInstanceState)
+
+        navContextViewModel.initialize(
+            launchSourceRaw = launchSourceRaw,
+            returnTargetRaw = returnTargetRaw,
+            readerSessionId = readerSessionId,
+            pageNo = intentPageNo
+        )
+        val isExpectedExternalEntry = intent?.action == Intent.ACTION_MAIN ||
+            intent?.action == "org.eu.nl.syu.yareader.LibraryActivity"
+        NavigationCoordinator.debugWarnIfBypassed(
+            entryPoint = this::class.java.simpleName,
+            intent = intent,
+            expectedExternalEntry = isExpectedExternalEntry
+        )
+        log.debug(
+            "navContext: launchSource=${navContextViewModel.launchSource}, " +
+                "returnTarget=${navContextViewModel.returnTarget}, " +
+                "readerSessionId=${navContextViewModel.readerSessionId}, " +
+                "initialPage=${navContextViewModel.initialPage}"
+        )
 
         Utils.retrieveAndUseDPI(this)
 
@@ -155,7 +165,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     navController.navigate(LibraryRoutes.History)
                                 },
                                 onShowNavDebug = { navController.navigate(LibraryRoutes.NavigationDebug) },
-                                initialPage = mInitialPageNo,
+                                initialPage = navContextViewModel.initialPage,
                                 activity = this@LibraryActivity,
                                 libraryViewModel = libraryViewModel,
                                 bookCoverManager = mBookCoverManager,
@@ -275,9 +285,9 @@ open class LibraryActivity : AppCompatActivity() {
                     composable(LibraryRoutes.NavigationDebug) {
                         Surface(modifier = Modifier.fillMaxSize()) {
                             NavigationDebugScreen(
-                                launchSource = mLaunchSource.name,
-                                returnTarget = mReturnTarget.name,
-                                readerSessionId = mReaderSessionId,
+                                launchSource = navContextViewModel.launchSource.name,
+                                returnTarget = navContextViewModel.returnTarget.name,
+                                readerSessionId = navContextViewModel.readerSessionId,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }
@@ -286,14 +296,6 @@ open class LibraryActivity : AppCompatActivity() {
             }
         }
 
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putString(EXTRA_LAUNCH_SOURCE, mLaunchSource.name)
-        outState.putString(EXTRA_RETURN_TARGET, mReturnTarget.name)
-        outState.putString(EXTRA_READER_SESSION_ID, mReaderSessionId)
-        outState.putInt(EXTRA_PAGE_NO, mInitialPageNo)
     }
 
     override fun onResume() {
@@ -374,19 +376,22 @@ open class LibraryActivity : AppCompatActivity() {
             dialog.showDialog(this)
         } else {
             // open book for reading
-            log.debug("openBookInReaderViewImpl(): returnTarget=$mReturnTarget, readerSessionId=$mReaderSessionId")
+            log.debug(
+                "openBookInReaderViewImpl(): returnTarget=${navContextViewModel.returnTarget}, " +
+                    "readerSessionId=${navContextViewModel.readerSessionId}"
+            )
             NavigationCoordinator.navigate(this, AppNavigationEvent.OpenReader(openUri = openUri))
-            if (mReturnTarget == LibraryReturnTarget.READER)
+            if (navContextViewModel.returnTarget == LibraryReturnTarget.READER)
                 NavigationCoordinator.navigate(this, AppNavigationEvent.CloseCurrent)
         }
     }
 
-    private fun openBookInfoFresh(bookInfo: BookInfo, onLoaded: (BookInfo) -> Unit) {
+    private fun openBookInfoFresh(sourceBookInfo: BookInfo, onLoaded: (BookInfo) -> Unit) {
         mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
             override fun run(binder: DBServiceBinder) {
-                binder.loadBookInfo(bookInfo.fileInfo, object : DBService.BookInfoLoadingCallback {
-                    override fun onBooksInfoLoaded(loadedBookInfo: BookInfo?) {
-                        onLoaded(BookInfo(loadedBookInfo ?: bookInfo))
+                binder.loadBookInfo(sourceBookInfo.fileInfo, object : DBService.BookInfoLoadingCallback {
+                    override fun onBooksInfoLoaded(bookInfo: BookInfo?) {
+                        onLoaded(BookInfo(bookInfo ?: sourceBookInfo))
                     }
                 })
             }
@@ -400,22 +405,6 @@ open class LibraryActivity : AppCompatActivity() {
         const val EXTRA_PAGE_NO = "pageNo"
         val TABS_COUNT = if (BuildConfig.ENABLE_INT_FM) 4 else 3
         private val log = SRLog.create("library")
-
-        private fun parseLaunchSource(raw: String?): LibraryLaunchSource {
-            return try {
-                LibraryLaunchSource.valueOf(raw ?: LibraryLaunchSource.EXTERNAL.name)
-            } catch (_: Exception) {
-                LibraryLaunchSource.EXTERNAL
-            }
-        }
-
-        private fun parseReturnTarget(raw: String?): LibraryReturnTarget {
-            return try {
-                LibraryReturnTarget.valueOf(raw ?: LibraryReturnTarget.NONE.name)
-            } catch (_: Exception) {
-                LibraryReturnTarget.NONE
-            }
-        }
     }
 }
 

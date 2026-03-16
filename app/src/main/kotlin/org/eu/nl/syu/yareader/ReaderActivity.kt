@@ -721,6 +721,13 @@ class ReaderActivity : AppCompatActivity() {
     override fun onStart() {
         log.debug("onStart() enter")
         super.onStart()
+        val isExpectedExternalEntry =
+            intent?.action == Intent.ACTION_MAIN || intent?.action == Intent.ACTION_VIEW
+        NavigationCoordinator.debugWarnIfBypassed(
+            entryPoint = this::class.java.simpleName,
+            intent = intent,
+            expectedExternalEntry = isExpectedExternalEntry
+        )
         val startupMode = parseReaderStartupMode(intent?.getStringExtra(EXTRA_STARTUP_MODE))
         log.debug("onStart(): mJustCreated=$mJustCreated, startupMode=$startupMode")
         if (mJustCreated) {
