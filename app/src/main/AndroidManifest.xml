@@ -31,14 +31,23 @@
         android:theme="@style/AppTheme.Light">
 
         <activity
-            android:name=".ReaderActivity"
-            android:configChanges="orientation|keyboardHidden|locale|screenSize|screenLayout|layoutDirection|uiMode"
-            android:exported="true"
-            android:screenOrientation="fullUser">
+            android:name=".StartupActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="org.eu.nl.syu.yareader.LibraryActivity" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ReaderActivity"
+            android:configChanges="orientation|keyboardHidden|locale|screenSize|screenLayout|layoutDirection|uiMode"
+            android:exported="true"
+            android:screenOrientation="fullUser">
             <intent-filter>
                 <action android:name="org.eu.nl.syu.yareader.ReaderActivity" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -169,16 +178,6 @@
                 <data android:mimeType="chemical/x-chemdraw" />
                 <!-- pdb -->
                 <data android:mimeType="chemical/x-pdb" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".LibraryActivity"
-            android:exported="false"
-            android:label="@string/title_activity_library">
-            <intent-filter>
-                <action android:name="org.eu.nl.syu.yareader.LibraryActivity" />
-                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 

@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -116,7 +117,10 @@ fun RecentBookItem(
             BookCover(
                 book = book,
                 bookCoverManager = bookCoverManager,
-                modifier = Modifier.size(60.dp, 90.dp)
+                coverHeight = LibraryUiDefaults.RECENT_COVER_HEIGHT,
+                modifier = Modifier
+                    .height(LibraryUiDefaults.RECENT_COVER_HEIGHT)
+                    .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
             )
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -166,16 +170,21 @@ fun RecentBookItem(
 fun BookCover(
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
+    coverHeight: androidx.compose.ui.unit.Dp = LibraryUiDefaults.RECENT_COVER_HEIGHT,
     modifier: Modifier = Modifier
 ) {
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val density = LocalDensity.current
+    val (coverWidthPx, coverHeightPx) = remember(density, coverHeight) {
+        LibraryUiDefaults.coverRequestSizePx(density, coverHeight)
+    }
     
-    LaunchedEffect(book.id, bookCoverManager) {
+    LaunchedEffect(book.id, bookCoverManager, coverWidthPx, coverHeightPx) {
         if (bookCoverManager != null) {
             bookCoverManager.getBookCoverDrawable(
                 book,
-                120, // maxWidth
-                180, // maxHeight
+                coverWidthPx,
+                coverHeightPx,
                 object : BookCoverManager.BookCoverDrawableResultCallback {
                     override fun onResult(drawable: android.graphics.drawable.Drawable?) {
                         if (drawable is BitmapDrawable) {

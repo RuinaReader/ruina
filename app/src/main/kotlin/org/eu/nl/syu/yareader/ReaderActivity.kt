@@ -95,6 +95,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.Date
+import java.util.UUID
 import java.util.regex.Pattern
 import kotlin.math.abs
 
@@ -326,7 +327,16 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         override fun openLibrary(pageNo: Int) {
-            openLibraryImpl(pageNo, returnToReaderOnOpenBook = true)
+            log.debug("openLibrary(): pageNo=$pageNo, readerSessionId=$mReaderSessionId")
+            NavigationCoordinator.navigate(
+                this@ReaderActivity,
+                AppNavigationEvent.OpenLibrary(
+                    pageNo = pageNo,
+                    launchSource = LibraryLaunchSource.READER,
+                    returnTarget = LibraryReturnTarget.READER,
+                    readerSessionId = mReaderSessionId
+                )
+            )
         }
 
         override fun openFileSelector() {
@@ -350,18 +360,12 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         override fun exitReader() {
-            //finish()
-            finishAffinity()
-            // Send broadcast to close all app activity
-            val data = Intent()
-            data.setPackage(packageName)
-            data.putExtra("action", "finish")
-            data.action = "${ReaderActivity::class.qualifiedName}.action"
-            sendBroadcast(data)
+            NavigationCoordinator.navigate(this@ReaderActivity, AppNavigationEvent.ExitApp)
         }
     }
 
     private var mVersion = "0.0"
+    private var mReaderSessionId = ""
     private var mJustCreated = false
     private var mInForeground = false
     private var mIsLargeLayout = false
@@ -373,6 +377,7 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var mBottomReaderToolbarView: ViewGroup
     private var mReaderOverflowMenu: PopupMenu? = null
     private var mComposeOverlayDialog: Dialog? = null
+    private var mCurrentOverlayKind: ReaderOverlayKind? = null
     private var mSettingsManager: SettingsManager? = null
     private val settings: SRProperties
         get() {
@@ -414,6 +419,16 @@ class ReaderActivity : AppCompatActivity() {
     private var mScreenBacklightDuration = DEF_SCREEN_BACKLIGHT_TIMER_INTERVAL
     private var mScreenBacklightDurationSystem = -1
     private var mRequiredScreenLockTime = DEF_SCREEN_BACKLIGHT_TIMER_INTERVAL
+
+    private enum class ReaderOverlayKind {
+        SETTINGS,
+        ABOUT,
+        BOOK_INFO,
+        READING_HISTORY,
+        BOOKMARK_EDIT,
+        SEARCH
+    }
+
     private val mBacklightControl = ScreenBacklightControl()
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private val mTTSServiceAccessor: TTSControlServiceAccessor? = null
@@ -474,6 +489,9 @@ class ReaderActivity : AppCompatActivity() {
         // Only after theme & language is set we can init UI
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_reader)
+
+        mReaderSessionId =
+            savedInstanceState?.getString(STATE_READER_SESSION_ID) ?: UUID.randomUUID().toString()
 
         mJustCreated = true
 
@@ -636,9 +654,11 @@ class ReaderActivity : AppCompatActivity() {
                 override fun handleOnBackPressed() {
                     var processed = false
                     if (!processed)
+                        processed = dismissOverlayIfVisible("back")
+                    if (!processed)
                         processed = mReaderView?.onBackPressed() ?: false
                     if (!processed)
-                        this@ReaderActivity.finish()
+                        NavigationCoordinator.navigate(this@ReaderActivity, AppNavigationEvent.CloseCurrent)
                 }
             }
         )
@@ -701,63 +721,36 @@ class ReaderActivity : AppCompatActivity() {
     override fun onStart() {
         log.debug("onStart() enter")
         super.onStart()
-        val isLauncherIntent =
-            intent?.action == Intent.ACTION_MAIN && intent?.categories?.contains(Intent.CATEGORY_LAUNCHER) == true
-        log.debug("onStart(): mJustCreated=$mJustCreated, isLauncherIntent=$isLauncherIntent")
-        if (mJustCreated || isLauncherIntent) {
+        val startupMode = parseReaderStartupMode(intent?.getStringExtra(EXTRA_STARTUP_MODE))
+        log.debug("onStart(): mJustCreated=$mJustCreated, startupMode=$startupMode")
+        if (mJustCreated) {
             mJustCreated = false
             val processed = processIntent(intent)
             log.debug("onStart(): processIntent(intent) result: $processed")
-            if (!processed) {
-                // the intent can't be processed, running startup action
-                var startupAction = settings.getInt(PropNames.App.STARTUP_ACTION, 0)
-                log.debug("onStart(): startupAction=$startupAction")
-                if (startupAction < PropNames.App.STARTUP_ACTION_LAST_BOOK ||
-                    startupAction > PropNames.App.STARTUP_ACTION_LIBRARY
-                ) {
-                    log.debug("onStart(): startupAction out of range, defaulting to LAST_BOOK")
-                    startupAction = PropNames.App.STARTUP_ACTION_LAST_BOOK
-                }
-                when (startupAction) {
-                    PropNames.App.STARTUP_ACTION_LIBRARY -> {
-                        log.debug("onStart(): executing STARTUP_ACTION_LIBRARY")
-                        openLibraryImpl(1, returnToReaderOnOpenBook = false) // Tab 1 is Library
-                        finish()
-                    }
-
-                    PropNames.App.STARTUP_ACTION_RECENT_BOOKS -> {
-                        log.debug("onStart(): executing STARTUP_ACTION_RECENT_BOOKS")
-                        openLibraryImpl(0, returnToReaderOnOpenBook = false) // Tab 0 is Recent
-                        finish()
-                    }
-
-                    PropNames.App.STARTUP_ACTION_LAST_BOOK -> {
-                        log.debug("onStart(): executing STARTUP_ACTION_LAST_BOOK")
-                        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                            override fun run(binder: DBServiceBinder) {
-                                binder.getCurrentBook(object : DBService.StringResultCallback {
-                                    override fun onResult(result: String) {
-                                        if (result.isNotEmpty()) {
-                                            binder.unsetCurrentBook()
-                                            loadDocument(result, errorRunnable = {
-                                                // Show reading menu
-                                                mReaderView?.processReaderAction(
-                                                    ReaderActionRegistry.READER_MENU
-                                                )
-                                            })
-                                        } else {
-                                            // Show reading menu
-                                            mReaderView?.processReaderAction(ReaderActionRegistry.READER_MENU)
-                                        }
-                                    }
-                                })
-                            }
-                        })
-                    }
-                }
-            }
+            if (!processed && startupMode == ReaderStartupMode.LAST_BOOK)
+                handleStartupLastBook()
         }
         log.debug("onStart() leave")
+    }
+
+    private fun handleStartupLastBook() {
+        log.debug("handleStartupLastBook(): opening last book")
+        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.getCurrentBook(object : DBService.StringResultCallback {
+                    override fun onResult(result: String) {
+                        if (result.isNotEmpty()) {
+                            binder.unsetCurrentBook()
+                            loadDocument(result, errorRunnable = {
+                                mReaderView?.processReaderAction(ReaderActionRegistry.READER_MENU)
+                            })
+                        } else {
+                            mReaderView?.processReaderAction(ReaderActionRegistry.READER_MENU)
+                        }
+                    }
+                })
+            }
+        })
     }
 
     override fun onStop() {
@@ -770,10 +763,14 @@ class ReaderActivity : AppCompatActivity() {
         log.debug("onStop() leave")
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_READER_SESSION_ID, mReaderSessionId)
+    }
+
     override fun onDestroy() {
         log.debug("onDestroy() enter")
-        mComposeOverlayDialog?.dismiss()
-        mComposeOverlayDialog = null
+        dismissComposeOverlay()
         super.onDestroy()
         mDBServiceAccessor.unbind()
         mTTSServiceAccessor?.unbind()
@@ -1515,7 +1512,10 @@ class ReaderActivity : AppCompatActivity() {
         if (!fragmentClassName.isNullOrEmpty()) {
             log.warn("showSettingsImpl(): fragmentClassName is ignored in Compose settings flow: $fragmentClassName")
         }
-        showComposeOverlay(onDismiss = { mSettingsManager?.reloadSettings(true) }) {
+        showComposeOverlay(
+            overlayKind = ReaderOverlayKind.SETTINGS,
+            onDismiss = { mSettingsManager?.reloadSettings(true) }
+        ) {
             YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
                 SettingsScreen(
                     viewModel = settingsViewModel,
@@ -1526,7 +1526,7 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showAboutDialogImpl() {
-        showComposeOverlay {
+        showComposeOverlay(overlayKind = ReaderOverlayKind.ABOUT) {
             YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
                 AboutScreen(
                     version = mVersion,
@@ -1536,8 +1536,15 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
-    private fun showComposeOverlay(onDismiss: (() -> Unit)? = null, content: @Composable () -> Unit) {
-        mComposeOverlayDialog?.dismiss()
+    private fun showComposeOverlay(
+        overlayKind: ReaderOverlayKind,
+        onDismiss: (() -> Unit)? = null,
+        content: @Composable () -> Unit
+    ) {
+        if (mComposeOverlayDialog != null) {
+            log.debug("showComposeOverlay(): replacing overlay $mCurrentOverlayKind -> $overlayKind")
+        }
+        dismissComposeOverlay()
         val dialog = Dialog(this, R.style.ThemeOverlay_YAReader_FullscreenDialog)
         dialog.setCancelable(true)
         dialog.setCanceledOnTouchOutside(false)
@@ -1562,12 +1569,14 @@ class ReaderActivity : AppCompatActivity() {
         dialog.setOnDismissListener {
             if (mComposeOverlayDialog === dialog) {
                 mComposeOverlayDialog = null
+                mCurrentOverlayKind = null
             }
             if (!isFinishing && !isDestroyed) {
                 onDismiss?.invoke()
             }
         }
         mComposeOverlayDialog = dialog
+        mCurrentOverlayKind = overlayKind
         dialog.show()
         dialog.window?.setLayout(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1576,8 +1585,19 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun dismissComposeOverlay() {
+        if (mComposeOverlayDialog != null) {
+            log.debug("dismissComposeOverlay(): dismissing overlay=$mCurrentOverlayKind")
+        }
         mComposeOverlayDialog?.dismiss()
         mComposeOverlayDialog = null
+        mCurrentOverlayKind = null
+    }
+
+    private fun dismissOverlayIfVisible(reason: String): Boolean {
+        if (mComposeOverlayDialog == null) return false
+        log.debug("dismissOverlayIfVisible(): reason=$reason, overlay=$mCurrentOverlayKind")
+        dismissComposeOverlay()
+        return true
     }
 
     private fun resolveThemeMode(themeCode: String?): SettingsManager.Theme {
@@ -1597,7 +1617,7 @@ class ReaderActivity : AppCompatActivity() {
             BookCoverManager(this, mDBServiceAccessor, it)
         }
         val sourceBookInfo = BookInfo(bookInfo)
-        showComposeOverlay {
+        showComposeOverlay(overlayKind = ReaderOverlayKind.BOOK_INFO) {
             YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
                 BookInfoScreen(
                     initialBookInfo = sourceBookInfo,
@@ -1654,6 +1674,7 @@ class ReaderActivity : AppCompatActivity() {
     private fun showReadingHistoryImpl(bookInfo: BookInfo) {
         val sourceBookInfo = BookInfo(bookInfo)
         showComposeOverlay(
+            overlayKind = ReaderOverlayKind.READING_HISTORY,
             onDismiss = { showBookInfoImpl(sourceBookInfo) }
         ) {
             YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
@@ -1671,7 +1692,7 @@ class ReaderActivity : AppCompatActivity() {
         isNew: Boolean,
         actionsListener: BookmarkEditActionsListener
     ) {
-        showComposeOverlay {
+        showComposeOverlay(overlayKind = ReaderOverlayKind.BOOKMARK_EDIT) {
             YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
                 BookmarkEditScreen(
                     initialBookmark = Bookmark(bookmark),
@@ -1688,17 +1709,6 @@ class ReaderActivity : AppCompatActivity() {
                 )
             }
         }
-    }
-
-    private fun openLibraryImpl(pageNo: Int, returnToReaderOnOpenBook: Boolean) {
-        startActivity(Intent(applicationContext, LibraryActivity::class.java).apply {
-            setPackage(packageName)
-            putExtra(LibraryActivity.EXTRA_PAGE_NO, pageNo)
-            putExtra(
-                LibraryActivity.EXTRA_RETURN_TO_READER_ON_OPEN_BOOK,
-                returnToReaderOnOpenBook
-            )
-        })
     }
 
     private fun openFileSelectorImpl() {
@@ -1744,7 +1754,7 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun openSearchFragmentImpl(bookInfo: BookInfo) {
-        showComposeOverlay {
+        showComposeOverlay(overlayKind = ReaderOverlayKind.SEARCH) {
             YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
                 SearchScreen(
                     dbServiceAccessor = mDBServiceAccessor,
@@ -1930,7 +1940,16 @@ class ReaderActivity : AppCompatActivity() {
             R.id.read_aloud -> action = ReaderActionRegistry.TTS_PLAY
             //R.id.search -> action = ReaderActionRegistry.SEARCH
             R.id.library -> {
-                openLibraryImpl(1, returnToReaderOnOpenBook = true)
+                log.debug("overflowMenu: open library, readerSessionId=$mReaderSessionId")
+                NavigationCoordinator.navigate(
+                    this,
+                    AppNavigationEvent.OpenLibrary(
+                        pageNo = 1,
+                        launchSource = LibraryLaunchSource.READER,
+                        returnTarget = LibraryReturnTarget.READER,
+                        readerSessionId = mReaderSessionId
+                    )
+                )
                 return true
             }
 
@@ -1953,7 +1972,17 @@ class ReaderActivity : AppCompatActivity() {
     //  call requestStoragePermissions() to request required permissions.
 
     companion object {
+        const val EXTRA_STARTUP_MODE = "readerStartupMode"
         private val log = SRLog.create("main")
         private const val DEF_SCREEN_BACKLIGHT_TIMER_INTERVAL: Long = 3 * 60 * 1000
+        private const val STATE_READER_SESSION_ID = "readerSessionId"
+
+        private fun parseReaderStartupMode(raw: String?): ReaderStartupMode {
+            return try {
+                ReaderStartupMode.valueOf(raw ?: ReaderStartupMode.NONE.name)
+            } catch (_: Exception) {
+                ReaderStartupMode.NONE
+            }
+        }
     }
 }

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -51,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -392,14 +395,16 @@ private fun CatalogBookItem(
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                    .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CatalogBookCover(
                     book = book,
                     bookCoverManager = bookCoverManager,
-                    modifier = Modifier.size(54.dp, 80.dp)
+                    coverHeight = LibraryUiDefaults.CATALOG_COVER_HEIGHT,
+                    modifier = Modifier
+                        .height(LibraryUiDefaults.CATALOG_COVER_HEIGHT)
+                        .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(
@@ -462,15 +467,20 @@ private fun CatalogBookItem(
 private fun CatalogBookCover(
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
+    coverHeight: androidx.compose.ui.unit.Dp = LibraryUiDefaults.CATALOG_COVER_HEIGHT,
     modifier: Modifier
 ) {
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val density = LocalDensity.current
+    val (coverWidthPx, coverHeightPx) = remember(density, coverHeight) {
+        LibraryUiDefaults.coverRequestSizePx(density, coverHeight)
+    }
 
-    LaunchedEffect(book.id, bookCoverManager) {
+    LaunchedEffect(book.id, bookCoverManager, coverWidthPx, coverHeightPx) {
         bookCoverManager?.getBookCoverDrawable(
             book,
-            108,
-            160,
+            coverWidthPx,
+            coverHeightPx,
             object : BookCoverManager.BookCoverDrawableResultCallback {
                 override fun onResult(drawable: android.graphics.drawable.Drawable?) {
                     if (drawable is BitmapDrawable) {

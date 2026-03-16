@@ -1,22 +1,50 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults.SecondaryIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
-import androidx.compose.material3.TabRowDefaults.SecondaryIndicator
-import org.eu.nl.syu.yareader.R
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.BookCoverManager
+import org.eu.nl.syu.yareader.BuildConfig
+import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 
 @Composable
@@ -24,6 +52,7 @@ fun LibraryScreen(
     onShowSettings: () -> Unit,
     onShowAbout: () -> Unit,
     onShowHistory: () -> Unit,
+    onShowNavDebug: () -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
@@ -45,6 +74,8 @@ fun LibraryScreen(
     Scaffold(
         bottomBar = {
             Surface(
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 tonalElevation = 8.dp,
                 shadowElevation = 8.dp
             ) {
@@ -52,7 +83,7 @@ fun LibraryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .height(64.dp),
+                        .height(72.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SecondaryTabRow(
@@ -70,9 +101,26 @@ fun LibraryScreen(
                         divider = {}
                     ) {
                         for (i in 0 until tabsCount) {
+                            val tabIcon = when (i) {
+                                0 -> Icons.Filled.History
+                                1 -> Icons.AutoMirrored.Filled.LibraryBooks
+                                2 -> Icons.Filled.FileDownload
+                                3 -> Icons.Filled.Folder
+                                else -> Icons.AutoMirrored.Filled.LibraryBooks
+                            }
                             Tab(
                                 selected = pagerState.currentPage == i,
                                 onClick = { scope.launch { pagerState.animateScrollToPage(i) } },
+                                icon = {
+                                    Icon(
+                                        imageVector = tabIcon,
+                                        contentDescription = null,
+                                        tint = if (pagerState.currentPage == i)
+                                            MaterialTheme.colorScheme.primary
+                                        else
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
                                 text = {
                                     Text(
                                         text = when (i) {
@@ -83,10 +131,10 @@ fun LibraryScreen(
                                             else -> ""
                                         },
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = if (pagerState.currentPage == i) 
-                                            MaterialTheme.colorScheme.primary 
-                                        else 
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                        color = if (pagerState.currentPage == i)
+                                            MaterialTheme.colorScheme.primary
+                                        else
+                                            MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             )
@@ -131,6 +179,15 @@ fun LibraryScreen(
                                     onShowAbout()
                                 }
                             )
+                            if (BuildConfig.DEBUG) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.navigation_debug)) },
+                                    onClick = {
+                                        actionsMenuExpanded = false
+                                        onShowNavDebug()
+                                    }
+                                )
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))

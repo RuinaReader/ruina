@@ -1,0 +1,49 @@
+package org.eu.nl.syu.yareader
+
+sealed interface StartupDecision {
+    data class Navigate(
+        val event: AppNavigationEvent,
+        val closeCurrentAfterNavigate: Boolean = false
+    ) : StartupDecision
+}
+
+object StartupRouteResolver {
+
+    fun resolve(startupAction: Int): StartupDecision {
+        val normalizedAction = normalize(startupAction)
+        return when (normalizedAction) {
+            PropNames.App.STARTUP_ACTION_LIBRARY -> StartupDecision.Navigate(
+                event = AppNavigationEvent.OpenLibrary(
+                    pageNo = 1,
+                    launchSource = LibraryLaunchSource.STARTUP,
+                    returnTarget = LibraryReturnTarget.NONE
+                ),
+                closeCurrentAfterNavigate = true
+            )
+
+            PropNames.App.STARTUP_ACTION_RECENT_BOOKS -> StartupDecision.Navigate(
+                event = AppNavigationEvent.OpenLibrary(
+                    pageNo = 0,
+                    launchSource = LibraryLaunchSource.STARTUP,
+                    returnTarget = LibraryReturnTarget.NONE
+                ),
+                closeCurrentAfterNavigate = true
+            )
+
+            else -> StartupDecision.Navigate(
+                event = AppNavigationEvent.OpenReader(startupMode = ReaderStartupMode.LAST_BOOK),
+                closeCurrentAfterNavigate = true
+            )
+        }
+    }
+
+    private fun normalize(startupAction: Int): Int {
+        return if (startupAction < PropNames.App.STARTUP_ACTION_LAST_BOOK ||
+            startupAction > PropNames.App.STARTUP_ACTION_LIBRARY
+        ) {
+            PropNames.App.STARTUP_ACTION_LAST_BOOK
+        } else {
+            startupAction
+        }
+    }
+}
