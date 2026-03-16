@@ -2637,6 +2637,71 @@ class ReaderView : SurfaceView, Recyclable {
         return engineSettings
     }
 
+    fun snapshotCurrentPositionStartPos(persist: Boolean = false): String? {
+        BackgroundThread.ensureGUI()
+        if (!mBookOpened) {
+            return mBookInfo?.lastPosition?.startPos
+        }
+        val positionReady = CountDownLatch(1)
+        var startPos: String? = null
+        BackgroundThread.postBackground {
+            val bookmark = getCurrentPositionBookmark()
+            if (persist) {
+                savePositionBookmark(bookmark)
+            }
+            startPos = bookmark?.startPos ?: mBookInfo?.lastPosition?.startPos
+            positionReady.countDown()
+        }
+        try {
+            positionReady.await()
+        } catch (_: InterruptedException) {
+        }
+        return startPos
+    }
+
+    fun restorePosition(startPos: String?) {
+        if (startPos.isNullOrEmpty()) return
+        BackgroundThread.postBackground {
+            restorePositionBackground(startPos)
+        }
+    }
+
+    fun getUserBookmarksSnapshot(): List<Bookmark> {
+        BackgroundThread.ensureGUI()
+        val bookInfo = mBookInfo ?: return emptyList()
+        val result = ArrayList<Bookmark>()
+        for (i in 0 until bookInfo.bookmarkCount) {
+            val bm = bookInfo.getBookmark(i)
+            if (bm.type != Bookmark.TYPE_LAST_POSITION) {
+                result.add(Bookmark(bm))
+            }
+        }
+        return result
+    }
+
+    fun replaceUserBookmarks(bookmarks: List<Bookmark>) {
+        BackgroundThread.ensureGUI()
+        val bookInfo = mBookInfo ?: return
+        val mutable = ArrayList<Bookmark>()
+        bookmarks.forEach { mutable.add(Bookmark(it)) }
+        val lastPos = bookInfo.lastPosition
+        bookInfo.setBookmarks(mutable)
+        if (lastPos != null) {
+            bookInfo.addBookmark(lastPos)
+        }
+        BackgroundThread.postBackground {
+            mDoc.setBookmarks(bookInfo)
+            invalidateImageCache()
+            asyncDrawPage()
+        }
+        saveCurrentBookInfo()
+    }
+
+    fun goToBookmarkFromUi(bookmark: Bookmark) {
+        BackgroundThread.ensureGUI()
+        goToBookmark(bookmark)
+    }
+
     fun setPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean) {
         if (mPageInsets != insets || mAllowPageHeaderOverlap != allowPageHeaderOverlap) {
             mPageInsets = insets
@@ -4329,7 +4394,12 @@ class ReaderView : SurfaceView, Recyclable {
             }
 
             ReaderCommand.DCMD_EXIT -> activityControl?.exitReader()
-            ReaderCommand.DCMD_BOOKMARKS -> showBookmarks()
+            ReaderCommand.DCMD_BOOKMARKS -> {
+                val handled = mBookInfo?.let { activityControl?.openBookmarks(it) } ?: false
+                if (!handled) {
+                    showBookmarks()
+                }
+            }
             ReaderCommand.DCMD_NEW_BOOKMARK -> {
                 if (mBookOpened) {
                     BackgroundThread.postBackground {
@@ -4350,7 +4420,12 @@ class ReaderView : SurfaceView, Recyclable {
             ReaderCommand.DCMD_CURRENT_BOOK_DIRECTORY -> {} // TODO: implement this
             ReaderCommand.DCMD_OPTIONS_STYLE -> showStylePanel()
             ReaderCommand.DCMD_OPTIONS_DIALOG -> activityControl?.openSettings()
-            ReaderCommand.DCMD_READER_MENU -> showReaderMenuPanel()
+            ReaderCommand.DCMD_READER_MENU -> {
+                val handled = activityControl?.openReaderMenu() ?: false
+                if (!handled) {
+                    showReaderMenuPanel()
+                }
+            }
             ReaderCommand.DCMD_TOGGLE_DAY_NIGHT_MODE -> {}  // TODO: implement this
             ReaderCommand.DCMD_BACKLIGHT_SET_DEFAULT -> {}  // TODO: implement this
             ReaderCommand.DCMD_SHOW_SYSTEM_BACKLIGHT_DIALOG -> {}   // TODO: implement this
@@ -4855,8 +4930,79 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun showSelectionPanel(active: Boolean) {
-        mSelectionPanelPopup.show()
-        mSelectionPanelPopup.isSelectionActive = active
+        // Try to delegate to Compose route first
+        val handled = activityControl?.openSelectionPanel(
+            onCopyToClipboard = {
+                mCurrentSelection?.let { sel ->
+                    mBookInfo?.let { bi ->
+                        val text = sel.text
+                        if (!text.isNullOrEmpty()) {
+                            activityControl?.copyBookQuote(bi, text)
+                        }
+                    }
+                }
+            },
+            onShare = {
+                mCurrentSelection?.let { sel ->
+                    mBookInfo?.let { bi ->
+                        val text = sel.text
+                        if (!text.isNullOrEmpty()) {
+                            activityControl?.shareBookQuote(bi, text)
+                        }
+                    }
+                }
+            },
+            onNewBookmark = {
+                mCurrentSelection?.let { sel ->
+                    mBookInfo?.let { bi ->
+                        val text = sel.text
+                        if (!text.isNullOrEmpty()) {
+                            val bm = Bookmark()
+                            bm.type = Bookmark.TYPE_COMMENT
+                            bm.startPos = sel.startXPtr
+                            bm.endPos = sel.endXPtr
+                            bm.titleText = sel.chapter
+                            bm.posText = text
+                            bm.percent = sel.percent
+                            bm.readingTime = bookReadingDuration
+                            activityControl?.showBookmarkEditFragment(
+                                bm, true,
+                                object : BookmarkEditActionsListener {
+                                    override fun onAddBookmark(bookmark: Bookmark) {
+                                        if (bi.addBookmark(bm)) {
+                                            saveCurrentBookInfo()
+                                            BackgroundThread.postBackground {
+                                                mDoc.setBookmarks(bi)
+                                                invalidateImageCache()
+                                                asyncDrawPage()
+                                            }
+                                        }
+                                    }
+
+                                    override fun onRemoveBookmark(bookmark: Bookmark) {}
+                                })
+                        }
+                    }
+                }
+            },
+            onOpenDictionary = {
+                mCurrentSelection?.let { sel ->
+                    val text = sel.text
+                    if (!text.isNullOrEmpty()) {
+                        activityControl?.openExternalDictionary(text)
+                    }
+                }
+            },
+            onStickToWordBoundary = { value ->
+                mSelectionStickyWordBoundaries = value
+            }
+        ) ?: false
+
+        // Fall back to legacy popup if Compose route not available
+        if (!handled) {
+            mSelectionPanelPopup.show()
+            mSelectionPanelPopup.isSelectionActive = active
+        }
     }
 
     private fun showTTSPanel() {

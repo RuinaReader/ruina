@@ -50,4 +50,16 @@ interface ActivityControl {
     fun openURL(url: String, confirmation: Boolean)
     fun openSearchFragment(bookInfo: BookInfo)
     fun exitReader()
+
+    fun openBookmarks(bookInfo: BookInfo): Boolean = false
+
+    fun openReaderMenu(): Boolean = false
+
+    fun openSelectionPanel(
+        onCopyToClipboard: () -> Unit,
+        onShare: () -> Unit,
+        onNewBookmark: () -> Unit,
+        onOpenDictionary: () -> Unit,
+        onStickToWordBoundary: (Boolean) -> Unit
+    ): Boolean = false
 }

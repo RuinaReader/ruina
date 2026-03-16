@@ -321,11 +321,39 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         override fun openSettings(fragmentClassName: String?) {
-            showSettingsImpl(fragmentClassName)
+            if (ENABLE_PHASE2_READER_COMPOSE_HOSTED_SETTINGS) {
+                NavigationCoordinator.traceUiEvent("ReaderActivity", "event=openLibrarySettingsFromReader")
+                NavigationCoordinator.navigate(
+                    this@ReaderActivity,
+                    AppNavigationEvent.OpenLibrary(
+                        pageNo = 0,
+                        launchSource = LibraryLaunchSource.READER,
+                        returnTarget = LibraryReturnTarget.READER,
+                        readerSessionId = mReaderSessionId,
+                        initialRoute = LibraryActivity.ROUTE_SETTINGS
+                    )
+                )
+            } else {
+                showSettingsImpl(fragmentClassName)
+            }
         }
 
         override fun openAboutDialog() {
-            showAboutDialogImpl()
+            if (ENABLE_PHASE2_READER_COMPOSE_HOSTED_SETTINGS) {
+                NavigationCoordinator.traceUiEvent("ReaderActivity", "event=openLibraryAboutFromReader")
+                NavigationCoordinator.navigate(
+                    this@ReaderActivity,
+                    AppNavigationEvent.OpenLibrary(
+                        pageNo = 0,
+                        launchSource = LibraryLaunchSource.READER,
+                        returnTarget = LibraryReturnTarget.READER,
+                        readerSessionId = mReaderSessionId,
+                        initialRoute = LibraryActivity.ROUTE_ABOUT
+                    )
+                )
+            } else {
+                showAboutDialogImpl()
+            }
         }
 
         override fun openLibrary(pageNo: Int) {
@@ -358,7 +386,23 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         override fun openSearchFragment(bookInfo: BookInfo) {
-            openSearchFragmentImpl(bookInfo)
+            if (ENABLE_PHASE2_READER_COMPOSE_HOSTED_SEARCH) {
+                NavigationCoordinator.traceUiEvent("ReaderActivity", "event=openLibrarySearchFromReader")
+                NavigationCoordinator.navigate(
+                    this@ReaderActivity,
+                    AppNavigationEvent.OpenLibrary(
+                        pageNo = 0,
+                        launchSource = LibraryLaunchSource.READER,
+                        returnTarget = LibraryReturnTarget.READER,
+                        readerSessionId = mReaderSessionId,
+                        initialRoute = LibraryActivity.ROUTE_SEARCH,
+                        initialBookPath = bookInfo.fileInfo.pathNameWA,
+                        initialBookId = bookInfo.id
+                    )
+                )
+            } else {
+                openSearchFragmentImpl(bookInfo)
+            }
         }
 
         override fun exitReader() {
@@ -1629,6 +1673,22 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showBookInfoImpl(bookInfo: BookInfo) {
+        if (ENABLE_PHASE2_READER_COMPOSE_HOSTED_BOOK_INFO_HISTORY) {
+            NavigationCoordinator.traceUiEvent("ReaderActivity", "event=openLibraryBookInfoFromReader")
+            NavigationCoordinator.navigate(
+                this,
+                AppNavigationEvent.OpenLibrary(
+                    pageNo = 0,
+                    launchSource = LibraryLaunchSource.READER,
+                    returnTarget = LibraryReturnTarget.READER,
+                    readerSessionId = mReaderSessionId,
+                    initialRoute = LibraryActivity.ROUTE_BOOK_INFO,
+                    initialBookPath = bookInfo.fileInfo.pathNameWA,
+                    initialBookId = bookInfo.id
+                )
+            )
+            return
+        }
         mReaderView?.updateReadingTimeInBookInfo()
         val bookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
             BookCoverManager(this, mDBServiceAccessor, it)
@@ -1689,6 +1749,22 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showReadingHistoryImpl(bookInfo: BookInfo) {
+        if (ENABLE_PHASE2_READER_COMPOSE_HOSTED_BOOK_INFO_HISTORY) {
+            NavigationCoordinator.traceUiEvent("ReaderActivity", "event=openLibraryHistoryFromReader")
+            NavigationCoordinator.navigate(
+                this,
+                AppNavigationEvent.OpenLibrary(
+                    pageNo = 0,
+                    launchSource = LibraryLaunchSource.READER,
+                    returnTarget = LibraryReturnTarget.READER,
+                    readerSessionId = mReaderSessionId,
+                    initialRoute = LibraryActivity.ROUTE_HISTORY,
+                    initialBookPath = bookInfo.fileInfo.pathNameWA,
+                    initialBookId = bookInfo.id
+                )
+            )
+            return
+        }
         val sourceBookInfo = BookInfo(bookInfo)
         showComposeOverlay(
             overlayKind = ReaderOverlayKind.READING_HISTORY,
@@ -1990,6 +2066,9 @@ class ReaderActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_STARTUP_MODE = "readerStartupMode"
+        private const val ENABLE_PHASE2_READER_COMPOSE_HOSTED_SETTINGS = true
+        private const val ENABLE_PHASE2_READER_COMPOSE_HOSTED_BOOK_INFO_HISTORY = true
+        private const val ENABLE_PHASE2_READER_COMPOSE_HOSTED_SEARCH = true
         private val log = SRLog.create("main")
         private const val DEF_SCREEN_BACKLIGHT_TIMER_INTERVAL: Long = 3 * 60 * 1000
         private const val STATE_READER_SESSION_ID = "readerSessionId"

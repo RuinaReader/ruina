@@ -28,7 +28,10 @@ sealed interface AppNavigationEvent {
         val pageNo: Int,
         val launchSource: LibraryLaunchSource,
         val returnTarget: LibraryReturnTarget,
-        val readerSessionId: String? = null
+        val readerSessionId: String? = null,
+        val initialRoute: String? = null,
+        val initialBookPath: String? = null,
+        val initialBookId: Long? = null
     ) : AppNavigationEvent
 
     data class OpenReader(
@@ -73,6 +76,11 @@ object NavigationCoordinator {
                     putExtra(LibraryActivity.EXTRA_LAUNCH_SOURCE, event.launchSource.name)
                     putExtra(LibraryActivity.EXTRA_RETURN_TARGET, event.returnTarget.name)
                     putExtra(LibraryActivity.EXTRA_READER_SESSION_ID, event.readerSessionId)
+                    putExtra(LibraryActivity.EXTRA_INITIAL_ROUTE, event.initialRoute)
+                    putExtra(LibraryActivity.EXTRA_INITIAL_BOOK_PATH, event.initialBookPath)
+                    if (event.initialBookId != null) {
+                        putExtra(LibraryActivity.EXTRA_INITIAL_BOOK_ID, event.initialBookId)
+                    }
                 })
             }
 
