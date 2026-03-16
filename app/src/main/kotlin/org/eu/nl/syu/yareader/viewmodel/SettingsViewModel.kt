@@ -109,6 +109,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         _properties.value = props
     }
 
+    fun refreshSettings() {
+        loadSettings()
+    }
+
     fun setSetting(name: String, value: String) {
         val current = _properties.value
         if (current.getProperty(name) == value) return

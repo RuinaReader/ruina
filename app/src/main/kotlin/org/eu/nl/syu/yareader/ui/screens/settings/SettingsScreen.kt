@@ -154,15 +154,15 @@ fun MainSettings(
             PreferenceCategory(title = stringResource(R.string.action_options))
             ListPreference(
                 title = stringResource(R.string.interface_theme),
-                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_THEME),
+                currentValue = properties.getProperty(PropNames.App.THEME),
                 entries = SettingsManager.SUPPORTED_THEMES.associate { it.name to stringResource(it.nameResId) },
-                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_THEME, it) }
+                onValueChange = { viewModel.setSetting(PropNames.App.THEME, it) }
             )
             ListPreference(
                 title = stringResource(R.string.interface_language),
-                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_LANG),
+                currentValue = properties.getProperty(PropNames.App.LOCALE),
                 entries = SettingsManager.SUPPORTED_LANGUAGES.associate { it.name to stringResource(it.nameResId) },
-                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_LANG, it) }
+                onValueChange = { viewModel.setSetting(PropNames.App.LOCALE, it) }
             )
             SwitchPreference(
                 title = stringResource(R.string.fullscreen_mode),

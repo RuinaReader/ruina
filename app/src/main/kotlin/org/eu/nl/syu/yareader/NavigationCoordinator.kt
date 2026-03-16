@@ -101,6 +101,22 @@ object NavigationCoordinator {
         }
     }
 
+    fun traceUiEvent(from: String, event: String) {
+        if (!BuildConfig.DEBUG) return
+        synchronized(traceEntries) {
+            traceEntries.addLast(
+                NavTraceEntry(
+                    timestampMs = System.currentTimeMillis(),
+                    from = from,
+                    event = event
+                )
+            )
+            while (traceEntries.size > maxTraceEntries) {
+                traceEntries.removeFirst()
+            }
+        }
+    }
+
     fun formatTimestamp(timestampMs: Long): String {
         return timeFormatter.format(Date(timestampMs))
     }
@@ -123,18 +139,7 @@ object NavigationCoordinator {
     }
 
     private fun recordTrace(from: String, event: AppNavigationEvent) {
-        synchronized(traceEntries) {
-            traceEntries.addLast(
-                NavTraceEntry(
-                    timestampMs = System.currentTimeMillis(),
-                    from = from,
-                    event = event.toString()
-                )
-            )
-            while (traceEntries.size > maxTraceEntries) {
-                traceEntries.removeFirst()
-            }
-        }
+        traceUiEvent(from = from, event = event.toString())
     }
 
     private fun validate(event: AppNavigationEvent) {

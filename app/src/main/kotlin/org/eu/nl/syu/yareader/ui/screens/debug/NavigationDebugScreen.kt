@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -63,7 +64,7 @@ fun NavigationDebugScreen(
                 }
             }
 
-            Divider()
+            HorizontalDivider()
 
             if (entriesState.value.isEmpty()) {
                 Text(
@@ -84,7 +85,7 @@ fun NavigationDebugScreen(
                             )
                             Text(text = entry.event, style = MaterialTheme.typography.bodySmall)
                         }
-                        Divider()
+                        HorizontalDivider()
                     }
                 }
             }

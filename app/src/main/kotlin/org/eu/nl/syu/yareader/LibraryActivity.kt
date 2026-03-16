@@ -46,6 +46,7 @@ import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 open class LibraryActivity : AppCompatActivity() {
 
     internal val viewModel: MainViewModel by viewModels()
+    private val settingsViewModel: SettingsViewModel by viewModels()
     private val navContextViewModel: LibraryNavigationViewModel by viewModels()
     private val libraryViewModel: LibraryViewModel by viewModels()
     private var mSettingsManager: SettingsManager? = null
@@ -134,22 +135,24 @@ open class LibraryActivity : AppCompatActivity() {
 
         setContent {
             val settingsState by viewModel.settings.collectAsState()
+            val settingsEditorState by settingsViewModel.properties.collectAsState()
+            val effectiveSettings = if (settingsEditorState.entries.isNotEmpty()) settingsEditorState else settingsState
             val themeCode = settingsState.getProperty(PropNames.App.THEME) ?: "DAYNIGHT"
             val tapAction = LibraryBookTapAction.fromCode(
-                settingsState.getProperty(PropNames.App.LIBRARY_ITEM_TAP_ACTION)
+                effectiveSettings.getProperty(PropNames.App.LIBRARY_ITEM_TAP_ACTION)
             )
             val theme = try {
-                SettingsManager.Theme.valueOf(themeCode)
+                SettingsManager.Theme.valueOf(effectiveSettings.getProperty(PropNames.App.THEME) ?: themeCode)
             } catch (e: Exception) {
                 SettingsManager.Theme.DAYNIGHT
             }
-            val settingsViewModel: SettingsViewModel = viewModel()
+            val useDynamicColor = theme == SettingsManager.Theme.DAYNIGHT
             val navController = rememberNavController()
 
             var composeBookInfo by remember { mutableStateOf<BookInfo?>(null) }
             val selectedBookId by viewModel.selectedBookId.collectAsState()
 
-            YAReaderTheme(themeMode = theme, dynamicColor = true) {
+            YAReaderTheme(themeMode = theme, dynamicColor = useDynamicColor) {
                 NavHost(
                     navController = navController,
                     startDestination = LibraryRoutes.Library,
@@ -158,22 +161,36 @@ open class LibraryActivity : AppCompatActivity() {
                     composable(LibraryRoutes.Library) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             LibraryScreen(
-                                onShowSettings = { navController.navigate(LibraryRoutes.Settings) },
-                                onShowAbout = { navController.navigate(LibraryRoutes.About) },
+                                onShowSettings = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Settings}")
+                                    navController.navigate(LibraryRoutes.Settings)
+                                },
+                                onShowAbout = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.About}")
+                                    navController.navigate(LibraryRoutes.About)
+                                },
                                 onShowHistory = {
                                     viewModel.showReadingHistory()
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}")
                                     navController.navigate(LibraryRoutes.History)
                                 },
-                                onShowNavDebug = { navController.navigate(LibraryRoutes.NavigationDebug) },
+                                onShowNavDebug = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.NavigationDebug}")
+                                    navController.navigate(LibraryRoutes.NavigationDebug)
+                                },
                                 initialPage = navContextViewModel.initialPage,
                                 activity = this@LibraryActivity,
                                 libraryViewModel = libraryViewModel,
                                 bookCoverManager = mBookCoverManager,
                                 bookTapAction = tapAction,
-                                onOpenBook = { bookInfo -> openBookInReaderViewImpl(bookInfo) },
+                                onOpenBook = { bookInfo ->
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBook")
+                                    openBookInReaderViewImpl(bookInfo)
+                                },
                                 onOpenBookInfo = { bookInfo ->
                                     openBookInfoFresh(bookInfo) { freshBookInfo ->
                                         composeBookInfo = freshBookInfo
+                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}")
                                         navController.navigate(LibraryRoutes.BookInfo)
                                     }
                                 },
@@ -213,9 +230,11 @@ open class LibraryActivity : AppCompatActivity() {
                                     initialBookInfo = bookInfo,
                                     bookCoverManager = mBookCoverManager,
                                     onClose = {
+                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}")
                                         navController.popBackStack()
                                     },
                                     onOpenBook = {
+                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookInfo")
                                         navController.popBackStack()
                                         openBookInReaderViewImpl(it)
                                     },
@@ -240,6 +259,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     onShowReadingHistory = {
                                         val bookId = it.id ?: return@BookInfoScreen
                                         viewModel.showReadingHistory(bookId)
+                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}:fromBookInfo")
                                         navController.navigate(LibraryRoutes.History)
                                     }
                                 )
@@ -254,6 +274,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 bookId = selectedBookId,
                                 onNavigateBack = {
                                     viewModel.hideReadingHistory()
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.History}")
                                     navController.popBackStack()
                                 }
                             )
@@ -267,6 +288,8 @@ open class LibraryActivity : AppCompatActivity() {
                                 onBack = {
                                     log.debug("settings.onBack(): reloading settings and popping route")
                                     mSettingsManager?.reloadSettings(true)
+                                    viewModel.getSettingsManager().reloadSettings(true)
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.Settings}")
                                     navController.popBackStack()
                                 }
                             )
@@ -277,7 +300,10 @@ open class LibraryActivity : AppCompatActivity() {
                         Surface(modifier = Modifier.fillMaxSize()) {
                             AboutScreen(
                                 version = BuildConfig.VERSION_NAME,
-                                onNavigateBack = { navController.popBackStack() }
+                                onNavigateBack = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.About}")
+                                    navController.popBackStack()
+                                }
                             )
                         }
                     }
@@ -288,7 +314,10 @@ open class LibraryActivity : AppCompatActivity() {
                                 launchSource = navContextViewModel.launchSource.name,
                                 returnTarget = navContextViewModel.returnTarget.name,
                                 readerSessionId = navContextViewModel.readerSessionId,
-                                onNavigateBack = { navController.popBackStack() }
+                                onNavigateBack = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.NavigationDebug}")
+                                    navController.popBackStack()
+                                }
                             )
                         }
                     }
@@ -300,7 +329,9 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        settingsViewModel.refreshSettings()
         mSettingsManager?.reloadSettings(true)
+        viewModel.getSettingsManager().reloadSettings(true)
         libraryViewModel.loadRecentBooks()
         libraryViewModel.loadCatalogBooks()
     }

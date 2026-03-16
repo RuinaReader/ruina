@@ -62,8 +62,10 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.PopupMenu
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
@@ -704,6 +706,7 @@ class ReaderActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         log.debug("onResume()")
+        settingsViewModel.refreshSettings()
         mInForeground = true
         registerReceivers()
         rereadSystemSettings()
@@ -1519,14 +1522,21 @@ class ReaderActivity : AppCompatActivity() {
         if (!fragmentClassName.isNullOrEmpty()) {
             log.warn("showSettingsImpl(): fragmentClassName is ignored in Compose settings flow: $fragmentClassName")
         }
+        NavigationCoordinator.traceUiEvent("ReaderActivity", "overlay=${ReaderOverlayKind.SETTINGS}:open")
         showComposeOverlay(
             overlayKind = ReaderOverlayKind.SETTINGS,
             onDismiss = { mSettingsManager?.reloadSettings(true) }
         ) {
-            YAReaderTheme(themeMode = resolveThemeMode(settings.getProperty(PropNames.App.THEME))) {
+            val settingsProps by settingsViewModel.properties.collectAsState()
+            val liveThemeCode = settingsProps.getProperty(PropNames.App.THEME)
+                ?: settings.getProperty(PropNames.App.THEME)
+            YAReaderTheme(themeMode = resolveThemeMode(liveThemeCode)) {
                 SettingsScreen(
                     viewModel = settingsViewModel,
-                    onBack = { dismissComposeOverlay() }
+                    onBack = {
+                        NavigationCoordinator.traceUiEvent("ReaderActivity", "overlay=${ReaderOverlayKind.SETTINGS}:close")
+                        dismissComposeOverlay()
+                    }
                 )
             }
         }
