@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -12,13 +14,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
@@ -28,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -66,11 +72,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
@@ -108,6 +118,7 @@ fun BookInfoScreen(
     var statusOrdinal by remember { mutableIntStateOf(initialBookInfo.readingStatus.ordinal) }
     var statusMenuExpanded by remember { mutableStateOf(false) }
     var showUnsavedChangesDialog by remember { mutableStateOf(false) }
+    var showCoverPreview by remember { mutableStateOf(false) }
     var pendingExitAction by remember { mutableStateOf<PendingExitAction?>(null) }
     var lastAppliedBookInfo by remember { mutableStateOf(BookInfo(initialBookInfo)) }
     var readingHours by remember {
@@ -223,6 +234,10 @@ fun BookInfoScreen(
         requestExit(PendingExitAction.Close)
     }
 
+    BackHandler(enabled = showCoverPreview) {
+        showCoverPreview = false
+    }
+
     if (showUnsavedChangesDialog) {
         AlertDialog(
             onDismissRequest = {
@@ -324,6 +339,7 @@ fun BookInfoScreen(
                         book = initialBookInfo,
                         bookCoverManager = bookCoverManager,
                         coverHeight = LibraryUiDefaults.BOOK_INFO_COVER_HEIGHT,
+                        onClick = { showCoverPreview = true },
                         modifier = Modifier
                             .height(LibraryUiDefaults.BOOK_INFO_COVER_HEIGHT)
                             .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
@@ -517,6 +533,14 @@ fun BookInfoScreen(
             }
         }
     }
+
+    if (showCoverPreview) {
+        BookCoverPreviewDialog(
+            book = initialBookInfo,
+            bookCoverManager = bookCoverManager,
+            onDismiss = { showCoverPreview = false }
+        )
+    }
 }
 
 @Composable
@@ -602,6 +626,7 @@ private fun BookInfoCover(
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
     coverHeight: androidx.compose.ui.unit.Dp = LibraryUiDefaults.BOOK_INFO_COVER_HEIGHT,
+    onClick: () -> Unit,
     modifier: Modifier
 ) {
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -631,7 +656,12 @@ private fun BookInfoCover(
         )
     }
 
-    Card(modifier = modifier) {
+    Card(
+        modifier = modifier.clickable(
+            onClickLabel = stringResource(R.string.expand_book_cover),
+            onClick = onClick
+        )
+    ) {
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(modifier = Modifier.size(28.dp))
@@ -647,6 +677,64 @@ private fun BookInfoCover(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(imageVector = Icons.Default.Book, contentDescription = stringResource(R.string.book_cover))
             }
+        }
+    }
+}
+
+@Composable
+private fun BookCoverPreviewDialog(
+    book: BookInfo,
+    bookCoverManager: BookCoverManager?,
+    onDismiss: () -> Unit
+) {
+    val isDarkTheme = isSystemInDarkTheme()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (isDarkTheme) {
+                        Color.Black.copy(alpha = 0.78f)
+                    } else {
+                        Color.White.copy(alpha = 0.78f)
+                    }
+                )
+                .consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0))
+        ) {
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.close),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            LibraryBookCover(
+                book = book,
+                bookCoverManager = bookCoverManager,
+                coverHeight = 420.dp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .navigationBarsPadding()
+                    .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+            )
         }
     }
 }

@@ -338,6 +338,9 @@
     <string name="by_reading_date_descending">By reading date (descending)</string>
     <string name="filters">Filters</string>
     <string name="reading_status">Reading status</string>
+    <string name="library_book_progress">Progress: %d%%</string>
+    <string name="library_book_rating">Rating: %d/5</string>
+    <string name="expand_book_cover">Expand book cover</string>
     <string name="show">Show</string>
     <string name="author_arg">Author: %s</string>
     <string name="series_arg">Series: %s</string>

@@ -1,8 +1,5 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -51,9 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -386,49 +379,15 @@ private fun CatalogBookItem(
     }
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true }),
-            shape = MaterialTheme.shapes.medium,
-            tonalElevation = 1.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CatalogBookCover(
-                    book = book,
-                    bookCoverManager = bookCoverManager,
-                    coverHeight = LibraryUiDefaults.CATALOG_COVER_HEIGHT,
-                    modifier = Modifier
-                        .height(LibraryUiDefaults.CATALOG_COVER_HEIGHT)
-                        .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2
-                    )
-                    Text(
-                        text = book.authorsToString(", ") ?: "Unknown Author",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-                if (isSelectionMode) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Checkbox(checked = selected, onCheckedChange = { onClick() })
-                }
-            }
-        }
+        LibraryBookItem(
+            book = book,
+            bookCoverManager = bookCoverManager,
+            coverHeight = LibraryUiDefaults.CATALOG_COVER_HEIGHT,
+            isSelectionMode = isSelectionMode,
+            selected = selected,
+            onClick = onClick,
+            onLongClick = { menuExpanded = true }
+        )
 
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(
@@ -458,57 +417,6 @@ private fun CatalogBookItem(
                     menuExpanded = false
                     showDeleteDialog = true
                 }
-            )
-        }
-    }
-}
-
-@Composable
-private fun CatalogBookCover(
-    book: BookInfo,
-    bookCoverManager: BookCoverManager?,
-    coverHeight: androidx.compose.ui.unit.Dp = LibraryUiDefaults.CATALOG_COVER_HEIGHT,
-    modifier: Modifier
-) {
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    val density = LocalDensity.current
-    val (coverWidthPx, coverHeightPx) = remember(density, coverHeight) {
-        LibraryUiDefaults.coverRequestSizePx(density, coverHeight)
-    }
-
-    LaunchedEffect(book.id, bookCoverManager, coverWidthPx, coverHeightPx) {
-        bookCoverManager?.getBookCoverDrawable(
-            book,
-            coverWidthPx,
-            coverHeightPx,
-            object : BookCoverManager.BookCoverDrawableResultCallback {
-                override fun onResult(drawable: android.graphics.drawable.Drawable?) {
-                    if (drawable is BitmapDrawable) {
-                        bitmap = drawable.bitmap
-                    }
-                }
-            }
-        )
-    }
-
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 1.dp
-    ) {
-        bitmap?.let {
-            Image(
-                bitmap = it.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } ?: Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Default.Book,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
             )
         }
     }
