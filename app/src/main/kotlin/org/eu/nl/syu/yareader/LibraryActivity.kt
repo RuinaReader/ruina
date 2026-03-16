@@ -50,6 +50,7 @@ class LibraryActivity : AppCompatActivity() {
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
     private var mReturnToReaderOnOpenBook = false
+    private var mInitialPageNo = 0
     private var mBookCoverManager: BookCoverManager? = null
     private var mCurrentThemeResId: Int = -1
 
@@ -80,10 +81,12 @@ class LibraryActivity : AppCompatActivity() {
         savedInstanceState?.let {
             mReturnToReaderOnOpenBook =
                 it.getBoolean(EXTRA_RETURN_TO_READER_ON_OPEN_BOOK, false)
+            mInitialPageNo = it.getInt(EXTRA_PAGE_NO, 0)
         }
         intent?.let {
             mReturnToReaderOnOpenBook =
                 it.getBooleanExtra(EXTRA_RETURN_TO_READER_ON_OPEN_BOOK, false)
+            mInitialPageNo = it.getIntExtra(EXTRA_PAGE_NO, mInitialPageNo)
         }
         mSettingsManager = SettingsManager(this, object : SettingsManager.OnSettingsChangeListener {
             override fun onSettingsChanged(props: SRProperties, oldProps: SRProperties?) {
@@ -173,6 +176,7 @@ class LibraryActivity : AppCompatActivity() {
                             readingHistoryReturnBookInfo = null
                             viewModel.showReadingHistory()
                         },
+                    initialPage = mInitialPageNo,
                     activity = this@LibraryActivity,
                     libraryViewModel = libraryViewModel,
                     bookCoverManager = mBookCoverManager,
@@ -300,6 +304,7 @@ class LibraryActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(EXTRA_RETURN_TO_READER_ON_OPEN_BOOK, mReturnToReaderOnOpenBook)
+        outState.putInt(EXTRA_PAGE_NO, mInitialPageNo)
     }
 
     override fun onResume() {
@@ -412,6 +417,7 @@ class LibraryActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_RETURN_TO_READER_ON_OPEN_BOOK = "returnToReaderOnOpenBook"
+        const val EXTRA_PAGE_NO = "pageNo"
         val TABS_COUNT = if (BuildConfig.ENABLE_INT_FM) 4 else 3
         private val log = SRLog.create("library")
     }

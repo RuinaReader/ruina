@@ -34,7 +34,6 @@
             android:name=".ReaderActivity"
             android:configChanges="orientation|keyboardHidden|locale|screenSize|screenLayout|layoutDirection|uiMode"
             android:exported="true"
-            android:launchMode="singleInstance"
             android:screenOrientation="fullUser">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

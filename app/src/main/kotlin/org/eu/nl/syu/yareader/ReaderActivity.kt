@@ -790,7 +790,7 @@ class ReaderActivity : AppCompatActivity() {
             applyWindowInsets()
     }
 
-    // called that we set launchMode for this activity to "singleInstance"
+    // Called when a new VIEW/launcher intent is delivered to an existing Reader instance.
     override fun onNewIntent(intent: Intent) {
         log.debug("onNewIntent(): $intent")
         setIntent(intent)
@@ -1693,7 +1693,7 @@ class ReaderActivity : AppCompatActivity() {
     private fun openLibraryImpl(pageNo: Int, returnToReaderOnOpenBook: Boolean) {
         startActivity(Intent(applicationContext, LibraryActivity::class.java).apply {
             setPackage(packageName)
-            putExtra("pageNo", pageNo)
+            putExtra(LibraryActivity.EXTRA_PAGE_NO, pageNo)
             putExtra(
                 LibraryActivity.EXTRA_RETURN_TO_READER_ON_OPEN_BOOK,
                 returnToReaderOnOpenBook

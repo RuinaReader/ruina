@@ -24,6 +24,7 @@ fun LibraryScreen(
     onShowSettings: () -> Unit,
     onShowAbout: () -> Unit,
     onShowHistory: () -> Unit,
+    initialPage: Int,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
     bookCoverManager: BookCoverManager?,
@@ -34,7 +35,10 @@ fun LibraryScreen(
     onDeleteBooks: (Collection<org.eu.nl.syu.yareader.BookInfo>) -> Unit
 ) {
     val tabsCount = 4
-    val pagerState = rememberPagerState(pageCount = { tabsCount })
+    val pagerState = rememberPagerState(
+        initialPage = initialPage.coerceIn(0, tabsCount - 1),
+        pageCount = { tabsCount }
+    )
     val scope = rememberCoroutineScope()
     var actionsMenuExpanded by remember { mutableStateOf(false) }
 
