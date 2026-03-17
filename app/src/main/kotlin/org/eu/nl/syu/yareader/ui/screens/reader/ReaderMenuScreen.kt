@@ -1,15 +1,11 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,7 +29,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -72,176 +67,63 @@ fun ReaderMenuScreen(
     onAbout: () -> Unit,
     onExit: () -> Unit
 ) {
-    Surface(
+    val menuItems = listOf(
+        ReaderMenuAction("go_back", R.string.action_go_back, Icons.AutoMirrored.Filled.ArrowBack, onGoBack),
+        ReaderMenuAction("new_bookmark", R.string.add_bookmark_to_page, Icons.Default.BookmarkAdd, onNewBookmark),
+        ReaderMenuAction("book_info", R.string.dlg_book_info, Icons.Default.Info, onBookInfo),
+        ReaderMenuAction("tts_play", R.string.action_read_aloud, Icons.Default.Mic, onTtsPlay),
+        ReaderMenuAction("toc", R.string.action_toc, Icons.AutoMirrored.Filled.List, onToc),
+        ReaderMenuAction("bookmarks", R.string.action_bookmarks, Icons.Default.Bookmark, onBookmarks),
+        ReaderMenuAction("go_panel", R.string.action_goto, Icons.Default.CropRotate, onShowGoPanel),
+        ReaderMenuAction("style", R.string.action_style, Icons.Default.Tune, onStyle),
+        ReaderMenuAction("select_text", R.string.action_select_text, Icons.Default.SelectAll, onStartSelection),
+        ReaderMenuAction("search", R.string.action_search, Icons.Default.Search, onSearch),
+        ReaderMenuAction("options", R.string.action_options, Icons.Default.Settings, onOptions),
+        ReaderMenuAction("fullscreen", R.string.action_toggle_fullscreen, Icons.Default.Fullscreen, onToggleFullscreen),
+        ReaderMenuAction("open_book", R.string.action_open_book, Icons.Default.FolderOpen, onOpenBook),
+        ReaderMenuAction("recent_books", R.string.action_recent_books_list, Icons.Default.History, onRecentBooks),
+        ReaderMenuAction("library", R.string.action_open_library, Icons.Default.Home, onOpenLibrary),
+        ReaderMenuAction("about", R.string.dlg_about, Icons.AutoMirrored.Filled.HelpCenter, onAbout),
+        ReaderMenuAction("exit", R.string.action_exit, Icons.AutoMirrored.Filled.ExitToApp, onExit)
+    )
+
+    Column(
         modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface),
-        color = MaterialTheme.colorScheme.surface
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize()
+        Text(
+            text = stringResource(R.string.action_reader_menu),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(bottom = 8.dp),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(4),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Dimmed background click handler
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
-                    .padding(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Header
-                    Text(
-                        text = stringResource(R.string.action_reader_menu),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    // Menu buttons grid - scrollable
-                    val scrollState = rememberScrollState()
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(4),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        content = {
-                            // Dynamically add menu items
-                            val menuItems = listOf(
-                                ReaderMenuAction(
-                                    "go_back",
-                                    R.string.action_go_back,
-                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                    onGoBack
-                                ),
-                                ReaderMenuAction(
-                                    "new_bookmark",
-                                    R.string.add_bookmark_to_page,
-                                    Icons.Default.BookmarkAdd,
-                                    onNewBookmark
-                                ),
-                                ReaderMenuAction(
-                                    "book_info",
-                                    R.string.dlg_book_info,
-                                    Icons.Default.Info,
-                                    onBookInfo
-                                ),
-                                ReaderMenuAction(
-                                    "tts_play",
-                                    R.string.action_read_aloud,
-                                    Icons.Default.Mic,
-                                    onTtsPlay
-                                ),
-                                ReaderMenuAction(
-                                    "toc",
-                                    R.string.action_toc,
-                                    Icons.AutoMirrored.Filled.List,
-                                    onToc
-                                ),
-                                ReaderMenuAction(
-                                    "bookmarks",
-                                    R.string.action_bookmarks,
-                                    Icons.Default.Bookmark,
-                                    onBookmarks
-                                ),
-                                ReaderMenuAction(
-                                    "go_panel",
-                                    R.string.action_goto,
-                                    Icons.Default.CropRotate,
-                                    onShowGoPanel
-                                ),
-                                ReaderMenuAction(
-                                    "style",
-                                    R.string.action_style,
-                                    Icons.Default.Tune,
-                                    onStyle
-                                ),
-                                ReaderMenuAction(
-                                    "select_text",
-                                    R.string.action_select_text,
-                                    Icons.Default.SelectAll,
-                                    onStartSelection
-                                ),
-                                ReaderMenuAction(
-                                    "search",
-                                    R.string.action_search,
-                                    Icons.Default.Search,
-                                    onSearch
-                                ),
-                                ReaderMenuAction(
-                                    "options",
-                                    R.string.action_options,
-                                    Icons.Default.Settings,
-                                    onOptions
-                                ),
-                                ReaderMenuAction(
-                                    "fullscreen",
-                                    R.string.action_toggle_fullscreen,
-                                    Icons.Default.Fullscreen,
-                                    onToggleFullscreen
-                                ),
-                                ReaderMenuAction(
-                                    "open_book",
-                                    R.string.action_open_book,
-                                    Icons.Default.FolderOpen,
-                                    onOpenBook
-                                ),
-                                ReaderMenuAction(
-                                    "recent_books",
-                                    R.string.action_recent_books_list,
-                                    Icons.Default.History,
-                                    onRecentBooks
-                                ),
-                                ReaderMenuAction(
-                                    "library",
-                                    R.string.action_open_library,
-                                    Icons.Default.Home,
-                                    onOpenLibrary
-                                ),
-                                ReaderMenuAction(
-                                    "about",
-                                    R.string.dlg_about,
-                                    Icons.AutoMirrored.Filled.HelpCenter,
-                                    onAbout
-                                ),
-                                ReaderMenuAction(
-                                    "exit",
-                                    R.string.action_exit,
-                                    Icons.AutoMirrored.Filled.ExitToApp,
-                                    onExit
-                                )
-                            )
-
-                            items(menuItems.size) { index ->
-                                val item = menuItems[index]
-                                ReaderMenuButton(
-                                    icon = item.icon,
-                                    label = stringResource(item.nameResId),
-                                    onClick = {
-                                        item.onClick()
-                                        onBack()
-                                    }
-                                )
-                            }
-                        }
-                    )
-
-                    // Close button
-                    Button(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        onClick = onBack,
-                        colors = ButtonDefaults.elevatedButtonColors()
-                    ) {
-                        Text(stringResource(R.string.close))
-                    }
-                }
+            items(menuItems.size) { index ->
+                val item = menuItems[index]
+                ReaderMenuButton(
+                    icon = item.icon,
+                    label = stringResource(item.nameResId),
+                    onClick = item.onClick
+                )
             }
+        }
+
+        Button(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            onClick = onBack,
+            colors = ButtonDefaults.elevatedButtonColors()
+        ) {
+            Text(stringResource(R.string.close))
         }
     }
 }

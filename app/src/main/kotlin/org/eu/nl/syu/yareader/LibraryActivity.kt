@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package org.eu.nl.syu.yareader
 
 import android.Manifest
@@ -40,6 +42,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -94,7 +97,8 @@ open class LibraryActivity : AppCompatActivity() {
     private var mFallbackReaderSessionId: String? = null
     private var mFullscreen = false
     private var mComposeReaderSelectionCallbacks: ReaderSelectionCallbacks? = null
-    private var mComposeReaderSelectionPanel = false
+    private val mReaderMenuVisible = mutableStateOf(false)
+    private val mSelectionPanelVisible = mutableStateOf(false)
     private var mRouteOpenFileSelectorResultLauncher: ActivityResultLauncher<Intent>? = null
     private var mRouteExtDictionaryResultLauncher: ActivityResultLauncher<Intent>? = null
     private var mRoutePostNotificationResultLauncher: ActivityResultLauncher<String>? = null
@@ -238,7 +242,6 @@ open class LibraryActivity : AppCompatActivity() {
             var composeReaderRoute by remember { mutableStateOf<ReaderRoute?>(null) }
             var composeSearchBookInfo by remember { mutableStateOf<BookInfo?>(null) }
             var composeReaderBookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
-            var composeSelectionTrigger by remember { mutableStateOf(false) }
             var composeBookmarkEditRequest by remember { mutableStateOf<BookmarkEditRequest?>(null) }
             val selectedBookId by viewModel.selectedBookId.collectAsState()
             val waitingForInitialBookInfo =
@@ -292,13 +295,6 @@ open class LibraryActivity : AppCompatActivity() {
                 ) {
                     initialSearchDispatched = true
                     navController.navigate(LibraryRoutes.Search)
-                }
-            }
-
-            // Monitor Activity fields and trigger navigation for selection panel
-            LaunchedEffect(composeSelectionTrigger, navController) {
-                if (mComposeReaderSelectionPanel && mComposeReaderSelectionCallbacks != null) {
-                    navController.navigate(LibraryRoutes.ReaderSelectionPanel)
                 }
             }
 
@@ -526,6 +522,9 @@ open class LibraryActivity : AppCompatActivity() {
                                 navController.popBackStack()
                             }
                         } else {
+                            val showReaderMenu by mReaderMenuVisible
+                            val showSelectionPanel by mSelectionPanelVisible
+
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 ReaderScreen(
                                     route = route,
@@ -568,21 +567,11 @@ open class LibraryActivity : AppCompatActivity() {
                                                 NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Library}:fromReaderRoute")
                                                 detachReaderRouteNativeHost()
                                                 composeReaderRoute = null
-                                                navController.navigate(LibraryRoutes.Library) {
-                                                    popUpTo(LibraryRoutes.Library) {
-                                                        inclusive = false
-                                                    }
-                                                    launchSingleTop = true
-                                                }
                                             },
                                             onOpenBookmarks = {
                                                 composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
                                                 NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.ReaderBookmarks}:fromReaderRoute")
                                                 navController.navigate(LibraryRoutes.ReaderBookmarks)
-                                            },
-                                            onOpenReaderMenu = {
-                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.ReaderMenu}:fromReaderRoute")
-                                                navController.navigate(LibraryRoutes.ReaderMenu)
                                             }
                                         )
                                     },
@@ -610,7 +599,126 @@ open class LibraryActivity : AppCompatActivity() {
                                     }
                                 )
                             }
+
+                        if (showReaderMenu) {
+                            ModalBottomSheet(
+                                onDismissRequest = { mReaderMenuVisible.value = false }
+                            ) {
+                                ReaderMenuScreen(
+                                    onBack = { mReaderMenuVisible.value = false },
+                                    onGoBack = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.GO_BACK)
+                                    },
+                                    onNewBookmark = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE)
+                                    },
+                                    onBookInfo = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.BOOK_INFO)
+                                    },
+                                    onTtsPlay = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.TTS_PLAY)
+                                    },
+                                    onToc = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.TOC)
+                                    },
+                                    onBookmarks = {
+                                        mReaderMenuVisible.value = false
+                                        composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
+                                        navController.navigate(LibraryRoutes.ReaderBookmarks)
+                                    },
+                                    onShowGoPanel = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.SHOW_GO_PANEL)
+                                    },
+                                    onStyle = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.STYLE)
+                                    },
+                                    onStartSelection = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.START_SELECTION)
+                                    },
+                                    onSearch = {
+                                        mReaderMenuVisible.value = false
+                                        composeSearchBookInfo = BookInfo(route.filePath)
+                                        navController.navigate(LibraryRoutes.Search)
+                                    },
+                                    onOptions = {
+                                        mReaderMenuVisible.value = false
+                                        navController.navigate(LibraryRoutes.Settings)
+                                    },
+                                    onToggleFullscreen = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.TOGGLE_FULLSCREEN)
+                                    },
+                                    onOpenBook = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.OPEN_BOOK)
+                                    },
+                                    onRecentBooks = {
+                                        mReaderMenuVisible.value = false
+                                        navController.navigate(LibraryRoutes.History)
+                                    },
+                                    onOpenLibrary = {
+                                        mReaderMenuVisible.value = false
+                                        detachReaderRouteNativeHost()
+                                        composeReaderRoute = null
+                                    },
+                                    onAbout = {
+                                        mReaderMenuVisible.value = false
+                                        navController.navigate(LibraryRoutes.About)
+                                    },
+                                    onExit = {
+                                        mReaderMenuVisible.value = false
+                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.EXIT)
+                                    }
+                                )
+                            }
                         }
+
+                        if (showSelectionPanel) {
+                            val callbacks = mComposeReaderSelectionCallbacks
+                            ModalBottomSheet(
+                                onDismissRequest = {
+                                    mSelectionPanelVisible.value = false
+                                    mComposeReaderSelectionCallbacks = null
+                                }
+                            ) {
+                                if (callbacks != null) {
+                                    ReaderSelectionPanelScreen(
+                                        onCopyToClipboard = {
+                                            callbacks.onCopyToClipboard()
+                                            mSelectionPanelVisible.value = false
+                                        },
+                                        onShare = {
+                                            callbacks.onShare()
+                                            mSelectionPanelVisible.value = false
+                                        },
+                                        onNewBookmark = {
+                                            callbacks.onNewBookmark()
+                                            mSelectionPanelVisible.value = false
+                                        },
+                                        onOpenDictionary = {
+                                            callbacks.onOpenDictionary()
+                                            mSelectionPanelVisible.value = false
+                                        },
+                                        onCancel = {
+                                            mSelectionPanelVisible.value = false
+                                            mComposeReaderSelectionCallbacks = null
+                                        },
+                                        onStickToWordBoundary = {
+                                            callbacks.onStickToWordBoundary(it)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                     }
 
                     composable(LibraryRoutes.Search) {
@@ -680,106 +788,6 @@ open class LibraryActivity : AppCompatActivity() {
                                     mRouteReaderView?.replaceUserBookmarks(mutable)
                                 }
                             )
-                        }
-                    }
-
-                    composable(LibraryRoutes.ReaderMenu) {
-                        Surface(modifier = Modifier.fillMaxSize()) {
-                            ReaderMenuScreen(
-                                onBack = { navController.popBackStack() },
-                                onGoBack = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.GO_BACK) },
-                                onNewBookmark = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE) },
-                                onBookInfo = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.BOOK_INFO) },
-                                onTtsPlay = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.TTS_PLAY) },
-                                onToc = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.TOC) },
-                                onBookmarks = {
-                                    composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
-                                    navController.navigate(LibraryRoutes.ReaderBookmarks)
-                                    navController.popBackStack()
-                                },
-                                onShowGoPanel = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.SHOW_GO_PANEL) },
-                                onStyle = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.STYLE) },
-                                onStartSelection = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.START_SELECTION) },
-                                onSearch = {
-                                    val currentRoute = composeReaderRoute
-                                    if (currentRoute != null) {
-                                        composeSearchBookInfo = BookInfo(currentRoute.filePath)
-                                        navController.navigate(LibraryRoutes.Search)
-                                    }
-                                    navController.popBackStack()
-                                },
-                                onOptions = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.OPTIONS) },
-                                onToggleFullscreen = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.TOGGLE_FULLSCREEN) },
-                                onOpenBook = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.OPEN_BOOK) },
-                                onRecentBooks = {
-                                    navController.navigate(LibraryRoutes.History)
-                                    navController.popBackStack()
-                                },
-                                onOpenLibrary = {
-                                    detachReaderRouteNativeHost()
-                                    composeReaderRoute = null
-                                    navController.navigate(LibraryRoutes.Library) {
-                                        popUpTo(LibraryRoutes.Library) {
-                                            inclusive = false
-                                        }
-                                        launchSingleTop = true
-                                    }
-                                },
-                                onAbout = {
-                                    navController.navigate(LibraryRoutes.About)
-                                    navController.popBackStack()
-                                },
-                                onExit = { mRouteReaderView?.processReaderAction(ReaderActionRegistry.EXIT) }
-                            )
-                        }
-                    }
-
-                    composable(LibraryRoutes.ReaderSelectionPanel) {
-                        val callbacks = mComposeReaderSelectionCallbacks
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
-                        ) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                // Scrim - clickable area to close
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0f))
-                                )
-                                // Selection panel at bottom
-                                if (callbacks != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .align(androidx.compose.ui.Alignment.BottomCenter)
-                                    ) {
-                                        ReaderSelectionPanelScreen(
-                                            onCopyToClipboard = {
-                                                callbacks.onCopyToClipboard()
-                                            },
-                                            onShare = {
-                                                callbacks.onShare()
-                                            },
-                                            onNewBookmark = {
-                                                callbacks.onNewBookmark()
-                                            },
-                                            onOpenDictionary = {
-                                                callbacks.onOpenDictionary()
-                                            },
-                                            onCancel = {
-                                                mComposeReaderSelectionPanel = false
-                                                mComposeReaderSelectionCallbacks = null
-                                                navController.popBackStack()
-                                            },
-                                            onStickToWordBoundary = {
-                                                callbacks.onStickToWordBoundary(it)
-                                            }
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
 
@@ -859,8 +867,7 @@ open class LibraryActivity : AppCompatActivity() {
         onOpenBookInfo: (BookInfo) -> Unit,
         onOpenBookmarkEdit: (Bookmark, Boolean, BookmarkEditActionsListener) -> Unit,
         onOpenLibrary: (Int) -> Unit,
-        onOpenBookmarks: (BookInfo) -> Unit,
-        onOpenReaderMenu: () -> Unit
+        onOpenBookmarks: (BookInfo) -> Unit
     ) {
         if (mRouteReaderView != null) {
             val existingReaderView = mRouteReaderView!!
@@ -1041,7 +1048,7 @@ open class LibraryActivity : AppCompatActivity() {
                 }
 
                 override fun openReaderMenu(): Boolean {
-                    onOpenReaderMenu()
+                    mReaderMenuVisible.value = true
                     return true
                 }
 
@@ -1059,7 +1066,7 @@ open class LibraryActivity : AppCompatActivity() {
                         onOpenDictionary = onOpenDictionary,
                         onStickToWordBoundary = onStickToWordBoundary
                     )
-                    mComposeReaderSelectionPanel = true
+                    mSelectionPanelVisible.value = true
                     return true
                 }
             }
@@ -1431,8 +1438,6 @@ private object LibraryRoutes {
     const val Search = "search"
     const val BookmarkEdit = "bookmarkEdit"
     const val ReaderBookmarks = "readerBookmarks"
-    const val ReaderMenu = "readerMenu"
-    const val ReaderSelectionPanel = "readerSelectionPanel"
 }
 
 private data class BookmarkEditRequest(
