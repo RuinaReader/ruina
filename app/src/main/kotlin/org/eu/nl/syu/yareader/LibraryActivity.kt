@@ -25,7 +25,9 @@ import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.graphics.Insets
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -139,6 +141,8 @@ open class LibraryActivity : AppCompatActivity() {
                 for (prop in changedProps) {
                     onAppSettingChanged(prop.key.toString(), prop.value.toString())
                 }
+                // Keep route reader engine in sync with live settings edits.
+                mRouteReaderView?.updateSettings(props)
             }
         })
         val themeCode = mSettingsManager?.properties?.getProperty(PropNames.App.THEME)
@@ -835,8 +839,16 @@ open class LibraryActivity : AppCompatActivity() {
             mSettingsManager?.properties?.let { readerView.updateSettings(it) }
             readerView.onUiThemeOrLanguageChanged()
         }
+        applyWindowInsets()
         libraryViewModel.loadRecentBooks()
         libraryViewModel.loadCatalogBooks()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyWindowInsets()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -882,6 +894,7 @@ open class LibraryActivity : AppCompatActivity() {
                     )
                 )
                 mRouteReaderHost = host
+                configureReaderRouteHostInsets(host, existingReaderView)
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostReattached")
             } else {
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostReuse")
@@ -1082,6 +1095,7 @@ open class LibraryActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+        configureReaderRouteHostInsets(host, readerView)
 
         mRouteReaderHost = host
         mRouteReaderView = readerView
@@ -1090,8 +1104,38 @@ open class LibraryActivity : AppCompatActivity() {
             readerView.updateSettings(props)
         }
 
+        applyWindowInsets()
+
         loadReaderRouteDocument(readerView, route)
         NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostCreated")
+    }
+
+    private fun configureReaderRouteHostInsets(host: FrameLayout, readerView: ReaderView) {
+        ViewCompat.setOnApplyWindowInsetsListener(host) { _, windowInsets ->
+            val readerViewInsets: Insets
+            val allowPageHeaderOverlap: Boolean
+            val popupInsets: Insets
+            if (mFullscreen) {
+                val insets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+                readerViewInsets = insets
+                popupInsets = insets
+                allowPageHeaderOverlap = true
+            } else {
+                val insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or
+                        WindowInsetsCompat.Type.displayCutout()
+                )
+                readerViewInsets = insets
+                popupInsets = insets
+                allowPageHeaderOverlap = false
+            }
+            readerView.setPageInsets(readerViewInsets, allowPageHeaderOverlap)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                readerView.altPopupInsets = popupInsets
+            }
+            windowInsets
+        }
+        host.requestApplyInsets()
     }
 
     private fun loadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
@@ -1147,6 +1191,7 @@ open class LibraryActivity : AppCompatActivity() {
         mRouteReaderView = null
         mRouteReaderHost = null
         mRouteReaderLoadedPath = null
+        applyWindowInsets()
         NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostDisposed")
     }
 
@@ -1282,6 +1327,12 @@ open class LibraryActivity : AppCompatActivity() {
                 setLanguage(value)
                 mRouteReaderView?.onUiThemeOrLanguageChanged()
             }
+
+            PropNames.App.FULLSCREEN -> {
+                mFullscreen = Utils.parseBool(value, false)
+                applyWindowInsets()
+                mRouteReaderHost?.requestApplyInsets()
+            }
         }
     }
 
@@ -1416,7 +1467,8 @@ open class LibraryActivity : AppCompatActivity() {
         val ctrl = WindowCompat.getInsetsController(window, window.decorView)
         if (ctrl != null) {
             val types = WindowInsetsCompat.Type.systemBars()
-            if (mFullscreen) {
+            val shouldHideSystemBars = mFullscreen && mRouteReaderView != null
+            if (shouldHideSystemBars) {
                 ctrl.hide(types)
             } else {
                 ctrl.show(types)
