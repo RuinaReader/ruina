@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -71,6 +72,7 @@ import org.eu.nl.syu.yareader.Utils
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.core.graphics.toColorInt
 
 @Immutable
 data class TabInfo(val title: String, val icon: ImageVector)
@@ -106,12 +108,12 @@ fun ReaderStyleSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(450.dp) // Fixed height to prevent resizing on tab switch
+            .fillMaxHeight(0.4f)
     ) {
         Box(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 0.dp)
         ) {
             when (selectedTab) {
                 0 -> CommonTab(props = props, onCommit = ::commit)
@@ -172,7 +174,8 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
     val backgrounds = remember { Utils.getAvailableTextures(context) }
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier.verticalScroll(rememberScrollState())
+            .padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(text = desc, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -1201,43 +1204,43 @@ private fun weightName(weight: Int, context: android.content.Context): String {
 }
 
 private val PALETTE_COLORS = listOf(
-    Color.parseColor("#000000"),
-    Color.parseColor("#424242"),
-    Color.parseColor("#797979"),
-    Color.parseColor("#A9A9A9"),
-    Color.parseColor("#D6D6D6"),
-    Color.parseColor("#FFFFFF"),
-    Color.parseColor("#941100"),
-    Color.parseColor("#945200"),
-    Color.parseColor("#929000"),
-    Color.parseColor("#008F00"),
-    Color.parseColor("#009193"),
-    Color.parseColor("#005493"),
-    Color.parseColor("#011993"),
-    Color.parseColor("#531B93"),
-    Color.parseColor("#942193"),
-    Color.parseColor("#941751"),
-    Color.parseColor("#FF2600"),
-    Color.parseColor("#FF9300"),
-    Color.parseColor("#FFFB00"),
-    Color.parseColor("#8EFA00"),
-    Color.parseColor("#00F900"),
-    Color.parseColor("#0096FF"),
-    Color.parseColor("#0433FF"),
-    Color.parseColor("#9433FF"),
-    Color.parseColor("#FF40FF"),
-    Color.parseColor("#FF2F92"),
-    Color.parseColor("#FFD479"),
-    Color.parseColor("#FFFC79"),
-    Color.parseColor("#D4FB79"),
-    Color.parseColor("#73FCD6"),
-    Color.parseColor("#76D6FF"),
-    Color.parseColor("#7A81FF"),
-    Color.parseColor("#D783FF"),
-    Color.parseColor("#FF85FF"),
-    Color.parseColor("#FF8AD8"),
-    Color.parseColor("#B8BBA7"),
-    Color.parseColor("#003F53")
+    "#000000".toColorInt(),
+    "#424242".toColorInt(),
+    "#797979".toColorInt(),
+    "#A9A9A9".toColorInt(),
+    "#D6D6D6".toColorInt(),
+    "#FFFFFF".toColorInt(),
+    "#941100".toColorInt(),
+    "#945200".toColorInt(),
+    "#929000".toColorInt(),
+    "#008F00".toColorInt(),
+    "#009193".toColorInt(),
+    "#005493".toColorInt(),
+    "#011993".toColorInt(),
+    "#531B93".toColorInt(),
+    "#942193".toColorInt(),
+    "#941751".toColorInt(),
+    "#FF2600".toColorInt(),
+    "#FF9300".toColorInt(),
+    "#FFFB00".toColorInt(),
+    "#8EFA00".toColorInt(),
+    "#00F900".toColorInt(),
+    "#0096FF".toColorInt(),
+    "#0433FF".toColorInt(),
+    "#9433FF".toColorInt(),
+    "#FF40FF".toColorInt(),
+    "#FF2F92".toColorInt(),
+    "#FFD479".toColorInt(),
+    "#FFFC79".toColorInt(),
+    "#D4FB79".toColorInt(),
+    "#73FCD6".toColorInt(),
+    "#76D6FF".toColorInt(),
+    "#7A81FF".toColorInt(),
+    "#D783FF".toColorInt(),
+    "#FF85FF".toColorInt(),
+    "#FF8AD8".toColorInt(),
+    "#B8BBA7".toColorInt(),
+    "#003F53".toColorInt()
 )
 
 private val GAMMA_VALUES = floatArrayOf(

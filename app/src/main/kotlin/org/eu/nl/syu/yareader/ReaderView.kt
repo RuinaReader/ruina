@@ -1979,7 +1979,7 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
-    private fun applyPerDocumentProperties(props: SRProperties) {
+    private fun applyPerDocumentProperties(props: SRProperties, onApplied: (() -> Unit)? = null) {
         if (mBookOpened) {
             mBookInfo?.let {
                 val oldBookInfo = BookInfo(it)
@@ -2022,41 +2022,65 @@ class ReaderView : SurfaceView, Recyclable {
                 val haveChanges: Boolean =
                     (oldBookInfo.flags != it.flags) || (oldBookInfo.domVersion != it.domVersion) || (oldBookInfo.blockRenderingFlags != it.blockRenderingFlags)
                 if (haveChanges) {
-                    applyPerDocumentPropertiesByEngine(oldBookInfo, it)
+                    applyPerDocumentPropertiesByEngine(oldBookInfo, it, onApplied)
                     saveCurrentBookInfo()
+                } else {
+                    onApplied?.invoke()
                 }
             }
+        } else {
+            onApplied?.invoke()
         }
     }
 
-    private fun applyPerDocumentPropertiesByEngine(oldBookInfo: BookInfo, newBookInfo: BookInfo) {
+    private fun applyPerDocumentPropertiesByEngine(
+        oldBookInfo: BookInfo,
+        newBookInfo: BookInfo,
+        onApplied: (() -> Unit)? = null
+    ) {
+        val commands = ArrayList<Pair<ReaderCommand, Int>>()
         val changedFlags = oldBookInfo.flags xor newBookInfo.flags
         if ((changedFlags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG) != 0) {
             val useDocStyles =
                 if (!newBookInfo.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG)) 1 else 0
-            processEngineCommand(ReaderCommand.DCMD_SET_INTERNAL_STYLES, useDocStyles)
+            commands.add(ReaderCommand.DCMD_SET_INTERNAL_STYLES to useDocStyles)
         }
         if ((changedFlags and BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG) != 0) {
             val useDocFonts =
                 if (!newBookInfo.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG)) 1 else 0
-            processEngineCommand(ReaderCommand.DCMD_SET_DOC_FONTS, useDocFonts)
+            commands.add(ReaderCommand.DCMD_SET_DOC_FONTS to useDocFonts)
         }
         if ((changedFlags and BookInfo.DONT_REFLOW_TXT_FILES_FLAG) != 0) {
             val autoTextFormat =
                 if (!newBookInfo.isFlagSet(BookInfo.DONT_REFLOW_TXT_FILES_FLAG)) 1 else 0
-            processEngineCommand(ReaderCommand.DCMD_SET_TEXT_FORMAT, autoTextFormat)
+            commands.add(ReaderCommand.DCMD_SET_TEXT_FORMAT to autoTextFormat)
         }
         if (oldBookInfo.domVersion != newBookInfo.domVersion) {
-            processEngineCommand(
-                ReaderCommand.DCMD_SET_REQUESTED_DOM_VERSION,
-                newBookInfo.domVersion
-            )
+            commands.add(ReaderCommand.DCMD_SET_REQUESTED_DOM_VERSION to newBookInfo.domVersion)
         }
         if (oldBookInfo.blockRenderingFlags != newBookInfo.blockRenderingFlags) {
-            processEngineCommand(
-                ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS,
-                newBookInfo.blockRenderingFlags
+            commands.add(
+                ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS to newBookInfo.blockRenderingFlags
             )
+        }
+
+        if (commands.isEmpty()) {
+            onApplied?.invoke()
+            return
+        }
+
+        var remaining = commands.size
+        fun markApplied() {
+            remaining--
+            if (remaining == 0) {
+                onApplied?.invoke()
+            }
+        }
+
+        commands.forEach { (cmd, param) ->
+            processEngineCommand(cmd, param, invalidate = false) {
+                markApplied()
+            }
         }
     }
 
@@ -4703,15 +4727,10 @@ class ReaderView : SurfaceView, Recyclable {
 
     fun applyStylePanelPropertiesFromUi(props: SRProperties) {
         BackgroundThread.ensureGUI()
-        applyPerDocumentProperties(props)
-        val newProps = SRProperties(props)
-        newProps.remove(PropNames.Document.PROP_PER_DOC_TXT_OPTION_PREFORMATTED)
-        newProps.remove(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES)
-        newProps.remove(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS)
-        newProps.remove(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)
-        newProps.remove(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)
-        activityControl?.setSettings(newProps, false)
-        redraw()
+        applyPerDocumentProperties(props) {
+            invalidateImageCache()
+            asyncDrawPage()
+        }
     }
 
     private fun showStylePanel() {
