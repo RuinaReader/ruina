@@ -37,6 +37,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.Insets
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
@@ -69,6 +71,9 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ReaderSelectionPanelScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderStyleSheet
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocItemUi
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocSheet
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTtsSheet
+import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
@@ -80,6 +85,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.UUID
 import androidx.core.net.toUri
+import kotlinx.coroutines.delay
 
 open class LibraryActivity : AppCompatActivity() {
 
@@ -116,7 +122,11 @@ open class LibraryActivity : AppCompatActivity() {
     private val mReaderGoVisible = mutableStateOf(false)
     private val mReaderGoCurrentPage = mutableStateOf(-1)
     private val mReaderGoPageCount = mutableStateOf(-1)
+    private val mReaderTtsVisible = mutableStateOf(false)
+    private val mReaderTtsState = mutableStateOf(ReaderTtsUiState())
     private val mReaderStyleVisible = mutableStateOf(false)
+    private val mReaderProgressVisible = mutableStateOf(false)
+    private val mReaderProgressState = mutableStateOf(ProgressState())
     private val mSelectionPanelVisible = mutableStateOf(false)
     private val mReaderRouteResolvingLastBook = mutableStateOf(false)
     private var mRouteOpenFileSelectorResultLauncher: ActivityResultLauncher<Intent>? = null
@@ -334,8 +344,22 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         override fun openTTSPanel(): Boolean {
-            // Compose TTS panel is not implemented yet; keep legacy panel as fallback.
-            return false
+            refreshReaderTtsState()
+            mReaderTtsVisible.value = true
+            return true
+        }
+
+        override fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean) {
+            mReaderProgressState.value = ProgressState(
+                taskName = taskName,
+                progress = progress,
+                isIndeterminate = isIndeterminate
+            )
+            mReaderProgressVisible.value = true
+        }
+
+        override fun hideProgress() {
+            mReaderProgressVisible.value = false
         }
     }
 
@@ -821,8 +845,17 @@ open class LibraryActivity : AppCompatActivity() {
                             val showReaderMenu by mReaderMenuVisible
                             val showReaderToc by mReaderTocVisible
                             val showReaderGo by mReaderGoVisible
+                            val showReaderTts by mReaderTtsVisible
                             val showReaderStyle by mReaderStyleVisible
+                            val showReaderProgress by mReaderProgressVisible
                             val showSelectionPanel by mSelectionPanelVisible
+
+                            LaunchedEffect(showReaderTts, mRouteReaderView) {
+                                while (showReaderTts && mRouteReaderView != null) {
+                                    refreshReaderTtsState()
+                                    delay(200)
+                                }
+                            }
 
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 ReaderScreen(
@@ -1082,6 +1115,49 @@ open class LibraryActivity : AppCompatActivity() {
                             }
                         }
 
+                        if (showReaderTts) {
+                            ModalBottomSheet(
+                                onDismissRequest = {
+                                    mReaderTtsVisible.value = false
+                                    mRouteReaderView?.ttsStopAndCloseFromUi()
+                                    refreshReaderTtsState()
+                                }
+                            ) {
+                                val ttsState by mReaderTtsState
+                                ReaderTtsSheet(
+                                    state = ttsState,
+                                    onPlayPause = {
+                                        mRouteReaderView?.ttsPlayPauseFromUi()
+                                        refreshReaderTtsState()
+                                    },
+                                    onPrev = {
+                                        mRouteReaderView?.ttsPrevSentenceFromUi()
+                                        refreshReaderTtsState()
+                                    },
+                                    onNext = {
+                                        mRouteReaderView?.ttsNextSentenceFromUi()
+                                        refreshReaderTtsState()
+                                    },
+                                    onSetVolume = { volume ->
+                                        mRouteReaderView?.ttsSetVolumeFromUi(volume)
+                                        refreshReaderTtsState()
+                                    },
+                                    onSetSpeechRate = { speechRate ->
+                                        mRouteReaderView?.ttsSetSpeechRateFromUi(speechRate)
+                                        refreshReaderTtsState()
+                                    },
+                                    onOpenOptions = {
+                                        mRouteReaderView?.openTtsOptionsFromUi()
+                                    },
+                                    onStopAndClose = {
+                                        mReaderTtsVisible.value = false
+                                        mRouteReaderView?.ttsStopAndCloseFromUi()
+                                        refreshReaderTtsState()
+                                    }
+                                )
+                            }
+                        }
+
                         if (showReaderStyle) {
                             val styleSnapshot = mRouteReaderView?.getStylePanelSnapshotFromUi()
                             ModalBottomSheet(
@@ -1096,6 +1172,19 @@ open class LibraryActivity : AppCompatActivity() {
                                         }
                                     )
                                 }
+                            }
+                        }
+
+                        if (showReaderProgress) {
+                            val progressState by mReaderProgressState
+                            Dialog(
+                                onDismissRequest = { },
+                                properties = DialogProperties(
+                                    dismissOnBackPress = false,
+                                    dismissOnClickOutside = false
+                                )
+                            ) {
+                                ReaderProgressOverlay(state = progressState)
                             }
                         }
                     }
@@ -1440,7 +1529,11 @@ open class LibraryActivity : AppCompatActivity() {
         mReaderGoVisible.value = false
         mReaderGoCurrentPage.value = -1
         mReaderGoPageCount.value = -1
+        mReaderTtsVisible.value = false
+        mReaderTtsState.value = ReaderTtsUiState()
         mReaderStyleVisible.value = false
+        mReaderProgressVisible.value = false
+        mReaderProgressState.value = ProgressState()
         mSelectionPanelVisible.value = false
         mComposeReaderSelectionCallbacks = null
         applyWindowInsets()
@@ -1451,6 +1544,11 @@ open class LibraryActivity : AppCompatActivity() {
         val readerView = mRouteReaderView ?: return
         mReaderGoCurrentPage.value = readerView.getCurrentPageNumberFromUi()
         mReaderGoPageCount.value = readerView.getPageCountFromUi()
+    }
+
+    private fun refreshReaderTtsState() {
+        val readerView = mRouteReaderView ?: return
+        mReaderTtsState.value = readerView.getTtsPanelSnapshotFromUi()
     }
 
     private fun flattenTocItems(root: DocumentTOCItem): List<ReaderTocItemUi> {

@@ -70,4 +70,8 @@ interface ActivityControl {
     fun openGoPanel(): Boolean = false
 
     fun openTTSPanel(): Boolean = false
+
+    fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean) {}
+
+    fun hideProgress() {}
 }

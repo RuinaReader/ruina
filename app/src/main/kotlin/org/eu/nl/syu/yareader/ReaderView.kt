@@ -169,9 +169,6 @@ class ReaderView : SurfaceView, Recyclable {
     var altPopupInsets: Insets? = null
         set(value) {
             field = value
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                mTTSPanelPopup.altInsets = field
-            }
         }
 
     // private & internal properties
@@ -217,11 +214,10 @@ class ReaderView : SurfaceView, Recyclable {
     private val mUpdateCacheLocker = Any()
     private var mImageViewer: ImageViewer? = null
     private var mChapterViews: ArrayList<TextView> = ArrayList()
-    private lateinit var mProgressPopup: ProgressPopup
     private var mCurrentProgressTask: String? = null
     private var mCurrentProgressTaskId = 0
     private var mCurrentProgressPosition = 0
-    private lateinit var mTTSPanelPopup: TTSPanelPopup
+    private var mTTSPanelVisible = false
     private var mSelectionPanelActive = false
     private var mShowBattery = true
     private var mShowTime = true
@@ -242,8 +238,63 @@ class ReaderView : SurfaceView, Recyclable {
     private var mSettings = SRProperties()
     private val haveAnyOpenPopups: Boolean
         get() {
-            return mTTSPanelPopup.isShowing
+            return mTTSIsActive
         }
+
+    private fun toggleTTSPlayPause() {
+        mTTSControlServiceAccessor?.runWithService(
+            object : TTSControlServiceAccessor.Callback {
+                override fun run(ttsbinder: TTSControlBinder) {
+                    ttsbinder.getState(object :
+                        TTSControlService.RetrieveStateCallback {
+                        override fun onResult(state: TTSControlService.State?) {
+                            if (TTSControlService.State.PLAYING != state) {
+                                mTTSSelection?.let {
+                                    ttsbinder.say(it.text, null)
+                                }
+                            } else {
+                                ttsbinder.pause(null)
+                            }
+                        }
+                    })
+                }
+            }
+        )
+    }
+
+    private fun skipToPreviousTtsSentence() {
+        context.sendBroadcast(Intent(TTSControlService.TTS_CONTROL_ACTION_SKIP_PREV).apply {
+            setPackage(context.packageName)
+        })
+    }
+
+    private fun skipToNextTtsSentence() {
+        context.sendBroadcast(Intent(TTSControlService.TTS_CONTROL_ACTION_SKIP_NEXT).apply {
+            setPackage(context.packageName)
+        })
+    }
+
+    private fun setTtsVolume(volume: Int) {
+        val clamped = volume.coerceIn(0, mTTSMaxVolume)
+        mTTSControlServiceAccessor?.runWithService(
+            object : TTSControlServiceAccessor.Callback {
+                override fun run(ttsbinder: TTSControlBinder) {
+                    ttsbinder.setVolume(clamped)
+                }
+            }
+        )
+    }
+
+    private fun setTtsSpeechRate(speechRate: Float) {
+        val rate = Utils.findNearestValue(TTS_SPEECH_RATE_VALUES, speechRate)
+        mTTSControlServiceAccessor?.runWithService(
+            object : TTSControlServiceAccessor.Callback {
+                override fun run(ttsbinder: TTSControlBinder) {
+                    ttsbinder.setSpeechRate(rate, null)
+                }
+            }
+        )
+    }
 
     /// The animation is ready, it can be either running or not
     private val isAnimationUsed: Boolean
@@ -357,7 +408,7 @@ class ReaderView : SurfaceView, Recyclable {
     private var mTTSMaxVolume = 100
     private var mTTSSelection: Selection? = null
     private val mTTSIsActive
-        get() = mTTSPanelPopup.isShowing
+        get() = mTTSPanelVisible
     private val mTTSStatusListener = object : OnTTSStatusListener {
         override fun onUtteranceStart() {
             mTTSIsSpeaking = true
@@ -382,27 +433,11 @@ class ReaderView : SurfaceView, Recyclable {
                     false
                 }
             }
-            BackgroundThread.postGUI {
-                mTTSPanelPopup.update(
-                    mTTSIsSpeaking,
-                    mTTSVolume,
-                    mTTSMaxVolume,
-                    mTTSSpeechRate
-                )
-            }
         }
 
         override fun onVolumeChanged(currentVolume: Int, maxVolume: Int) {
             mTTSVolume = currentVolume
             mTTSMaxVolume = maxVolume
-            BackgroundThread.postGUI {
-                mTTSPanelPopup.update(
-                    isSpeaking = mTTSIsSpeaking,
-                    mTTSVolume,
-                    mTTSMaxVolume,
-                    mTTSSpeechRate
-                )
-            }
         }
 
         override fun onSpeechRateChanged(speechRate: Float) {
@@ -410,12 +445,6 @@ class ReaderView : SurfaceView, Recyclable {
             mTTSSpeechRateIdx = Utils.findNearestIndex(TTS_SPEECH_RATE_VALUES, mTTSSpeechRate)
             BackgroundThread.postGUI {
                 activityControl?.setSetting(PropNames.App.TTS_SPEED, mTTSSpeechRate, false)
-                mTTSPanelPopup.update(
-                    isSpeaking = mTTSIsSpeaking,
-                    mTTSVolume,
-                    mTTSMaxVolume,
-                    mTTSSpeechRate
-                )
             }
         }
 
@@ -1793,15 +1822,11 @@ class ReaderView : SurfaceView, Recyclable {
         }
         if (update) {
             BackgroundThread.executeGUI {
-                if (mProgressPopup.isNotShowing) {
-                    mProgressPopup.x = 0
-                    mProgressPopup.y = 0
-                    mProgressPopup.width = ViewGroup.LayoutParams.MATCH_PARENT
-                    mProgressPopup.height = ViewGroup.LayoutParams.MATCH_PARENT
-                    mProgressPopup.show()
-                }
-                mProgressPopup.progressTask = mCurrentProgressTask as String
-                mProgressPopup.progress = mCurrentProgressPosition
+                activityControl?.showProgress(
+                    taskName = mCurrentProgressTask ?: "",
+                    progress = mCurrentProgressPosition,
+                    isIndeterminate = false
+                )
             }
         }
     }
@@ -1809,13 +1834,13 @@ class ReaderView : SurfaceView, Recyclable {
     private fun hideProgress() {
         log.verbose("hideProgress()")
         BackgroundThread.executeGUI {
-            mProgressPopup.hide()
+            activityControl?.hideProgress()
         }
         // TODO: for e-ink make full refresh after progress popup gone
     }
 
     private fun isProgressActive(): Boolean {
-        return mProgressPopup.isShowing
+        return mCurrentProgressPosition > 0
     }
 
     private fun startBrightnessControl(x: Int, y: Int) {
@@ -2016,113 +2041,6 @@ class ReaderView : SurfaceView, Recyclable {
 
         val layoutInflater = LayoutInflater.from(context)
 
-        val progressContentView = layoutInflater.inflate(R.layout.reader_progress, null)
-        mProgressPopup = ProgressPopup(this, progressContentView)
-        mProgressPopup.popupGravity = Gravity.FILL
-        mProgressPopup.isIndeterminate = false
-
-        val ttsPanelView = layoutInflater.inflate(R.layout.tts_panel, null)
-        mTTSPanelPopup = TTSPanelPopup(this, ttsPanelView)
-        mTTSPanelPopup.ttsPanelListener =
-            object : TTSPanelPopup.TTSPanelListener {
-                override fun onPlayPause() {
-                    mTTSControlServiceAccessor?.runWithService(
-                        object : TTSControlServiceAccessor.Callback {
-                            override fun run(ttsbinder: TTSControlBinder) {
-                                ttsbinder.getState(object :
-                                    TTSControlService.RetrieveStateCallback {
-                                    override fun onResult(state: TTSControlService.State?) {
-                                        if (TTSControlService.State.PLAYING != state) {
-                                            mTTSSelection?.let {
-                                                ttsbinder.say(it.text, null)
-                                            }
-                                        } else {
-                                            ttsbinder.pause(null)
-                                        }
-                                    }
-                                })
-                            }
-                        }
-                    )
-                }
-
-                override fun onClose() {
-                    stopTTSAndClosePanel()
-                }
-
-                override fun onPrev() {
-                    context.sendBroadcast(Intent(TTSControlService.TTS_CONTROL_ACTION_SKIP_PREV).apply {
-                        setPackage(context.packageName)
-                    })
-                }
-
-                override fun onNext() {
-                    context.sendBroadcast(Intent(TTSControlService.TTS_CONTROL_ACTION_SKIP_NEXT).apply {
-                        setPackage(context.packageName)
-                    })
-                }
-
-                override fun onDecVolume() {
-                    if (mTTSVolume > 0) {
-                        mTTSControlServiceAccessor?.runWithService(
-                            object : TTSControlServiceAccessor.Callback {
-                                override fun run(ttsbinder: TTSControlBinder) {
-                                    ttsbinder.setVolume(mTTSVolume - 1)
-                                }
-                            })
-                    }
-                }
-
-                override fun onIncVolume() {
-                    if (mTTSVolume < mTTSMaxVolume) {
-                        mTTSControlServiceAccessor?.runWithService(
-                            object : TTSControlServiceAccessor.Callback {
-                                override fun run(ttsbinder: TTSControlBinder) {
-                                    ttsbinder.setVolume(mTTSVolume + 1)
-                                }
-                            })
-                    }
-                }
-
-                override fun onSetVolume(volume: Int) {
-                    mTTSControlServiceAccessor?.runWithService(
-                        object : TTSControlServiceAccessor.Callback {
-                            override fun run(ttsbinder: TTSControlBinder) {
-                                ttsbinder.setVolume(volume)
-                            }
-                        })
-                }
-
-                override fun onDecSpeechRate() {
-                    val idx = mTTSSpeechRateIdx - 1
-                    if (idx >= 0)
-                        onSetSpeechRate(TTS_SPEECH_RATE_VALUES[idx])
-                }
-
-                override fun onIncSpeechRate() {
-                    val idx = mTTSSpeechRateIdx + 1
-                    if (idx < TTS_SPEECH_RATE_VALUES.size)
-                        onSetSpeechRate(TTS_SPEECH_RATE_VALUES[idx])
-                }
-
-                override fun onSetSpeechRate(speechRate: Float) {
-                    mTTSControlServiceAccessor?.runWithService(
-                        object : TTSControlServiceAccessor.Callback {
-                            override fun run(ttsbinder: TTSControlBinder) {
-                                ttsbinder.setSpeechRate(
-                                    Utils.findNearestValue(
-                                        TTS_SPEECH_RATE_VALUES,
-                                        speechRate
-                                    ), null
-                                )
-                            }
-                        })
-                }
-
-                override fun onOpenOptions() {
-                    activityControl?.openSettings("org.eu.nl.syu.yareader.SettingsFragmentTTS")
-                }
-            }
         mAnimationThread = AnimationThread(this@ReaderView.holder).apply {
             setOnStopCallback {
                 log.debug("animation stopped.")
@@ -2342,28 +2260,8 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun updatePopupsForTheme() {
-        val layoutInflater = LayoutInflater.from(context)
-
-        val oldProgressPopup = mProgressPopup
-        val progressContentView = layoutInflater.inflate(R.layout.reader_progress, null)
-        mProgressPopup = ProgressPopup(this, progressContentView)
-        mProgressPopup.popupGravity = Gravity.FILL
-        mProgressPopup.isIndeterminate = false
-        if (oldProgressPopup.isShowing) {
-            oldProgressPopup.hide()
-            mProgressPopup.show()
-        }
-
-        val oldTTSPanelPopup = mTTSPanelPopup
-        val ttsPanelListener = oldTTSPanelPopup.ttsPanelListener
-        val ttsPanelView = layoutInflater.inflate(R.layout.tts_panel, null)
-        mTTSPanelPopup = TTSPanelPopup(this, ttsPanelView)
-        mTTSPanelPopup.ttsPanelListener = ttsPanelListener
-        if (oldTTSPanelPopup.isShowing) {
-            oldTTSPanelPopup.hide()
-            mTTSPanelPopup.show()
-            mTTSPanelPopup.update(mTTSIsSpeaking, mTTSVolume, mTTSMaxVolume, mTTSSpeechRate)
-        }
+        // Progress popup is now Compose-based, managed by ActivityControl
+        // No native popup update needed for theme changes
     }
 
     fun getSettings(): SRProperties {
@@ -2495,6 +2393,52 @@ class ReaderView : SurfaceView, Recyclable {
         } catch (_: InterruptedException) {
         }
         return toc
+    }
+
+    fun getTtsPanelSnapshotFromUi(): ReaderTtsUiState {
+        BackgroundThread.ensureGUI()
+        return ReaderTtsUiState(
+            isActive = mTTSIsActive,
+            isSpeaking = mTTSIsSpeaking,
+            volume = mTTSVolume,
+            maxVolume = mTTSMaxVolume,
+            speechRate = mTTSSpeechRate
+        )
+    }
+
+    fun ttsPlayPauseFromUi() {
+        BackgroundThread.ensureGUI()
+        toggleTTSPlayPause()
+    }
+
+    fun ttsPrevSentenceFromUi() {
+        BackgroundThread.ensureGUI()
+        skipToPreviousTtsSentence()
+    }
+
+    fun ttsNextSentenceFromUi() {
+        BackgroundThread.ensureGUI()
+        skipToNextTtsSentence()
+    }
+
+    fun ttsSetVolumeFromUi(volume: Int) {
+        BackgroundThread.ensureGUI()
+        setTtsVolume(volume)
+    }
+
+    fun ttsSetSpeechRateFromUi(speechRate: Float) {
+        BackgroundThread.ensureGUI()
+        setTtsSpeechRate(speechRate)
+    }
+
+    fun ttsStopAndCloseFromUi() {
+        BackgroundThread.ensureGUI()
+        stopTTSAndClosePanel()
+    }
+
+    fun openTtsOptionsFromUi() {
+        BackgroundThread.ensureGUI()
+        activityControl?.openSettings("org.eu.nl.syu.yareader.SettingsFragmentTTS")
     }
 
     fun setPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean) {
@@ -3746,8 +3690,7 @@ class ReaderView : SurfaceView, Recyclable {
             closeImageViewer()
             return true
         }
-        if (mTTSPanelPopup.isShowing) {
-            mTTSPanelPopup.hide()
+        if (mTTSIsActive) {
             stopTTSAndClosePanel()
             return true
         }
@@ -4778,8 +4721,9 @@ class ReaderView : SurfaceView, Recyclable {
 
     private fun showTTSPanel() {
         val handled = activityControl?.openTTSPanel() ?: false
+        mTTSPanelVisible = handled
         if (!handled) {
-            mTTSPanelPopup.show()
+            log.warn("showTTSPanel(): compose host did not handle TTS panel request")
         }
     }
 
@@ -4848,14 +4792,6 @@ class ReaderView : SurfaceView, Recyclable {
                                 override fun onResult(current: Int, max: Int) {
                                     mTTSVolume = current
                                     mTTSMaxVolume = max
-                                    BackgroundThread.postGUI {
-                                        mTTSPanelPopup.update(
-                                            mTTSIsSpeaking,
-                                            mTTSVolume,
-                                            mTTSMaxVolume,
-                                            mTTSSpeechRate
-                                        )
-                                    }
                                 }
                             })
                         setupTTSVoice()
@@ -4979,8 +4915,8 @@ class ReaderView : SurfaceView, Recyclable {
                             context.stopService(intent)
                             restoreViewMode()
                             clearSelection()
+                            mTTSPanelVisible = false
                             mTTSIsSpeaking = false
-                            mTTSPanelPopup.hide()
                             saveCurrentBookInfo()
                             mTTSCurrentLanguage = ""
                             mTTSCurrentVoiceName = ""
