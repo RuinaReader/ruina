@@ -41,17 +41,6 @@
                 <action android:name="org.eu.nl.syu.yareader.LibraryActivity" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".ReaderActivity"
-            android:configChanges="orientation|keyboardHidden|locale|screenSize|screenLayout|layoutDirection|uiMode"
-            android:exported="true"
-            android:screenOrientation="fullUser">
-            <intent-filter>
-                <action android:name="org.eu.nl.syu.yareader.ReaderActivity" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 

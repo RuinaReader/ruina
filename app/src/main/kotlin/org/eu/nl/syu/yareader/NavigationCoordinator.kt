@@ -2,7 +2,6 @@ package org.eu.nl.syu.yareader
 
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,12 +30,8 @@ sealed interface AppNavigationEvent {
         val readerSessionId: String? = null,
         val initialRoute: String? = null,
         val initialBookPath: String? = null,
-        val initialBookId: Long? = null
-    ) : AppNavigationEvent
-
-    data class OpenReader(
-        val openUri: Uri? = null,
-        val startupMode: ReaderStartupMode = ReaderStartupMode.NONE
+        val initialBookId: Long? = null,
+        val readerStartupMode: ReaderStartupMode = ReaderStartupMode.NONE
     ) : AppNavigationEvent
 
     data object CloseCurrent : AppNavigationEvent
@@ -45,7 +40,8 @@ sealed interface AppNavigationEvent {
 }
 
 /**
- * Single navigation boundary between ReaderActivity and LibraryActivity.
+ * Single navigation boundary for app-level activity routing.
+ * Primary host flow is StartupActivity -> LibraryActivity; ReaderActivity is legacy code.
  * All cross-activity navigation goes through this object.
  */
 object NavigationCoordinator {
@@ -78,22 +74,10 @@ object NavigationCoordinator {
                     putExtra(LibraryActivity.EXTRA_READER_SESSION_ID, event.readerSessionId)
                     putExtra(LibraryActivity.EXTRA_INITIAL_ROUTE, event.initialRoute)
                     putExtra(LibraryActivity.EXTRA_INITIAL_BOOK_PATH, event.initialBookPath)
+                    putExtra(LibraryActivity.EXTRA_STARTUP_MODE, event.readerStartupMode.name)
                     if (event.initialBookId != null) {
                         putExtra(LibraryActivity.EXTRA_INITIAL_BOOK_ID, event.initialBookId)
                     }
-                })
-            }
-
-            is AppNavigationEvent.OpenReader -> {
-                val readerIntent = if (event.openUri != null) {
-                    Intent(Intent.ACTION_VIEW, event.openUri, from, ReaderActivity::class.java)
-                } else {
-                    Intent(from, ReaderActivity::class.java)
-                }
-                from.startActivity(readerIntent.apply {
-                    setPackage(from.packageName)
-                    putExtra(EXTRA_NAV_ORIGIN, NAV_ORIGIN_COORDINATOR)
-                    putExtra(ReaderActivity.EXTRA_STARTUP_MODE, event.startupMode.name)
                 })
             }
 
@@ -166,14 +150,10 @@ object NavigationCoordinator {
                 if (event.launchSource != LibraryLaunchSource.READER && !event.readerSessionId.isNullOrBlank()) {
                     throw IllegalArgumentException("readerSessionId must be null for non-READER launchSource")
                 }
-            }
-
-            is AppNavigationEvent.OpenReader -> {
-                if (event.startupMode == ReaderStartupMode.LAST_BOOK && event.openUri != null) {
-                    throw IllegalArgumentException("startupMode=LAST_BOOK cannot include openUri")
-                }
-                if (event.openUri != null && event.startupMode != ReaderStartupMode.NONE) {
-                    throw IllegalArgumentException("openUri navigation must use startupMode=NONE")
+                if (event.readerStartupMode == ReaderStartupMode.LAST_BOOK &&
+                    event.initialRoute != LibraryActivity.ROUTE_READER
+                ) {
+                    throw IllegalArgumentException("readerStartupMode=LAST_BOOK requires initialRoute=reader")
                 }
             }
 

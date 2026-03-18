@@ -31,7 +31,13 @@ object StartupRouteResolver {
             )
 
             else -> StartupDecision.Navigate(
-                event = AppNavigationEvent.OpenReader(startupMode = ReaderStartupMode.LAST_BOOK),
+                event = AppNavigationEvent.OpenLibrary(
+                    pageNo = 0,
+                    launchSource = LibraryLaunchSource.STARTUP,
+                    returnTarget = LibraryReturnTarget.NONE,
+                    initialRoute = LibraryActivity.ROUTE_READER,
+                    readerStartupMode = ReaderStartupMode.LAST_BOOK
+                ),
                 closeCurrentAfterNavigate = true
             )
         }

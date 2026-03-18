@@ -70,10 +70,14 @@ import org.eu.nl.syu.yareader.AbstractService
 import org.eu.nl.syu.yareader.AbstractTask
 import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.LibraryActivity
+import org.eu.nl.syu.yareader.LibraryLaunchSource
+import org.eu.nl.syu.yareader.LibraryReturnTarget
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ReaderActivity
 import org.eu.nl.syu.yareader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.ReaderStartupMode
 import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.StartupActivity
 import org.eu.nl.syu.yareader.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import java.io.BufferedReader
@@ -1499,7 +1503,14 @@ class TTSControlService : AbstractService("tts") {
         if (title.isEmpty())
             title = "LxReader"
         val notification: Notification
-        val notificationIntent = Intent(this, ReaderActivity::class.java)
+        val notificationIntent = Intent(this, StartupActivity::class.java).apply {
+            putExtra(LibraryActivity.EXTRA_PAGE_NO, 0)
+            putExtra(LibraryActivity.EXTRA_LAUNCH_SOURCE, LibraryLaunchSource.EXTERNAL.name)
+            putExtra(LibraryActivity.EXTRA_RETURN_TARGET, LibraryReturnTarget.NONE.name)
+            putExtra(LibraryActivity.EXTRA_INITIAL_ROUTE, LibraryActivity.ROUTE_READER)
+            putExtra(LibraryActivity.EXTRA_STARTUP_MODE, ReaderStartupMode.LAST_BOOK.name)
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
         val contentIntent =
             PendingIntent.getActivity(this, 0, notificationIntent, PendingIntent.FLAG_IMMUTABLE)
         var builder: Notification.Builder

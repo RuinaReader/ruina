@@ -41,11 +41,9 @@ private val log = SRLog.create("ReaderScreen")
 /**
  * Composable wrapper for Reader destination.
  *
- * Phase 2 Stage A (Reader Destination Skeleton):
- * - Creates a Compose route for the reader that embeds the native reader engine
- * - Manages reader lifecycle (engine init on entry, teardown on exit)
- * - Handles back navigation via NavController (not activity finish)
- * - Currently displays a placeholder; integration with actual ReaderView will happen in Stage B
+ * Phase 2 Reader route:
+ * - Creates a Compose route for the reader and embeds the native ReaderView host
+ * - Handles route lifecycle and back navigation through NavController
  *
  * @param route Reader route arguments (filePath, pageNo, sessionId, returnTarget)
  * @param navController Parent NavController for route-based navigation
@@ -74,25 +72,14 @@ fun ReaderScreen(
         viewModel.initializeRoute(route)
     }
 
-    // Handle reader lifecycle: engine init on entry, teardown on exit
+    // Handle reader route lifecycle markers for host ownership
     DisposableEffect(route.filePath) {
-        log.debug("ReaderScreen: initializing reader engine for ${route.filePath}")
-        
-        // TODO Phase 2 Stage A: Initialize reader engine
-        //  - Load ReaderEngineObjectsAccessor
-        //  - Create ReaderView instance
-        //  - Load book file
-        //  - Restore page position from route.pageNo
+        log.debug("ReaderScreen: route active for ${route.filePath}")
         viewModel.markEngineInitialized()
         
         onDispose {
-            log.debug("ReaderScreen: disposing reader engine")
+            log.debug("ReaderScreen: route disposed")
             onDisposeNativeHost()
-            
-            // TODO Phase 2 Stage A: Teardown reader engine
-            //  - Cleanup ReaderView
-            //  - Save current page position
-            //  - Release engine objects
             viewModel.clearEngineInitialized()
         }
     }

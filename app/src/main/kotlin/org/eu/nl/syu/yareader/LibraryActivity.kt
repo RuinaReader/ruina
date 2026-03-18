@@ -43,6 +43,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -408,6 +409,7 @@ open class LibraryActivity : AppCompatActivity() {
             pageNo = intentPageNo
         )
         val isExpectedExternalEntry = intent?.action == Intent.ACTION_MAIN ||
+            intent?.action == Intent.ACTION_VIEW ||
             intent?.action == "org.eu.nl.syu.yareader.LibraryActivity"
         NavigationCoordinator.debugWarnIfBypassed(
             entryPoint = this::class.java.simpleName,
@@ -626,25 +628,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 bookTapAction = tapAction,
                                 onOpenBook = { bookInfo ->
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBook")
-                                    if (ENABLE_PHASE2_READER_ROUTE) {
-                                        val openUri = bookInfo.fileInfo.getReadableUri(this@LibraryActivity)
-                                        if (openUri != null) {
-                                            mReaderRouteState.value = ReaderRoute(
-                                                filePath = openUri.toString(),
-                                                pageNo = 0,
-                                                readerSessionId = currentReaderSessionId(),
-                                                returnTarget = navContextViewModel.returnTarget.name
-                                            )
-                                            applyWindowInsets()
-                                            setCurrentBook(openUri.toString())
-                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")
-                                            navController.navigate(LibraryRoutes.Reader)
-                                        } else {
-                                            openBookInReaderViewImpl(bookInfo)
-                                        }
-                                    } else {
-                                        openBookInReaderViewImpl(bookInfo)
-                                    }
+                                    openBookInReaderRoute(bookInfo, navController)
                                 },
                                 onOpenBookInfo = { bookInfo ->
                                     openBookInfoFresh(bookInfo) { freshBookInfo ->
@@ -706,25 +690,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     onOpenBook = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookInfo")
                                         navController.popBackStack()
-                                        if (ENABLE_PHASE2_READER_ROUTE) {
-                                            val openUri = it.fileInfo.getReadableUri(this@LibraryActivity)
-                                            if (openUri != null) {
-                                                mReaderRouteState.value = ReaderRoute(
-                                                    filePath = openUri.toString(),
-                                                    pageNo = 0,
-                                                    readerSessionId = currentReaderSessionId(),
-                                                    returnTarget = navContextViewModel.returnTarget.name
-                                                )
-                                                applyWindowInsets()
-                                                setCurrentBook(openUri.toString())
-                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")
-                                                navController.navigate(LibraryRoutes.Reader)
-                                            } else {
-                                                openBookInReaderViewImpl(it)
-                                            }
-                                        } else {
-                                            openBookInReaderViewImpl(it)
-                                        }
+                                        openBookInReaderRoute(it, navController)
                                     },
                                     onInfoChanged = { updated ->
                                         mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
@@ -1687,11 +1653,18 @@ open class LibraryActivity : AppCompatActivity() {
         }
     }
 
-    private fun openBookInReaderViewImpl(bookInfo: BookInfo) {
+    private fun openBookInReaderRoute(bookInfo: BookInfo, navController: NavController) {
         val openUri = bookInfo.fileInfo.getReadableUri(this)
-        if (!bookInfo.fileInfo.isFileExists(this) || openUri == null) {
+        if (!bookInfo.fileInfo.isFileExists(this)) {
             val dialog =
                 MessageDialog(R.string.error, R.string.file_is_missing_it_may_have_been_deleted)
+            dialog.setButton(MessageDialog.StandardButtons.Ok)
+            dialog.showDialog(this)
+        } else if (openUri == null) {
+            val dialog = MessageDialog(
+                R.string.error,
+                R.string.file_is_unavailable_may_not_have_read_permissions
+            )
             dialog.setButton(MessageDialog.StandardButtons.Ok)
             dialog.showDialog(this)
         } else if (!bookInfo.fileInfo.isFileReadable(this)) {
@@ -1702,14 +1675,20 @@ open class LibraryActivity : AppCompatActivity() {
             dialog.setButton(MessageDialog.StandardButtons.Ok)
             dialog.showDialog(this)
         } else {
-            // open book for reading
             log.debug(
-                "openBookInReaderViewImpl(): returnTarget=${navContextViewModel.returnTarget}, " +
+                "openBookInReaderRoute(): returnTarget=${navContextViewModel.returnTarget}, " +
                     "readerSessionId=${navContextViewModel.readerSessionId}"
             )
-            NavigationCoordinator.navigate(this, AppNavigationEvent.OpenReader(openUri = openUri))
-            if (navContextViewModel.returnTarget == LibraryReturnTarget.READER)
-                NavigationCoordinator.navigate(this, AppNavigationEvent.CloseCurrent)
+            mReaderRouteState.value = ReaderRoute(
+                filePath = openUri.toString(),
+                pageNo = 0,
+                readerSessionId = currentReaderSessionId(),
+                returnTarget = navContextViewModel.returnTarget.name
+            )
+            applyWindowInsets()
+            setCurrentBook(openUri.toString())
+            NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")
+            navController.navigate(LibraryRoutes.Reader)
         }
     }
 
@@ -1750,7 +1729,6 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_SEARCH = "search"
         const val ROUTE_BOOKMARK_EDIT = "bookmarkEdit"
         const val ROUTE_READER = "reader"
-        private const val ENABLE_PHASE2_READER_ROUTE = true
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
         val TABS_COUNT = if (BuildConfig.ENABLE_INT_FM) 4 else 3
@@ -1780,16 +1758,14 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun applyWindowInsets() {
         val ctrl = WindowCompat.getInsetsController(window, window.decorView)
-        if (ctrl != null) {
-            val types = WindowInsetsCompat.Type.systemBars()
-            val shouldHideSystemBars = mFullscreen && (mRouteReaderView != null || mReaderRouteState.value != null)
-            if (shouldHideSystemBars) {
-                ctrl.hide(types)
-                ctrl.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else {
-                ctrl.show(types)
-            }
+        val types = WindowInsetsCompat.Type.systemBars()
+        val shouldHideSystemBars = mFullscreen && (mRouteReaderView != null || mReaderRouteState.value != null)
+        if (shouldHideSystemBars) {
+            ctrl.hide(types)
+            ctrl.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            ctrl.show(types)
         }
     }
 

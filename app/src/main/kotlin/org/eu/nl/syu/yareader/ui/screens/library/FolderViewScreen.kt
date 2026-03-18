@@ -228,7 +228,7 @@ fun FolderViewScreen(
                                     Intent.ACTION_VIEW,
                                     Uri.Builder().scheme("file").path(item.pathNameWA).build(),
                                     context,
-                                    ReaderActivity::class.java
+                                    StartupActivity::class.java
                                 ).apply {
                                     setPackage(context.packageName)
                                 }

@@ -104,6 +104,12 @@ import kotlin.math.abs
 
 class ReaderActivity : AppCompatActivity() {
 
+    private fun shouldDelegateToLibraryReader(intent: Intent?, savedInstanceState: Bundle?): Boolean {
+        if (savedInstanceState != null) return false
+        val startupMode = parseReaderStartupMode(intent?.getStringExtra(EXTRA_STARTUP_MODE))
+        return intent?.action == Intent.ACTION_VIEW || startupMode == ReaderStartupMode.LAST_BOOK
+    }
+
     private val settingsViewModel: SettingsViewModel by viewModels()
 
     private inner class ScreenBacklightControl {
@@ -489,6 +495,38 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (shouldDelegateToLibraryReader(intent, savedInstanceState)) {
+            NavigationCoordinator.traceUiEvent("ReaderActivity", "event=delegateToLibraryReader")
+            val startupMode = parseReaderStartupMode(intent?.getStringExtra(EXTRA_STARTUP_MODE))
+            val openUri = if (intent?.action == Intent.ACTION_VIEW) intent?.data else null
+            if (openUri != null) {
+                NavigationCoordinator.navigate(
+                    this,
+                    AppNavigationEvent.OpenLibrary(
+                        pageNo = 0,
+                        launchSource = LibraryLaunchSource.EXTERNAL,
+                        returnTarget = LibraryReturnTarget.NONE,
+                        initialRoute = LibraryActivity.ROUTE_READER,
+                        initialBookPath = openUri.toString()
+                    )
+                )
+            } else {
+                NavigationCoordinator.navigate(
+                    this,
+                    AppNavigationEvent.OpenLibrary(
+                        pageNo = 0,
+                        launchSource = LibraryLaunchSource.EXTERNAL,
+                        returnTarget = LibraryReturnTarget.NONE,
+                        initialRoute = LibraryActivity.ROUTE_READER,
+                        readerStartupMode = startupMode
+                    )
+                )
+            }
+            NavigationCoordinator.navigate(this, AppNavigationEvent.CloseCurrent)
+            super.onCreate(savedInstanceState)
+            return
+        }
+
         // Get package version
         try {
             val pi =
