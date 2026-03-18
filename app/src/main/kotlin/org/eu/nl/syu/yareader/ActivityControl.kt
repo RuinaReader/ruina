@@ -64,4 +64,10 @@ interface ActivityControl {
         onOpenDictionary: () -> Unit,
         onStickToWordBoundary: (Boolean) -> Unit
     ): Boolean = false
+
+    fun openTOCPanel(): Boolean = false
+
+    fun openGoPanel(): Boolean = false
+
+    fun openTTSPanel(): Boolean = false
 }

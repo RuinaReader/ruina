@@ -41,7 +41,7 @@ sealed interface AppNavigationEvent {
 
 /**
  * Single navigation boundary for app-level activity routing.
- * Primary host flow is StartupActivity -> LibraryActivity; ReaderActivity is legacy code.
+ * Primary host flow is StartupActivity -> LibraryActivity.
  * All cross-activity navigation goes through this object.
  */
 object NavigationCoordinator {

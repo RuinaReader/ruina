@@ -317,6 +317,26 @@ open class LibraryActivity : AppCompatActivity() {
             mSelectionPanelVisible.value = true
             return true
         }
+
+        override fun openTOCPanel(): Boolean {
+            val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return false
+            mReaderTocEntries.value = flattenTocItems(tocRoot)
+            mReaderTocCurrentPage.value = mRouteReaderView?.getCurrentPageNumberFromUi() ?: -1
+            mReaderTocVisible.value = true
+            return true
+        }
+
+        override fun openGoPanel(): Boolean {
+            refreshReaderGoState()
+            if (mReaderGoPageCount.value <= 0) return false
+            mReaderGoVisible.value = true
+            return true
+        }
+
+        override fun openTTSPanel(): Boolean {
+            // Compose TTS panel is not implemented yet; keep legacy panel as fallback.
+            return false
+        }
     }
 
     override fun setTheme(resId: Int) {

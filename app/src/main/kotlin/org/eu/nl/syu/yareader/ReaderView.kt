@@ -143,7 +143,6 @@ class ReaderView : SurfaceView, Recyclable {
     var decorView: View? = null
         set(value) {
             field = value
-            mStylePanelPopup.decorView = value
         }
     var dbServiceAcc: DBServiceAccessor? = null
     var genresCollection: GenresCollection? = null
@@ -171,11 +170,6 @@ class ReaderView : SurfaceView, Recyclable {
         set(value) {
             field = value
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                mDocContentPopup.altInsets = field
-                mGoPanelPopup.altInsets = field
-                mBookmarksPopup.altInsets = field
-                mStylePanelPopup.altInsets = field
-                mReaderMenuPopup.altInsets = field
                 mTTSPanelPopup.altInsets = field
             }
         }
@@ -227,13 +221,8 @@ class ReaderView : SurfaceView, Recyclable {
     private var mCurrentProgressTask: String? = null
     private var mCurrentProgressTaskId = 0
     private var mCurrentProgressPosition = 0
-    private lateinit var mDocContentPopup: DocContentsPopup
-    private lateinit var mGoPanelPopup: GoPanelPopup
-    private lateinit var mBookmarksPopup: BookmarksPopup
-    private lateinit var mStylePanelPopup: StylePanelPopup
-    private lateinit var mReaderMenuPopup: ReaderMenuPopup
-    private lateinit var mSelectionPanelPopup: SelectionPanelPopup
     private lateinit var mTTSPanelPopup: TTSPanelPopup
+    private var mSelectionPanelActive = false
     private var mShowBattery = true
     private var mShowTime = true
     private var mOverriddenScrollMode = false
@@ -253,13 +242,7 @@ class ReaderView : SurfaceView, Recyclable {
     private var mSettings = SRProperties()
     private val haveAnyOpenPopups: Boolean
         get() {
-            return mDocContentPopup.isShowing ||
-                    mGoPanelPopup.isShowing ||
-                    mBookmarksPopup.isShowing ||
-                    mStylePanelPopup.isShowing ||
-                    mReaderMenuPopup.isShowing ||
-                    mSelectionPanelPopup.isShowing ||
-                    mTTSPanelPopup.isShowing
+            return mTTSPanelPopup.isShowing
         }
 
     /// The animation is ready, it can be either running or not
@@ -2038,165 +2021,6 @@ class ReaderView : SurfaceView, Recyclable {
         mProgressPopup.popupGravity = Gravity.FILL
         mProgressPopup.isIndeterminate = false
 
-        val docContentsView = layoutInflater.inflate(R.layout.doc_contents_panel, null)
-        mDocContentPopup = DocContentsPopup(this, docContentsView)
-        mDocContentPopup.onTOCItemClickListener = object : DocContentsPopup.OnTOCItemClickListener {
-            override fun onTOCItemClick(item: DocumentTOCItem) {
-                goToPage(item.page + 1)
-            }
-        }
-
-        val goPanelView = layoutInflater.inflate(R.layout.go_panel, null)
-        mGoPanelPopup = GoPanelPopup(this, goPanelView)
-        mGoPanelPopup.onGoPanelClickListener = object : GoPanelPopup.GoPanelListener {
-            override fun onPrevChapterClick() {
-                processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, -1, null)
-            }
-
-            override fun onNextChapterClick() {
-                processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, 1, null)
-            }
-
-            override fun onPrevPageClick() {
-                processCommand(ReaderCommand.DCMD_PAGEUP, 1, null)
-            }
-
-            override fun onNextPageClick() {
-                processCommand(ReaderCommand.DCMD_PAGEDOWN, 1, null)
-            }
-
-            override fun jumpToPage(pageNo: Int) {
-                goToPage(pageNo)
-            }
-
-            override fun onShowTOC() {
-                showDocContents()
-            }
-        }
-
-        val bookmarksView = layoutInflater.inflate(R.layout.bookmarks_panel, null)
-        mBookmarksPopup = BookmarksPopup(this, bookmarksView)
-        mBookmarksPopup.onBookmarkClickListener = object : BookmarksPopup.OnBookmarkClickListener {
-            override fun onBookmarkClick(item: Bookmark) {
-                goToBookmark(item)
-            }
-
-            override fun onAddClicked() {
-                processReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE)
-                mBookmarksPopup.hide()
-            }
-
-            override fun onBookmarkChanged(bookmarks: List<Bookmark>) {
-                // Sync new bookmarks with mBookInfo
-                mBookInfo?.let {
-                    val lastPos = it.lastPosition
-                    it.setBookmarks(bookmarks)
-                    if (null != lastPos)
-                        it.addBookmark(lastPos)
-                    BackgroundThread.postBackground {
-                        mDoc.setBookmarks(it)
-                        invalidateImageCache()
-                        asyncDrawPage()
-                    }
-                }
-                saveCurrentBookInfo()
-            }
-        }
-
-        val stylePanelView = layoutInflater.inflate(R.layout.style_panel, null)
-        mStylePanelPopup = StylePanelPopup(this, stylePanelView)
-        mStylePanelPopup.onStylePanelListener = object : StylePanelPopup.StylePanelListener {
-            override fun onPropertiesChanged(props: SRProperties) {
-                applyStylePanelPropertiesFromUi(props)
-            }
-        }
-        mStylePanelPopup.decorView = decorView
-        val readerMenuView = layoutInflater.inflate(R.layout.reader_menu, null)
-        mReaderMenuPopup = ReaderMenuPopup(this, readerMenuView)
-
-        val selectionPanelView = layoutInflater.inflate(R.layout.selection_panel, null)
-        mSelectionPanelPopup = SelectionPanelPopup(this, selectionPanelView)
-        mSelectionPanelPopup.selectionPanelListener =
-            object : SelectionPanelPopup.SelectionPanelListener {
-                override fun onStickToWordBoundary(value: Boolean) {
-                    mSelectionStickyWordBoundaries = value
-                }
-
-                override fun onCopyToClipboard() {
-                    mCurrentSelection?.let { sel ->
-                        mBookInfo?.let { bi ->
-                            val text = sel.text
-                            if (!text.isNullOrEmpty()) {
-                                activityControl?.copyBookQuote(bi, text)
-                            }
-                        }
-                    }
-                    clearSelection()
-                }
-
-                override fun onShare() {
-                    mCurrentSelection?.let { sel ->
-                        mBookInfo?.let { bi ->
-                            val text = sel.text
-                            if (!text.isNullOrEmpty()) {
-                                activityControl?.shareBookQuote(bi, text)
-                            }
-                        }
-                    }
-                    clearSelection()
-                }
-
-                override fun onNewBookmark() {
-                    mCurrentSelection?.let { sel ->
-                        mBookInfo?.let { bi ->
-                            val text = sel.text
-                            if (!text.isNullOrEmpty()) {
-                                val bm = Bookmark()
-                                bm.type = Bookmark.TYPE_COMMENT
-                                bm.startPos = sel.startXPtr
-                                bm.endPos = sel.endXPtr
-                                bm.titleText = sel.chapter
-                                bm.posText = text
-                                bm.percent = sel.percent
-                                bm.readingTime = bookReadingDuration
-                                activityControl?.showBookmarkEditFragment(
-                                    bm, true,
-                                    object : BookmarkEditActionsListener {
-                                        override fun onAddBookmark(bookmark: Bookmark) {
-                                            if (bi.addBookmark(bm)) {
-                                                saveCurrentBookInfo()
-                                                BackgroundThread.postBackground {
-                                                    mDoc.setBookmarks(bi)
-                                                    invalidateImageCache()
-                                                    asyncDrawPage()
-                                                }
-                                            }
-                                        }
-
-                                        override fun onRemoveBookmark(bookmark: Bookmark) {
-                                        }
-                                    })
-                            }
-                        }
-                    }
-                    clearSelection()
-                }
-
-                override fun onOpenDictionary() {
-                    mCurrentSelection?.let { sel ->
-                        val text = sel.text
-                        if (!text.isNullOrEmpty()) {
-                            activityControl?.openExternalDictionary(text)
-                        }
-                    }
-                    clearSelection()
-                }
-
-                override fun onCancel() {
-                    clearSelection()
-                }
-            }
-
         val ttsPanelView = layoutInflater.inflate(R.layout.tts_panel, null)
         mTTSPanelPopup = TTSPanelPopup(this, ttsPanelView)
         mTTSPanelPopup.ttsPanelListener =
@@ -2368,7 +2192,7 @@ class ReaderView : SurfaceView, Recyclable {
                 mInStartSelectionMode = false
                 mTextSelectionIsDraggingLeftHandle = false
                 mTextSelectionIsDraggingRightHandle = false
-                mSelectionPanelPopup.hide()
+                mSelectionPanelActive = false
                 restoreViewMode()
             }
 
@@ -2528,77 +2352,6 @@ class ReaderView : SurfaceView, Recyclable {
         if (oldProgressPopup.isShowing) {
             oldProgressPopup.hide()
             mProgressPopup.show()
-        }
-
-        val oldDocContentsPopup = mDocContentPopup
-        val onTOCItemClickListener = mDocContentPopup.onTOCItemClickListener
-        val docContentsView = layoutInflater.inflate(R.layout.doc_contents_panel, null)
-        mDocContentPopup = DocContentsPopup(this, docContentsView)
-        mDocContentPopup.setToolbarPosition(
-            mSettings.getInt(
-                PropNames.App.TOOLBAR_LOCATION,
-                PropNames.App.TOOLBAR_LOCATION_TOP
-            )
-        )
-        mDocContentPopup.onTOCItemClickListener = onTOCItemClickListener
-        if (oldDocContentsPopup.isShowing) {
-            oldDocContentsPopup.hide()
-            // No info to show new popup
-        }
-
-        val oldGoPanelPopup = mGoPanelPopup
-        val onGoPanelClickListener = mGoPanelPopup.onGoPanelClickListener
-        val goPanelView = layoutInflater.inflate(R.layout.go_panel, null)
-        mGoPanelPopup = GoPanelPopup(this, goPanelView)
-        mGoPanelPopup.onGoPanelClickListener = onGoPanelClickListener
-        if (oldGoPanelPopup.isShowing) {
-            oldGoPanelPopup.hide()
-            // No info to show new popup
-        }
-
-        val oldBookmarksPopup = mBookmarksPopup
-        val onBookmarkClickListener = mBookmarksPopup.onBookmarkClickListener
-        val bookmarksView = layoutInflater.inflate(R.layout.bookmarks_panel, null)
-        mBookmarksPopup = BookmarksPopup(this, bookmarksView)
-        mBookmarksPopup.setToolbarPosition(
-            mSettings.getInt(
-                PropNames.App.TOOLBAR_LOCATION,
-                PropNames.App.TOOLBAR_LOCATION_TOP
-            )
-        )
-        mBookmarksPopup.onBookmarkClickListener = onBookmarkClickListener
-        if (oldBookmarksPopup.isShowing) {
-            oldBookmarksPopup.hide()
-            mBookInfo?.let { mBookmarksPopup.show(it) }
-        }
-
-        val oldStylePanelPopup = mStylePanelPopup
-        val onStylePanelListener = mStylePanelPopup.onStylePanelListener
-        val stylePanelView = layoutInflater.inflate(R.layout.style_panel, null)
-        mStylePanelPopup = StylePanelPopup(this, stylePanelView)
-        mStylePanelPopup.onStylePanelListener = onStylePanelListener
-        mStylePanelPopup.decorView = decorView
-        if (oldStylePanelPopup.isShowing) {
-            oldStylePanelPopup.hide()
-            // No info to show new popup
-        }
-
-        val oldReaderMenuPopup = mReaderMenuPopup
-        val readerMenuView = layoutInflater.inflate(R.layout.reader_menu, null)
-        mReaderMenuPopup = ReaderMenuPopup(this, readerMenuView)
-        if (oldReaderMenuPopup.isShowing) {
-            oldReaderMenuPopup.hide()
-            mReaderMenuPopup.show()
-        }
-
-        val oldSelectionPanelPopup = mSelectionPanelPopup
-        val selectionPanelListener = oldSelectionPanelPopup.selectionPanelListener
-        val selectionPanelView = layoutInflater.inflate(R.layout.selection_panel, null)
-        mSelectionPanelPopup = SelectionPanelPopup(this, selectionPanelView)
-        mSelectionPanelPopup.selectionPanelListener = selectionPanelListener
-        if (oldSelectionPanelPopup.isShowing) {
-            oldSelectionPanelPopup.hide()
-            mSelectionPanelPopup.show()
         }
 
         val oldTTSPanelPopup = mTTSPanelPopup
@@ -2905,14 +2658,7 @@ class ReaderView : SurfaceView, Recyclable {
             PropNames.App.VIEW_ANIM_DURATION -> mAnimAvgFrameTime =
                 Utils.parseInt(value, 17).toLong()
 
-            PropNames.App.TOOLBAR_LOCATION -> {
-                mDocContentPopup.setToolbarPosition(
-                    Utils.parseInt(value, PropNames.App.TOOLBAR_LOCATION_TOP)
-                )
-                mBookmarksPopup.setToolbarPosition(
-                    Utils.parseInt(value, PropNames.App.TOOLBAR_LOCATION_TOP)
-                )
-            }
+            PropNames.App.TOOLBAR_LOCATION -> {}
 
             PropNames.App.FULLSCREEN -> {
                 // See also ReaderActivity.onAppSettingChanged()
@@ -4000,37 +3746,13 @@ class ReaderView : SurfaceView, Recyclable {
             closeImageViewer()
             return true
         }
-        if (mDocContentPopup.isShowing) {
-            mDocContentPopup.hide()
-            return true
-        }
-        if (mGoPanelPopup.isShowing) {
-            mGoPanelPopup.hide()
-            return true
-        }
-        if (mBookmarksPopup.isShowing) {
-            if (mBookmarksPopup.isSelectionMode) {
-                mBookmarksPopup.isSelectionMode = false
-            } else {
-                mBookmarksPopup.hide()
-            }
-            return true
-        }
-        if (mStylePanelPopup.isShowing) {
-            mStylePanelPopup.hide()
-            return true
-        }
-        if (mReaderMenuPopup.isShowing) {
-            mReaderMenuPopup.hide()
-            return true
-        }
         if (mTTSPanelPopup.isShowing) {
             mTTSPanelPopup.hide()
             stopTTSAndClosePanel()
             return true
         }
         // TODO: close/hide other popup windows (style dialog, etc.)
-        if (mInStartSelectionMode || null != mCurrentSelection || mSelectionPanelPopup.isShowing) {
+        if (mInStartSelectionMode || null != mCurrentSelection || mSelectionPanelActive) {
             clearSelection()
             return true
         }
@@ -4698,10 +4420,7 @@ class ReaderView : SurfaceView, Recyclable {
             }
         }
         if (null != pageNo && null != pageCount) {
-            BackgroundThread.postGUI {
-                if (mGoPanelPopup.isShowing)
-                    mGoPanelPopup.update(pageNo, pageCount)
-            }
+            // Compose host refreshes page counters on demand when Go sheet opens.
         }
         // TODO: update current position in UI
         //  required only if the current position is displayed not only in this view
@@ -4899,51 +4618,26 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun showDocContents() {
-        // 1. Firstly update contents
-        BackgroundThread.postBackground {
-            mToc = mDoc.getTOC()
-            if (null != mToc) {
-                BackgroundThread.postGUI {
-                    // 2. And finally show TOC
-                    val page = mCurrentPageCache?.position?.pageNo?.plus(1) ?: -1
-                    mDocContentPopup.show(
-                        mBookInfo?.title ?: context.getString(R.string.untitled),
-                        mBookInfo?.language,
-                        mToc!!,
-                        page
-                    )
-                }
-            } else {
-                log.warn("Document contents is null!")
-            }
+        val handled = activityControl?.openTOCPanel() ?: false
+        if (!handled) {
+            log.warn("showDocContents(): compose host did not handle TOC panel request")
         }
     }
 
     private fun showGoPanel() {
-        // 1. Firstly update contents
-        BackgroundThread.postBackground {
-            mToc = mDoc.getTOC()
-            if (null != mToc) {
-                BackgroundThread.postGUI {
-                    // 2. And finally show Go panel
-                    val page = mCurrentPageCache?.position?.pageNo?.plus(1) ?: -1
-                    val pageCount = mCurrentPageCache?.position?.pageCount ?: -1
-                    mGoPanelPopup.show(
-                        mBookInfo?.title ?: context.getString(R.string.untitled),
-                        mToc!!,
-                        page,
-                        pageCount
-                    )
-                }
-            } else {
-                log.warn("Document contents is null!")
-            }
+        val handled = activityControl?.openGoPanel() ?: false
+        if (!handled) {
+            log.warn("showGoPanel(): compose host did not handle Go panel request")
         }
     }
 
     private fun showBookmarks() {
-        mBookInfo?.let { mBookmarksPopup.show(it) }
-            ?: run { log.error("No opened documents!") }
+        mBookInfo?.let {
+            val handled = activityControl?.openBookmarks(it) ?: false
+            if (!handled) {
+                log.warn("showBookmarks(): compose host did not handle bookmarks panel request")
+            }
+        } ?: run { log.error("No opened documents!") }
     }
 
     private fun buildStylePanelSnapshot(): Pair<SRProperties, String> {
@@ -4992,12 +4686,17 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun showStylePanel() {
-        val snapshot = buildStylePanelSnapshot()
-        mStylePanelPopup.show(snapshot.first, snapshot.second)
+        val handled = activityControl?.openStylePanel() ?: false
+        if (!handled) {
+            log.warn("showStylePanel(): compose host did not handle style panel request")
+        }
     }
 
     private fun showReaderMenuPanel() {
-        mReaderMenuPopup.show()
+        val handled = activityControl?.openReaderMenu() ?: false
+        if (!handled) {
+            log.warn("showReaderMenuPanel(): compose host did not handle reader menu request")
+        }
     }
 
     private fun showSelectionPanel(active: Boolean) {
@@ -5069,15 +4768,19 @@ class ReaderView : SurfaceView, Recyclable {
             }
         ) ?: false
 
-        // Fall back to legacy popup if Compose route not available
-        if (!handled) {
-            mSelectionPanelPopup.show()
-            mSelectionPanelPopup.isSelectionActive = active
+        if (handled) {
+            mSelectionPanelActive = active
+        } else {
+            log.warn("showSelectionPanel(): compose host did not handle selection panel request")
+            mSelectionPanelActive = false
         }
     }
 
     private fun showTTSPanel() {
-        mTTSPanelPopup.show()
+        val handled = activityControl?.openTTSPanel() ?: false
+        if (!handled) {
+            mTTSPanelPopup.show()
+        }
     }
 
     private fun startTTSControlService() {

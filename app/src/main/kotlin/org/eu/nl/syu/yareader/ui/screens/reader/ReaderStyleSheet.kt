@@ -65,10 +65,9 @@ import org.eu.nl.syu.yareader.LanguagesRegistry
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.ReaderStyleLimits
 import org.eu.nl.syu.yareader.SRProperties
 import org.eu.nl.syu.yareader.SettingsManager
-import org.eu.nl.syu.yareader.StylePageHeaderViewHolder
-import org.eu.nl.syu.yareader.StylePageText1ViewHolder
 import org.eu.nl.syu.yareader.Utils
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -180,7 +179,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
                         sizePx = Utils.convertUnits(12f, Utils.Units.PT, Utils.Units.PX).toInt()
                     }
                     val sizePt = Utils.convertUnits(sizePx.toFloat(), Utils.Units.PX, Utils.Units.PT)
-                    if (sizePt > StylePageText1ViewHolder.MIN_FONT_SIZE_PT) {
+                    if (sizePt > ReaderStyleLimits.MIN_FONT_SIZE_PT) {
                         onCommit { setInt(PropNames.Engine.PROP_FONT_SIZE, sizePx - 1) }
                     }
                 },
@@ -190,7 +189,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
                         sizePx = Utils.convertUnits(12f, Utils.Units.PT, Utils.Units.PX).toInt()
                     }
                     val sizePt = Utils.convertUnits(sizePx.toFloat(), Utils.Units.PX, Utils.Units.PT)
-                    if (sizePt < StylePageText1ViewHolder.MAX_FONT_SIZE_PT) {
+                    if (sizePt < ReaderStyleLimits.MAX_FONT_SIZE_PT) {
                         onCommit { setInt(PropNames.Engine.PROP_FONT_SIZE, sizePx + 1) }
                     }
                 }
@@ -334,7 +333,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
 
         var sliderFontPt by remember(fontSizePt) {
             mutableFloatStateOf(
-                fontSizePt.coerceIn(StylePageText1ViewHolder.MIN_FONT_SIZE_PT, StylePageText1ViewHolder.MAX_FONT_SIZE_PT)
+                fontSizePt.coerceIn(ReaderStyleLimits.MIN_FONT_SIZE_PT, ReaderStyleLimits.MAX_FONT_SIZE_PT)
             )
         }
         Text(text = stringResource(R.string.size), style = MaterialTheme.typography.labelLarge)
@@ -349,7 +348,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
                     )
                 }
             },
-            valueRange = StylePageText1ViewHolder.MIN_FONT_SIZE_PT..StylePageText1ViewHolder.MAX_FONT_SIZE_PT
+            valueRange = ReaderStyleLimits.MIN_FONT_SIZE_PT..ReaderStyleLimits.MAX_FONT_SIZE_PT
         )
         TextStepper(
             valueText = stringResource(R.string.format_font_size_str_pt, number.format(fontSizePt)),
@@ -358,7 +357,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
                 if (sizePx == -1) {
                     sizePx = Utils.convertUnits(12f, Utils.Units.PT, Utils.Units.PX).toInt()
                 }
-                if (Utils.convertUnits(sizePx.toFloat(), Utils.Units.PX, Utils.Units.PT) > StylePageText1ViewHolder.MIN_FONT_SIZE_PT) {
+                if (Utils.convertUnits(sizePx.toFloat(), Utils.Units.PX, Utils.Units.PT) > ReaderStyleLimits.MIN_FONT_SIZE_PT) {
                     onCommit { setInt(PropNames.Engine.PROP_FONT_SIZE, sizePx - 1) }
                 }
             },
@@ -367,7 +366,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
                 if (sizePx == -1) {
                     sizePx = Utils.convertUnits(12f, Utils.Units.PT, Utils.Units.PX).toInt()
                 }
-                if (Utils.convertUnits(sizePx.toFloat(), Utils.Units.PX, Utils.Units.PT) < StylePageText1ViewHolder.MAX_FONT_SIZE_PT) {
+                if (Utils.convertUnits(sizePx.toFloat(), Utils.Units.PX, Utils.Units.PT) < ReaderStyleLimits.MAX_FONT_SIZE_PT) {
                     onCommit { setInt(PropNames.Engine.PROP_FONT_SIZE, sizePx + 1) }
                 }
             }
@@ -518,7 +517,7 @@ private fun HeaderTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
     val sizePt = Utils.convertUnits(sizePx.toFloat(), Utils.Units.PX, Utils.Units.PT)
     var sliderPt by remember(sizePt) {
         mutableFloatStateOf(
-            sizePt.coerceIn(StylePageHeaderViewHolder.MIN_STATUS_FONT_SIZE_PT, StylePageHeaderViewHolder.MAX_STATUS_FONT_SIZE_PT)
+            sizePt.coerceIn(ReaderStyleLimits.MIN_STATUS_FONT_SIZE_PT, ReaderStyleLimits.MAX_STATUS_FONT_SIZE_PT)
         )
     }
 
@@ -560,7 +559,7 @@ private fun HeaderTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
                     )
                 }
             },
-            valueRange = StylePageHeaderViewHolder.MIN_STATUS_FONT_SIZE_PT..StylePageHeaderViewHolder.MAX_STATUS_FONT_SIZE_PT
+            valueRange = ReaderStyleLimits.MIN_STATUS_FONT_SIZE_PT..ReaderStyleLimits.MAX_STATUS_FONT_SIZE_PT
         )
         TextStepper(
             valueText = stringResource(R.string.format_font_size_str_pt, number.format(sizePt)),
@@ -569,7 +568,7 @@ private fun HeaderTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
                 if (px == -1) {
                     px = Utils.convertUnits(10f, Utils.Units.PT, Utils.Units.PX).toInt()
                 }
-                if (Utils.convertUnits(px.toFloat(), Utils.Units.PX, Utils.Units.PT) > StylePageHeaderViewHolder.MIN_STATUS_FONT_SIZE_PT) {
+                if (Utils.convertUnits(px.toFloat(), Utils.Units.PX, Utils.Units.PT) > ReaderStyleLimits.MIN_STATUS_FONT_SIZE_PT) {
                     onCommit { setInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, px - 1) }
                 }
             },
@@ -578,7 +577,7 @@ private fun HeaderTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
                 if (px == -1) {
                     px = Utils.convertUnits(10f, Utils.Units.PT, Utils.Units.PX).toInt()
                 }
-                if (Utils.convertUnits(px.toFloat(), Utils.Units.PX, Utils.Units.PT) < StylePageHeaderViewHolder.MAX_STATUS_FONT_SIZE_PT) {
+                if (Utils.convertUnits(px.toFloat(), Utils.Units.PX, Utils.Units.PT) < ReaderStyleLimits.MAX_STATUS_FONT_SIZE_PT) {
                     onCommit { setInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, px + 1) }
                 }
             }
