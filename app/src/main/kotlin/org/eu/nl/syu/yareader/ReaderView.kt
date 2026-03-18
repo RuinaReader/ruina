@@ -45,7 +45,6 @@ import android.util.AttributeSet
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -213,6 +212,33 @@ class ReaderView : SurfaceView, Recyclable {
     private var mCurrentUpdateCacheTask: UpdateCacheTask? = null
     private val mUpdateCacheLocker = Any()
     private var mImageViewer: ImageViewer? = null
+    private val mReaderPanelLauncher = ReaderPanelLauncher(
+        activityControlProvider = { activityControl },
+        bookInfoProvider = { mBookInfo }
+    )
+    private val mReaderAnimationMathHelper = ReaderAnimationMathHelper()
+    private val mReaderAnimationStateHelper = ReaderAnimationStateHelper()
+    private val mReaderGestureAnimationHelper = ReaderGestureAnimationHelper()
+    private val mReaderReadingStatsHelper = ReaderReadingStatsHelper()
+    private val mReaderTtsLifecycle = ReaderTtsLifecycle(context)
+    private val mReaderTtsBridge = ReaderTtsBridge(
+        snapshotProvider = {
+            ReaderTtsUiState(
+                isActive = mTTSIsActive,
+                isSpeaking = mTTSIsSpeaking,
+                volume = mTTSVolume,
+                maxVolume = mTTSMaxVolume,
+                speechRate = mTTSSpeechRate
+            )
+        },
+        playPauseAction = { toggleTTSPlayPause() },
+        prevSentenceAction = { skipToPreviousTtsSentence() },
+        nextSentenceAction = { skipToNextTtsSentence() },
+        setVolumeAction = { volume -> setTtsVolume(volume) },
+        setSpeechRateAction = { speechRate -> setTtsSpeechRate(speechRate) },
+        stopAndCloseAction = { stopTTSAndClosePanel() },
+        openOptionsAction = { activityControl?.openSettings("org.eu.nl.syu.yareader.SettingsFragmentTTS") }
+    )
     private var mChapterViews: ArrayList<TextView> = ArrayList()
     private var mCurrentProgressTask: String? = null
     private var mCurrentProgressTaskId = 0
@@ -222,6 +248,7 @@ class ReaderView : SurfaceView, Recyclable {
     private var mShowBattery = true
     private var mShowTime = true
     private var mOverriddenScrollMode = false
+    private var mIsTouchScreenLocked = false
     private var mSensorBrightnessControlType = BrightnessControlType.None
     private var mCurrentBrightnessValue = -1
     private var mCurrentBrightnessPrevYPos = -1
@@ -884,8 +911,16 @@ class ReaderView : SurfaceView, Recyclable {
                     offset_x = dX.toFloat()
                     offset_y = dY.toFloat()
                 }
-                mmScrollSpeedX = abs(mAnimAvgFrameTime * offset_x / elapsedTime.toFloat())
-                mmScrollSpeedY = abs(mAnimAvgFrameTime * offset_y / elapsedTime.toFloat())
+                mmScrollSpeedX = mReaderAnimationMathHelper.computeScrollVelocity(
+                    avgFrameTime = mAnimAvgFrameTime,
+                    offset = offset_x,
+                    elapsedTimeMs = elapsedTime
+                )
+                mmScrollSpeedY = mReaderAnimationMathHelper.computeScrollVelocity(
+                    avgFrameTime = mAnimAvgFrameTime,
+                    offset = offset_y,
+                    elapsedTimeMs = elapsedTime
+                )
                 val vertPageShift = mPageAnimationType == PageAnimationType.VertSlide
                 synchronized(mAnimationLocker) {
                     if (null == mCurrentAnimation) {
@@ -893,21 +928,24 @@ class ReaderView : SurfaceView, Recyclable {
                         val page1 = getPageImage(0)
                         if (null != page1?.bitmap && !page1.isReleased) {
                             if (mInPageViewMode) {
-                                if (vertPageShift) {
-                                    if (abs(dY) < SENSORS_THRESHOLD) {
+                                if (mReaderGestureAnimationHelper.isPageGestureTooSmall(
+                                        vertPageShift = vertPageShift,
+                                        dX = dX,
+                                        dY = dY,
+                                        threshold = SENSORS_THRESHOLD
+                                    )) {
+                                    if (vertPageShift) {
                                         log.verbose("Ignoring too small y offset; dX=$dX")
-                                        return true
-                                    }
-                                } else {
-                                    if (abs(dX) < SENSORS_THRESHOLD) {
+                                    } else {
                                         log.verbose("Ignoring too small x offset; dX=$dX")
-                                        return true
                                     }
+                                    return true
                                 }
-                                val dir = if (vertPageShift)
-                                    if (dY < 0) 1 else -1
-                                else
-                                    if (dX < 0) 1 else -1
+                                val dir = mReaderGestureAnimationHelper.resolvePageGestureDirection(
+                                    vertPageShift = vertPageShift,
+                                    dX = dX,
+                                    dY = dY
+                                )
                                 // check/prepare next page image
                                 val offset = if (dir > 0) 1 else -1
                                 val page2 = getPageImage(offset)
@@ -943,11 +981,14 @@ class ReaderView : SurfaceView, Recyclable {
                                     log.debug("animation created using cached images")
                                 }
                             } else {
-                                if (abs(dY) < SENSORS_THRESHOLD) {
+                                if (mReaderGestureAnimationHelper.isScrollGestureTooSmall(
+                                        dY = dY,
+                                        threshold = SENSORS_THRESHOLD
+                                    )) {
                                     log.verbose("Ignoring too small y offset; dY=$dY")
                                     return true
                                 }
-                                val dir = if (dY < 0) 1 else -1
+                                val dir = mReaderGestureAnimationHelper.resolveScrollGestureDirection(dY)
                                 // check next page image
                                 val offset = if (dir > 0) mRenderHeight else -mRenderHeight
                                 val page2 = getPageImage(offset)
@@ -977,21 +1018,24 @@ class ReaderView : SurfaceView, Recyclable {
                                             return@postBackground
                                         }
                                         if (mInPageViewMode) {
-                                            if (vertPageShift) {
-                                                if (abs(dY) < SENSORS_THRESHOLD) {
+                                            if (mReaderGestureAnimationHelper.isPageGestureTooSmall(
+                                                    vertPageShift = vertPageShift,
+                                                    dX = dX,
+                                                    dY = dY,
+                                                    threshold = SENSORS_THRESHOLD
+                                                )) {
+                                                if (vertPageShift) {
                                                     log.verbose("Ignoring too small y offset; dX=$dX")
-                                                    return@postBackground
-                                                }
-                                            } else {
-                                                if (abs(dX) < SENSORS_THRESHOLD) {
+                                                } else {
                                                     log.verbose("Ignoring too small x offset; dX=$dX")
-                                                    return@postBackground
                                                 }
+                                                return@postBackground
                                             }
-                                            val dir = if (vertPageShift)
-                                                if (dY < 0) 1 else -1
-                                            else
-                                                if (dX < 0) 1 else -1
+                                            val dir = mReaderGestureAnimationHelper.resolvePageGestureDirection(
+                                                vertPageShift = vertPageShift,
+                                                dX = dX,
+                                                dY = dY
+                                            )
                                             // check/prepare next page image
                                             val offset = if (dir > 0) 1 else -1
                                             val page2 = preparePageImage(offset)
@@ -1028,11 +1072,14 @@ class ReaderView : SurfaceView, Recyclable {
                                                 else -> PageFlipAnimation(dir, page1, page2)
                                             }
                                         } else {
-                                            if (abs(dY) < 10) {
+                                            if (mReaderGestureAnimationHelper.isScrollGestureTooSmall(
+                                                    dY = dY,
+                                                    threshold = 10
+                                                )) {
                                                 log.verbose("Ignoring too small y offset; dY=$dY")
                                                 return@postBackground
                                             }
-                                            val dir = if (dY < 0) 1 else -1
+                                            val dir = mReaderGestureAnimationHelper.resolveScrollGestureDirection(dY)
                                             // check/prepare next page image
                                             val offset =
                                                 if (dir > 0) mRenderHeight else -mRenderHeight
@@ -1914,9 +1961,7 @@ class ReaderView : SurfaceView, Recyclable {
         mCurrentPageCache = null
         mNextPageCache?.recycle()
         mNextPageCache = null
-        val layoutInflater = LayoutInflater.from(context)
-        val imageViewBarView = layoutInflater.inflate(R.layout.imageview_bar, null)
-        mImageViewer = ImageViewer(this, image, imageViewBarView).apply {
+        mImageViewer = ImageViewer(this, image).apply {
             onCloseListener = object : OnCloseListener {
                 override fun onClose() {
                     mImageViewer = null
@@ -2036,10 +2081,6 @@ class ReaderView : SurfaceView, Recyclable {
         }
         updateTextSelectHandleAssets()
         requestResize(100, 100)
-
-        // Create internal views
-
-        val layoutInflater = LayoutInflater.from(context)
 
         mAnimationThread = AnimationThread(this@ReaderView.holder).apply {
             setOnStopCallback {
@@ -2259,11 +2300,6 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
-    private fun updatePopupsForTheme() {
-        // Progress popup is now Compose-based, managed by ActivityControl
-        // No native popup update needed for theme changes
-    }
-
     fun getSettings(): SRProperties {
         BackgroundThread.ensureGUI()
         val engineSettings = SRProperties()
@@ -2397,48 +2433,42 @@ class ReaderView : SurfaceView, Recyclable {
 
     fun getTtsPanelSnapshotFromUi(): ReaderTtsUiState {
         BackgroundThread.ensureGUI()
-        return ReaderTtsUiState(
-            isActive = mTTSIsActive,
-            isSpeaking = mTTSIsSpeaking,
-            volume = mTTSVolume,
-            maxVolume = mTTSMaxVolume,
-            speechRate = mTTSSpeechRate
-        )
+        return mReaderTtsBridge.getSnapshot()
     }
 
     fun ttsPlayPauseFromUi() {
         BackgroundThread.ensureGUI()
-        toggleTTSPlayPause()
+        mReaderTtsBridge.playPause()
     }
 
     fun ttsPrevSentenceFromUi() {
         BackgroundThread.ensureGUI()
-        skipToPreviousTtsSentence()
+        mReaderTtsBridge.prevSentence()
     }
 
     fun ttsNextSentenceFromUi() {
         BackgroundThread.ensureGUI()
-        skipToNextTtsSentence()
+        mReaderTtsBridge.nextSentence()
     }
 
     fun ttsSetVolumeFromUi(volume: Int) {
         BackgroundThread.ensureGUI()
-        setTtsVolume(volume)
+        mReaderTtsBridge.setVolume(volume)
     }
 
     fun ttsSetSpeechRateFromUi(speechRate: Float) {
         BackgroundThread.ensureGUI()
-        setTtsSpeechRate(speechRate)
+        mReaderTtsBridge.setSpeechRate(speechRate)
     }
 
     fun ttsStopAndCloseFromUi() {
         BackgroundThread.ensureGUI()
-        stopTTSAndClosePanel()
+        mReaderTtsBridge.stopAndClose()
     }
 
     fun openTtsOptionsFromUi() {
         BackgroundThread.ensureGUI()
-        activityControl?.openSettings("org.eu.nl.syu.yareader.SettingsFragmentTTS")
+        mReaderTtsBridge.openOptions()
     }
 
     fun setPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean) {
@@ -3014,13 +3044,24 @@ class ReaderView : SurfaceView, Recyclable {
                     }
                     val vertPageShift = mPageAnimationType == PageAnimationType.VertSlide
                     speed = if (vertPageShift)
-                        (mAnimAvgFrameTime * page1.position!!.pageHeight).toFloat() / DEF_ANIMATION_DURATION.toFloat()
+                        mReaderAnimationMathHelper.computeAnimationSpeed(
+                            avgFrameTime = mAnimAvgFrameTime,
+                            distancePx = page1.position!!.pageHeight,
+                            durationMs = DEF_ANIMATION_DURATION
+                        )
                     else
-                        (mAnimAvgFrameTime * page1.position!!.pageWidth).toFloat() / DEF_ANIMATION_DURATION.toFloat()
+                        mReaderAnimationMathHelper.computeAnimationSpeed(
+                            avgFrameTime = mAnimAvgFrameTime,
+                            distancePx = page1.position!!.pageWidth,
+                            durationMs = DEF_ANIMATION_DURATION
+                        )
                 } else {
                     mCurrentAnimation = ScrollAnimation(dir, page1, page2, scrollLimit)
-                    speed =
-                        (mAnimAvgFrameTime * page1.position!!.pageHeight).toFloat() / DEF_ANIMATION_DURATION.toFloat()
+                    speed = mReaderAnimationMathHelper.computeAnimationSpeed(
+                        avgFrameTime = mAnimAvgFrameTime,
+                        distancePx = page1.position!!.pageHeight,
+                        durationMs = DEF_ANIMATION_DURATION
+                    )
                 }
                 //log.debug("speed=$speed")
                 mAnimationThread.startAnimation(mCurrentAnimation!!, true, speed, 0f) {
@@ -3707,8 +3748,6 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     fun onUiThemeOrLanguageChanged() {
-        // Recreate all popups to use the new theme on them
-        updatePopupsForTheme()
         updateTextSelectHandleAssets()
         updateProgressIndicatorData()
         val symbols = DecimalFormatSymbols(SettingsManager.activeLang.locale)
@@ -3829,6 +3868,8 @@ class ReaderView : SurfaceView, Recyclable {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         activityControl?.onUserActivity()
+        if (mIsTouchScreenLocked)
+            return true
         mImageViewer?.let { return it.onTouchEvent(event) }
         return mGestureDetector.onTouchEvent(event)
     }
@@ -3967,19 +4008,29 @@ class ReaderView : SurfaceView, Recyclable {
         BackgroundThread.ensureGUI()
         log.info("process command " + cmd + if (param != 0) " ($param)" else " ")
         when (cmd) {
-            ReaderCommand.DCMD_FILE_BROWSER_ROOT -> {}  // TODO: implement this
+            ReaderCommand.DCMD_FILE_BROWSER_ROOT -> activityControl?.openLibrary(1)
             ReaderCommand.DCMD_ABOUT -> activityControl?.openAboutDialog()
-            ReaderCommand.DCMD_TOGGLE_AUTOSCROLL -> {}  // TODO: implement this
-            ReaderCommand.DCMD_AUTOSCROLL_SPEED_INCREASE -> {}  // TODO: implement this
-            ReaderCommand.DCMD_AUTOSCROLL_SPEED_DECREASE -> {}  // TODO: implement this
-            ReaderCommand.DCMD_SHOW_DICTIONARY -> {}    // TODO: implement this
-            ReaderCommand.DCMD_OPEN_PREVIOUS_BOOK -> {} // TODO: implement this
+            ReaderCommand.DCMD_TOGGLE_AUTOSCROLL ->
+                activityControl?.showToast(R.string.autoscroll_not_yet_available)
+            ReaderCommand.DCMD_AUTOSCROLL_SPEED_INCREASE ->
+                activityControl?.showToast(R.string.autoscroll_not_yet_available)
+            ReaderCommand.DCMD_AUTOSCROLL_SPEED_DECREASE ->
+                activityControl?.showToast(R.string.autoscroll_not_yet_available)
+            ReaderCommand.DCMD_SHOW_DICTIONARY -> {
+                val selectedText = mCurrentSelection?.text
+                if (!selectedText.isNullOrEmpty()) {
+                    activityControl?.openExternalDictionary(selectedText)
+                } else {
+                    activityControl?.showToast(R.string.the_text_is_not_yet_selected)
+                }
+            }
+            ReaderCommand.DCMD_OPEN_PREVIOUS_BOOK -> activityControl?.openLibrary(0)
             ReaderCommand.DCMD_BOOK_INFO -> mBookInfo?.let {
                 if (mBookOpened)
                     activityControl?.showBookInfo(it)
             }
 
-            ReaderCommand.DCMD_USER_MANUAL -> {}    // TODO: implement this
+            ReaderCommand.DCMD_USER_MANUAL -> activityControl?.openAboutDialog()
             ReaderCommand.DCMD_TTS_PLAY -> startTTS()
 
             ReaderCommand.DCMD_TOGGLE_DOCUMENT_STYLES -> {
@@ -3987,8 +4038,8 @@ class ReaderView : SurfaceView, Recyclable {
                     toggleDocumentStyles()
             }
 
-            ReaderCommand.DCMD_SHOW_HOME_SCREEN -> {}   // TODO: implement this
-            ReaderCommand.DCMD_TOGGLE_ORIENTATION -> {} // TODO: implement this
+            ReaderCommand.DCMD_SHOW_HOME_SCREEN -> activityControl?.openLibrary(1)
+            ReaderCommand.DCMD_TOGGLE_ORIENTATION -> toggleOrientationMode()
             ReaderCommand.DCMD_TOGGLE_FULLSCREEN -> {
                 var fs = activityControl?.isFullScreen()
                 if (null != fs) {
@@ -3997,8 +4048,14 @@ class ReaderView : SurfaceView, Recyclable {
                 }
             }
 
-            ReaderCommand.DCMD_TOGGLE_TITLEBAR -> {}    // TODO: implement this
-            ReaderCommand.DCMD_SHOW_POSITION_INFO_POPUP -> {}   // TODO: implement this
+            ReaderCommand.DCMD_TOGGLE_TITLEBAR -> {
+                var fs = activityControl?.isFullScreen()
+                if (null != fs) {
+                    fs = !fs
+                    activityControl?.setFullscreen(fs)
+                }
+            }
+            ReaderCommand.DCMD_SHOW_POSITION_INFO_POPUP -> showPositionInfoPopup()
             ReaderCommand.DCMD_TOGGLE_SELECTION_MODE -> {
                 if (mBookOpened) {
                     val hasSelection = mCurrentSelection?.isNotEmpty == true
@@ -4043,7 +4100,15 @@ class ReaderView : SurfaceView, Recyclable {
                 }
             }
 
-            ReaderCommand.DCMD_TOGGLE_TOUCH_SCREEN_LOCK -> {}   // TODO: implement this
+            ReaderCommand.DCMD_TOGGLE_TOUCH_SCREEN_LOCK -> {
+                mIsTouchScreenLocked = !mIsTouchScreenLocked
+                activityControl?.showToast(
+                    if (mIsTouchScreenLocked)
+                        context.getString(R.string.touch_screen_locked)
+                    else
+                        context.getString(R.string.touch_screen_unlocked)
+                )
+            }
             ReaderCommand.DCMD_LINK_BACK,
             ReaderCommand.DCMD_LINK_FORWARD -> navigateByHistory(cmd)
 
@@ -4103,12 +4168,7 @@ class ReaderView : SurfaceView, Recyclable {
             }
 
             ReaderCommand.DCMD_EXIT -> activityControl?.exitReader()
-            ReaderCommand.DCMD_BOOKMARKS -> {
-                val handled = mBookInfo?.let { activityControl?.openBookmarks(it) } ?: false
-                if (!handled) {
-                    showBookmarks()
-                }
-            }
+            ReaderCommand.DCMD_BOOKMARKS -> showBookmarks()
             ReaderCommand.DCMD_NEW_BOOKMARK -> {
                 if (mBookOpened) {
                     BackgroundThread.postBackground {
@@ -4125,21 +4185,11 @@ class ReaderView : SurfaceView, Recyclable {
 
             ReaderCommand.DCMD_SHOW_GO_PANEL -> showGoPanel()
             ReaderCommand.DCMD_SHOW_TOC -> showDocContents()
-            ReaderCommand.DCMD_FILE_BROWSER -> {}   // TODO: implement this
-            ReaderCommand.DCMD_CURRENT_BOOK_DIRECTORY -> {} // TODO: implement this
-            ReaderCommand.DCMD_OPTIONS_STYLE -> {
-                val handled = activityControl?.openStylePanel() ?: false
-                if (!handled) {
-                    showStylePanel()
-                }
-            }
+            ReaderCommand.DCMD_FILE_BROWSER -> activityControl?.openLibrary(1)
+            ReaderCommand.DCMD_CURRENT_BOOK_DIRECTORY -> activityControl?.openLibrary(1)
+            ReaderCommand.DCMD_OPTIONS_STYLE -> showStylePanel()
             ReaderCommand.DCMD_OPTIONS_DIALOG -> activityControl?.openSettings()
-            ReaderCommand.DCMD_READER_MENU -> {
-                val handled = activityControl?.openReaderMenu() ?: false
-                if (!handled) {
-                    showReaderMenuPanel()
-                }
-            }
+            ReaderCommand.DCMD_READER_MENU -> showReaderMenuPanel()
             ReaderCommand.DCMD_TOGGLE_DAY_NIGHT_MODE -> {}  // TODO: implement this
             ReaderCommand.DCMD_BACKLIGHT_SET_DEFAULT -> {}  // TODO: implement this
             ReaderCommand.DCMD_SHOW_SYSTEM_BACKLIGHT_DIALOG -> {}   // TODO: implement this
@@ -4187,13 +4237,13 @@ class ReaderView : SurfaceView, Recyclable {
                     }
                     if (isMoveCommand && mBookOpened) {
                         mCanGoBack = mDoc.canGoBack()
-                        synchronized(mAnimationLocker) {
-                            if (null != mCurrentAnimation) {
-                                log.debug("Stopping animation, as this blocks engine commands...")
-                                mAnimationThread.stopAnimation()
-                                mCurrentAnimation = null
-                            }
-                        }
+                        mReaderAnimationStateHelper.stopActiveAnimation(
+                            lock = mAnimationLocker,
+                            currentAnimationProvider = { mCurrentAnimation },
+                            stopAnimation = { mAnimationThread.stopAnimation() },
+                            clearCurrentAnimation = { mCurrentAnimation = null },
+                            onStopped = { log.debug("Stopping animation, as this blocks engine commands...") }
+                        )
                         if (invalidate)
                             invalidateImageCache()
                     }
@@ -4369,6 +4419,50 @@ class ReaderView : SurfaceView, Recyclable {
         //  required only if the current position is displayed not only in this view
     }
 
+    private fun showPositionInfoPopup() {
+        val pos = mCurrentPageCache?.position
+        if (pos == null) {
+            activityControl?.showToast(context.getString(R.string.position_information_unavailable))
+            return
+        }
+        val pageNo = pos.pageNo + 1
+        val pageCount = pos.pageCount
+        val percent = NumberFormat.getPercentInstance(SettingsManager.activeLang.locale).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 1
+        }.format(pos.percent.toFloat() / 10000f)
+        val chapter = mCurrentChapter ?: mBookInfo?.title ?: ""
+        val message = if (chapter.isNotEmpty()) {
+            context.getString(R.string.reader_position_info_with_chapter, pageNo, pageCount, percent, chapter)
+        } else {
+            context.getString(R.string.reader_position_info, pageNo, pageCount, percent)
+        }
+        activityControl?.showToast(message)
+    }
+
+    private fun toggleOrientationMode() {
+        val currentOrdinal = mSettings.getInt(
+            PropNames.App.SCREEN_ORIENTATION,
+            SettingsManager.ScreenOrientation.SYSTEM_SENSOR.ordinal
+        )
+        val current = SettingsManager.ScreenOrientation.byOrdinal(currentOrdinal)
+        val target = if (
+            current == SettingsManager.ScreenOrientation.LANDSCAPE ||
+            current == SettingsManager.ScreenOrientation.LANDSCAPE_REVERSE
+        ) {
+            SettingsManager.ScreenOrientation.PORTRAIT
+        } else {
+            SettingsManager.ScreenOrientation.LANDSCAPE
+        }
+        activityControl?.setSetting(PropNames.App.SCREEN_ORIENTATION, target.ordinal, true)
+        activityControl?.showToast(
+            context.getString(
+                R.string.screen_orientation_switched_to,
+                context.getString(target.nameResId)
+            )
+        )
+    }
+
     private fun scheduleSaveCurrentPositionBookmark(delayMillis: Long) {
         // Background thread required
         BackgroundThread.postBackground {
@@ -4484,14 +4578,16 @@ class ReaderView : SurfaceView, Recyclable {
             goToSelection(sel)
             return
         }
-        synchronized(mAnimationLocker) {
-            if (null != mCurrentAnimation) {
-                log.debug("other animation already in progress! Stopping it...")
-                mAnimationThread.stopAnimation()
-                mCurrentAnimation = null
-                goToSelection(sel)
-                return
-            }
+        val hadActiveAnimation = mReaderAnimationStateHelper.stopActiveAnimation(
+            lock = mAnimationLocker,
+            currentAnimationProvider = { mCurrentAnimation },
+            stopAnimation = { mAnimationThread.stopAnimation() },
+            clearCurrentAnimation = { mCurrentAnimation = null },
+            onStopped = { log.debug("other animation already in progress! Stopping it...") }
+        )
+        if (hadActiveAnimation) {
+            goToSelection(sel)
+            return
         }
         val newY = sel.startHandleDocPos.y - mRenderHeight / 10
         BackgroundThread.postBackground {
@@ -4561,26 +4657,15 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun showDocContents() {
-        val handled = activityControl?.openTOCPanel() ?: false
-        if (!handled) {
-            log.warn("showDocContents(): compose host did not handle TOC panel request")
-        }
+        mReaderPanelLauncher.showDocContents()
     }
 
     private fun showGoPanel() {
-        val handled = activityControl?.openGoPanel() ?: false
-        if (!handled) {
-            log.warn("showGoPanel(): compose host did not handle Go panel request")
-        }
+        mReaderPanelLauncher.showGoPanel()
     }
 
     private fun showBookmarks() {
-        mBookInfo?.let {
-            val handled = activityControl?.openBookmarks(it) ?: false
-            if (!handled) {
-                log.warn("showBookmarks(): compose host did not handle bookmarks panel request")
-            }
-        } ?: run { log.error("No opened documents!") }
+        mReaderPanelLauncher.showBookmarks()
     }
 
     private fun buildStylePanelSnapshot(): Pair<SRProperties, String> {
@@ -4625,127 +4710,73 @@ class ReaderView : SurfaceView, Recyclable {
         newProps.remove(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS)
         newProps.remove(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)
         newProps.remove(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)
-        activityControl?.setSettings(newProps, true)
+        activityControl?.setSettings(newProps, false)
+        redraw()
     }
 
     private fun showStylePanel() {
-        val handled = activityControl?.openStylePanel() ?: false
-        if (!handled) {
-            log.warn("showStylePanel(): compose host did not handle style panel request")
-        }
+        mReaderPanelLauncher.showStylePanel()
     }
 
     private fun showReaderMenuPanel() {
-        val handled = activityControl?.openReaderMenu() ?: false
-        if (!handled) {
-            log.warn("showReaderMenuPanel(): compose host did not handle reader menu request")
-        }
+        mReaderPanelLauncher.showReaderMenuPanel()
     }
 
     private fun showSelectionPanel(active: Boolean) {
-        // Try to delegate to Compose route first
-        val handled = activityControl?.openSelectionPanel(
-            onCopyToClipboard = {
-                mCurrentSelection?.let { sel ->
-                    mBookInfo?.let { bi ->
-                        val text = sel.text
-                        if (!text.isNullOrEmpty()) {
-                            activityControl?.copyBookQuote(bi, text)
-                        }
-                    }
+        mReaderPanelLauncher.showSelectionPanel(
+            active = active,
+            currentSelectionProvider = { mCurrentSelection },
+            readingDurationProvider = { bookReadingDuration },
+            setStickyWordBoundary = { value -> mSelectionStickyWordBoundaries = value },
+            onPanelHandled = { handled ->
+                if (handled) {
+                    mSelectionPanelActive = true
+                } else {
+                    log.warn("showSelectionPanel(): compose host did not handle selection panel request")
+                    mSelectionPanelActive = false
                 }
             },
-            onShare = {
-                mCurrentSelection?.let { sel ->
-                    mBookInfo?.let { bi ->
-                        val text = sel.text
-                        if (!text.isNullOrEmpty()) {
-                            activityControl?.shareBookQuote(bi, text)
-                        }
-                    }
-                }
+            onCopyToClipboard = { bookInfo, text ->
+                activityControl?.copyBookQuote(bookInfo, text)
             },
-            onNewBookmark = {
-                mCurrentSelection?.let { sel ->
-                    mBookInfo?.let { bi ->
-                        val text = sel.text
-                        if (!text.isNullOrEmpty()) {
-                            val bm = Bookmark()
-                            bm.type = Bookmark.TYPE_COMMENT
-                            bm.startPos = sel.startXPtr
-                            bm.endPos = sel.endXPtr
-                            bm.titleText = sel.chapter
-                            bm.posText = text
-                            bm.percent = sel.percent
-                            bm.readingTime = bookReadingDuration
-                            activityControl?.showBookmarkEditFragment(
-                                bm, true,
-                                object : BookmarkEditActionsListener {
-                                    override fun onAddBookmark(bookmark: Bookmark) {
-                                        if (bi.addBookmark(bm)) {
-                                            saveCurrentBookInfo()
-                                            BackgroundThread.postBackground {
-                                                mDoc.setBookmarks(bi)
-                                                invalidateImageCache()
-                                                asyncDrawPage()
-                                            }
-                                        }
-                                    }
+            onShare = { bookInfo, text ->
+                activityControl?.shareBookQuote(bookInfo, text)
+            },
+            onNewBookmark = { bookmark, bookInfo ->
+                activityControl?.showBookmarkEditFragment(
+                    bookmark,
+                    true,
+                    object : BookmarkEditActionsListener {
+                        override fun onAddBookmark(bookmark: Bookmark) {
+                            if (bookInfo.addBookmark(bookmark)) {
+                                saveCurrentBookInfo()
+                                BackgroundThread.postBackground {
+                                    mDoc.setBookmarks(bookInfo)
+                                    invalidateImageCache()
+                                    asyncDrawPage()
+                                }
+                            }
+                        }
 
-                                    override fun onRemoveBookmark(bookmark: Bookmark) {}
-                                })
-                        }
+                        override fun onRemoveBookmark(bookmark: Bookmark) {}
                     }
-                }
+                )
             },
-            onOpenDictionary = {
-                mCurrentSelection?.let { sel ->
-                    val text = sel.text
-                    if (!text.isNullOrEmpty()) {
-                        activityControl?.openExternalDictionary(text)
-                    }
-                }
-            },
-            onStickToWordBoundary = { value ->
-                mSelectionStickyWordBoundaries = value
+            onOpenDictionary = { text ->
+                activityControl?.openExternalDictionary(text)
             }
-        ) ?: false
-
-        if (handled) {
-            mSelectionPanelActive = active
-        } else {
-            log.warn("showSelectionPanel(): compose host did not handle selection panel request")
-            mSelectionPanelActive = false
-        }
+        )
     }
 
     private fun showTTSPanel() {
-        val handled = activityControl?.openTTSPanel() ?: false
+        val handled = mReaderPanelLauncher.showTTSPanel()
         mTTSPanelVisible = handled
-        if (!handled) {
-            log.warn("showTTSPanel(): compose host did not handle TTS panel request")
-        }
     }
 
     private fun startTTSControlService() {
         if (null == mTTSControlServiceAccessor)
             mTTSControlServiceAccessor = TTSControlServiceAccessor(context)
-        // Start the foreground service to make this app also foreground,
-        // even if the main activity is in the background.
-        // https://developer.android.com/about/versions/oreo/background#services
-        val intent = Intent(
-            TTSControlService.TTS_CONTROL_ACTION_PREPARE,
-            Uri.EMPTY,
-            context,
-            TTSControlService::class.java
-        )
-        intent.putExtras(Bundle().apply {
-            putParcelable("bookInfo", mBookInfo)
-        })
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            context.startForegroundService(intent)
-        else
-            context.startService(intent)
+        mReaderTtsLifecycle.startControlService(mBookInfo)
     }
 
     private fun startTTS() {
@@ -4822,110 +4853,40 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun setupTTSVoice() {
-        if (mTTSUseDocLang) {
-            val bookLang = mBookInfo?.language ?: ""
-            // set language for TTS based on book's language
-            if (bookLang.isNotEmpty()) {
-                log.debug("trying to set TTS language to \"$bookLang\"")
-                mTTSControlServiceAccessor?.runWithService(
-                    object : TTSControlServiceAccessor.Callback {
-                        override fun run(ttsbinder: TTSControlBinder) {
-                            ttsbinder.setLanguage(
-                                bookLang,
-                                object : TTSControlService.BooleanResultCallback {
-                                    override fun onResult(result: Boolean) {
-                                        mTTSCurrentLanguage = bookLang
-                                        mTTSCurrentVoiceName = ""
-                                        if (result)
-                                            log.debug("setting TTS language to \"$bookLang\" successful.");
-                                        else
-                                            log.error("Failed to set TTS language to \"$bookLang\".");
-                                    }
-                                })
-                        }
-                    }
-                )
-            } else {
-                log.error("Failed to detect book's language, will be used system default!")
-            }
-        } else {
-            val selectVoiceLambda =
-                {
-                    if (mTTSVoice.isNotEmpty() && mTTSVoice != mTTSCurrentVoiceName) {
-                        mTTSControlServiceAccessor?.runWithService(
-                            object : TTSControlServiceAccessor.Callback {
-                                override fun run(ttsbinder: TTSControlBinder) {
-                                    ttsbinder.setVoice(
-                                        mTTSVoice,
-                                        object : TTSControlService.BooleanResultCallback {
-                                            override fun onResult(result: Boolean) {
-                                                mTTSCurrentVoiceName = mTTSVoice
-                                                if (result) {
-                                                    log.debug("Set voice \"$mTTSVoice\" successful")
-                                                } else {
-                                                    log.error("Failed to set voice \"$mTTSVoice\"!")
-                                                }
-                                            }
-                                        })
-                                }
-                            }
-                        )
-                    }
-                }
-            if (mTTSForceLang.isNotEmpty() && mTTSForceLang != mTTSCurrentLanguage) {
-                mTTSControlServiceAccessor?.runWithService(
-                    object : TTSControlServiceAccessor.Callback {
-                        override fun run(ttsbinder: TTSControlBinder) {
-                            // Select language
-                            ttsbinder.setLanguage(
-                                mTTSForceLang,
-                                object : TTSControlService.BooleanResultCallback {
-                                    override fun onResult(result: Boolean) {
-                                        mTTSCurrentLanguage = mTTSForceLang
-                                        mTTSCurrentVoiceName = ""
-                                        if (result) {
-                                            log.debug("Set language \"$mTTSForceLang\" successful")
-                                        } else {
-                                            log.error("Failed to set language \"$mTTSForceLang\"!")
-                                        }
-                                        // Then select Voice
-                                        selectVoiceLambda()
-                                    }
-                                })
-                        }
-                    }
-                )
-            } else {
-                selectVoiceLambda()
-            }
-        }
+        mReaderTtsLifecycle.setupTtsVoice(
+            bookInfo = mBookInfo,
+            useDocLang = mTTSUseDocLang,
+            forceLang = mTTSForceLang,
+            voice = mTTSVoice,
+            currentLanguage = mTTSCurrentLanguage,
+            currentVoiceName = mTTSCurrentVoiceName,
+            accessor = mTTSControlServiceAccessor,
+            onCurrentLanguageChanged = { value -> mTTSCurrentLanguage = value },
+            onCurrentVoiceChanged = { value -> mTTSCurrentVoiceName = value }
+        )
     }
 
     private fun stopTTSAndClosePanel() {
-        mTTSControlServiceAccessor?.runWithService(object : TTSControlServiceAccessor.Callback {
-            override fun run(ttsbinder: TTSControlBinder) {
-                ttsbinder.stop(object : TTSControlService.BooleanResultCallback {
-                    override fun onResult(result: Boolean) {
-                        BackgroundThread.postBackground {
-                            mTTSSelection = null
-                        }
-                        BackgroundThread.postGUI {
-                            mTTSControlServiceAccessor?.unbind()
-                            val intent = Intent(context, TTSControlService::class.java)
-                            context.stopService(intent)
-                            restoreViewMode()
-                            clearSelection()
-                            mTTSPanelVisible = false
-                            mTTSIsSpeaking = false
-                            saveCurrentBookInfo()
-                            mTTSCurrentLanguage = ""
-                            mTTSCurrentVoiceName = ""
-                            activityControl?.unlockOrientation()
-                        }
-                    }
-                })
-            }
-        })
+        mReaderTtsLifecycle.stopAndClosePanel(
+            accessor = mTTSControlServiceAccessor,
+            onSelectionClearedBackground = { mTTSSelection = null },
+            onUnbindAccessor = { mTTSControlServiceAccessor?.unbind() },
+            onStopService = {
+                val intent = Intent(context, TTSControlService::class.java)
+                context.stopService(intent)
+            },
+            onRestoreViewMode = { restoreViewMode() },
+            onClearSelection = { clearSelection() },
+            onPanelClosed = { },
+            onUnlockOrientation = { activityControl?.unlockOrientation() },
+            onSaveCurrentBookInfo = { saveCurrentBookInfo() },
+            onResetCurrentLanguageVoice = {
+                mTTSCurrentLanguage = ""
+                mTTSCurrentVoiceName = ""
+            },
+            onSpeakingChanged = { value -> mTTSIsSpeaking = value },
+            onPanelVisibleChanged = { value -> mTTSPanelVisible = value }
+        )
     }
 
     fun redraw() {
@@ -4940,28 +4901,35 @@ class ReaderView : SurfaceView, Recyclable {
 
     private fun startBookReadingStats() {
         if (mBookReadingStartTime == 0L) {
-            mBookReadingStartTime = Utils.uptime()
+            mBookReadingStartTime = mReaderReadingStatsHelper.startReading(mBookReadingStartTime)
             log.debug("stats: started reading")
         }
     }
 
     private fun stopBookReadingStats() {
         if (mBookReadingStartTime > 0L) {
-            val elapsed = Utils.uptimeElapsed(mBookReadingStartTime)
-            bookReadingDuration += elapsed
-            saveReadingSessionToDb(mBookReadingStartTime, elapsed)
-            mBookReadingStartTime = 0L
+            val (newStartTime, newDuration) = mReaderReadingStatsHelper.stopReading(
+                currentStartTime = mBookReadingStartTime,
+                currentDuration = bookReadingDuration,
+                saveSession = { start, elapsed -> saveReadingSessionToDb(start, elapsed) }
+            )
+            mBookReadingStartTime = newStartTime
+            bookReadingDuration = newDuration
             log.debug("stats: stopped reading")
         }
     }
 
     private fun updateBookReadingStats() {
         if (mBookReadingStartTime > 0L) {
-            val elapsed = Utils.uptimeElapsed(mBookReadingStartTime)
-            bookReadingDuration += elapsed
-            saveReadingSessionToDb(mBookReadingStartTime, elapsed)
-            mBookReadingStartTime = Utils.uptime()
-            log.debug("stats: added ${elapsed}ms, total duration: ${bookReadingDuration}ms")
+            val oldDuration = bookReadingDuration
+            val (newStartTime, newDuration) = mReaderReadingStatsHelper.updateReading(
+                currentStartTime = mBookReadingStartTime,
+                currentDuration = bookReadingDuration,
+                saveSession = { start, elapsed -> saveReadingSessionToDb(start, elapsed) }
+            )
+            mBookReadingStartTime = newStartTime
+            bookReadingDuration = newDuration
+            log.debug("stats: added ${newDuration - oldDuration}ms, total duration: ${bookReadingDuration}ms")
         }
     }
 

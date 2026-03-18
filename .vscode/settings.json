@@ -5,5 +5,14 @@
         "./rebuild-all.sh": true,
         "./gradlew": true,
         "./build-all.sh": true
-    }
+    },
+    "kotlin.java.home": "/home/syu/.sdkman/candidates/java/21.0.9-tem",
+    "java.jdt.ls.java.home": "/home/syu/.sdkman/candidates/java/21.0.9-tem",
+    "java.configuration.runtimes": [
+        {
+            "name": "JavaSE-21",
+            "path": "/home/syu/.sdkman/candidates/java/21.0.9-tem",
+            "default": true
+        }
+    ]
 }

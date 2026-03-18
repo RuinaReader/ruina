@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -108,9 +107,12 @@ fun ReaderStyleSheet(
         modifier = Modifier
             .fillMaxWidth()
             .height(450.dp) // Fixed height to prevent resizing on tab switch
-            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Box(modifier = Modifier.weight(1f)) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+        ) {
             when (selectedTab) {
                 0 -> CommonTab(props = props, onCommit = ::commit)
                 1 -> FontTab(props = props, onCommit = ::commit)
@@ -122,20 +124,26 @@ fun ReaderStyleSheet(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-
-        PrimaryTabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.primary,
-            divider = {}
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 3.dp,
+            shadowElevation = 4.dp
         ) {
-            tabs.forEachIndexed { index, tab ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                )
+            PrimaryTabRow(
+                selectedTabIndex = selectedTab,
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
+                divider = {}
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    Tab(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                    )
+                }
             }
         }
 
@@ -759,11 +767,7 @@ private fun LanguageTab(
 @Composable
 private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
     val embeddedStylesDef = props.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1)
-    val embeddedStyles = if (embeddedStylesDef >= 0) {
-        embeddedStylesDef == 1
-    } else {
-        props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, true)
-    }
+    val embeddedStyles = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, true)
     val useByDefault = embeddedStylesDef >= 0
     val embeddedFonts = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS, true)
     val legacyRendering = isLegacyRendering(props)
@@ -785,8 +789,6 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
                 setBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, checked)
                 if (useByDefault) {
                     setInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, if (checked) 1 else 0)
-                } else {
-                    setInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1)
                 }
             }
         }

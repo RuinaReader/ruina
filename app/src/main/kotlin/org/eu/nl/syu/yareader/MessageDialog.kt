@@ -18,17 +18,36 @@
 
 package org.eu.nl.syu.yareader
 
+import android.app.Activity
 import android.app.Dialog
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.LayoutInflater
-import android.view.ViewGroup
-import android.widget.CheckBox
-import android.widget.LinearLayout
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textfield.TextInputLayout
-import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 
 class MessageDialog() {
 
@@ -43,7 +62,7 @@ class MessageDialog() {
         Reset
     }
 
-    private data class ButtonRecord(val type: StandardButtons) {
+    internal data class ButtonRecord(val type: StandardButtons) {
         var runnable: Runnable? = null
 
         constructor(type: StandardButtons, runnable: Runnable?) : this(type) {
@@ -151,130 +170,147 @@ class MessageDialog() {
             mButtons.removeAt(idx)
     }
 
-    private fun buildDialog(context: Context): Dialog {
-        var bld = MaterialAlertDialogBuilder(context)
-        if (null != mMessage)
-            bld = bld.setMessage(mMessage)
-        else if (0 != mMessageId)
-            bld = bld.setMessage(mMessageId)
-        if (null != mTitle)
-            bld = bld.setTitle(mTitle)
-        else if (0 != mTitleId)
-            bld = bld.setTitle(mTitleId)
+    private fun runButtonAction(button: StandardButtons) {
+        mButtons.firstOrNull { it.type == button }?.runnable?.run()
+    }
+
+    fun showDialog(context: Context) {
+        if (context !is Activity) {
+            return
+        }
+
+        val dialog = Dialog(context)
         var onCancelRunnable: Runnable? = null
-        if (mButtons.isNotEmpty()) {
-            for (button in mButtons) {
-                when (button.type) {
-                    StandardButtons.Ok -> bld =
-                        bld.setPositiveButton(android.R.string.ok) { _, _ -> button.runnable?.run() }
+        val buttons = if (mButtons.isNotEmpty()) mButtons.toList() else listOf(ButtonRecord(StandardButtons.Ok))
+        for (button in buttons) {
+            if (button.type == StandardButtons.Cancel) {
+                onCancelRunnable = button.runnable
+                break
+            }
+        }
 
-                    StandardButtons.Cancel -> {
-                        bld =
-                            bld.setNegativeButton(android.R.string.cancel) { _, _ -> button.runnable?.run() }
-                        onCancelRunnable = button.runnable
+        dialog.setOnCancelListener { onCancelRunnable?.run() }
+        dialog.setCancelable(true)
+        val buttonRecords = if (mButtons.isNotEmpty()) mButtons.toList() else listOf(ButtonRecord(StandardButtons.Ok))
+        dialog.setContentView(
+            ComposeView(context).apply {
+                setContent {
+                    YAReaderTheme {
+                        MessageDialogContent(
+                            title = mTitle ?: run { if (0 != mTitleId) context.getString(mTitleId) else null },
+                            message = mMessage ?: run { if (0 != mMessageId) context.getString(mMessageId) else null },
+                            buttons = buttonRecords,
+                            options = mOptions.orEmpty(),
+                            optionValues = mOptionValues,
+                            inputMode = mInputTextMode,
+                            inputHelperText = mInputHelperText ?: run { if (0 != mInputHelperTextId) context.getString(mInputHelperTextId) else null },
+                            inputPlaceholder = mInputPlaceholder,
+                            initialInputText = mInputText.orEmpty(),
+                            onInputTextChange = { mInputText = it },
+                            onOptionChanged = { index, checked ->
+                                mOptionValues?.set(index, checked)
+                            },
+                            onButtonClick = { button ->
+                                buttonRecords.firstOrNull { it.type == button }?.runnable?.run()
+                                dialog.dismiss()
+                            },
+                        )
                     }
-
-                    StandardButtons.Yes -> bld =
-                        bld.setPositiveButton(R.string.yes) { _, _ -> button.runnable?.run() }
-
-                    StandardButtons.Continue -> bld =
-                        bld.setPositiveButton(R.string.continue_) { _, _ -> button.runnable?.run() }
-
-                    StandardButtons.No -> bld =
-                        bld.setNegativeButton(R.string.no) { _, _ -> button.runnable?.run() }
-
-                    StandardButtons.Close -> bld =
-                        bld.setNegativeButton(R.string.close) { _, _ -> button.runnable?.run() }
-
-                    StandardButtons.Apply -> bld =
-                        bld.setNeutralButton(R.string.apply) { _, _ -> button.runnable?.run() }
-
-                    StandardButtons.Reset -> bld =
-                        bld.setNeutralButton(R.string.reset) { _, _ -> button.runnable?.run() }
                 }
             }
-        } else {
-            bld = bld.setPositiveButton(android.R.string.ok) { _, _ -> run { } }
-        }
-        bld = bld.setCancelable(true)
-        bld = bld.setOnCancelListener { onCancelRunnable?.run() }
-        var dialogView: ViewGroup? = null
-        mOptions?.let { options ->
+        )
+        dialog.show()
+    }
+
+}
+
+@Composable
+private fun MessageDialogContent(
+    title: String?,
+    message: String?,
+    buttons: List<MessageDialog.ButtonRecord>,
+    options: List<String>,
+    optionValues: ArrayList<Boolean>?,
+    inputMode: Boolean,
+    inputHelperText: String?,
+    inputPlaceholder: String?,
+    initialInputText: String,
+    onInputTextChange: (String) -> Unit,
+    onOptionChanged: (Int, Boolean) -> Unit,
+    onButtonClick: (MessageDialog.StandardButtons) -> Unit,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        tonalElevation = 6.dp,
+        shadowElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(24.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            title?.let {
+                Text(text = it, style = MaterialTheme.typography.headlineSmall)
+            }
+            message?.let {
+                Text(text = it, style = MaterialTheme.typography.bodyMedium)
+            }
+
             if (options.isNotEmpty()) {
-                val group = LinearLayout(context)
-                group.orientation = LinearLayout.VERTICAL
-                dialogView = group
-                val layoutParams =
-                    LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                val _8dp =
-                    Utils.convertUnits(8f, from = Utils.Units.DP, to = Utils.Units.PX).roundToInt()
-                layoutParams.setMargins(_8dp, 0, _8dp, 0)
-                for ((idx, option) in options.withIndex()) {
-                    val checkBox =
-                        CheckBox(context, null, androidx.appcompat.R.attr.checkboxStyle)
-                    checkBox.text = option
-                    checkBox.tag = idx
-                    group.addView(checkBox, layoutParams)
-                    checkBox.setOnCheckedChangeListener { buttonView, isChecked ->
-                        val tagData = buttonView.tag
-                        if (tagData is Int) {
-                            mOptionValues?.set(tagData, isChecked)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEachIndexed { index, option ->
+                        val checked = remember { mutableStateOf(optionValues?.getOrNull(index) ?: false) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = checked.value,
+                                onCheckedChange = { isChecked ->
+                                    checked.value = isChecked
+                                    onOptionChanged(index, isChecked)
+                                }
+                            )
+                            Spacer(modifier = Modifier.padding(4.dp))
+                            Text(text = option)
                         }
                     }
                 }
             }
-        }
-        if (mInputTextMode) {
-            if (null == dialogView) {
-                val group = LinearLayout(context)
-                group.orientation = LinearLayout.VERTICAL
-                dialogView = group
-            }
-            val layoutParams =
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
+
+            if (inputMode) {
+                var textValue by remember { mutableStateOf(TextFieldValue(initialInputText)) }
+                OutlinedTextField(
+                    value = textValue,
+                    onValueChange = {
+                        textValue = it
+                        onInputTextChange(it.text)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = inputPlaceholder?.let { { Text(text = it) } },
+                    supportingText = inputHelperText?.let { { Text(text = it) } }
                 )
-            val _8dp =
-                Utils.convertUnits(8f, from = Utils.Units.DP, to = Utils.Units.PX).roundToInt()
-            layoutParams.setMargins(_8dp, 0, _8dp, 0)
-            val layoutInflater = LayoutInflater.from(context)
-            val textInputLayout =
-                layoutInflater.inflate(R.layout.md_textfield, dialogView, false) as TextInputLayout
-            if (null != mInputHelperText)
-                textInputLayout.helperText = mInputHelperText
-            else if (0 != mInputHelperTextId)
-                textInputLayout.helperText = context.getString(mInputHelperTextId)
-            dialogView.addView(textInputLayout, layoutParams)
-            val editText = textInputLayout.editText
-            mInputPlaceholder?.let { editText?.hint = it }
-            editText?.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(
-                    s: CharSequence?,
-                    start: Int,
-                    count: Int,
-                    after: Int
-                ) {
-                }
+            }
 
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
+                buttons.forEach { button ->
+                    Button(onClick = { onButtonClick(button.type) }) {
+                        Text(text = when (button.type) {
+                            MessageDialog.StandardButtons.Ok -> stringResource(android.R.string.ok)
+                            MessageDialog.StandardButtons.Cancel -> stringResource(android.R.string.cancel)
+                            MessageDialog.StandardButtons.Yes -> stringResource(R.string.yes)
+                            MessageDialog.StandardButtons.Continue -> stringResource(R.string.continue_)
+                            MessageDialog.StandardButtons.No -> stringResource(R.string.no)
+                            MessageDialog.StandardButtons.Close -> stringResource(R.string.close)
+                            MessageDialog.StandardButtons.Apply -> stringResource(R.string.apply)
+                            MessageDialog.StandardButtons.Reset -> stringResource(R.string.reset)
+                        })
+                    }
                 }
-
-                override fun afterTextChanged(s: Editable?) {
-                    mInputText = s.toString()
-                }
-            })
+            }
         }
-        dialogView?.let { bld.setView(it) }
-        return bld.create()
     }
-
-    fun showDialog(context: Context) {
-        val dialog = buildDialog(context)
-        dialog.show()
-    }
-
 }

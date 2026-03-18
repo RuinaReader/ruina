@@ -74,6 +74,8 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocSheet
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTtsSheet
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
+import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderImageViewerSheet
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
@@ -127,6 +129,8 @@ open class LibraryActivity : AppCompatActivity() {
     private val mReaderStyleVisible = mutableStateOf(false)
     private val mReaderProgressVisible = mutableStateOf(false)
     private val mReaderProgressState = mutableStateOf(ProgressState())
+    private val mImageViewerControlsVisible = mutableStateOf(false)
+    private val mImageViewerControlsState = mutableStateOf<ImageViewerControlsState?>(null)
     private val mSelectionPanelVisible = mutableStateOf(false)
     private val mReaderRouteResolvingLastBook = mutableStateOf(false)
     private var mRouteOpenFileSelectorResultLauncher: ActivityResultLauncher<Intent>? = null
@@ -347,6 +351,28 @@ open class LibraryActivity : AppCompatActivity() {
             refreshReaderTtsState()
             mReaderTtsVisible.value = true
             return true
+        }
+
+        override fun showImageViewerControls(
+            onZoomIn: () -> Unit,
+            onZoom100: () -> Unit,
+            onZoomFit: () -> Unit,
+            onZoomOut: () -> Unit,
+            onClose: () -> Unit
+        ) {
+            mImageViewerControlsState.value = ImageViewerControlsState(
+                onZoomIn = onZoomIn,
+                onZoom100 = onZoom100,
+                onZoomFit = onZoomFit,
+                onZoomOut = onZoomOut,
+                onClose = onClose
+            )
+            mImageViewerControlsVisible.value = true
+        }
+
+        override fun hideImageViewerControls() {
+            mImageViewerControlsVisible.value = false
+            mImageViewerControlsState.value = null
         }
 
         override fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean) {
@@ -848,6 +874,8 @@ open class LibraryActivity : AppCompatActivity() {
                             val showReaderTts by mReaderTtsVisible
                             val showReaderStyle by mReaderStyleVisible
                             val showReaderProgress by mReaderProgressVisible
+                            val showImageViewerControls by mImageViewerControlsVisible
+                            val imageViewerControlsState by mImageViewerControlsState
                             val showSelectionPanel by mSelectionPanelVisible
 
                             LaunchedEffect(showReaderTts, mRouteReaderView) {
@@ -1185,6 +1213,12 @@ open class LibraryActivity : AppCompatActivity() {
                                 )
                             ) {
                                 ReaderProgressOverlay(state = progressState)
+                            }
+                        }
+
+                        if (showImageViewerControls) {
+                            imageViewerControlsState?.let { controlsState ->
+                                ReaderImageViewerSheet(state = controlsState)
                             }
                         }
                     }
@@ -1534,6 +1568,8 @@ open class LibraryActivity : AppCompatActivity() {
         mReaderStyleVisible.value = false
         mReaderProgressVisible.value = false
         mReaderProgressState.value = ProgressState()
+        mImageViewerControlsVisible.value = false
+        mImageViewerControlsState.value = null
         mSelectionPanelVisible.value = false
         mComposeReaderSelectionCallbacks = null
         applyWindowInsets()

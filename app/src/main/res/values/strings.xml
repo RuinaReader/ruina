@@ -249,6 +249,7 @@
     <string name="reader_fullscreen_allow_cutout_overlap">Allow content in camera cutout area</string>
     <string name="reader_fullscreen_allow_cutout_overlap_summary">In reader fullscreen, extend content into the display cutout (punch-hole/notch) area.</string>
     <string name="screen_orientation">Screen orientation</string>
+    <string name="screen_orientation_switched_to">Screen orientation switched to %1$s</string>
     <string name="portrait">Portrait</string>
     <string name="landscape">Landscape</string>
     <string name="reverse_portrait">Reverse portrait</string>
@@ -418,6 +419,12 @@
     <string name="share">Share</string>
     <string name="translate">Translate</string>
     <string name="the_text_is_not_yet_selected">The text is not yet selected</string>
+    <string name="touch_screen_locked">Touch screen locked</string>
+    <string name="touch_screen_unlocked">Touch screen unlocked</string>
+    <string name="position_information_unavailable">Position information unavailable</string>
+    <string name="reader_position_info">Page %1$d/%2$d (%3$s)</string>
+    <string name="reader_position_info_with_chapter">Page %1$d/%2$d (%3$s)\n%4$s</string>
+    <string name="autoscroll_not_yet_available">Autoscroll is not yet available in this reader route.</string>
     <string name="stick_to_word_boundaries">Stick to word boundaries</string>
     <string name="quote_from__">Quote from %s</string>
     <string name="quote_copied_from__">Quote copied from %s</string>

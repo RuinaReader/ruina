@@ -71,6 +71,16 @@ interface ActivityControl {
 
     fun openTTSPanel(): Boolean = false
 
+    fun showImageViewerControls(
+        onZoomIn: () -> Unit,
+        onZoom100: () -> Unit,
+        onZoomFit: () -> Unit,
+        onZoomOut: () -> Unit,
+        onClose: () -> Unit
+    ) {}
+
+    fun hideImageViewerControls() {}
+
     fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean) {}
 
     fun hideProgress() {}

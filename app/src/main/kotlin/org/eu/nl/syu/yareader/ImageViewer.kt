@@ -27,23 +27,16 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.transition.Fade
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
-import android.view.View
-import android.widget.Button
-import android.widget.PopupWindow
 import org.eu.nl.syu.mygesturedetector.MyGestureDetector
 
 internal class ImageViewer(
     private val mReaderView: ReaderView,
-    private val mImage: PageImageCache,
-    viewBar: View
+    private val mImage: PageImageCache
 ) :
     MyGestureDetector.MyOnGestureListener,
     ScaleGestureDetector.OnScaleGestureListener {
@@ -61,9 +54,9 @@ internal class ImageViewer(
     private val mScaleDetector: ScaleGestureDetector =
         ScaleGestureDetector(mReaderView.context, this)
     private var mGestScaleActive = false
-    private var mPopupWindow: PopupWindow? = null
+    private var mControlsVisible = false
     private val mHandler = Handler(Looper.getMainLooper())
-    private val mHidePopupRunnable: Runnable = Runnable { mPopupWindow?.dismiss() }
+    private val mHideControlsRunnable: Runnable = Runnable { hideButtonBar() }
     private val mFilterBitmapPaint: Paint
     private val mQuickPaint: Paint
 
@@ -104,26 +97,36 @@ internal class ImageViewer(
     }
 
     private fun showButtonBar() {
-        if (null != mPopupWindow) {
-            mHandler.removeCallbacks(mHidePopupRunnable)
-            if (!mPopupWindow!!.isShowing) {
-                val isFullScreen = mReaderView.activityControl?.isFullScreen() ?: false
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                    // To take full screen in full screen mode on API 21-29
-                    // On these APIs, without this, in full screen mode, there is an empty bar at the bottom of the screen,
-                    //  the same size and position as the navigation bar
-                    mPopupWindow!!.isClippingEnabled = !isFullScreen
-                }
-                mPopupWindow!!.showAtLocation(
-                    mReaderView,
-                    Gravity.FILL_HORIZONTAL or Gravity.BOTTOM,
-                    0,
-                    0
-                )
-            }
-            // Hide this popup after 3 seconds
-            mHandler.postDelayed(mHidePopupRunnable, 3000)
-        }
+        mControlsVisible = true
+        mHandler.removeCallbacks(mHideControlsRunnable)
+        mReaderView.activityControl?.showImageViewerControls(
+            onZoomIn = {
+                zoomIn()
+                showButtonBar()
+            },
+            onZoom100 = {
+                zoom100()
+                showButtonBar()
+            },
+            onZoomFit = {
+                zoomToFit()
+                showButtonBar()
+            },
+            onZoomOut = {
+                zoomOut()
+                showButtonBar()
+            },
+            onClose = { close() }
+        )
+        mHandler.postDelayed(mHideControlsRunnable, 3000)
+    }
+
+    private fun hideButtonBar() {
+        mHandler.removeCallbacks(mHideControlsRunnable)
+        if (!mControlsVisible)
+            return
+        mControlsVisible = false
+        mReaderView.activityControl?.hideImageViewerControls()
     }
 
     private fun zoomIn() {
@@ -303,12 +306,10 @@ internal class ImageViewer(
     override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
         if (mGestScaleActive)
             return false
-        if (null != mPopupWindow) {
-            if (mPopupWindow!!.isShowing)
-                mPopupWindow!!.dismiss()
-            else
-                showButtonBar()
-        }
+        if (mControlsVisible)
+            hideButtonBar()
+        else
+            showButtonBar()
         return true
     }
 
@@ -384,7 +385,7 @@ internal class ImageViewer(
     }
 
     fun close() {
-        mPopupWindow?.dismiss()
+        hideButtonBar()
         mImage.recycle()
         unlockOrientation()
         onCloseListener?.onClose()
@@ -407,49 +408,9 @@ internal class ImageViewer(
     init {
         lockOrientation()
         zoomToFit()
-        viewBar.measure(
-            View.MeasureSpec.makeMeasureSpec(mReaderView.width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(mReaderView.height / 8, View.MeasureSpec.AT_MOST)
-        )
-        val btnZoomOut: Button = viewBar.findViewById(R.id.btnZoomOut)
-        btnZoomOut.setOnClickListener {
-            zoomOut()
-            mHandler.removeCallbacks(mHidePopupRunnable)
-            mHandler.postDelayed(mHidePopupRunnable, 3000)
-        }
-        val btnZoomIn: Button = viewBar.findViewById(R.id.btnZoomIn)
-        btnZoomIn.setOnClickListener {
-            zoomIn()
-            mHandler.removeCallbacks(mHidePopupRunnable)
-            mHandler.postDelayed(mHidePopupRunnable, 3000)
-        }
-        val btnZoom100: Button = viewBar.findViewById(R.id.btnZoom100)
-        btnZoom100.setOnClickListener {
-            zoom100()
-            mHandler.removeCallbacks(mHidePopupRunnable)
-            mHandler.postDelayed(mHidePopupRunnable, 3000)
-        }
-        val btnZoomFit: Button = viewBar.findViewById(R.id.btnZoomFit)
-        btnZoomFit.setOnClickListener {
-            zoomToFit()
-            mHandler.removeCallbacks(mHidePopupRunnable)
-            mHandler.postDelayed(mHidePopupRunnable, 3000)
-        }
-        val btnClose: Button = viewBar.findViewById(R.id.btnClose)
-        btnClose.setOnClickListener { close() }
-        mPopupWindow = PopupWindow(viewBar, viewBar.measuredWidth, viewBar.measuredHeight)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            mPopupWindow!!.enterTransition = Fade(Fade.IN)
-            mPopupWindow!!.exitTransition = Fade(Fade.OUT)
-        } else {
-            mPopupWindow!!.animationStyle = android.R.style.Animation_Toast
-        }
-        mPopupWindow!!.isOutsideTouchable = false
-        mPopupWindow!!.isTouchable = true
-        mPopupWindow!!.isFocusable = false
-        showButtonBar()
         mFilterBitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
         mQuickPaint = Paint(0)
+        showButtonBar()
         updatePosition()
     }
 
