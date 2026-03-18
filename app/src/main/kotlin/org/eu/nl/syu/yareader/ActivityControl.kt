@@ -55,6 +55,8 @@ interface ActivityControl {
 
     fun openReaderMenu(): Boolean = false
 
+    fun openStylePanel(): Boolean = false
+
     fun openSelectionPanel(
         onCopyToClipboard: () -> Unit,
         onShare: () -> Unit,

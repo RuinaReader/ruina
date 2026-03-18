@@ -180,4 +180,5 @@ dependencies {
     implementation(project(":MyColorSelectorView"))
     implementation(project(":ViewPager2NestedScroll"))
     implementation(project(":MyFlexRowLayout"))
+    implementation("androidx.compose.material3:material3:1.4.0")
 }

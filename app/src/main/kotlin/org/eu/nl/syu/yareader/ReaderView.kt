@@ -2107,15 +2107,7 @@ class ReaderView : SurfaceView, Recyclable {
         mStylePanelPopup = StylePanelPopup(this, stylePanelView)
         mStylePanelPopup.onStylePanelListener = object : StylePanelPopup.StylePanelListener {
             override fun onPropertiesChanged(props: SRProperties) {
-                // filter per-document options
-                applyPerDocumentProperties(props)
-                val newProps = SRProperties(props)
-                newProps.remove(PropNames.Document.PROP_PER_DOC_TXT_OPTION_PREFORMATTED)
-                newProps.remove(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES)
-                newProps.remove(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS)
-                newProps.remove(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)
-                newProps.remove(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)
-                activityControl?.setSettings(newProps, true)
+                applyStylePanelPropertiesFromUi(props)
             }
         }
         mStylePanelPopup.decorView = decorView
@@ -2702,6 +2694,56 @@ class ReaderView : SurfaceView, Recyclable {
         goToBookmark(bookmark)
     }
 
+    fun goToPageFromUi(pageNo: Int) {
+        BackgroundThread.ensureGUI()
+        goToPage(pageNo)
+    }
+
+    fun goToPrevPageFromUi() {
+        BackgroundThread.ensureGUI()
+        processCommand(ReaderCommand.DCMD_PAGEUP, 1, null)
+    }
+
+    fun goToNextPageFromUi() {
+        BackgroundThread.ensureGUI()
+        processCommand(ReaderCommand.DCMD_PAGEDOWN, 1, null)
+    }
+
+    fun goToPrevChapterFromUi() {
+        BackgroundThread.ensureGUI()
+        processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, -1, null)
+    }
+
+    fun goToNextChapterFromUi() {
+        BackgroundThread.ensureGUI()
+        processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, 1, null)
+    }
+
+    fun getCurrentPageNumberFromUi(): Int {
+        BackgroundThread.ensureGUI()
+        return mCurrentPageCache?.position?.pageNo?.plus(1) ?: -1
+    }
+
+    fun getPageCountFromUi(): Int {
+        BackgroundThread.ensureGUI()
+        return mCurrentPageCache?.position?.pageCount ?: -1
+    }
+
+    fun getTocSnapshot(): DocumentTOCItem? {
+        BackgroundThread.ensureGUI()
+        val tocReady = CountDownLatch(1)
+        var toc: DocumentTOCItem? = null
+        BackgroundThread.postBackground {
+            toc = mDoc.getTOC()
+            tocReady.countDown()
+        }
+        try {
+            tocReady.await()
+        } catch (_: InterruptedException) {
+        }
+        return toc
+    }
+
     fun setPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean) {
         if (mPageInsets != insets || mAllowPageHeaderOverlap != allowPageHeaderOverlap) {
             mPageInsets = insets
@@ -2761,14 +2803,11 @@ class ReaderView : SurfaceView, Recyclable {
         props.remove(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)
         props.remove(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)
 
-        val isFullScreen = props.getBool(PropNames.App.FULLSCREEN, false)
-        mShowBattery = props.getBool(PropNames.Engine.PROP_SHOW_BATTERY, true) && isFullScreen
-        mShowTime = props.getBool(PropNames.Engine.PROP_SHOW_TIME, true) && isFullScreen
+        mShowBattery = props.getBool(PropNames.Engine.PROP_SHOW_BATTERY, true)
+        mShowTime = props.getBool(PropNames.Engine.PROP_SHOW_TIME, true)
         val scrollMode = props.getInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1) == 0
         // Force use scroll animation in scroll view mode
         mForceUseAnimation = scrollMode
-        props.setBool(PropNames.Engine.PROP_SHOW_BATTERY, mShowBattery)
-        props.setBool(PropNames.Engine.PROP_SHOW_TIME, mShowTime)
         val backgroundImageId: String = props.getProperty(PropNames.App.BACKGROUND_IMAGE, "")
         val backgroundColor: Int = props.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF)
         setBackgroundTexture(backgroundImageId, backgroundColor)
@@ -3139,7 +3178,12 @@ class ReaderView : SurfaceView, Recyclable {
                 null
             )
         }
-        styleButton?.setOnClickListener { showStylePanel() }
+        styleButton?.setOnClickListener {
+            val handled = activityControl?.openStylePanel() ?: false
+            if (!handled) {
+                showStylePanel()
+            }
+        }
         mCurrentChapter?.let { chapterView?.text = it }
         mChapterViews.add(chapterView)
     }
@@ -4418,7 +4462,12 @@ class ReaderView : SurfaceView, Recyclable {
             ReaderCommand.DCMD_SHOW_TOC -> showDocContents()
             ReaderCommand.DCMD_FILE_BROWSER -> {}   // TODO: implement this
             ReaderCommand.DCMD_CURRENT_BOOK_DIRECTORY -> {} // TODO: implement this
-            ReaderCommand.DCMD_OPTIONS_STYLE -> showStylePanel()
+            ReaderCommand.DCMD_OPTIONS_STYLE -> {
+                val handled = activityControl?.openStylePanel() ?: false
+                if (!handled) {
+                    showStylePanel()
+                }
+            }
             ReaderCommand.DCMD_OPTIONS_DIALOG -> activityControl?.openSettings()
             ReaderCommand.DCMD_READER_MENU -> {
                 val handled = activityControl?.openReaderMenu() ?: false
@@ -4897,7 +4946,7 @@ class ReaderView : SurfaceView, Recyclable {
             ?: run { log.error("No opened documents!") }
     }
 
-    private fun showStylePanel() {
+    private fun buildStylePanelSnapshot(): Pair<SRProperties, String> {
         val props = SRProperties(mSettings)
         var bookLang = context.getString(R.string.unknown)
         mBookInfo?.let {
@@ -4922,7 +4971,29 @@ class ReaderView : SurfaceView, Recyclable {
                 it.blockRenderingFlags
             )
         }
-        mStylePanelPopup.show(props, bookLang)
+        return Pair(props, bookLang)
+    }
+
+    fun getStylePanelSnapshotFromUi(): Pair<SRProperties, String> {
+        BackgroundThread.ensureGUI()
+        return buildStylePanelSnapshot()
+    }
+
+    fun applyStylePanelPropertiesFromUi(props: SRProperties) {
+        BackgroundThread.ensureGUI()
+        applyPerDocumentProperties(props)
+        val newProps = SRProperties(props)
+        newProps.remove(PropNames.Document.PROP_PER_DOC_TXT_OPTION_PREFORMATTED)
+        newProps.remove(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES)
+        newProps.remove(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS)
+        newProps.remove(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)
+        newProps.remove(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)
+        activityControl?.setSettings(newProps, true)
+    }
+
+    private fun showStylePanel() {
+        val snapshot = buildStylePanelSnapshot()
+        mStylePanelPopup.show(snapshot.first, snapshot.second)
     }
 
     private fun showReaderMenuPanel() {

@@ -246,6 +246,8 @@
     <string name="tap_to_customize">Tap to customize</string>
     <string name="toolbar_position">Toolbar position</string>
     <string name="fullscreen_mode">Full screen mode</string>
+    <string name="reader_fullscreen_allow_cutout_overlap">Allow content in camera cutout area</string>
+    <string name="reader_fullscreen_allow_cutout_overlap_summary">In reader fullscreen, extend content into the display cutout (punch-hole/notch) area.</string>
     <string name="screen_orientation">Screen orientation</string>
     <string name="portrait">Portrait</string>
     <string name="landscape">Landscape</string>

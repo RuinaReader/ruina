@@ -29,9 +29,20 @@ class StartupActivity : LibraryActivity() {
                     }
 
                     else -> {
-                        NavigationCoordinator.navigate(this, event)
-                        if (startupDecision.closeCurrentAfterNavigate) {
-                            NavigationCoordinator.navigate(this, AppNavigationEvent.CloseCurrent)
+                        if (event is AppNavigationEvent.OpenReader && event.startupMode == ReaderStartupMode.LAST_BOOK) {
+                            // Map LAST_BOOK OpenReader event to LibraryActivity launch with EXTRA_STARTUP_MODE
+                            setIntent(Intent(intent).apply {
+                                putExtra(LibraryActivity.EXTRA_INITIAL_ROUTE, LibraryActivity.ROUTE_READER)
+                                putExtra(LibraryActivity.EXTRA_STARTUP_MODE, event.startupMode.name)
+                                putExtra(LibraryActivity.EXTRA_LAUNCH_SOURCE, LibraryLaunchSource.STARTUP.name)
+                                putExtra(LibraryActivity.EXTRA_RETURN_TARGET, LibraryReturnTarget.NONE.name)
+                            })
+                            super.onCreate(savedInstanceState)
+                        } else {
+                            NavigationCoordinator.navigate(this, event)
+                            if (startupDecision.closeCurrentAfterNavigate) {
+                                NavigationCoordinator.navigate(this, AppNavigationEvent.CloseCurrent)
+                            }
                         }
                     }
                 }

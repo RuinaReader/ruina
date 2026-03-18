@@ -6,31 +6,33 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import org.eu.nl.syu.yareader.BuildConfig
+import org.eu.nl.syu.yareader.ActivityControl
 import org.eu.nl.syu.yareader.SRLog
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 
@@ -49,10 +51,13 @@ private val log = SRLog.create("ReaderScreen")
  * @param navController Parent NavController for route-based navigation
  * @param onClose Callback when reader route should close (back button or explicit close)
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderScreen(
     route: ReaderRoute,
     navController: NavController,
+    activityControl: ActivityControl? = null,
+    isFullscreen: Boolean = false,
     onOpenSettings: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
@@ -61,15 +66,14 @@ fun ReaderScreen(
     onClose: () -> Unit = { navController.popBackStack() }
 ) {
     val viewModel: ReaderViewModel = viewModel()
-    var debugPanelOpen by remember { mutableStateOf(false) }
-    
+
     log.debug("ReaderScreen: entered with route=${route.filePath}")
-    
+
     // Initialize route arguments in ViewModel (persists across config changes)
     LaunchedEffect(route.filePath) {
         viewModel.initializeRoute(route)
     }
-    
+
     // Handle reader lifecycle: engine init on entry, teardown on exit
     DisposableEffect(route.filePath) {
         log.debug("ReaderScreen: initializing reader engine for ${route.filePath}")
@@ -92,85 +96,67 @@ fun ReaderScreen(
             viewModel.clearEngineInitialized()
         }
     }
-    
+
     // Back navigation: when system back is pressed, pop this route
     BackHandler(enabled = true) {
         log.debug("ReaderScreen: back pressed, closing reader")
         onClose()
     }
-    
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        if (ENABLE_STAGE_B_EMBEDDED_HOST) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { context ->
-                    FrameLayout(context).apply {
-                        id = View.generateViewId()
-                        onCreateNativeHost(this)
-                    }
-                }
-            )
-        }
 
-        if (BuildConfig.DEBUG) {
-            if (!debugPanelOpen) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    OutlinedButton(onClick = { debugPanelOpen = true }) {
-                        Text("Debug")
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Reader Route Active",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground
+    Scaffold(
+        contentWindowInsets = if (isFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!isFullscreen) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = route.filePath.substringAfterLast('/'),
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = onOpenSearch) {
+                            Icon(Icons.Default.Search, contentDescription = "Search")
+                        }
+                        IconButton(onClick = { activityControl?.openReaderMenu() }) {
+                            Icon(Icons.Default.Menu, contentDescription = "Menu")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "File: ${route.filePath}\nPage: ${route.pageNo}\nSession: ${route.readerSessionId.take(8)}...",
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onOpenSearch) {
-                            Text("Search")
-                        }
-                        OutlinedButton(onClick = onOpenSettings) {
-                            Text("Settings")
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onOpenAbout) {
-                            Text("About")
-                        }
-                        OutlinedButton(onClick = onClose) {
-                            Text("Back")
-                        }
-                        OutlinedButton(onClick = { debugPanelOpen = false }) {
-                            Text("Hide")
-                        }
-                    }
-                }
+                )
             }
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            if (ENABLE_STAGE_B_EMBEDDED_HOST) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        FrameLayout(context).apply {
+                            id = View.generateViewId()
+                            onCreateNativeHost(this)
+                        }
+                    }
+                )
+            }
+
         }
     }
 }

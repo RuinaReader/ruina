@@ -357,6 +357,7 @@ class SettingsManager(var context: Context) {
                         Theme.LIGHT.name,
             PropNames.App.LOCALE to Lang.SYSTEM.name,
             PropNames.App.FULLSCREEN to "0",
+            PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP to "0",
             PropNames.App.TOOLBAR_LOCATION to "${PropNames.App.TOOLBAR_LOCATION_TOP}",
             PropNames.App.SCREEN_ORIENTATION to "${ScreenOrientation.SYSTEM_SENSOR.ordinal}",
             PropNames.Engine.PROP_LANDSCAPE_PAGES to "2",

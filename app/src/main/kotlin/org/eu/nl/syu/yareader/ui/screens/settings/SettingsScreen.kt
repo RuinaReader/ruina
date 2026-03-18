@@ -169,6 +169,19 @@ fun MainSettings(
                 checked = properties.getBool(PropNames.App.FULLSCREEN, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.FULLSCREEN, if (it) "1" else "0") }
             )
+            if (properties.getBool(PropNames.App.FULLSCREEN, false)) {
+                SwitchPreference(
+                    title = stringResource(R.string.reader_fullscreen_allow_cutout_overlap),
+                    summary = stringResource(R.string.reader_fullscreen_allow_cutout_overlap_summary),
+                    checked = properties.getBool(PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP, false),
+                    onCheckedChange = {
+                        viewModel.setSetting(
+                            PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP,
+                            if (it) "1" else "0"
+                        )
+                    }
+                )
+            }
             SwitchPreference(
                 title = stringResource(R.string.night_mode),
                 checked = properties.getBool(PropNames.App.NIGHT_MODE, false),

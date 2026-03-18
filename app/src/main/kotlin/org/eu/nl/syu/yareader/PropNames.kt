@@ -30,6 +30,9 @@ object PropNames {
         // Fullscreen mode
         const val FULLSCREEN = "app.fullscreen"
 
+        // Allow reader content to overlap display cutout area in fullscreen mode
+        const val READER_FULLSCREEN_CUTOUT_OVERLAP = "app.reader.fullscreen.cutout.overlap"
+
         // Toolbar location
         const val TOOLBAR_LOCATION = "app.toolbar.location"
 

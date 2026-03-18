@@ -14,69 +14,71 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
-import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
-import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.graphics.Insets
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.compose.runtime.collectAsState
-import org.eu.nl.syu.genrescollection.GenresCollection
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
-import org.eu.nl.syu.yareader.db.DBService
-import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
-import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
-import org.eu.nl.syu.yareader.viewmodel.MainViewModel
-import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
-import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
+import org.eu.nl.syu.genrescollection.GenresCollection
+import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.Utils
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
+import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.NavigationDebugScreen
-import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
-import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
-import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
+import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
+import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
+import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
+import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.BookmarkEditScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderBookmarksScreen
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderGoSheet
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderMenuScreen
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderSelectionPanelScreen
-import org.eu.nl.syu.yareader.ui.screens.SearchScreen
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderStyleSheet
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocItemUi
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocSheet
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
+import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
+import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.UUID
+import androidx.core.net.toUri
 
 open class LibraryActivity : AppCompatActivity() {
 
@@ -97,13 +99,224 @@ open class LibraryActivity : AppCompatActivity() {
     private var mRouteReaderLoadedPath: String? = null
     private var mRouteReaderRestoreStartPos: String? = null
     private var mFallbackReaderSessionId: String? = null
-    private var mFullscreen = false
+    private var mStartupMode: ReaderStartupMode = ReaderStartupMode.NONE
+    private val mFullscreenState = mutableStateOf(false)
+    private var mFullscreen: Boolean
+        get() = mFullscreenState.value
+        set(value) {
+            mFullscreenState.value = value
+        }
     private var mComposeReaderSelectionCallbacks: ReaderSelectionCallbacks? = null
+    private val mReaderRouteState = mutableStateOf<ReaderRoute?>(null)
     private val mReaderMenuVisible = mutableStateOf(false)
+    private val mReaderTocVisible = mutableStateOf(false)
+    private val mReaderTocEntries = mutableStateOf<List<ReaderTocItemUi>>(emptyList())
+    private val mReaderTocCurrentPage = mutableStateOf(-1)
+    private val mReaderGoVisible = mutableStateOf(false)
+    private val mReaderGoCurrentPage = mutableStateOf(-1)
+    private val mReaderGoPageCount = mutableStateOf(-1)
+    private val mReaderStyleVisible = mutableStateOf(false)
     private val mSelectionPanelVisible = mutableStateOf(false)
+    private val mReaderRouteResolvingLastBook = mutableStateOf(false)
     private var mRouteOpenFileSelectorResultLauncher: ActivityResultLauncher<Intent>? = null
     private var mRouteExtDictionaryResultLauncher: ActivityResultLauncher<Intent>? = null
     private var mRoutePostNotificationResultLauncher: ActivityResultLauncher<String>? = null
+
+    private val mActivityControl = object : ActivityControl {
+        override fun onUserActivity() = Unit
+        override fun isFullScreen(): Boolean = mFullscreen
+        override fun setFullscreen(value: Boolean) {
+            mFullscreen = value
+            applyWindowInsets()
+            applyReaderCutoutModeSetting()
+            mRouteReaderHost?.requestApplyInsets()
+            val settingsManager = mSettingsManager
+            if (settingsManager != null) {
+                settingsManager.setSetting(PropNames.App.FULLSCREEN, value, true)
+            }
+        }
+
+        override fun setSetting(name: String, value: Any, notify: Boolean) {
+            mSettingsManager?.setSetting(name, value.toString(), notify)
+        }
+
+        override fun setSettings(props: SRProperties, notify: Boolean) {
+            mSettingsManager?.setSettings(props, notify)
+        }
+
+        override fun getScreenBacklightLevel(): Int = -1
+        override fun setScreenBacklightLevel(backlight: Int) = Unit
+        override fun showToast(message: String) {
+            Toast.makeText(this@LibraryActivity, message, Toast.LENGTH_LONG).show()
+        }
+
+        override fun showToast(resId: Int) {
+            Toast.makeText(this@LibraryActivity, getString(resId), Toast.LENGTH_LONG).show()
+        }
+
+        override fun showToast(resId: Int, vararg formatArgs: Any?) {
+            Toast.makeText(
+                this@LibraryActivity,
+                getString(resId, *formatArgs),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        override fun showBookInfo(bookInfo: BookInfo) {
+            // This will be overridden or called via lambda if needed
+        }
+
+        override fun copyBookQuote(bookInfo: BookInfo, quote: String) {
+            val title =
+                bookInfo.title ?: (bookInfo.fileInfo.fileName ?: getString(R.string.untitled))
+            val clipboard =
+                getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip =
+                ClipData.newPlainText(getString(R.string.quote_from__, title), quote)
+            clipboard.setPrimaryClip(clip)
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+                Toast.makeText(
+                    this@LibraryActivity,
+                    getString(R.string.quote_copied_from__, title),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        override fun shareBookQuote(bookInfo: BookInfo, quote: String) {
+            val title =
+                bookInfo.title ?: (bookInfo.fileInfo.fileName ?: getString(R.string.untitled))
+            val authors = bookInfo.authors
+            val subject = StringBuilder()
+            if (!authors.isNullOrEmpty()) {
+                val it = authors.iterator()
+                while (it.hasNext()) {
+                    subject.append(it.next())
+                    if (it.hasNext()) {
+                        subject.append(", ")
+                    }
+                }
+                subject.append(" ")
+            }
+            subject.append(title)
+            startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, subject.toString())
+                        putExtra(Intent.EXTRA_TEXT, quote)
+                    },
+                    null
+                )
+            )
+        }
+
+        override fun showBookmarkEditFragment(
+            bookmark: Bookmark,
+            isNew: Boolean,
+            actionsListener: BookmarkEditActionsListener
+        ) {
+            // This will be overridden or called via lambda if needed
+        }
+
+        override fun saveDataToFile(bookInfo: BookInfo, data: ByteArray): BookInfo? {
+            val destDir = getDir("books", Context.MODE_PRIVATE)
+            return Utils.saveBookDataToFile(destDir, bookInfo, data)
+        }
+
+        override fun lockOrientation() = Unit
+        override fun unlockOrientation() = Unit
+        override fun openSettings(fragmentClassName: String?) {
+            // This will be overridden or called via lambda if needed
+        }
+
+        override fun openAboutDialog() {
+            // This will be overridden or called via lambda if needed
+        }
+
+        override fun openLibrary(pageNo: Int) {
+            // This will be overridden or called via lambda if needed
+        }
+
+        override fun openFileSelector() {
+            NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:openFileSelector")
+            openRouteFileSelector()
+        }
+
+        override fun openExternalDictionary(text: String) {
+            openRouteExternalDictionary(text)
+        }
+
+        override fun requestPostNotificationPermissions() {
+            requestRoutePostNotificationPermissions()
+        }
+
+        override fun openURL(url: String, confirmation: Boolean) {
+            val lambdaOpenUrl = {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this@LibraryActivity,
+                        getString(R.string.error_while_opening, url),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            if (confirmation) {
+                val dialog = MessageDialog(R.string.confirmation)
+                dialog.setMessage(getString(R.string.confirm_following_link__s, url))
+                dialog.setButton(MessageDialog.StandardButtons.Cancel)
+                dialog.setButton(MessageDialog.StandardButtons.Continue) {
+                    lambdaOpenUrl()
+                }
+                dialog.showDialog(this@LibraryActivity)
+            } else {
+                lambdaOpenUrl()
+            }
+        }
+
+        override fun openSearchFragment(bookInfo: BookInfo) {
+            // This will be overridden or called via lambda if needed
+        }
+
+        override fun exitReader() {
+            NavigationCoordinator.navigate(this@LibraryActivity, AppNavigationEvent.CloseCurrent)
+        }
+
+        override fun openBookmarks(bookInfo: BookInfo): Boolean {
+            // This will be overridden or called via lambda if needed
+            return true
+        }
+
+        override fun openReaderMenu(): Boolean {
+            mReaderMenuVisible.value = true
+            return true
+        }
+
+        override fun openStylePanel(): Boolean {
+            mReaderStyleVisible.value = true
+            return true
+        }
+
+        override fun openSelectionPanel(
+            onCopyToClipboard: () -> Unit,
+            onShare: () -> Unit,
+            onNewBookmark: () -> Unit,
+            onOpenDictionary: () -> Unit,
+            onStickToWordBoundary: (Boolean) -> Unit
+        ): Boolean {
+            mComposeReaderSelectionCallbacks = ReaderSelectionCallbacks(
+                onCopyToClipboard = onCopyToClipboard,
+                onShare = onShare,
+                onNewBookmark = onNewBookmark,
+                onOpenDictionary = onOpenDictionary,
+                onStickToWordBoundary = onStickToWordBoundary
+            )
+            mSelectionPanelVisible.value = true
+            return true
+        }
+    }
 
     override fun setTheme(resId: Int) {
         super.setTheme(resId)
@@ -131,6 +344,15 @@ open class LibraryActivity : AppCompatActivity() {
                 intent.getLongExtra(EXTRA_INITIAL_BOOK_ID, -1L)
             else
                 savedInstanceState?.getLong(EXTRA_INITIAL_BOOK_ID, -1L) ?: -1L
+        val startupModeRaw = intent?.getStringExtra(EXTRA_STARTUP_MODE)
+            ?: savedInstanceState?.getString(EXTRA_STARTUP_MODE)
+        val startupModeParsed = try {
+            ReaderStartupMode.valueOf(startupModeRaw ?: ReaderStartupMode.NONE.name)
+        } catch (_: Exception) {
+            ReaderStartupMode.NONE
+        }
+        mStartupMode = startupModeParsed
+        mReaderRouteResolvingLastBook.value = (startupModeParsed == ReaderStartupMode.LAST_BOOK)
         if (!readerSessionId.isNullOrBlank()) {
             mFallbackReaderSessionId = readerSessionId
         }
@@ -145,12 +367,14 @@ open class LibraryActivity : AppCompatActivity() {
                 mRouteReaderView?.updateSettings(props)
             }
         })
+        mFullscreen = mSettingsManager?.properties?.getBool(PropNames.App.FULLSCREEN, false) ?: false
         val themeCode = mSettingsManager?.properties?.getProperty(PropNames.App.THEME)
         themeCode?.let { setActivityTheme(it) }
         val ifaceLangTag = mSettingsManager?.properties?.getProperty(PropNames.App.LOCALE)
         ifaceLangTag?.let { setLanguage(it) }
 
         enableEdgeToEdge()
+        applyReaderCutoutModeSetting()
 
         // Only after theme & language is set we can init UI
         super.onCreate(savedInstanceState)
@@ -219,6 +443,7 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         setContent {
+            val composeFullscreen by mFullscreenState
             val settingsState by viewModel.settings.collectAsState()
             val settingsEditorState by settingsViewModel.properties.collectAsState()
             val effectiveSettings = if (settingsEditorState.entries.isNotEmpty()) settingsEditorState else settingsState
@@ -241,12 +466,13 @@ open class LibraryActivity : AppCompatActivity() {
             val navController = rememberNavController()
             val startDestination =
                 resolveStartDestination(initialRouteRaw, initialBookPathRaw, restoredReaderPathRaw)
+            val readerRouteState by mReaderRouteState
 
             var composeBookInfo by remember { mutableStateOf<BookInfo?>(null) }
-            var composeReaderRoute by remember { mutableStateOf<ReaderRoute?>(null) }
             var composeSearchBookInfo by remember { mutableStateOf<BookInfo?>(null) }
             var composeReaderBookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
             var composeBookmarkEditRequest by remember { mutableStateOf<BookmarkEditRequest?>(null) }
+            val resolvingLastBook by mReaderRouteResolvingLastBook
             val selectedBookId by viewModel.selectedBookId.collectAsState()
             val waitingForInitialBookInfo =
                 startDestination == LibraryRoutes.BookInfo &&
@@ -254,11 +480,91 @@ open class LibraryActivity : AppCompatActivity() {
                     composeBookInfo == null
             var initialSearchDispatched by remember { mutableStateOf(false) }
 
-            LaunchedEffect(startDestination, initialBookPathRaw, initialBookIdRaw) {
-                if (startDestination == LibraryRoutes.BookInfo && !initialBookPathRaw.isNullOrEmpty()) {
-                    val seedBookInfo = BookInfo(initialBookPathRaw)
-                    openBookInfoFresh(seedBookInfo) { freshBookInfo ->
-                        composeBookInfo = freshBookInfo
+            LaunchedEffect(startDestination, initialBookPathRaw, initialBookIdRaw, mStartupMode) {
+                if (startDestination == LibraryRoutes.Reader && mReaderRouteState.value == null) {
+                    if (mStartupMode == ReaderStartupMode.LAST_BOOK) {
+                        mReaderRouteResolvingLastBook.value = true
+                        fun isReadableRoutePath(path: String): Boolean {
+                            if (path.isEmpty()) return false
+                            val uri = path.toUri()
+                            return when (uri.scheme) {
+                                "content" -> {
+                                    try {
+                                        contentResolver.openInputStream(uri)?.use { true } ?: false
+                                    } catch (_: Exception) {
+                                        false
+                                    }
+                                }
+
+                                "file" -> {
+                                    val p = uri.path
+                                    !p.isNullOrEmpty() && File(p).canRead()
+                                }
+
+                                else -> File(path).canRead()
+                            }
+                        }
+
+                        fun openReaderRoute(path: String) {
+                            mReaderRouteState.value = ReaderRoute(
+                                filePath = path,
+                                pageNo = 0,
+                                readerSessionId = currentReaderSessionId(),
+                                returnTarget = navContextViewModel.returnTarget.name
+                            )
+                            applyWindowInsets()
+                            setCurrentBook(path)
+                        }
+
+                        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                            override fun run(binder: DBServiceBinder) {
+                                binder.getCurrentBook(object : DBService.StringResultCallback {
+                                    override fun onResult(result: String) {
+                                        if (isReadableRoutePath(result)) {
+                                            openReaderRoute(result)
+                                            mReaderRouteResolvingLastBook.value = false
+                                        } else {
+                                            binder.loadRecentBooks(1, object : DBService.BooksLoadingCallback {
+                                                override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                                                    val recentPath = books?.firstOrNull()?.fileInfo?.pathName ?: ""
+                                                    if (isReadableRoutePath(recentPath)) {
+                                                        openReaderRoute(recentPath)
+                                                    } else {
+                                                        navController.navigate(LibraryRoutes.Library) {
+                                                            popUpTo(LibraryRoutes.Library) { inclusive = true }
+                                                        }
+                                                    }
+                                                    mReaderRouteResolvingLastBook.value = false
+                                                }
+                                            })
+                                        }
+                                    }
+                                })
+                            }
+                        })
+                    } else {
+                        mReaderRouteResolvingLastBook.value = false
+                        val routePath = when {
+                            !restoredReaderPathRaw.isNullOrEmpty() -> restoredReaderPathRaw
+                            !initialBookPathRaw.isNullOrEmpty() -> initialBookPathRaw
+                            else -> null
+                        }
+                        if (!routePath.isNullOrEmpty()) {
+                            mReaderRouteState.value = ReaderRoute(
+                                filePath = routePath,
+                                pageNo = 0,
+                                readerSessionId = currentReaderSessionId(),
+                                returnTarget = navContextViewModel.returnTarget.name
+                            )
+                            applyWindowInsets()
+                            setCurrentBook(routePath)
+                            if (!restoredReaderStartPosRaw.isNullOrEmpty() && routePath == restoredReaderPathRaw) {
+                                mRouteReaderRestoreStartPos = restoredReaderStartPosRaw
+                            }
+                            if (initialRouteRaw == LibraryRoutes.Search) {
+                                composeSearchBookInfo = BookInfo(routePath)
+                            }
+                        }
                     }
                 }
                 if (startDestination == LibraryRoutes.History) {
@@ -268,34 +574,19 @@ open class LibraryActivity : AppCompatActivity() {
                         viewModel.showReadingHistory()
                     }
                 }
-                if (startDestination == LibraryRoutes.Reader && composeReaderRoute == null) {
-                    val routePath = when {
-                        !restoredReaderPathRaw.isNullOrEmpty() -> restoredReaderPathRaw
-                        !initialBookPathRaw.isNullOrEmpty() -> initialBookPathRaw
-                        else -> null
-                    }
-                    if (!routePath.isNullOrEmpty()) {
-                        composeReaderRoute = ReaderRoute(
-                            filePath = routePath,
-                            pageNo = 0,
-                            readerSessionId = currentReaderSessionId(),
-                            returnTarget = navContextViewModel.returnTarget.name
-                        )
-                        if (!restoredReaderStartPosRaw.isNullOrEmpty() && routePath == restoredReaderPathRaw) {
-                            mRouteReaderRestoreStartPos = restoredReaderStartPosRaw
-                        }
-                        if (initialRouteRaw == LibraryRoutes.Search) {
-                            composeSearchBookInfo = BookInfo(routePath)
-                        }
+                if (startDestination == LibraryRoutes.BookInfo && !initialBookPathRaw.isNullOrEmpty()) {
+                    val seedBookInfo = BookInfo(initialBookPathRaw)
+                    openBookInfoFresh(seedBookInfo) { freshBookInfo ->
+                        composeBookInfo = freshBookInfo
                     }
                 }
             }
 
-            LaunchedEffect(startDestination, initialRouteRaw, composeReaderRoute, initialSearchDispatched) {
+            LaunchedEffect(startDestination, initialRouteRaw, readerRouteState, initialSearchDispatched) {
                 if (!initialSearchDispatched &&
                     startDestination == LibraryRoutes.Reader &&
                     initialRouteRaw == LibraryRoutes.Search &&
-                    composeReaderRoute != null
+                    readerRouteState != null
                 ) {
                     initialSearchDispatched = true
                     navController.navigate(LibraryRoutes.Search)
@@ -338,12 +629,14 @@ open class LibraryActivity : AppCompatActivity() {
                                     if (ENABLE_PHASE2_READER_ROUTE) {
                                         val openUri = bookInfo.fileInfo.getReadableUri(this@LibraryActivity)
                                         if (openUri != null) {
-                                            composeReaderRoute = ReaderRoute(
+                                            mReaderRouteState.value = ReaderRoute(
                                                 filePath = openUri.toString(),
                                                 pageNo = 0,
                                                 readerSessionId = currentReaderSessionId(),
                                                 returnTarget = navContextViewModel.returnTarget.name
                                             )
+                                            applyWindowInsets()
+                                            setCurrentBook(openUri.toString())
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")
                                             navController.navigate(LibraryRoutes.Reader)
                                         } else {
@@ -416,12 +709,14 @@ open class LibraryActivity : AppCompatActivity() {
                                         if (ENABLE_PHASE2_READER_ROUTE) {
                                             val openUri = it.fileInfo.getReadableUri(this@LibraryActivity)
                                             if (openUri != null) {
-                                                composeReaderRoute = ReaderRoute(
+                                                mReaderRouteState.value = ReaderRoute(
                                                     filePath = openUri.toString(),
                                                     pageNo = 0,
                                                     readerSessionId = currentReaderSessionId(),
                                                     returnTarget = navContextViewModel.returnTarget.name
                                                 )
+                                                applyWindowInsets()
+                                                setCurrentBook(openUri.toString())
                                                 NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")
                                                 navController.navigate(LibraryRoutes.Reader)
                                             } else {
@@ -520,19 +815,35 @@ open class LibraryActivity : AppCompatActivity() {
                     }
 
                     composable(LibraryRoutes.Reader) {
-                        val route = composeReaderRoute
+                        val route = readerRouteState
                         if (route == null) {
-                            LaunchedEffect(Unit) {
-                                navController.popBackStack()
+                            if (resolvingLastBook) {
+                                Surface(modifier = Modifier.fillMaxSize()) {
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        Text(text = "Loading...")
+                                    }
+                                }
+                            } else {
+                                LaunchedEffect(Unit) {
+                                    navController.navigate(LibraryRoutes.Library) {
+                                        popUpTo(LibraryRoutes.Library) { inclusive = false }
+                                        launchSingleTop = true
+                                    }
+                                }
                             }
                         } else {
                             val showReaderMenu by mReaderMenuVisible
+                            val showReaderToc by mReaderTocVisible
+                            val showReaderGo by mReaderGoVisible
+                            val showReaderStyle by mReaderStyleVisible
                             val showSelectionPanel by mSelectionPanelVisible
 
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 ReaderScreen(
                                     route = route,
                                     navController = navController,
+                                    activityControl = mActivityControl,
+                                    isFullscreen = composeFullscreen,
                                     onCreateNativeHost = { host ->
                                         attachReaderRouteNativeHost(
                                             host = host,
@@ -567,10 +878,13 @@ open class LibraryActivity : AppCompatActivity() {
                                                 NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookmarkEdit}:fromReaderRoute")
                                                 navController.navigate(LibraryRoutes.BookmarkEdit)
                                             },
-                                            onOpenLibrary = {
+                                            onOpenLibrary = { _ ->
                                                 NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Library}:fromReaderRoute")
                                                 detachReaderRouteNativeHost()
-                                                composeReaderRoute = null
+                                                navController.navigate(LibraryRoutes.Library) {
+                                                    popUpTo(LibraryRoutes.Library) { inclusive = false }
+                                                    launchSingleTop = true
+                                                }
                                             },
                                             onOpenBookmarks = {
                                                 composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
@@ -598,8 +912,10 @@ open class LibraryActivity : AppCompatActivity() {
                                     onClose = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.Reader}")
                                         detachReaderRouteNativeHost()
-                                        composeReaderRoute = null
-                                        navController.popBackStack()
+                                        navController.navigate(LibraryRoutes.Library) {
+                                            popUpTo(LibraryRoutes.Library) { inclusive = false }
+                                            launchSingleTop = true
+                                        }
                                     }
                                 )
                             }
@@ -628,7 +944,12 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     onToc = {
                                         mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.TOC)
+                                        val tocRoot = mRouteReaderView?.getTocSnapshot()
+                                        if (tocRoot != null) {
+                                            mReaderTocEntries.value = flattenTocItems(tocRoot)
+                                            mReaderTocCurrentPage.value = mRouteReaderView?.getCurrentPageNumberFromUi() ?: -1
+                                            mReaderTocVisible.value = true
+                                        }
                                     },
                                     onBookmarks = {
                                         mReaderMenuVisible.value = false
@@ -637,11 +958,14 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     onShowGoPanel = {
                                         mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.SHOW_GO_PANEL)
+                                        refreshReaderGoState()
+                                        if (mReaderGoPageCount.value > 0) {
+                                            mReaderGoVisible.value = true
+                                        }
                                     },
                                     onStyle = {
                                         mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.STYLE)
+                                        mReaderStyleVisible.value = true
                                     },
                                     onStartSelection = {
                                         mReaderMenuVisible.value = false
@@ -671,7 +995,10 @@ open class LibraryActivity : AppCompatActivity() {
                                     onOpenLibrary = {
                                         mReaderMenuVisible.value = false
                                         detachReaderRouteNativeHost()
-                                        composeReaderRoute = null
+                                        navController.navigate(LibraryRoutes.Library) {
+                                            popUpTo(LibraryRoutes.Library) { inclusive = false }
+                                            launchSingleTop = true
+                                        }
                                     },
                                     onAbout = {
                                         mReaderMenuVisible.value = false
@@ -722,12 +1049,75 @@ open class LibraryActivity : AppCompatActivity() {
                                 }
                             }
                         }
+
+                        if (showReaderToc) {
+                            ModalBottomSheet(
+                                onDismissRequest = { mReaderTocVisible.value = false }
+                            ) {
+                                ReaderTocSheet(
+                                    entries = mReaderTocEntries.value,
+                                    currentPage = mReaderTocCurrentPage.value,
+                                    onSelectPage = { page ->
+                                        mReaderTocVisible.value = false
+                                        mRouteReaderView?.goToPageFromUi(page)
+                                    }
+                                )
+                            }
+                        }
+
+                        if (showReaderGo) {
+                            ModalBottomSheet(
+                                onDismissRequest = { mReaderGoVisible.value = false }
+                            ) {
+                                ReaderGoSheet(
+                                    currentPage = mReaderGoCurrentPage.value,
+                                    pageCount = mReaderGoPageCount.value,
+                                    onPrevChapter = {
+                                        mRouteReaderView?.goToPrevChapterFromUi()
+                                        refreshReaderGoState()
+                                    },
+                                    onNextChapter = {
+                                        mRouteReaderView?.goToNextChapterFromUi()
+                                        refreshReaderGoState()
+                                    },
+                                    onPrevPage = {
+                                        mRouteReaderView?.goToPrevPageFromUi()
+                                        refreshReaderGoState()
+                                    },
+                                    onNextPage = {
+                                        mRouteReaderView?.goToNextPageFromUi()
+                                        refreshReaderGoState()
+                                    },
+                                    onJumpToPage = { page ->
+                                        mRouteReaderView?.goToPageFromUi(page)
+                                        refreshReaderGoState()
+                                    }
+                                )
+                            }
+                        }
+
+                        if (showReaderStyle) {
+                            val styleSnapshot = mRouteReaderView?.getStylePanelSnapshotFromUi()
+                            ModalBottomSheet(
+                                onDismissRequest = { mReaderStyleVisible.value = false }
+                            ) {
+                                styleSnapshot?.let { (styleProps, styleBookLang) ->
+                                    ReaderStyleSheet(
+                                        initialProps = styleProps,
+                                        bookLanguage = styleBookLang,
+                                        onApplyProps = { updated ->
+                                            mRouteReaderView?.applyStylePanelPropertiesFromUi(updated)
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                     }
 
                     composable(LibraryRoutes.Search) {
                         Surface(modifier = Modifier.fillMaxSize()) {
-                            val currentRoute = composeReaderRoute
+                            val currentRoute = readerRouteState
                             val searchBookInfo = composeSearchBookInfo
                                 ?: currentRoute?.filePath?.let { BookInfo(it) }
                             SearchScreen(
@@ -852,6 +1242,7 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(EXTRA_STARTUP_MODE, mStartupMode.name)
         mRouteReaderLoadedPath?.let { path ->
             outState.putString(STATE_ROUTE_READER_PATH, path)
             outState.putString(EXTRA_INITIAL_ROUTE, LibraryRoutes.Reader)
@@ -912,87 +1303,11 @@ open class LibraryActivity : AppCompatActivity() {
             it.decorView = window.decorView
             it.dbServiceAcc = mDBServiceAccessor
             it.genresCollection = GenresCollection.getInstance(this)
-            it.activityControl = object : ActivityControl {
-                override fun onUserActivity() = Unit
-                override fun isFullScreen(): Boolean = mFullscreen
-                override fun setFullscreen(value: Boolean) {
-                    mFullscreen = value
-                    applyWindowInsets()
-                }
-                override fun setSetting(name: String, value: Any, notify: Boolean) {
-                    mSettingsManager?.setSetting(name, value.toString(), notify)
-                }
-
-                override fun setSettings(props: SRProperties, notify: Boolean) {
-                    mSettingsManager?.setSettings(props, notify)
-                }
-
-                override fun getScreenBacklightLevel(): Int = -1
-                override fun setScreenBacklightLevel(backlight: Int) = Unit
-                override fun showToast(message: String) {
-                    Toast.makeText(this@LibraryActivity, message, Toast.LENGTH_LONG).show()
-                }
-
-                override fun showToast(resId: Int) {
-                    Toast.makeText(this@LibraryActivity, getString(resId), Toast.LENGTH_LONG).show()
-                }
-
-                override fun showToast(resId: Int, vararg formatArgs: Any?) {
-                    Toast.makeText(
-                        this@LibraryActivity,
-                        getString(resId, *formatArgs),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-
+            it.activityControl = object : ActivityControl by mActivityControl {
                 override fun showBookInfo(bookInfo: BookInfo) {
                     onOpenBookInfo(bookInfo)
                 }
 
-                override fun copyBookQuote(bookInfo: BookInfo, quote: String) {
-                    val title =
-                        bookInfo.title ?: (bookInfo.fileInfo.fileName ?: getString(R.string.untitled))
-                    val clipboard =
-                        getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    val clip =
-                        ClipData.newPlainText(getString(R.string.quote_from__, title), quote)
-                    clipboard.setPrimaryClip(clip)
-                    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-                        Toast.makeText(
-                            this@LibraryActivity,
-                            getString(R.string.quote_copied_from__, title),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-
-                override fun shareBookQuote(bookInfo: BookInfo, quote: String) {
-                    val title =
-                        bookInfo.title ?: (bookInfo.fileInfo.fileName ?: getString(R.string.untitled))
-                    val authors = bookInfo.authors
-                    val subject = StringBuilder()
-                    if (!authors.isNullOrEmpty()) {
-                        val it = authors.iterator()
-                        while (it.hasNext()) {
-                            subject.append(it.next())
-                            if (it.hasNext()) {
-                                subject.append(", ")
-                            }
-                        }
-                        subject.append(" ")
-                    }
-                    subject.append(title)
-                    startActivity(
-                        Intent.createChooser(
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, subject.toString())
-                                putExtra(Intent.EXTRA_TEXT, quote)
-                            },
-                            null
-                        )
-                    )
-                }
                 override fun showBookmarkEditFragment(
                     bookmark: Bookmark,
                     isNew: Boolean,
@@ -1001,85 +1316,16 @@ open class LibraryActivity : AppCompatActivity() {
                     onOpenBookmarkEdit(bookmark, isNew, actionsListener)
                 }
 
-                override fun saveDataToFile(bookInfo: BookInfo, data: ByteArray): BookInfo? {
-                    val destDir = getDir("books", MODE_PRIVATE)
-                    return Utils.saveBookDataToFile(destDir, bookInfo, data)
-                }
-                override fun lockOrientation() = Unit
-                override fun unlockOrientation() = Unit
                 override fun openSettings(fragmentClassName: String?) = onOpenSettings()
                 override fun openAboutDialog() = onOpenAbout()
                 override fun openLibrary(pageNo: Int) {
                     onOpenLibrary(pageNo)
                 }
 
-                override fun openFileSelector() {
-                    NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:openFileSelector")
-                    openRouteFileSelector()
-                }
-
-                override fun openExternalDictionary(text: String) {
-                    openRouteExternalDictionary(text)
-                }
-
-                override fun requestPostNotificationPermissions() {
-                    requestRoutePostNotificationPermissions()
-                }
-
-                override fun openURL(url: String, confirmation: Boolean) {
-                    val lambdaOpenUrl = {
-                        try {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        } catch (_: Exception) {
-                            Toast.makeText(
-                                this@LibraryActivity,
-                                getString(R.string.error_while_opening, url),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                    if (confirmation) {
-                        val dialog = MessageDialog(R.string.confirmation)
-                        dialog.setMessage(getString(R.string.confirm_following_link__s, url))
-                        dialog.setButton(MessageDialog.StandardButtons.Cancel)
-                        dialog.setButton(MessageDialog.StandardButtons.Continue) {
-                            lambdaOpenUrl()
-                        }
-                        dialog.showDialog(this@LibraryActivity)
-                    } else {
-                        lambdaOpenUrl()
-                    }
-                }
                 override fun openSearchFragment(bookInfo: BookInfo) = onOpenSearch(bookInfo)
-                override fun exitReader() {
-                    NavigationCoordinator.navigate(this@LibraryActivity, AppNavigationEvent.CloseCurrent)
-                }
 
                 override fun openBookmarks(bookInfo: BookInfo): Boolean {
                     onOpenBookmarks(bookInfo)
-                    return true
-                }
-
-                override fun openReaderMenu(): Boolean {
-                    mReaderMenuVisible.value = true
-                    return true
-                }
-
-                override fun openSelectionPanel(
-                    onCopyToClipboard: () -> Unit,
-                    onShare: () -> Unit,
-                    onNewBookmark: () -> Unit,
-                    onOpenDictionary: () -> Unit,
-                    onStickToWordBoundary: (Boolean) -> Unit
-                ): Boolean {
-                    mComposeReaderSelectionCallbacks = ReaderSelectionCallbacks(
-                        onCopyToClipboard = onCopyToClipboard,
-                        onShare = onShare,
-                        onNewBookmark = onNewBookmark,
-                        onOpenDictionary = onOpenDictionary,
-                        onStickToWordBoundary = onStickToWordBoundary
-                    )
-                    mSelectionPanelVisible.value = true
                     return true
                 }
             }
@@ -1116,9 +1362,18 @@ open class LibraryActivity : AppCompatActivity() {
             val allowPageHeaderOverlap: Boolean
             val popupInsets: Insets
             if (mFullscreen) {
-                val insets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
-                readerViewInsets = insets
-                popupInsets = insets
+                val allowCutoutOverlap = mSettingsManager?.properties?.getBool(
+                    PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP,
+                    false
+                ) ?: false
+                if (allowCutoutOverlap) {
+                    readerViewInsets = Insets.NONE
+                    popupInsets = Insets.NONE
+                } else {
+                    val insets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+                    readerViewInsets = insets
+                    popupInsets = insets
+                }
                 allowPageHeaderOverlap = true
             } else {
                 val insets = windowInsets.getInsets(
@@ -1141,7 +1396,7 @@ open class LibraryActivity : AppCompatActivity() {
     private fun loadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
         val restoreStartPos = mRouteReaderRestoreStartPos
         mRouteReaderRestoreStartPos = null
-        val routeUri = Uri.parse(route.filePath)
+        val routeUri = route.filePath.toUri()
         if (routeUri.scheme == "content") {
             val streamName = routeUri.lastPathSegment?.substringAfterLast('/') ?: "route_document"
             try {
@@ -1150,12 +1405,12 @@ open class LibraryActivity : AppCompatActivity() {
                     readerView.loadDocument(
                         stream,
                         streamName,
-                        doneRunnable = Runnable {
+                        doneRunnable = {
                             mRouteReaderLoadedPath = route.filePath
                             readerView.restorePosition(restoreStartPos)
                             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:content")
                         },
-                        errorRunnable = Runnable {
+                        errorRunnable = {
                             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:content")
                         }
                     )
@@ -1174,12 +1429,12 @@ open class LibraryActivity : AppCompatActivity() {
 
         readerView.loadDocument(
             docPath,
-            doneRunnable = Runnable {
+            doneRunnable = {
                 mRouteReaderLoadedPath = route.filePath
                 readerView.restorePosition(restoreStartPos)
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:file")
             },
-            errorRunnable = Runnable {
+            errorRunnable = {
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:file")
             }
         )
@@ -1191,8 +1446,44 @@ open class LibraryActivity : AppCompatActivity() {
         mRouteReaderView = null
         mRouteReaderHost = null
         mRouteReaderLoadedPath = null
+        mReaderRouteState.value = null
+        mReaderMenuVisible.value = false
+        mReaderTocVisible.value = false
+        mReaderTocEntries.value = emptyList()
+        mReaderTocCurrentPage.value = -1
+        mReaderGoVisible.value = false
+        mReaderGoCurrentPage.value = -1
+        mReaderGoPageCount.value = -1
+        mReaderStyleVisible.value = false
+        mSelectionPanelVisible.value = false
+        mComposeReaderSelectionCallbacks = null
         applyWindowInsets()
         NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostDisposed")
+    }
+
+    private fun refreshReaderGoState() {
+        val readerView = mRouteReaderView ?: return
+        mReaderGoCurrentPage.value = readerView.getCurrentPageNumberFromUi()
+        mReaderGoPageCount.value = readerView.getPageCountFromUi()
+    }
+
+    private fun flattenTocItems(root: DocumentTOCItem): List<ReaderTocItemUi> {
+        val result = ArrayList<ReaderTocItemUi>()
+        fun visit(node: DocumentTOCItem) {
+            val title = node.name ?: ""
+            if (title.isNotBlank()) {
+                result.add(
+                    ReaderTocItemUi(
+                        page = node.page + 1,
+                        title = title,
+                        level = node.level
+                    )
+                )
+            }
+            node.children?.forEach { child -> visit(child) }
+        }
+        visit(root)
+        return result
     }
 
     private fun openRouteFileSelector() {
@@ -1255,10 +1546,10 @@ open class LibraryActivity : AppCompatActivity() {
             mRouteReaderLoadedPath = absPath
             readerView.loadDocument(
                 absPath,
-                doneRunnable = Runnable {
+                doneRunnable = {
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:filePickerPdf")
                 },
-                errorRunnable = Runnable {
+                errorRunnable = {
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:filePickerPdf")
                 }
             )
@@ -1276,10 +1567,10 @@ open class LibraryActivity : AppCompatActivity() {
             readerView.loadDocument(
                 inputStream,
                 streamName,
-                doneRunnable = Runnable {
+                doneRunnable = {
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:filePickerContent")
                 },
-                errorRunnable = Runnable {
+                errorRunnable = {
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:filePickerContent")
                 }
             )
@@ -1333,6 +1624,25 @@ open class LibraryActivity : AppCompatActivity() {
                 applyWindowInsets()
                 mRouteReaderHost?.requestApplyInsets()
             }
+
+            PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP -> {
+                applyReaderCutoutModeSetting()
+                mRouteReaderHost?.requestApplyInsets()
+            }
+        }
+    }
+
+    private fun applyReaderCutoutModeSetting() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        val allowCutoutOverlap = mSettingsManager?.properties?.getBool(
+            PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP,
+            false
+        ) ?: false
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = if (allowCutoutOverlap)
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            else
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
         }
     }
 
@@ -1431,6 +1741,7 @@ open class LibraryActivity : AppCompatActivity() {
         const val EXTRA_INITIAL_ROUTE = "initialRoute"
         const val EXTRA_INITIAL_BOOK_PATH = "initialBookPath"
         const val EXTRA_INITIAL_BOOK_ID = "initialBookId"
+        const val EXTRA_STARTUP_MODE = "readerStartupMode"
         const val ROUTE_LIBRARY = "library"
         const val ROUTE_SETTINGS = "settings"
         const val ROUTE_ABOUT = "about"
@@ -1438,6 +1749,7 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_HISTORY = "history"
         const val ROUTE_SEARCH = "search"
         const val ROUTE_BOOKMARK_EDIT = "bookmarkEdit"
+        const val ROUTE_READER = "reader"
         private const val ENABLE_PHASE2_READER_ROUTE = true
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
@@ -1450,6 +1762,9 @@ open class LibraryActivity : AppCompatActivity() {
         initialBookPathRaw: String?,
         restoredReaderPathRaw: String?
     ): String {
+        if (mStartupMode == ReaderStartupMode.LAST_BOOK) {
+            return LibraryRoutes.Reader
+        }
         return when (initialRouteRaw) {
             LibraryRoutes.Settings -> LibraryRoutes.Settings
             LibraryRoutes.About -> LibraryRoutes.About
@@ -1467,15 +1782,23 @@ open class LibraryActivity : AppCompatActivity() {
         val ctrl = WindowCompat.getInsetsController(window, window.decorView)
         if (ctrl != null) {
             val types = WindowInsetsCompat.Type.systemBars()
-            val shouldHideSystemBars = mFullscreen && mRouteReaderView != null
+            val shouldHideSystemBars = mFullscreen && (mRouteReaderView != null || mReaderRouteState.value != null)
             if (shouldHideSystemBars) {
                 ctrl.hide(types)
+                ctrl.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             } else {
                 ctrl.show(types)
             }
-            ctrl.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+    }
+
+    private fun setCurrentBook(path: String) {
+        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.setCurrentBook(path, Utils.timeStamp())
+            }
+        })
     }
 }
 
