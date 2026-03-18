@@ -48,6 +48,8 @@
         <item name="android:layout_height">48dp</item>
         <item name="android:layout_gravity">center</item>
         <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
         <item name="android:clickable">true</item>
         <item name="android:editable">false</item>
         <item name="android:ellipsize">end</item>
@@ -59,7 +61,10 @@
         <item name="android:textColor">?attr/toolbarButtonColor</item>
         <item name="android:textIsSelectable">false</item>
         <item name="android:textSize" tools:ignore="SpUsage">23dp</item>
-        <item name="android:padding">4dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
     </style>
 
     <!--

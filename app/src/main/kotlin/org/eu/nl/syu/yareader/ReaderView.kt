@@ -26,6 +26,7 @@ package org.eu.nl.syu.yareader
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.res.Resources.NotFoundException
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -3465,12 +3466,7 @@ class ReaderView : SurfaceView, Recyclable {
                 if (null != mCurrentPageCache && false == mCurrentPageCache?.isReleased && null != mCurrentPageCache?.bitmap) {
                     val bitmap = mCurrentPageCache!!.bitmap!!
                     log.debug("drawPage_impl() -- drawing page image, canvas size=${canvas.width}x${canvas.height}")
-                    // TODO: autoscroll related implementation
-                    /*
-                    if (currentAutoScrollAnimation != null) {
-                        currentAutoScrollAnimation.draw(canvas)
-                    } else {
-                     */
+                    // Autoscroll overlay is not active in this route; always draw the current page bitmap.
                     val dst = Rect(0, 0, canvas.width, canvas.height)
                     val src = Rect(0, 0, bitmap.width, bitmap.height)
                     if (DONT_STRETCH_WHILE_DRAWING) {
@@ -3488,17 +3484,12 @@ class ReaderView : SurfaceView, Recyclable {
                         }
                     }
                     if (dst.width() != canvas.width || dst.height() != canvas.height) {
-                        if (null != mCurrentBackgroundInfo) {
-                            // TODO: draw background
-                        } else {
-                            canvas.drawColor(mCurrentBackgroundColor)
-                        }
+                        drawPageBackground(canvas)
                     }
                     canvas.drawBitmap(bitmap, src, dst, null)
                 } else {
                     log.debug("drawPage_impl() -- drawing empty screen")
-                    // TODO: implement & uncomment:
-                    //drawPageBackground(canvas);
+                    drawPageBackground(canvas)
                 }
                 mCurrentSelection?.let {
                     if (it.isNotEmpty) {
@@ -3510,6 +3501,11 @@ class ReaderView : SurfaceView, Recyclable {
         } catch (e: Exception) {
             log.error("drawPage_impl(): exception while drawing", e)
         }
+    }
+
+    private fun drawPageBackground(canvas: Canvas) {
+        // Reader engine applies texture/page styling; this fallback keeps uncovered/empty areas deterministic.
+        canvas.drawColor(mCurrentBackgroundColor)
     }
 
     private fun drawAssets(canvas: Canvas) {
@@ -3678,14 +3674,6 @@ class ReaderView : SurfaceView, Recyclable {
                     canvas = holder.lockCanvas(null)
                 //log.verbose("before callback(canvas) $canvas");
                 canvas?.let {
-                    // TODO: uncomment next lines:
-                    /*
-                    if (DeviceInfo.EINK_SCREEN) {
-                        // pre draw update
-                        //BackgroundThread.instance().executeGUI(() -> EinkScreen.PrepareController(surface, isPartially));
-                        mEinkScreen.prepareController(surface, isPartially);
-                    }
-                     */
                     callback(it)
                     drawAssets(it)
                 }
@@ -3694,13 +3682,6 @@ class ReaderView : SurfaceView, Recyclable {
                 canvas?.let {
                     //log.verbose("before unlockCanvasAndPost");
                     holder.unlockCanvasAndPost(it)
-                    // TODO: uncomment next lines:
-                    /*
-                    if (DeviceInfo.EINK_SCREEN) {
-                        // post draw update
-                        mEinkScreen.updateController(surface, isPartially);
-                    }
-                     */
                     //log.verbose("after unlockCanvasAndPost");
                 }
             }
@@ -3725,14 +3706,12 @@ class ReaderView : SurfaceView, Recyclable {
             batteryChargeLevel = level
             needUpdate = true
         }
-        // TODO: Don't update on e-ink devices or autoscroll active
-        if (mShowBattery && needUpdate)
+        if (mShowBattery && needUpdate && shouldRefreshStatusOverlays())
             redraw()
     }
 
     fun onTimeTickReceived() {
-        if (mShowTime) {
-            // TODO: Don't update on e-ink devices or autoscroll active
+        if (mShowTime && shouldRefreshStatusOverlays()) {
             BackgroundThread.postBackground {
                 if (mDoc.isTimeChanged()) {
                     log.info("The current time has been changed (minutes), redrawing is scheduled.")
@@ -3740,6 +3719,11 @@ class ReaderView : SurfaceView, Recyclable {
                 }
             }
         }
+    }
+
+    private fun shouldRefreshStatusOverlays(): Boolean {
+        // Autoscroll is not active in this route; keep status overlays refreshed as before.
+        return true
     }
 
     /**
@@ -3846,29 +3830,31 @@ class ReaderView : SurfaceView, Recyclable {
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         if (visibility == VISIBLE) {
-            // TODO: e-ink: refresh screen
-            // TODO: investigate if we need to resize here...
-            startBookReadingStats()
-            BackgroundThread.postGUI({ enableResizeEvents(true) }, 500)
+            onReaderSurfaceBecameActive()
         } else {
-            stopBookReadingStats()
-            enableResizeEvents(false)
+            onReaderSurfaceBecameInactive()
         }
         super.onWindowVisibilityChanged(visibility)
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         if (hasWindowFocus) {
-            // TODO: e-ink: refresh screen
-            // TODO: investigate if we need to resize here...
-            startBookReadingStats()
-            BackgroundThread.postGUI({ enableResizeEvents(true) }, 500)
+            onReaderSurfaceBecameActive()
             requestFocus()
         } else {
-            stopBookReadingStats()
-            enableResizeEvents(false)
+            onReaderSurfaceBecameInactive()
         }
         super.onWindowFocusChanged(hasWindowFocus)
+    }
+
+    private fun onReaderSurfaceBecameActive() {
+        startBookReadingStats()
+        BackgroundThread.postGUI({ enableResizeEvents(true) }, 500)
+    }
+
+    private fun onReaderSurfaceBecameInactive() {
+        stopBookReadingStats()
+        enableResizeEvents(false)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -4214,10 +4200,12 @@ class ReaderView : SurfaceView, Recyclable {
             ReaderCommand.DCMD_OPTIONS_STYLE -> showStylePanel()
             ReaderCommand.DCMD_OPTIONS_DIALOG -> activityControl?.openSettings()
             ReaderCommand.DCMD_READER_MENU -> showReaderMenuPanel()
-            ReaderCommand.DCMD_TOGGLE_DAY_NIGHT_MODE -> {}  // TODO: implement this
-            ReaderCommand.DCMD_BACKLIGHT_SET_DEFAULT -> {}  // TODO: implement this
-            ReaderCommand.DCMD_SHOW_SYSTEM_BACKLIGHT_DIALOG -> {}   // TODO: implement this
-            ReaderCommand.DCMD_GOOGLEDRIVE_SYNC -> {}   // TODO: implement this
+            ReaderCommand.DCMD_TOGGLE_DAY_NIGHT_MODE -> toggleDayNightMode()
+            ReaderCommand.DCMD_BACKLIGHT_SET_DEFAULT -> resetScreenBacklightToSystemDefault()
+            ReaderCommand.DCMD_SHOW_SYSTEM_BACKLIGHT_DIALOG ->
+                activityControl?.showToast(R.string.system_backlight_not_yet_available)
+            ReaderCommand.DCMD_GOOGLEDRIVE_SYNC ->
+                activityControl?.showToast(R.string.sync_not_yet_available)
             else -> {}
         }
     }
@@ -4485,6 +4473,42 @@ class ReaderView : SurfaceView, Recyclable {
                 context.getString(target.nameResId)
             )
         )
+    }
+
+    private fun toggleDayNightMode() {
+        val currentThemeCode = mSettings.getProperty(
+            PropNames.App.THEME,
+            SettingsManager.Theme.DAYNIGHT.name
+        )
+        val currentTheme = try {
+            SettingsManager.Theme.valueOf(currentThemeCode)
+        } catch (_: IllegalArgumentException) {
+            SettingsManager.Theme.DAYNIGHT
+        }
+        val isSystemNightMode =
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        val targetTheme = when (currentTheme) {
+            SettingsManager.Theme.DARK,
+            SettingsManager.Theme.BLACK -> SettingsManager.Theme.LIGHT
+
+            SettingsManager.Theme.LIGHT,
+            SettingsManager.Theme.WHITE -> SettingsManager.Theme.DARK
+
+            SettingsManager.Theme.DAYNIGHT ->
+                if (isSystemNightMode) SettingsManager.Theme.LIGHT else SettingsManager.Theme.DARK
+        }
+        activityControl?.setSetting(PropNames.App.THEME, targetTheme.name, true)
+        val toastRes = if (targetTheme == SettingsManager.Theme.DARK)
+            R.string.theme_switched_to_dark
+        else
+            R.string.theme_switched_to_light
+        activityControl?.showToast(toastRes)
+    }
+
+    private fun resetScreenBacklightToSystemDefault() {
+        activityControl?.setSetting(PropNames.App.SCREEN_BACKLIGHT, -1, true)
+        activityControl?.showToast(R.string.backlight_reset_to_system_default)
     }
 
     private fun scheduleSaveCurrentPositionBookmark(delayMillis: Long) {

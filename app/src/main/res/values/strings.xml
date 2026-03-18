@@ -425,6 +425,11 @@
     <string name="reader_position_info">Page %1$d/%2$d (%3$s)</string>
     <string name="reader_position_info_with_chapter">Page %1$d/%2$d (%3$s)\n%4$s</string>
     <string name="autoscroll_not_yet_available">Autoscroll is not yet available in this reader route.</string>
+    <string name="theme_switched_to_light">Theme switched to Light</string>
+    <string name="theme_switched_to_dark">Theme switched to Dark</string>
+    <string name="backlight_reset_to_system_default">Screen backlight reset to system default</string>
+    <string name="system_backlight_not_yet_available">System backlight dialog is not yet available in this reader route.</string>
+    <string name="sync_not_yet_available">Google Drive sync is not yet available in this reader route.</string>
     <string name="stick_to_word_boundaries">Stick to word boundaries</string>
     <string name="quote_from__">Quote from %s</string>
     <string name="quote_copied_from__">Quote copied from %s</string>
