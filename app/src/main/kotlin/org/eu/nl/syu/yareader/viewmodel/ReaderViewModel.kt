@@ -22,7 +22,6 @@ class ReaderViewModel(
     
     companion object {
         private const val KEY_READER_ROUTE = "readerRoute"
-        private const val KEY_ENGINE_INITIALIZED = "engineInitialized"
     }
     
     /**
@@ -30,14 +29,6 @@ class ReaderViewModel(
      */
     val readerRoute: State<ReaderRoute?> = mutableStateOf(
         savedStateHandle.get<ReaderRoute>(KEY_READER_ROUTE)
-    )
-    
-    /**
-     * Whether reader engine has been initialized for this route.
-     * Used to skip redundant engine init on configuration changes.
-     */
-    val isEngineInitialized: State<Boolean> = mutableStateOf(
-        savedStateHandle.get<Boolean>(KEY_ENGINE_INITIALIZED) ?: false
     )
     
     /**
@@ -49,24 +40,6 @@ class ReaderViewModel(
     fun initializeRoute(route: ReaderRoute) {
         savedStateHandle[KEY_READER_ROUTE] = route
         (readerRoute as androidx.compose.runtime.MutableState).value = route
-    }
-    
-    /**
-     * Mark reader engine as initialized.
-     * Persisted so configuration changes don't re-init engine.
-     */
-    fun markEngineInitialized() {
-        savedStateHandle[KEY_ENGINE_INITIALIZED] = true
-        (isEngineInitialized as androidx.compose.runtime.MutableState).value = true
-    }
-    
-    /**
-     * Clear engine initialized flag.
-     * Called on route exit or when switching books.
-     */
-    fun clearEngineInitialized() {
-        savedStateHandle[KEY_ENGINE_INITIALIZED] = false
-        (isEngineInitialized as androidx.compose.runtime.MutableState).value = false
     }
     
     /**
@@ -93,7 +66,6 @@ class ReaderViewModel(
     
     override fun onCleared() {
         super.onCleared()
-        // Cleanup any reader-related resources here
-        // Engine teardown is handled in DisposableEffect in ReaderScreen
+        // Cleanup any reader-related resources here.
     }
 }

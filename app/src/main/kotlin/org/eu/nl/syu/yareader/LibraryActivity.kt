@@ -335,7 +335,7 @@ open class LibraryActivity : AppCompatActivity() {
         override fun openTOCPanel(): Boolean {
             val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return false
             mReaderTocEntries.value = flattenTocItems(tocRoot)
-            mReaderTocCurrentPage.value = mRouteReaderView?.getCurrentPageNumberFromUi() ?: -1
+            mReaderTocCurrentPage.value = mRouteReaderView?.currentPageNumber() ?: -1
             mReaderTocVisible.value = true
             return true
         }
@@ -869,80 +869,12 @@ open class LibraryActivity : AppCompatActivity() {
                             }
                         } else {
                             val showReaderMenu by mReaderMenuVisible
-                            val showReaderToc by mReaderTocVisible
-                            val showReaderGo by mReaderGoVisible
-                            val showReaderTts by mReaderTtsVisible
-                            val showReaderStyle by mReaderStyleVisible
-                            val showReaderProgress by mReaderProgressVisible
-                            val showImageViewerControls by mImageViewerControlsVisible
-                            val imageViewerControlsState by mImageViewerControlsState
-                            val showSelectionPanel by mSelectionPanelVisible
-
-                            LaunchedEffect(showReaderTts, mRouteReaderView) {
-                                while (showReaderTts && mRouteReaderView != null) {
-                                    refreshReaderTtsState()
-                                    delay(200)
-                                }
-                            }
 
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 ReaderScreen(
                                     route = route,
                                     navController = navController,
-                                    activityControl = mActivityControl,
                                     isFullscreen = composeFullscreen,
-                                    onCreateNativeHost = { host ->
-                                        attachReaderRouteNativeHost(
-                                            host = host,
-                                            route = route,
-                                            onOpenSettings = {
-                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Settings}:fromReaderRoute")
-                                                navController.navigate(LibraryRoutes.Settings)
-                                            },
-                                            onOpenAbout = {
-                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.About}:fromReaderRoute")
-                                                navController.navigate(LibraryRoutes.About)
-                                            },
-                                            onOpenSearch = { info ->
-                                                composeSearchBookInfo = info?.let { BookInfo(it) }
-                                                    ?: BookInfo(route.filePath)
-                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Search}:fromReaderRoute")
-                                                navController.navigate(LibraryRoutes.Search)
-                                            },
-                                            onOpenBookInfo = { info ->
-                                                openBookInfoFresh(info) { freshBookInfo ->
-                                                    composeBookInfo = freshBookInfo
-                                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}:fromReaderRoute")
-                                                    navController.navigate(LibraryRoutes.BookInfo)
-                                                }
-                                            },
-                                            onOpenBookmarkEdit = { bookmark, isNew, actionsListener ->
-                                                composeBookmarkEditRequest = BookmarkEditRequest(
-                                                    bookmark = Bookmark(bookmark),
-                                                    isNew = isNew,
-                                                    actionsListener = actionsListener
-                                                )
-                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookmarkEdit}:fromReaderRoute")
-                                                navController.navigate(LibraryRoutes.BookmarkEdit)
-                                            },
-                                            onOpenLibrary = { _ ->
-                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Library}:fromReaderRoute")
-                                                detachReaderRouteNativeHost()
-                                                navController.navigate(LibraryRoutes.Library) {
-                                                    popUpTo(LibraryRoutes.Library) { inclusive = false }
-                                                    launchSingleTop = true
-                                                }
-                                            },
-                                            onOpenBookmarks = {
-                                                composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
-                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.ReaderBookmarks}:fromReaderRoute")
-                                                navController.navigate(LibraryRoutes.ReaderBookmarks)
-                                            }
-                                        )
-                                    },
-                                    onDisposeNativeHost = {
-                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostComposeDisposed")
-                                    },
                                     onOpenSettings = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Settings}:fromReaderRoute")
                                         navController.navigate(LibraryRoutes.Settings)
@@ -956,271 +888,132 @@ open class LibraryActivity : AppCompatActivity() {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Search}:fromReaderRoute")
                                         navController.navigate(LibraryRoutes.Search)
                                     },
-                                    onClose = {
-                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.Reader}")
+                                    onOpenBookInfo = {
+                                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.BOOK_INFO)
+                                    },
+                                    onOpenBookmarks = {
+                                        composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
+                                        navController.navigate(LibraryRoutes.ReaderBookmarks)
+                                    },
+                                    onOpenRecentBooks = {
+                                        navController.navigate(LibraryRoutes.History)
+                                    },
+                                    onOpenLibrary = {
                                         detachReaderRouteNativeHost()
                                         navController.navigate(LibraryRoutes.Library) {
                                             popUpTo(LibraryRoutes.Library) { inclusive = false }
                                             launchSingleTop = true
                                         }
-                                    }
-                                )
-                            }
-
-                        if (showReaderMenu) {
-                            ModalBottomSheet(
-                                onDismissRequest = { mReaderMenuVisible.value = false }
-                            ) {
-                                ReaderMenuScreen(
-                                    onBack = { mReaderMenuVisible.value = false },
+                                    },
+                                    onOpenExit = {
+                                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.EXIT)
+                                    },
                                     onGoBack = {
-                                        mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.GO_BACK)
+                                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.GO_BACK)
                                     },
                                     onNewBookmark = {
-                                        mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE)
-                                    },
-                                    onBookInfo = {
-                                        mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.BOOK_INFO)
+                                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE)
                                     },
                                     onTtsPlay = {
-                                        mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.TTS_PLAY)
-                                    },
-                                    onToc = {
-                                        mReaderMenuVisible.value = false
-                                        val tocRoot = mRouteReaderView?.getTocSnapshot()
-                                        if (tocRoot != null) {
-                                            mReaderTocEntries.value = flattenTocItems(tocRoot)
-                                            mReaderTocCurrentPage.value = mRouteReaderView?.getCurrentPageNumberFromUi() ?: -1
-                                            mReaderTocVisible.value = true
-                                        }
-                                    },
-                                    onBookmarks = {
-                                        mReaderMenuVisible.value = false
-                                        composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
-                                        navController.navigate(LibraryRoutes.ReaderBookmarks)
+                                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.TTS_PLAY)
                                     },
                                     onShowGoPanel = {
-                                        mReaderMenuVisible.value = false
                                         refreshReaderGoState()
                                         if (mReaderGoPageCount.value > 0) {
                                             mReaderGoVisible.value = true
                                         }
                                     },
                                     onStyle = {
-                                        mReaderMenuVisible.value = false
                                         mReaderStyleVisible.value = true
                                     },
                                     onStartSelection = {
-                                        mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.START_SELECTION)
-                                    },
-                                    onSearch = {
-                                        mReaderMenuVisible.value = false
-                                        composeSearchBookInfo = BookInfo(route.filePath)
-                                        navController.navigate(LibraryRoutes.Search)
-                                    },
-                                    onOptions = {
-                                        mReaderMenuVisible.value = false
-                                        navController.navigate(LibraryRoutes.Settings)
+                                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.START_SELECTION)
                                     },
                                     onToggleFullscreen = {
-                                        mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.TOGGLE_FULLSCREEN)
+                                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.TOGGLE_FULLSCREEN)
                                     },
                                     onOpenBook = {
-                                        mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.OPEN_BOOK)
+                                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.OPEN_BOOK)
                                     },
-                                    onRecentBooks = {
-                                        mReaderMenuVisible.value = false
-                                        navController.navigate(LibraryRoutes.History)
+                                    onRequestTocSnapshot = {
+                                        val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return@ReaderScreen null
+                                        Pair(flattenTocItems(tocRoot), mRouteReaderView?.currentPageNumber() ?: -1)
                                     },
-                                    onOpenLibrary = {
-                                        mReaderMenuVisible.value = false
-                                        detachReaderRouteNativeHost()
-                                        navController.navigate(LibraryRoutes.Library) {
-                                            popUpTo(LibraryRoutes.Library) { inclusive = false }
-                                            launchSingleTop = true
+                                    onRequestGoState = {
+                                        val readerView = mRouteReaderView ?: return@ReaderScreen null
+                                        Pair(readerView.currentPageNumber(), readerView.pageCount())
+                                    },
+                                    onRequestTtsState = {
+                                        mRouteReaderView?.ttsState()
+                                    },
+                                    onRequestStyleSnapshot = {
+                                        mRouteReaderView?.stylePanelSnapshot()
+                                    },
+                                    onRequestProgressState = {
+                                        mReaderProgressState.value
+                                    },
+                                    onRequestImageViewerState = {
+                                        mImageViewerControlsState.value
+                                    },
+                                    onSelectTocPage = { page ->
+                                        mRouteReaderView?.jumpToPage(page)
+                                    },
+                                    onGoPrevChapter = {
+                                        mRouteReaderView?.goToPreviousChapter()
+                                    },
+                                    onGoNextChapter = {
+                                        mRouteReaderView?.goToNextChapter()
+                                    },
+                                    onGoPrevPage = {
+                                        mRouteReaderView?.goToPreviousPage()
+                                    },
+                                    onGoNextPage = {
+                                        mRouteReaderView?.goToNextPage()
+                                    },
+                                    onGoToPage = { page ->
+                                        mRouteReaderView?.jumpToPage(page)
+                                    },
+                                    onTtsPrev = {
+                                        mRouteReaderView?.ttsPreviousSentence()
+                                    },
+                                    onTtsNext = {
+                                        mRouteReaderView?.ttsNextSentence()
+                                    },
+                                    onTtsSetVolume = { volume ->
+                                        mRouteReaderView?.ttsSetVolume(volume)
+                                    },
+                                    onTtsSetSpeechRate = { speechRate ->
+                                        mRouteReaderView?.ttsSetSpeechRate(speechRate)
+                                    },
+                                    onTtsOpenOptions = {
+                                        mRouteReaderView?.openTtsOptions()
+                                    },
+                                    onTtsStopAndClose = {
+                                        mRouteReaderView?.ttsStopAndClose()
+                                    },
+                                    onApplyStyleProps = { updated ->
+                                        mRouteReaderView?.applyStylePanelProperties(updated)
+                                    },
+                                    onClose = {
+                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.Reader}")
+                                        when (navContextViewModel.returnTarget) {
+                                            LibraryReturnTarget.READER -> {
+                                                if (!navController.popBackStack()) {
+                                                    NavigationCoordinator.navigate(this@LibraryActivity, AppNavigationEvent.CloseCurrent)
+                                                }
+                                            }
+
+                                            LibraryReturnTarget.NONE -> {
+                                                navController.navigate(LibraryRoutes.Library) {
+                                                    popUpTo(LibraryRoutes.Library) { inclusive = false }
+                                                    launchSingleTop = true
+                                                }
+                                            }
                                         }
-                                    },
-                                    onAbout = {
-                                        mReaderMenuVisible.value = false
-                                        navController.navigate(LibraryRoutes.About)
-                                    },
-                                    onExit = {
-                                        mReaderMenuVisible.value = false
-                                        mRouteReaderView?.processReaderAction(ReaderActionRegistry.EXIT)
                                     }
                                 )
                             }
-                        }
-
-                        if (showSelectionPanel) {
-                            val callbacks = mComposeReaderSelectionCallbacks
-                            ModalBottomSheet(
-                                onDismissRequest = {
-                                    mSelectionPanelVisible.value = false
-                                    mComposeReaderSelectionCallbacks = null
-                                }
-                            ) {
-                                if (callbacks != null) {
-                                    ReaderSelectionPanelScreen(
-                                        onCopyToClipboard = {
-                                            callbacks.onCopyToClipboard()
-                                            mSelectionPanelVisible.value = false
-                                        },
-                                        onShare = {
-                                            callbacks.onShare()
-                                            mSelectionPanelVisible.value = false
-                                        },
-                                        onNewBookmark = {
-                                            callbacks.onNewBookmark()
-                                            mSelectionPanelVisible.value = false
-                                        },
-                                        onOpenDictionary = {
-                                            callbacks.onOpenDictionary()
-                                            mSelectionPanelVisible.value = false
-                                        },
-                                        onCancel = {
-                                            mSelectionPanelVisible.value = false
-                                            mComposeReaderSelectionCallbacks = null
-                                        },
-                                        onStickToWordBoundary = {
-                                            callbacks.onStickToWordBoundary(it)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        if (showReaderToc) {
-                            ModalBottomSheet(
-                                onDismissRequest = { mReaderTocVisible.value = false }
-                            ) {
-                                ReaderTocSheet(
-                                    entries = mReaderTocEntries.value,
-                                    currentPage = mReaderTocCurrentPage.value,
-                                    onSelectPage = { page ->
-                                        mReaderTocVisible.value = false
-                                        mRouteReaderView?.goToPageFromUi(page)
-                                    }
-                                )
-                            }
-                        }
-
-                        if (showReaderGo) {
-                            ModalBottomSheet(
-                                onDismissRequest = { mReaderGoVisible.value = false }
-                            ) {
-                                ReaderGoSheet(
-                                    currentPage = mReaderGoCurrentPage.value,
-                                    pageCount = mReaderGoPageCount.value,
-                                    onPrevChapter = {
-                                        mRouteReaderView?.goToPrevChapterFromUi()
-                                        refreshReaderGoState()
-                                    },
-                                    onNextChapter = {
-                                        mRouteReaderView?.goToNextChapterFromUi()
-                                        refreshReaderGoState()
-                                    },
-                                    onPrevPage = {
-                                        mRouteReaderView?.goToPrevPageFromUi()
-                                        refreshReaderGoState()
-                                    },
-                                    onNextPage = {
-                                        mRouteReaderView?.goToNextPageFromUi()
-                                        refreshReaderGoState()
-                                    },
-                                    onJumpToPage = { page ->
-                                        mRouteReaderView?.goToPageFromUi(page)
-                                        refreshReaderGoState()
-                                    }
-                                )
-                            }
-                        }
-
-                        if (showReaderTts) {
-                            ModalBottomSheet(
-                                onDismissRequest = {
-                                    mReaderTtsVisible.value = false
-                                    mRouteReaderView?.ttsStopAndCloseFromUi()
-                                    refreshReaderTtsState()
-                                }
-                            ) {
-                                val ttsState by mReaderTtsState
-                                ReaderTtsSheet(
-                                    state = ttsState,
-                                    onPlayPause = {
-                                        mRouteReaderView?.ttsPlayPauseFromUi()
-                                        refreshReaderTtsState()
-                                    },
-                                    onPrev = {
-                                        mRouteReaderView?.ttsPrevSentenceFromUi()
-                                        refreshReaderTtsState()
-                                    },
-                                    onNext = {
-                                        mRouteReaderView?.ttsNextSentenceFromUi()
-                                        refreshReaderTtsState()
-                                    },
-                                    onSetVolume = { volume ->
-                                        mRouteReaderView?.ttsSetVolumeFromUi(volume)
-                                        refreshReaderTtsState()
-                                    },
-                                    onSetSpeechRate = { speechRate ->
-                                        mRouteReaderView?.ttsSetSpeechRateFromUi(speechRate)
-                                        refreshReaderTtsState()
-                                    },
-                                    onOpenOptions = {
-                                        mRouteReaderView?.openTtsOptionsFromUi()
-                                    },
-                                    onStopAndClose = {
-                                        mReaderTtsVisible.value = false
-                                        mRouteReaderView?.ttsStopAndCloseFromUi()
-                                        refreshReaderTtsState()
-                                    }
-                                )
-                            }
-                        }
-
-                        if (showReaderStyle) {
-                            val styleSnapshot = mRouteReaderView?.getStylePanelSnapshotFromUi()
-                            ModalBottomSheet(
-                                onDismissRequest = { mReaderStyleVisible.value = false }
-                            ) {
-                                styleSnapshot?.let { (styleProps, styleBookLang) ->
-                                    ReaderStyleSheet(
-                                        initialProps = styleProps,
-                                        bookLanguage = styleBookLang,
-                                        onApplyProps = { updated ->
-                                            mRouteReaderView?.applyStylePanelPropertiesFromUi(updated)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        if (showReaderProgress) {
-                            val progressState by mReaderProgressState
-                            Dialog(
-                                onDismissRequest = { },
-                                properties = DialogProperties(
-                                    dismissOnBackPress = false,
-                                    dismissOnClickOutside = false
-                                )
-                            ) {
-                                ReaderProgressOverlay(state = progressState)
-                            }
-                        }
-
-                        if (showImageViewerControls) {
-                            imageViewerControlsState?.let { controlsState ->
-                                ReaderImageViewerSheet(state = controlsState)
-                            }
-                        }
+                        // Overlays are now owned by ReaderScreen; this host keeps only data/actions.
                     }
                     }
 
@@ -1248,11 +1041,11 @@ open class LibraryActivity : AppCompatActivity() {
                                 bookmarks = composeReaderBookmarks,
                                 onBack = { navController.popBackStack() },
                                 onAddBookmark = {
-                                    mRouteReaderView?.processReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE)
+                                    mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE)
                                     composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
                                 },
                                 onOpenBookmark = { bookmark ->
-                                    mRouteReaderView?.goToBookmarkFromUi(bookmark)
+                                    mRouteReaderView?.openBookmark(bookmark)
                                     navController.popBackStack()
                                 },
                                 onEditBookmark = { bookmark ->
@@ -1578,13 +1371,13 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun refreshReaderGoState() {
         val readerView = mRouteReaderView ?: return
-        mReaderGoCurrentPage.value = readerView.getCurrentPageNumberFromUi()
-        mReaderGoPageCount.value = readerView.getPageCountFromUi()
+        mReaderGoCurrentPage.value = readerView.currentPageNumber()
+        mReaderGoPageCount.value = readerView.pageCount()
     }
 
     private fun refreshReaderTtsState() {
         val readerView = mRouteReaderView ?: return
-        mReaderTtsState.value = readerView.getTtsPanelSnapshotFromUi()
+        mReaderTtsState.value = readerView.ttsState()
     }
 
     private fun flattenTocItems(root: DocumentTOCItem): List<ReaderTocItemUi> {

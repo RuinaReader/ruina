@@ -2402,41 +2402,73 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     fun goToBookmarkFromUi(bookmark: Bookmark) {
+        openBookmark(bookmark)
+    }
+
+    fun openBookmark(bookmark: Bookmark) {
         BackgroundThread.ensureGUI()
         goToBookmark(bookmark)
     }
 
     fun goToPageFromUi(pageNo: Int) {
+        jumpToPage(pageNo)
+    }
+
+    fun jumpToPage(pageNo: Int) {
         BackgroundThread.ensureGUI()
         goToPage(pageNo)
     }
 
     fun goToPrevPageFromUi() {
+        goToPreviousPage()
+    }
+
+    fun goToPreviousPage() {
         BackgroundThread.ensureGUI()
         processCommand(ReaderCommand.DCMD_PAGEUP, 1, null)
     }
 
     fun goToNextPageFromUi() {
+        goToNextPage()
+    }
+
+    fun goToNextPage() {
         BackgroundThread.ensureGUI()
         processCommand(ReaderCommand.DCMD_PAGEDOWN, 1, null)
     }
 
     fun goToPrevChapterFromUi() {
+        goToPreviousChapter()
+    }
+
+    fun goToPreviousChapter() {
         BackgroundThread.ensureGUI()
         processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, -1, null)
     }
 
     fun goToNextChapterFromUi() {
+        goToNextChapter()
+    }
+
+    fun goToNextChapter() {
         BackgroundThread.ensureGUI()
         processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, 1, null)
     }
 
     fun getCurrentPageNumberFromUi(): Int {
+        return currentPageNumber()
+    }
+
+    fun currentPageNumber(): Int {
         BackgroundThread.ensureGUI()
         return mCurrentPageCache?.position?.pageNo?.plus(1) ?: -1
     }
 
     fun getPageCountFromUi(): Int {
+        return pageCount()
+    }
+
+    fun pageCount(): Int {
         BackgroundThread.ensureGUI()
         return mCurrentPageCache?.position?.pageCount ?: -1
     }
@@ -2457,41 +2489,73 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     fun getTtsPanelSnapshotFromUi(): ReaderTtsUiState {
+        return ttsState()
+    }
+
+    fun ttsState(): ReaderTtsUiState {
         BackgroundThread.ensureGUI()
         return mReaderTtsBridge.getSnapshot()
     }
 
     fun ttsPlayPauseFromUi() {
+        ttsPlayPause()
+    }
+
+    fun ttsPlayPause() {
         BackgroundThread.ensureGUI()
         mReaderTtsBridge.playPause()
     }
 
     fun ttsPrevSentenceFromUi() {
+        ttsPreviousSentence()
+    }
+
+    fun ttsPreviousSentence() {
         BackgroundThread.ensureGUI()
         mReaderTtsBridge.prevSentence()
     }
 
     fun ttsNextSentenceFromUi() {
+        ttsNextSentence()
+    }
+
+    fun ttsNextSentence() {
         BackgroundThread.ensureGUI()
         mReaderTtsBridge.nextSentence()
     }
 
     fun ttsSetVolumeFromUi(volume: Int) {
+        ttsSetVolume(volume)
+    }
+
+    fun ttsSetVolume(volume: Int) {
         BackgroundThread.ensureGUI()
         mReaderTtsBridge.setVolume(volume)
     }
 
     fun ttsSetSpeechRateFromUi(speechRate: Float) {
+        ttsSetSpeechRate(speechRate)
+    }
+
+    fun ttsSetSpeechRate(speechRate: Float) {
         BackgroundThread.ensureGUI()
         mReaderTtsBridge.setSpeechRate(speechRate)
     }
 
     fun ttsStopAndCloseFromUi() {
+        ttsStopAndClose()
+    }
+
+    fun ttsStopAndClose() {
         BackgroundThread.ensureGUI()
         mReaderTtsBridge.stopAndClose()
     }
 
     fun openTtsOptionsFromUi() {
+        openTtsOptions()
+    }
+
+    fun openTtsOptions() {
         BackgroundThread.ensureGUI()
         mReaderTtsBridge.openOptions()
     }
@@ -2901,37 +2965,7 @@ class ReaderView : SurfaceView, Recyclable {
         return true
     }
 
-    fun setupReaderToolbar(toolbarView: View) {
-        // TODO: setup callbacks for other buttons
-        val backButton = toolbarView.findViewById<Button>(R.id.toolBack)
-        val contentButton = toolbarView.findViewById<Button>(R.id.toolContents)
-        val chapterView = toolbarView.findViewById<TextView>(R.id.toolChapter)
-        val styleButton = toolbarView.findViewById<Button>(R.id.toolStyle)
 
-        backButton?.setOnClickListener { onBackPressed() }
-        contentButton?.setOnClickListener {
-            processCommand(
-                ReaderCommand.DCMD_SHOW_TOC,
-                0,
-                null
-            )
-        }
-        chapterView?.setOnClickListener {
-            processCommand(
-                ReaderCommand.DCMD_SHOW_TOC,
-                0,
-                null
-            )
-        }
-        styleButton?.setOnClickListener {
-            val handled = activityControl?.openStylePanel() ?: false
-            if (!handled) {
-                showStylePanel()
-            }
-        }
-        mCurrentChapter?.let { chapterView?.text = it }
-        mChapterViews.add(chapterView)
-    }
 
     fun updateReadingTimeInBookInfo() {
         if (mBookOpened) {
@@ -3743,7 +3777,8 @@ class ReaderView : SurfaceView, Recyclable {
             stopTTSAndClosePanel()
             return true
         }
-        // TODO: close/hide other popup windows (style dialog, etc.)
+        // Remaining reader overlays are now Compose-owned; legacy back handling only dismisses
+        // image viewer, TTS, and selection state here.
         if (mInStartSelectionMode || null != mCurrentSelection || mSelectionPanelActive) {
             clearSelection()
             return true
@@ -4012,6 +4047,11 @@ class ReaderView : SurfaceView, Recyclable {
         BackgroundThread.ensureGUI()
         if (!action.isNone)
             processCommand(action.cmd, action.param, onComplete)
+    }
+
+    fun dispatchReaderAction(action: ReaderAction, onComplete: (() -> Unit)? = null) {
+        BackgroundThread.ensureGUI()
+        processReaderAction(action, onComplete)
     }
 
     private fun processCommand(cmd: ReaderCommand, param: Int, onComplete: (() -> Unit)?) {
@@ -4427,8 +4467,6 @@ class ReaderView : SurfaceView, Recyclable {
         if (null != pageNo && null != pageCount) {
             // Compose host refreshes page counters on demand when Go sheet opens.
         }
-        // TODO: update current position in UI
-        //  required only if the current position is displayed not only in this view
     }
 
     private fun showPositionInfoPopup() {
@@ -4745,11 +4783,19 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     fun getStylePanelSnapshotFromUi(): Pair<SRProperties, String> {
+        return stylePanelSnapshot()
+    }
+
+    fun stylePanelSnapshot(): Pair<SRProperties, String> {
         BackgroundThread.ensureGUI()
         return buildStylePanelSnapshot()
     }
 
     fun applyStylePanelPropertiesFromUi(props: SRProperties) {
+        applyStylePanelProperties(props)
+    }
+
+    fun applyStylePanelProperties(props: SRProperties) {
         BackgroundThread.ensureGUI()
         applyPerDocumentProperties(props) {
             invalidateImageCache()
