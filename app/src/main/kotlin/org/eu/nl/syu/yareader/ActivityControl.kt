@@ -51,25 +51,17 @@ interface ActivityControl {
     fun openSearchFragment(bookInfo: BookInfo)
     fun exitReader()
 
-    fun openBookmarks(bookInfo: BookInfo): Boolean = false
+    fun openBookmarks(bookInfo: BookInfo): Boolean
 
-    fun openReaderMenu(): Boolean = false
+    fun openReaderMenu(): Boolean
 
-    fun openStylePanel(): Boolean = false
+    fun openStylePanel(): Boolean
 
-    fun openSelectionPanel(
-        onCopyToClipboard: () -> Unit,
-        onShare: () -> Unit,
-        onNewBookmark: () -> Unit,
-        onOpenDictionary: () -> Unit,
-        onStickToWordBoundary: (Boolean) -> Unit
-    ): Boolean = false
+    fun openTOCPanel(): Boolean
 
-    fun openTOCPanel(): Boolean = false
+    fun openGoPanel(): Boolean
 
-    fun openGoPanel(): Boolean = false
-
-    fun openTTSPanel(): Boolean = false
+    fun openTTSPanel(): Boolean
 
     fun showImageViewerControls(
         onZoomIn: () -> Unit,
@@ -77,11 +69,11 @@ interface ActivityControl {
         onZoomFit: () -> Unit,
         onZoomOut: () -> Unit,
         onClose: () -> Unit
-    ) {}
+    )
 
-    fun hideImageViewerControls() {}
+    fun hideImageViewerControls()
 
-    fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean) {}
+    fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean)
 
-    fun hideProgress() {}
+    fun hideProgress()
 }

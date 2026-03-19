@@ -43,16 +43,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
-import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.TextView
 import androidx.annotation.ColorInt
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.Insets
@@ -140,6 +136,7 @@ class ReaderView : SurfaceView, Recyclable {
 
     // public properties
     var activityControl: ActivityControl? = null
+    var readerViewModel: org.eu.nl.syu.yareader.viewmodel.ReaderViewModel? = null
     var decorView: View? = null
         set(value) {
             field = value
@@ -235,7 +232,6 @@ class ReaderView : SurfaceView, Recyclable {
         stopAndCloseAction = { stopTTSAndClosePanel() },
         openOptionsAction = { activityControl?.openSettings("org.eu.nl.syu.yareader.SettingsFragmentTTS") }
     )
-    private var mChapterViews: ArrayList<TextView> = ArrayList()
     private var mCurrentProgressTask: String? = null
     private var mCurrentProgressTaskId = 0
     private var mCurrentProgressPosition = 0
@@ -4439,10 +4435,6 @@ class ReaderView : SurfaceView, Recyclable {
             chapterText = mBookInfo?.title
         chapterText?.let {
             if (it != mCurrentChapter) {
-                BackgroundThread.postGUI {
-                    for (view in mChapterViews)
-                        view.text = it
-                }
                 mCurrentChapter = it
             }
         }
@@ -4725,28 +4717,15 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun showDocContents() {
-        val handled = activityControl?.openTOCPanel() ?: false
-        if (!handled) {
-            log.warn("showDocContents(): compose host did not handle TOC panel request")
-        }
+        readerViewModel?.requestTocOpen()
     }
 
     private fun showGoPanel() {
-        val handled = activityControl?.openGoPanel() ?: false
-        if (!handled) {
-            log.warn("showGoPanel(): compose host did not handle Go panel request")
-        }
+        readerViewModel?.requestGoOpen()
     }
 
     private fun showBookmarks() {
-        mBookInfo?.let {
-            val handled = activityControl?.openBookmarks(it) ?: false
-            if (!handled) {
-                log.warn("showBookmarks(): compose host did not handle bookmarks panel request")
-            }
-        } ?: run {
-            log.error("No opened documents!")
-        }
+        readerViewModel?.requestBookmarksOpen()
     }
 
     private fun buildStylePanelSnapshot(): Pair<SRProperties, String> {
@@ -4799,21 +4778,19 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun showStylePanel() {
-        val handled = activityControl?.openStylePanel() ?: false
-        if (!handled) {
-            log.warn("showStylePanel(): compose host did not handle style panel request")
-        }
+        readerViewModel?.requestStyleOpen()
     }
 
     private fun showReaderMenuPanel() {
-        val handled = activityControl?.openReaderMenu() ?: false
-        if (!handled) {
-            log.warn("showReaderMenuPanel(): compose host did not handle reader menu request")
-        }
+        readerViewModel?.requestMenuOpen()
     }
 
     private fun showSelectionPanel(active: Boolean) {
-        val handled = activityControl?.openSelectionPanel(
+        if (!active) {
+            mSelectionPanelActive = false
+            return
+        }
+        readerViewModel?.selectionCallbacks?.value = org.eu.nl.syu.yareader.viewmodel.ReaderViewModel.SelectionCallbacks(
             onCopyToClipboard = {
                 mCurrentSelection?.let { sel ->
                     mBookInfo?.let { bookInfo ->
@@ -4836,8 +4813,8 @@ class ReaderView : SurfaceView, Recyclable {
                 mCurrentSelection?.let { sel ->
                     mBookInfo?.let { bookInfo ->
                         sel.text?.takeIf { it.isNotEmpty() }?.let { text ->
-                            val bookmark = Bookmark().apply {
-                                type = Bookmark.TYPE_COMMENT
+                            val bookmark = org.eu.nl.syu.yareader.Bookmark().apply {
+                                type = org.eu.nl.syu.yareader.Bookmark.TYPE_COMMENT
                                 startPos = sel.startXPtr
                                 endPos = sel.endXPtr
                                 titleText = sel.chapter
@@ -4848,19 +4825,18 @@ class ReaderView : SurfaceView, Recyclable {
                             activityControl?.showBookmarkEditFragment(
                                 bookmark,
                                 true,
-                                object : BookmarkEditActionsListener {
-                                    override fun onAddBookmark(bookmark: Bookmark) {
+                                object : org.eu.nl.syu.yareader.BookmarkEditActionsListener {
+                                    override fun onAddBookmark(bookmark: org.eu.nl.syu.yareader.Bookmark) {
                                         if (bookInfo.addBookmark(bookmark)) {
                                             saveCurrentBookInfo()
-                                            BackgroundThread.postBackground {
+                                            org.eu.nl.syu.yareader.BackgroundThread.postBackground {
                                                 mDoc.setBookmarks(bookInfo)
                                                 invalidateImageCache()
                                                 asyncDrawPage()
                                             }
                                         }
                                     }
-
-                                    override fun onRemoveBookmark(bookmark: Bookmark) {}
+                                    override fun onRemoveBookmark(bookmark: org.eu.nl.syu.yareader.Bookmark) {}
                                 }
                             )
                         }
@@ -4875,23 +4851,14 @@ class ReaderView : SurfaceView, Recyclable {
                 }
             },
             onStickToWordBoundary = { value -> mSelectionStickyWordBoundaries = value }
-        ) ?: false
-        if (handled && active) {
-            mSelectionPanelActive = true
-        } else {
-            if (!handled) {
-                log.warn("showSelectionPanel(): compose host did not handle selection panel request")
-            }
-            mSelectionPanelActive = false
-        }
+        )
+        readerViewModel?.requestSelectionOpen()
+        mSelectionPanelActive = true
     }
 
     private fun showTTSPanel() {
-        val handled = activityControl?.openTTSPanel() ?: false
-        mTTSPanelVisible = handled
-        if (!handled) {
-            log.warn("showTTSPanel(): compose host did not handle TTS panel request")
-        }
+        readerViewModel?.requestTtsOpen()
+        mTTSPanelVisible = true
     }
 
     private fun startTTSControlService() {

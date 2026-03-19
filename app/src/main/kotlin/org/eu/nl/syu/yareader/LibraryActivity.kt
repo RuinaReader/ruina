@@ -99,7 +99,6 @@ open class LibraryActivity : AppCompatActivity() {
     private var mFullscreen: Boolean
         get() = readerViewModel.fullscreen
         set(value) { readerViewModel.fullscreen = value }
-    private var mComposeReaderSelectionCallbacks: ReaderSelectionCallbacks? = null
     private val mReaderRouteState = mutableStateOf<ReaderRoute?>(null)
     private var mReaderNavController: NavController? = null
     private var mRouteOpenFileSelectorResultLauncher: ActivityResultLauncher<Intent>? = null
@@ -277,23 +276,7 @@ open class LibraryActivity : AppCompatActivity() {
             return true
         }
 
-        override fun openSelectionPanel(
-            onCopyToClipboard: () -> Unit,
-            onShare: () -> Unit,
-            onNewBookmark: () -> Unit,
-            onOpenDictionary: () -> Unit,
-            onStickToWordBoundary: (Boolean) -> Unit
-        ): Boolean {
-            mComposeReaderSelectionCallbacks = ReaderSelectionCallbacks(
-                onCopyToClipboard = onCopyToClipboard,
-                onShare = onShare,
-                onNewBookmark = onNewBookmark,
-                onOpenDictionary = onOpenDictionary,
-                onStickToWordBoundary = onStickToWordBoundary
-            )
-            readerViewModel.requestSelectionOpen()
-            return true
-        }
+
 
         override fun openTOCPanel(): Boolean {
             val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return false
@@ -1002,19 +985,19 @@ open class LibraryActivity : AppCompatActivity() {
                                         mRouteReaderView?.ttsStopAndClose()
                                     },
                                     onSelectionCopyToClipboard = {
-                                        mComposeReaderSelectionCallbacks?.onCopyToClipboard?.invoke()
+                                        readerViewModel.selectionCallbacks.value?.onCopyToClipboard?.invoke()
                                     },
                                     onSelectionShare = {
-                                        mComposeReaderSelectionCallbacks?.onShare?.invoke()
+                                        readerViewModel.selectionCallbacks.value?.onShare?.invoke()
                                     },
                                     onSelectionNewBookmark = {
-                                        mComposeReaderSelectionCallbacks?.onNewBookmark?.invoke()
+                                        readerViewModel.selectionCallbacks.value?.onNewBookmark?.invoke()
                                     },
                                     onSelectionOpenDictionary = {
-                                        mComposeReaderSelectionCallbacks?.onOpenDictionary?.invoke()
+                                        readerViewModel.selectionCallbacks.value?.onOpenDictionary?.invoke()
                                     },
                                     onSelectionStickToWordBoundary = { value ->
-                                        mComposeReaderSelectionCallbacks?.onStickToWordBoundary?.invoke(value)
+                                        readerViewModel.selectionCallbacks.value?.onStickToWordBoundary?.invoke(value)
                                     },
                                     onApplyStyleProps = { updated ->
                                         mRouteReaderView?.applyStylePanelProperties(updated)
@@ -1198,6 +1181,7 @@ open class LibraryActivity : AppCompatActivity() {
         mEngineObjects?.addRecyclable(readerView)
         mRouteReaderView = readerView
         readerViewModel.readerView = readerView
+        readerView.readerViewModel = readerViewModel
 
         mSettingsManager?.properties?.let { props ->
             readerView.updateSettings(props)
@@ -1396,7 +1380,6 @@ open class LibraryActivity : AppCompatActivity() {
         mRouteReaderLoadedPath = null
         mReaderRouteState.value = null
         readerViewModel.resetPanelTokens()
-        mComposeReaderSelectionCallbacks = null
         applyWindowInsets()
         NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostDisposed")
     }
@@ -1779,11 +1762,3 @@ private object LibraryRoutes {
     const val Reader = "reader"
     const val Search = "search"
 }
-
-private data class ReaderSelectionCallbacks(
-    val onCopyToClipboard: () -> Unit,
-    val onShare: () -> Unit,
-    val onNewBookmark: () -> Unit,
-    val onOpenDictionary: () -> Unit,
-    val onStickToWordBoundary: (Boolean) -> Unit
-)
