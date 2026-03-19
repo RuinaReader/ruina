@@ -159,8 +159,6 @@ class ReaderView : SurfaceView, Recyclable {
     val pageInsets: Insets
         get() = mPageInsets
 
-    @ColorInt
-    var surrogateStatusBarColor = Color.TRANSPARENT
     internal val lvDocViewWrapper: LVDocViewWrapper
         get() = mDoc
 
@@ -3540,18 +3538,8 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun drawAssets(canvas: Canvas) {
-        drawStatusBar_impl(canvas)
+        // Status bar surrogate is no longer drawn here; Compose Scaffold owns system bar chrome.
         drawBrightnessIndicator(canvas)
-    }
-
-    private fun drawStatusBar_impl(canvas: Canvas) {
-        if (!mFullscreen && (!mInPageViewMode || mOverriddenScrollMode)) {
-            if (mPageInsets.top > 0) {
-                val rect = Rect(0, 0, canvas.width, mPageInsets.top)
-                val paint = Paint().apply { setColor(surrogateStatusBarColor) }
-                canvas.drawRect(rect, paint)
-            }
-        }
     }
 
     private fun updateProgressIndicatorData() {

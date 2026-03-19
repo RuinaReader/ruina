@@ -1,23 +1,29 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import android.os.BatteryManager
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
@@ -33,12 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.BookInfo
@@ -49,7 +55,11 @@ import org.eu.nl.syu.yareader.ReaderTtsUiState
 import org.eu.nl.syu.yareader.SRProperties
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.screens.SearchScreen
+import org.eu.nl.syu.yareader.ReaderView
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val log = SRLog.create("ReaderScreen")
 
@@ -69,6 +79,7 @@ private val log = SRLog.create("ReaderScreen")
 fun ReaderScreen(
     route: ReaderRoute,
     navController: NavController,
+    readerViewModel: ReaderViewModel,
     isFullscreen: Boolean = false,
     isBackHandlerEnabled: Boolean = true,
     searchDbServiceAccessor: DBServiceAccessor? = null,
@@ -119,11 +130,11 @@ fun ReaderScreen(
     onSelectionOpenDictionary: () -> Unit = {},
     onSelectionStickToWordBoundary: (Boolean) -> Unit = {},
     onApplyStyleProps: (SRProperties) -> Unit = {},
+    onCreateEngineView: ((android.content.Context) -> ReaderView)? = null,
     onAttachNativeHost: (FrameLayout) -> Unit = {},
     onDetachNativeHost: () -> Unit = {},
     onClose: () -> Unit = { navController.popBackStack() }
 ) {
-    val viewModel: ReaderViewModel = viewModel()
     var showReaderMenu by remember { mutableStateOf(false) }
     var showReaderToc by remember { mutableStateOf(false) }
     var tocEntries by remember { mutableStateOf(emptyList<ReaderTocItemUi>()) }
@@ -147,7 +158,7 @@ fun ReaderScreen(
 
     // Initialize route arguments in ViewModel (persists across config changes)
     LaunchedEffect(route.filePath) {
-        viewModel.initializeRoute(route)
+        readerViewModel.initializeRoute(route)
     }
 
     // Keep the route lifecycle tied to the composable entry.
@@ -160,14 +171,14 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(viewModel.menuOpenRequestToken.intValue) {
-        if (viewModel.menuOpenRequestToken.intValue > 0) {
+    LaunchedEffect(readerViewModel.menuOpenRequestToken.value) {
+        if (readerViewModel.menuOpenRequestToken.value > 0) {
             showReaderMenu = true
         }
     }
 
-    LaunchedEffect(viewModel.tocOpenRequestToken.intValue) {
-        if (viewModel.tocOpenRequestToken.intValue > 0) {
+    LaunchedEffect(readerViewModel.tocOpenRequestToken.value) {
+        if (readerViewModel.tocOpenRequestToken.value > 0) {
             val snapshot = onRequestTocSnapshot() ?: return@LaunchedEffect
             tocEntries = snapshot.first
             tocCurrentPage = snapshot.second
@@ -175,8 +186,8 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(viewModel.goOpenRequestToken.intValue) {
-        if (viewModel.goOpenRequestToken.intValue > 0) {
+    LaunchedEffect(readerViewModel.goOpenRequestToken.value) {
+        if (readerViewModel.goOpenRequestToken.value > 0) {
             val snapshot = onRequestGoState() ?: return@LaunchedEffect
             goCurrentPage = snapshot.first
             goPageCount = snapshot.second
@@ -184,42 +195,42 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(viewModel.ttsOpenRequestToken.intValue) {
-        if (viewModel.ttsOpenRequestToken.intValue > 0) {
+    LaunchedEffect(readerViewModel.ttsOpenRequestToken.value) {
+        if (readerViewModel.ttsOpenRequestToken.value > 0) {
             val snapshot = onRequestTtsState() ?: return@LaunchedEffect
             ttsState = snapshot
             showReaderTts = true
         }
     }
 
-    LaunchedEffect(viewModel.styleOpenRequestToken.intValue) {
-        if (viewModel.styleOpenRequestToken.intValue > 0) {
+    LaunchedEffect(readerViewModel.styleOpenRequestToken.value) {
+        if (readerViewModel.styleOpenRequestToken.value > 0) {
             styleSnapshot = onRequestStyleSnapshot()
             showReaderStyle = styleSnapshot != null
         }
     }
 
-    LaunchedEffect(viewModel.selectionOpenRequestToken.intValue) {
-        if (viewModel.selectionOpenRequestToken.intValue > 0) {
+    LaunchedEffect(readerViewModel.selectionOpenRequestToken.value) {
+        if (readerViewModel.selectionOpenRequestToken.value > 0) {
             showReaderSelection = true
         }
     }
 
-    LaunchedEffect(viewModel.searchOpenRequestToken.intValue) {
-        if (viewModel.searchOpenRequestToken.intValue > 0) {
+    LaunchedEffect(readerViewModel.searchOpenRequestToken.value) {
+        if (readerViewModel.searchOpenRequestToken.value > 0) {
             showReaderSearch = true
         }
     }
 
-    LaunchedEffect(viewModel.bookmarksOpenRequestToken.intValue) {
-        if (viewModel.bookmarksOpenRequestToken.intValue > 0) {
+    LaunchedEffect(readerViewModel.bookmarksOpenRequestToken.value) {
+        if (readerViewModel.bookmarksOpenRequestToken.value > 0) {
             showReaderBookmarks = true
         }
     }
 
-    LaunchedEffect(viewModel.bookmarkEditOpenRequestToken.intValue) {
-        val editReq = viewModel.bookmarkEditRequest.value
-        if (viewModel.bookmarkEditOpenRequestToken.intValue > 0 && editReq?.bookmark != null) {
+    LaunchedEffect(readerViewModel.bookmarkEditOpenRequestToken.value) {
+        val editReq = readerViewModel.bookmarkEditRequest.value
+        if (readerViewModel.bookmarkEditOpenRequestToken.value > 0 && editReq?.bookmark != null) {
             activeBookmarkEditItem = Bookmark(editReq.bookmark)
             activeBookmarkEditIsNew = editReq.isNew
             showReaderBookmarkEdit = true
@@ -256,6 +267,30 @@ fun ReaderScreen(
         contentWindowInsets = if (isFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             if (!isFullscreen) {
+                val context = LocalContext.current
+                var currentTime by remember { mutableStateOf("") }
+                var batteryLevel by remember { mutableStateOf(-1) }
+                var batteryIsCharging by remember { mutableStateOf(false) }
+
+                // Update time every minute
+                LaunchedEffect(Unit) {
+                    val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
+                    currentTime = formatter.format(Date())
+                    while (true) {
+                        kotlinx.coroutines.delay(60_000)
+                        currentTime = formatter.format(Date())
+                    }
+                }
+
+                // Read battery state
+                LaunchedEffect(Unit) {
+                    val bm = context.getSystemService(BatteryManager::class.java)
+                    if (bm != null) {
+                        batteryLevel = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                        batteryIsCharging = bm.isCharging
+                    }
+                }
+
                 TopAppBar(
                     title = {
                         Column {
@@ -273,6 +308,29 @@ fun ReaderScreen(
                         }
                     },
                     actions = {
+                        if (currentTime.isNotEmpty()) {
+                            Text(
+                                text = currentTime,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(end = 4.dp)
+                            )
+                        }
+                        if (batteryLevel >= 0) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(end = 4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (batteryIsCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
+                                    contentDescription = "Battery",
+                                    modifier = Modifier.padding(end = 2.dp)
+                                )
+                                Text(
+                                    text = "$batteryLevel%",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
                         IconButton(onClick = { showReaderMenu = true }) {
                             Icon(Icons.Default.Menu, contentDescription = "Menu")
                         }
@@ -298,15 +356,24 @@ fun ReaderScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { context ->
-                        FrameLayout(context)
-                    },
-                    update = { host ->
-                        onAttachNativeHost(host)
-                    }
-                )
+                if (onCreateEngineView != null) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            onCreateEngineView(context)
+                        }
+                    )
+                } else {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            FrameLayout(context)
+                        },
+                        update = { host ->
+                            onAttachNativeHost(host)
+                        }
+                    )
+                }
             }
 
             if (showReaderMenu) {
@@ -489,7 +556,7 @@ fun ReaderScreen(
             if (showReaderBookmarks) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     ReaderBookmarksScreen(
-                        bookmarks = viewModel.readerBookmarks.value,
+                        bookmarks = readerViewModel.readerBookmarks.value,
                         onBack = { showReaderBookmarks = false },
                         onAddBookmark = {
                             onNewBookmark()
@@ -540,8 +607,8 @@ fun ReaderScreen(
                 }
             }
 
-            val currentProgressState = viewModel.progressState.value
-            if (viewModel.progressVisible.value && currentProgressState.taskName.isNotEmpty()) {
+            val currentProgressState = readerViewModel.progressState.value
+            if (readerViewModel.progressVisible.value && currentProgressState.taskName.isNotEmpty()) {
                 Dialog(
                     onDismissRequest = {},
                     properties = DialogProperties(
@@ -553,7 +620,7 @@ fun ReaderScreen(
                 }
             }
 
-            val currentImageControls = imageViewerControlsState ?: viewModel.imageViewerControlsState.value?.also { imageViewerControlsState = it }
+            val currentImageControls = imageViewerControlsState ?: readerViewModel.imageViewerControlsState.value?.also { imageViewerControlsState = it }
             if (currentImageControls != null) {
                 ReaderImageViewerSheet(state = currentImageControls)
             }

@@ -1,7 +1,6 @@
 package org.eu.nl.syu.yareader.viewmodel
 
 import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -66,25 +65,25 @@ class ReaderViewModel(
     // ── Panel open request tokens ──
     // Each token is incremented to request opening a Compose-owned overlay.
 
-    val menuOpenRequestToken = mutableIntStateOf(0)
-    val tocOpenRequestToken = mutableIntStateOf(0)
-    val goOpenRequestToken = mutableIntStateOf(0)
-    val ttsOpenRequestToken = mutableIntStateOf(0)
-    val styleOpenRequestToken = mutableIntStateOf(0)
-    val selectionOpenRequestToken = mutableIntStateOf(0)
-    val searchOpenRequestToken = mutableIntStateOf(0)
-    val bookmarksOpenRequestToken = mutableIntStateOf(0)
-    val bookmarkEditOpenRequestToken = mutableIntStateOf(0)
+    val menuOpenRequestToken = mutableStateOf(0)
+    val tocOpenRequestToken = mutableStateOf(0)
+    val goOpenRequestToken = mutableStateOf(0)
+    val ttsOpenRequestToken = mutableStateOf(0)
+    val styleOpenRequestToken = mutableStateOf(0)
+    val selectionOpenRequestToken = mutableStateOf(0)
+    val searchOpenRequestToken = mutableStateOf(0)
+    val bookmarksOpenRequestToken = mutableStateOf(0)
+    val bookmarkEditOpenRequestToken = mutableStateOf(0)
 
-    fun requestMenuOpen() { menuOpenRequestToken.intValue += 1 }
-    fun requestTocOpen() { tocOpenRequestToken.intValue += 1 }
-    fun requestGoOpen() { goOpenRequestToken.intValue += 1 }
-    fun requestTtsOpen() { ttsOpenRequestToken.intValue += 1 }
-    fun requestStyleOpen() { styleOpenRequestToken.intValue += 1 }
-    fun requestSelectionOpen() { selectionOpenRequestToken.intValue += 1 }
-    fun requestSearchOpen() { searchOpenRequestToken.intValue += 1 }
-    fun requestBookmarksOpen() { bookmarksOpenRequestToken.intValue += 1 }
-    fun requestBookmarkEditOpen() { bookmarkEditOpenRequestToken.intValue += 1 }
+    fun requestMenuOpen() { menuOpenRequestToken.value += 1 }
+    fun requestTocOpen() { tocOpenRequestToken.value += 1 }
+    fun requestGoOpen() { goOpenRequestToken.value += 1 }
+    fun requestTtsOpen() { ttsOpenRequestToken.value += 1 }
+    fun requestStyleOpen() { styleOpenRequestToken.value += 1 }
+    fun requestSelectionOpen() { selectionOpenRequestToken.value += 1 }
+    fun requestSearchOpen() { searchOpenRequestToken.value += 1 }
+    fun requestBookmarksOpen() { bookmarksOpenRequestToken.value += 1 }
+    fun requestBookmarkEditOpen() { bookmarkEditOpenRequestToken.value += 1 }
 
     // ── Progress ──
 
@@ -156,6 +155,15 @@ class ReaderViewModel(
 
     val searchBookInfo = mutableStateOf<BookInfo?>(null)
 
+    // ── Battery state (for Compose-owned header/footer) ──
+
+    data class BatteryUiState(
+        val level: Int = -1,
+        val isCharging: Boolean = false
+    )
+
+    val batteryState = mutableStateOf(BatteryUiState())
+
     // ── Engine reference ──
     // Set by LibraryActivity when the engine surface is attached.
 
@@ -169,15 +177,15 @@ class ReaderViewModel(
     // ── Reset all panel tokens on detach ──
 
     fun resetPanelTokens() {
-        menuOpenRequestToken.intValue = 0
-        tocOpenRequestToken.intValue = 0
-        goOpenRequestToken.intValue = 0
-        ttsOpenRequestToken.intValue = 0
-        styleOpenRequestToken.intValue = 0
-        selectionOpenRequestToken.intValue = 0
-        searchOpenRequestToken.intValue = 0
-        bookmarksOpenRequestToken.intValue = 0
-        bookmarkEditOpenRequestToken.intValue = 0
+        menuOpenRequestToken.value = 0
+        tocOpenRequestToken.value = 0
+        goOpenRequestToken.value = 0
+        ttsOpenRequestToken.value = 0
+        styleOpenRequestToken.value = 0
+        selectionOpenRequestToken.value = 0
+        searchOpenRequestToken.value = 0
+        bookmarksOpenRequestToken.value = 0
+        bookmarkEditOpenRequestToken.value = 0
         progressVisible.value = false
         progressState.value = ProgressState()
         imageViewerControlsState.value = null
