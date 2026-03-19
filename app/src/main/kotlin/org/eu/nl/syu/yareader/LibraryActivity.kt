@@ -488,6 +488,7 @@ open class LibraryActivity : AppCompatActivity() {
             val readerRouteState by mReaderRouteState
 
             var composeBookInfo by remember { mutableStateOf<BookInfo?>(null) }
+            var composeBookInfoFromReader by remember { mutableStateOf(false) }
             val resolvingLastBook by readerViewModel.resolvingLastBook
             val selectedBookId by viewModel.selectedBookId.collectAsState()
             val waitingForInitialBookInfo =
@@ -646,6 +647,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     openBookInReaderRoute(bookInfo, navController)
                                 },
                                 onOpenBookInfo = { bookInfo ->
+                                    composeBookInfoFromReader = false
                                     openBookInfoFresh(bookInfo) { freshBookInfo ->
                                         composeBookInfo = freshBookInfo
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}")
@@ -700,7 +702,29 @@ open class LibraryActivity : AppCompatActivity() {
                                     bookCoverManager = mBookCoverManager,
                                     onClose = {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}")
-                                        navController.popBackStack()
+                                        if (composeBookInfoFromReader) {
+                                            // Restore reader route state before navigating back,
+                                            // since detachReaderRouteNativeHost cleared it when leaving Reader
+                                            val bookInfo = composeBookInfo
+                                            val filePath = if (bookInfo != null) {
+                                                bookInfo.fileInfo.getReadableUri(this@LibraryActivity)?.toString()
+                                                    ?: bookInfo.fileInfo.pathName
+                                            } else {
+                                                ""
+                                            }
+                                            mReaderRouteState.value = ReaderRoute(
+                                                filePath = filePath ?: "",
+                                                pageNo = 0,
+                                                readerSessionId = currentReaderSessionId(),
+                                                returnTarget = navContextViewModel.returnTarget.name
+                                            )
+                                            navController.navigate(LibraryRoutes.Reader) {
+                                                popUpTo(LibraryRoutes.BookInfo) { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        } else {
+                                            navController.popBackStack()
+                                        }
                                     },
                                     onOpenBook = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookInfo")
@@ -1019,6 +1043,7 @@ open class LibraryActivity : AppCompatActivity() {
                                                 readerViewModel.searchOpenRequestToken.value += 1
                                             },
                                             onOpenBookInfo = { bookInfo ->
+                                                composeBookInfoFromReader = true
                                                 openBookInfoFresh(bookInfo) { freshBookInfo ->
                                                     composeBookInfo = freshBookInfo
                                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}:fromReaderRoute")
