@@ -1682,8 +1682,6 @@ class LibraryProcessingService : AbstractService("library") {
 
         if (addedCount > 0) {
             // Register new fonts in CREngineNGBinding.
-            // Once the ReaderActivity instance is created, we must register the new fonts with CREngineNGBinding to enable them.
-            // If not, then it is useless, but it does not lead to anything bad.
             val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
             val registerRes = engineObjects.crEngineNGBinding?.initFontsFromDir(destFontsDir)
             if (registerRes == true)

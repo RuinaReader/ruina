@@ -1,31 +1,19 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CropRotate
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -47,14 +35,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import org.eu.nl.syu.yareader.Bookmark
+import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.LVDocViewWrapper
+import org.eu.nl.syu.yareader.SearchResultItem
 import org.eu.nl.syu.yareader.SRLog
 import org.eu.nl.syu.yareader.ReaderTtsUiState
 import org.eu.nl.syu.yareader.SRProperties
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 
 private val log = SRLog.create("ReaderScreen")
@@ -76,6 +70,29 @@ fun ReaderScreen(
     route: ReaderRoute,
     navController: NavController,
     isFullscreen: Boolean = false,
+    menuOpenRequestToken: Int = 0,
+    tocOpenRequestToken: Int = 0,
+    goOpenRequestToken: Int = 0,
+    ttsOpenRequestToken: Int = 0,
+    styleOpenRequestToken: Int = 0,
+    selectionOpenRequestToken: Int = 0,
+    searchOpenRequestToken: Int = 0,
+    bookmarksOpenRequestToken: Int = 0,
+    bookmarkEditOpenRequestToken: Int = 0,
+    isBackHandlerEnabled: Boolean = true,
+    searchDbServiceAccessor: DBServiceAccessor? = null,
+    searchDocView: LVDocViewWrapper? = null,
+    searchBookInfo: BookInfo? = null,
+    bookmarkItems: List<Bookmark> = emptyList(),
+    bookmarkEditItem: Bookmark? = null,
+    bookmarkEditIsNew: Boolean = false,
+    onSearchResultClick: (SearchResultItem) -> Unit = {},
+    onBookmarkOpen: (Bookmark) -> Unit = {},
+    onBookmarkEdit: (Bookmark) -> Unit = {},
+    onBookmarkDelete: (Bookmark) -> Unit = {},
+    onBookmarkEditSave: (Bookmark) -> Unit = {},
+    onBookmarkEditDelete: (Bookmark) -> Unit = {},
+    onBookmarkEditClose: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
@@ -96,6 +113,7 @@ fun ReaderScreen(
     onRequestGoState: () -> Pair<Int, Int>? = { null },
     onRequestTtsState: () -> ReaderTtsUiState? = { null },
     onRequestStyleSnapshot: () -> Pair<SRProperties, String>? = { null },
+    onIsProgressVisible: () -> Boolean = { false },
     onRequestProgressState: () -> ProgressState? = { null },
     onRequestImageViewerState: () -> ImageViewerControlsState? = { null },
     onSelectTocPage: (Int) -> Unit = {},
@@ -110,7 +128,14 @@ fun ReaderScreen(
     onTtsSetSpeechRate: (Float) -> Unit = {},
     onTtsOpenOptions: () -> Unit = {},
     onTtsStopAndClose: () -> Unit = {},
+    onSelectionCopyToClipboard: () -> Unit = {},
+    onSelectionShare: () -> Unit = {},
+    onSelectionNewBookmark: () -> Unit = {},
+    onSelectionOpenDictionary: () -> Unit = {},
+    onSelectionStickToWordBoundary: (Boolean) -> Unit = {},
     onApplyStyleProps: (SRProperties) -> Unit = {},
+    onAttachNativeHost: (FrameLayout) -> Unit = {},
+    onDetachNativeHost: () -> Unit = {},
     onClose: () -> Unit = { navController.popBackStack() }
 ) {
     val viewModel: ReaderViewModel = viewModel()
@@ -125,7 +150,12 @@ fun ReaderScreen(
     var ttsState by remember { mutableStateOf(ReaderTtsUiState()) }
     var showReaderStyle by remember { mutableStateOf(false) }
     var styleSnapshot by remember { mutableStateOf<Pair<SRProperties, String>?>(null) }
-    var progressState by remember { mutableStateOf<ProgressState?>(null) }
+    var showReaderSelection by remember { mutableStateOf(false) }
+    var showReaderSearch by remember { mutableStateOf(false) }
+    var showReaderBookmarks by remember { mutableStateOf(false) }
+    var showReaderBookmarkEdit by remember { mutableStateOf(false) }
+    var activeBookmarkEditItem by remember { mutableStateOf<Bookmark?>(null) }
+    var activeBookmarkEditIsNew by remember { mutableStateOf(false) }
     var imageViewerControlsState by remember { mutableStateOf<ImageViewerControlsState?>(null) }
 
     log.debug("ReaderScreen: entered with route=${route.filePath}")
@@ -140,14 +170,100 @@ fun ReaderScreen(
         log.debug("ReaderScreen: route active for ${route.filePath}")
 
         onDispose {
+            onDetachNativeHost()
             log.debug("ReaderScreen: route disposed")
         }
     }
 
-    // Back navigation: when system back is pressed, pop this route
-    BackHandler(enabled = true) {
-        log.debug("ReaderScreen: back pressed, closing reader")
-        onClose()
+    LaunchedEffect(menuOpenRequestToken) {
+        if (menuOpenRequestToken > 0) {
+            showReaderMenu = true
+        }
+    }
+
+    LaunchedEffect(tocOpenRequestToken) {
+        if (tocOpenRequestToken > 0) {
+            val snapshot = onRequestTocSnapshot() ?: return@LaunchedEffect
+            tocEntries = snapshot.first
+            tocCurrentPage = snapshot.second
+            showReaderToc = true
+        }
+    }
+
+    LaunchedEffect(goOpenRequestToken) {
+        if (goOpenRequestToken > 0) {
+            val snapshot = onRequestGoState() ?: return@LaunchedEffect
+            goCurrentPage = snapshot.first
+            goPageCount = snapshot.second
+            showReaderGo = true
+        }
+    }
+
+    LaunchedEffect(ttsOpenRequestToken) {
+        if (ttsOpenRequestToken > 0) {
+            val snapshot = onRequestTtsState() ?: return@LaunchedEffect
+            ttsState = snapshot
+            showReaderTts = true
+        }
+    }
+
+    LaunchedEffect(styleOpenRequestToken) {
+        if (styleOpenRequestToken > 0) {
+            styleSnapshot = onRequestStyleSnapshot()
+            showReaderStyle = styleSnapshot != null
+        }
+    }
+
+    LaunchedEffect(selectionOpenRequestToken) {
+        if (selectionOpenRequestToken > 0) {
+            showReaderSelection = true
+        }
+    }
+
+    LaunchedEffect(searchOpenRequestToken) {
+        if (searchOpenRequestToken > 0) {
+            showReaderSearch = true
+        }
+    }
+
+    LaunchedEffect(bookmarksOpenRequestToken) {
+        if (bookmarksOpenRequestToken > 0) {
+            showReaderBookmarks = true
+        }
+    }
+
+    LaunchedEffect(bookmarkEditOpenRequestToken) {
+        if (bookmarkEditOpenRequestToken > 0 && bookmarkEditItem != null) {
+            activeBookmarkEditItem = Bookmark(bookmarkEditItem)
+            activeBookmarkEditIsNew = bookmarkEditIsNew
+            showReaderBookmarkEdit = true
+        }
+    }
+
+    // Back navigation: close top-most reader overlay first, then close route.
+    BackHandler(enabled = isBackHandlerEnabled) {
+        when {
+            showReaderBookmarkEdit -> {
+                showReaderBookmarkEdit = false
+                activeBookmarkEditItem = null
+                onBookmarkEditClose()
+            }
+            showReaderSearch -> showReaderSearch = false
+            showReaderBookmarks -> showReaderBookmarks = false
+            showReaderMenu -> showReaderMenu = false
+            showReaderToc -> showReaderToc = false
+            showReaderGo -> showReaderGo = false
+            showReaderTts -> {
+                showReaderTts = false
+                onTtsStopAndClose()
+            }
+            showReaderStyle -> showReaderStyle = false
+            showReaderSelection -> showReaderSelection = false
+            else -> {
+                log.debug("ReaderScreen: back pressed, closing reader")
+                onClose()
+            }
+        }
     }
 
     Scaffold(
@@ -196,73 +312,15 @@ fun ReaderScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    ElevatedCard(
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = route.filePath.substringAfterLast('/'),
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = route.returnTarget?.let { "Return target: $it" } ?: "Return target: none",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "Session ${route.readerSessionId.ifBlank { "unassigned" }}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        FrameLayout(context)
+                    },
+                    update = { host ->
+                        onAttachNativeHost(host)
                     }
-
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AssistChip(onClick = { showReaderMenu = true }, label = { Text("Menu") }, leadingIcon = { Icon(Icons.Default.Menu, contentDescription = null) })
-                        AssistChip(onClick = {
-                            val snapshot = onRequestTocSnapshot() ?: return@AssistChip
-                            tocEntries = snapshot.first
-                            tocCurrentPage = snapshot.second
-                            showReaderToc = true
-                        }, label = { Text("TOC") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) })
-                        AssistChip(onClick = onOpenBookmarks, label = { Text("Bookmarks") }, leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) })
-                        AssistChip(onClick = {
-                            val snapshot = onRequestGoState() ?: return@AssistChip
-                            goCurrentPage = snapshot.first
-                            goPageCount = snapshot.second
-                            showReaderGo = true
-                        }, label = { Text("Go") }, leadingIcon = { Icon(Icons.Default.CropRotate, contentDescription = null) })
-                        AssistChip(onClick = {
-                            styleSnapshot = onRequestStyleSnapshot()
-                            showReaderStyle = styleSnapshot != null
-                        }, label = { Text("Style") }, leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) })
-                        AssistChip(onClick = {
-                            val snapshot = onRequestTtsState() ?: return@AssistChip
-                            ttsState = snapshot
-                            showReaderTts = true
-                        }, label = { Text("TTS") }, leadingIcon = { Icon(Icons.Default.Mic, contentDescription = null) })
-                        AssistChip(onClick = onStartSelection, label = { Text("Select") }, leadingIcon = { Icon(Icons.Default.SelectAll, contentDescription = null) })
-                        AssistChip(onClick = onOpenSearch, label = { Text("Search") }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
-                    }
-
-                    Text(
-                        text = "Reader surface migration in progress. The route now owns the chrome and overlay entry points while the document bridge is rebuilt.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                )
             }
 
             if (showReaderMenu) {
@@ -413,8 +471,91 @@ fun ReaderScreen(
                 }
             }
 
-            val currentProgressState = progressState ?: onRequestProgressState()?.also { progressState = it }
-            if (currentProgressState != null) {
+            if (showReaderSelection) {
+                ModalBottomSheet(onDismissRequest = { showReaderSelection = false }) {
+                    ReaderSelectionPanelScreen(
+                        onCopyToClipboard = onSelectionCopyToClipboard,
+                        onShare = onSelectionShare,
+                        onNewBookmark = onSelectionNewBookmark,
+                        onOpenDictionary = onSelectionOpenDictionary,
+                        onCancel = { showReaderSelection = false },
+                        onStickToWordBoundary = onSelectionStickToWordBoundary
+                    )
+                }
+            }
+
+            if (showReaderSearch) {
+                val effectiveSearchBookInfo = searchBookInfo ?: BookInfo(route.filePath)
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    SearchScreen(
+                        dbServiceAccessor = searchDbServiceAccessor,
+                        docView = searchDocView,
+                        bookInfo = effectiveSearchBookInfo,
+                        onNavigateBack = { showReaderSearch = false },
+                        onSearchResultClick = { item ->
+                            showReaderSearch = false
+                            onSearchResultClick(item)
+                        }
+                    )
+                }
+            }
+
+            if (showReaderBookmarks) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    ReaderBookmarksScreen(
+                        bookmarks = bookmarkItems,
+                        onBack = { showReaderBookmarks = false },
+                        onAddBookmark = {
+                            onNewBookmark()
+                        },
+                        onOpenBookmark = { bookmark ->
+                            showReaderBookmarks = false
+                            onBookmarkOpen(bookmark)
+                        },
+                        onEditBookmark = { bookmark ->
+                            onBookmarkEdit(bookmark)
+                        },
+                        onDeleteBookmark = { bookmark ->
+                            onBookmarkDelete(bookmark)
+                        }
+                    )
+                }
+            }
+
+            if (showReaderBookmarkEdit) {
+                val activeBookmark = activeBookmarkEditItem
+                if (activeBookmark != null) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        BookmarkEditScreen(
+                            initialBookmark = activeBookmark,
+                            isEditMode = !activeBookmarkEditIsNew,
+                            onClose = {
+                                showReaderBookmarkEdit = false
+                                activeBookmarkEditItem = null
+                                onBookmarkEditClose()
+                            },
+                            onSave = { updatedBookmark ->
+                                showReaderBookmarkEdit = false
+                                activeBookmarkEditItem = null
+                                onBookmarkEditSave(updatedBookmark)
+                            },
+                            onDelete = { updatedBookmark ->
+                                showReaderBookmarkEdit = false
+                                activeBookmarkEditItem = null
+                                onBookmarkEditDelete(updatedBookmark)
+                            }
+                        )
+                    }
+                } else {
+                    LaunchedEffect(Unit) {
+                        showReaderBookmarkEdit = false
+                        onBookmarkEditClose()
+                    }
+                }
+            }
+
+            val currentProgressState = onRequestProgressState()
+            if (onIsProgressVisible() && currentProgressState != null) {
                 Dialog(
                     onDismissRequest = {},
                     properties = DialogProperties(

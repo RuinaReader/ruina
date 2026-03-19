@@ -1,5 +1,6 @@
 package org.eu.nl.syu.yareader.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,6 +49,10 @@ fun SearchScreen(
     val notFound by searchViewModel.searchNotFound.collectAsState()
     
     val focusManager = LocalFocusManager.current
+
+    BackHandler {
+        onNavigateBack()
+    }
 
     LaunchedEffect(Unit) {
         searchViewModel.init(dbServiceAccessor, docView)

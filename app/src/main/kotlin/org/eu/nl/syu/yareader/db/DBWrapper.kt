@@ -1040,28 +1040,20 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
      */
     fun setCurrentBook(filePath: String, timestamp: Long): Boolean {
         var res = false
+        val values = ContentValues(2)
+        values.put(DBContract.CurrentBookTable.COLUMN_NAME_FILEPATH, filePath)
+        values.put(DBContract.CurrentBookTable.COLUMN_NAME_TIME, timestamp)
         try {
-            val values = ContentValues(2)
-            values.put(DBContract.CurrentBookTable.COLUMN_NAME_FILEPATH, filePath)
-            values.put(DBContract.CurrentBookTable.COLUMN_NAME_TIME, timestamp)
-            res = db.insertOrThrow(DBContract.CurrentBookTable.TABLE_NAME, null, values) >= 0
+            // Replace on unique filepath conflict so repeated opens update timestamp
+            // without emitting SQLITE_CONSTRAINT errors.
+            res = db.insertWithOnConflict(
+                DBContract.CurrentBookTable.TABLE_NAME,
+                null,
+                values,
+                SQLiteDatabase.CONFLICT_REPLACE
+            ) >= 0
         } catch (e: SQLException) {
             log.error("setCurrentBook() error", e)
-        }
-        if (!res) {
-            // Possible unique constraint failed, trying to update
-            try {
-                db.update(
-                    DBContract.CurrentBookTable.TABLE_NAME,
-                    ContentValues(1).apply {
-                        put(DBContract.CurrentBookTable.COLUMN_NAME_TIME, timestamp)
-                    },
-                    "${DBContract.CurrentBookTable.COLUMN_NAME_FILEPATH}=?",
-                    arrayOf(filePath)
-                ) > 0
-            } catch (e: Exception) {
-                log.error("setCurrentBook() error", e)
-            }
         }
         return res
     }

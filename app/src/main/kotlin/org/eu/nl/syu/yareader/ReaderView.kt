@@ -3761,12 +3761,9 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     /**
-     * Called on the ReaderActivity to handle the navigation bar's back press events.
-     * See https://developer.android.com/reference/android/app/Activity#onBackPressed()
-     * Also called when the back button on the toolbar is clicked.
-     * @return true if back event processed, false otherwise.
+     * Handles the reader back action for legacy engine-owned overlays.
      *
-     * When this function return false, client (ReaderActivity) call super method, i.e. finishes the current activity.
+     * @return true if the back event was processed, false otherwise.
      */
     fun onBackPressed(): Boolean {
         if (null != mImageViewer) {
@@ -3934,7 +3931,7 @@ class ReaderView : SurfaceView, Recyclable {
             return false
         if (KeyEvent.KEYCODE_BACK == keyCode) {
             // We should not intercept KeyEvent.KEYCODE_BACK events
-            // Just skip this, it processed by activity's onBackPressedDispatcher
+            // Just skip this; the Compose back handler resolves reader navigation.
             return super.onKeyUp(keyCode, event)
         }
         activityControl?.onUserActivity()
@@ -3960,7 +3957,7 @@ class ReaderView : SurfaceView, Recyclable {
             return false
         if (KeyEvent.KEYCODE_BACK == keyCode) {
             // We should not intercept KeyEvent.KEYCODE_BACK events
-            // Just skip this, it processed by activity's onBackPressedDispatcher
+            // Just skip this; the Compose back handler resolves reader navigation.
             return super.onKeyUp(keyCode, event)
         }
         mImageViewer?.let { return it.onKeyUp(keyCode, event) }

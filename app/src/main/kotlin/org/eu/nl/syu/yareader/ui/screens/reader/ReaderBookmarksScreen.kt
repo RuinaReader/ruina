@@ -1,5 +1,6 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,10 @@ fun ReaderBookmarksScreen(
     onEditBookmark: (Bookmark) -> Unit,
     onDeleteBookmark: (Bookmark) -> Unit
 ) {
+    BackHandler {
+        onBack()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
