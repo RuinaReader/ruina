@@ -2926,19 +2926,32 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     /**
-     * Save current open book to database
+     * Save current open book to database.
+     * Captures the current reading position from the engine before persisting,
+     * so the saved position always reflects where the user actually is,
+     * not just the last debounced checkpoint.
      */
     private fun saveCurrentBookInfo() {
         if (mBookOpened) {
             updateReadingTimeInBookInfo()
-            mBookInfo?.let {
-                log.verbose("saving last immediately")
-                it.updateAccess()
-                dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        binder.saveBookInfo(it)
+            // Capture current position from engine before saving.
+            // getCurrentPositionBookmark() must run on background thread.
+            BackgroundThread.postBackground {
+                mBookInfo?.let { bi ->
+                    // Update lastPosition to reflect the actual current page
+                    val bmk = getCurrentPositionBookmark()
+                    if (bmk != null) {
+                        bi.setLastPosition(bmk)
+                        mLastSavedBookmark = bmk
                     }
-                })
+                    log.verbose("saving book info (position=${bi.lastPosition?.percent})")
+                    bi.updateAccess()
+                    dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
+                        override fun run(binder: DBServiceBinder) {
+                            binder.saveBookInfo(bi)
+                        }
+                    })
+                }
             }
         }
     }

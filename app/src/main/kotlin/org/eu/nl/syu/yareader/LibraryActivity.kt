@@ -1098,8 +1098,8 @@ open class LibraryActivity : AppCompatActivity() {
                         // Overlays are now owned by ReaderScreen; this host keeps only data/actions.
                     }
                     }
-
                 }
+                MessageDialogHost()
             }
         }
 
