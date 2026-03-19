@@ -1,50 +1,47 @@
 package org.eu.nl.syu.yareader.viewmodel
 
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import org.eu.nl.syu.yareader.Bookmark
+import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.ReaderView
+import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
+import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import java.util.UUID
 
 /**
  * Manages reader state across Compose routes and process recreation.
  *
- * Phase 2: Reader is owned by Compose navigation, not by ReaderActivity fields.
+ * Phase 2+: Reader is owned by Compose navigation, not by ReaderActivity fields.
  * This ViewModel:
  * - Backs reader route arguments with SavedStateHandle for persistence
- * - Manages reader session lifecycle (init, teardown, restoration)
- * - Provides read-only state interfaces for Compose observability
+ * - Owns all reader overlay/panel open tokens and progress state
+ * - Holds engine (ReaderView) reference and provides engine-facing adapter methods
+ * - Stores selection callbacks and bookmark/search state for Compose observation
  */
 class ReaderViewModel(
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
-    
+
     companion object {
         private const val KEY_READER_ROUTE = "readerRoute"
     }
-    
-    /**
-     * Current reader route (immutable). Persisted via SavedStateHandle.
-     */
+
+    // ── Route ──
+
     val readerRoute: State<ReaderRoute?> = mutableStateOf(
         savedStateHandle.get<ReaderRoute>(KEY_READER_ROUTE)
     )
-    
-    /**
-     * Initialize or restore reader route.
-     * Called by ReaderScreen on first entry with SavedState fallback.
-     *
-     * @param route ReaderRoute from navigation args or null to use SavedStateHandle value
-     */
+
     fun initializeRoute(route: ReaderRoute) {
         savedStateHandle[KEY_READER_ROUTE] = route
         (readerRoute as androidx.compose.runtime.MutableState).value = route
     }
-    
-    /**
-     * Get current reader session ID, or generate new one if not set.
-     */
+
     fun getOrGenerateSessionId(): String {
         val route = readerRoute.value ?: return UUID.randomUUID().toString()
         return if (route.readerSessionId.isEmpty()) {
@@ -53,19 +50,145 @@ class ReaderViewModel(
             route.readerSessionId
         }
     }
-    
-    /**
-     * Update page number in reader route.
-     * Persists to SavedStateHandle for restoration after process kill.
-     */
+
     fun updatePageNumber(pageNo: Int) {
         val current = readerRoute.value ?: return
-        val updated = current.copy(pageNo = pageNo)
-        initializeRoute(updated)
+        initializeRoute(current.copy(pageNo = pageNo))
     }
-    
+
+    // ── Fullscreen ──
+
+    val fullscreenState = mutableStateOf(false)
+    var fullscreen: Boolean
+        get() = fullscreenState.value
+        set(value) { fullscreenState.value = value }
+
+    // ── Panel open request tokens ──
+    // Each token is incremented to request opening a Compose-owned overlay.
+
+    val menuOpenRequestToken = mutableIntStateOf(0)
+    val tocOpenRequestToken = mutableIntStateOf(0)
+    val goOpenRequestToken = mutableIntStateOf(0)
+    val ttsOpenRequestToken = mutableIntStateOf(0)
+    val styleOpenRequestToken = mutableIntStateOf(0)
+    val selectionOpenRequestToken = mutableIntStateOf(0)
+    val searchOpenRequestToken = mutableIntStateOf(0)
+    val bookmarksOpenRequestToken = mutableIntStateOf(0)
+    val bookmarkEditOpenRequestToken = mutableIntStateOf(0)
+
+    fun requestMenuOpen() { menuOpenRequestToken.intValue += 1 }
+    fun requestTocOpen() { tocOpenRequestToken.intValue += 1 }
+    fun requestGoOpen() { goOpenRequestToken.intValue += 1 }
+    fun requestTtsOpen() { ttsOpenRequestToken.intValue += 1 }
+    fun requestStyleOpen() { styleOpenRequestToken.intValue += 1 }
+    fun requestSelectionOpen() { selectionOpenRequestToken.intValue += 1 }
+    fun requestSearchOpen() { searchOpenRequestToken.intValue += 1 }
+    fun requestBookmarksOpen() { bookmarksOpenRequestToken.intValue += 1 }
+    fun requestBookmarkEditOpen() { bookmarkEditOpenRequestToken.intValue += 1 }
+
+    // ── Progress ──
+
+    val progressVisible = mutableStateOf(false)
+    val progressState = mutableStateOf(ProgressState())
+
+    fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean) {
+        progressState.value = ProgressState(
+            taskName = taskName,
+            progress = progress,
+            isIndeterminate = isIndeterminate
+        )
+        progressVisible.value = true
+    }
+
+    fun hideProgress() {
+        progressVisible.value = false
+    }
+
+    // ── Image viewer ──
+
+    val imageViewerControlsState = mutableStateOf<ImageViewerControlsState?>(null)
+
+    fun showImageViewerControls(
+        onZoomIn: () -> Unit,
+        onZoom100: () -> Unit,
+        onZoomFit: () -> Unit,
+        onZoomOut: () -> Unit,
+        onClose: () -> Unit
+    ) {
+        imageViewerControlsState.value = ImageViewerControlsState(
+            onZoomIn = onZoomIn,
+            onZoom100 = onZoom100,
+            onZoomFit = onZoomFit,
+            onZoomOut = onZoomOut,
+            onClose = onClose
+        )
+    }
+
+    fun hideImageViewerControls() {
+        imageViewerControlsState.value = null
+    }
+
+    // ── Bookmarks state ──
+
+    val readerBookmarks = mutableStateOf<List<Bookmark>>(emptyList())
+
+    data class BookmarkEditRequest(
+        val bookmark: Bookmark,
+        val isNew: Boolean,
+        val actionsListener: org.eu.nl.syu.yareader.BookmarkEditActionsListener
+    )
+
+    val bookmarkEditRequest = mutableStateOf<BookmarkEditRequest?>(null)
+
+    // ── Selection callbacks ──
+
+    data class SelectionCallbacks(
+        val onCopyToClipboard: () -> Unit,
+        val onShare: () -> Unit,
+        val onNewBookmark: () -> Unit,
+        val onOpenDictionary: () -> Unit,
+        val onStickToWordBoundary: (Boolean) -> Unit
+    )
+
+    val selectionCallbacks = mutableStateOf<SelectionCallbacks?>(null)
+
+    // ── Search state ──
+
+    val searchBookInfo = mutableStateOf<BookInfo?>(null)
+
+    // ── Engine reference ──
+    // Set by LibraryActivity when the engine surface is attached.
+
+    var readerView: ReaderView? = null
+        internal set
+
+    // ── Resolving last book (for startup) ──
+
+    val resolvingLastBook = mutableStateOf(false)
+
+    // ── Reset all panel tokens on detach ──
+
+    fun resetPanelTokens() {
+        menuOpenRequestToken.intValue = 0
+        tocOpenRequestToken.intValue = 0
+        goOpenRequestToken.intValue = 0
+        ttsOpenRequestToken.intValue = 0
+        styleOpenRequestToken.intValue = 0
+        selectionOpenRequestToken.intValue = 0
+        searchOpenRequestToken.intValue = 0
+        bookmarksOpenRequestToken.intValue = 0
+        bookmarkEditOpenRequestToken.intValue = 0
+        progressVisible.value = false
+        progressState.value = ProgressState()
+        imageViewerControlsState.value = null
+        selectionCallbacks.value = null
+        readerBookmarks.value = emptyList()
+        bookmarkEditRequest.value = null
+        searchBookInfo.value = null
+    }
+
     override fun onCleared() {
         super.onCleared()
-        // Cleanup any reader-related resources here.
+        readerView = null
     }
 }

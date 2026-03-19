@@ -26,7 +26,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
@@ -37,8 +36,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.Insets
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
@@ -64,15 +61,12 @@ import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocItemUi
-import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
-import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
-import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
-import org.eu.nl.syu.yareader.ui.screens.reader.ReaderImageViewerSheet
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
+import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import java.io.File
 import java.io.FileOutputStream
@@ -87,6 +81,7 @@ open class LibraryActivity : AppCompatActivity() {
     private val settingsViewModel: SettingsViewModel by viewModels()
     private val navContextViewModel: LibraryNavigationViewModel by viewModels()
     private val libraryViewModel: LibraryViewModel by viewModels()
+    private val readerViewModel: ReaderViewModel by viewModels()
     private var mSettingsManager: SettingsManager? = null
     private val settings: SRProperties
         get() = viewModel.settings.value
@@ -101,27 +96,11 @@ open class LibraryActivity : AppCompatActivity() {
     private var mRouteReaderRestoreStartPos: String? = null
     private var mFallbackReaderSessionId: String? = null
     private var mStartupMode: ReaderStartupMode = ReaderStartupMode.NONE
-    private val mFullscreenState = mutableStateOf(false)
     private var mFullscreen: Boolean
-        get() = mFullscreenState.value
-        set(value) {
-            mFullscreenState.value = value
-        }
+        get() = readerViewModel.fullscreen
+        set(value) { readerViewModel.fullscreen = value }
     private var mComposeReaderSelectionCallbacks: ReaderSelectionCallbacks? = null
     private val mReaderRouteState = mutableStateOf<ReaderRoute?>(null)
-    private val mReaderMenuOpenRequestToken = mutableStateOf(0)
-    private val mReaderTocOpenRequestToken = mutableStateOf(0)
-    private val mReaderGoOpenRequestToken = mutableStateOf(0)
-    private val mReaderTtsOpenRequestToken = mutableStateOf(0)
-    private val mReaderStyleOpenRequestToken = mutableStateOf(0)
-    private val mReaderSelectionOpenRequestToken = mutableStateOf(0)
-    private val mReaderSearchOpenRequestToken = mutableStateOf(0)
-    private val mReaderBookmarksOpenRequestToken = mutableStateOf(0)
-    private val mReaderBookmarkEditOpenRequestToken = mutableStateOf(0)
-    private val mReaderProgressVisible = mutableStateOf(false)
-    private val mReaderProgressState = mutableStateOf(ProgressState())
-    private val mImageViewerControlsState = mutableStateOf<ImageViewerControlsState?>(null)
-    private val mReaderRouteResolvingLastBook = mutableStateOf(false)
     private var mReaderNavController: NavController? = null
     private var mRouteOpenFileSelectorResultLauncher: ActivityResultLauncher<Intent>? = null
     private var mRouteExtDictionaryResultLauncher: ActivityResultLauncher<Intent>? = null
@@ -289,12 +268,12 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         override fun openReaderMenu(): Boolean {
-            mReaderMenuOpenRequestToken.value += 1
+            readerViewModel.requestMenuOpen()
             return true
         }
 
         override fun openStylePanel(): Boolean {
-            mReaderStyleOpenRequestToken.value += 1
+            readerViewModel.requestStyleOpen()
             return true
         }
 
@@ -312,26 +291,26 @@ open class LibraryActivity : AppCompatActivity() {
                 onOpenDictionary = onOpenDictionary,
                 onStickToWordBoundary = onStickToWordBoundary
             )
-            mReaderSelectionOpenRequestToken.value += 1
+            readerViewModel.requestSelectionOpen()
             return true
         }
 
         override fun openTOCPanel(): Boolean {
             val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return false
             if (flattenTocItems(tocRoot).isEmpty()) return false
-            mReaderTocOpenRequestToken.value += 1
+            readerViewModel.requestTocOpen()
             return true
         }
 
         override fun openGoPanel(): Boolean {
             val readerView = mRouteReaderView ?: return false
             if (readerView.pageCount() <= 0) return false
-            mReaderGoOpenRequestToken.value += 1
+            readerViewModel.requestGoOpen()
             return true
         }
 
         override fun openTTSPanel(): Boolean {
-            mReaderTtsOpenRequestToken.value += 1
+            readerViewModel.requestTtsOpen()
             return true
         }
 
@@ -342,7 +321,7 @@ open class LibraryActivity : AppCompatActivity() {
             onZoomOut: () -> Unit,
             onClose: () -> Unit
         ) {
-            mImageViewerControlsState.value = ImageViewerControlsState(
+            readerViewModel.showImageViewerControls(
                 onZoomIn = onZoomIn,
                 onZoom100 = onZoom100,
                 onZoomFit = onZoomFit,
@@ -352,20 +331,15 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         override fun hideImageViewerControls() {
-            mImageViewerControlsState.value = null
+            readerViewModel.hideImageViewerControls()
         }
 
         override fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean) {
-            mReaderProgressState.value = ProgressState(
-                taskName = taskName,
-                progress = progress,
-                isIndeterminate = isIndeterminate
-            )
-            mReaderProgressVisible.value = true
+            readerViewModel.showProgress(taskName, progress, isIndeterminate)
         }
 
         override fun hideProgress() {
-            mReaderProgressVisible.value = false
+            readerViewModel.hideProgress()
         }
     }
 
@@ -403,7 +377,7 @@ open class LibraryActivity : AppCompatActivity() {
             ReaderStartupMode.NONE
         }
         mStartupMode = startupModeParsed
-        mReaderRouteResolvingLastBook.value = (startupModeParsed == ReaderStartupMode.LAST_BOOK)
+        readerViewModel.resolvingLastBook.value = (startupModeParsed == ReaderStartupMode.LAST_BOOK)
         if (!readerSessionId.isNullOrBlank()) {
             mFallbackReaderSessionId = readerSessionId
         }
@@ -495,7 +469,7 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         setContent {
-            val composeFullscreen by mFullscreenState
+            val composeFullscreen by readerViewModel.fullscreenState
             val settingsState by viewModel.settings.collectAsState()
             val settingsEditorState by settingsViewModel.properties.collectAsState()
             val effectiveSettings = if (settingsEditorState.entries.isNotEmpty()) settingsEditorState else settingsState
@@ -529,10 +503,7 @@ open class LibraryActivity : AppCompatActivity() {
             val readerRouteState by mReaderRouteState
 
             var composeBookInfo by remember { mutableStateOf<BookInfo?>(null) }
-            var composeSearchBookInfo by remember { mutableStateOf<BookInfo?>(null) }
-            var composeReaderBookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
-            var composeBookmarkEditRequest by remember { mutableStateOf<BookmarkEditRequest?>(null) }
-            val resolvingLastBook by mReaderRouteResolvingLastBook
+            val resolvingLastBook by readerViewModel.resolvingLastBook
             val selectedBookId by viewModel.selectedBookId.collectAsState()
             val waitingForInitialBookInfo =
                 startDestination == LibraryRoutes.BookInfo &&
@@ -544,7 +515,7 @@ open class LibraryActivity : AppCompatActivity() {
             LaunchedEffect(startDestination, initialBookPathRaw, initialBookIdRaw, mStartupMode) {
                 if (startDestination == LibraryRoutes.Reader && mReaderRouteState.value == null) {
                     if (mStartupMode == ReaderStartupMode.LAST_BOOK) {
-                        mReaderRouteResolvingLastBook.value = true
+                        readerViewModel.resolvingLastBook.value = true
                         fun isReadableRoutePath(path: String): Boolean {
                             if (path.isEmpty()) return false
                             val uri = path.toUri()
@@ -583,7 +554,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     override fun onResult(result: String) {
                                         if (isReadableRoutePath(result)) {
                                             openReaderRoute(result)
-                                            mReaderRouteResolvingLastBook.value = false
+                                            readerViewModel.resolvingLastBook.value = false
                                         } else {
                                             binder.loadRecentBooks(1, object : DBService.BooksLoadingCallback {
                                                 override fun onBooksListLoaded(books: Collection<BookInfo>?) {
@@ -595,7 +566,7 @@ open class LibraryActivity : AppCompatActivity() {
                                                             popUpTo(LibraryRoutes.Library) { inclusive = true }
                                                         }
                                                     }
-                                                    mReaderRouteResolvingLastBook.value = false
+                                                    readerViewModel.resolvingLastBook.value = false
                                                 }
                                             })
                                         }
@@ -604,7 +575,7 @@ open class LibraryActivity : AppCompatActivity() {
                             }
                         })
                     } else {
-                        mReaderRouteResolvingLastBook.value = false
+                        readerViewModel.resolvingLastBook.value = false
                         val routePath = when {
                             !restoredReaderPathRaw.isNullOrEmpty() -> restoredReaderPathRaw
                             !initialBookPathRaw.isNullOrEmpty() -> initialBookPathRaw
@@ -623,7 +594,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 mRouteReaderRestoreStartPos = restoredReaderStartPosRaw
                             }
                             if (initialRouteRaw == LibraryRoutes.Search) {
-                                composeSearchBookInfo = BookInfo(routePath)
+                                readerViewModel.searchBookInfo.value = BookInfo(routePath)
                             }
                         }
                     }
@@ -650,7 +621,7 @@ open class LibraryActivity : AppCompatActivity() {
                     readerRouteState != null
                 ) {
                     initialSearchDispatched = true
-                    mReaderSearchOpenRequestToken.value += 1
+                    readerViewModel.searchOpenRequestToken.intValue += 1
                 }
             }
 
@@ -869,21 +840,9 @@ open class LibraryActivity : AppCompatActivity() {
                                     navController = navController,
                                     isFullscreen = composeFullscreen,
                                     isBackHandlerEnabled = currentBackStackEntry?.destination?.route == LibraryRoutes.Reader,
-                                    menuOpenRequestToken = mReaderMenuOpenRequestToken.value,
-                                    tocOpenRequestToken = mReaderTocOpenRequestToken.value,
-                                    goOpenRequestToken = mReaderGoOpenRequestToken.value,
-                                    ttsOpenRequestToken = mReaderTtsOpenRequestToken.value,
-                                    styleOpenRequestToken = mReaderStyleOpenRequestToken.value,
-                                    selectionOpenRequestToken = mReaderSelectionOpenRequestToken.value,
-                                    searchOpenRequestToken = mReaderSearchOpenRequestToken.value,
-                                    bookmarksOpenRequestToken = mReaderBookmarksOpenRequestToken.value,
-                                    bookmarkEditOpenRequestToken = mReaderBookmarkEditOpenRequestToken.value,
                                     searchDbServiceAccessor = mDBServiceAccessor,
                                     searchDocView = mRouteReaderView?.lvDocViewWrapper,
-                                    searchBookInfo = composeSearchBookInfo,
-                                    bookmarkItems = composeReaderBookmarks,
-                                    bookmarkEditItem = composeBookmarkEditRequest?.bookmark,
-                                    bookmarkEditIsNew = composeBookmarkEditRequest?.isNew == true,
+                                    searchBookInfo = readerViewModel.searchBookInfo.value,
                                     onSearchResultClick = { item ->
                                         mRouteReaderView?.selectSearchResult(item)
                                     },
@@ -891,50 +850,50 @@ open class LibraryActivity : AppCompatActivity() {
                                         mRouteReaderView?.openBookmark(bookmark)
                                     },
                                     onBookmarkEdit = { bookmark ->
-                                        composeBookmarkEditRequest = BookmarkEditRequest(
+                                        readerViewModel.bookmarkEditRequest.value = ReaderViewModel.BookmarkEditRequest(
                                             bookmark = Bookmark(bookmark),
                                             isNew = false,
                                             actionsListener = object : BookmarkEditActionsListener {
                                                 override fun onAddBookmark(bookmark: Bookmark) {
-                                                    val mutable = composeReaderBookmarks.map { Bookmark(it) }.toMutableList()
+                                                    val mutable = readerViewModel.readerBookmarks.value.map { Bookmark(it) }.toMutableList()
                                                     val idx = mutable.indexOfFirst { it.equalUniqueKey(bookmark) }
                                                     if (idx >= 0) {
                                                         mutable[idx] = Bookmark(bookmark)
                                                     } else {
                                                         mutable.add(Bookmark(bookmark))
                                                     }
-                                                    composeReaderBookmarks = mutable
+                                                    readerViewModel.readerBookmarks.value = mutable
                                                     mRouteReaderView?.replaceUserBookmarks(mutable)
                                                 }
 
                                                 override fun onRemoveBookmark(bookmark: Bookmark) {
-                                                    val mutable = composeReaderBookmarks
+                                                    val mutable = readerViewModel.readerBookmarks.value
                                                         .filterNot { it.equalUniqueKey(bookmark) }
                                                         .map { Bookmark(it) }
-                                                    composeReaderBookmarks = mutable
+                                                    readerViewModel.readerBookmarks.value = mutable
                                                     mRouteReaderView?.replaceUserBookmarks(mutable)
                                                 }
                                             }
                                         )
-                                        mReaderBookmarkEditOpenRequestToken.value += 1
+                                        readerViewModel.bookmarkEditOpenRequestToken.intValue += 1
                                     },
                                     onBookmarkDelete = { bookmark ->
-                                        val mutable = composeReaderBookmarks
+                                        val mutable = readerViewModel.readerBookmarks.value
                                             .filterNot { it.equalUniqueKey(bookmark) }
                                             .map { Bookmark(it) }
-                                        composeReaderBookmarks = mutable
+                                        readerViewModel.readerBookmarks.value = mutable
                                         mRouteReaderView?.replaceUserBookmarks(mutable)
                                     },
                                     onBookmarkEditClose = {
-                                        composeBookmarkEditRequest = null
+                                        readerViewModel.bookmarkEditRequest.value = null
                                     },
                                     onBookmarkEditSave = { updatedBookmark ->
-                                        composeBookmarkEditRequest?.actionsListener?.onAddBookmark(updatedBookmark)
-                                        composeBookmarkEditRequest = null
+                                        readerViewModel.bookmarkEditRequest.value?.actionsListener?.onAddBookmark(updatedBookmark)
+                                        readerViewModel.bookmarkEditRequest.value = null
                                     },
                                     onBookmarkEditDelete = { updatedBookmark ->
-                                        composeBookmarkEditRequest?.actionsListener?.onRemoveBookmark(updatedBookmark)
-                                        composeBookmarkEditRequest = null
+                                        readerViewModel.bookmarkEditRequest.value?.actionsListener?.onRemoveBookmark(updatedBookmark)
+                                        readerViewModel.bookmarkEditRequest.value = null
                                     },
                                     onOpenSettings = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Settings}:fromReaderRoute")
@@ -945,15 +904,15 @@ open class LibraryActivity : AppCompatActivity() {
                                         navController.navigate(LibraryRoutes.About)
                                     },
                                     onOpenSearch = {
-                                        composeSearchBookInfo = BookInfo(route.filePath)
-                                        mReaderSearchOpenRequestToken.value += 1
+                                        readerViewModel.searchBookInfo.value = BookInfo(route.filePath)
+                                        readerViewModel.searchOpenRequestToken.intValue += 1
                                     },
                                     onOpenBookInfo = {
                                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.BOOK_INFO)
                                     },
                                     onOpenBookmarks = {
-                                        composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
-                                        mReaderBookmarksOpenRequestToken.value += 1
+                                        readerViewModel.readerBookmarks.value = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
+                                        readerViewModel.bookmarksOpenRequestToken.intValue += 1
                                     },
                                     onOpenRecentBooks = {
                                         navController.navigate(LibraryRoutes.History)
@@ -969,16 +928,16 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     onNewBookmark = {
                                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE)
-                                        composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
+                                        readerViewModel.readerBookmarks.value = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
                                     },
                                     onTtsPlay = {
                                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.TTS_PLAY)
                                     },
                                     onShowGoPanel = {
-                                        mReaderGoOpenRequestToken.value += 1
+                                        readerViewModel.goOpenRequestToken.intValue += 1
                                     },
                                     onStyle = {
-                                        mReaderStyleOpenRequestToken.value += 1
+                                        readerViewModel.styleOpenRequestToken.intValue += 1
                                     },
                                     onStartSelection = {
                                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.START_SELECTION)
@@ -1002,15 +961,6 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     onRequestStyleSnapshot = {
                                         mRouteReaderView?.stylePanelSnapshot()
-                                    },
-                                    onIsProgressVisible = {
-                                        mReaderProgressVisible.value
-                                    },
-                                    onRequestProgressState = {
-                                        mReaderProgressState.value
-                                    },
-                                    onRequestImageViewerState = {
-                                        mImageViewerControlsState.value
                                     },
                                     onSelectTocPage = { page ->
                                         mRouteReaderView?.jumpToPage(page)
@@ -1079,8 +1029,8 @@ open class LibraryActivity : AppCompatActivity() {
                                                 navController.navigate(LibraryRoutes.About)
                                             },
                                             onOpenSearch = { bookInfo ->
-                                                composeSearchBookInfo = bookInfo ?: BookInfo(route.filePath)
-                                                mReaderSearchOpenRequestToken.value += 1
+                                                readerViewModel.searchBookInfo.value = bookInfo ?: BookInfo(route.filePath)
+                                                readerViewModel.searchOpenRequestToken.intValue += 1
                                             },
                                             onOpenBookInfo = { bookInfo ->
                                                 openBookInfoFresh(bookInfo) { freshBookInfo ->
@@ -1090,12 +1040,12 @@ open class LibraryActivity : AppCompatActivity() {
                                                 }
                                             },
                                             onOpenBookmarkEdit = { bookmark, isNew, actionsListener ->
-                                                composeBookmarkEditRequest = BookmarkEditRequest(
+                                                readerViewModel.bookmarkEditRequest.value = ReaderViewModel.BookmarkEditRequest(
                                                     bookmark = Bookmark(bookmark),
                                                     isNew = isNew,
                                                     actionsListener = actionsListener
                                                 )
-                                                mReaderBookmarkEditOpenRequestToken.value += 1
+                                                readerViewModel.bookmarkEditOpenRequestToken.intValue += 1
                                             },
                                             onOpenLibrary = { pageNo ->
                                                 closeReaderRoute(navController, openLibraryFallback = true)
@@ -1107,8 +1057,8 @@ open class LibraryActivity : AppCompatActivity() {
                                                 )
                                             },
                                             onOpenBookmarks = {
-                                                composeReaderBookmarks = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
-                                                mReaderBookmarksOpenRequestToken.value += 1
+                                                readerViewModel.readerBookmarks.value = mRouteReaderView?.getUserBookmarksSnapshot() ?: emptyList()
+                                                readerViewModel.bookmarksOpenRequestToken.intValue += 1
                                             }
                                         )
                                     },
@@ -1371,18 +1321,7 @@ open class LibraryActivity : AppCompatActivity() {
         mRouteReaderHost = null
         mRouteReaderLoadedPath = null
         mReaderRouteState.value = null
-        mReaderMenuOpenRequestToken.value = 0
-        mReaderTocOpenRequestToken.value = 0
-        mReaderGoOpenRequestToken.value = 0
-        mReaderTtsOpenRequestToken.value = 0
-        mReaderStyleOpenRequestToken.value = 0
-        mReaderSelectionOpenRequestToken.value = 0
-        mReaderSearchOpenRequestToken.value = 0
-        mReaderBookmarksOpenRequestToken.value = 0
-        mReaderBookmarkEditOpenRequestToken.value = 0
-        mReaderProgressVisible.value = false
-        mReaderProgressState.value = ProgressState()
-        mImageViewerControlsState.value = null
+        readerViewModel.resetPanelTokens()
         mComposeReaderSelectionCallbacks = null
         applyWindowInsets()
         NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostDisposed")
@@ -1766,12 +1705,6 @@ private object LibraryRoutes {
     const val Reader = "reader"
     const val Search = "search"
 }
-
-private data class BookmarkEditRequest(
-    val bookmark: Bookmark,
-    val isNew: Boolean,
-    val actionsListener: BookmarkEditActionsListener
-)
 
 private data class ReaderSelectionCallbacks(
     val onCopyToClipboard: () -> Unit,

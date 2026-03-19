@@ -213,10 +213,7 @@ class ReaderView : SurfaceView, Recyclable {
     private var mCurrentUpdateCacheTask: UpdateCacheTask? = null
     private val mUpdateCacheLocker = Any()
     private var mImageViewer: ImageViewer? = null
-    private val mReaderPanelLauncher = ReaderPanelLauncher(
-        activityControlProvider = { activityControl },
-        bookInfoProvider = { mBookInfo }
-    )
+
     private val mReaderAnimationMathHelper = ReaderAnimationMathHelper()
     private val mReaderAnimationStateHelper = ReaderAnimationStateHelper()
     private val mReaderGestureAnimationHelper = ReaderGestureAnimationHelper()
@@ -4740,15 +4737,28 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun showDocContents() {
-        mReaderPanelLauncher.showDocContents()
+        val handled = activityControl?.openTOCPanel() ?: false
+        if (!handled) {
+            log.warn("showDocContents(): compose host did not handle TOC panel request")
+        }
     }
 
     private fun showGoPanel() {
-        mReaderPanelLauncher.showGoPanel()
+        val handled = activityControl?.openGoPanel() ?: false
+        if (!handled) {
+            log.warn("showGoPanel(): compose host did not handle Go panel request")
+        }
     }
 
     private fun showBookmarks() {
-        mReaderPanelLauncher.showBookmarks()
+        mBookInfo?.let {
+            val handled = activityControl?.openBookmarks(it) ?: false
+            if (!handled) {
+                log.warn("showBookmarks(): compose host did not handle bookmarks panel request")
+            }
+        } ?: run {
+            log.error("No opened documents!")
+        }
     }
 
     private fun buildStylePanelSnapshot(): Pair<SRProperties, String> {
@@ -4801,62 +4811,99 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun showStylePanel() {
-        mReaderPanelLauncher.showStylePanel()
+        val handled = activityControl?.openStylePanel() ?: false
+        if (!handled) {
+            log.warn("showStylePanel(): compose host did not handle style panel request")
+        }
     }
 
     private fun showReaderMenuPanel() {
-        mReaderPanelLauncher.showReaderMenuPanel()
+        val handled = activityControl?.openReaderMenu() ?: false
+        if (!handled) {
+            log.warn("showReaderMenuPanel(): compose host did not handle reader menu request")
+        }
     }
 
     private fun showSelectionPanel(active: Boolean) {
-        mReaderPanelLauncher.showSelectionPanel(
-            active = active,
-            currentSelectionProvider = { mCurrentSelection },
-            readingDurationProvider = { bookReadingDuration },
-            setStickyWordBoundary = { value -> mSelectionStickyWordBoundaries = value },
-            onPanelHandled = { handled ->
-                if (handled) {
-                    mSelectionPanelActive = true
-                } else {
-                    log.warn("showSelectionPanel(): compose host did not handle selection panel request")
-                    mSelectionPanelActive = false
+        val handled = activityControl?.openSelectionPanel(
+            onCopyToClipboard = {
+                mCurrentSelection?.let { sel ->
+                    mBookInfo?.let { bookInfo ->
+                        sel.text?.takeIf { it.isNotEmpty() }?.let { text ->
+                            activityControl?.copyBookQuote(bookInfo, text)
+                        }
+                    }
                 }
             },
-            onCopyToClipboard = { bookInfo, text ->
-                activityControl?.copyBookQuote(bookInfo, text)
-            },
-            onShare = { bookInfo, text ->
-                activityControl?.shareBookQuote(bookInfo, text)
-            },
-            onNewBookmark = { bookmark, bookInfo ->
-                activityControl?.showBookmarkEditFragment(
-                    bookmark,
-                    true,
-                    object : BookmarkEditActionsListener {
-                        override fun onAddBookmark(bookmark: Bookmark) {
-                            if (bookInfo.addBookmark(bookmark)) {
-                                saveCurrentBookInfo()
-                                BackgroundThread.postBackground {
-                                    mDoc.setBookmarks(bookInfo)
-                                    invalidateImageCache()
-                                    asyncDrawPage()
-                                }
-                            }
+            onShare = {
+                mCurrentSelection?.let { sel ->
+                    mBookInfo?.let { bookInfo ->
+                        sel.text?.takeIf { it.isNotEmpty() }?.let { text ->
+                            activityControl?.shareBookQuote(bookInfo, text)
                         }
-
-                        override fun onRemoveBookmark(bookmark: Bookmark) {}
                     }
-                )
+                }
             },
-            onOpenDictionary = { text ->
-                activityControl?.openExternalDictionary(text)
+            onNewBookmark = {
+                mCurrentSelection?.let { sel ->
+                    mBookInfo?.let { bookInfo ->
+                        sel.text?.takeIf { it.isNotEmpty() }?.let { text ->
+                            val bookmark = Bookmark().apply {
+                                type = Bookmark.TYPE_COMMENT
+                                startPos = sel.startXPtr
+                                endPos = sel.endXPtr
+                                titleText = sel.chapter
+                                posText = text
+                                percent = sel.percent
+                                readingTime = bookReadingDuration
+                            }
+                            activityControl?.showBookmarkEditFragment(
+                                bookmark,
+                                true,
+                                object : BookmarkEditActionsListener {
+                                    override fun onAddBookmark(bookmark: Bookmark) {
+                                        if (bookInfo.addBookmark(bookmark)) {
+                                            saveCurrentBookInfo()
+                                            BackgroundThread.postBackground {
+                                                mDoc.setBookmarks(bookInfo)
+                                                invalidateImageCache()
+                                                asyncDrawPage()
+                                            }
+                                        }
+                                    }
+
+                                    override fun onRemoveBookmark(bookmark: Bookmark) {}
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            onOpenDictionary = {
+                mCurrentSelection?.let { sel ->
+                    sel.text?.takeIf { it.isNotEmpty() }?.let { text ->
+                        activityControl?.openExternalDictionary(text)
+                    }
+                }
+            },
+            onStickToWordBoundary = { value -> mSelectionStickyWordBoundaries = value }
+        ) ?: false
+        if (handled && active) {
+            mSelectionPanelActive = true
+        } else {
+            if (!handled) {
+                log.warn("showSelectionPanel(): compose host did not handle selection panel request")
             }
-        )
+            mSelectionPanelActive = false
+        }
     }
 
     private fun showTTSPanel() {
-        val handled = mReaderPanelLauncher.showTTSPanel()
+        val handled = activityControl?.openTTSPanel() ?: false
         mTTSPanelVisible = handled
+        if (!handled) {
+            log.warn("showTTSPanel(): compose host did not handle TTS panel request")
+        }
     }
 
     private fun startTTSControlService() {

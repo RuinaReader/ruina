@@ -70,22 +70,10 @@ fun ReaderScreen(
     route: ReaderRoute,
     navController: NavController,
     isFullscreen: Boolean = false,
-    menuOpenRequestToken: Int = 0,
-    tocOpenRequestToken: Int = 0,
-    goOpenRequestToken: Int = 0,
-    ttsOpenRequestToken: Int = 0,
-    styleOpenRequestToken: Int = 0,
-    selectionOpenRequestToken: Int = 0,
-    searchOpenRequestToken: Int = 0,
-    bookmarksOpenRequestToken: Int = 0,
-    bookmarkEditOpenRequestToken: Int = 0,
     isBackHandlerEnabled: Boolean = true,
     searchDbServiceAccessor: DBServiceAccessor? = null,
     searchDocView: LVDocViewWrapper? = null,
     searchBookInfo: BookInfo? = null,
-    bookmarkItems: List<Bookmark> = emptyList(),
-    bookmarkEditItem: Bookmark? = null,
-    bookmarkEditIsNew: Boolean = false,
     onSearchResultClick: (SearchResultItem) -> Unit = {},
     onBookmarkOpen: (Bookmark) -> Unit = {},
     onBookmarkEdit: (Bookmark) -> Unit = {},
@@ -113,9 +101,6 @@ fun ReaderScreen(
     onRequestGoState: () -> Pair<Int, Int>? = { null },
     onRequestTtsState: () -> ReaderTtsUiState? = { null },
     onRequestStyleSnapshot: () -> Pair<SRProperties, String>? = { null },
-    onIsProgressVisible: () -> Boolean = { false },
-    onRequestProgressState: () -> ProgressState? = { null },
-    onRequestImageViewerState: () -> ImageViewerControlsState? = { null },
     onSelectTocPage: (Int) -> Unit = {},
     onGoPrevChapter: () -> Unit = {},
     onGoNextChapter: () -> Unit = {},
@@ -175,14 +160,14 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(menuOpenRequestToken) {
-        if (menuOpenRequestToken > 0) {
+    LaunchedEffect(viewModel.menuOpenRequestToken.intValue) {
+        if (viewModel.menuOpenRequestToken.intValue > 0) {
             showReaderMenu = true
         }
     }
 
-    LaunchedEffect(tocOpenRequestToken) {
-        if (tocOpenRequestToken > 0) {
+    LaunchedEffect(viewModel.tocOpenRequestToken.intValue) {
+        if (viewModel.tocOpenRequestToken.intValue > 0) {
             val snapshot = onRequestTocSnapshot() ?: return@LaunchedEffect
             tocEntries = snapshot.first
             tocCurrentPage = snapshot.second
@@ -190,8 +175,8 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(goOpenRequestToken) {
-        if (goOpenRequestToken > 0) {
+    LaunchedEffect(viewModel.goOpenRequestToken.intValue) {
+        if (viewModel.goOpenRequestToken.intValue > 0) {
             val snapshot = onRequestGoState() ?: return@LaunchedEffect
             goCurrentPage = snapshot.first
             goPageCount = snapshot.second
@@ -199,43 +184,44 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(ttsOpenRequestToken) {
-        if (ttsOpenRequestToken > 0) {
+    LaunchedEffect(viewModel.ttsOpenRequestToken.intValue) {
+        if (viewModel.ttsOpenRequestToken.intValue > 0) {
             val snapshot = onRequestTtsState() ?: return@LaunchedEffect
             ttsState = snapshot
             showReaderTts = true
         }
     }
 
-    LaunchedEffect(styleOpenRequestToken) {
-        if (styleOpenRequestToken > 0) {
+    LaunchedEffect(viewModel.styleOpenRequestToken.intValue) {
+        if (viewModel.styleOpenRequestToken.intValue > 0) {
             styleSnapshot = onRequestStyleSnapshot()
             showReaderStyle = styleSnapshot != null
         }
     }
 
-    LaunchedEffect(selectionOpenRequestToken) {
-        if (selectionOpenRequestToken > 0) {
+    LaunchedEffect(viewModel.selectionOpenRequestToken.intValue) {
+        if (viewModel.selectionOpenRequestToken.intValue > 0) {
             showReaderSelection = true
         }
     }
 
-    LaunchedEffect(searchOpenRequestToken) {
-        if (searchOpenRequestToken > 0) {
+    LaunchedEffect(viewModel.searchOpenRequestToken.intValue) {
+        if (viewModel.searchOpenRequestToken.intValue > 0) {
             showReaderSearch = true
         }
     }
 
-    LaunchedEffect(bookmarksOpenRequestToken) {
-        if (bookmarksOpenRequestToken > 0) {
+    LaunchedEffect(viewModel.bookmarksOpenRequestToken.intValue) {
+        if (viewModel.bookmarksOpenRequestToken.intValue > 0) {
             showReaderBookmarks = true
         }
     }
 
-    LaunchedEffect(bookmarkEditOpenRequestToken) {
-        if (bookmarkEditOpenRequestToken > 0 && bookmarkEditItem != null) {
-            activeBookmarkEditItem = Bookmark(bookmarkEditItem)
-            activeBookmarkEditIsNew = bookmarkEditIsNew
+    LaunchedEffect(viewModel.bookmarkEditOpenRequestToken.intValue) {
+        val editReq = viewModel.bookmarkEditRequest.value
+        if (viewModel.bookmarkEditOpenRequestToken.intValue > 0 && editReq?.bookmark != null) {
+            activeBookmarkEditItem = Bookmark(editReq.bookmark)
+            activeBookmarkEditIsNew = editReq.isNew
             showReaderBookmarkEdit = true
         }
     }
@@ -503,7 +489,7 @@ fun ReaderScreen(
             if (showReaderBookmarks) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     ReaderBookmarksScreen(
-                        bookmarks = bookmarkItems,
+                        bookmarks = viewModel.readerBookmarks.value,
                         onBack = { showReaderBookmarks = false },
                         onAddBookmark = {
                             onNewBookmark()
@@ -554,8 +540,8 @@ fun ReaderScreen(
                 }
             }
 
-            val currentProgressState = onRequestProgressState()
-            if (onIsProgressVisible() && currentProgressState != null) {
+            val currentProgressState = viewModel.progressState.value
+            if (viewModel.progressVisible.value && currentProgressState.taskName.isNotEmpty()) {
                 Dialog(
                     onDismissRequest = {},
                     properties = DialogProperties(
@@ -567,7 +553,7 @@ fun ReaderScreen(
                 }
             }
 
-            val currentImageControls = imageViewerControlsState ?: onRequestImageViewerState()?.also { imageViewerControlsState = it }
+            val currentImageControls = imageViewerControlsState ?: viewModel.imageViewerControlsState.value?.also { imageViewerControlsState = it }
             if (currentImageControls != null) {
                 ReaderImageViewerSheet(state = currentImageControls)
             }
