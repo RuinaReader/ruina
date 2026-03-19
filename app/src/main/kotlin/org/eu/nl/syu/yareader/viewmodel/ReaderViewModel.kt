@@ -164,6 +164,20 @@ class ReaderViewModel(
 
     val batteryState = mutableStateOf(BatteryUiState())
 
+    // ── Brightness indicator (for Compose overlay) ──
+
+    data class BrightnessUiState(
+        val level: Int = -1,
+        val visible: Boolean = false,
+        val isLeftEdge: Boolean = false
+    )
+
+    val brightnessState = mutableStateOf(BrightnessUiState())
+
+    // ── Position info (for Compose snackbar) ──
+
+    val positionInfoMessage = mutableStateOf<String?>(null)
+
     // ── Engine reference ──
     // Set by LibraryActivity when the engine surface is attached.
 
@@ -193,6 +207,8 @@ class ReaderViewModel(
         readerBookmarks.value = emptyList()
         bookmarkEditRequest.value = null
         searchBookInfo.value = null
+        brightnessState.value = BrightnessUiState()
+        positionInfoMessage.value = null
     }
 
     override fun onCleared() {

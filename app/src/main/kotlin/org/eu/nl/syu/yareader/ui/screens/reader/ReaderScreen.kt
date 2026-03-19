@@ -3,16 +3,22 @@ package org.eu.nl.syu.yareader.ui.screens.reader
 import android.os.BatteryManager
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BatteryChargingFull
@@ -39,7 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -376,6 +384,15 @@ fun ReaderScreen(
                 }
             }
 
+                // Brightness indicator overlay
+                val brightness = readerViewModel.brightnessState.value
+                if (brightness.visible) {
+                    BrightnessIndicatorOverlay(
+                        level = brightness.level,
+                        isLeftEdge = brightness.isLeftEdge
+                    )
+                }
+
             if (showReaderMenu) {
                 ModalBottomSheet(onDismissRequest = { showReaderMenu = false }) {
                     ReaderMenuScreen(
@@ -623,6 +640,110 @@ fun ReaderScreen(
             val currentImageControls = imageViewerControlsState ?: readerViewModel.imageViewerControlsState.value?.also { imageViewerControlsState = it }
             if (currentImageControls != null) {
                 ReaderImageViewerSheet(state = currentImageControls)
+            }
+
+            // Position info snackbar
+            val posMessage = readerViewModel.positionInfoMessage.value
+            if (posMessage != null) {
+                LaunchedEffect(posMessage) {
+                    kotlinx.coroutines.delay(3000)
+                    readerViewModel.positionInfoMessage.value = null
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 32.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.inverseSurface,
+                        shadowElevation = 6.dp
+                    ) {
+                        Text(
+                            text = posMessage,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.inverseOnSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrightnessIndicatorOverlay(
+    level: Int,
+    isLeftEdge: Boolean
+) {
+    var visible by remember { mutableStateOf(true) }
+    
+    // Trigger fade-out after 1 second
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1000)
+        visible = false
+    }
+    
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 500),
+        label = "brightness_fade"
+    )
+    
+    if (alpha > 0.01f) {
+        val containerColor = MaterialTheme.colorScheme.surface
+        val primaryColor = MaterialTheme.colorScheme.primary
+        val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
+        
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = if (isLeftEdge) Alignment.CenterStart else Alignment.CenterEnd
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .width(48.dp)
+                    .height(192.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(containerColor.copy(alpha = 0.8f * alpha))
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom
+            ) {
+                // Brightness value text
+                val displayText = if (level >= 0) {
+                    "${level}%"
+                } else {
+                    "Auto"
+                }
+                Text(
+                    text = displayText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = primaryColor.copy(alpha = alpha),
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                
+                // Progress bar
+                Box(
+                    modifier = Modifier
+                        .width(8.dp)
+                        .weight(1f)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(primaryContainerColor.copy(alpha = alpha))
+                ) {
+                    if (level > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(level / 100f)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(primaryColor.copy(alpha = alpha))
+                                .align(Alignment.BottomCenter)
+                        )
+                    }
+                }
             }
         }
     }
