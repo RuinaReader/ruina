@@ -614,4 +614,6 @@
     <string name="failed_to_setup_sync_folder">Failed to setup sync folder</string>
     <string name="change_folder">Change folder</string>
     <string name="force_import">Force import</string>
+    <string name="general">General</string>
+    <string name="appearance">Appearance</string>
 </resources>

@@ -114,9 +114,7 @@ open class LibraryActivity : AppCompatActivity() {
             applyReaderCutoutModeSetting()
             mRouteReaderHost?.requestApplyInsets()
             val settingsManager = mSettingsManager
-            if (settingsManager != null) {
-                settingsManager.setSetting(PropNames.App.FULLSCREEN, value, true)
-            }
+            settingsManager?.setSetting(PropNames.App.FULLSCREEN, value, true)
         }
 
         override fun setSetting(name: String, value: Any, notify: Boolean) {

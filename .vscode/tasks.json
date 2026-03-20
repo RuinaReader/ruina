@@ -14,6 +14,24 @@
 				"$gradle"
 			],
 			"group": "build"
+		},
+		{
+			"label": "YA Reader: Live Logs",
+			"type": "shell",
+			"command": "clear && adb shell am start -n org.eu.nl.syu.yareader.full/org.eu.nl.syu.yareader.StartupActivity && sleep 1 && adb logcat --pid=$(adb shell pidof -s org.eu.nl.syu.yareader.full) -v color | grep --line-buffered -v \"setRequestedFrameRate\"",
+			"problemMatcher": [],
+			"presentation": {
+				"echo": false,
+				"reveal": "always",
+				"focus": true,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			}
 		}
 	]
 }

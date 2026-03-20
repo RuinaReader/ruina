@@ -32,10 +32,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +56,11 @@ import java.util.*
 
 sealed class SettingsSubScreen {
     object Main : SettingsSubScreen()
+    object General : SettingsSubScreen()
+    object Appearance : SettingsSubScreen()
+    object Controls : SettingsSubScreen()
+    object BackupRestore : SettingsSubScreen()
+    object Debug : SettingsSubScreen()
     object GenericFonts : SettingsSubScreen()
     data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen()
     object KeyActions : SettingsSubScreen()
@@ -61,7 +74,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit
 ) {
-    var currentScreen by remember { mutableOf<SettingsSubScreen>(SettingsSubScreen.Main) }
+    var currentScreen by remember { mutableStateOf<SettingsSubScreen>(SettingsSubScreen.Main) }
     val properties by viewModel.properties.collectAsState()
     val importInfoDialogMessage by viewModel.importInfoDialogMessage.collectAsState()
 
@@ -80,6 +93,11 @@ fun SettingsScreen(
                     Text(
                         when (val screen = currentScreen) {
                             is SettingsSubScreen.Main -> stringResource(R.string.action_settings)
+                            is SettingsSubScreen.General -> stringResource(R.string.general)
+                            is SettingsSubScreen.Appearance -> stringResource(R.string.appearance)
+                            is SettingsSubScreen.Controls -> stringResource(R.string.control)
+                            is SettingsSubScreen.BackupRestore -> stringResource(R.string.category_backup_restore)
+                            is SettingsSubScreen.Debug -> stringResource(R.string.title_debug)
                             is SettingsSubScreen.GenericFonts -> stringResource(R.string.generic_font_families)
                             is SettingsSubScreen.TapActions -> {
                                 when (screen.type) {
@@ -107,6 +125,11 @@ fun SettingsScreen(
         Box(modifier = Modifier.padding(padding)) {
             when (val screen = currentScreen) {
                 is SettingsSubScreen.Main -> MainSettings(viewModel) { currentScreen = it }
+                is SettingsSubScreen.General -> GeneralSettings(viewModel)
+                is SettingsSubScreen.Appearance -> AppearanceSettings(viewModel)
+                is SettingsSubScreen.Controls -> ControlsSettings(viewModel) { currentScreen = it }
+                is SettingsSubScreen.BackupRestore -> BackupRestoreSettings(viewModel)
+                is SettingsSubScreen.Debug -> DebugSettings(viewModel)
                 is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel)
                 is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type)
                 is SettingsSubScreen.KeyActions -> KeyActionsSettings(viewModel)
@@ -130,40 +153,117 @@ fun SettingsScreen(
     }
 }
 
+// --- Category Tile ---
+
+@Composable
+fun CategoryTile(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clickable { onClick() },
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(28.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+// --- Main Settings (Category Tiles) ---
+
 @Composable
 fun MainSettings(
     viewModel: SettingsViewModel,
     onNavigate: (SettingsSubScreen) -> Unit
 ) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 8.dp)
+    ) {
+        item {
+            CategoryTile(
+                icon = Icons.Filled.Settings,
+                title = stringResource(R.string.general),
+                onClick = { onNavigate(SettingsSubScreen.General) }
+            )
+        }
+        item {
+            CategoryTile(
+                icon = Icons.Filled.Palette,
+                title = stringResource(R.string.appearance),
+                onClick = { onNavigate(SettingsSubScreen.Appearance) }
+            )
+        }
+        item {
+            CategoryTile(
+                icon = Icons.Filled.AutoFixHigh,
+                title = stringResource(R.string.rendering),
+                onClick = { onNavigate(SettingsSubScreen.Rendering) }
+            )
+        }
+        item {
+            CategoryTile(
+                icon = Icons.Filled.TouchApp,
+                title = stringResource(R.string.control),
+                onClick = { onNavigate(SettingsSubScreen.Controls) }
+            )
+        }
+        item {
+            CategoryTile(
+                icon = Icons.Filled.Headphones,
+                title = stringResource(R.string.read_aloud),
+                onClick = { onNavigate(SettingsSubScreen.TTS) }
+            )
+        }
+        item {
+            CategoryTile(
+                icon = Icons.Filled.Sync,
+                title = stringResource(R.string.category_backup_restore),
+                onClick = { onNavigate(SettingsSubScreen.BackupRestore) }
+            )
+        }
+        item {
+            CategoryTile(
+                icon = Icons.Filled.BugReport,
+                title = stringResource(R.string.title_debug),
+                onClick = { onNavigate(SettingsSubScreen.Debug) }
+            )
+        }
+    }
+}
+
+// --- General Settings ---
+
+@Composable
+fun GeneralSettings(viewModel: SettingsViewModel) {
     val properties by viewModel.properties.collectAsState()
-
-    val exportReadingInfoLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        uri?.let { viewModel.exportReadingInfo(it) }
-    }
-
-    val importReadingInfoLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importReadingInfo(it) }
-    }
 
     LazyColumn {
         item {
-            PreferenceCategory(title = stringResource(R.string.action_options))
-            ListPreference(
-                title = stringResource(R.string.interface_theme),
-                currentValue = properties.getProperty(PropNames.App.THEME),
-                entries = SettingsManager.SUPPORTED_THEMES.associate { it.name to stringResource(it.nameResId) },
-                onValueChange = { viewModel.setSetting(PropNames.App.THEME, it) }
-            )
-            ListPreference(
-                title = stringResource(R.string.interface_language),
-                currentValue = properties.getProperty(PropNames.App.LOCALE),
-                entries = SettingsManager.SUPPORTED_LANGUAGES.associate { it.name to stringResource(it.nameResId) },
-                onValueChange = { viewModel.setSetting(PropNames.App.LOCALE, it) }
-            )
             SwitchPreference(
                 title = stringResource(R.string.fullscreen_mode),
                 checked = properties.getBool(PropNames.App.FULLSCREEN, false),
@@ -180,19 +280,6 @@ fun MainSettings(
                             if (it) "1" else "0"
                         )
                     }
-                )
-            }
-            SwitchPreference(
-                title = stringResource(R.string.night_mode),
-                checked = properties.getBool(PropNames.App.NIGHT_MODE, false),
-                onCheckedChange = { viewModel.setSetting(PropNames.App.NIGHT_MODE, if (it) "1" else "0") }
-            )
-            if (!properties.getBool(PropNames.App.FULLSCREEN, false)) {
-                ListPreference(
-                    title = stringResource(R.string.toolbar_position),
-                    currentValue = properties.getProperty(PropNames.App.TOOLBAR_LOCATION),
-                    entries = stringArrayResource(R.array.toolbar_pos_titles).zip(stringArrayResource(R.array.toolbar_pos_values)).associate { it.second to it.first },
-                    onValueChange = { viewModel.setSetting(PropNames.App.TOOLBAR_LOCATION, it) }
                 )
             }
             ListPreference(
@@ -219,15 +306,59 @@ fun MainSettings(
                 entries = stringArrayResource(R.array.action_on_startup_titles).zip(stringArrayResource(R.array.action_on_startup_values)).associate { it.second to it.first },
                 onValueChange = { viewModel.setSetting(PropNames.App.STARTUP_ACTION, it) }
             )
+        }
+    }
+}
 
-            PreferenceCategory(title = stringResource(R.string.rendering))
-            ClickablePreference(
-                title = stringResource(R.string.rendering),
-                onClick = { onNavigate(SettingsSubScreen.Rendering) }
+// --- Appearance Settings ---
+
+@Composable
+fun AppearanceSettings(viewModel: SettingsViewModel) {
+    val properties by viewModel.properties.collectAsState()
+
+    LazyColumn {
+        item {
+            ListPreference(
+                title = stringResource(R.string.interface_theme),
+                currentValue = properties.getProperty(PropNames.App.THEME),
+                entries = SettingsManager.SUPPORTED_THEMES.associate { it.name to stringResource(it.nameResId) },
+                onValueChange = { viewModel.setSetting(PropNames.App.THEME, it) }
             )
-            
+            ListPreference(
+                title = stringResource(R.string.interface_language),
+                currentValue = properties.getProperty(PropNames.App.LOCALE),
+                entries = SettingsManager.SUPPORTED_LANGUAGES.associate { it.name to stringResource(it.nameResId) },
+                onValueChange = { viewModel.setSetting(PropNames.App.LOCALE, it) }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.night_mode),
+                checked = properties.getBool(PropNames.App.NIGHT_MODE, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.NIGHT_MODE, if (it) "1" else "0") }
+            )
+            if (!properties.getBool(PropNames.App.FULLSCREEN, false)) {
+                ListPreference(
+                    title = stringResource(R.string.toolbar_position),
+                    currentValue = properties.getProperty(PropNames.App.TOOLBAR_LOCATION),
+                    entries = stringArrayResource(R.array.toolbar_pos_titles).zip(stringArrayResource(R.array.toolbar_pos_values)).associate { it.second to it.first },
+                    onValueChange = { viewModel.setSetting(PropNames.App.TOOLBAR_LOCATION, it) }
+                )
+            }
+        }
+    }
+}
+
+// --- Controls Settings ---
+
+@Composable
+fun ControlsSettings(
+    viewModel: SettingsViewModel,
+    onNavigate: (SettingsSubScreen) -> Unit
+) {
+    val properties by viewModel.properties.collectAsState()
+
+    LazyColumn {
+        item {
             PreferenceCategory(title = stringResource(R.string.control))
-            // Double tap mode
             ListPreference(
                 title = stringResource(R.string.double_tap_mode),
                 currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_DOUBLE_TAP_MODE),
@@ -267,7 +398,6 @@ fun MainSettings(
                 currentValue = properties.getProperty(PropNames.App.DICTIONARY),
                 entries = mapOf(
                     ExtDictionaryRegistry.DEFAULT.id to ExtDictionaryRegistry.DEFAULT.name,
-                    // TODO: load other dictionaries if any
                 ),
                 onValueChange = { viewModel.setSetting(PropNames.App.DICTIONARY, it) }
             )
@@ -289,20 +419,36 @@ fun MainSettings(
                 title = stringResource(R.string.keys_actions),
                 onClick = { onNavigate(SettingsSubScreen.KeyActions) }
             )
-            
-            PreferenceCategory(title = stringResource(R.string.read_aloud))
-            ClickablePreference(
-                title = stringResource(R.string.read_aloud_settings),
-                onClick = { onNavigate(SettingsSubScreen.TTS) }
-            )
+        }
+    }
+}
 
-            val syncDirLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.OpenDocumentTree()
-            ) { uri ->
-                uri?.let { viewModel.setSyncDirectory(it) }
-            }
+// --- Backup & Restore Settings ---
 
-            PreferenceCategory(title = stringResource(R.string.category_backup_restore))
+@Composable
+fun BackupRestoreSettings(viewModel: SettingsViewModel) {
+    val properties by viewModel.properties.collectAsState()
+
+    val exportReadingInfoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri?.let { viewModel.exportReadingInfo(it) }
+    }
+
+    val importReadingInfoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.importReadingInfo(it) }
+    }
+
+    val syncDirLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        uri?.let { viewModel.setSyncDirectory(it) }
+    }
+
+    LazyColumn {
+        item {
             ClickablePreference(
                 title = stringResource(R.string.sync_dir),
                 summary = (properties.getProperty(PropNames.App.SYNC_DIR) ?: "").ifEmpty { stringResource(R.string.sync_dir_summary) },
@@ -340,8 +486,18 @@ fun MainSettings(
                     importReadingInfoLauncher.launch(arrayOf("application/json", "application/octet-stream"))
                 }
             )
+        }
+    }
+}
 
-            PreferenceCategory(title = stringResource(R.string.title_debug))
+// --- Debug Settings ---
+
+@Composable
+fun DebugSettings(viewModel: SettingsViewModel) {
+    val properties by viewModel.properties.collectAsState()
+
+    LazyColumn {
+        item {
             SwitchPreference(
                 title = stringResource(R.string.enable_program_logging),
                 checked = properties.getBool(PropNames.App.LOGGING_ALWAYS, false),
@@ -360,6 +516,8 @@ fun MainSettings(
     }
 }
 
+// --- Generic Fonts Settings ---
+
 @Composable
 fun GenericFontsSettings(viewModel: SettingsViewModel) {
     val properties by viewModel.properties.collectAsState()
@@ -367,7 +525,7 @@ fun GenericFontsSettings(viewModel: SettingsViewModel) {
     val monoFontFamilies by viewModel.monospaceFontFamilies.collectAsState()
     val fonts = fontFamilies.associate { it to it }
     val monoFonts = monoFontFamilies.associate { it to it }
-    
+
     LazyColumn {
         item {
             ListPreference(
@@ -404,10 +562,12 @@ fun GenericFontsSettings(viewModel: SettingsViewModel) {
     }
 }
 
+// --- Rendering Settings ---
+
 @Composable
 fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScreen) -> Unit) {
     val properties by viewModel.properties.collectAsState()
-    
+
     LazyColumn {
         item {
             PreferenceCategory(title = stringResource(R.string.category_rendering_title))
@@ -497,11 +657,13 @@ fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScre
     }
 }
 
+// --- Tap Actions Settings ---
+
 @Composable
 fun TapActionsSettings(viewModel: SettingsViewModel, type: SettingsManager.PressOrTapType) {
     val properties by viewModel.properties.collectAsState()
     val actionOptions = ReaderActionRegistry.AVAILABLE_ACTIONS.associate { it.id to stringResource(it.nameResId) }
-    
+
     LazyColumn {
         item {
             for (zone in 0..8) {
@@ -540,6 +702,8 @@ private fun getTapZoneNameResId(zone: Int): Int {
         else -> R.string.stub
     }
 }
+
+// --- Key Actions Settings ---
 
 @Composable
 fun KeyActionsSettings(viewModel: SettingsViewModel) {
@@ -752,13 +916,14 @@ fun KeyActionsSettings(viewModel: SettingsViewModel) {
     }
 }
 
+// --- TTS Settings ---
+
 @Composable
 fun TTSSettings(viewModel: SettingsViewModel) {
     val properties by viewModel.properties.collectAsState()
     val engines by viewModel.ttsEngines.collectAsState()
     val languages by viewModel.ttsLanguages.collectAsState()
     val voices by viewModel.ttsVoices.collectAsState()
-    val dictSize by viewModel.dictionarySize.collectAsState()
 
     val importDictLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.importTTSDictionary(it) }
@@ -824,19 +989,19 @@ fun ClickablePreference(
     onClick: () -> Unit
 ) {
     ListItem(
-        headlineContent = { 
+        headlineContent = {
             Text(
                 text = title,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            ) 
+            )
         },
-        supportingContent = summary?.let { 
-            { 
+        supportingContent = summary?.let {
+            {
                 Text(
                     text = it,
                     color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                ) 
-            } 
+                )
+            }
         },
         modifier = Modifier.clickable(enabled = enabled) { onClick() }
     )
@@ -851,19 +1016,19 @@ fun SwitchPreference(
     onCheckedChange: (Boolean) -> Unit
 ) {
     ListItem(
-        headlineContent = { 
+        headlineContent = {
             Text(
                 text = title,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            ) 
+            )
         },
-        supportingContent = summary?.let { 
-            { 
+        supportingContent = summary?.let {
+            {
                 Text(
                     text = it,
                     color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                ) 
-            } 
+                )
+            }
         },
         trailingContent = {
             Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
@@ -883,17 +1048,17 @@ fun ListPreference(
     var showDialog by remember { mutableStateOf(false) }
 
     ListItem(
-        headlineContent = { 
+        headlineContent = {
             Text(
                 text = title,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            ) 
+            )
         },
-        supportingContent = { 
+        supportingContent = {
             Text(
                 text = entries[currentValue] ?: stringResource(R.string.value_not_set),
                 color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-            ) 
+            )
         },
         modifier = Modifier.clickable(enabled = enabled) { showDialog = true }
     )
@@ -930,6 +1095,3 @@ fun ListPreference(
         )
     }
 }
-
-// Helper
-private fun <T> mutableOf(value: T) = mutableStateOf(value)
