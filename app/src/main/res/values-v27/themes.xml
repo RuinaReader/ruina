@@ -30,4 +30,11 @@
         <item name="android:windowLightNavigationBar">false</item>
     </style>
 
+    <style name="AppTheme.DayNight" parent="BaseAppTheme.DayNight">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- Navigation bar light flag -->
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
 </resources>

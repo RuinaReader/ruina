@@ -17,4 +17,8 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
+    <style name="AppTheme.DayNight" parent="BaseAppTheme.DayNight">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
 </resources>
