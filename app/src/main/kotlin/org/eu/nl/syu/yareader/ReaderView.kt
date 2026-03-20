@@ -2944,7 +2944,11 @@ class ReaderView : SurfaceView, Recyclable {
                         bi.setLastPosition(bmk)
                         mLastSavedBookmark = bmk
                     }
-                    log.verbose("saving book info (position=${bi.lastPosition?.percent})")
+                    log.debug(
+                        "saveCurrentBookInfo: posText='${bi.lastPosition?.posText}', " +
+                        "percent=${bi.lastPosition?.percent}, " +
+                        "readingTime=${bi.lastPosition?.readingTime}"
+                    )
                     bi.updateAccess()
                     dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                         override fun run(binder: DBServiceBinder) {
@@ -4385,6 +4389,20 @@ class ReaderView : SurfaceView, Recyclable {
             bmk.timeStamp = System.currentTimeMillis()
             bmk.type = Bookmark.TYPE_LAST_POSITION
             bmk.readingTime = bookReadingDuration
+            // Override posText with page counter when available (e.g. "42/100")
+            // The native engine may provide posText as text excerpt for some formats (EPUB)
+            val pageCount = mCurrentPageCache?.position?.pageCount ?: -1
+            val pageNo = mCurrentPageCache?.position?.pageNo?.plus(1) ?: -1
+            if (pageCount > 0 && pageNo > 0) {
+                bmk.posText = "$pageNo/$pageCount"
+            }
+            log.debug(
+                "getCurrentPositionBookmark: posText='${bmk.posText}', " +
+                "percent=${bmk.percent}, " +
+                "pageNo=$pageNo, pageCount=$pageCount, " +
+                "startPos=${bmk.startPos?.take(40)}, " +
+                "readingTime=${bmk.readingTime}"
+            )
         }
         return bmk
     }

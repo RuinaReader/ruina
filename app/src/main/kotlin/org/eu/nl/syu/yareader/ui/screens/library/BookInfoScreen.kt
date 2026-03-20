@@ -36,9 +36,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.HorizontalDivider
@@ -86,11 +88,14 @@ import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.SRLog
 import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+private val bookInfoLog = SRLog.create("BookInfoScreen")
 
 private enum class PendingExitAction {
     Close,
@@ -143,6 +148,29 @@ fun BookInfoScreen(
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(initialBookInfo.id) {
+        val lp = initialBookInfo.lastPosition
+        val posText = lp?.posText
+        val looksLikePageCounter = posText?.contains("/") == true && posText.matches(Regex("^\\d+/\\d+$"))
+        bookInfoLog.debug(
+            "bookmark loaded: id=${initialBookInfo.id}, " +
+            "lastPosition=${if (lp != null) "present" else "null"}, " +
+            "posText='${posText?.take(80)}', " +
+            "posTextLooksLikePageCounter=$looksLikePageCounter, " +
+            "percent=${lp?.percent}, " +
+            "readingTime=${lp?.readingTime}, " +
+            "startPos=${lp?.startPos?.take(40)}, " +
+            "initialPageCounter=$initialPageCounter, " +
+            "maxPageCount=$maxPageCount"
+        )
+        if (!looksLikePageCounter && posText != null) {
+            bookInfoLog.debug(
+                "note: posText contains book excerpt (from before page counter fix). " +
+                "Re-opening the book will update posText to page counter format."
+            )
+        }
+    }
 
     fun currentReadingTimeMillis(): Long {
         val hours = readingHours.filter { it.isDigit() }.toIntOrNull()?.coerceAtLeast(0) ?: 0
@@ -224,7 +252,7 @@ fun BookInfoScreen(
                 (baseline.lastPosition?.readingTime ?: 0L) != currentReadingTimeMillis() ||
                 (baseline.lastPosition?.percent ?: 0) != currentReadingPercentHundredths() ||
                 ((maxPageCount != null && maxPageCount > 0) &&
-                    (baseline.lastPosition?.posText ?: "") != (pageCounterTextOrNull() ?: ""))
+                    (baseline.lastPosition?.posText) != pageCounterTextOrNull())
     }
 
     fun requestExit(action: PendingExitAction) {
@@ -315,6 +343,16 @@ fun BookInfoScreen(
     Scaffold(
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState)
+        },
+        floatingActionButton = {
+            if (hasUnsavedChanges()) {
+                FloatingActionButton(onClick = { saveInfo(showFeedback = true) }) {
+                    Icon(
+                        imageVector = Icons.Filled.Save,
+                        contentDescription = stringResource(R.string.apply)
+                    )
+                }
+            }
         },
         topBar = {
             TopAppBar(
@@ -586,12 +624,7 @@ fun BookInfoScreen(
                 label = { Text(stringResource(R.string.annotation)) }
             )
 
-            Button(
-                onClick = { saveInfo(showFeedback = true) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.apply))
-            }
+            Spacer(modifier = Modifier.height(80.dp))
         }
     }
 
