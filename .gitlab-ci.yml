@@ -42,9 +42,6 @@ build-thirdparty:
     - cd $CI_PROJECT_DIR/tools/thirdparty-bldtool
     - echo -e "CFLAGS=\"-fPIC -DPIC\"\nCXXFLAGS=\"\$CFLAGS\"\nANDROID_HOME=${CI_PROJECT_DIR}/android-sdk\nANDROID_NDK_ROOT=${CI_PROJECT_DIR}/android-sdk/ndk/${ANDROID_NDK_VERSION}\nANDROID_CMAKE=${CI_PROJECT_DIR}/android-sdk/cmake/${ANDROID_CMAKE_VERSION}\nANDROID_NDK_HOST_TAG=linux-x86_64\nMAKEOPTS=\"-j10\"\nANDROID_PAGE_SIZE_16K=OFF" > make.conf
     - ./build.sh aarch64-linux-android libpng libjpeg-turbo libwebp freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd
-    - ./build.sh arm-linux-androideabi libpng libjpeg-turbo libwebp freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd
-    - ./build.sh x86_64-linux-android libpng libjpeg-turbo libwebp freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd
-    - ./build.sh i686-linux-android libpng libjpeg-turbo libwebp freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd
   artifacts:
     paths:
       - native-libs
@@ -58,7 +55,7 @@ build-crengine:
   script:
     - cd $CI_PROJECT_DIR/tools/crengine-ng-build
     - echo -e "ANDROID_HOME=${CI_PROJECT_DIR}/android-sdk\nANDROID_NDK_ROOT=${CI_PROJECT_DIR}/android-sdk/ndk/${ANDROID_NDK_VERSION}\nANDROID_CMAKE=${CI_PROJECT_DIR}/android-sdk/cmake/${ANDROID_CMAKE_VERSION}\nANDROID_NDK_HOST_TAG=linux-x86_64\nMAKE_OPTS=\"-j10\"\nANDROID_PAGE_SIZE_16K=OFF\nCRENGINE_CMAKE_EXTRA_ARGS=\"-DWITH_POPPLER=OFF\"" > make.conf
-    - ./build-all.sh release --clean --verbose
+    - ARCH_LIST="arm64-v8a" ./build-all.sh release --clean --verbose
   artifacts:
     paths:
       - native-libs/
@@ -74,7 +71,7 @@ build-app:
     - export ANDROID_HOME=$CI_PROJECT_DIR/android-sdk
     - export ANDROID_SDK_ROOT=$CI_PROJECT_DIR/android-sdk
     - chmod +x ./gradlew
-    - ./gradlew --no-daemon assembleRelease
+    - ./gradlew --no-daemon -Pandroid.injected.abiFilters=arm64-v8a assembleRelease
   artifacts:
     paths:
       - $CI_PROJECT_DIR/app/build/outputs/apk/release/app-release.apk

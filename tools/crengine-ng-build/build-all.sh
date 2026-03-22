@@ -101,7 +101,8 @@ case "${buildtype}" in
 		die "Invalid build type!"
 esac
 
-arch_list="arm64-v8a armeabi-v7a x86_64 x86"
+: "${ARCH_LIST:=arm64-v8a armeabi-v7a x86_64 x86}"
+arch_list="${ARCH_LIST}"
 
 arm64_thirdparty="aarch64-linux-android"
 armeabi_v7a_thirdparty="arm-linux-androideabi"

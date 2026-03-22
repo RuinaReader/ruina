@@ -26,7 +26,8 @@ die()
 	exit 1
 }
 
-arch_list="aarch64-linux-android arm-linux-androideabi x86_64-linux-android i686-linux-android"
+: "${ARCH_LIST:=aarch64-linux-android arm-linux-androideabi x86_64-linux-android i686-linux-android}"
+arch_list="${ARCH_LIST}"
 pkg_list="zlib libpng libjpeg-turbo libwebp freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd"
 
 # cleanup
