@@ -1867,6 +1867,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             val oldValue = BookInfo()
 
             var found = false
+            var foundByFingerprint = false
             if (null != bookInfo.id) {
                 if (findBookBy(
                         oldValue,
@@ -1882,8 +1883,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         DBContract.BookTable.COLUMN_NAME_FINGERPRINT,
                         fileInfo.fingerprint
                     )
-                )
+                ) {
                     found = true
+                    foundByFingerprint = true
+                }
             }
             // There is no need to use findBooksBy() here as there is a chance of overwriting an existing entry
             if (!found && fileInfo.pathNameWA?.isNotEmpty() == true) {
@@ -1899,6 +1902,18 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 // found, updating
                 if (null == bookInfo.id && null != oldValue.id)
                     bookInfo.id = oldValue.id
+                // When found by fingerprint (file was moved), preserve user's metadata
+                // (rating, readingStatus, extraData) and bookmarks from the existing entry
+                if (foundByFingerprint) {
+                    log.debug("book found by fingerprint, preserving user metadata: '${fileInfo.pathNameWA}'")
+                    bookInfo.rating = oldValue.rating
+                    bookInfo.readingStatus = oldValue.readingStatus
+                    bookInfo.extraData = oldValue.extraData
+                    // Preserve bookmarks from existing entry
+                    for (bm in oldValue.allBookmarks) {
+                        bookInfo.addBookmark(Bookmark(bm))
+                    }
+                }
                 if (bookInfo != oldValue) {
                     log.debug("updating book '${fileInfo.pathNameWA}'")
                     val h = QueryHelper(bookInfo, oldValue)
