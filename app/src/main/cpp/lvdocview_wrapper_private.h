@@ -29,7 +29,9 @@
 #include <crtimerutil.h>
 #include <lvdocview.h>
 
+#ifdef CR_HAS_POPPLER
 #include "lvpdfview_wrapper_private.h"
+#endif
 
 class LVDocViewWrapperPrivate {
 public:
@@ -61,6 +63,7 @@ public:
 
   void setPendingViewMode(LVDocViewMode mode) { m_pendingViewMode = mode; }
 
+#ifdef CR_HAS_POPPLER
   bool isPdfDocumentOpened() const {
     return pdfView != nullptr && pdfView->isDocumentOpened();
   }
@@ -68,10 +71,15 @@ public:
   LVPdfViewWrapperPrivate *getPdfView() const { return pdfView; }
 
   void setPdfView(LVPdfViewWrapperPrivate *view) { pdfView = view; }
+#else
+  bool isPdfDocumentOpened() const { return false; }
+#endif
 
 private:
   LVDocView *m_doc;
+#ifdef CR_HAS_POPPLER
   LVPdfViewWrapperPrivate *pdfView;
+#endif
   CRPropRef m_props;
   lUInt32 m_batteryIconColor;
   int m_batteryIconSize;

@@ -11,6 +11,7 @@
 #ifndef LVPDFVIEW_WRAPPER_PRIVATE_H
 #define LVPDFVIEW_WRAPPER_PRIVATE_H
 
+#ifdef CR_HAS_POPPLER
 #include "lvpdfview.h"
 
 class LVPdfViewWrapperPrivate {
@@ -33,5 +34,6 @@ public:
 private:
   LVPdfView *m_view;
 };
+#endif // CR_HAS_POPPLER
 
 #endif // LVPDFVIEW_WRAPPER_PRIVATE_H

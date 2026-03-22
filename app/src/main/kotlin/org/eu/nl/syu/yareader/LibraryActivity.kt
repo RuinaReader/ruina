@@ -1511,6 +1511,15 @@ open class LibraryActivity : AppCompatActivity() {
                 (uri.path?.lowercase()?.endsWith(".pdf") == true)
 
         if (isPdf) {
+            val pdfEnabled = mEngineObjects?.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+            if (!pdfEnabled) {
+                Toast.makeText(
+                    this,
+                    R.string.unfortunately_this_file_type_is_not_supported,
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
             val tmpFile = copyUriToCache(uri, displayName ?: "opened_document.pdf") ?: return
             val absPath = tmpFile.absolutePath
             mRouteReaderLoadedPath = absPath
@@ -1675,6 +1684,16 @@ open class LibraryActivity : AppCompatActivity() {
             val dialog = MessageDialog(
                 R.string.error,
                 R.string.file_is_unavailable_may_not_have_read_permissions
+            )
+            dialog.setButton(MessageDialog.StandardButtons.Ok)
+            dialog.showDialog(this)
+        } else if (
+            bookInfo.fileInfo.fileName?.lowercase()?.endsWith(".pdf") == true &&
+            !(mEngineObjects?.crEngineNGBinding?.isPdfSupportEnabled() ?: false)
+        ) {
+            val dialog = MessageDialog(
+                R.string.error,
+                R.string.unfortunately_this_file_type_is_not_supported
             )
             dialog.setButton(MessageDialog.StandardButtons.Ok)
             dialog.showDialog(this)

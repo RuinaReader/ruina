@@ -32,6 +32,13 @@ android {
         // 1.2.3.4 -> 01020304
         versionCode = 80600
         versionName = "0.8.6"
+
+        val abiFilterProp = project.findProperty("android.injected.abiFilters") as? String
+        if (!abiFilterProp.isNullOrEmpty()) {
+            ndk {
+                abiFilters += abiFilterProp.split(",").map { it.trim() }
+            }
+        }
     }
 
     buildTypes {

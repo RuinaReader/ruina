@@ -342,7 +342,7 @@ class BookCoverManager(
         val pathName = bookInfo.fileInfo.pathNameWA ?: return null
         if (!pathName.contains("://") && !pathName.startsWith("stream:/")) {
             var imgData = crEngineNGBinding.getBookCoverData(pathName)
-            if (imgData == null && pathName.lowercase().endsWith(".pdf")) {
+            if (imgData == null && pathName.lowercase().endsWith(".pdf") && crEngineNGBinding.isPdfSupportEnabled()) {
                 val pdfBitmap = crEngineNGBinding.getPdfCoverBitmap(pathName, maxWidth, maxHeight)
                 if (pdfBitmap != null)
                     imgData = bitmapToPng(pdfBitmap)
@@ -360,7 +360,7 @@ class BookCoverManager(
 
         try {
             var imgData = crEngineNGBinding.getBookCoverData(tmpFile.absolutePath)
-            if (imgData == null && tmpFile.name.lowercase().endsWith(".pdf")) {
+            if (imgData == null && tmpFile.name.lowercase().endsWith(".pdf") && crEngineNGBinding.isPdfSupportEnabled()) {
                 val pdfBitmap = crEngineNGBinding.getPdfCoverBitmap(
                     tmpFile.absolutePath,
                     maxWidth,

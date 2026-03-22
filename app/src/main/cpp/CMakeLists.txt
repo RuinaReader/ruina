@@ -60,6 +60,16 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=hidden")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -flto")
 set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -flto")
 
+# Detect poppler availability
+set(POPPLER_CORE_LIB "${THIRDPARTY_PREFIX}/lib/libpoppler.a")
+set(ICONV_LIB "${THIRDPARTY_PREFIX}/lib/libiconv.a")
+set(CHARSET_LIB "${THIRDPARTY_PREFIX}/lib/libcharset.a")
+
+set(HAVE_POPPLER OFF)
+if (EXISTS "${POPPLER_CORE_LIB}" AND EXISTS "${ICONV_LIB}" AND EXISTS "${CHARSET_LIB}")
+    set(HAVE_POPPLER ON)
+endif ()
+
 set(SRC_LIST
         crengine-ng-jni.cpp
         crengine-ng-binding.cpp
@@ -68,34 +78,32 @@ set(SRC_LIST
         lvtocitem-binding.cpp
         jnigraphicslib.cpp
         lvcolordrawbufex.cpp
-        lvpdfview.cpp
-        lvpdfview_wrapper_private.cpp
         lvdocview_wrapper.cpp
         lvdocview_wrapper_private.cpp
         lvdocviewcallback-jnibridge.cpp
         hyphdataloaderproxy.cpp
 )
 
+if (HAVE_POPPLER)
+    list(APPEND SRC_LIST lvpdfview.cpp lvpdfview_wrapper_private.cpp)
+endif ()
+
 add_library(crengine_ng_jni SHARED ${SRC_LIST})
 
-set(POPPLER_CORE_LIB "${THIRDPARTY_PREFIX}/lib/libpoppler.a")
-if (NOT EXISTS ${POPPLER_CORE_LIB})
-    message(FATAL_ERROR "${POPPLER_CORE_LIB} not exist!")
-endif ()
-set(ICONV_LIB "${THIRDPARTY_PREFIX}/lib/libiconv.a")
-if (NOT EXISTS ${ICONV_LIB})
-    message(FATAL_ERROR "${ICONV_LIB} not exist!")
-endif ()
-set(CHARSET_LIB "${THIRDPARTY_PREFIX}/lib/libcharset.a")
-if (NOT EXISTS ${CHARSET_LIB})
-    message(FATAL_ERROR "${CHARSET_LIB} not exist!")
+if (HAVE_POPPLER)
+    target_compile_definitions(crengine_ng_jni PRIVATE CR_HAS_POPPLER=1)
 endif ()
 
 target_link_libraries(crengine_ng_jni
         ${log-lib}
         ${android-lib}
         crengine-ng::crengine-ng_static
-    ${POPPLER_CORE_LIB}
-        ${ICONV_LIB}
-        ${CHARSET_LIB}
 )
+
+if (HAVE_POPPLER)
+    target_link_libraries(crengine_ng_jni
+            ${POPPLER_CORE_LIB}
+            ${ICONV_LIB}
+            ${CHARSET_LIB}
+    )
+endif ()

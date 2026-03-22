@@ -36,7 +36,9 @@
 #include <lvstreamutils.h>
 #include <lvtinydom_common.h>
 
+#ifdef CR_HAS_POPPLER
 #include "lvpdfview.h"
+#endif
 
 #include <android/log.h>
 
@@ -265,6 +267,7 @@ Java_org_eu_nl_syu_yareader_CREngineNGBinding_getBookCoverData_1native(
   return array;
 }
 
+#ifdef CR_HAS_POPPLER
 /*
  * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
  * Method:    getPdfCoverBitmap_native
@@ -326,6 +329,23 @@ Java_org_eu_nl_syu_yareader_CREngineNGBinding_getPdfCoverBitmap_1native(
     return nullptr;
   }
   return jbitmap;
+}
+#else
+JNIEXPORT jobject JNICALL
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_getPdfCoverBitmap_1native(
+    JNIEnv *, jobject, jstring, jint, jint) {
+  return nullptr;
+}
+#endif
+
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_isPdfSupportEnabled_1native(
+    JNIEnv *, jobject) {
+#ifdef CR_HAS_POPPLER
+  return JNI_TRUE;
+#else
+  return JNI_FALSE;
+#endif
 }
 
 /*

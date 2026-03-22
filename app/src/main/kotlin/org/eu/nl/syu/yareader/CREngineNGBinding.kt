@@ -177,6 +177,10 @@ class CREngineNGBinding {
         }
     }
 
+    fun isPdfSupportEnabled(): Boolean {
+        return isPdfSupportEnabled_native()
+    }
+
     /**
      * Draw book cover into bitmap buffer.
      * If cover image specified, this image will be drawn (resized to buffer size).
@@ -248,6 +252,7 @@ class CREngineNGBinding {
         maxWidth: Int,
         maxHeight: Int
     ): Bitmap?
+    private external fun isPdfSupportEnabled_native(): Boolean
     private external fun drawBookCover_native(
         data: ByteArray?,
         maxWidth: Int,

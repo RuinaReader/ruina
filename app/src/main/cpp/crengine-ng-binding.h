@@ -100,6 +100,15 @@ Java_org_eu_nl_syu_yareader_CREngineNGBinding_getPdfCoverBitmap_1native(
 
 /*
  * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Method:    isPdfSupportEnabled_native
+ * Signature: ()Z
+ */
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_isPdfSupportEnabled_1native(
+    JNIEnv *, jobject);
+
+/*
+ * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
  * Method:    drawBookCover_native
  * Signature:
  * ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Landroid/graphics/Bitmap;

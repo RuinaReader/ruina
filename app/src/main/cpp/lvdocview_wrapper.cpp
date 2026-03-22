@@ -52,6 +52,7 @@ static bool isPdfFileName(const lString32 &fileName) {
   return lower.endsWith(cs32(".pdf"));
 }
 
+#ifdef CR_HAS_POPPLER
 static int getPdfPercent(const LVPdfViewWrapperPrivate *pdfView) {
   const int pageCount = pdfView->getPageCount();
   const int currentPage = pdfView->getCurrentPage();
@@ -110,6 +111,7 @@ static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
   CRLongField(fileinfo, "size")
       .set((stat(filePathUtf8.c_str(), &st) == 0) ? st.st_size : 0);
 }
+#endif // CR_HAS_POPPLER
 
 /*
  * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
@@ -151,6 +153,7 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_loadDocument_1native(
   auto filename = env.fromJavaString(jfilename);
 
   if (isPdfFileName(filename)) {
+#ifdef CR_HAS_POPPLER
     CRLog::info("Loading PDF document %s", LCSTR(filename));
     wrapper->closeBook();
     auto *pdfView = new LVPdfViewWrapperPrivate();
@@ -162,6 +165,10 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_loadDocument_1native(
     }
     wrapper->setPdfView(pdfView);
     return JNI_TRUE;
+#else
+    CRLog::error("PDF support not available, cannot load %s", LCSTR(filename));
+    return JNI_FALSE;
+#endif
   }
 
   LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
@@ -248,6 +255,7 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_renderPageBitmap_1native(
       BitmapAccessorInterface::getInstance()->lock(env, bitmap);
   if (nullptr != drawbuf) {
     if (wrapper->isPdfDocumentOpened()) {
+#ifdef CR_HAS_POPPLER
       auto *pdfView = wrapper->getPdfView();
       bool invertColors = docview->propsGetCurrent()->getIntDef("app.night.mode", 0) != 0;
       if (render_bpp >= 16) {
@@ -268,6 +276,7 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_renderPageBitmap_1native(
               docview->drawPageHeader(drawbuf, headerRc, pageIndex, phi, pageCount);
           }
       }
+#endif
     } else if (render_bpp >= 16) {
       // native color depth
       docview->Draw(*drawbuf, false);
@@ -299,9 +308,11 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_resize_1native(
   doc->Resize(width, height);
   wrapper->updateBatteryIcons();
   
+#ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
     wrapper->getPdfView()->resize(width, height);
   }
+#endif
 }
 
 /*
@@ -313,12 +324,14 @@ JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_LVDocViewWrapper_processCommand_1native(
     JNIEnv *_env, jobject _this, jlong instance, jint command, jint param) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+#ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
     if (command == DCMD_CLOSE_BOOK)
       return wrapper->closeBook() ? JNI_TRUE : JNI_FALSE;
     return wrapper->getPdfView()->processCommand(command, param) ? JNI_TRUE
                                                                  : JNI_FALSE;
   }
+#endif
   LVDocViewCallbackJNIBridge callback(_env, wrapper->getDocView(), _this);
   // CRLog::trace("processCommand_native(%d, %d) -- passing to LVDocView", cmd,
   // param);
@@ -335,6 +348,7 @@ JNIEXPORT jobject JNICALL
 Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getCurrentPageBookmark_1native(
     JNIEnv *_env, jobject _this, jlong instance) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+#ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
     auto *pdfView = wrapper->getPdfView();
     jclass cls = _env->FindClass(PACKAGE_SIG "/Bookmark");
@@ -355,6 +369,7 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getCurrentPageBookmark_1native(
     CRLongField(acc, "timeStamp").set((lInt64)time(nullptr) * 1000);
     return obj;
   }
+#endif
   auto *doc = wrapper->getDocView();
   if (!doc->isDocumentOpened())
     return nullptr;
@@ -411,6 +426,7 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getPositionProps_1native(
     jboolean extInfo) {
   CRJNIEnv env(_env);
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+#ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
     auto *pdfView = wrapper->getPdfView();
     jclass cls = _env->FindClass(PACKAGE_SIG "/PositionProperties");
@@ -432,6 +448,7 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getPositionProps_1native(
     CR_UNUSED3(env, _path, extInfo);
     return obj;
   }
+#endif
   auto *doc = wrapper->getDocView();
   if (!doc->isDocumentOpened())
     CRLog::warn("getPositionProps_native: document is not opened");
@@ -777,11 +794,13 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_updateBookInfo_1native(
     JNIEnv *env_, jobject this_, jlong instance, jobject jinfo,
     jboolean updatePath) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+#ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
     CR_UNUSED2(this_, updatePath);
     updatePdfBookInfo(env_, jinfo, wrapper->getPdfView());
     return;
   }
+#endif
   auto *doc = wrapper->getDocView();
   if (!doc->isDocumentOpened()) {
     CRLog::warn("updateBookInfo_native(): document is not open!");
