@@ -265,6 +265,9 @@ object PropNames {
         const val STARTUP_ACTION_RECENT_BOOKS = 1
         const val STARTUP_ACTION_LIBRARY = 2
 
+        // Ignore reading time tracking when book status is DONE
+        const val IGNORE_READING_TIME_WHEN_FINISHED = "app.ignore.reading.time.when.finished"
+
         // Sync and Backup
         const val SYNC_DIR = "app.sync.dir"
         const val SYNC_BACKUP_FREQUENCY = "app.sync.backup.frequency"

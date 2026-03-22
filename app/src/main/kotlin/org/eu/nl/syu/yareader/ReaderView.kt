@@ -351,6 +351,7 @@ class ReaderView : SurfaceView, Recyclable {
     private val mKeyLongPressActions = HashMap<Int, ReaderAction?>()
     private var mAllowVolumeKeys = true
     private var mHandleLongKeyPress = false
+    private var mIgnoreReadingTimeWhenFinished = true
 
     @Volatile
     private var mBookReadingStartTime = 0L
@@ -2356,45 +2357,56 @@ class ReaderView : SurfaceView, Recyclable {
         jumpToPage(pageNo)
     }
 
-    fun jumpToPage(pageNo: Int) {
+    fun jumpToPage(pageNo: Int, onComplete: (() -> Unit)? = null) {
         BackgroundThread.ensureGUI()
-        goToPage(pageNo)
+        forceResizeForNavigation()
+        goToPage(pageNo, onComplete)
     }
 
     fun goToPrevPageFromUi() {
         goToPreviousPage()
     }
 
-    fun goToPreviousPage() {
+    fun goToPreviousPage(onComplete: (() -> Unit)? = null) {
         BackgroundThread.ensureGUI()
-        processCommand(ReaderCommand.DCMD_PAGEUP, 1, null)
+        forceResizeForNavigation()
+        processCommand(ReaderCommand.DCMD_PAGEUP, 1, onComplete)
     }
 
     fun goToNextPageFromUi() {
         goToNextPage()
     }
 
-    fun goToNextPage() {
+    fun goToNextPage(onComplete: (() -> Unit)? = null) {
         BackgroundThread.ensureGUI()
-        processCommand(ReaderCommand.DCMD_PAGEDOWN, 1, null)
+        forceResizeForNavigation()
+        processCommand(ReaderCommand.DCMD_PAGEDOWN, 1, onComplete)
     }
 
     fun goToPrevChapterFromUi() {
         goToPreviousChapter()
     }
 
-    fun goToPreviousChapter() {
+    fun goToPreviousChapter(onComplete: (() -> Unit)? = null) {
         BackgroundThread.ensureGUI()
-        processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, -1, null)
+        forceResizeForNavigation()
+        processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, -1, onComplete)
     }
 
     fun goToNextChapterFromUi() {
         goToNextChapter()
     }
 
-    fun goToNextChapter() {
+    fun goToNextChapter(onComplete: (() -> Unit)? = null) {
         BackgroundThread.ensureGUI()
-        processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, 1, null)
+        forceResizeForNavigation()
+        processCommand(ReaderCommand.DCMD_MOVE_BY_CHAPTER, 1, onComplete)
+    }
+
+    fun forceResizeForNavigation() {
+        if (!mResizeAllowed) {
+            enableResizeEvents(true)
+        }
     }
 
     fun getCurrentPageNumberFromUi(): Int {
@@ -2659,6 +2671,9 @@ class ReaderView : SurfaceView, Recyclable {
 
             PropNames.App.KEY_ACTIONS_HANDLE_LONG_PRESS -> mHandleLongKeyPress =
                 Utils.parseBool(value)
+
+            PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED -> mIgnoreReadingTimeWhenFinished =
+                Utils.parseBool(value, true)
 
             PropNames.App.VIEW_ANIM_DURATION -> mAnimAvgFrameTime =
                 Utils.parseInt(value, 17).toLong()
@@ -4183,14 +4198,14 @@ class ReaderView : SurfaceView, Recyclable {
      * Jump to specified page
      * @param page page number (starting from 1)
      */
-    private fun goToPage(page: Int) {
+    private fun goToPage(page: Int, onComplete: (() -> Unit)? = null) {
         BackgroundThread.ensureGUI()
         val currPageNo = mCurrentPageCache?.position?.pageNo?.plus(1) ?: -1
         when (page) {
             currPageNo -> return
-            currPageNo + 1 -> processCommand(ReaderCommand.DCMD_PAGEDOWN, 1, null)
-            currPageNo - 1 -> processCommand(ReaderCommand.DCMD_PAGEUP, 1, null)
-            else -> processCommand(ReaderCommand.DCMD_GO_PAGE, page - 1, null)
+            currPageNo + 1 -> processCommand(ReaderCommand.DCMD_PAGEDOWN, 1, onComplete)
+            currPageNo - 1 -> processCommand(ReaderCommand.DCMD_PAGEUP, 1, onComplete)
+            else -> processCommand(ReaderCommand.DCMD_GO_PAGE, page - 1, onComplete)
         }
     }
 
@@ -4828,7 +4843,18 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
+    private fun shouldTrackReadingTime(): Boolean {
+        if (mIgnoreReadingTimeWhenFinished) {
+            val status = mBookInfo?.readingStatus
+            if (status == BookInfo.ReadingStatus.DONE) {
+                return false
+            }
+        }
+        return true
+    }
+
     private fun startBookReadingStats() {
+        if (!shouldTrackReadingTime()) return
         if (mBookReadingStartTime == 0L) {
             mBookReadingStartTime = mReaderReadingStatsHelper.startReading(mBookReadingStartTime)
             log.debug("stats: started reading")

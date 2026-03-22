@@ -306,6 +306,17 @@ fun GeneralSettings(viewModel: SettingsViewModel) {
                 entries = stringArrayResource(R.array.action_on_startup_titles).zip(stringArrayResource(R.array.action_on_startup_values)).associate { it.second to it.first },
                 onValueChange = { viewModel.setSetting(PropNames.App.STARTUP_ACTION, it) }
             )
+            SwitchPreference(
+                title = stringResource(R.string.ignore_reading_time_when_finished),
+                summary = stringResource(R.string.ignore_reading_time_when_finished_summary),
+                checked = properties.getBool(PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true),
+                onCheckedChange = {
+                    viewModel.setSetting(
+                        PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED,
+                        if (it) "1" else "0"
+                    )
+                }
+            )
         }
     }
 }

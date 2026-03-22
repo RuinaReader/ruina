@@ -184,6 +184,10 @@ class ReaderViewModel(
     var readerView: ReaderView? = null
         internal set
 
+    // ── Pending page to jump to after navigation (e.g. from BookInfo) ──
+
+    val pendingJumpToPage = mutableStateOf(0)
+
     // ── Resolving last book (for startup) ──
 
     val resolvingLastBook = mutableStateOf(false)
@@ -209,6 +213,7 @@ class ReaderViewModel(
         searchBookInfo.value = null
         brightnessState.value = BrightnessUiState()
         positionInfoMessage.value = null
+        pendingJumpToPage.value = 0
     }
 
     override fun onCleared() {

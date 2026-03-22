@@ -5,7 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.FirstPage
+import androidx.compose.material.icons.filled.LastPage
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -14,9 +21,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.R
 
 @Composable
@@ -32,6 +42,7 @@ fun ReaderGoSheet(
     val safePageCount = pageCount.coerceAtLeast(1)
     val safeCurrentPage = currentPage.coerceIn(1, safePageCount)
     var sliderPage by remember(safeCurrentPage, safePageCount) { mutableFloatStateOf(safeCurrentPage.toFloat()) }
+    val displayPage = sliderPage.toInt().coerceIn(1, safePageCount)
 
     Column(
         modifier = Modifier
@@ -43,41 +54,58 @@ fun ReaderGoSheet(
             text = stringResource(R.string.action_goto),
             style = MaterialTheme.typography.headlineSmall
         )
+
         Text(
-            text = stringResource(R.string.go_panel_page_pos, safeCurrentPage, safePageCount),
-            style = MaterialTheme.typography.bodyMedium
+            text = stringResource(R.string.go_panel_page_pos, displayPage, safePageCount),
+            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
         )
 
         Slider(
             value = sliderPage,
-            onValueChange = { sliderPage = it },
-            valueRange = 1f..safePageCount.toFloat(),
-            onValueChangeFinished = {
-                onJumpToPage(sliderPage.toInt().coerceIn(1, safePageCount))
-            }
+            onValueChange = {
+                sliderPage = it
+                onJumpToPage(it.toInt().coerceIn(1, safePageCount))
+            },
+            valueRange = 1f..safePageCount.toFloat()
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Button(onClick = onPrevChapter, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.action_chapter_prev))
+            IconButton(onClick = onPrevChapter) {
+                Icon(
+                    imageVector = Icons.Default.FirstPage,
+                    contentDescription = stringResource(R.string.action_chapter_prev),
+                    modifier = Modifier.size(28.dp)
+                )
             }
-            Button(onClick = onNextChapter, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.action_chapter_next))
+            IconButton(onClick = onPrevPage) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = stringResource(R.string.action_pageup),
+                    modifier = Modifier.size(32.dp)
+                )
             }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(onClick = onPrevPage, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.action_pageup))
+            IconButton(onClick = onNextPage) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = stringResource(R.string.action_pagedown),
+                    modifier = Modifier.size(32.dp)
+                )
             }
-            Button(onClick = onNextPage, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.action_pagedown))
+            IconButton(onClick = onNextChapter) {
+                Icon(
+                    imageVector = Icons.Default.LastPage,
+                    contentDescription = stringResource(R.string.action_chapter_next),
+                    modifier = Modifier.size(28.dp)
+                )
             }
         }
     }

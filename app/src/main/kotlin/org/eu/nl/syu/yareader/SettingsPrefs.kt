@@ -108,4 +108,5 @@ object SettingsPrefs {
     const val PREF_BRIGHTNESS_CONTROL_TYPE = "pref_brightness_control_type"
     const val PREF_KEY_BACKUP_EXPORT_READING_INFO = "pref_export_reading_info"
     const val PREF_KEY_BACKUP_IMPORT_READING_INFO = "pref_import_reading_info"
+    const val PREF_KEY_IGNORE_READING_TIME_WHEN_FINISHED = "pref_ignore_reading_time_when_finished"
 }

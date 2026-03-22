@@ -698,6 +698,9 @@ open class LibraryActivity : AppCompatActivity() {
                                 BookInfoScreen(
                                     initialBookInfo = bookInfo,
                                     bookCoverManager = mBookCoverManager,
+                                    ignoreReadingTimeWhenFinished = mSettingsManager?.properties?.getBool(
+                                        PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true
+                                    ) ?: true,
                                     onClose = {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}")
                                         if (composeBookInfoFromReader) {
@@ -710,9 +713,10 @@ open class LibraryActivity : AppCompatActivity() {
                                             } else {
                                                 ""
                                             }
+                                            val returnPage = mReaderRouteState.value?.pageNo ?: 0
                                             mReaderRouteState.value = ReaderRoute(
                                                 filePath = filePath ?: "",
-                                                pageNo = 0,
+                                                pageNo = returnPage,
                                                 readerSessionId = currentReaderSessionId(),
                                                 returnTarget = navContextViewModel.returnTarget.name
                                             )
@@ -1042,8 +1046,10 @@ open class LibraryActivity : AppCompatActivity() {
                                             },
                                             onOpenBookInfo = { bookInfo ->
                                                 composeBookInfoFromReader = true
+                                                val currentPage = mRouteReaderView?.currentPageNumber() ?: 0
                                                 openBookInfoFresh(bookInfo) { freshBookInfo ->
                                                     composeBookInfo = freshBookInfo
+                                                    mReaderRouteState.value = mReaderRouteState.value?.copy(pageNo = currentPage)
                                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}:fromReaderRoute")
                                                     navController.navigate(LibraryRoutes.BookInfo)
                                                 }
@@ -1677,6 +1683,8 @@ open class LibraryActivity : AppCompatActivity() {
                 "openBookInReaderRoute(): returnTarget=${navContextViewModel.returnTarget}, " +
                     "readerSessionId=${navContextViewModel.readerSessionId}"
             )
+            val targetPage = resolvePageFromBookInfo(bookInfo)
+            readerViewModel.pendingJumpToPage.value = targetPage
             mReaderRouteState.value = ReaderRoute(
                 filePath = openUri.toString(),
                 pageNo = 0,
@@ -1688,6 +1696,23 @@ open class LibraryActivity : AppCompatActivity() {
             NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")
             navController.navigate(LibraryRoutes.Reader)
         }
+    }
+
+    private fun resolvePageFromBookInfo(bookInfo: BookInfo): Int {
+        val posText = bookInfo.lastPosition?.posText
+        if (!posText.isNullOrEmpty() && posText.contains("/")) {
+            val parts = posText.split("/")
+            val page = parts[0].toIntOrNull()
+            if (page != null && page > 0) return page
+        }
+        val percent = bookInfo.lastPosition?.percent ?: 0
+        if (percent > 0) {
+            val pageCount = mRouteReaderView?.pageCount() ?: 0
+            if (pageCount > 0) {
+                return ((percent / 10000f) * pageCount).toInt().coerceIn(1, pageCount)
+            }
+        }
+        return 0
     }
 
     private fun openBookInfoFresh(sourceBookInfo: BookInfo, onLoaded: (BookInfo) -> Unit) {

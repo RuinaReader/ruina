@@ -75,6 +75,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.res.painterResource
@@ -108,6 +109,7 @@ private enum class PendingExitAction {
 fun BookInfoScreen(
     initialBookInfo: BookInfo,
     bookCoverManager: BookCoverManager?,
+    ignoreReadingTimeWhenFinished: Boolean = true,
     onClose: () -> Unit,
     onOpenBook: (BookInfo) -> Unit,
     onInfoChanged: (BookInfo) -> Unit,
@@ -148,6 +150,7 @@ fun BookInfoScreen(
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(initialBookInfo.id) {
         val lp = initialBookInfo.lastPosition
@@ -490,8 +493,19 @@ fun BookInfoScreen(
                                 Text(stringResource(readingStatusLabelRes(status.ordinal)))
                             },
                             onClick = {
+                                val previousOrdinal = statusOrdinal
                                 statusOrdinal = status.ordinal
                                 statusMenuExpanded = false
+                                if (status == BookInfo.ReadingStatus.DONE
+                                    && previousOrdinal != BookInfo.ReadingStatus.DONE.ordinal
+                                    && ignoreReadingTimeWhenFinished
+                                ) {
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            message = context.getString(R.string.reading_time_not_counted_book_finished)
+                                        )
+                                    }
+                                }
                             }
                         )
                     }

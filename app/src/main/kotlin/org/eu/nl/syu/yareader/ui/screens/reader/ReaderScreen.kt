@@ -42,7 +42,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -176,6 +179,16 @@ fun ReaderScreen(
         onDispose {
             onDetachNativeHost()
             log.debug("ReaderScreen: route disposed")
+        }
+    }
+
+    // Apply pending page jump (e.g. when returning from BookInfo after editing position)
+    val pendingPage = readerViewModel.pendingJumpToPage.value
+    LaunchedEffect(pendingPage) {
+        if (pendingPage > 0) {
+            delay(300)
+            onGoToPage(pendingPage)
+            readerViewModel.pendingJumpToPage.value = 0
         }
     }
 
@@ -491,15 +504,35 @@ fun ReaderScreen(
 
             if (showReaderGo) {
                 ModalBottomSheet(onDismissRequest = { showReaderGo = false }) {
+                    val scope = rememberCoroutineScope()
                     ReaderGoSheet(
                         currentPage = goCurrentPage,
                         pageCount = goPageCount,
-                        onPrevChapter = onGoPrevChapter,
-                        onNextChapter = onGoNextChapter,
-                        onPrevPage = onGoPrevPage,
-                        onNextPage = onGoNextPage,
+                        onPrevChapter = {
+                            onGoPrevChapter()
+                            scope.launch {
+                                delay(200)
+                                goCurrentPage = onRequestGoState()?.first ?: goCurrentPage
+                            }
+                        },
+                        onNextChapter = {
+                            onGoNextChapter()
+                            scope.launch {
+                                delay(200)
+                                goCurrentPage = onRequestGoState()?.first ?: goCurrentPage
+                            }
+                        },
+                        onPrevPage = {
+                            onGoPrevPage()
+                            goCurrentPage = (goCurrentPage - 1).coerceAtLeast(1)
+                        },
+                        onNextPage = {
+                            onGoNextPage()
+                            goCurrentPage = (goCurrentPage + 1).coerceAtMost(goPageCount)
+                        },
                         onJumpToPage = { page ->
                             onGoToPage(page)
+                            goCurrentPage = page
                         }
                     )
                 }

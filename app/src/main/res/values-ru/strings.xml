@@ -508,4 +508,7 @@
     <string name="brightness_system_short">Сист.</string>
     <string name="general">Общие</string>
     <string name="appearance">Внешний вид</string>
+    <string name="ignore_reading_time_when_finished">Не считать время чтения для прочитанных</string>
+    <string name="ignore_reading_time_when_finished_summary">Время чтения не будет учитываться, пока книга помечена как прочитанная</string>
+    <string name="reading_time_not_counted_book_finished">Время чтения не учитывается, так как книга помечена как прочитанная</string>
 </resources>
