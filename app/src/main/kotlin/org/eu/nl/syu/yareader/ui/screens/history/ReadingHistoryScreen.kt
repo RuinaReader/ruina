@@ -4,12 +4,15 @@ import android.annotation.SuppressLint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.BackgroundThread
 import org.eu.nl.syu.yareader.BookInfo
@@ -90,9 +94,13 @@ fun ReadingHistoryScreen(
     onNavigateBack: () -> Unit
 ) {
     var readingSessions by remember { mutableStateOf<List<ReadingSession>>(emptyList()) }
-    var chartData by remember { mutableStateOf<List<DayStats>>(emptyList()) }
+    var weekOffset by remember { mutableIntStateOf(0) }
     var selectedDayStart by remember { mutableStateOf<Long?>(null) }
     val bookTitleCache = remember { mutableStateMapOf<Long, String>() }
+
+    val chartData = remember(readingSessions, weekOffset) {
+        calculateChartData(readingSessions, weekOffset)
+    }
 
     LaunchedEffect(dbServiceAccessor, bookId) {
         dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
@@ -102,7 +110,6 @@ fun ReadingHistoryScreen(
                         override fun onSessionsLoaded(sessions: List<ReadingSession>) {
                             BackgroundThread.postGUI {
                                 readingSessions = sessions
-                                chartData = calculateChartData(sessions)
                                 selectedDayStart = null
                             }
                         }
@@ -112,7 +119,6 @@ fun ReadingHistoryScreen(
                         override fun onSessionsLoaded(sessions: List<ReadingSession>) {
                             BackgroundThread.postGUI {
                                 readingSessions = sessions
-                                chartData = calculateChartData(sessions)
                                 selectedDayStart = null
                             }
                         }
@@ -139,12 +145,65 @@ fun ReadingHistoryScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = {
+                    weekOffset--
+                    selectedDayStart = null
+                }) {
+                    Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous week")
+                }
+
+                Text(
+                    text = getWeekDateRangeLabel(weekOffset),
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center
+                )
+
+                IconButton(
+                    onClick = {
+                        if (weekOffset < 0) {
+                            weekOffset++
+                            selectedDayStart = null
+                        }
+                    },
+                    enabled = weekOffset < 0
+                ) {
+                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next week")
+                }
+            }
+
             ReadingChart(
                 data = chartData,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp)
-                    .padding(16.dp),
+                    .padding(horizontal = 16.dp)
+                    .pointerInput(Unit) {
+                        var dragAmount = 0f
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                if (dragAmount > 50f) {
+                                    weekOffset--
+                                    selectedDayStart = null
+                                } else if (dragAmount < -50f) {
+                                    if (weekOffset < 0) {
+                                        weekOffset++
+                                        selectedDayStart = null
+                                    }
+                                }
+                                dragAmount = 0f
+                            }
+                        ) { change, dragDelta ->
+                            dragAmount += dragDelta
+                            change.consume()
+                        }
+                    },
                 onDayClick = { dayStats ->
                     selectedDayStart = if (selectedDayStart == dayStats.dayStart) null else dayStats.dayStart
                 }
@@ -173,11 +232,14 @@ fun ReadingHistoryScreen(
                 }
             }
 
-            val filteredSessions = remember(readingSessions, selectedDayStart) {
-                selectedDayStart?.let { dayStart ->
-                    val dayEnd = dayStart + 24 * 60 * 60 * 1000L
-                    readingSessions.filter { it.startTime in dayStart until dayEnd }
-                } ?: readingSessions
+            val filteredSessions = remember(readingSessions, selectedDayStart, weekOffset) {
+                if (selectedDayStart != null) {
+                    val dayEnd = selectedDayStart!! + 24 * 60 * 60 * 1000L
+                    readingSessions.filter { it.startTime in selectedDayStart!! until dayEnd }
+                } else {
+                    val (weekStart, weekEnd) = getWeekStartEndMillis(weekOffset)
+                    readingSessions.filter { it.startTime in weekStart until weekEnd }
+                }
             }
             val displayItems = remember(filteredSessions) { formatSessions(filteredSessions) }
             LazyColumn(
@@ -256,13 +318,17 @@ fun HistoryItemView(
     }
 }
 
-private fun calculateChartData(sessions: List<ReadingSession>): List<DayStats> {
+private fun calculateChartData(sessions: List<ReadingSession>, weekOffset: Int = 0): List<DayStats> {
     val dayLabels = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
     val stats = mutableListOf<DayStats>()
 
-    for (i in 6 downTo 0) {
+    val today = Calendar.getInstance()
+    val todayDayOfWeek = today.get(Calendar.DAY_OF_WEEK)
+    val daysFromSunday = todayDayOfWeek - Calendar.SUNDAY
+
+    for (i in 0..6) {
         val d = Calendar.getInstance()
-        d.add(Calendar.DAY_OF_YEAR, -i)
+        d.add(Calendar.DAY_OF_YEAR, -daysFromSunday + i + (weekOffset * 7))
         val label = dayLabels[d.get(Calendar.DAY_OF_WEEK) - 1]
         val dayStart = d.run {
             set(Calendar.HOUR_OF_DAY, 0)
@@ -280,6 +346,52 @@ private fun calculateChartData(sessions: List<ReadingSession>): List<DayStats> {
         stats.add(DayStats(label, dayStart, bookGroups))
     }
     return stats
+}
+
+@SuppressLint("SimpleDateFormat")
+private fun getWeekDateRangeLabel(weekOffset: Int): String {
+    val dateFormat = SimpleDateFormat("MMM d", Locale.getDefault())
+    val today = Calendar.getInstance()
+    val todayDayOfWeek = today.get(Calendar.DAY_OF_WEEK)
+    val daysFromSunday = todayDayOfWeek - Calendar.SUNDAY
+
+    val startCal = Calendar.getInstance()
+    startCal.add(Calendar.DAY_OF_YEAR, -daysFromSunday + (weekOffset * 7))
+    startCal.set(Calendar.HOUR_OF_DAY, 0)
+    startCal.set(Calendar.MINUTE, 0)
+    startCal.set(Calendar.SECOND, 0)
+    startCal.set(Calendar.MILLISECOND, 0)
+
+    val endCal = Calendar.getInstance()
+    endCal.add(Calendar.DAY_OF_YEAR, -daysFromSunday + 6 + (weekOffset * 7))
+    endCal.set(Calendar.HOUR_OF_DAY, 0)
+    endCal.set(Calendar.MINUTE, 0)
+    endCal.set(Calendar.SECOND, 0)
+    endCal.set(Calendar.MILLISECOND, 0)
+
+    return "${dateFormat.format(startCal.time)} - ${dateFormat.format(endCal.time)}"
+}
+
+private fun getWeekStartEndMillis(weekOffset: Int): Pair<Long, Long> {
+    val today = Calendar.getInstance()
+    val todayDayOfWeek = today.get(Calendar.DAY_OF_WEEK)
+    val daysFromSunday = todayDayOfWeek - Calendar.SUNDAY
+
+    val startCal = Calendar.getInstance()
+    startCal.add(Calendar.DAY_OF_YEAR, -daysFromSunday + (weekOffset * 7))
+    startCal.set(Calendar.HOUR_OF_DAY, 0)
+    startCal.set(Calendar.MINUTE, 0)
+    startCal.set(Calendar.SECOND, 0)
+    startCal.set(Calendar.MILLISECOND, 0)
+
+    val endCal = Calendar.getInstance()
+    endCal.add(Calendar.DAY_OF_YEAR, -daysFromSunday + 7 + (weekOffset * 7))
+    endCal.set(Calendar.HOUR_OF_DAY, 0)
+    endCal.set(Calendar.MINUTE, 0)
+    endCal.set(Calendar.SECOND, 0)
+    endCal.set(Calendar.MILLISECOND, 0)
+
+    return startCal.timeInMillis to endCal.timeInMillis
 }
 
 @SuppressLint("SimpleDateFormat")
