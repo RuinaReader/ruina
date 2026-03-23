@@ -1,0 +1,344 @@
+package org.eu.nl.syu.yareader.ui.screens.onboarding
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.PropNames
+import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.SettingsManager
+import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
+import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+
+private enum class OnboardingPage(val index: Int) {
+    Theme(0),
+    Sync(1),
+    Backups(2);
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OnboardingScreen(
+    viewModel: SettingsViewModel,
+    onComplete: () -> Unit,
+    onBack: () -> Unit
+) {
+    val properties by viewModel.properties.collectAsState()
+    val pagerState = rememberPagerState(pageCount = { 3 })
+    val scope = rememberCoroutineScope()
+    val isLastPage = pagerState.currentPage == 2
+    val isFirstPage = pagerState.currentPage == 0
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.onboarding_setup)) },
+                navigationIcon = {
+                    if (!isFirstPage) {
+                        IconButton(onClick = {
+                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.onboarding_back))
+                        }
+                    }
+                },
+                actions = {
+                    TextButton(onClick = {
+                        viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+                        onComplete()
+                    }) {
+                        Text(stringResource(R.string.onboarding_skip))
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Page indicators
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    for (i in 0 until 3) {
+                        Box(
+                            modifier = Modifier
+                                .size(if (i == pagerState.currentPage) 10.dp else 8.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (i == pagerState.currentPage) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                )
+                        )
+                    }
+                }
+
+                // Navigation buttons
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!isFirstPage) {
+                        OutlinedButton(onClick = {
+                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                        }) {
+                            Text(stringResource(R.string.onboarding_back))
+                        }
+                    }
+                    Button(onClick = {
+                        if (isLastPage) {
+                            viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+                            onComplete()
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                        }
+                    }) {
+                        Text(
+                            if (isLastPage) stringResource(R.string.onboarding_finish)
+                            else stringResource(R.string.onboarding_next)
+                        )
+                        if (!isLastPage) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) { padding ->
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) { page ->
+            when (page) {
+                0 -> ThemePage(viewModel, properties)
+                1 -> SyncPage(viewModel, properties)
+                2 -> BackupPage(viewModel, properties)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemePage(
+    viewModel: SettingsViewModel,
+    properties: org.eu.nl.syu.yareader.SRProperties
+) {
+    val currentTheme = properties.getProperty(PropNames.App.THEME, SettingsManager.Theme.LIGHT.name)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.onboarding_theme_title),
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Text(
+            text = stringResource(R.string.onboarding_theme_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        for (theme in SettingsManager.SUPPORTED_THEMES) {
+            ListItem(
+                headlineContent = {
+                    Text(stringResource(theme.nameResId))
+                },
+                leadingContent = {
+                    RadioButton(
+                        selected = currentTheme == theme.name,
+                        onClick = { viewModel.setSetting(PropNames.App.THEME, theme.name) }
+                    )
+                },
+                modifier = Modifier.clickable {
+                    viewModel.setSetting(PropNames.App.THEME, theme.name)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SyncPage(
+    viewModel: SettingsViewModel,
+    properties: org.eu.nl.syu.yareader.SRProperties
+) {
+    val syncDir = properties.getProperty(PropNames.App.SYNC_DIR, "")
+
+    val syncDirLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        uri?.let { viewModel.setSyncDirectory(it) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.onboarding_sync_title),
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Text(
+            text = stringResource(R.string.onboarding_sync_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        ListItem(
+            headlineContent = {
+                Text(stringResource(R.string.onboarding_sync_select_dir))
+            },
+            supportingContent = {
+                if (syncDir.isNotEmpty()) {
+                    Text(stringResource(R.string.onboarding_sync_selected, syncDir))
+                } else {
+                    Text(stringResource(R.string.sync_dir_summary))
+                }
+            },
+            modifier = Modifier.clickable { syncDirLauncher.launch(null) }
+        )
+
+        SwitchPreferenceSimple(
+            title = stringResource(R.string.auto_import_on_start),
+            summary = stringResource(R.string.auto_import_on_start_summary),
+            checked = properties.getBool(PropNames.App.SYNC_AUTO_IMPORT, false),
+            onCheckedChange = {
+                viewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, if (it) "1" else "0")
+            }
+        )
+    }
+}
+
+@Composable
+private fun BackupPage(
+    viewModel: SettingsViewModel,
+    properties: org.eu.nl.syu.yareader.SRProperties
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.onboarding_backup_title),
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Text(
+            text = stringResource(R.string.onboarding_backup_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        ListPreference(
+            title = stringResource(R.string.backup_frequency),
+            currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY),
+            entries = mapOf(
+                "0" to stringResource(R.string.backup_manual),
+                "1" to stringResource(R.string.backup_6h),
+                "2" to stringResource(R.string.backup_12h),
+                "3" to stringResource(R.string.backup_daily),
+                "4" to stringResource(R.string.backup_2d),
+                "5" to stringResource(R.string.backup_weekly)
+            ),
+            onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_FREQUENCY, it) }
+        )
+
+        ListPreference(
+            title = stringResource(R.string.backup_count),
+            currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_COUNT),
+            entries = (1..20).associate { it.toString() to it.toString() },
+            onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_COUNT, it) }
+        )
+    }
+}
+
+@Composable
+private fun SwitchPreferenceSimple(
+    title: String,
+    summary: String? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = summary?.let { { Text(it) } },
+        trailingContent = {
+            androidx.compose.material3.Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange
+            )
+        },
+        modifier = Modifier.clickable { onCheckedChange(!checked) }
+    )
+}

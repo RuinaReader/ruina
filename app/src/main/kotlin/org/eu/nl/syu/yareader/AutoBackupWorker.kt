@@ -97,12 +97,22 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
                 jsonArray.put(bookJson)
             }
 
+            val settingsJson = JSONObject()
+            val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            for ((key, value) in appPrefs.all) {
+                settingsJson.put(key, value)
+            }
+
+            val rootJson = JSONObject()
+            rootJson.put("books", jsonArray)
+            rootJson.put("settings", settingsJson)
+
             val fileName = "autobackup-${SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.US).format(Date())}.json"
             val file = autoBackupDir.createFile("application/json", fileName) ?: return false
 
             context.contentResolver.openOutputStream(file.uri)?.use { os ->
                 BufferedWriter(OutputStreamWriter(os)).use { writer ->
-                    writer.write(jsonArray.toString(2))
+                    writer.write(rootJson.toString(2))
                 }
             }
             return true

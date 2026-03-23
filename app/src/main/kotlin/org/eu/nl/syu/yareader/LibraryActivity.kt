@@ -58,6 +58,7 @@ import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
+import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocItemUi
@@ -635,6 +636,10 @@ open class LibraryActivity : AppCompatActivity() {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.NavigationDebug}")
                                     navController.navigate(LibraryRoutes.NavigationDebug)
                                 },
+                                onShowOnboarding = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Onboarding}")
+                                    navController.navigate(LibraryRoutes.Onboarding)
+                                },
                                 initialPage = navContextViewModel.initialPage,
                                 activity = this@LibraryActivity,
                                 libraryViewModel = libraryViewModel,
@@ -821,6 +826,26 @@ open class LibraryActivity : AppCompatActivity() {
                                 readerSessionId = navContextViewModel.readerSessionId,
                                 onNavigateBack = {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.NavigationDebug}")
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+                    }
+
+                    composable(LibraryRoutes.Onboarding) {
+                        Surface(modifier = Modifier.fillMaxSize()) {
+                            OnboardingScreen(
+                                viewModel = settingsViewModel,
+                                onComplete = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "onboardingComplete")
+                                    mSettingsManager?.reloadSettings(true)
+                                    viewModel.getSettingsManager().reloadSettings(true)
+                                    navController.popBackStack()
+                                },
+                                onBack = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.Onboarding}")
+                                    mSettingsManager?.reloadSettings(true)
+                                    viewModel.getSettingsManager().reloadSettings(true)
                                     navController.popBackStack()
                                 }
                             )
@@ -1826,6 +1851,7 @@ private object LibraryRoutes {
     const val Settings = "settings"
     const val About = "about"
     const val NavigationDebug = "navigationDebug"
+    const val Onboarding = "onboarding"
     const val Reader = "reader"
     const val Search = "search"
 }

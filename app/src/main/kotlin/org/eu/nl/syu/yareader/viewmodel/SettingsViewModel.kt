@@ -363,13 +363,21 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     jsonArray.put(bookJson)
                                 }
 
+                                    val settingsJson = exportSettingsJson()
+
+                                    val rootJson = JSONObject()
+                                    rootJson.put("books", jsonArray)
+                                    rootJson.put("settings", settingsJson)
+
+                                    val outputString = rootJson.toString(2)
+
                                     val application = getApplication<Application>()
                                     application.contentResolver.openOutputStream(uri)?.use { os ->
                                         BufferedWriter(OutputStreamWriter(os)).use { writer ->
-                                            writer.write(jsonArray.toString(2))
+                                            writer.write(outputString)
                                         }
                                     }
-                                    
+
                                     // Also copy to sync directory if configured
                                     val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
                                     if (syncDirUriString.isNotEmpty()) {
@@ -382,7 +390,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                             if (file != null) {
                                                 application.contentResolver.openOutputStream(file.uri)?.use { os ->
                                                     BufferedWriter(OutputStreamWriter(os)).use { writer ->
-                                                        writer.write(jsonArray.toString(2))
+                                                        writer.write(outputString)
                                                     }
                                                 }
                                             }
@@ -404,6 +412,33 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
+    private fun exportSettingsJson(): JSONObject {
+        val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val settingsJson = JSONObject()
+        for ((key, value) in appPrefs.all) {
+            settingsJson.put(key, value)
+        }
+        return settingsJson
+    }
+
+    private fun importSettingsJson(settingsJson: JSONObject) {
+        val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val editor = appPrefs.edit()
+        for (key in settingsJson.keys()) {
+            val value = settingsJson.get(key)
+            when (value) {
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putString(key, value.toString())
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is String -> editor.putString(key, value)
+                else -> editor.putString(key, value.toString())
+            }
+        }
+        editor.apply()
+        loadSettings()
+    }
+
     fun importReadingInfo(uri: Uri) {
         viewModelScope.launch {
             try {
@@ -411,11 +446,28 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     BufferedReader(InputStreamReader(`is`)).readText()
                 } ?: return@launch
 
-                val jsonArray = JSONArray(jsonString)
+                // Support both old format (JSONArray root) and new format (JSONObject with "books" key)
+                val booksArray: JSONArray
+                val importedSettings: JSONObject?
+
+                val trimmed = jsonString.trim()
+                if (trimmed.startsWith("{")) {
+                    val rootJson = JSONObject(trimmed)
+                    booksArray = rootJson.getJSONArray("books")
+                    importedSettings = rootJson.optJSONObject("settings")
+                } else {
+                    booksArray = JSONArray(trimmed)
+                    importedSettings = null
+                }
+
+                if (importedSettings != null) {
+                    importSettingsJson(importedSettings)
+                }
+
                 val importedBooks = ArrayList<BookInfo>()
                 val importWarnings = ArrayList<String>()
-                for (i in 0 until jsonArray.length()) {
-                    val bookJson = jsonArray.getJSONObject(i)
+                for (i in 0 until booksArray.length()) {
+                    val bookJson = booksArray.getJSONObject(i)
                     val book = BookInfo()
                     book.fileInfo.fingerprint = bookJson.optString("fingerprint")
                     book.title = bookJson.optString("title")

@@ -619,4 +619,19 @@
     <string name="ignore_reading_time_when_finished">Ignore reading time when finished</string>
     <string name="ignore_reading_time_when_finished_summary">Reading time will not be counted while a book is marked as finished</string>
     <string name="reading_time_not_counted_book_finished">Reading time is not being counted because this book is marked as finished</string>
+    <!-- Onboarding -->
+    <string name="onboarding">Onboarding</string>
+    <string name="onboarding_setup">Setup</string>
+    <string name="onboarding_theme_title">Choose your theme</string>
+    <string name="onboarding_theme_subtitle">Select the look and feel of the app. You can change this later in Settings.</string>
+    <string name="onboarding_sync_title">Set up sync</string>
+    <string name="onboarding_sync_subtitle">Select a folder to sync your books and backups across devices.</string>
+    <string name="onboarding_sync_select_dir">Select sync directory</string>
+    <string name="onboarding_sync_selected">Sync directory: %s</string>
+    <string name="onboarding_backup_title">Configure backups</string>
+    <string name="onboarding_backup_subtitle">Choose how often the app backs up your reading progress and settings.</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_finish">Finish</string>
+    <string name="onboarding_skip">Skip</string>
 </resources>

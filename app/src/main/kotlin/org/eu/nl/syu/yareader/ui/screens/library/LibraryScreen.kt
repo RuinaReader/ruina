@@ -53,6 +53,7 @@ fun LibraryScreen(
     onShowAbout: () -> Unit,
     onShowHistory: () -> Unit,
     onShowNavDebug: () -> Unit,
+    onShowOnboarding: () -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
@@ -185,6 +186,13 @@ fun LibraryScreen(
                                     onClick = {
                                         actionsMenuExpanded = false
                                         onShowNavDebug()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.onboarding)) },
+                                    onClick = {
+                                        actionsMenuExpanded = false
+                                        onShowOnboarding()
                                     }
                                 )
                             }
