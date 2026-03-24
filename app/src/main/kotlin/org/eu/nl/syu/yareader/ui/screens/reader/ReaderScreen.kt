@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -158,6 +160,7 @@ fun ReaderScreen(
     var showReaderStyle by remember { mutableStateOf(false) }
     var styleSnapshot by remember { mutableStateOf<Pair<SRProperties, String>?>(null) }
     var showReaderSelection by remember { mutableStateOf(false) }
+    var selectionPanelHidden by remember { mutableStateOf(false) }
     var showReaderSearch by remember { mutableStateOf(false) }
     var showReaderBookmarks by remember { mutableStateOf(false) }
     var showReaderBookmarkEdit by remember { mutableStateOf(false) }
@@ -234,6 +237,7 @@ fun ReaderScreen(
     LaunchedEffect(readerViewModel.selectionOpenRequestToken.value) {
         if (readerViewModel.selectionOpenRequestToken.value > 0) {
             showReaderSelection = true
+            selectionPanelHidden = false
         }
     }
 
@@ -276,7 +280,14 @@ fun ReaderScreen(
                 onTtsStopAndClose()
             }
             showReaderStyle -> showReaderStyle = false
-            showReaderSelection -> showReaderSelection = false
+            showReaderSelection -> {
+                if (selectionPanelHidden) {
+                    showReaderSelection = false
+                    selectionPanelHidden = false
+                } else {
+                    selectionPanelHidden = true
+                }
+            }
             else -> {
                 log.debug("ReaderScreen: back pressed, closing reader")
                 onClose()
@@ -575,15 +586,75 @@ fun ReaderScreen(
             }
 
             if (showReaderSelection) {
-                ModalBottomSheet(onDismissRequest = { showReaderSelection = false }) {
-                    ReaderSelectionPanelScreen(
-                        onCopyToClipboard = onSelectionCopyToClipboard,
-                        onShare = onSelectionShare,
-                        onNewBookmark = onSelectionNewBookmark,
-                        onOpenDictionary = onSelectionOpenDictionary,
-                        onCancel = { showReaderSelection = false },
-                        onStickToWordBoundary = onSelectionStickToWordBoundary
-                    )
+                if (selectionPanelHidden) {
+                    // Small floating indicator to re-show the panel
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        IconButton(
+                            onClick = { selectionPanelHidden = false },
+                            modifier = Modifier
+                                .padding(bottom = 16.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                )
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.LibraryBooks,
+                                contentDescription = "Show selection panel",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    // Persistent floating panel at the bottom
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                        ) {
+                            // Hide toggle button
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                IconButton(
+                                    onClick = { selectionPanelHidden = true },
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                        )
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Hide selection panel",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            // Selection panel content
+                            ReaderSelectionPanelScreen(
+                                onCopyToClipboard = onSelectionCopyToClipboard,
+                                onShare = onSelectionShare,
+                                onNewBookmark = onSelectionNewBookmark,
+                                onOpenDictionary = onSelectionOpenDictionary,
+                                onCancel = {
+                                    showReaderSelection = false
+                                    selectionPanelHidden = false
+                                },
+                                onStickToWordBoundary = onSelectionStickToWordBoundary,
+                                alpha = 0.85f
+                            )
+                        }
+                    }
                 }
             }
 

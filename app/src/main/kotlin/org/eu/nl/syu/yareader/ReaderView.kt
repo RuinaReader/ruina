@@ -2177,8 +2177,8 @@ class ReaderView : SurfaceView, Recyclable {
                 }
                 if (needScrollViewMode)
                     overrideToScrollViewMode()
-                showSelectionPanel(active)
                 if (isUpdateEnd) {
+                    showSelectionPanel(active)
                     val text = mCurrentSelection?.text
                     if (text?.isNotEmpty() == true) {
                         log.debug("selected text: $text")

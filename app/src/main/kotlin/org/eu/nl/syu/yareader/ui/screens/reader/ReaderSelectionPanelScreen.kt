@@ -58,16 +58,17 @@ fun ReaderSelectionPanelScreen(
     onNewBookmark: () -> Unit,
     onOpenDictionary: () -> Unit,
     onCancel: () -> Unit,
-    onStickToWordBoundary: (Boolean) -> Unit
+    onStickToWordBoundary: (Boolean) -> Unit,
+    alpha: Float = 1.0f
 ) {
     val stickToWordBoundary = remember { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface),
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = alpha)),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = alpha),
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
         tonalElevation = 8.dp
     ) {
         Column(
