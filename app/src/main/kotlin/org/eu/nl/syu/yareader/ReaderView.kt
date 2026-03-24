@@ -1834,11 +1834,16 @@ class ReaderView : SurfaceView, Recyclable {
             update = true
         }
         if (update) {
+            val bookInfo = mBookInfo
             BackgroundThread.executeGUI {
                 activityControl?.showProgress(
                     taskName = mCurrentProgressTask ?: "",
                     progress = mCurrentProgressPosition,
-                    isIndeterminate = false
+                    isIndeterminate = false,
+                    filePath = bookInfo?.fileInfo?.pathNameWA ?: "",
+                    title = bookInfo?.title,
+                    authors = bookInfo?.authors?.joinToString(", "),
+                    format = bookInfo?.format?.name
                 )
             }
         }

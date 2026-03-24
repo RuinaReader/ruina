@@ -73,7 +73,7 @@ interface ActivityControl {
 
     fun hideImageViewerControls()
 
-    fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean)
+    fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean, filePath: String = "", title: String? = null, authors: String? = null, format: String? = null)
 
     fun hideProgress()
 }

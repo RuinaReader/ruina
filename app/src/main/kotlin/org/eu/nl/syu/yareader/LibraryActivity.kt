@@ -316,8 +316,8 @@ open class LibraryActivity : AppCompatActivity() {
             readerViewModel.hideImageViewerControls()
         }
 
-        override fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean) {
-            readerViewModel.showProgress(taskName, progress, isIndeterminate)
+        override fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean, filePath: String, title: String?, authors: String?, format: String?) {
+            readerViewModel.showProgress(taskName, progress, isIndeterminate, filePath, title, authors, format)
         }
 
         override fun hideProgress() {

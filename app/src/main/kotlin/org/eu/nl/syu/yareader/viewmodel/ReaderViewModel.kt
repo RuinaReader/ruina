@@ -90,11 +90,15 @@ class ReaderViewModel(
     val progressVisible = mutableStateOf(false)
     val progressState = mutableStateOf(ProgressState())
 
-    fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean) {
+    fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean, filePath: String = "", title: String? = null, authors: String? = null, format: String? = null) {
         progressState.value = ProgressState(
             taskName = taskName,
             progress = progress,
-            isIndeterminate = isIndeterminate
+            isIndeterminate = isIndeterminate,
+            filePath = filePath,
+            title = title,
+            authors = authors,
+            format = format
         )
         progressVisible.value = true
     }
