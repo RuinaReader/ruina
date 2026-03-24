@@ -75,14 +75,26 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     var currentScreen by remember { mutableStateOf<SettingsSubScreen>(SettingsSubScreen.Main) }
+    val navStack = remember { mutableListOf<SettingsSubScreen>() }
     val properties by viewModel.properties.collectAsState()
     val importInfoDialogMessage by viewModel.importInfoDialogMessage.collectAsState()
 
+    fun navigateTo(screen: SettingsSubScreen) {
+        navStack.add(currentScreen)
+        currentScreen = screen
+    }
+
+    fun goBack(): Boolean {
+        if (navStack.isNotEmpty()) {
+            currentScreen = navStack.removeAt(navStack.lastIndex)
+            return true
+        }
+        return false
+    }
+
     BackHandler {
-        if (currentScreen is SettingsSubScreen.Main) {
+        if (!goBack()) {
             onBack()
-        } else {
-            currentScreen = SettingsSubScreen.Main
         }
     }
 
@@ -114,7 +126,7 @@ fun SettingsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = {
-                        if (currentScreen is SettingsSubScreen.Main) onBack() else currentScreen = SettingsSubScreen.Main
+                        if (!goBack()) onBack()
                     }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
@@ -124,16 +136,16 @@ fun SettingsScreen(
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
             when (val screen = currentScreen) {
-                is SettingsSubScreen.Main -> MainSettings(viewModel) { currentScreen = it }
+                is SettingsSubScreen.Main -> MainSettings(viewModel, ::navigateTo)
                 is SettingsSubScreen.General -> GeneralSettings(viewModel)
                 is SettingsSubScreen.Appearance -> AppearanceSettings(viewModel)
-                is SettingsSubScreen.Controls -> ControlsSettings(viewModel) { currentScreen = it }
+                is SettingsSubScreen.Controls -> ControlsSettings(viewModel, ::navigateTo)
                 is SettingsSubScreen.BackupRestore -> BackupRestoreSettings(viewModel)
                 is SettingsSubScreen.Debug -> DebugSettings(viewModel)
                 is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel)
                 is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type)
                 is SettingsSubScreen.KeyActions -> KeyActionsSettings(viewModel)
-                is SettingsSubScreen.Rendering -> RenderingSettings(viewModel) { currentScreen = it }
+                is SettingsSubScreen.Rendering -> RenderingSettings(viewModel, ::navigateTo)
                 is SettingsSubScreen.TTS -> TTSSettings(viewModel)
             }
 
