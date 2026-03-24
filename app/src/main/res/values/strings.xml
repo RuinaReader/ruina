@@ -304,6 +304,8 @@
     <string name="title_dialog_bookinfo">Book Information</string>
     <string name="open">Open</string>
     <string name="reading_history">Reading History</string>
+    <string name="delete_reading_history">Delete Reading History</string>
+    <string name="delete_reading_history_confirm">Delete reading history for this entry?</string>
     <string name="rating">Rating</string>
     <string name="title">Title</string>
     <string name="authors">Author(s)</string>

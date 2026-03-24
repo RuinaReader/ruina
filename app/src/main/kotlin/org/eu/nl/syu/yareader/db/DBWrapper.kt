@@ -2459,6 +2459,21 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         return list
     }
 
+    fun deleteReadingSessionsByBookAndDay(bookId: Long, dayStart: Long, dayEnd: Long): Boolean {
+        var res = false
+        try {
+            db.delete(
+                DBContract.ReadingSessionTable.TABLE_NAME,
+                "${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID} = ? AND ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME} >= ? AND ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME} < ?",
+                arrayOf(bookId.toString(), dayStart.toString(), dayEnd.toString())
+            )
+            res = true
+        } catch (e: Exception) {
+            log.error("deleteReadingSessionsByBookAndDay() failed", e)
+        }
+        return res
+    }
+
     fun loadBookReadingHistory(bookId: Long): List<ReadingSession> {
         val list = mutableListOf<ReadingSession>()
         var cursor: Cursor? = null

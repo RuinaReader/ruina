@@ -408,4 +408,8 @@ class DBServiceBinder(val service: DBService) : Binder() {
         service.loadBookReadingHistory(bookId, callback, Handler(Looper.myLooper()!!))
     }
 
+    fun deleteReadingSessionsByBookAndDay(bookId: Long, dayStart: Long, dayEnd: Long, callback: DBService.BooleanResultCallback? = null) {
+        service.deleteReadingSessionsByBookAndDay(bookId, dayStart, dayEnd, callback, Handler(Looper.myLooper()!!))
+    }
+
 }

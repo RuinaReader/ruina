@@ -86,6 +86,18 @@ private fun formatDuration(millis: Long): String {
     }
 }
 
+private fun getDayBoundaries(timestamp: Long): Pair<Long, Long> {
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = timestamp
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    val dayStart = cal.timeInMillis
+    val dayEnd = dayStart + 24 * 60 * 60 * 1000L
+    return dayStart to dayEnd
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadingHistoryScreen(
@@ -97,6 +109,7 @@ fun ReadingHistoryScreen(
     var weekOffset by remember { mutableIntStateOf(0) }
     var selectedDayStart by remember { mutableStateOf<Long?>(null) }
     val bookTitleCache = remember { mutableStateMapOf<Long, String>() }
+    var sessionToDelete by remember { mutableStateOf<CombinedSession?>(null) }
 
     val chartData = remember(readingSessions, weekOffset) {
         calculateChartData(readingSessions, weekOffset)
@@ -251,11 +264,55 @@ fun ReadingHistoryScreen(
                         item = item,
                         bookId = bookId,
                         bookTitleCache = bookTitleCache,
-                        dbServiceAccessor = dbServiceAccessor
+                        dbServiceAccessor = dbServiceAccessor,
+                        onLongPress = { sessionToDelete = item }
                     )
                     HorizontalDivider()
                 }
             }
+        }
+
+        sessionToDelete?.let { session ->
+            AlertDialog(
+                onDismissRequest = { sessionToDelete = null },
+                title = { Text(stringResource(R.string.delete_reading_history)) },
+                text = { Text(stringResource(R.string.delete_reading_history_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val dayBoundaries = getDayBoundaries(session.lastStartTime)
+                        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
+                            override fun run(binder: DBServiceBinder) {
+                                binder.deleteReadingSessionsByBookAndDay(
+                                    session.bookId,
+                                    dayBoundaries.first,
+                                    dayBoundaries.second,
+                                    object : DBService.BooleanResultCallback {
+                                        override fun onResult(result: Boolean) {
+                                            if (result) {
+                                                BackgroundThread.postGUI {
+                                                    readingSessions = readingSessions.filterNot { rs ->
+                                                        rs.bookId == session.bookId &&
+                                                        rs.startTime >= dayBoundaries.first &&
+                                                        rs.startTime < dayBoundaries.second
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        })
+                        sessionToDelete = null
+                    }) {
+                        Text(stringResource(R.string.delete))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { sessionToDelete = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
         }
     }
 }
@@ -265,12 +322,18 @@ fun HistoryItemView(
     item: CombinedSession,
     bookId: Long?,
     bookTitleCache: MutableMap<Long, String>,
-    dbServiceAccessor: DBServiceAccessor?
+    dbServiceAccessor: DBServiceAccessor?,
+    onLongPress: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onLongPress = { onLongPress() }
+                )
+            }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

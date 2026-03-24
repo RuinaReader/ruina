@@ -1194,6 +1194,34 @@ class DBService : AbstractService("db") {
         })
     }
 
+    /**
+     * Delete reading sessions for a book on a specific day
+     */
+    fun deleteReadingSessionsByBookAndDay(
+        bookId: Long,
+        dayStart: Long,
+        dayEnd: Long,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("deleteReadingSessionsByBookAndDay") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.deleteReadingSessionsByBookAndDay(bookId, dayStart, dayEnd) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("deleteReadingSessionsByBookAndDay.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
     companion object {
         private val log = SRLog.create("dbsvc")
         const val UnsupportedGenreIdBase = 1000000L
