@@ -4627,6 +4627,25 @@ class ReaderView : SurfaceView, Recyclable {
 
     fun applyStylePanelProperties(props: SRProperties) {
         BackgroundThread.ensureGUI()
+
+        // Extract global style properties and persist them
+        val globalProps = SRProperties()
+        for (entry in props.entries) {
+            val key = entry.key.toString()
+            // Skip per-document properties - they're handled by applyPerDocumentProperties
+            if (!key.startsWith("app.per-doc.")) {
+                globalProps.setProperty(key, entry.value.toString())
+            }
+        }
+
+        // Update local mSettings and persist global properties
+        if (!globalProps.isEmpty) {
+            val newSettings = SRProperties(mSettings)
+            newSettings.setAll(globalProps)
+            mSettings = SRProperties(newSettings)
+            activityControl?.setSettings(globalProps, true)
+        }
+
         applyPerDocumentProperties(props) {
             invalidateImageCache()
             asyncDrawPage()

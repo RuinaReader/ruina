@@ -372,15 +372,15 @@ fun ControlsSettings(
             PreferenceCategory(title = stringResource(R.string.control))
             ListPreference(
                 title = stringResource(R.string.double_tap_mode),
-                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_DOUBLE_TAP_MODE),
+                currentValue = properties.getProperty(PropNames.App.DOUBLE_TAP_ACTIONS),
                 entries = stringArrayResource(R.array.dbltap_titles).zip(stringArrayResource(R.array.dbltap_values)).associate { it.second to it.first },
-                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_DOUBLE_TAP_MODE, it) }
+                onValueChange = { viewModel.setSetting(PropNames.App.DOUBLE_TAP_ACTIONS, it) }
             )
             ListPreference(
                 title = stringResource(R.string.long_tap_mode),
-                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_LONG_TAP_MODE),
+                currentValue = properties.getProperty(PropNames.App.LONG_TAP_ACTIONS),
                 entries = stringArrayResource(R.array.longtap_titles).zip(stringArrayResource(R.array.longtap_values)).associate { it.second to it.first },
-                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_LONG_TAP_MODE, it) }
+                onValueChange = { viewModel.setSetting(PropNames.App.LONG_TAP_ACTIONS, it) }
             )
             ListPreference(
                 title = stringResource(R.string.library_item_single_tap_action),
@@ -690,6 +690,15 @@ fun TapActionsSettings(viewModel: SettingsViewModel, type: SettingsManager.Press
     }
 }
 
+private fun getKeyActionPropName(keyCode: Int, type: SettingsManager.PressOrTapType): String {
+    val prefix = PropNames.App.KEY_ACTIONS_PRESS_BASE
+    return when (type) {
+        SettingsManager.PressOrTapType.NORMAL -> "$prefix$keyCode"
+        SettingsManager.PressOrTapType.LONG -> "${prefix}long.$keyCode"
+        else -> "$prefix$keyCode" // DOUBLE not used for key actions
+    }
+}
+
 private fun getTapZonePropName(zone: Int, type: SettingsManager.PressOrTapType): String {
     val prefix = PropNames.App.TAP_ZONE_ACTIONS_TAP_BASE
     return when (type) {
@@ -759,81 +768,89 @@ fun KeyActionsSettings(viewModel: SettingsViewModel) {
         item {
             Column {
                 if (hasPermanentMenuKey && KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_MENU)) {
+                    val menuProp = getKeyActionPropName(KeyEvent.KEYCODE_MENU, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
                         title = stringResource(R.string.key_menu),
-                        currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_SP_MENU),
+                        currentValue = properties.getProperty(menuProp),
                         entries = actionsMap,
-                        onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_SP_MENU, it) }
+                        onValueChange = { viewModel.setSetting(menuProp, it) }
                     )
                 }
                 if (haveDpadKeys) {
                     val dpadKeys = listOf(
-                        KeyEvent.KEYCODE_DPAD_LEFT to (SettingsPrefs.PREF_KEY_KEYS_SP_LEFT to R.string.key_left),
-                        KeyEvent.KEYCODE_DPAD_RIGHT to (SettingsPrefs.PREF_KEY_KEYS_SP_RIGHT to R.string.key_right),
-                        KeyEvent.KEYCODE_DPAD_UP to (SettingsPrefs.PREF_KEY_KEYS_SP_UP to R.string.key_up),
-                        KeyEvent.KEYCODE_DPAD_DOWN to (SettingsPrefs.PREF_KEY_KEYS_SP_DOWN to R.string.key_down)
+                        KeyEvent.KEYCODE_DPAD_LEFT to R.string.key_left,
+                        KeyEvent.KEYCODE_DPAD_RIGHT to R.string.key_right,
+                        KeyEvent.KEYCODE_DPAD_UP to R.string.key_up,
+                        KeyEvent.KEYCODE_DPAD_DOWN to R.string.key_down
                     )
-                    dpadKeys.forEach { (keyCode, pref) ->
+                    dpadKeys.forEach { (keyCode, stringRes) ->
                         if (KeyCharacterMap.deviceHasKey(keyCode)) {
+                            val prop = getKeyActionPropName(keyCode, SettingsManager.PressOrTapType.NORMAL)
                             ListPreference(
-                                title = stringResource(pref.second),
-                                currentValue = properties.getProperty(pref.first),
+                                title = stringResource(stringRes),
+                                currentValue = properties.getProperty(prop),
                                 entries = actionsMap,
-                                onValueChange = { viewModel.setSetting(pref.first, it) }
+                                onValueChange = { viewModel.setSetting(prop, it) }
                             )
                         }
                     }
                 }
                 if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_SEARCH)) {
+                    val searchProp = getKeyActionPropName(KeyEvent.KEYCODE_SEARCH, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
                         title = stringResource(R.string.key_search),
-                        currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_SP_SEARCH),
+                        currentValue = properties.getProperty(searchProp),
                         entries = actionsMap,
-                        onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_SP_SEARCH, it) }
+                        onValueChange = { viewModel.setSetting(searchProp, it) }
                     )
                 }
                 if (hasHardwareKeyboard) {
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_UP)) {
+                        val pageUpProp = getKeyActionPropName(KeyEvent.KEYCODE_PAGE_UP, SettingsManager.PressOrTapType.NORMAL)
                         ListPreference(
                             title = stringResource(R.string.key_page_up),
-                            currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_SP_PAGE_UP),
+                            currentValue = properties.getProperty(pageUpProp),
                             entries = actionsMap,
-                            onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_SP_PAGE_UP, it) }
+                            onValueChange = { viewModel.setSetting(pageUpProp, it) }
                         )
                     }
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_DOWN)) {
+                        val pageDownProp = getKeyActionPropName(KeyEvent.KEYCODE_PAGE_DOWN, SettingsManager.PressOrTapType.NORMAL)
                         ListPreference(
                             title = stringResource(R.string.key_page_down),
-                            currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_SP_PAGE_DOWN),
+                            currentValue = properties.getProperty(pageDownProp),
                             entries = actionsMap,
-                            onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_SP_PAGE_DOWN, it) }
+                            onValueChange = { viewModel.setSetting(pageDownProp, it) }
                         )
                     }
                 }
                 if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_UP)) {
+                    val volUpProp = getKeyActionPropName(KeyEvent.KEYCODE_VOLUME_UP, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
                         title = stringResource(R.string.key_volume_up),
-                        currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_SP_VOLUME_UP),
+                        currentValue = properties.getProperty(volUpProp),
                         entries = actionsMap,
                         enabled = allowVolumeKeys,
-                        onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_SP_VOLUME_UP, it) }
+                        onValueChange = { viewModel.setSetting(volUpProp, it) }
                     )
                 }
                 if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_DOWN)) {
+                    val volDownProp = getKeyActionPropName(KeyEvent.KEYCODE_VOLUME_DOWN, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
                         title = stringResource(R.string.key_volume_down),
-                        currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_SP_VOLUME_DOWN),
+                        currentValue = properties.getProperty(volDownProp),
                         entries = actionsMap,
                         enabled = allowVolumeKeys,
-                        onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_SP_VOLUME_DOWN, it) }
+                        onValueChange = { viewModel.setSetting(volDownProp, it) }
                     )
                 }
                 if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_CAMERA)) {
+                    val cameraProp = getKeyActionPropName(KeyEvent.KEYCODE_CAMERA, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
                         title = stringResource(R.string.key_camera),
-                        currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_SP_CAMERA),
+                        currentValue = properties.getProperty(cameraProp),
                         entries = actionsMap,
-                        onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_SP_CAMERA, it) }
+                        onValueChange = { viewModel.setSetting(cameraProp, it) }
                     )
                 }
             }
@@ -844,81 +861,89 @@ fun KeyActionsSettings(viewModel: SettingsViewModel) {
             item {
                 Column {
                     if (hasPermanentMenuKey && KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_MENU)) {
+                        val menuProp = getKeyActionPropName(KeyEvent.KEYCODE_MENU, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
                             title = stringResource(R.string.key_menu),
-                            currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_LP_MENU),
+                            currentValue = properties.getProperty(menuProp),
                             entries = actionsMap,
-                            onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_LP_MENU, it) }
+                            onValueChange = { viewModel.setSetting(menuProp, it) }
                         )
                     }
                     if (haveDpadKeys) {
                         val dpadKeys = listOf(
-                            KeyEvent.KEYCODE_DPAD_LEFT to (SettingsPrefs.PREF_KEY_KEYS_LP_LEFT to R.string.key_left),
-                            KeyEvent.KEYCODE_DPAD_RIGHT to (SettingsPrefs.PREF_KEY_KEYS_LP_RIGHT to R.string.key_right),
-                            KeyEvent.KEYCODE_DPAD_UP to (SettingsPrefs.PREF_KEY_KEYS_LP_UP to R.string.key_up),
-                            KeyEvent.KEYCODE_DPAD_DOWN to (SettingsPrefs.PREF_KEY_KEYS_LP_DOWN to R.string.key_down)
+                            KeyEvent.KEYCODE_DPAD_LEFT to R.string.key_left,
+                            KeyEvent.KEYCODE_DPAD_RIGHT to R.string.key_right,
+                            KeyEvent.KEYCODE_DPAD_UP to R.string.key_up,
+                            KeyEvent.KEYCODE_DPAD_DOWN to R.string.key_down
                         )
-                        dpadKeys.forEach { (keyCode, pref) ->
+                        dpadKeys.forEach { (keyCode, stringRes) ->
                             if (KeyCharacterMap.deviceHasKey(keyCode)) {
+                                val prop = getKeyActionPropName(keyCode, SettingsManager.PressOrTapType.LONG)
                                 ListPreference(
-                                    title = stringResource(pref.second),
-                                    currentValue = properties.getProperty(pref.first),
+                                    title = stringResource(stringRes),
+                                    currentValue = properties.getProperty(prop),
                                     entries = actionsMap,
-                                    onValueChange = { viewModel.setSetting(pref.first, it) }
+                                    onValueChange = { viewModel.setSetting(prop, it) }
                                 )
                             }
                         }
                     }
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_SEARCH)) {
+                        val searchProp = getKeyActionPropName(KeyEvent.KEYCODE_SEARCH, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
                             title = stringResource(R.string.key_search),
-                            currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_LP_SEARCH),
+                            currentValue = properties.getProperty(searchProp),
                             entries = actionsMap,
-                            onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_LP_SEARCH, it) }
+                            onValueChange = { viewModel.setSetting(searchProp, it) }
                         )
                     }
                     if (hasHardwareKeyboard) {
                         if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_UP)) {
+                            val pageUpProp = getKeyActionPropName(KeyEvent.KEYCODE_PAGE_UP, SettingsManager.PressOrTapType.LONG)
                             ListPreference(
                                 title = stringResource(R.string.key_page_up),
-                                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_LP_PAGE_UP),
+                                currentValue = properties.getProperty(pageUpProp),
                                 entries = actionsMap,
-                                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_LP_PAGE_UP, it) }
+                                onValueChange = { viewModel.setSetting(pageUpProp, it) }
                             )
                         }
                         if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_DOWN)) {
+                            val pageDownProp = getKeyActionPropName(KeyEvent.KEYCODE_PAGE_DOWN, SettingsManager.PressOrTapType.LONG)
                             ListPreference(
                                 title = stringResource(R.string.key_page_down),
-                                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_LP_PAGE_DOWN),
+                                currentValue = properties.getProperty(pageDownProp),
                                 entries = actionsMap,
-                                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_LP_PAGE_DOWN, it) }
+                                onValueChange = { viewModel.setSetting(pageDownProp, it) }
                             )
                         }
                     }
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_UP)) {
+                        val volUpProp = getKeyActionPropName(KeyEvent.KEYCODE_VOLUME_UP, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
                             title = stringResource(R.string.key_volume_up),
-                            currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_LP_VOLUME_UP),
+                            currentValue = properties.getProperty(volUpProp),
                             entries = actionsMap,
                             enabled = allowVolumeKeys,
-                            onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_LP_VOLUME_UP, it) }
+                            onValueChange = { viewModel.setSetting(volUpProp, it) }
                         )
                     }
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_DOWN)) {
+                        val volDownProp = getKeyActionPropName(KeyEvent.KEYCODE_VOLUME_DOWN, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
                             title = stringResource(R.string.key_volume_down),
-                            currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_LP_VOLUME_DOWN),
+                            currentValue = properties.getProperty(volDownProp),
                             entries = actionsMap,
                             enabled = allowVolumeKeys,
-                            onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_LP_VOLUME_DOWN, it) }
+                            onValueChange = { viewModel.setSetting(volDownProp, it) }
                         )
                     }
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_CAMERA)) {
+                        val cameraProp = getKeyActionPropName(KeyEvent.KEYCODE_CAMERA, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
                             title = stringResource(R.string.key_camera),
-                            currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_KEYS_LP_CAMERA),
+                            currentValue = properties.getProperty(cameraProp),
                             entries = actionsMap,
-                            onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_KEYS_LP_CAMERA, it) }
+                            onValueChange = { viewModel.setSetting(cameraProp, it) }
                         )
                     }
                 }
