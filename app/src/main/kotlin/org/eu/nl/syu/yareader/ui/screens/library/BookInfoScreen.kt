@@ -90,6 +90,7 @@ import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SRLog
+import java.math.BigDecimal
 import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -128,15 +129,25 @@ fun BookInfoScreen(
     var showUnsavedChangesDialog by remember { mutableStateOf(false) }
     var showCoverPreview by remember { mutableStateOf(false) }
     var pendingExitAction by remember { mutableStateOf<PendingExitAction?>(null) }
-    var lastAppliedBookInfo by remember { mutableStateOf(BookInfo(initialBookInfo)) }
+    var lastAppliedBookInfo by remember {
+        mutableStateOf(BookInfo(initialBookInfo).also {
+            // Round to whole seconds to avoid fractional-millis mismatch
+            // between baseline and UI decomposition→recomposition.
+            val millis = it.lastPosition?.readingTime ?: 0L
+            it.lastPosition?.readingTime = ((millis + 500L) / 1000L) * 1000L
+        })
+    }
+    val initialReadingTimeRounded = remember(initialBookInfo.id) {
+        lastAppliedBookInfo.lastPosition?.readingTime ?: 0L
+    }
     var readingHours by remember {
-        mutableStateOf(readingTimeParts(initialBookInfo.lastPosition?.readingTime ?: 0L).first.toString())
+        mutableStateOf(readingTimeParts(initialReadingTimeRounded).first.toString())
     }
     var readingMinutes by remember {
-        mutableStateOf(readingTimeParts(initialBookInfo.lastPosition?.readingTime ?: 0L).second.toString())
+        mutableStateOf(readingTimeParts(initialReadingTimeRounded).second.toString())
     }
     var readingSeconds by remember {
-        mutableStateOf(readingTimeParts(initialBookInfo.lastPosition?.readingTime ?: 0L).third.toString())
+        mutableStateOf(readingTimeParts(initialReadingTimeRounded).third.toString())
     }
     var positionPercentText by remember {
         mutableStateOf(readingPositionPercent(initialBookInfo.lastPosition?.percent ?: 0))
@@ -183,8 +194,15 @@ fun BookInfoScreen(
     }
 
     fun currentReadingPercentHundredths(): Int {
-        val percent = positionPercentText.toFloatOrNull()?.coerceIn(0f, 100f) ?: 0f
-        return (percent * 100f).roundToInt().coerceIn(0, 10000)
+        val value = try {
+            BigDecimal(positionPercentText.trim())
+        } catch (_: NumberFormatException) {
+            BigDecimal.ZERO
+        }
+        return value.multiply(BigDecimal(100))
+            .setScale(0, java.math.RoundingMode.HALF_UP)
+            .toInt()
+            .coerceIn(0, 10000)
     }
 
     fun pageCounterTextOrNull(): String? {
