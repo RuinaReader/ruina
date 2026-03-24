@@ -691,12 +691,12 @@ fun TapActionsSettings(viewModel: SettingsViewModel, type: SettingsManager.Press
 }
 
 private fun getTapZonePropName(zone: Int, type: SettingsManager.PressOrTapType): String {
-    val prefix = when (type) {
-        SettingsManager.PressOrTapType.NORMAL -> "app.tsa.st"
-        SettingsManager.PressOrTapType.LONG -> "app.tsa.lt"
-        SettingsManager.PressOrTapType.DOUBLE -> "app.tsa.dt"
+    val prefix = PropNames.App.TAP_ZONE_ACTIONS_TAP_BASE
+    return when (type) {
+        SettingsManager.PressOrTapType.NORMAL -> "$prefix$zone"
+        SettingsManager.PressOrTapType.LONG -> "${prefix}long.$zone"
+        SettingsManager.PressOrTapType.DOUBLE -> "${prefix}double.$zone"
     }
-    return "$prefix.$zone"
 }
 
 private fun getTapZoneNameResId(zone: Int): Int {
