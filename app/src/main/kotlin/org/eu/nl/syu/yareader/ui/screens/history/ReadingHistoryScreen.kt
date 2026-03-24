@@ -11,8 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -169,7 +169,7 @@ fun ReadingHistoryScreen(
                     weekOffset--
                     selectedDayStart = null
                 }) {
-                    Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Previous week")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous week")
                 }
 
                 Text(
@@ -187,7 +187,7 @@ fun ReadingHistoryScreen(
                     },
                     enabled = weekOffset < 0
                 ) {
-                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Next week")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next week")
                 }
             }
 

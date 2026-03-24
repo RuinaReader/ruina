@@ -999,6 +999,15 @@ open class LibraryActivity : AppCompatActivity() {
                                     onRequestStyleSnapshot = {
                                         mRouteReaderView?.stylePanelSnapshot()
                                     },
+                                    onRequestTapZoneActionNames = {
+                                        mRouteReaderView?.getTapZoneActionNames() ?: emptyList()
+                                    },
+                                    onPauseReadingTimer = {
+                                        mRouteReaderView?.pauseReadingTimer()
+                                    },
+                                    onResumeReadingTimer = {
+                                        mRouteReaderView?.resumeReadingTimer()
+                                    },
                                     onSelectTocPage = { page ->
                                         mRouteReaderView?.jumpToPage(page)
                                     },

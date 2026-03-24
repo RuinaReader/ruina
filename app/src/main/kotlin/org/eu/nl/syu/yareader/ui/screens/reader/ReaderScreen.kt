@@ -130,6 +130,7 @@ fun ReaderScreen(
     onRequestGoState: () -> Pair<Int, Int>? = { null },
     onRequestTtsState: () -> ReaderTtsUiState? = { null },
     onRequestStyleSnapshot: () -> Pair<SRProperties, String>? = { null },
+    onRequestTapZoneActionNames: () -> List<String> = { emptyList() },
     onSelectTocPage: (Int) -> Unit = {},
     onGoPrevChapter: () -> Unit = {},
     onGoNextChapter: () -> Unit = {},
@@ -151,6 +152,8 @@ fun ReaderScreen(
     onCreateEngineView: ((android.content.Context) -> ReaderView)? = null,
     onAttachNativeHost: (FrameLayout) -> Unit = {},
     onDetachNativeHost: () -> Unit = {},
+    onPauseReadingTimer: () -> Unit = {},
+    onResumeReadingTimer: () -> Unit = {},
     onClose: () -> Unit = { navController.popBackStack() }
 ) {
     var showReaderMenu by remember { mutableStateOf(false) }
@@ -264,6 +267,19 @@ fun ReaderScreen(
             activeBookmarkEditItem = Bookmark(editReq.bookmark)
             activeBookmarkEditIsNew = editReq.isNew
             showReaderBookmarkEdit = true
+        }
+    }
+
+    // Pause reading timer when overlays/menus are open (but NOT for TTS)
+    val tapZoneVisible = readerViewModel.tapZoneOverlayState.value.visible
+    val shouldPauseTimer = showReaderMenu || showReaderToc || showReaderGo ||
+            showReaderStyle || showReaderSelection || showReaderSearch ||
+            showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible
+    LaunchedEffect(shouldPauseTimer) {
+        if (shouldPauseTimer) {
+            onPauseReadingTimer()
+        } else {
+            onResumeReadingTimer()
         }
     }
 
@@ -382,6 +398,7 @@ fun ReaderScreen(
             }
         }
     ) { padding ->
+        Box(Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
                 .fillMaxSize()
@@ -501,6 +518,13 @@ fun ReaderScreen(
                         onOpenLibrary = {
                             showReaderMenu = false
                             onOpenLibrary()
+                        },
+                        onShowTapZones = {
+                            showReaderMenu = false
+                            val actionNames = onRequestTapZoneActionNames()
+                            if (actionNames.size == 9) {
+                                readerViewModel.showTapZoneOverlay(actionNames)
+                            }
                         },
                         onAbout = {
                             showReaderMenu = false
@@ -742,19 +766,6 @@ fun ReaderScreen(
                 }
             }
 
-            val currentProgressState = readerViewModel.progressState.value
-            if (readerViewModel.progressVisible.value && currentProgressState.taskName.isNotEmpty()) {
-                Dialog(
-                    onDismissRequest = {},
-                    properties = DialogProperties(
-                        dismissOnBackPress = false,
-                        dismissOnClickOutside = false
-                    )
-                ) {
-                    ReaderProgressOverlay(state = currentProgressState)
-                }
-            }
-
             val currentImageControls = imageViewerControlsState ?: readerViewModel.imageViewerControlsState.value?.also { imageViewerControlsState = it }
             if (currentImageControls != null) {
                 ReaderImageViewerSheet(state = currentImageControls)
@@ -785,6 +796,22 @@ fun ReaderScreen(
                             color = MaterialTheme.colorScheme.inverseOnSurface
                         )
                     }
+                }
+            }
+        }
+
+            // Progress overlay - outside Surface to extend edge-to-edge
+            val currentProgressState = readerViewModel.progressState.value
+            if (readerViewModel.progressVisible.value && currentProgressState.taskName.isNotEmpty()) {
+                Dialog(
+                    onDismissRequest = {},
+                    properties = DialogProperties(
+                        dismissOnBackPress = false,
+                        dismissOnClickOutside = false,
+                        usePlatformDefaultWidth = false
+                    )
+                ) {
+                    ReaderProgressOverlay(state = currentProgressState)
                 }
             }
         }
@@ -873,11 +900,6 @@ private fun TapZoneHighlightOverlay(
     onDismiss: () -> Unit
 ) {
     var visible by remember { mutableStateOf(true) }
-
-    LaunchedEffect(Unit) {
-        delay(3000)
-        visible = false
-    }
 
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,

@@ -641,4 +641,5 @@
     <string name="tap_zone_overlay_hint">Tap anywhere to dismiss</string>
     <string name="tap_zone_select_action">Select action for zone %d</string>
     <string name="zone_label">Zone %d</string>
+    <string name="action_show_tap_zones">Show tap zones</string>
 </resources>

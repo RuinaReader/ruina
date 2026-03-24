@@ -4923,6 +4923,14 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
+    fun pauseReadingTimer() {
+        stopBookReadingStats()
+    }
+
+    fun resumeReadingTimer() {
+        startBookReadingStats()
+    }
+
     private fun saveReadingSessionToDb(startUptime: Long, duration: Long) {
         if (duration < 1000) return // Ignore very short sessions
         val bookId = mBookInfo?.id ?: 0

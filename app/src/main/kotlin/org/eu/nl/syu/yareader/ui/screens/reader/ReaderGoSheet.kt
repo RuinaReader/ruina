@@ -10,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.FirstPage
-import androidx.compose.material.icons.filled.LastPage
+import androidx.compose.material.icons.automirrored.filled.LastPage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -102,7 +102,7 @@ fun ReaderGoSheet(
             }
             IconButton(onClick = onNextChapter) {
                 Icon(
-                    imageVector = Icons.Default.LastPage,
+                    imageVector = Icons.AutoMirrored.Filled.LastPage,
                     contentDescription = stringResource(R.string.action_chapter_next),
                     modifier = Modifier.size(28.dp)
                 )

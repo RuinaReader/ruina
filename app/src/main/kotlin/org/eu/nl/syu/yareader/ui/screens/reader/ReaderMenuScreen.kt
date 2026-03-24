@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,6 +65,7 @@ fun ReaderMenuScreen(
     onOpenBook: () -> Unit,
     onRecentBooks: () -> Unit,
     onOpenLibrary: () -> Unit,
+    onShowTapZones: () -> Unit,
     onAbout: () -> Unit,
     onExit: () -> Unit
 ) {
@@ -76,6 +78,7 @@ fun ReaderMenuScreen(
         ReaderMenuAction("bookmarks", R.string.action_bookmarks, Icons.Default.Bookmark, onBookmarks),
         ReaderMenuAction("go_panel", R.string.action_goto, Icons.Default.CropRotate, onShowGoPanel),
         ReaderMenuAction("style", R.string.action_style, Icons.Default.Tune, onStyle),
+        ReaderMenuAction("show_tap_zones", R.string.action_show_tap_zones, Icons.Default.TouchApp, onShowTapZones),
         ReaderMenuAction("select_text", R.string.action_select_text, Icons.Default.SelectAll, onStartSelection),
         ReaderMenuAction("search", R.string.action_search, Icons.Default.Search, onSearch),
         ReaderMenuAction("options", R.string.action_options, Icons.Default.Settings, onOptions),
