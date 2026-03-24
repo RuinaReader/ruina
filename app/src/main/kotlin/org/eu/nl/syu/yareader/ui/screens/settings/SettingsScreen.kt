@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.R
@@ -438,6 +439,11 @@ fun ControlsSettings(
                 title = stringResource(R.string.touch_screen_actions_long_tap),
                 onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG)) }
             )
+            SwitchPreference(
+                title = stringResource(R.string.show_tap_zones_on_open),
+                checked = properties.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, if (it) "1" else "0") }
+            )
             ClickablePreference(
                 title = stringResource(R.string.keys_actions),
                 onClick = { onNavigate(SettingsSubScreen.KeyActions) }
@@ -686,17 +692,88 @@ fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScre
 fun TapActionsSettings(viewModel: SettingsViewModel, type: SettingsManager.PressOrTapType) {
     val properties by viewModel.properties.collectAsState()
     val actionOptions = ReaderActionRegistry.AVAILABLE_ACTIONS.associate { it.id to stringResource(it.nameResId) }
+    var selectedZone by remember { mutableStateOf(-1) }
 
-    LazyColumn {
-        item {
-            for (zone in 0..8) {
-                val propName = getTapZonePropName(zone, type)
-                ListPreference(
-                    title = stringResource(getTapZoneNameResId(zone)),
-                    currentValue = properties.getProperty(propName),
-                    entries = actionOptions,
-                    onValueChange = { viewModel.setSetting(propName, it) }
-                )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.tap_to_customize),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+
+        TapZoneGrid(
+            properties = properties,
+            type = type,
+            actionOptions = actionOptions,
+            onZoneClick = { selectedZone = it }
+        )
+    }
+
+    if (selectedZone in 0..8) {
+        val propName = getTapZonePropName(selectedZone, type)
+        val currentAction = properties.getProperty(propName) ?: "NONE"
+        ActionPickerDialog(
+            zoneNumber = selectedZone + 1,
+            currentActionId = currentAction,
+            actionOptions = actionOptions,
+            onActionSelected = { actionId ->
+                viewModel.setSetting(propName, actionId)
+                selectedZone = -1
+            },
+            onDismiss = { selectedZone = -1 }
+        )
+    }
+}
+
+@Composable
+private fun TapZoneGrid(
+    properties: SRProperties,
+    type: SettingsManager.PressOrTapType,
+    actionOptions: Map<String, String>,
+    onZoneClick: (Int) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp)
+        ) {
+            for (row in 0..2) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    for (col in 0..2) {
+                        val zone = row * 3 + col
+                        val propName = getTapZonePropName(zone, type)
+                        val actionId = properties.getProperty(propName) ?: "NONE"
+                        val actionName = actionOptions[actionId] ?: actionId
+
+                        TapZoneCell(
+                            zoneNumber = zone + 1,
+                            actionName = actionName,
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1.2f),
+                            onClick = { onZoneClick(zone) }
+                        )
+                    }
+                }
+                if (row < 2) {
+                    Spacer(Modifier.height(4.dp))
+                }
             }
         }
     }
@@ -709,6 +786,90 @@ private fun getKeyActionPropName(keyCode: Int, type: SettingsManager.PressOrTapT
         SettingsManager.PressOrTapType.LONG -> "${prefix}long.$keyCode"
         else -> "$prefix$keyCode" // DOUBLE not used for key actions
     }
+}
+
+@Composable
+private fun TapZoneCell(
+    zoneNumber: Int,
+    actionName: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.small,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "$zoneNumber",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = actionName,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionPickerDialog(
+    zoneNumber: Int,
+    currentActionId: String,
+    actionOptions: Map<String, String>,
+    onActionSelected: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tap_zone_select_action, zoneNumber)) },
+        text = {
+            LazyColumn {
+                items(actionOptions.toList()) { (actionId, actionLabel) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onActionSelected(actionId) }
+                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = actionId == currentActionId,
+                            onClick = { onActionSelected(actionId) }
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = actionLabel,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
 }
 
 private fun getTapZonePropName(zone: Int, type: SettingsManager.PressOrTapType): String {

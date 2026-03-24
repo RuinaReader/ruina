@@ -511,4 +511,10 @@
     <string name="ignore_reading_time_when_finished">Не считать время чтения для прочитанных</string>
     <string name="ignore_reading_time_when_finished_summary">Время чтения не будет учитываться, пока книга помечена как прочитанная</string>
     <string name="reading_time_not_counted_book_finished">Время чтения не учитывается, так как книга помечена как прочитанная</string>
+    <string name="show_tap_zones_on_open">Показывать зоны нажатия при открытии</string>
+    <string name="show_tap_zones_on_open_summary">Кратковременно показывать зоны нажатия при открытии читалки</string>
+    <string name="tap_zone_overlay_title">Зоны нажатия</string>
+    <string name="tap_zone_overlay_hint">Нажмите в любом месте, чтобы закрыть</string>
+    <string name="tap_zone_select_action">Выберите действие для зоны %d</string>
+    <string name="zone_label">Зона %d</string>
 </resources>

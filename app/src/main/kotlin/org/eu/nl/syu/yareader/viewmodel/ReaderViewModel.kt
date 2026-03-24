@@ -182,6 +182,23 @@ class ReaderViewModel(
 
     val positionInfoMessage = mutableStateOf<String?>(null)
 
+    // ── Tap zone overlay (for Compose overlay) ──
+
+    data class TapZoneOverlayState(
+        val visible: Boolean = false,
+        val actionNames: List<String> = emptyList()
+    )
+
+    val tapZoneOverlayState = mutableStateOf(TapZoneOverlayState())
+
+    fun showTapZoneOverlay(actionNames: List<String>) {
+        tapZoneOverlayState.value = TapZoneOverlayState(visible = true, actionNames = actionNames)
+    }
+
+    fun hideTapZoneOverlay() {
+        tapZoneOverlayState.value = tapZoneOverlayState.value.copy(visible = false)
+    }
+
     // ── Engine reference ──
     // Set by LibraryActivity when the engine surface is attached.
 
@@ -217,6 +234,7 @@ class ReaderViewModel(
         searchBookInfo.value = null
         brightnessState.value = BrightnessUiState()
         positionInfoMessage.value = null
+        tapZoneOverlayState.value = TapZoneOverlayState()
         pendingJumpToPage.value = 0
     }
 

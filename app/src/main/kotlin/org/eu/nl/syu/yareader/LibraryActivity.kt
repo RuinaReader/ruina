@@ -1395,6 +1395,7 @@ open class LibraryActivity : AppCompatActivity() {
                             mRouteReaderLoadedPath = route.filePath
                             readerView.restorePosition(restoreStartPos)
                             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:content")
+                            maybeShowTapZoneOverlay(readerView)
                         },
                         errorRunnable = {
                             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:content")
@@ -1419,11 +1420,20 @@ open class LibraryActivity : AppCompatActivity() {
                 mRouteReaderLoadedPath = route.filePath
                 readerView.restorePosition(restoreStartPos)
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:file")
+                maybeShowTapZoneOverlay(readerView)
             },
             errorRunnable = {
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:file")
             }
         )
+    }
+
+    private fun maybeShowTapZoneOverlay(readerView: ReaderView) {
+        val showOverlay = mSettingsManager?.properties?.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false) ?: false
+        if (showOverlay) {
+            val actionNames = readerView.getTapZoneActionNames()
+            readerViewModel.showTapZoneOverlay(actionNames)
+        }
     }
 
     private fun detachReaderRouteNativeHost() {

@@ -621,7 +621,6 @@
     <string name="ignore_reading_time_when_finished">Ignore reading time when finished</string>
     <string name="ignore_reading_time_when_finished_summary">Reading time will not be counted while a book is marked as finished</string>
     <string name="reading_time_not_counted_book_finished">Reading time is not being counted because this book is marked as finished</string>
-    <!-- Onboarding -->
     <string name="onboarding">Onboarding</string>
     <string name="onboarding_setup">Setup</string>
     <string name="onboarding_theme_title">Choose your theme</string>
@@ -636,4 +635,10 @@
     <string name="onboarding_back">Back</string>
     <string name="onboarding_finish">Finish</string>
     <string name="onboarding_skip">Skip</string>
+    <string name="show_tap_zones_on_open">Show tap zones on reader open</string>
+    <string name="show_tap_zones_on_open_summary">Display a brief overlay highlighting tap zones when the reader opens</string>
+    <string name="tap_zone_overlay_title">Tap Zones</string>
+    <string name="tap_zone_overlay_hint">Tap anywhere to dismiss</string>
+    <string name="tap_zone_select_action">Select action for zone %d</string>
+    <string name="zone_label">Zone %d</string>
 </resources>

@@ -3868,6 +3868,17 @@ class ReaderView : SurfaceView, Recyclable {
         return action
     }
 
+    fun getTapZoneActionNames(): List<String> {
+        return (0..8).map { zone ->
+            val action = mSingleTapActions[zone]
+            if (action != null) {
+                context.getString(action.nameResId)
+            } else {
+                context.getString(R.string.action_none)
+            }
+        }
+    }
+
     internal fun processReaderAction(action: ReaderAction, onComplete: (() -> Unit)? = null) {
         BackgroundThread.ensureGUI()
         if (!action.isNone)

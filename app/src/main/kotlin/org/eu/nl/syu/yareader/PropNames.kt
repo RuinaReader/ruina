@@ -82,6 +82,10 @@ object PropNames {
         // Boolean value
         const val KEY_ACTIONS_HANDLE_LONG_PRESS = "app.keys.handle.long.press"
 
+        // Show tap zone overlay briefly when reader opens
+        // Boolean value
+        const val SHOW_TAP_ZONES_ON_OPEN = "app.controls.show.tap.zones.on.open"
+
         // Brightness control with a swipe gesture, possible values in ReaderView.BrightnessControlType (use ordinal property)
         const val FLICK_BACKLIGHT_CONTROL = "app.screen.backlight.control.flick"
 
