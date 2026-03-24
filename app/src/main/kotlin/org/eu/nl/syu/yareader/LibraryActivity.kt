@@ -1809,7 +1809,7 @@ open class LibraryActivity : AppCompatActivity() {
         if (mStartupMode == ReaderStartupMode.LAST_BOOK) {
             return LibraryRoutes.Reader
         }
-        return when (initialRouteRaw) {
+        val resolved = when (initialRouteRaw) {
             LibraryRoutes.Settings -> LibraryRoutes.Settings
             LibraryRoutes.About -> LibraryRoutes.About
             LibraryRoutes.BookInfo -> LibraryRoutes.BookInfo
@@ -1820,6 +1820,14 @@ open class LibraryActivity : AppCompatActivity() {
             null -> if (!restoredReaderPathRaw.isNullOrEmpty()) LibraryRoutes.Reader else LibraryRoutes.Library
             else -> LibraryRoutes.Library
         }
+        // Show onboarding on fresh install when opening the library normally
+        if (resolved == LibraryRoutes.Library) {
+            val onboardingComplete = mSettingsManager?.properties?.getBool(PropNames.App.ONBOARDING_COMPLETE, false) ?: false
+            if (!onboardingComplete) {
+                return LibraryRoutes.Onboarding
+            }
+        }
+        return resolved
     }
 
     private fun applyWindowInsets() {
