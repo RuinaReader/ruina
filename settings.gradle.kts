@@ -26,7 +26,3 @@ rootProject.name = "lxreader"
 include(":app")
 include(":genrescollection")
 include(":mygesturedetector")
-include(":TextValidators")
-include(":MyColorSelectorView")
-include(":ViewPager2NestedScroll")
-include(":MyFlexRowLayout")
