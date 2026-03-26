@@ -156,6 +156,8 @@ dependencies {
 
     // documentfile
     implementation("androidx.documentfile:documentfile:1.1.0")
+    // Material design (provides XML theme resources: Material3 styles/attrs)
+    implementation("com.google.android.material:material:1.13.0")
 
     implementation(platform("androidx.compose:compose-bom:2026.03.00"))
     implementation("androidx.compose.ui:ui")
