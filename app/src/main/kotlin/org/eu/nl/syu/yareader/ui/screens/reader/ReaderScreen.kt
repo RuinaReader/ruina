@@ -444,6 +444,7 @@ fun ReaderScreen(
                 if (tapZoneState.visible && tapZoneState.actionNames.size == 9) {
                     TapZoneHighlightOverlay(
                         actionNames = tapZoneState.actionNames,
+                        keepUntilTapped = tapZoneState.keepUntilTapped,
                         onDismiss = { readerViewModel.hideTapZoneOverlay() }
                     )
                 }
@@ -523,7 +524,7 @@ fun ReaderScreen(
                             showReaderMenu = false
                             val actionNames = onRequestTapZoneActionNames()
                             if (actionNames.size == 9) {
-                                readerViewModel.showTapZoneOverlay(actionNames)
+                                readerViewModel.showTapZoneOverlay(actionNames, keepUntilTapped = true)
                             }
                         },
                         onAbout = {
@@ -897,9 +898,17 @@ private fun BrightnessIndicatorOverlay(
 @Composable
 private fun TapZoneHighlightOverlay(
     actionNames: List<String>,
+    keepUntilTapped: Boolean = false,
     onDismiss: () -> Unit
 ) {
     var visible by remember { mutableStateOf(true) }
+
+    if (!keepUntilTapped) {
+        LaunchedEffect(Unit) {
+            delay(3000)
+            visible = false
+        }
+    }
 
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,

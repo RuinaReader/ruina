@@ -383,17 +383,51 @@ fun ControlsSettings(
     LazyColumn {
         item {
             PreferenceCategory(title = stringResource(R.string.control))
+            // Double tap mode: 0=disabled, 1=select text, 2=run action
+            // Maps to two boolean flags: DOUBLE_TAP_ACTIONS and DOUBLE_TAP_SELECTION
+            val doubleTapActions = properties.getBool(PropNames.App.DOUBLE_TAP_ACTIONS, false)
+            val doubleTapSelection = properties.getBool(PropNames.App.DOUBLE_TAP_SELECTION, false)
+            val doubleTapMode = when {
+                doubleTapActions -> "2"  // Run action
+                doubleTapSelection -> "1"  // Select text
+                else -> "0"  // Disabled
+            }
             ListPreference(
                 title = stringResource(R.string.double_tap_mode),
-                currentValue = properties.getProperty(PropNames.App.DOUBLE_TAP_ACTIONS),
+                currentValue = doubleTapMode,
                 entries = stringArrayResource(R.array.dbltap_titles).zip(stringArrayResource(R.array.dbltap_values)).associate { it.second to it.first },
-                onValueChange = { viewModel.setSetting(PropNames.App.DOUBLE_TAP_ACTIONS, it) }
+                onValueChange = { value ->
+                    val (actions, selection) = when (value) {
+                        "2" -> "1" to "0"  // Run action
+                        "1" -> "0" to "1"  // Select text
+                        else -> "0" to "0"  // Disabled
+                    }
+                    viewModel.setSetting(PropNames.App.DOUBLE_TAP_ACTIONS, actions)
+                    viewModel.setSetting(PropNames.App.DOUBLE_TAP_SELECTION, selection)
+                }
             )
+            // Long tap mode: 0=disabled, 1=select text, 2=run action
+            // Maps to two boolean flags: LONG_TAP_ACTIONS and LONG_TAP_SELECTION
+            val longTapActions = properties.getBool(PropNames.App.LONG_TAP_ACTIONS, false)
+            val longTapSelection = properties.getBool(PropNames.App.LONG_TAP_SELECTION, false)
+            val longTapMode = when {
+                longTapActions -> "2"  // Run action
+                longTapSelection -> "1"  // Select text
+                else -> "0"  // Disabled
+            }
             ListPreference(
                 title = stringResource(R.string.long_tap_mode),
-                currentValue = properties.getProperty(PropNames.App.LONG_TAP_ACTIONS),
+                currentValue = longTapMode,
                 entries = stringArrayResource(R.array.longtap_titles).zip(stringArrayResource(R.array.longtap_values)).associate { it.second to it.first },
-                onValueChange = { viewModel.setSetting(PropNames.App.LONG_TAP_ACTIONS, it) }
+                onValueChange = { value ->
+                    val (actions, selection) = when (value) {
+                        "2" -> "1" to "0"  // Run action
+                        "1" -> "0" to "1"  // Select text
+                        else -> "0" to "0"  // Disabled
+                    }
+                    viewModel.setSetting(PropNames.App.LONG_TAP_ACTIONS, actions)
+                    viewModel.setSetting(PropNames.App.LONG_TAP_SELECTION, selection)
+                }
             )
             ListPreference(
                 title = stringResource(R.string.library_item_single_tap_action),
@@ -425,7 +459,7 @@ fun ControlsSettings(
                 ),
                 onValueChange = { viewModel.setSetting(PropNames.App.DICTIONARY, it) }
             )
-            if (properties.getInt(PropNames.App.DOUBLE_TAP_ACTIONS, 0) == 1) {
+            if (properties.getBool(PropNames.App.DOUBLE_TAP_ACTIONS, false)) {
                 ClickablePreference(
                     title = stringResource(R.string.touch_screen_actions_double_tap),
                     onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE)) }
@@ -443,6 +477,12 @@ fun ControlsSettings(
                 title = stringResource(R.string.show_tap_zones_on_open),
                 checked = properties.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, if (it) "1" else "0") }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.tap_zones_keep_until_tapped),
+                summary = stringResource(R.string.tap_zones_keep_until_tapped_summary),
+                checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
             )
             ClickablePreference(
                 title = stringResource(R.string.keys_actions),

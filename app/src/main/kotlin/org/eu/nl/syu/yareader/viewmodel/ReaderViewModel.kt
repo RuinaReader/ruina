@@ -186,13 +186,14 @@ class ReaderViewModel(
 
     data class TapZoneOverlayState(
         val visible: Boolean = false,
-        val actionNames: List<String> = emptyList()
+        val actionNames: List<String> = emptyList(),
+        val keepUntilTapped: Boolean = false
     )
 
     val tapZoneOverlayState = mutableStateOf(TapZoneOverlayState())
 
-    fun showTapZoneOverlay(actionNames: List<String>) {
-        tapZoneOverlayState.value = TapZoneOverlayState(visible = true, actionNames = actionNames)
+    fun showTapZoneOverlay(actionNames: List<String>, keepUntilTapped: Boolean = false) {
+        tapZoneOverlayState.value = TapZoneOverlayState(visible = true, actionNames = actionNames, keepUntilTapped = keepUntilTapped)
     }
 
     fun hideTapZoneOverlay() {

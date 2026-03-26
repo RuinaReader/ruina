@@ -1440,8 +1440,9 @@ open class LibraryActivity : AppCompatActivity() {
     private fun maybeShowTapZoneOverlay(readerView: ReaderView) {
         val showOverlay = mSettingsManager?.properties?.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false) ?: false
         if (showOverlay) {
+            val keepUntilTapped = mSettingsManager?.properties?.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false) ?: false
             val actionNames = readerView.getTapZoneActionNames()
-            readerViewModel.showTapZoneOverlay(actionNames)
+            readerViewModel.showTapZoneOverlay(actionNames, keepUntilTapped)
         }
     }
 

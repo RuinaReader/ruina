@@ -637,6 +637,8 @@
     <string name="onboarding_skip">Skip</string>
     <string name="show_tap_zones_on_open">Show tap zones on reader open</string>
     <string name="show_tap_zones_on_open_summary">Display a brief overlay highlighting tap zones when the reader opens</string>
+    <string name="tap_zones_keep_until_tapped">Keep tap zones until tapped</string>
+    <string name="tap_zones_keep_until_tapped_summary">Keep the tap zones overlay on screen until you tap to dismiss it</string>
     <string name="tap_zone_overlay_title">Tap Zones</string>
     <string name="tap_zone_overlay_hint">Tap anywhere to dismiss</string>
     <string name="tap_zone_select_action">Select action for zone %d</string>

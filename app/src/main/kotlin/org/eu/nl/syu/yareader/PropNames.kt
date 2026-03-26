@@ -86,6 +86,10 @@ object PropNames {
         // Boolean value
         const val SHOW_TAP_ZONES_ON_OPEN = "app.controls.show.tap.zones.on.open"
 
+        // Keep tap zone overlay visible until tapped (otherwise auto-dismisses after a few seconds)
+        // Boolean value
+        const val TAP_ZONES_KEEP_UNTIL_TAPPED = "app.controls.tap.zones.keep.until.tapped"
+
         // Brightness control with a swipe gesture, possible values in ReaderView.BrightnessControlType (use ordinal property)
         const val FLICK_BACKLIGHT_CONTROL = "app.screen.backlight.control.flick"
 
