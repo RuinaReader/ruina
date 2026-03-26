@@ -157,18 +157,6 @@ dependencies {
 
     // documentfile
     implementation("androidx.documentfile:documentfile:1.1.0")
-    // RecyclerView
-    implementation("androidx.recyclerview:recyclerview:1.4.0")
-    // ViewPager2
-    implementation("androidx.viewpager2:viewpager2:1.1.0")
-    // Material design
-    implementation("com.google.android.material:material:1.13.0")
-    // Android Preferences
-    implementation("androidx.preference:preference-ktx:1.2.1")
-    // Flexbox Layout
-    implementation("com.google.android.flexbox:flexbox:3.0.0")
-    // SwipeRefreshLayout
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
 
     implementation(platform("androidx.compose:compose-bom:2026.03.00"))
     implementation("androidx.compose.ui:ui")
@@ -187,5 +175,4 @@ dependencies {
     implementation(project(":MyColorSelectorView"))
     implementation(project(":ViewPager2NestedScroll"))
     implementation(project(":MyFlexRowLayout"))
-    implementation("androidx.compose.material3:material3:1.4.0")
 }

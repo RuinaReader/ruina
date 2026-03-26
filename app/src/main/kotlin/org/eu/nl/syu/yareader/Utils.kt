@@ -46,7 +46,6 @@ import androidx.annotation.ColorInt
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.forEach
 import androidx.documentfile.provider.DocumentFile
-import androidx.recyclerview.widget.RecyclerView
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -676,49 +675,6 @@ object Utils {
         log.debug("setupThemeForActivity(): theme=$theme; activity=${activity::class.qualifiedName}")
         activity.application.setTheme(theme.themeId)
         activity.setTheme(theme.themeId)
-    }
-
-    /**
-     * Sync the contents of a list based on another collection.
-     * @param target target data list
-     * @param reference reference data collection
-     * @param adapter adapter to notify about target collection changes
-     *
-     * After synchronization is completed, the target list fully matches the reference list.
-     * Elements missing from the reference list are removed, missing ones are added.
-     * Synchronization takes into account the order of elements.
-     * If the contents of the lists are identical, no action is taken.
-     */
-    fun <E> syncListByReference(
-        target: MutableList<E>,
-        reference: Collection<E>,
-        adapter: RecyclerView.Adapter<*>? = null
-    ) {
-        // Sync two lists (simple, without searching for gaps)
-        var pos = 0
-        val refListIter = reference.iterator()
-        while (refListIter.hasNext()) {
-            val refItem = refListIter.next()
-            if (pos < target.size) {
-                val item = target[pos]
-                if (item != refItem) {
-                    target[pos] = refItem
-                    adapter?.notifyItemChanged(pos)
-                }
-            } else {
-                target.add(refItem)
-                adapter?.notifyItemInserted(pos)
-            }
-            pos++
-        }
-        if (target.size > pos) {
-            var removedCount = 0
-            while (target.size > pos) {
-                target.removeAt(pos)
-                removedCount++
-            }
-            adapter?.notifyItemRangeRemoved(pos, removedCount)
-        }
     }
 
     fun checkStoragePermissions(context: Context): Boolean {
