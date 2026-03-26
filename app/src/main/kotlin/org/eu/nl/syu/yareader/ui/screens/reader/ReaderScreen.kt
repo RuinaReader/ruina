@@ -174,7 +174,7 @@ fun ReaderScreen(
     var showReaderBookmarkEdit by remember { mutableStateOf(false) }
     var activeBookmarkEditItem by remember { mutableStateOf<Bookmark?>(null) }
     var activeBookmarkEditIsNew by remember { mutableStateOf(false) }
-    var imageViewerControlsState by remember { mutableStateOf<ImageViewerControlsState?>(null) }
+    val imageViewerControlsState = readerViewModel.imageViewerControlsState.value
 
     log.debug("ReaderScreen: entered with route=${route.filePath}")
 
@@ -767,9 +767,8 @@ fun ReaderScreen(
                 }
             }
 
-            val currentImageControls = imageViewerControlsState ?: readerViewModel.imageViewerControlsState.value?.also { imageViewerControlsState = it }
-            if (currentImageControls != null) {
-                ReaderImageViewerSheet(state = currentImageControls)
+            if (imageViewerControlsState != null) {
+                ReaderImageViewerSheet(state = imageViewerControlsState)
             }
 
             // Position info snackbar
