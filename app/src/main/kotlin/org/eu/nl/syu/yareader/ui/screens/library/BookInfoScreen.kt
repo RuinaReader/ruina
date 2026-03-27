@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -88,6 +89,8 @@ import androidx.compose.ui.window.DialogProperties
 import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
+import org.eu.nl.syu.yareader.ImageExporter
+import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SRLog
 import java.math.BigDecimal
@@ -814,6 +817,10 @@ private fun BookCoverPreviewDialog(
     onDismiss: () -> Unit
 ) {
     val isDarkTheme = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var coverBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -836,6 +843,7 @@ private fun BookCoverPreviewDialog(
                 )
                 .consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0))
         ) {
+            // Close button
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
@@ -850,6 +858,52 @@ private fun BookCoverPreviewDialog(
                 )
             }
 
+            // Save cover button
+            IconButton(
+                onClick = {
+                    val bitmap = coverBitmap
+                    if (bitmap != null) {
+                        coroutineScope.launch {
+                            try {
+                                val stream = java.io.ByteArrayOutputStream()
+                                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                                val pngData = stream.toByteArray()
+                                val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+                                val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
+                                if (syncDirUriString.isEmpty()) {
+                                    snackbarHostState.showSnackbar(context.getString(R.string.sync_dir_not_set))
+                                    return@launch
+                                }
+                                val syncDirUri = android.net.Uri.parse(syncDirUriString)
+                                val exporter = ImageExporter(context)
+                                val bookTitle = book.title ?: book.fileInfo.fileName ?: "book"
+                                val sanitizedTitle = ImageExporter.sanitizeFileName(bookTitle)
+                                val fileName = "${sanitizedTitle}_cover.png"
+                                val subfolder = ImageExporter.bookSubfolderName(bookTitle, book.id)
+                                val result = exporter.exportImageToSyncDir(syncDirUri, pngData, fileName, subfolder)
+                                if (result != null) {
+                                    snackbarHostState.showSnackbar(context.getString(R.string.image_saved))
+                                } else {
+                                    snackbarHostState.showSnackbar(context.getString(R.string.image_save_failed))
+                                }
+                            } catch (e: Exception) {
+                                snackbarHostState.showSnackbar(context.getString(R.string.image_save_failed))
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Save,
+                    contentDescription = stringResource(R.string.save_image),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
             LibraryBookCover(
                 book = book,
                 bookCoverManager = bookCoverManager,
@@ -859,7 +913,15 @@ private fun BookCoverPreviewDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
                     .navigationBarsPadding()
-                    .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+                    .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO),
+                onBitmapLoaded = { bitmap -> coverBitmap = bitmap }
+            )
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 32.dp)
             )
         }
     }

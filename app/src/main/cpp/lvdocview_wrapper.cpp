@@ -41,6 +41,7 @@
 #include <ctime>
 #include <string>
 #include <sys/stat.h>
+#include <vector>
 
 #ifdef __cplusplus
 extern "C" {
@@ -1338,6 +1339,88 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_selectSearchResult_1native(
     }
   }
   return JNI_TRUE;
+}
+
+// Context for image enumeration callback
+struct EnumImagesJNIContext {
+    JNIEnv* env;
+    std::vector<cr_image_info_t> images;
+};
+
+static void collectImageCallback(const cr_image_info_t& info, void* userData) {
+    auto* ctx = (EnumImagesJNIContext*)userData;
+    ctx->images.push_back(info);
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Method:    getDocumentImages_native
+ * Signature: (J)[Lorg.eu.nl.syu.yareader/DocumentImage;
+ */
+JNIEXPORT jobjectArray JNICALL
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getDocumentImages_1native(
+    JNIEnv *env_, jobject, jlong instance) {
+  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+  auto *docView = wrapper->getDocView();
+  if (nullptr == docView)
+    return nullptr;
+
+  // Enumerate images via callback
+  EnumImagesJNIContext ctx;
+  ctx.env = env_;
+  docView->enumerateImages(collectImageCallback, &ctx);
+
+  // Find DocumentImage class and constructor
+  jclass jc_DocumentImage = env_->FindClass(PACKAGE_SIG "/DocumentImage");
+  if (nullptr == jc_DocumentImage)
+    return nullptr;
+  jmethodID jm_DocImg_Ctor = env_->GetMethodID(jc_DocumentImage, "<init>", "()V");
+  if (nullptr == jm_DocImg_Ctor)
+    return nullptr;
+
+  // Get field IDs
+  jfieldID jf_refName = env_->GetFieldID(jc_DocumentImage, "refName", "Ljava/lang/String;");
+  jfieldID jf_width = env_->GetFieldID(jc_DocumentImage, "width", "I");
+  jfieldID jf_height = env_->GetFieldID(jc_DocumentImage, "height", "I");
+  jfieldID jf_data = env_->GetFieldID(jc_DocumentImage, "data", "[B");
+  if (nullptr == jf_refName || nullptr == jf_width || nullptr == jf_height ||
+      nullptr == jf_data)
+    return nullptr;
+
+  int count = (int)ctx.images.size();
+  jobjectArray result = env_->NewObjectArray(count, jc_DocumentImage, nullptr);
+  if (nullptr == result)
+    return nullptr;
+
+  CRJNIEnv env(env_);
+  for (int i = 0; i < count; i++) {
+    jobject jimg = env_->NewObject(jc_DocumentImage, jm_DocImg_Ctor);
+    if (nullptr == jimg) {
+      env_->DeleteLocalRef(result);
+      return nullptr;
+    }
+
+    // Set refName
+    jstring jRefName = env.toJavaString(ctx.images[i].refName);
+    env_->SetObjectField(jimg, jf_refName, jRefName);
+    env_->DeleteLocalRef(jRefName);
+
+    // Set dimensions
+    env_->SetIntField(jimg, jf_width, ctx.images[i].width);
+    env_->SetIntField(jimg, jf_height, ctx.images[i].height);
+
+    // Set image data (raw bytes from stream)
+    if (!ctx.images[i].stream.isNull()) {
+      jbyteArray jData = env.streamToJByteArray(ctx.images[i].stream);
+      env_->SetObjectField(jimg, jf_data, jData);
+      env_->DeleteLocalRef(jData);
+    }
+
+    env_->SetObjectArrayElement(result, i, jimg);
+    env_->DeleteLocalRef(jimg);
+  }
+
+  return result;
 }
 
 #ifdef __cplusplus

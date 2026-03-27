@@ -267,6 +267,23 @@ class LVDocViewWrapper {
     }
 
     /**
+     * Returns all images found in the currently loaded document.
+     *
+     * @return array of DocumentImage with refName, width, height, and raw data,
+     *         or null if no document is loaded
+     */
+    fun getDocumentImages(): Array<DocumentImage>? {
+        BackgroundThread.ensureBackground()
+        if (0L == mNativeDataPointer) {
+            log.error("Attempt to call a native function with an uninitialized object.")
+            return null
+        }
+        synchronized(mSyncObject) {
+            return getDocumentImages_native(mNativeDataPointer)
+        }
+    }
+
+    /**
      * Follow link.
      * @param link
      * @return
@@ -841,6 +858,8 @@ class LVDocViewWrapper {
         instance: Long,
         searchResultItem: SearchResultItem
     ): Boolean
+
+    private external fun getDocumentImages_native(instance: Long): Array<DocumentImage>?
 
     companion object {
         private val log = SRLog.create("doc")

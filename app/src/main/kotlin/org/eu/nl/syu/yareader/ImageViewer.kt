@@ -27,16 +27,20 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.widget.Toast
 import org.eu.nl.syu.mygesturedetector.MyGestureDetector
 
 internal class ImageViewer(
     private val mReaderView: ReaderView,
-    private val mImage: PageImageCache
+    private val mImage: PageImageCache,
+    private val mBookTitle: String? = null,
+    private val mBookId: Long? = null
 ) :
     MyGestureDetector.MyOnGestureListener,
     ScaleGestureDetector.OnScaleGestureListener {
@@ -114,6 +118,10 @@ internal class ImageViewer(
             },
             onZoomOut = {
                 zoomOut()
+                showButtonBar()
+            },
+            onSave = {
+                saveCurrentImage()
                 showButtonBar()
             },
             onClose = { close() }
@@ -382,6 +390,45 @@ internal class ImageViewer(
         mGestScaleActive = false
         showButtonBar()
         mReaderView.asyncDrawPage()
+    }
+
+    private fun saveCurrentImage() {
+        val bitmap = mImage.bitmap ?: return
+        val context = mReaderView.context
+        val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+        val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
+        if (syncDirUriString.isEmpty()) {
+            Toast.makeText(context, R.string.sync_dir_not_set, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val syncDirUri = Uri.parse(syncDirUriString)
+            // Convert bitmap to PNG byte array
+            val stream = java.io.ByteArrayOutputStream()
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
+            val pngData = stream.toByteArray()
+            val exporter = ImageExporter(context)
+
+            val bookTitle = mBookTitle
+            val subfolder = ImageExporter.bookSubfolderName(bookTitle, mBookId)
+            val fileName = if (bookTitle != null) {
+                val sanitizedTitle = ImageExporter.sanitizeFileName(bookTitle)
+                "${sanitizedTitle}_image_${System.currentTimeMillis()}.png"
+            } else {
+                String.format("embedded_image_%d.png", System.currentTimeMillis())
+            }
+
+            val result = exporter.exportImageToSyncDir(syncDirUri, pngData, fileName, subfolder)
+
+            if (result != null) {
+                Toast.makeText(context, R.string.image_saved, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, R.string.image_save_failed, Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            log.error("Failed to save image: ${e.message}")
+            Toast.makeText(context, R.string.image_save_failed, Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun close() {

@@ -131,6 +131,7 @@ fun ReaderScreen(
     onRequestTtsState: () -> ReaderTtsUiState? = { null },
     onRequestStyleSnapshot: () -> Pair<SRProperties, String>? = { null },
     onRequestTapZoneActionNames: () -> List<String> = { emptyList() },
+    onSaveAllImages: () -> Unit = {},
     onSelectTocPage: (Int) -> Unit = {},
     onGoPrevChapter: () -> Unit = {},
     onGoNextChapter: () -> Unit = {},
@@ -526,6 +527,10 @@ fun ReaderScreen(
                             if (actionNames.size == 9) {
                                 readerViewModel.showTapZoneOverlay(actionNames, keepUntilTapped = true)
                             }
+                        },
+                        onSaveAllImages = {
+                            showReaderMenu = false
+                            onSaveAllImages()
                         },
                         onAbout = {
                             showReaderMenu = false

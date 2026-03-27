@@ -159,6 +159,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_LVDocViewWrapper_findTextAll_1native)},
             {"selectSearchResult_native",         "(JLorg/eu/nl/syu/yareader/SearchResultItem;)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_LVDocViewWrapper_selectSearchResult_1native)},
+            {"getDocumentImages_native",          "(J)[Lorg/eu/nl/syu/yareader/DocumentImage;",
+                    reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getDocumentImages_1native)},
     };
     // Register CREngineNGBinding class' native methods.
     int ret = env->RegisterNatives(clazz1, methods1, sizeof(methods1) / sizeof(JNINativeMethod));

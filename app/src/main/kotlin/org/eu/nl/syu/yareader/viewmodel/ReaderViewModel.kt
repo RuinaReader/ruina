@@ -116,6 +116,7 @@ class ReaderViewModel(
         onZoom100: () -> Unit,
         onZoomFit: () -> Unit,
         onZoomOut: () -> Unit,
+        onSave: () -> Unit,
         onClose: () -> Unit
     ) {
         imageViewerControlsState.value = ImageViewerControlsState(
@@ -123,6 +124,7 @@ class ReaderViewModel(
             onZoom100 = onZoom100,
             onZoomFit = onZoomFit,
             onZoomOut = onZoomOut,
+            onSave = onSave,
             onClose = onClose
         )
     }

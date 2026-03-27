@@ -180,7 +180,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             // Create folder structure
             val root = DocumentFile.fromTreeUri(context, uri)
             if (root != null && root.isDirectory) {
-                val folders = listOf("files", "removed", "backup", "autobackup")
+                val folders = listOf("files", "removed", "backup", "autobackup", "images")
                 val created = mutableListOf<String>()
                 folders.forEach { name ->
                     val existing = root.findFile(name)

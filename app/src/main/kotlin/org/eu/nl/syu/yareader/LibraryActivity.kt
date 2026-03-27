@@ -301,6 +301,7 @@ open class LibraryActivity : AppCompatActivity() {
             onZoom100: () -> Unit,
             onZoomFit: () -> Unit,
             onZoomOut: () -> Unit,
+            onSave: () -> Unit,
             onClose: () -> Unit
         ) {
             readerViewModel.showImageViewerControls(
@@ -308,6 +309,7 @@ open class LibraryActivity : AppCompatActivity() {
                 onZoom100 = onZoom100,
                 onZoomFit = onZoomFit,
                 onZoomOut = onZoomOut,
+                onSave = onSave,
                 onClose = onClose
             )
         }
@@ -1058,6 +1060,36 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     onSelectionStickToWordBoundary = { value ->
                                         readerViewModel.selectionCallbacks.value?.onStickToWordBoundary?.invoke(value)
+                                    },
+                                    onSaveAllImages = {
+                                        val readerView = mRouteReaderView ?: return@ReaderScreen
+                                        val images = readerView.lvDocViewWrapper.getDocumentImages()
+                                        if (images.isNullOrEmpty()) {
+                                            Toast.makeText(this@LibraryActivity, R.string.no_images_found, Toast.LENGTH_SHORT).show()
+                                            return@ReaderScreen
+                                        }
+                                        val bookInfo = readerView.getBookInfo()
+                                        val bookTitle = bookInfo?.title
+                                        val bookId = bookInfo?.id
+                                        val subfolder = ImageExporter.bookSubfolderName(bookTitle, bookId)
+                                        val appPrefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+                                        val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
+                                        if (syncDirUriString.isEmpty()) {
+                                            Toast.makeText(this@LibraryActivity, R.string.sync_dir_not_set, Toast.LENGTH_SHORT).show()
+                                            return@ReaderScreen
+                                        }
+                                        try {
+                                            val syncDirUri = Uri.parse(syncDirUriString)
+                                            val exporter = ImageExporter(this@LibraryActivity)
+                                            val exported = exporter.exportAllImagesToSyncDir(syncDirUri, images.toList(), subfolder)
+                                            if (exported.isNotEmpty()) {
+                                                Toast.makeText(this@LibraryActivity, getString(R.string.images_saved_successfully, exported.size), Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
+                                            }
+                                        } catch (e: Exception) {
+                                            Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
+                                        }
                                     },
                                     onApplyStyleProps = { updated ->
                                         mRouteReaderView?.applyStylePanelProperties(updated)

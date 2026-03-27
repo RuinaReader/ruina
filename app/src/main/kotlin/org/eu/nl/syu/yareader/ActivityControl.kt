@@ -68,6 +68,7 @@ interface ActivityControl {
         onZoom100: () -> Unit,
         onZoomFit: () -> Unit,
         onZoomOut: () -> Unit,
+        onSave: () -> Unit,
         onClose: () -> Unit
     )
 

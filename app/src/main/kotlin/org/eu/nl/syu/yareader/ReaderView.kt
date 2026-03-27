@@ -1936,7 +1936,7 @@ class ReaderView : SurfaceView, Recyclable {
         mCurrentPageCache = null
         mNextPageCache?.recycle()
         mNextPageCache = null
-        mImageViewer = ImageViewer(this, image).apply {
+        mImageViewer = ImageViewer(this, image, mBookInfo?.title, mBookInfo?.id).apply {
             onCloseListener = object : OnCloseListener {
                 override fun onClose() {
                     mImageViewer = null
@@ -2430,6 +2430,10 @@ class ReaderView : SurfaceView, Recyclable {
     fun pageCount(): Int {
         BackgroundThread.ensureGUI()
         return mCurrentPageCache?.position?.pageCount ?: -1
+    }
+
+    fun getBookInfo(): BookInfo? {
+        return mBookInfo
     }
 
     fun getTocSnapshot(): DocumentTOCItem? {

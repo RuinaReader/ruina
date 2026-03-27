@@ -19,8 +19,10 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
@@ -66,6 +68,7 @@ fun ReaderMenuScreen(
     onRecentBooks: () -> Unit,
     onOpenLibrary: () -> Unit,
     onShowTapZones: () -> Unit,
+    onSaveAllImages: () -> Unit = {},
     onAbout: () -> Unit,
     onExit: () -> Unit
 ) {
@@ -81,6 +84,7 @@ fun ReaderMenuScreen(
         ReaderMenuAction("show_tap_zones", R.string.action_show_tap_zones, Icons.Default.TouchApp, onShowTapZones),
         ReaderMenuAction("select_text", R.string.action_select_text, Icons.Default.SelectAll, onStartSelection),
         ReaderMenuAction("search", R.string.action_search, Icons.Default.Search, onSearch),
+        ReaderMenuAction("save_all_images", R.string.save_all_images, Icons.Default.PhotoLibrary, onSaveAllImages),
         ReaderMenuAction("options", R.string.action_options, Icons.Default.Settings, onOptions),
         ReaderMenuAction("fullscreen", R.string.action_toggle_fullscreen, Icons.Default.Fullscreen, onToggleFullscreen),
         ReaderMenuAction("open_book", R.string.action_open_book, Icons.Default.FolderOpen, onOpenBook),

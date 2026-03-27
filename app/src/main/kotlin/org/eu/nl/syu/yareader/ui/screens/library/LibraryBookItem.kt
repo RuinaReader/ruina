@@ -116,7 +116,8 @@ internal fun LibraryBookCover(
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
     coverHeight: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onBitmapLoaded: ((Bitmap?) -> Unit)? = null
 ) {
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     val density = LocalDensity.current
@@ -132,9 +133,13 @@ internal fun LibraryBookCover(
                 coverHeightPx,
                 object : BookCoverManager.BookCoverDrawableResultCallback {
                     override fun onResult(drawable: android.graphics.drawable.Drawable?) {
-                        if (drawable is BitmapDrawable) {
-                            bitmap = drawable.bitmap
+                        val loadedBitmap = if (drawable is BitmapDrawable) {
+                            drawable.bitmap
+                        } else {
+                            null
                         }
+                        bitmap = loadedBitmap
+                        onBitmapLoaded?.invoke(loadedBitmap)
                     }
                 }
             )

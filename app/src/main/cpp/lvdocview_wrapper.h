@@ -360,6 +360,15 @@ JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_LVDocViewWrapper_selectSearchResult_1native
         (JNIEnv *, jobject, jlong, jobject);
 
+/*
+ * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Method:    getDocumentImages_native
+ * Signature: (J)[Lorg.eu.nl.syu.yareader/DocumentImage;
+ */
+JNIEXPORT jobjectArray JNICALL
+Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getDocumentImages_1native
+        (JNIEnv *, jobject, jlong);
+
 #ifdef __cplusplus
 }
 #endif

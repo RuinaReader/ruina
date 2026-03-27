@@ -45,6 +45,10 @@
     <string name="zoom_out_image">Zoom out image</string>
     <string name="zoom_to_fit">Zoom to Fit Image</string>
     <string name="close_image">Close Image</string>
+    <string name="save_image">Save Image</string>
+    <string name="image_saved">Image saved to sync directory</string>
+    <string name="image_save_failed">Failed to save image</string>
+    <string name="sync_dir_not_set">Sync directory not configured</string>
     <string name="question_storage_permissions">No storage permissions. Please allow the use of external storage in the next dialog. This is required to use custom fonts and read books from external storage.</string>
     <string name="question_storage_permissions_fm">No storage permissions. Please allow the use of external storage in the next dialog. This is necessary for the internal file manager to work. This is also required to use custom fonts.</string>
     <string name="storage_permissions">Storage permissions</string>
@@ -644,4 +648,9 @@
     <string name="tap_zone_select_action">Select action for zone %d</string>
     <string name="zone_label">Zone %d</string>
     <string name="action_show_tap_zones">Show tap zones</string>
+    <string name="save_all_images">Save all images</string>
+    <string name="saving_images">Saving images…</string>
+    <string name="images_saved_successfully">Saved %d image(s) successfully</string>
+    <string name="no_images_found">No images found in this book</string>
+    <string name="failed_to_save_images">Failed to save images</string>
 </resources>
