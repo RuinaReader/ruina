@@ -780,9 +780,9 @@ open class LibraryActivity : AppCompatActivity() {
                                 dbServiceAccessor = mDBServiceAccessor,
                                 bookId = selectedBookId,
                                 onNavigateBack = {
-                                    viewModel.hideReadingHistory()
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.History}")
                                     navController.popBackStack()
+                                    viewModel.hideReadingHistory()
                                 }
                             )
                         }

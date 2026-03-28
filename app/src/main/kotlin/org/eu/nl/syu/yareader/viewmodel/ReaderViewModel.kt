@@ -11,6 +11,10 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import java.util.UUID
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
 
 /**
  * Manages reader state across Compose routes and process recreation.
@@ -89,8 +93,10 @@ class ReaderViewModel(
 
     val progressVisible = mutableStateOf(false)
     val progressState = mutableStateOf(ProgressState())
+    private var hideAnimationJob: Job? = null
 
     fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean, filePath: String = "", title: String? = null, authors: String? = null, format: String? = null) {
+        hideAnimationJob?.cancel()
         progressState.value = ProgressState(
             taskName = taskName,
             progress = progress,
@@ -104,7 +110,28 @@ class ReaderViewModel(
     }
 
     fun hideProgress() {
-        progressVisible.value = false
+        hideAnimationJob?.cancel()
+        val currentProgress = progressState.value.progress
+        val isIndeterminate = progressState.value.isIndeterminate
+        if (!isIndeterminate && currentProgress < 100) {
+            // Animate to 100 then hide
+            progressState.value = progressState.value.copy(progress = 100)
+            hideAnimationJob = viewModelScope.launch {
+                delay(500) // slightly longer than animation duration
+                progressVisible.value = false
+                hideAnimationJob = null
+            }
+        } else if (isIndeterminate) {
+            // Indeterminate progress: short delay before hiding
+            hideAnimationJob = viewModelScope.launch {
+                delay(300)
+                progressVisible.value = false
+                hideAnimationJob = null
+            }
+        } else {
+            // Already at 100, hide immediately
+            progressVisible.value = false
+        }
     }
 
     // ── Image viewer ──
@@ -219,6 +246,7 @@ class ReaderViewModel(
     // ── Reset all panel tokens on detach ──
 
     fun resetPanelTokens() {
+        hideAnimationJob?.cancel()
         menuOpenRequestToken.value = 0
         tocOpenRequestToken.value = 0
         goOpenRequestToken.value = 0
@@ -243,6 +271,7 @@ class ReaderViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        hideAnimationJob?.cancel()
         readerView = null
     }
 }
