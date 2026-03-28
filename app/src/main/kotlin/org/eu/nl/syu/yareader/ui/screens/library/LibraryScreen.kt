@@ -53,6 +53,7 @@ fun LibraryScreen(
     onShowAbout: () -> Unit,
     onShowHistory: () -> Unit,
     onShowNavDebug: () -> Unit,
+    onShowProgressDebug: () -> Unit,
     onShowOnboarding: () -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
@@ -186,6 +187,13 @@ fun LibraryScreen(
                                     onClick = {
                                         actionsMenuExpanded = false
                                         onShowNavDebug()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.progress_debug)) },
+                                    onClick = {
+                                        actionsMenuExpanded = false
+                                        onShowProgressDebug()
                                     }
                                 )
                                 DropdownMenuItem(

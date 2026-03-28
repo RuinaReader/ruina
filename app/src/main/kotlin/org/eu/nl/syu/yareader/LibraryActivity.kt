@@ -54,6 +54,7 @@ import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.Utils
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.NavigationDebugScreen
+import org.eu.nl.syu.yareader.ui.screens.debug.ProgressDebugScreen
 import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
@@ -638,6 +639,10 @@ open class LibraryActivity : AppCompatActivity() {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.NavigationDebug}")
                                     navController.navigate(LibraryRoutes.NavigationDebug)
                                 },
+                                onShowProgressDebug = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.ProgressDebug}")
+                                    navController.navigate(LibraryRoutes.ProgressDebug)
+                                },
                                 onShowOnboarding = {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Onboarding}")
                                     navController.navigate(LibraryRoutes.Onboarding)
@@ -828,6 +833,17 @@ open class LibraryActivity : AppCompatActivity() {
                                 readerSessionId = navContextViewModel.readerSessionId,
                                 onNavigateBack = {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.NavigationDebug}")
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+                    }
+
+                    composable(LibraryRoutes.ProgressDebug) {
+                        Surface(modifier = Modifier.fillMaxSize()) {
+                            ProgressDebugScreen(
+                                onNavigateBack = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.ProgressDebug}")
                                     navController.popBackStack()
                                 }
                             )
@@ -1063,11 +1079,6 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     onSaveAllImages = {
                                         val readerView = mRouteReaderView ?: return@ReaderScreen
-                                        val images = readerView.lvDocViewWrapper.getDocumentImages()
-                                        if (images.isNullOrEmpty()) {
-                                            Toast.makeText(this@LibraryActivity, R.string.no_images_found, Toast.LENGTH_SHORT).show()
-                                            return@ReaderScreen
-                                        }
                                         val bookInfo = readerView.getBookInfo()
                                         val bookTitle = bookInfo?.title
                                         val bookId = bookInfo?.id
@@ -1078,17 +1089,42 @@ open class LibraryActivity : AppCompatActivity() {
                                             Toast.makeText(this@LibraryActivity, R.string.sync_dir_not_set, Toast.LENGTH_SHORT).show()
                                             return@ReaderScreen
                                         }
-                                        try {
-                                            val syncDirUri = Uri.parse(syncDirUriString)
-                                            val exporter = ImageExporter(this@LibraryActivity)
-                                            val exported = exporter.exportAllImagesToSyncDir(syncDirUri, images.toList(), subfolder)
-                                            if (exported.isNotEmpty()) {
-                                                Toast.makeText(this@LibraryActivity, getString(R.string.images_saved_successfully, exported.size), Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
+
+                                        readerViewModel.showProgress(
+                                            getString(R.string.saving_images),
+                                            0,
+                                            isIndeterminate = true
+                                        )
+
+                                        BackgroundThread.postBackground {
+                                            try {
+                                                val images = readerView.lvDocViewWrapper.getDocumentImages()
+                                                if (images.isNullOrEmpty()) {
+                                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                        readerViewModel.hideProgress()
+                                                        Toast.makeText(this@LibraryActivity, R.string.no_images_found, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                    return@postBackground
+                                                }
+
+                                                val syncDirUri = Uri.parse(syncDirUriString)
+                                                val exporter = ImageExporter(this@LibraryActivity)
+                                                val exported = exporter.exportAllImagesToSyncDir(syncDirUri, images.toList(), subfolder)
+
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    readerViewModel.hideProgress()
+                                                    if (exported.isNotEmpty()) {
+                                                        Toast.makeText(this@LibraryActivity, getString(R.string.images_saved_successfully, exported.size), Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                            } catch (e: Exception) {
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    readerViewModel.hideProgress()
+                                                    Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
+                                                }
                                             }
-                                        } catch (e: Exception) {
-                                            Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     onApplyStyleProps = { updated ->
@@ -1911,6 +1947,7 @@ private object LibraryRoutes {
     const val Settings = "settings"
     const val About = "about"
     const val NavigationDebug = "navigationDebug"
+    const val ProgressDebug = "progressDebug"
     const val Onboarding = "onboarding"
     const val Reader = "reader"
     const val Search = "search"

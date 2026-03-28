@@ -96,6 +96,8 @@ import org.eu.nl.syu.yareader.SRLog
 import java.math.BigDecimal
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -865,9 +867,11 @@ private fun BookCoverPreviewDialog(
                     if (bitmap != null) {
                         coroutineScope.launch {
                             try {
-                                val stream = java.io.ByteArrayOutputStream()
-                                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-                                val pngData = stream.toByteArray()
+                                val pngData = withContext(Dispatchers.IO) {
+                                    val stream = java.io.ByteArrayOutputStream()
+                                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                                    stream.toByteArray()
+                                }
                                 val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
                                 val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
                                 if (syncDirUriString.isEmpty()) {
@@ -880,7 +884,9 @@ private fun BookCoverPreviewDialog(
                                 val sanitizedTitle = ImageExporter.sanitizeFileName(bookTitle)
                                 val fileName = "${sanitizedTitle}_cover.png"
                                 val subfolder = ImageExporter.bookSubfolderName(bookTitle, book.id)
-                                val result = exporter.exportImageToSyncDir(syncDirUri, pngData, fileName, subfolder)
+                                val result = withContext(Dispatchers.IO) {
+                                    exporter.exportImageToSyncDir(syncDirUri, pngData, fileName, subfolder)
+                                }
                                 if (result != null) {
                                     snackbarHostState.showSnackbar(context.getString(R.string.image_saved))
                                 } else {

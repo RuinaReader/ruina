@@ -334,6 +334,7 @@
     <string name="tab_library">Library</string>
     <string name="tab_import">Import</string>
     <string name="navigation_debug">Navigation debug</string>
+    <string name="progress_debug">Progress debug</string>
     <string name="reading_progress_">reading progress - %s</string>
     <string name="reading_progress_label">Reading progress</string>
     <string name="last_read_at_">Last read at %s</string>

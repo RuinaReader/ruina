@@ -401,33 +401,40 @@ internal class ImageViewer(
             Toast.makeText(context, R.string.sync_dir_not_set, Toast.LENGTH_SHORT).show()
             return
         }
-        try {
-            val syncDirUri = Uri.parse(syncDirUriString)
-            // Convert bitmap to PNG byte array
-            val stream = java.io.ByteArrayOutputStream()
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
-            val pngData = stream.toByteArray()
-            val exporter = ImageExporter(context)
 
-            val bookTitle = mBookTitle
-            val subfolder = ImageExporter.bookSubfolderName(bookTitle, mBookId)
-            val fileName = if (bookTitle != null) {
-                val sanitizedTitle = ImageExporter.sanitizeFileName(bookTitle)
-                "${sanitizedTitle}_image_${System.currentTimeMillis()}.png"
-            } else {
-                String.format("embedded_image_%d.png", System.currentTimeMillis())
+        val bookTitle = mBookTitle
+        val subfolder = ImageExporter.bookSubfolderName(bookTitle, mBookId)
+        val fileName = if (bookTitle != null) {
+            val sanitizedTitle = ImageExporter.sanitizeFileName(bookTitle)
+            "${sanitizedTitle}_image_${System.currentTimeMillis()}.png"
+        } else {
+            String.format("embedded_image_%d.png", System.currentTimeMillis())
+        }
+
+        Toast.makeText(context, R.string.saving_images, Toast.LENGTH_SHORT).show()
+
+        BackgroundThread.postBackground {
+            try {
+                val stream = java.io.ByteArrayOutputStream()
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
+                val pngData = stream.toByteArray()
+                val exporter = ImageExporter(context)
+                val syncDirUri = Uri.parse(syncDirUriString)
+                val result = exporter.exportImageToSyncDir(syncDirUri, pngData, fileName, subfolder)
+
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (result != null) {
+                        Toast.makeText(context, R.string.image_saved, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, R.string.image_save_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                log.error("Failed to save image: ${e.message}")
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    Toast.makeText(context, R.string.image_save_failed, Toast.LENGTH_SHORT).show()
+                }
             }
-
-            val result = exporter.exportImageToSyncDir(syncDirUri, pngData, fileName, subfolder)
-
-            if (result != null) {
-                Toast.makeText(context, R.string.image_saved, Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, R.string.image_save_failed, Toast.LENGTH_SHORT).show()
-            }
-        } catch (e: Exception) {
-            log.error("Failed to save image: ${e.message}")
-            Toast.makeText(context, R.string.image_save_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
