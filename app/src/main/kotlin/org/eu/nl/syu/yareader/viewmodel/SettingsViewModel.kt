@@ -439,7 +439,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         loadSettings()
     }
 
-    fun importReadingInfo(uri: Uri) {
+    fun importReadingInfo(uri: Uri, mergeMode: Boolean = true) {
         viewModelScope.launch {
             try {
                 val jsonString = getApplication<Application>().contentResolver.openInputStream(uri)?.use { `is` ->
@@ -583,7 +583,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     mergedBooks.add(imported)
                                 }
 
-                                binder.restoreReadingInfo(mergedBooks, object : DBService.BooleanResultCallback {
+                                binder.restoreReadingInfo(mergedBooks, mergeMode, object : DBService.BooleanResultCallback {
                                     override fun onResult(result: Boolean) {
                                         BackgroundThread.postGUI {
                                             val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info

@@ -664,6 +664,7 @@ class DBService : AbstractService("db") {
      */
     internal fun restoreReadingInfo(
         books: Collection<BookInfo>,
+        mergeMode: Boolean,
         callback: BooleanResultCallback?,
         callerHandler: Handler
     ) {
@@ -671,7 +672,7 @@ class DBService : AbstractService("db") {
         postTask(object : AbstractTask("restoreReadingInfo") {
             override fun work() {
                 synchronized(mLocker) {
-                    mDB?.let { res = it.restoreReadingInfo(books) }
+                    mDB?.let { res = it.restoreReadingInfo(books, mergeMode) }
                         ?: throw RuntimeException("Database connection is null")
                 }
             }

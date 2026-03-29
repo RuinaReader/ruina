@@ -2266,9 +2266,12 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
      * Searches existing books by fingerprint and updates them,
      * or creates a placeholder record if book is not found.
      * @param books collection of books with reading info to restore
+     * @param mergeMode if true, merge imported bookmarks with existing ones
+     *                  instead of replacing them. Existing bookmarks not present
+     *                  in the import are preserved.
      * @return true if at least one book was restored
      */
-    fun restoreReadingInfo(books: Collection<BookInfo>): Boolean {
+    fun restoreReadingInfo(books: Collection<BookInfo>, mergeMode: Boolean = false): Boolean {
         var successCount = 0
         try {
             db.beginTransaction()
@@ -2281,7 +2284,11 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     for (existing in existingList) {
                         existing.readingStatus = book.readingStatus
                         existing.rating = book.rating
-                        existing.setBookmarks(book.allBookmarks)
+                        if (mergeMode) {
+                            mergeBookmarks(existing, book)
+                        } else {
+                            existing.setBookmarks(book.allBookmarks)
+                        }
                         if (saveBookInfo(existing)) {
                             successCount++
                         }
@@ -2304,6 +2311,61 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             db.endTransaction()
         }
         return successCount > 0
+    }
+
+    /**
+     * Merge bookmarks from imported book into existing book.
+     * - Imported bookmarks overwrite existing ones with the same uniqueKey
+     * - Existing bookmarks not in the import are preserved
+     * - For TYPE_LAST_POSITION, keeps the one with higher readingTime/percent
+     */
+    private fun mergeBookmarks(existing: BookInfo, imported: BookInfo) {
+        val existingBookmarks = existing.allBookmarks
+        val importedBookmarks = imported.allBookmarks
+
+        val existingByKey = HashMap<String, Bookmark>()
+        for (bm in existingBookmarks) {
+            existingByKey[bm.uniqueKey] = bm
+        }
+
+        val merged = ArrayList<Bookmark>()
+        val processedKeys = HashSet<String>()
+
+        for (importedBm in importedBookmarks) {
+            val key = importedBm.uniqueKey
+            processedKeys.add(key)
+            val existingBm = existingByKey[key]
+            if (existingBm != null) {
+                if (key == "l") {
+                    // For last position, keep the one with more progress
+                    val importedTime = importedBm.readingTime
+                    val existingTime = existingBm.readingTime
+                    val importedPct = importedBm.percent
+                    val existingPct = existingBm.percent
+                    if (importedTime > existingTime || (importedTime == existingTime && importedPct >= existingPct)) {
+                        merged.add(importedBm)
+                    } else {
+                        merged.add(existingBm)
+                    }
+                } else {
+                    // For other bookmarks, imported wins
+                    merged.add(importedBm)
+                }
+            } else {
+                // New bookmark from import
+                merged.add(importedBm)
+            }
+        }
+
+        // Keep existing bookmarks not present in the import
+        for (existingBm in existingBookmarks) {
+            val key = existingBm.uniqueKey
+            if (!processedKeys.contains(key)) {
+                merged.add(existingBm)
+            }
+        }
+
+        existing.setBookmarks(merged)
     }
 
     private fun readBookInfoFromCursor(bookInfo: BookInfo, rs: Cursor) {

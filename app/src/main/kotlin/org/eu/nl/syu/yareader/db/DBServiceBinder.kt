@@ -391,9 +391,10 @@ class DBServiceBinder(val service: DBService) : Binder() {
      */
     fun restoreReadingInfo(
         books: Collection<BookInfo>,
+        mergeMode: Boolean = false,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.restoreReadingInfo(books, callback, Handler(Looper.myLooper()!!))
+        service.restoreReadingInfo(books, mergeMode, callback, Handler(Looper.myLooper()!!))
     }
 
     fun saveReadingSession(session: ReadingSession, callback: DBService.BooleanResultCallback? = null) {

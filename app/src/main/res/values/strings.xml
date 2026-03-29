@@ -591,6 +591,11 @@
     <string name="import_summary_dialog_title">Import Summary</string>
     <string name="import_summary_title">Some data was not imported because local data is newer:</string>
     <string name="import_summary_no_skips">Everything eligible was imported.</string>
+    <string name="import_mode_title">Import Mode</string>
+    <string name="import_mode_merge">Merge (Recommended)</string>
+    <string name="import_mode_merge_description">Combine imported data with existing data. Reading progress and bookmarks from both sources are preserved.</string>
+    <string name="import_mode_overwrite">Overwrite</string>
+    <string name="import_mode_overwrite_description">Replace existing reading progress and bookmarks with imported data. Local changes may be lost.</string>
     <string name="night_mode">Night mode</string>
     <string name="selection_action">Action on selection</string>
     <string name="category_rendering_title">Rendering</string>

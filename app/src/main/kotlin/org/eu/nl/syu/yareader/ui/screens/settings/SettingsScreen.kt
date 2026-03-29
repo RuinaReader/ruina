@@ -497,6 +497,8 @@ fun ControlsSettings(
 @Composable
 fun BackupRestoreSettings(viewModel: SettingsViewModel) {
     val properties by viewModel.properties.collectAsState()
+    var showImportModeDialog by remember { mutableStateOf(false) }
+    var pendingMergeMode by remember { mutableStateOf(true) }
 
     val exportReadingInfoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -507,13 +509,82 @@ fun BackupRestoreSettings(viewModel: SettingsViewModel) {
     val importReadingInfoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let { viewModel.importReadingInfo(it) }
+        uri?.let { viewModel.importReadingInfo(it, pendingMergeMode) }
     }
 
     val syncDirLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         uri?.let { viewModel.setSyncDirectory(it) }
+    }
+
+    if (showImportModeDialog) {
+        AlertDialog(
+            onDismissRequest = { showImportModeDialog = false },
+            title = { Text(stringResource(R.string.import_mode_title)) },
+            text = {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                pendingMergeMode = true
+                                showImportModeDialog = false
+                                importReadingInfoLauncher.launch(arrayOf("application/json", "application/octet-stream"))
+                            }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        RadioButton(
+                            selected = true,
+                            onClick = null
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.import_mode_merge),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = stringResource(R.string.import_mode_merge_description),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                pendingMergeMode = false
+                                showImportModeDialog = false
+                                importReadingInfoLauncher.launch(arrayOf("application/json", "application/octet-stream"))
+                            }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        RadioButton(
+                            selected = false,
+                            onClick = null
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.import_mode_overwrite),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = stringResource(R.string.import_mode_overwrite_description),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {}
+        )
     }
 
     LazyColumn {
@@ -552,7 +623,7 @@ fun BackupRestoreSettings(viewModel: SettingsViewModel) {
             ClickablePreference(
                 title = stringResource(R.string.import_reading_info),
                 onClick = {
-                    importReadingInfoLauncher.launch(arrayOf("application/json", "application/octet-stream"))
+                    showImportModeDialog = true
                 }
             )
         }
