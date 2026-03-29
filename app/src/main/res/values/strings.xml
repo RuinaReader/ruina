@@ -75,8 +75,8 @@
     <string name="error_while_opening">Error while opening document \"%s\"</string>
     <string name="failed_to_save_memory_stream">Failed to save memory stream to device storage!</string>
     <string name="progress_value_placeholder" translatable="false">\???</string>
-    <string name="progress_task_loading">loading…</string>
-    <string name="progress_task_formatting">formatting…</string>
+    <string name="progress_task_loading">Loading</string>
+    <string name="progress_task_formatting">Formatting</string>
     <string name="progress_percents">%d %%</string>
     <string name="old_paper2">Old paper 2</string>
     <string name="old_paper2_portrait">Old paper 2 (portrait)</string>

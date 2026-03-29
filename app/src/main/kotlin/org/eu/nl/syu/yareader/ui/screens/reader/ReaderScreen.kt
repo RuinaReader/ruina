@@ -813,7 +813,8 @@ fun ReaderScreen(
                     properties = DialogProperties(
                         dismissOnBackPress = false,
                         dismissOnClickOutside = false,
-                        usePlatformDefaultWidth = false
+                        usePlatformDefaultWidth = false,
+                        decorFitsSystemWindows = false
                     )
                 ) {
                     ReaderProgressOverlay(state = currentProgressState)

@@ -701,18 +701,15 @@ open class LibraryActivity : AppCompatActivity() {
                                 }
                             }
                         } else {
-                            DisposableEffect(Unit) {
-                                onDispose {
-                                    composeBookInfo = null
-                                }
-                            }
                             Surface(modifier = Modifier.fillMaxSize()) {
+                                val isCurrentScreen = currentBackStackEntry?.destination?.route == LibraryRoutes.BookInfo
                                 BookInfoScreen(
                                     initialBookInfo = bookInfo,
                                     bookCoverManager = mBookCoverManager,
                                     ignoreReadingTimeWhenFinished = mSettingsManager?.properties?.getBool(
                                         PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true
                                     ) ?: true,
+                                    isCurrentScreen = isCurrentScreen,
                                     onClose = {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}")
                                         if (composeBookInfoFromReader) {
@@ -737,11 +734,13 @@ open class LibraryActivity : AppCompatActivity() {
                                                 launchSingleTop = true
                                             }
                                         } else {
+                                            composeBookInfo = null
                                             navController.popBackStack()
                                         }
                                     },
                                     onOpenBook = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookInfo")
+                                        composeBookInfo = null
                                         navController.popBackStack()
                                         openBookInReaderRoute(it, navController)
                                     },

@@ -116,6 +116,7 @@ fun BookInfoScreen(
     initialBookInfo: BookInfo,
     bookCoverManager: BookCoverManager?,
     ignoreReadingTimeWhenFinished: Boolean = true,
+    isCurrentScreen: Boolean = true,
     onClose: () -> Unit,
     onOpenBook: (BookInfo) -> Unit,
     onInfoChanged: (BookInfo) -> Unit,
@@ -308,7 +309,7 @@ fun BookInfoScreen(
         return updated
     }
 
-    BackHandler {
+    BackHandler(enabled = isCurrentScreen) {
         requestExit(PendingExitAction.Close)
     }
 
