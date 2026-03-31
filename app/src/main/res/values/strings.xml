@@ -369,6 +369,8 @@
     <string name="are_you_sure_you_want_to_delete_these_bookmarks_">Are you sure you want to delete these bookmarks?</string>
     <string name="only_involved">Only involved</string>
     <string name="search_history">Search history</string>
+    <string name="definition_history">Definition history</string>
+    <string name="define">Define</string>
     <string name="clear">Clear</string>
     <string name="are_you_sure_you_want_to_clear_your_search_history_">Are you sure you want to clear your search history?</string>
     <string name="searching_results">searching results</string>

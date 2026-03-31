@@ -958,6 +958,27 @@ class DBService : AbstractService("db") {
         })
     }
 
+    fun loadDefinitionHistory(
+        maxCount: Int,
+        callback: SearchHistoryLoadingCallback,
+        callerHandler: Handler
+    ) {
+        var list: Collection<SearchHistoryItem>? = null
+        postTask(object : AbstractTask("loadDefinitionHistory") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { list = it.loadDefinitionHistory(maxCount) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadDefinitionHistory.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onHistoryLoaded(list) }
+            }
+        })
+    }
+
     /**
      * Save new text search history item
      * @param searchItem text search history item
@@ -982,6 +1003,29 @@ class DBService : AbstractService("db") {
         })
         callback?.let {
             postTask(object : AbstractTask("saveTextSearchHistoryItem.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    fun saveDefinitionHistoryItem(
+        searchItem: SearchHistoryItem,
+        callback: BooleanResultCallback? = null,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("saveDefinitionHistoryItem") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.saveDefinitionHistoryItem(searchItem) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("saveDefinitionHistoryItem.result") {
                 override fun work() {
                     sendTask(callerHandler) { it.onResult(res) }
                 }
@@ -1039,6 +1083,48 @@ class DBService : AbstractService("db") {
         })
         callback?.let {
             postTask(object : AbstractTask("clearTextSearchHistoryItem.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    fun removeDefinitionHistoryItem(
+        searchItem: SearchHistoryItem,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("removeDefinitionHistoryItem") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.removeDefinitionHistoryItem(searchItem) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("removeDefinitionHistoryItem.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    fun clearDefinitionHistoryItem(callback: BooleanResultCallback?, callerHandler: Handler) {
+        var res = false
+        postTask(object : AbstractTask("clearDefinitionHistoryItem") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.clearDefinitionHistoryItem() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("clearDefinitionHistoryItem.result") {
                 override fun work() {
                     sendTask(callerHandler) { it.onResult(res) }
                 }

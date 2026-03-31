@@ -4738,6 +4738,16 @@ class ReaderView : SurfaceView, Recyclable {
                     }
                 }
             },
+            onDefine = {
+                mCurrentSelection?.let { sel ->
+                    sel.text?.takeIf { it.isNotEmpty() }?.let { text ->
+                        activityControl?.openDefinitionLookup(text)
+                    }
+                }
+            },
+            onOpenDefinitionHistory = {
+                readerViewModel?.requestDefinitionHistoryOpen()
+            },
             onOpenDictionary = {
                 mCurrentSelection?.let { sel ->
                     sel.text?.takeIf { it.isNotEmpty() }?.let { text ->

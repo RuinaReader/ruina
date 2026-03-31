@@ -230,6 +230,10 @@ open class LibraryActivity : AppCompatActivity() {
             openRouteExternalDictionary(text)
         }
 
+        override fun openDefinitionLookup(text: String) {
+            openRouteDefinitionLookup(text)
+        }
+
         override fun requestPostNotificationPermissions() {
             requestRoutePostNotificationPermissions()
         }
@@ -594,7 +598,12 @@ open class LibraryActivity : AppCompatActivity() {
 
                 // Handle BookInfo startup (deep link to book info)
                 if (!initialBookPathRaw.isNullOrEmpty() && initialRouteRaw == LibraryRoutes.BookInfo) {
-                    navController.navigate(BookInfoRoute(filePath = initialBookPathRaw)) {
+                    navController.navigate(
+                        BookInfoRoute(
+                            filePath = initialBookPathRaw,
+                            bookId = initialBookIdRaw.takeIf { it > 0 }
+                        )
+                    ) {
                         launchSingleTop = true
                     }
                 }
@@ -662,7 +671,12 @@ open class LibraryActivity : AppCompatActivity() {
                                             ?: ""
                                     )
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}")
-                                    navController.navigate(BookInfoRoute(filePath = filePath))
+                                    navController.navigate(
+                                        BookInfoRoute(
+                                            filePath = filePath,
+                                            bookId = bookInfo.id
+                                        )
+                                    )
                                 },
                                 onRemoveBookFromRecent = { bookInfo ->
                                     libraryViewModel.removeBooksFromRecent(listOf(bookInfo))
@@ -688,19 +702,43 @@ open class LibraryActivity : AppCompatActivity() {
                         var loadedBookInfo by remember { mutableStateOf<BookInfo?>(null) }
                         var isLoading by remember { mutableStateOf(true) }
 
-                        LaunchedEffect(route.filePath) {
+                        LaunchedEffect(route.filePath, route.bookId) {
                             val lookupPath = resolveBookInfoLookupPath(route.filePath)
                             mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                                 override fun run(binder: DBServiceBinder) {
-                                    binder.loadBookInfo(
-                                        FileInfo(lookupPath),
-                                        object : DBService.BookInfoLoadingCallback {
-                                            override fun onBooksInfoLoaded(bookInfo: BookInfo?) {
-                                                loadedBookInfo = BookInfo(bookInfo ?: BookInfo(lookupPath))
-                                                isLoading = false
+                                    log.info("BookInfo lookup: bookId=${route.bookId}, lookupPath=$lookupPath")
+                                    fun finish(bookInfo: BookInfo?) {
+                                        loadedBookInfo = BookInfo(bookInfo ?: BookInfo(lookupPath))
+                                        isLoading = false
+                                    }
+
+                                    fun loadByPath() {
+                                        binder.findBooksByPathName(
+                                            lookupPath,
+                                            object : DBService.BookSearchCallback {
+                                                override fun onBooksFound(books: Collection<BookInfo>?) {
+                                                    finish(books?.firstOrNull())
+                                                }
                                             }
-                                        }
-                                    )
+                                        )
+                                    }
+
+                                    val routeBookId = route.bookId
+                                    if (routeBookId != null && routeBookId > 0L) {
+                                        val query = BookInfo().apply { id = routeBookId }
+                                        binder.findBooks(query, object : DBService.BookSearchCallback {
+                                            override fun onBooksFound(books: Collection<BookInfo>?) {
+                                                val bookInfo = books?.firstOrNull()
+                                                if (bookInfo != null) {
+                                                    finish(bookInfo)
+                                                } else {
+                                                    loadByPath()
+                                                }
+                                            }
+                                        })
+                                    } else {
+                                        loadByPath()
+                                    }
                                 }
                             })
                         }
@@ -1095,8 +1133,17 @@ open class LibraryActivity : AppCompatActivity() {
                                     onSelectionNewBookmark = {
                                         readerViewModel.selectionCallbacks.value?.onNewBookmark?.invoke()
                                     },
+                                    onSelectionDefine = {
+                                        readerViewModel.selectionCallbacks.value?.onDefine?.invoke()
+                                    },
+                                    onSelectionOpenDefinitionHistory = {
+                                        readerViewModel.selectionCallbacks.value?.onOpenDefinitionHistory?.invoke()
+                                    },
                                     onSelectionOpenDictionary = {
                                         readerViewModel.selectionCallbacks.value?.onOpenDictionary?.invoke()
+                                    },
+                                    onOpenDefinitionQuery = { query ->
+                                        mActivityControl.openDefinitionLookup(query)
                                     },
                                     onSelectionStickToWordBoundary = { value ->
                                         readerViewModel.selectionCallbacks.value?.onStickToWordBoundary?.invoke(value)
@@ -1173,13 +1220,17 @@ open class LibraryActivity : AppCompatActivity() {
                                             onOpenBookInfo = { bookInfo ->
                                                 val currentPage = mRouteReaderView?.currentPageNumber() ?: 0
                                                 mReaderRouteState.value = mReaderRouteState.value?.copy(pageNo = currentPage)
-                                                val filePath = resolveBookInfoLookupPath(
-                                                    bookInfo.fileInfo.pathNameWA
-                                                        ?: bookInfo.fileInfo.pathName
-                                                        ?: ""
-                                                )
-                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}:fromReaderRoute")
-                                                navController.navigate(BookInfoRoute(filePath = filePath, fromReader = true))
+                        val filePath = resolveBookInfoLookupPath(
+                            bookInfo.fileInfo.pathNameWA ?: bookInfo.fileInfo.pathName ?: ""
+                        )
+                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}:fromReaderRoute")
+                        navController.navigate(
+                            BookInfoRoute(
+                                filePath = filePath,
+                                fromReader = true,
+                                bookId = bookInfo.id
+                            )
+                        )
                                             },
                                             onOpenBookmarkEdit = { bookmark, isNew, actionsListener ->
                                                 readerViewModel.bookmarkEditRequest.value = ReaderViewModel.BookmarkEditRequest(
@@ -1628,6 +1679,46 @@ open class LibraryActivity : AppCompatActivity() {
                 Toast.LENGTH_LONG
             ).show()
         }
+    }
+
+    private fun openRouteDefinitionLookup(text: String) {
+        val query = normalizeDefinitionQuery(text)
+        if (query.isNullOrEmpty()) {
+            Toast.makeText(this@LibraryActivity, R.string.the_text_is_not_yet_selected, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val intent = try {
+            buildDefinitionSearchIntent(query)
+        } catch (_: Exception) {
+            Intent(Intent.ACTION_VIEW, buildDefinitionFallbackUri(query))
+        }
+
+        try {
+            startActivity(intent)
+            saveDefinitionHistory(query)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, buildDefinitionFallbackUri(query)))
+                saveDefinitionHistory(query)
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@LibraryActivity,
+                    getString(R.string.error_while_opening, query),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun saveDefinitionHistory(query: String) {
+        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.saveDefinitionHistoryItem(
+                    DBService.SearchHistoryItem(Utils.timeStamp(), query)
+                )
+            }
+        })
     }
 
     private fun requestRoutePostNotificationPermissions() {

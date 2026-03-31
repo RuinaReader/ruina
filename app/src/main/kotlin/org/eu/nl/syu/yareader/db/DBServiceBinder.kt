@@ -302,6 +302,10 @@ class DBServiceBinder(val service: DBService) : Binder() {
         service.loadTextSearchHistory(maxCount, callback, Handler(Looper.myLooper()!!))
     }
 
+    fun loadDefinitionHistory(maxCount: Int, callback: DBService.SearchHistoryLoadingCallback) {
+        service.loadDefinitionHistory(maxCount, callback, Handler(Looper.myLooper()!!))
+    }
+
     /**
      * Save new text search history item
      * @param searchItem text search history item
@@ -314,6 +318,13 @@ class DBServiceBinder(val service: DBService) : Binder() {
         callback: DBService.BooleanResultCallback? = null
     ) {
         service.saveTextSearchHistoryItem(searchItem, callback, Handler(Looper.myLooper()!!))
+    }
+
+    fun saveDefinitionHistoryItem(
+        searchItem: DBService.SearchHistoryItem,
+        callback: DBService.BooleanResultCallback? = null
+    ) {
+        service.saveDefinitionHistoryItem(searchItem, callback, Handler(Looper.myLooper()!!))
     }
 
     /**
@@ -338,6 +349,17 @@ class DBServiceBinder(val service: DBService) : Binder() {
      */
     fun clearTextSearchHistoryItem(callback: DBService.BooleanResultCallback? = null) {
         service.clearTextSearchHistoryItem(callback, Handler(Looper.myLooper()!!))
+    }
+
+    fun removeDefinitionHistoryItem(
+        searchItem: DBService.SearchHistoryItem,
+        callback: DBService.BooleanResultCallback? = null
+    ) {
+        service.removeDefinitionHistoryItem(searchItem, callback, Handler(Looper.myLooper()!!))
+    }
+
+    fun clearDefinitionHistoryItem(callback: DBService.BooleanResultCallback? = null) {
+        service.clearDefinitionHistoryItem(callback, Handler(Looper.myLooper()!!))
     }
 
     /**

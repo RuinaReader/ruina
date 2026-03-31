@@ -12,5 +12,8 @@ data class BookInfoRoute(
     val filePath: String,
 
     /** Whether this BookInfo was opened from the Reader screen */
-    val fromReader: Boolean = false
+    val fromReader: Boolean = false,
+
+    /** Optional database id for an exact book lookup */
+    val bookId: Long? = null
 )

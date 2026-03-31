@@ -1011,6 +1011,114 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     }
 
     /**
+     * Load definition lookup history
+     * @param maxCount maximum items count in result
+     * @return lookup history as collection of items
+     */
+    fun loadDefinitionHistory(maxCount: Int): Collection<DBService.SearchHistoryItem>? {
+        val resList = ArrayList<DBService.SearchHistoryItem>()
+        val query = DBContract.DefinitionHistoryTable.SQL_QUERY_ALL +
+                " ORDER BY ${DBContract.DefinitionHistoryTable.COLUMN_NAME_TIMESTAMP} DESC LIMIT $maxCount"
+        try {
+            db.rawQuery(query, null).use { rs ->
+                if (rs.moveToFirst()) {
+                    do {
+                        resList.add(
+                            DBService.SearchHistoryItem(
+                                rs.getLong(0),
+                                rs.getString(1)
+                            )
+                        )
+                    } while (rs.moveToNext())
+                }
+            }
+        } catch (e: SQLException) {
+            log.error("loadDefinitionHistory() error", e)
+        }
+        return resList
+    }
+
+    /**
+     * Save definition lookup history item
+     * @param searchItem lookup history item
+     * @return save operation result
+     */
+    fun saveDefinitionHistoryItem(searchItem: DBService.SearchHistoryItem): Boolean {
+        var res = false
+        try {
+            db.beginTransaction()
+            val countStmt = db.compileStatement(
+                "SELECT COUNT(*) FROM ${DBContract.DefinitionHistoryTable.TABLE_NAME} " +
+                        "WHERE ${DBContract.DefinitionHistoryTable.COLUMN_NAME_SEARCH_QUERY}=" +
+                        DatabaseUtils.sqlEscapeString(searchItem.searchQuery)
+            )
+            val count = countStmt.simpleQueryForLong()
+            val stmt = if (count > 0) {
+                db.compileStatement(
+                    "UPDATE ${DBContract.DefinitionHistoryTable.TABLE_NAME} SET " +
+                            "${DBContract.DefinitionHistoryTable.COLUMN_NAME_TIMESTAMP}=? " +
+                            "WHERE ${DBContract.DefinitionHistoryTable.COLUMN_NAME_SEARCH_QUERY}='${searchItem.searchQuery}'"
+                ).also {
+                    it.bindLong(1, searchItem.timeStamp)
+                }
+            } else {
+                db.compileStatement(
+                    "INSERT INTO ${DBContract.DefinitionHistoryTable.TABLE_NAME} (" +
+                            "${DBContract.DefinitionHistoryTable.COLUMN_NAME_TIMESTAMP}, " +
+                            "${DBContract.DefinitionHistoryTable.COLUMN_NAME_SEARCH_QUERY} " +
+                            ") VALUES (?, ?)"
+                ).also {
+                    it.bindLong(1, searchItem.timeStamp)
+                    it.bindString(2, searchItem.searchQuery)
+                }
+            }
+            res = (1 == stmt.executeUpdateDelete())
+            if (res)
+                db.setTransactionSuccessful()
+        } catch (e: SQLException) {
+            log.error("saveDefinitionHistoryItem() error", e)
+        } finally {
+            db.endTransaction()
+        }
+        return res
+    }
+
+    /**
+     * Remove definition lookup history item
+     * @param searchItem lookup history item
+     * @return remove operation result
+     */
+    fun removeDefinitionHistoryItem(searchItem: DBService.SearchHistoryItem): Boolean {
+        var res = false
+        try {
+            db.delete(
+                DBContract.DefinitionHistoryTable.TABLE_NAME,
+                "${DBContract.DefinitionHistoryTable.COLUMN_NAME_TIMESTAMP}=${searchItem.timeStamp}",
+                null
+            )
+            res = true
+        } catch (e: SQLException) {
+            log.error("removeDefinitionHistoryItem() error", e)
+        }
+        return res
+    }
+
+    /**
+     * Clear definition lookup history
+     * @return remove operation result
+     */
+    fun clearDefinitionHistoryItem(): Boolean {
+        var res = false
+        try {
+            db.delete(DBContract.DefinitionHistoryTable.TABLE_NAME, null, null)
+            res = true
+        } catch (e: SQLException) {
+            log.error("clearDefinitionHistoryItem() error", e)
+        }
+        return res
+    }
+
+    /**
      * Gets the currently read book.
      * @return full file path to the currently read book, empty string if no current reading book.
      */

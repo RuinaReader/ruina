@@ -29,9 +29,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,7 +59,9 @@ fun ReaderSelectionPanelScreen(
     onCopyToClipboard: () -> Unit,
     onShare: () -> Unit,
     onNewBookmark: () -> Unit,
+    onDefine: () -> Unit,
     onOpenDictionary: () -> Unit,
+    onDefinitionHistory: () -> Unit,
     onCancel: () -> Unit,
     onStickToWordBoundary: (Boolean) -> Unit,
     alpha: Float = 1.0f
@@ -116,10 +121,30 @@ fun ReaderSelectionPanelScreen(
                 }
                 item {
                     SelectionActionButton(
+                        icon = Icons.Default.Search,
+                        label = stringResource(R.string.define),
+                        onClick = {
+                            onDefine()
+                            onCancel()
+                        }
+                    )
+                }
+                item {
+                    SelectionActionButton(
                         icon = Icons.AutoMirrored.Filled.LibraryBooks,
                         label = stringResource(R.string.translate),
                         onClick = {
                             onOpenDictionary()
+                            onCancel()
+                        }
+                    )
+                }
+                item {
+                    SelectionActionButton(
+                        icon = Icons.Default.History,
+                        label = stringResource(R.string.definition_history),
+                        onClick = {
+                            onDefinitionHistory()
                             onCancel()
                         }
                     )

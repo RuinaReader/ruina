@@ -32,6 +32,7 @@ interface ActivityControl {
     fun showBookInfo(bookInfo: BookInfo)
     fun copyBookQuote(bookInfo: BookInfo, quote: String)
     fun shareBookQuote(bookInfo: BookInfo, quote: String)
+    fun openDefinitionLookup(text: String)
     fun showBookmarkEditFragment(
         bookmark: Bookmark,
         isNew: Boolean,

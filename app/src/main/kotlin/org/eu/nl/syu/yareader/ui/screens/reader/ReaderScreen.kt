@@ -44,6 +44,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.LVDocViewWrapper
@@ -72,9 +74,11 @@ import org.eu.nl.syu.yareader.ReaderTtsUiState
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SRProperties
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.ui.screens.reader.DefinitionHistoryScreen
 import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.ReaderView
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
+import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -147,6 +151,9 @@ fun ReaderScreen(
     onSelectionCopyToClipboard: () -> Unit = {},
     onSelectionShare: () -> Unit = {},
     onSelectionNewBookmark: () -> Unit = {},
+    onSelectionDefine: () -> Unit = {},
+    onSelectionOpenDefinitionHistory: () -> Unit = {},
+    onOpenDefinitionQuery: (String) -> Unit = {},
     onSelectionOpenDictionary: () -> Unit = {},
     onSelectionStickToWordBoundary: (Boolean) -> Unit = {},
     onApplyStyleProps: (SRProperties) -> Unit = {},
@@ -172,9 +179,11 @@ fun ReaderScreen(
     var selectionPanelHidden by remember { mutableStateOf(false) }
     var showReaderSearch by remember { mutableStateOf(false) }
     var showReaderBookmarks by remember { mutableStateOf(false) }
+    var showDefinitionHistory by remember { mutableStateOf(false) }
     var showReaderBookmarkEdit by remember { mutableStateOf(false) }
     var activeBookmarkEditItem by remember { mutableStateOf<Bookmark?>(null) }
     var activeBookmarkEditIsNew by remember { mutableStateOf(false) }
+    val definitionHistoryViewModel: SearchViewModel = viewModel()
     val imageViewerControlsState = readerViewModel.imageViewerControlsState.value
 
     log.debug("ReaderScreen: entered with route=${route.filePath}")
@@ -262,6 +271,18 @@ fun ReaderScreen(
         }
     }
 
+    LaunchedEffect(readerViewModel.definitionHistoryOpenRequestToken.value) {
+        if (readerViewModel.definitionHistoryOpenRequestToken.value > 0) {
+            showDefinitionHistory = true
+        }
+    }
+
+    LaunchedEffect(showDefinitionHistory, searchDbServiceAccessor) {
+        if (showDefinitionHistory) {
+            definitionHistoryViewModel.initDefinitionHistory(searchDbServiceAccessor)
+        }
+    }
+
     LaunchedEffect(readerViewModel.bookmarkEditOpenRequestToken.value) {
         val editReq = readerViewModel.bookmarkEditRequest.value
         if (readerViewModel.bookmarkEditOpenRequestToken.value > 0 && editReq?.bookmark != null) {
@@ -294,6 +315,7 @@ fun ReaderScreen(
             }
             showReaderSearch -> showReaderSearch = false
             showReaderBookmarks -> showReaderBookmarks = false
+            showDefinitionHistory -> showDefinitionHistory = false
             showReaderMenu -> showReaderMenu = false
             showReaderToc -> showReaderToc = false
             showReaderGo -> showReaderGo = false
@@ -689,6 +711,8 @@ fun ReaderScreen(
                                 onCopyToClipboard = onSelectionCopyToClipboard,
                                 onShare = onSelectionShare,
                                 onNewBookmark = onSelectionNewBookmark,
+                                onDefine = onSelectionDefine,
+                                onDefinitionHistory = onSelectionOpenDefinitionHistory,
                                 onOpenDictionary = onSelectionOpenDictionary,
                                 onCancel = {
                                     showReaderSelection = false
@@ -736,6 +760,19 @@ fun ReaderScreen(
                         onDeleteBookmark = { bookmark ->
                             onBookmarkDelete(bookmark)
                         }
+                    )
+                }
+            }
+
+            if (showDefinitionHistory) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    DefinitionHistoryScreen(
+                        history = definitionHistoryViewModel.definitionHistory.collectAsState().value,
+                        onBack = { showDefinitionHistory = false },
+                        onHistoryClick = { item -> onOpenDefinitionQuery(item.searchQuery) },
+                        onRemoveItem = { item -> definitionHistoryViewModel.removeDefinitionLookup(item) },
+                        onClearAll = { definitionHistoryViewModel.clearDefinitionHistory() },
+                        onSearchAgain = { item -> onOpenDefinitionQuery(item.searchQuery) }
                     )
                 }
             }

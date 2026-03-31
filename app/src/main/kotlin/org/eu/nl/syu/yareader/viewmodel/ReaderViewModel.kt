@@ -75,6 +75,7 @@ class ReaderViewModel(
     val ttsOpenRequestToken = mutableStateOf(0)
     val styleOpenRequestToken = mutableStateOf(0)
     val selectionOpenRequestToken = mutableStateOf(0)
+    val definitionHistoryOpenRequestToken = mutableStateOf(0)
     val searchOpenRequestToken = mutableStateOf(0)
     val bookmarksOpenRequestToken = mutableStateOf(0)
     val bookmarkEditOpenRequestToken = mutableStateOf(0)
@@ -85,6 +86,7 @@ class ReaderViewModel(
     fun requestTtsOpen() { ttsOpenRequestToken.value += 1 }
     fun requestStyleOpen() { styleOpenRequestToken.value += 1 }
     fun requestSelectionOpen() { selectionOpenRequestToken.value += 1 }
+    fun requestDefinitionHistoryOpen() { definitionHistoryOpenRequestToken.value += 1 }
     fun requestSearchOpen() { searchOpenRequestToken.value += 1 }
     fun requestBookmarksOpen() { bookmarksOpenRequestToken.value += 1 }
     fun requestBookmarkEditOpen() { bookmarkEditOpenRequestToken.value += 1 }
@@ -178,6 +180,8 @@ class ReaderViewModel(
         val onCopyToClipboard: () -> Unit,
         val onShare: () -> Unit,
         val onNewBookmark: () -> Unit,
+        val onDefine: () -> Unit,
+        val onOpenDefinitionHistory: () -> Unit,
         val onOpenDictionary: () -> Unit,
         val onStickToWordBoundary: (Boolean) -> Unit
     )
@@ -253,6 +257,7 @@ class ReaderViewModel(
         ttsOpenRequestToken.value = 0
         styleOpenRequestToken.value = 0
         selectionOpenRequestToken.value = 0
+        definitionHistoryOpenRequestToken.value = 0
         searchOpenRequestToken.value = 0
         bookmarksOpenRequestToken.value = 0
         bookmarkEditOpenRequestToken.value = 0

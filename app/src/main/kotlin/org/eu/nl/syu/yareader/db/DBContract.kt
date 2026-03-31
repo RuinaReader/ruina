@@ -550,6 +550,30 @@ object DBContract {
     }
 
     /**
+     * Definition lookup history table
+     */
+    object DefinitionHistoryTable : BaseColumns {
+        const val TABLE_NAME = "definition_history"
+
+        const val COLUMN_NAME_TIMESTAMP = "timestamp"
+        const val COLUMN_NAME_SEARCH_QUERY = "search_query"
+
+        private const val SQL_CREATE_TABLE =
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "$COLUMN_NAME_TIMESTAMP INTEGER PRIMARY KEY NOT NULL, " +
+                    "$COLUMN_NAME_SEARCH_QUERY VARCHAR NOT NULL" +
+                    ")"
+        private const val SQL_CREATE_SEARCH_QUERY_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_SEARCH_QUERY}_idx ON $TABLE_NAME($COLUMN_NAME_SEARCH_QUERY)"
+        val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_SEARCH_QUERY_INDEX)
+
+        const val SQL_QUERY_ALL = "SELECT " +
+                "  $COLUMN_NAME_TIMESTAMP" +
+                ", $COLUMN_NAME_SEARCH_QUERY" +
+                " FROM $TABLE_NAME"
+    }
+
+    /**
      * Currently reading book
      */
     object CurrentBookTable : BaseColumns {

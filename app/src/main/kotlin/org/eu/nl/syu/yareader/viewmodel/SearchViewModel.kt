@@ -15,6 +15,9 @@ class SearchViewModel : ViewModel() {
     private val _searchHistory = MutableStateFlow<List<DBService.SearchHistoryItem>>(emptyList())
     val searchHistory = _searchHistory.asStateFlow()
 
+    private val _definitionHistory = MutableStateFlow<List<DBService.SearchHistoryItem>>(emptyList())
+    val definitionHistory = _definitionHistory.asStateFlow()
+
     private val _searchResults = MutableStateFlow<List<SearchResultItem>>(emptyList())
     val searchResults = _searchResults.asStateFlow()
 
@@ -31,7 +34,15 @@ class SearchViewModel : ViewModel() {
         this.dbServiceAccessor = dbServiceAccessor
         this.docView = docView
         loadHistory()
+        loadDefinitionHistory()
     }
+
+    fun initDefinitionHistory(dbServiceAccessor: DBServiceAccessor?) {
+        this.dbServiceAccessor = dbServiceAccessor
+        loadDefinitionHistory()
+    }
+
+    fun getDefinitionHistory(): List<DBService.SearchHistoryItem> = _definitionHistory.value
 
     private fun loadHistory() {
         dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
@@ -39,6 +50,18 @@ class SearchViewModel : ViewModel() {
                 binder.loadTextSearchHistory(100, object : DBService.SearchHistoryLoadingCallback {
                     override fun onHistoryLoaded(history: Collection<DBService.SearchHistoryItem>?) {
                         _searchHistory.value = history?.toList() ?: emptyList()
+                    }
+                })
+            }
+        })
+    }
+
+    private fun loadDefinitionHistory() {
+        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.loadDefinitionHistory(100, object : DBService.SearchHistoryLoadingCallback {
+                    override fun onHistoryLoaded(history: Collection<DBService.SearchHistoryItem>?) {
+                        _definitionHistory.value = history?.toList() ?: emptyList()
                     }
                 })
             }
@@ -94,6 +117,44 @@ class SearchViewModel : ViewModel() {
                 binder.clearTextSearchHistoryItem(object : DBService.BooleanResultCallback {
                     override fun onResult(result: Boolean) {
                         if (result) _searchHistory.value = emptyList()
+                    }
+                })
+            }
+        })
+    }
+
+    fun saveDefinitionLookup(query: String) {
+        if (query.isBlank()) return
+        val item = DBService.SearchHistoryItem(Utils.timeStamp(), query)
+        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.saveDefinitionHistoryItem(item, object : DBService.BooleanResultCallback {
+                    override fun onResult(result: Boolean) {
+                        if (result) loadDefinitionHistory()
+                    }
+                })
+            }
+        })
+    }
+
+    fun removeDefinitionLookup(item: DBService.SearchHistoryItem) {
+        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.removeDefinitionHistoryItem(item, object : DBService.BooleanResultCallback {
+                    override fun onResult(result: Boolean) {
+                        if (result) loadDefinitionHistory()
+                    }
+                })
+            }
+        })
+    }
+
+    fun clearDefinitionHistory() {
+        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.clearDefinitionHistoryItem(object : DBService.BooleanResultCallback {
+                    override fun onResult(result: Boolean) {
+                        if (result) _definitionHistory.value = emptyList()
                     }
                 })
             }
