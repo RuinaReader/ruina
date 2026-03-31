@@ -54,6 +54,8 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.Utils
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
+import org.eu.nl.syu.yareader.ui.screens.debug.DebugHomeScreen
+import org.eu.nl.syu.yareader.ui.screens.debug.DebugBookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.NavigationDebugScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.ProgressDebugScreen
 import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
@@ -638,17 +640,11 @@ open class LibraryActivity : AppCompatActivity() {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}")
                                     navController.navigate(LibraryRoutes.History)
                                 },
-                                onShowNavDebug = {
-                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.NavigationDebug}")
-                                    navController.navigate(LibraryRoutes.NavigationDebug)
-                                },
-                                onShowProgressDebug = {
-                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.ProgressDebug}")
-                                    navController.navigate(LibraryRoutes.ProgressDebug)
-                                },
-                                onShowOnboarding = {
-                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Onboarding}")
-                                    navController.navigate(LibraryRoutes.Onboarding)
+                                onShowDebug = {
+                                    if (BuildConfig.DEBUG) {
+                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Debug}")
+                                        navController.navigate(LibraryRoutes.Debug)
+                                    }
                                 },
                                 initialPage = navContextViewModel.initialPage,
                                 activity = this@LibraryActivity,
@@ -829,31 +825,6 @@ open class LibraryActivity : AppCompatActivity() {
                         }
                     }
 
-                    composable(LibraryRoutes.NavigationDebug) {
-                        Surface(modifier = Modifier.fillMaxSize()) {
-                            NavigationDebugScreen(
-                                launchSource = navContextViewModel.launchSource.name,
-                                returnTarget = navContextViewModel.returnTarget.name,
-                                readerSessionId = navContextViewModel.readerSessionId,
-                                onNavigateBack = {
-                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.NavigationDebug}")
-                                    navController.popBackStack()
-                                }
-                            )
-                        }
-                    }
-
-                    composable(LibraryRoutes.ProgressDebug) {
-                        Surface(modifier = Modifier.fillMaxSize()) {
-                            ProgressDebugScreen(
-                                onNavigateBack = {
-                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.ProgressDebug}")
-                                    navController.popBackStack()
-                                }
-                            )
-                        }
-                    }
-
                     composable(LibraryRoutes.Onboarding) {
                         Surface(modifier = Modifier.fillMaxSize()) {
                             OnboardingScreen(
@@ -872,6 +843,46 @@ open class LibraryActivity : AppCompatActivity() {
                                 }
                             )
                         }
+                    }
+
+                    composable(LibraryRoutes.Debug) {
+                        Surface(modifier = Modifier.fillMaxSize()) {
+                            DebugHomeScreen(
+                                onNavigateToNavigation = {
+                                    navController.navigate(LibraryRoutes.DebugNavigation)
+                                },
+                                onNavigateToProgress = {
+                                    navController.navigate(LibraryRoutes.DebugProgress)
+                                },
+                                onNavigateToOnboarding = {
+                                    navController.navigate(LibraryRoutes.Onboarding)
+                                },
+                                onNavigateToBook = {
+                                    navController.navigate(LibraryRoutes.DebugBook)
+                                }
+                            )
+                        }
+                    }
+
+                    composable(LibraryRoutes.DebugNavigation) {
+                        NavigationDebugScreen(
+                            launchSource = navContextViewModel.launchSource.name,
+                            returnTarget = navContextViewModel.returnTarget.name,
+                            readerSessionId = navContextViewModel.readerSessionId,
+                            onNavigateBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(LibraryRoutes.DebugProgress) {
+                        ProgressDebugScreen(
+                            onNavigateBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(LibraryRoutes.DebugBook) {
+                        DebugBookInfoScreen(
+                            onNavigateBack = { navController.popBackStack() }
+                        )
                     }
 
                     composable<ReaderRoute> { backStackEntry ->
@@ -1951,9 +1962,11 @@ private object LibraryRoutes {
     const val History = "history"
     const val Settings = "settings"
     const val About = "about"
-    const val NavigationDebug = "navigationDebug"
-    const val ProgressDebug = "progressDebug"
     const val Onboarding = "onboarding"
     const val Reader = "reader"
     const val Search = "search"
+    const val Debug = "debug"
+    const val DebugNavigation = "debug/navigation"
+    const val DebugProgress = "debug/progress"
+    const val DebugBook = "debug/book"
 }

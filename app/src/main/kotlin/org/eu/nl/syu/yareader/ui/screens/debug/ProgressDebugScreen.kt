@@ -38,11 +38,9 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ProgressDebugScreen(
-    onNavigateBack: () -> Unit
-) {
+fun ProgressDebugScreen(onNavigateBack: () -> Unit) {
     var showOverlay by remember { mutableStateOf(false) }
-    var taskName by remember { mutableStateOf("Loading book\u2026") }
+    var taskName by remember { mutableStateOf("Loading book…") }
     var progress by remember { mutableStateOf(0f) }
     var isIndeterminate by remember { mutableStateOf(false) }
     var filePath by remember { mutableStateOf("/storage/emulated/0/Books/My Novel.epub") }
@@ -90,7 +88,7 @@ fun ProgressDebugScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 PresetChip("Indeterminate", onClick = {
-                    taskName = "Saving images\u2026"
+                    taskName = "Saving images…"
                     isIndeterminate = true
                     progress = 0f
                     title = null
@@ -98,7 +96,7 @@ fun ProgressDebugScreen(
                     format = null
                 })
                 PresetChip("Loading 25%", onClick = {
-                    taskName = "Loading book\u2026"
+                    taskName = "Loading book…"
                     progress = 25f
                     isIndeterminate = false
                     title = "The Great Novel"
@@ -106,7 +104,7 @@ fun ProgressDebugScreen(
                     format = "EPUB"
                 })
                 PresetChip("Loading 75%", onClick = {
-                    taskName = "Formatting\u2026"
+                    taskName = "Formatting…"
                     progress = 75f
                     isIndeterminate = false
                     title = "The Great Novel"
@@ -114,7 +112,7 @@ fun ProgressDebugScreen(
                     format = "EPUB"
                 })
                 PresetChip("Save Complete", onClick = {
-                    taskName = "Saving images\u2026"
+                    taskName = "Saving images…"
                     progress = 100f
                     isIndeterminate = false
                     title = "My Book"
@@ -122,7 +120,7 @@ fun ProgressDebugScreen(
                     format = null
                 })
                 PresetChip("Long Title", onClick = {
-                    taskName = "Loading book\u2026"
+                    taskName = "Loading book…"
                     progress = 50f
                     isIndeterminate = false
                     title = "The Extremely Long and Very Descriptive Title of a Magnificent Book That Goes On and On"
@@ -130,7 +128,7 @@ fun ProgressDebugScreen(
                     format = "PDF"
                 })
                 PresetChip("Minimal", onClick = {
-                    taskName = "Loading\u2026"
+                    taskName = "Loading…"
                     progress = 42f
                     isIndeterminate = false
                     title = null
@@ -259,13 +257,6 @@ fun ProgressDebugScreen(
 }
 
 @Composable
-private fun PresetChip(
-    label: String,
-    onClick: () -> Unit
-) {
-    FilterChip(
-        selected = false,
-        onClick = onClick,
-        label = { Text(label) }
-    )
+private fun PresetChip(label: String, onClick: () -> Unit) {
+    FilterChip(selected = false, onClick = onClick, label = { Text(label) })
 }

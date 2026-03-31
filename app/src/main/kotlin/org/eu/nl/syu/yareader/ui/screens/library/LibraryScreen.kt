@@ -52,9 +52,7 @@ fun LibraryScreen(
     onShowSettings: () -> Unit,
     onShowAbout: () -> Unit,
     onShowHistory: () -> Unit,
-    onShowNavDebug: () -> Unit,
-    onShowProgressDebug: () -> Unit,
-    onShowOnboarding: () -> Unit,
+    onShowDebug: () -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
@@ -183,24 +181,10 @@ fun LibraryScreen(
                             )
                             if (BuildConfig.DEBUG) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.navigation_debug)) },
+                                    text = { Text(stringResource(R.string.title_debug)) },
                                     onClick = {
                                         actionsMenuExpanded = false
-                                        onShowNavDebug()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.progress_debug)) },
-                                    onClick = {
-                                        actionsMenuExpanded = false
-                                        onShowProgressDebug()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.onboarding)) },
-                                    onClick = {
-                                        actionsMenuExpanded = false
-                                        onShowOnboarding()
+                                        onShowDebug()
                                     }
                                 )
                             }
