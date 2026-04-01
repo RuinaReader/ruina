@@ -2,6 +2,7 @@ package org.eu.nl.syu.yareader.ui.screens.onboarding
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +50,7 @@ import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SettingsManager
+import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
@@ -69,6 +72,11 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == 2
     val isFirstPage = pagerState.currentPage == 0
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val batteryIntent = remember(context) { BatteryOptimizationHelper.createRequestIntent(context) }
+    val batteryOptimizationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { }
 
     Scaffold(
         topBar = {
@@ -162,7 +170,7 @@ fun OnboardingScreen(
             when (page) {
                 0 -> ThemePage(viewModel, properties)
                 1 -> SyncPage(viewModel, properties)
-                2 -> BackupPage(viewModel, properties)
+                2 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
             }
         }
     }
@@ -277,7 +285,9 @@ private fun SyncPage(
 @Composable
 private fun BackupPage(
     viewModel: SettingsViewModel,
-    properties: org.eu.nl.syu.yareader.SRProperties
+    properties: org.eu.nl.syu.yareader.SRProperties,
+    batteryIntent: android.content.Intent?,
+    batteryOptimizationLauncher: androidx.activity.result.ActivityResultLauncher<Intent>
 ) {
     Column(
         modifier = Modifier
@@ -320,6 +330,16 @@ private fun BackupPage(
             entries = (1..20).associate { it.toString() to it.toString() },
             onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_COUNT, it) }
         )
+
+        if (batteryIntent != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.onboarding_battery_title)) },
+                supportingContent = { Text(stringResource(R.string.onboarding_battery_subtitle)) },
+                modifier = Modifier.clickable {
+                    batteryOptimizationLauncher.launch(batteryIntent)
+                }
+            )
+        }
     }
 }
 

@@ -101,6 +101,8 @@ class FileInfo : Parcelable {
     // some additional information
     var tag: Any? = null
 
+    var isRestoredPlaceholder = false
+
     protected constructor(parcel: Parcel) {
         dirPath = parcel.readString()
         fileName = parcel.readString()
@@ -116,6 +118,7 @@ class FileInfo : Parcelable {
         isArchive = parcel.readByte().toInt() != 0
         isDirectory = parcel.readByte().toInt() != 0
         fingerprint = parcel.readString()
+        isRestoredPlaceholder = parcel.readByte().toInt() != 0
     }
 
     constructor(pathName: String) {
@@ -202,6 +205,7 @@ class FileInfo : Parcelable {
         userName = v.userName
         passWord = v.passWord
         fingerprint = v.fingerprint
+        isRestoredPlaceholder = v.isRestoredPlaceholder
     }
 
     fun pathNameEquals(item: FileInfo): Boolean {
@@ -214,6 +218,9 @@ class FileInfo : Parcelable {
     fun deleteFile(context: Context? = null): Boolean {
         log.debug("deleting book file $this")
         var res = false
+
+        if (isRestoredPlaceholder)
+            return false
         
         // Check if we should move to 'removed' folder instead of deleting
         if (context != null) {
@@ -293,6 +300,8 @@ class FileInfo : Parcelable {
      * @return true if item (file, directory, or archive) exists
      */
     fun exists(): Boolean {
+        if (isRestoredPlaceholder)
+            return false
         if (isArchive) {
             archiveName?.let {
                 // TODO: check file presence in archive
@@ -309,6 +318,8 @@ class FileInfo : Parcelable {
 
     val isFileReadable: Boolean
         get() {
+            if (isRestoredPlaceholder)
+                return false
             if (isDirectory)
                 return false
             val file = if (isArchive) {
@@ -320,6 +331,8 @@ class FileInfo : Parcelable {
         }
 
     fun isFileExists(context: Context): Boolean {
+        if (isRestoredPlaceholder)
+            return false
         if (isDirectory)
             return false
         val fullPath = pathNameWA ?: return false
@@ -330,6 +343,8 @@ class FileInfo : Parcelable {
     }
 
     fun isFileReadable(context: Context): Boolean {
+        if (isRestoredPlaceholder)
+            return false
         if (isDirectory)
             return false
         val fullPath = pathNameWA ?: return false
@@ -346,6 +361,8 @@ class FileInfo : Parcelable {
     }
 
     fun getReadableUri(context: Context): Uri? {
+        if (isRestoredPlaceholder)
+            return null
         val fullPath = pathNameWA ?: return null
         if (fullPath.startsWith("restored://"))
             return null
@@ -359,6 +376,8 @@ class FileInfo : Parcelable {
      */
     val isWritableDirectory: Boolean
         get() {
+            if (isRestoredPlaceholder)
+                return false
             if (!isDirectory || isArchive)
                 return false
             val path = pathName ?: return false
@@ -388,6 +407,8 @@ class FileInfo : Parcelable {
      */
     val isReadableDirectory: Boolean
         get() {
+            if (isRestoredPlaceholder)
+                return false
             if (!isDirectory || isArchive)
                 return false
             val path = pathName ?: return false
@@ -416,6 +437,7 @@ class FileInfo : Parcelable {
         dest.writeByte((if (isArchive) 1 else 0).toByte())
         dest.writeByte((if (isDirectory) 1 else 0).toByte())
         dest.writeString(fingerprint)
+        dest.writeByte((if (isRestoredPlaceholder) 1 else 0).toByte())
     }
 
     override fun hashCode(): Int {

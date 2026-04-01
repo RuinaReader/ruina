@@ -7,8 +7,15 @@ object SettingsPrefs {
     fun persistProperties(context: Context, properties: SRProperties) {
         val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         appPrefs.edit {
-            for (entry in properties.entries) {
-                putString(entry.key.toString(), entry.value.toString())
+            for (entry in properties.entries) putString(entry.key.toString(), entry.value.toString())
+        }
+    }
+
+    fun persistTypedPreferences(context: Context, properties: java.util.Properties) {
+        val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        appPrefs.edit {
+            for ((key, value) in properties) {
+                putString(key.toString(), value.toString())
             }
         }
     }

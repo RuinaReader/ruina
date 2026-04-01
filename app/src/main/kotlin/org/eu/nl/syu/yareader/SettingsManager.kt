@@ -232,13 +232,17 @@ class SettingsManager(var context: Context) {
 
     private fun loadSettings() {
         val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        properties.putAll(appPrefs.all)
+        for ((key, value) in appPrefs.all) {
+            properties.setProperty(key, value?.toString() ?: "")
+        }
     }
 
     private fun saveSettings(): Boolean {
         val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         val oldProps = SRProperties()
-        oldProps.putAll(appPrefs.all)
+        for ((key, value) in appPrefs.all) {
+            oldProps.setProperty(key, value?.toString() ?: "")
+        }
         val editor = appPrefs.edit()
         var removedCount = 0
         var changedCount = 0

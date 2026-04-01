@@ -27,11 +27,16 @@ import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.*
+import org.eu.nl.syu.yareader.backup.AutoBackupWorker
+import org.eu.nl.syu.yareader.backup.BackupFileNames
+import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
@@ -39,20 +44,25 @@ import org.eu.nl.syu.yareader.tts.OnTTSCreatedListener
 import org.eu.nl.syu.yareader.tts.TTSControlBinder
 import org.eu.nl.syu.yareader.tts.TTSControlService
 import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
-import org.json.JSONArray
-import org.json.JSONObject
 import androidx.work.*
 import java.io.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONObject
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val log = SRLog.create("settings.viewmodel")
+    private val importInProgress = AtomicBoolean(false)
+
+    private companion object {
+        const val MAX_IMPORT_BYTES = 50L * 1024L * 1024L
+    }
 
     private val _properties = MutableStateFlow(SRProperties())
     val properties: StateFlow<SRProperties> = _properties.asStateFlow()
@@ -105,7 +115,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private fun loadSettings() {
         val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
         val props = SRProperties()
-        props.putAll(appPrefs.all)
+        for ((key, value) in appPrefs.all) {
+            props.setProperty(key, value.toString())
+        }
         _properties.value = props
     }
 
@@ -149,7 +161,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
         if (intervalMinutes > 0) {
             val backupRequest = PeriodicWorkRequestBuilder<AutoBackupWorker>(intervalMinutes, TimeUnit.MINUTES)
-                .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
                 .build()
             
             workManager.enqueueUniquePeriodicWork(
@@ -335,72 +346,38 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     override fun onBooksListLoaded(books: Collection<BookInfo>?) {
                         if (books != null) {
                             try {
-                                val jsonArray = JSONArray()
-                                for (book in books) {
-                                    val bookJson = JSONObject()
-                                    bookJson.put("fingerprint", book.fileInfo.fingerprint)
-                                    bookJson.put("fileName", book.fileInfo.fileName)
-                                    bookJson.put("title", book.title)
-                                    bookJson.put("authors", book.authors?.joinToString("|"))
-                                    bookJson.put("status", book.readingStatus.ordinal)
-                                    bookJson.put("rating", book.rating)
+                                val application = getApplication<Application>()
+                                val rootJson = ReadingInfoBackup.toJson(
+                                    books,
+                                    ReadingInfoBackup.settingsToJson(
+                                        application.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                                    )
+                                )
 
-                                    val bookmarksArray = JSONArray()
-                                    for (bm in book.allBookmarks) {
-                                        val bmJson = JSONObject()
-                                        bmJson.put("type", bm.type)
-                                        bmJson.put("percent", bm.percent)
-                                        bmJson.put("timeStamp", bm.timeStamp)
-                                        bmJson.put("startPos", bm.startPos)
-                                        bmJson.put("endPos", bm.endPos)
-                                        bmJson.put("titleText", bm.titleText)
-                                        bmJson.put("posText", bm.posText)
-                                        bmJson.put("commentText", bm.commentText)
-                                        bmJson.put("readingTime", bm.readingTime)
-                                        bookmarksArray.put(bmJson)
-                                    }
-                                    bookJson.put("bookmarks", bookmarksArray)
-                                    jsonArray.put(bookJson)
+                                if (!ReadingInfoBackup.writeJson(application, uri, rootJson)) {
+                                    throw IOException("Failed to write export file")
                                 }
 
-                                    val settingsJson = exportSettingsJson()
-
-                                    val rootJson = JSONObject()
-                                    rootJson.put("books", jsonArray)
-                                    rootJson.put("settings", settingsJson)
-
-                                    val outputString = rootJson.toString(2)
-
-                                    val application = getApplication<Application>()
-                                    application.contentResolver.openOutputStream(uri)?.use { os ->
-                                        BufferedWriter(OutputStreamWriter(os)).use { writer ->
-                                            writer.write(outputString)
+                                // Also copy to sync directory if configured
+                                val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
+                                if (syncDirUriString.isNotEmpty()) {
+                                    val syncDirUri = Uri.parse(syncDirUriString)
+                                    val root = DocumentFile.fromTreeUri(application, syncDirUri)
+                                    val backupDir = root?.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root?.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
+                                    if (backupDir != null && backupDir.isDirectory) {
+                                        val fileName = BackupFileNames.fileName(false)
+                                        val file = backupDir.createFile("application/json", fileName)
+                                        if (file != null && !ReadingInfoBackup.writeJson(application, file.uri, rootJson)) {
+                                            log.warn("Failed to write backup copy to sync directory")
                                         }
                                     }
+                                }
 
-                                    // Also copy to sync directory if configured
-                                    val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
-                                    if (syncDirUriString.isNotEmpty()) {
-                                        val syncDirUri = Uri.parse(syncDirUriString)
-                                        val root = DocumentFile.fromTreeUri(application, syncDirUri)
-                                        val backupDir = root?.findFile("backup")
-                                        if (backupDir != null && backupDir.isDirectory) {
-                                            val fileName = "manual-backup-${SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.US).format(Date())}.json"
-                                            val file = backupDir.createFile("application/json", fileName)
-                                            if (file != null) {
-                                                application.contentResolver.openOutputStream(file.uri)?.use { os ->
-                                                    BufferedWriter(OutputStreamWriter(os)).use { writer ->
-                                                        writer.write(outputString)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    BackgroundThread.postGUI {
-                                        Toast.makeText(application, R.string.reading_info_exported_successfully, Toast.LENGTH_SHORT).show()
-                                    }
+                                BackgroundThread.postGUI {
+                                    Toast.makeText(application, R.string.reading_info_exported_successfully, Toast.LENGTH_SHORT).show()
+                                }
                             } catch (e: Exception) {
+                                log.error("exportReadingInfo() failed", e)
                                 BackgroundThread.postGUI {
                                     Toast.makeText(getApplication(), R.string.failed_to_export_reading_info, Toast.LENGTH_LONG).show()
                                 }
@@ -412,205 +389,171 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
-    private fun exportSettingsJson(): JSONObject {
-        val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
-        val settingsJson = JSONObject()
-        for ((key, value) in appPrefs.all) {
-            settingsJson.put(key, value)
-        }
-        return settingsJson
-    }
-
     private fun importSettingsJson(settingsJson: JSONObject) {
         val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
         val editor = appPrefs.edit()
-        for (key in settingsJson.keys()) {
-            val value = settingsJson.get(key)
-            when (value) {
-                is Boolean -> editor.putBoolean(key, value)
-                is Int -> editor.putString(key, value.toString())
-                is Long -> editor.putLong(key, value)
-                is Float -> editor.putFloat(key, value)
-                is String -> editor.putString(key, value)
-                else -> editor.putString(key, value.toString())
-            }
-        }
+        ReadingInfoBackup.applySettings(editor, settingsJson)
         editor.apply()
         loadSettings()
     }
 
-    fun importReadingInfo(uri: Uri, mergeMode: Boolean = true) {
-        viewModelScope.launch {
-            try {
-                val jsonString = getApplication<Application>().contentResolver.openInputStream(uri)?.use { `is` ->
-                    BufferedReader(InputStreamReader(`is`)).readText()
-                } ?: return@launch
+    private fun restoreReadingInfoFromJson(parsed: ReadingInfoBackup.ReadingBackup, mergeMode: Boolean) {
+        val application = getApplication<Application>()
+        val importedBooks = ArrayList<BookInfo>(parsed.books)
+        val importWarnings = ArrayList<String>()
 
-                // Support both old format (JSONArray root) and new format (JSONObject with "books" key)
-                val booksArray: JSONArray
-                val importedSettings: JSONObject?
-
-                val trimmed = jsonString.trim()
-                if (trimmed.startsWith("{")) {
-                    val rootJson = JSONObject(trimmed)
-                    booksArray = rootJson.getJSONArray("books")
-                    importedSettings = rootJson.optJSONObject("settings")
-                } else {
-                    booksArray = JSONArray(trimmed)
-                    importedSettings = null
-                }
-
-                if (importedSettings != null) {
-                    importSettingsJson(importedSettings)
-                }
-
-                val importedBooks = ArrayList<BookInfo>()
-                val importWarnings = ArrayList<String>()
-                for (i in 0 until booksArray.length()) {
-                    val bookJson = booksArray.getJSONObject(i)
-                    val book = BookInfo()
-                    book.fileInfo.fingerprint = bookJson.optString("fingerprint")
-                    book.title = bookJson.optString("title")
-                    val fileName = bookJson.optString("fileName")
-                    book.fileInfo.fileName = fileName
-                    book.format = DocumentFormat.byExtension(fileName) ?: DocumentFormat.NONE
-                    val authors = bookJson.optString("authors")
-                    if (authors.isNotEmpty()) {
-                        book.authors = authors.split("|").toHashSet()
-                    }
-                    book.readingStatus = BookInfo.ReadingStatus.byOrdinal(bookJson.optInt("status", 0))
-                    book.rating = bookJson.optInt("rating", 0)
-
-                    val bookmarksArray = bookJson.optJSONArray("bookmarks")
-                    if (bookmarksArray != null) {
-                        val bookmarks = ArrayList<Bookmark>()
-                        for (j in 0 until bookmarksArray.length()) {
-                            val bmJson = bookmarksArray.getJSONObject(j)
-                            val bm = Bookmark()
-                            bm.type = bmJson.optInt("type")
-                            bm.percent = bmJson.optInt("percent")
-                            bm.timeStamp = bmJson.optLong("timeStamp")
-                            bm.startPos = bmJson.optString("startPos")
-                            bm.endPos = bmJson.optString("endPos")
-                            bm.titleText = bmJson.optString("titleText")
-                            bm.posText = bmJson.optString("posText")
-                            bm.setCommentText(bmJson.optString("commentText"))
-                            bm.readingTime = bmJson.optLong("readingTime")
-                            bookmarks.add(bm)
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
+                    override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                        val existingByFingerprint = HashMap<String, MutableList<BookInfo>>()
+                        books?.forEach { existing ->
+                            val fp = existing.fileInfo.fingerprint
+                            if (!fp.isNullOrEmpty()) {
+                                existingByFingerprint.getOrPut(fp) { mutableListOf() }.add(existing)
+                            }
                         }
-                        book.setBookmarks(bookmarks)
-                    }
-                    importedBooks.add(book)
-                }
 
-                dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
-                            override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                                val existingByFingerprint = HashMap<String, MutableList<BookInfo>>()
-                                books?.forEach { existing ->
-                                    val fp = existing.fileInfo.fingerprint
-                                    if (!fp.isNullOrEmpty()) {
-                                        existingByFingerprint.getOrPut(fp) { mutableListOf() }.add(existing)
+                        val mergedBooks = ArrayList<BookInfo>(importedBooks.size)
+                        for (imported in importedBooks) {
+                            val fp = imported.fileInfo.fingerprint
+                            val displayName = imported.fileInfo.fileName
+                                ?: imported.title
+                                ?: application.getString(R.string.untitled)
+                            if (fp.isNullOrEmpty()) {
+                                importWarnings.add("$displayName: skipped (missing fingerprint)")
+                                continue
+                            }
+
+                            val existingCandidates = existingByFingerprint[fp]
+                            if (existingCandidates.isNullOrEmpty()) {
+                                mergedBooks.add(imported)
+                                continue
+                            }
+
+                            val bestExisting = existingCandidates.maxWithOrNull(
+                                compareBy<BookInfo> {
+                                    it.lastPosition?.readingTime ?: 0L
+                                }.thenBy {
+                                    it.lastPosition?.percent ?: 0
+                                }
+                            ) ?: existingCandidates.first()
+
+                            val importedLast = imported.lastPosition
+                            val importedTime = importedLast?.readingTime ?: 0L
+                            val importedPercent = importedLast?.percent ?: 0
+                            val existingTime = bestExisting.lastPosition?.readingTime ?: 0L
+                            val existingPercent = bestExisting.lastPosition?.percent ?: 0
+
+                            val reasons = ArrayList<String>()
+
+                            if (importedTime < existingTime || importedPercent < existingPercent) {
+                                if (imported.lastPosition == null && bestExisting.lastPosition != null) {
+                                    imported.setLastPosition(Bookmark(bestExisting.lastPosition!!))
+                                }
+                                imported.lastPosition?.let { bm ->
+                                    if (bm.startPos.isNullOrEmpty()) {
+                                        bm.startPos = ""
+                                    }
+                                    if (bm.readingTime < existingTime) {
+                                        bm.readingTime = existingTime
+                                        reasons.add("reading time kept local")
+                                    }
+                                    if (bm.percent < existingPercent) {
+                                        bm.percent = existingPercent
+                                        reasons.add("position kept local")
                                     }
                                 }
+                            }
 
-                                val mergedBooks = ArrayList<BookInfo>(importedBooks.size)
-                                for (imported in importedBooks) {
-                                    val fp = imported.fileInfo.fingerprint
-                                    val displayName = imported.fileInfo.fileName
-                                        ?: imported.title
-                                        ?: getApplication<Application>().getString(R.string.untitled)
-                                    if (fp.isNullOrEmpty()) {
-                                        importWarnings.add("$displayName: skipped (missing fingerprint)")
-                                        continue
-                                    }
+                            if (imported.rating < bestExisting.rating) {
+                                imported.rating = bestExisting.rating
+                                reasons.add("rating kept local")
+                            }
 
-                                    val existingCandidates = existingByFingerprint[fp]
-                                    if (existingCandidates.isNullOrEmpty()) {
-                                        mergedBooks.add(imported)
-                                        continue
-                                    }
+                            if (readingStatusRank(imported.readingStatus) < readingStatusRank(bestExisting.readingStatus)) {
+                                imported.readingStatus = bestExisting.readingStatus
+                                reasons.add("status kept local")
+                            }
 
-                                    val bestExisting = existingCandidates.maxWithOrNull(
-                                        compareBy<BookInfo> {
-                                            it.lastPosition?.readingTime ?: 0L
-                                        }.thenBy {
-                                            it.lastPosition?.percent ?: 0
-                                        }
-                                    ) ?: existingCandidates.first()
+                            if (reasons.isNotEmpty()) {
+                                importWarnings.add("$displayName: ${reasons.joinToString(", ")}")
+                            }
+                            mergedBooks.add(imported)
+                        }
 
-                                    val importedLast = imported.lastPosition
-                                    val importedTime = importedLast?.readingTime ?: 0L
-                                    val importedPercent = importedLast?.percent ?: 0
-                                    val existingTime = bestExisting.lastPosition?.readingTime ?: 0L
-                                    val existingPercent = bestExisting.lastPosition?.percent ?: 0
+                        binder.restoreReadingInfo(mergedBooks, mergeMode, object : DBService.BooleanResultCallback {
+                            override fun onResult(result: Boolean) {
+                                BackgroundThread.postGUI {
+                                    val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
+                                    Toast.makeText(getApplication(), messageResId, Toast.LENGTH_SHORT).show()
 
-                                    val reasons = ArrayList<String>()
-
-                                    if (importedTime < existingTime || importedPercent < existingPercent) {
-                                        if (imported.lastPosition == null && bestExisting.lastPosition != null) {
-                                            imported.setLastPosition(Bookmark(bestExisting.lastPosition!!))
-                                        }
-                                        imported.lastPosition?.let { bm ->
-                                            if (bm.startPos.isNullOrEmpty()) {
-                                                bm.startPos = ""
+                                    val summary = if (importWarnings.isEmpty()) {
+                                        application.getString(R.string.import_summary_no_skips)
+                                    } else {
+                                        buildString {
+                                            append(application.getString(R.string.import_summary_title))
+                                            append("\n\n")
+                                            importWarnings.forEach { warn ->
+                                                append("- ")
+                                                append(warn)
+                                                append('\n')
                                             }
-                                            if (bm.readingTime < existingTime) {
-                                                bm.readingTime = existingTime
-                                                reasons.add("reading time kept local")
-                                            }
-                                            if (bm.percent < existingPercent) {
-                                                bm.percent = existingPercent
-                                                reasons.add("position kept local")
-                                            }
-                                        }
+                                        }.trimEnd()
                                     }
-
-                                    if (imported.rating < bestExisting.rating) {
-                                        imported.rating = bestExisting.rating
-                                        reasons.add("rating kept local")
-                                    }
-
-                                    if (readingStatusRank(imported.readingStatus) < readingStatusRank(bestExisting.readingStatus)) {
-                                        imported.readingStatus = bestExisting.readingStatus
-                                        reasons.add("status kept local")
-                                    }
-
-                                    if (reasons.isNotEmpty()) {
-                                        importWarnings.add("$displayName: ${reasons.joinToString(", ")}")
-                                    }
-                                    mergedBooks.add(imported)
+                                    _importInfoDialogMessage.value = summary
+                                    importInProgress.set(false)
                                 }
-
-                                binder.restoreReadingInfo(mergedBooks, mergeMode, object : DBService.BooleanResultCallback {
-                                    override fun onResult(result: Boolean) {
-                                        BackgroundThread.postGUI {
-                                            val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
-                                            Toast.makeText(getApplication(), messageResId, Toast.LENGTH_SHORT).show()
-
-                                            val summary = if (importWarnings.isEmpty()) {
-                                                getApplication<Application>().getString(R.string.import_summary_no_skips)
-                                            } else {
-                                                buildString {
-                                                    append(getApplication<Application>().getString(R.string.import_summary_title))
-                                                    append("\n\n")
-                                                    importWarnings.forEach { warn ->
-                                                        append("- ")
-                                                        append(warn)
-                                                        append('\n')
-                                                    }
-                                                }.trimEnd()
-                                            }
-                                            _importInfoDialogMessage.value = summary
-                                        }
-                                    }
-                                })
                             }
                         })
                     }
                 })
+            }
+        })
+    }
+
+    fun importReadingInfo(uri: Uri, mergeMode: Boolean = true) {
+                if (!importInProgress.compareAndSet(false, true)) {
+            Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val application = getApplication<Application>()
+                val jsonString = withContext(Dispatchers.IO) {
+                    application.contentResolver.openInputStream(uri)?.use { input ->
+                        val buffer = ByteArray(8192)
+                        val output = ByteArrayOutputStream()
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            total += read
+                            if (total > MAX_IMPORT_BYTES) {
+                                throw IOException("Import file too large")
+                            }
+                        output.write(buffer, 0, read)
+                        }
+                        String(output.toByteArray(), Charsets.UTF_8)
+                    }
+                } ?: run {
+                    importInProgress.set(false)
+                    return@launch
+                }
+
+                val parsed = ReadingInfoBackup.parse(jsonString)
+                if (parsed.version > ReadingInfoBackup.CURRENT_SCHEMA_VERSION) {
+                    log.warn(
+                        "Import backup schema version ${parsed.version} is newer than supported ${ReadingInfoBackup.CURRENT_SCHEMA_VERSION}"
+                    )
+                }
+
+                parsed.settings?.let { importSettingsJson(it) }
+                restoreReadingInfoFromJson(parsed, mergeMode)
             } catch (e: Exception) {
+                log.error("importReadingInfo() failed", e)
+                importInProgress.set(false)
                 BackgroundThread.postGUI {
                     Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
                 }
@@ -673,14 +616,24 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setupSyncFolder(uri: Uri) {
-        val root = DocumentFile.fromTreeUri(getApplication(), uri) ?: return
+        val context = getApplication<Application>()
+        try {
+            val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            context.contentResolver.takePersistableUriPermission(uri, takeFlags)
+        } catch (e: Exception) {
+            log.warn("Failed to persist sync directory permission", e)
+        }
+
+        val root = DocumentFile.fromTreeUri(context, uri) ?: return
         if (!root.isDirectory) return
         
         val files = root.findFile("files") ?: root.createDirectory("files")
         val removed = root.findFile("removed") ?: root.createDirectory("removed")
-        val backup = root.findFile("backup") ?: root.createDirectory("backup")
-        
-        if (files != null && removed != null && backup != null) {
+        val backup = root.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
+        val autoBackup = root.findFile(BackupFileNames.AUTO_BACKUP_DIR_NAME) ?: root.createDirectory(BackupFileNames.AUTO_BACKUP_DIR_NAME)
+        val images = root.findFile("images") ?: root.createDirectory("images")
+
+        if (files != null && removed != null && backup != null && autoBackup != null && images != null) {
             setSetting(PropNames.App.SYNC_DIR, uri.toString())
             BackgroundThread.postGUI {
                 Toast.makeText(getApplication(), R.string.sync_folder_setup_successful, Toast.LENGTH_SHORT).show()

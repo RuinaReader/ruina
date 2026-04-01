@@ -643,6 +643,8 @@
     <string name="onboarding_sync_selected">Sync directory: %s</string>
     <string name="onboarding_backup_title">Configure backups</string>
     <string name="onboarding_backup_subtitle">Choose how often the app backs up your reading progress and settings.</string>
+    <string name="onboarding_battery_title">Allow background backups</string>
+    <string name="onboarding_battery_subtitle">Disable battery optimizations so scheduled backups can run reliably in the background.</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_back">Back</string>
     <string name="onboarding_finish">Finish</string>

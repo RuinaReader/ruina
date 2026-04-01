@@ -2404,6 +2404,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 } else {
                     val placeholder = BookInfo(book)
                     placeholder.id = null
+                    placeholder.fileInfo.isRestoredPlaceholder = true
                     placeholder.fileInfo.pathName = "restored://$fingerprint"
                     placeholder.fileInfo.dirPath = null
                     if (saveBookInfo(placeholder)) {
