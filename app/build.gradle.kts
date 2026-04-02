@@ -77,7 +77,18 @@ android {
                 jniLibs.keepDebugSymbols.add("**/*.so")
             }
         }
+        create("debug_strip") {
+            initWith(getByName("debug"))
+            matchingFallbacks += listOf("debug")
+            isShrinkResources = true
+            isMinifyEnabled = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
         create("release_debinfo") {
+            matchingFallbacks += listOf("release")
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(

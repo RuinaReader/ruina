@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -51,7 +52,15 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.fragment.app.FragmentActivity
@@ -166,7 +175,14 @@ fun LibraryCatalogScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text(stringResource(R.string.library_searchbar_hint)) },
+                placeholder = {
+                    MarqueeText(
+                        text = stringResource(R.string.library_searchbar_hint),
+                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = TextUnit.Unspecified),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (searchDraft.isNotEmpty()) {
@@ -459,6 +475,57 @@ private fun LibraryFiltersDialog(
             viewModel = filterViewModel,
             onDismiss = onDismiss,
             onAccept = onAccept
+        )
+    }
+}
+
+@Composable
+private fun MarqueeText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = androidx.compose.ui.text.TextStyle(),
+    maxLines: Int = 1,
+    overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "marquee")
+    var containerWidth by remember { mutableStateOf(0) }
+    var textWidth by remember { mutableStateOf(0) }
+    val shouldScroll = textWidth > containerWidth && containerWidth > 0
+    val animValue = if (shouldScroll) {
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "marqueeAnim"
+        ).value
+    } else {
+        0f
+    }
+    val offset = if (shouldScroll) {
+        animValue * (containerWidth - textWidth)
+    } else {
+        0f
+    }
+
+    Box(
+        modifier = modifier
+            .onSizeChanged { containerWidth = it.width }
+    ) {
+        androidx.compose.foundation.text.BasicText(
+            text = text,
+            style = style,
+            maxLines = maxLines,
+            overflow = overflow,
+            modifier = Modifier
+                .onGloballyPositioned { coordinates ->
+                    textWidth = coordinates.size.width
+                }
+                .graphicsLayer {
+                    translationX = offset
+                }
         )
     }
 }

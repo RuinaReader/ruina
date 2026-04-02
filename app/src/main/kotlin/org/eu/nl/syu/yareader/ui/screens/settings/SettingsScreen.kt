@@ -484,6 +484,19 @@ fun ControlsSettings(
                 checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
             )
+            ListPreference(
+                title = stringResource(R.string.reader_menu_buttons_per_line),
+                summary = stringResource(R.string.reader_menu_buttons_per_line_summary),
+                currentValue = properties.getProperty(PropNames.App.READER_MENU_BUTTONS_PER_LINE, "4"),
+                entries = mapOf(
+                    "2" to "2",
+                    "3" to "3",
+                    "4" to "4",
+                    "5" to "5",
+                    "6" to "6"
+                ),
+                onValueChange = { viewModel.setSetting(PropNames.App.READER_MENU_BUTTONS_PER_LINE, it) }
+            )
             ClickablePreference(
                 title = stringResource(R.string.keys_actions),
                 onClick = { onNavigate(SettingsSubScreen.KeyActions) }
@@ -1224,6 +1237,7 @@ fun ListPreference(
     title: String,
     currentValue: String?,
     entries: Map<String, String>,
+    summary: String? = null,
     enabled: Boolean = true,
     onValueChange: (String) -> Unit
 ) {
@@ -1237,10 +1251,18 @@ fun ListPreference(
             )
         },
         supportingContent = {
-            Text(
-                text = entries[currentValue] ?: stringResource(R.string.value_not_set),
-                color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-            )
+            Column {
+                summary?.let {
+                    Text(
+                        text = it,
+                        color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                    )
+                }
+                Text(
+                    text = entries[currentValue] ?: stringResource(R.string.value_not_set),
+                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                )
+            }
         },
         modifier = Modifier.clickable(enabled = enabled) { showDialog = true }
     )

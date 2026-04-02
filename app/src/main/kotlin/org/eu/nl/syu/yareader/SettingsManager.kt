@@ -363,6 +363,7 @@ class SettingsManager(var context: Context) {
             PropNames.App.FULLSCREEN to "0",
             PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP to "0",
             PropNames.App.TOOLBAR_LOCATION to "${PropNames.App.TOOLBAR_LOCATION_TOP}",
+            PropNames.App.READER_MENU_BUTTONS_PER_LINE to "4",
             PropNames.App.SCREEN_ORIENTATION to "${ScreenOrientation.SYSTEM_SENSOR.ordinal}",
             PropNames.Engine.PROP_LANDSCAPE_PAGES to "2",
             PropNames.Engine.PROP_FALLBACK_FONT_FACES to "Noto Color Emoji; Droid Sans Fallback; Noto Sans CJK SC; Noto Sans Arabic UI; Noto Sans Devanagari UI; FreeSans; FreeSerif; Noto Serif; Noto Sans; Arial Unicode MS",

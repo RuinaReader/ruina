@@ -128,6 +128,7 @@ fun ReaderScreen(
     onStartSelection: () -> Unit = {},
     onToggleFullscreen: () -> Unit = {},
     onOpenBook: () -> Unit = {},
+    readerMenuButtonsPerLine: Int = 4,
     onRequestTocSnapshot: () -> Pair<List<ReaderTocItemUi>, Int>? = { null },
     onRequestGoState: () -> Pair<Int, Int>? = { null },
     onRequestTtsState: () -> ReaderTtsUiState? = { null },
@@ -462,6 +463,7 @@ fun ReaderScreen(
             if (showReaderMenu) {
                 ModalBottomSheet(onDismissRequest = { showReaderMenu = false }) {
                     ReaderMenuScreen(
+                        buttonsPerLine = readerMenuButtonsPerLine,
                         onBack = { showReaderMenu = false },
                         onGoBack = {
                             showReaderMenu = false

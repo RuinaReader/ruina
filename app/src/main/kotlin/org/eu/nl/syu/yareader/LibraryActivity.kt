@@ -1065,6 +1065,10 @@ open class LibraryActivity : AppCompatActivity() {
                                     onOpenBook = {
                                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.OPEN_BOOK)
                                     },
+                                    readerMenuButtonsPerLine = effectiveSettings.getInt(
+                                        PropNames.App.READER_MENU_BUTTONS_PER_LINE,
+                                        4
+                                    ),
                                     onRequestTocSnapshot = {
                                         val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return@ReaderScreen null
                                         Pair(flattenTocItems(tocRoot), mRouteReaderView?.currentPageNumber() ?: -1)

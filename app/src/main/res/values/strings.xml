@@ -14,6 +14,12 @@
     <string name="action_style">Style</string>
     <string name="action_options">Options</string>
     <string name="action_reader_menu">Reader Menu</string>
+    <string name="reader_menu_section_reading">Reading</string>
+    <string name="reader_menu_section_navigation">Navigation</string>
+    <string name="reader_menu_section_library">Library</string>
+    <string name="reader_menu_section_app">App</string>
+    <string name="reader_menu_buttons_per_line">Buttons per line</string>
+    <string name="reader_menu_buttons_per_line_summary">Higher values make the menu denser; lower values leave more breathing room.</string>
     <string name="action_bookmarks">Bookmarks</string>
     <string name="add_bookmark_to_page">Bookmark page</string>
     <string name="dlg_book_info">Book Info</string>

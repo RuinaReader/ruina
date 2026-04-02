@@ -3,10 +3,12 @@ package org.eu.nl.syu.yareader.ui.screens.reader
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,42 +65,50 @@ fun ReaderImageViewerSheet(state: ImageViewerControlsState) {
                 // Zoom controls row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, alignment = Alignment.CenterHorizontally)
                 ) {
                     FilledTonalButton(
                         onClick = state.onZoomOut,
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier.size(60.dp),
+                        contentPadding = PaddingValues(0.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.ZoomOut,
-                            contentDescription = stringResource(R.string.zoom_out_image)
+                            contentDescription = stringResource(R.string.zoom_out_image),
+                            modifier = Modifier.size(30.dp)
                         )
                     }
                     FilledTonalButton(
                         onClick = state.onZoomFit,
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier.size(60.dp),
+                        contentPadding = PaddingValues(0.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.FitScreen,
-                            contentDescription = stringResource(R.string.zoom_to_fit)
+                            contentDescription = stringResource(R.string.zoom_to_fit),
+                            modifier = Modifier.size(30.dp)
                         )
                     }
                     FilledTonalButton(
                         onClick = state.onZoom100,
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier.size(60.dp),
+                        contentPadding = PaddingValues(0.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.PhotoSizeSelectActual,
-                            contentDescription = stringResource(R.string.zoom_image_100)
+                            contentDescription = stringResource(R.string.zoom_image_100),
+                            modifier = Modifier.size(30.dp)
                         )
                     }
                     FilledTonalButton(
                         onClick = state.onZoomIn,
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier.size(60.dp),
+                        contentPadding = PaddingValues(0.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.ZoomIn,
-                            contentDescription = stringResource(R.string.zoom_in_image)
+                            contentDescription = stringResource(R.string.zoom_in_image),
+                            modifier = Modifier.size(30.dp)
                         )
                     }
                 }
@@ -115,8 +125,9 @@ fun ReaderImageViewerSheet(state: ImageViewerControlsState) {
                     Icon(
                         imageVector = Icons.Filled.Save,
                         contentDescription = null,
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier.size(26.dp)
                     )
+                    Spacer(modifier = Modifier.size(8.dp))
                     Text(stringResource(R.string.save_image))
                 }
 
@@ -128,8 +139,9 @@ fun ReaderImageViewerSheet(state: ImageViewerControlsState) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = null,
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier.size(26.dp)
                     )
+                    Spacer(modifier = Modifier.size(8.dp))
                     Text(stringResource(R.string.close_image))
                 }
             }
