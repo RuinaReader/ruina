@@ -201,6 +201,13 @@ class ReaderViewModel(
 
     val batteryState = mutableStateOf(BatteryUiState())
 
+    fun updateBatteryUiState(level: Int, isCharging: Boolean) {
+        batteryState.value = BatteryUiState(
+            level = level.coerceIn(-1, 100),
+            isCharging = isCharging
+        )
+    }
+
     // ── Brightness indicator (for Compose overlay) ──
 
     data class BrightnessUiState(

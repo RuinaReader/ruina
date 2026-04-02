@@ -1,6 +1,5 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import android.os.BatteryManager
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -55,7 +54,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -343,10 +341,8 @@ fun ReaderScreen(
         contentWindowInsets = if (isFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             if (!isFullscreen) {
-                val context = LocalContext.current
                 var currentTime by remember { mutableStateOf("") }
-                var batteryLevel by remember { mutableStateOf(-1) }
-                var batteryIsCharging by remember { mutableStateOf(false) }
+                val batteryState = readerViewModel.batteryState.value
 
                 // Update time every minute
                 LaunchedEffect(Unit) {
@@ -355,15 +351,6 @@ fun ReaderScreen(
                     while (true) {
                         kotlinx.coroutines.delay(60_000)
                         currentTime = formatter.format(Date())
-                    }
-                }
-
-                // Read battery state
-                LaunchedEffect(Unit) {
-                    val bm = context.getSystemService(BatteryManager::class.java)
-                    if (bm != null) {
-                        batteryLevel = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                        batteryIsCharging = bm.isCharging
                     }
                 }
 
@@ -391,18 +378,18 @@ fun ReaderScreen(
                                 modifier = Modifier.padding(end = 4.dp)
                             )
                         }
-                        if (batteryLevel >= 0) {
+                        if (batteryState.level >= 0) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(end = 4.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (batteryIsCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
+                                    imageVector = if (batteryState.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
                                     contentDescription = "Battery",
                                     modifier = Modifier.padding(end = 2.dp)
                                 )
                                 Text(
-                                    text = "$batteryLevel%",
+                                    text = "${batteryState.level}%",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }

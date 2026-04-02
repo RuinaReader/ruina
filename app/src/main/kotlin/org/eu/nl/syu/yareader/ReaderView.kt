@@ -25,7 +25,9 @@ package org.eu.nl.syu.yareader
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.content.res.Resources.NotFoundException
 import android.graphics.Bitmap
@@ -39,6 +41,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.BatteryManager
 import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -61,6 +64,7 @@ import org.eu.nl.syu.yareader.tts.OnTTSStatusListener
 import org.eu.nl.syu.yareader.tts.TTSControlBinder
 import org.eu.nl.syu.yareader.tts.TTSControlService
 import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
+import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -133,6 +137,10 @@ class ReaderView : SurfaceView, Recyclable {
     // public properties
     var activityControl: ActivityControl? = null
     var readerViewModel: org.eu.nl.syu.yareader.viewmodel.ReaderViewModel? = null
+        set(value) {
+            field = value
+            pushBatteryStateToViewModel()
+        }
     var decorView: View? = null
         set(value) {
             field = value
@@ -235,6 +243,25 @@ class ReaderView : SurfaceView, Recyclable {
     private var mSelectionPanelActive = false
     private var mShowBattery = true
     private var mShowTime = true
+    private var mBatteryReceiverRegistered = false
+    private val mBatteryReceiver: BroadcastReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (Intent.ACTION_BATTERY_CHANGED != intent.action) return
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            val computedLevel = if (level >= 0 && scale > 0) {
+                ((level * 100f) / scale).roundToInt().coerceIn(0, 100)
+            } else {
+                -1
+            }
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+            val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+            val batteryCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL ||
+                plugged != 0
+            updateBatteryStateFromIntent(computedLevel, batteryCharging, plugged)
+        }
+    }
     private var mOverriddenScrollMode = false
     private var mIsTouchScreenLocked = false
     private var mSensorBrightnessControlType = BrightnessControlType.None
@@ -2095,6 +2122,7 @@ class ReaderView : SurfaceView, Recyclable {
             readerViewModel?.brightnessState?.value = readerViewModel?.brightnessState?.value?.copy(visible = false)
                 ?: org.eu.nl.syu.yareader.viewmodel.ReaderViewModel.BrightnessUiState()
         }
+        registerBatteryReceiver()
         // Setting up some default properties
         mPageAnimationType = PageAnimationType.Paper
         mHorizDeadIndent = 0
@@ -3695,6 +3723,7 @@ class ReaderView : SurfaceView, Recyclable {
     override fun onWindowVisibilityChanged(visibility: Int) {
         if (visibility == VISIBLE) {
             onReaderSurfaceBecameActive()
+            registerBatteryReceiver()
         } else {
             onReaderSurfaceBecameInactive()
         }
@@ -3705,6 +3734,7 @@ class ReaderView : SurfaceView, Recyclable {
         if (hasWindowFocus) {
             onReaderSurfaceBecameActive()
             requestFocus()
+            registerBatteryReceiver()
         } else {
             onReaderSurfaceBecameInactive()
         }
@@ -3719,6 +3749,65 @@ class ReaderView : SurfaceView, Recyclable {
     private fun onReaderSurfaceBecameInactive() {
         stopBookReadingStats()
         enableResizeEvents(false)
+        unregisterBatteryReceiver()
+    }
+
+    private fun registerBatteryReceiver() {
+        if (mBatteryReceiverRegistered) return
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        val stickyIntent = ContextCompat.registerReceiver(
+            context,
+            mBatteryReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        mBatteryReceiverRegistered = true
+        stickyIntent?.let {
+            mBatteryReceiver.onReceive(context, it)
+        }
+    }
+
+    private fun unregisterBatteryReceiver() {
+        if (!mBatteryReceiverRegistered) return
+        try {
+            context.unregisterReceiver(mBatteryReceiver)
+        } catch (_: Exception) {
+        } finally {
+            mBatteryReceiverRegistered = false
+        }
+    }
+
+    private fun updateBatteryStateFromIntent(level: Int, isCharging: Boolean, plugged: Int) {
+        val state = when {
+            level < 0 -> BatteryState.NoBattery
+            isCharging -> BatteryState.Charging
+            else -> BatteryState.Discharging
+        }
+        val charger = when (plugged) {
+            BatteryManager.BATTERY_PLUGGED_AC -> BatteryCharger.AC
+            BatteryManager.BATTERY_PLUGGED_USB -> BatteryCharger.USB
+            BatteryManager.BATTERY_PLUGGED_WIRELESS -> BatteryCharger.Wireless
+            else -> BatteryCharger.None
+        }
+        setBatteryState(state, charger, level)
+        readerViewModel?.updateBatteryUiState(level, isCharging)
+    }
+
+    private fun pushBatteryStateToViewModel() {
+        val level = if (batteryState == BatteryState.NoBattery && batteryChargeLevel == 0) {
+            -1
+        } else {
+            batteryChargeLevel
+        }
+        readerViewModel?.updateBatteryUiState(
+            level,
+            batteryState == BatteryState.Charging
+        )
+    }
+
+    override fun onDetachedFromWindow() {
+        unregisterBatteryReceiver()
+        super.onDetachedFromWindow()
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -5027,6 +5116,7 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     override fun recycle() {
+        unregisterBatteryReceiver()
         BackgroundThread.postBackground {
             if (mInitialized) {
                 mInitialized = false
