@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
@@ -38,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -120,7 +122,6 @@ fun ReaderScreen(
     onOpenRecentBooks: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenExit: () -> Unit = {},
-    onGoBack: () -> Unit = {},
     onNewBookmark: () -> Unit = {},
     onTtsPlay: () -> Unit = {},
     onShowGoPanel: () -> Unit = {},
@@ -182,6 +183,7 @@ fun ReaderScreen(
     var showReaderBookmarkEdit by remember { mutableStateOf(false) }
     var activeBookmarkEditItem by remember { mutableStateOf<Bookmark?>(null) }
     var activeBookmarkEditIsNew by remember { mutableStateOf(false) }
+    var showExitConfirm by remember { mutableStateOf(false) }
     val definitionHistoryViewModel: SearchViewModel = viewModel()
     val imageViewerControlsState = readerViewModel.imageViewerControlsState.value
 
@@ -293,7 +295,7 @@ fun ReaderScreen(
 
     // Pause reading timer when overlays/menus are open (but NOT for TTS)
     val tapZoneVisible = readerViewModel.tapZoneOverlayState.value.visible
-    val shouldPauseTimer = showReaderMenu || showReaderToc || showReaderGo ||
+    val shouldPauseTimer = showReaderMenu || showExitConfirm || showReaderToc || showReaderGo ||
             showReaderStyle || showReaderSelection || showReaderSearch ||
             showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible
     LaunchedEffect(shouldPauseTimer) {
@@ -307,6 +309,7 @@ fun ReaderScreen(
     // Back navigation: close top-most reader overlay first, then close route.
     BackHandler(enabled = isBackHandlerEnabled) {
         when {
+            showExitConfirm -> showExitConfirm = false
             showReaderBookmarkEdit -> {
                 showReaderBookmarkEdit = false
                 activeBookmarkEditItem = null
@@ -461,14 +464,11 @@ fun ReaderScreen(
                 }
 
             if (showReaderMenu) {
-                ModalBottomSheet(onDismissRequest = { showReaderMenu = false }) {
+                ModalBottomSheet(
+                    onDismissRequest = { showReaderMenu = false },
+                    dragHandle = null
+                ) {
                     ReaderMenuScreen(
-                        buttonsPerLine = readerMenuButtonsPerLine,
-                        onBack = { showReaderMenu = false },
-                        onGoBack = {
-                            showReaderMenu = false
-                            onGoBack()
-                        },
                         onNewBookmark = {
                             showReaderMenu = false
                             onNewBookmark()
@@ -549,10 +549,31 @@ fun ReaderScreen(
                         },
                         onExit = {
                             showReaderMenu = false
-                            onOpenExit()
+                            showExitConfirm = true
                         }
                     )
                 }
+            }
+
+            if (showExitConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showExitConfirm = false },
+                    title = { Text(stringResource(R.string.confirmation)) },
+                    text = { Text(stringResource(R.string.confirm_exit_app)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showExitConfirm = false
+                            onOpenExit()
+                        }) {
+                            Text(stringResource(R.string.action_exit))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showExitConfirm = false }) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                    }
+                )
             }
 
             if (showReaderToc) {

@@ -1038,10 +1038,8 @@ open class LibraryActivity : AppCompatActivity() {
                                         closeReaderRoute(navController, openLibraryFallback = true)
                                     },
                                     onOpenExit = {
-                                        closeReaderRoute(navController, openLibraryFallback = false)
-                                    },
-                                    onGoBack = {
-                                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.GO_BACK)
+                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=ExitApp:fromReaderRoute")
+                                        NavigationCoordinator.navigate(this@LibraryActivity, AppNavigationEvent.ExitApp)
                                     },
                                     onNewBookmark = {
                                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE)

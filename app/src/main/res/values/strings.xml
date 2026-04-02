@@ -29,6 +29,7 @@
     <string name="action_chapter_prev">Previous chapter</string>
     <string name="action_logcat">Save log</string>
     <string name="action_exit">Exit</string>
+    <string name="confirm_exit_app">Are you sure you want to exit the app?</string>
     <string name="action_font_size_increase">Increase font size</string>
     <string name="action_font_size_decrease">Decrease font size</string>
     <string name="action_toggle_document_styles">Toggle document styles</string>
