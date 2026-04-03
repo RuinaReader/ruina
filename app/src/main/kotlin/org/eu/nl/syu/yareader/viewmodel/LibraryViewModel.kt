@@ -326,7 +326,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val deleteFailed = ArrayList<BookInfo>()
             val appContext = getApplication<Application>().applicationContext
             for (book in books) {
-                val deleted = if (book.isBookFileExists) book.deleteBookFile(appContext) else true
+                val deleted = if (book.isBookFileExists(appContext)) book.deleteBookFile(appContext) else true
                 if (deleted) {
                     deletedBooks.add(book)
                 } else {

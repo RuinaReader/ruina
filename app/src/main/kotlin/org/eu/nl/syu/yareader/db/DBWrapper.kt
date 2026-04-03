@@ -529,7 +529,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         val books = loadBookList(DBService.BooksSorting(), DBService.BookFilters()) ?: return 0
         var changed = 0
         for (book in books) {
-            val missing = !book.fileInfo.isFileExists(context)
+            val missing = !book.isBookFileExists(context)
             if (book.isFileMissing != missing) {
                 if (missing) {
                     if (markBookMissing(book.id ?: continue)) changed++

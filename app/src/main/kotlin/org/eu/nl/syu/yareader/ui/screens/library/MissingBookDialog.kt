@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.BookInfo
@@ -37,6 +38,7 @@ fun MissingBookDialog(
     onDismiss: () -> Unit,
     onPortBookData: (BookInfo) -> Unit
 ) {
+    val context = LocalContext.current
     var selectedTargetId by remember(book.id, candidateBooks) {
         mutableStateOf<Long?>(candidateBooks.firstOrNull { it.id != book.id }?.id)
     }
@@ -56,7 +58,7 @@ fun MissingBookDialog(
                     contentPadding = PaddingValues(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(candidateBooks.filter { it.id != book.id && !it.isGhostBook }, key = { it.id ?: it.fileInfo.pathNameWA.orEmpty() }) { candidate ->
+                    items(candidateBooks.filter { it.id != book.id && !it.isGhostBook(context) }, key = { it.id ?: it.fileInfo.pathNameWA.orEmpty() }) { candidate ->
                         val selected = candidate.id == selectedTargetId
                         Column(
                             modifier = Modifier
@@ -74,7 +76,7 @@ fun MissingBookDialog(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    if (candidate.isGhostBook) {
+                                    if (candidate.isGhostBook(context)) {
                                         Text(
                                             text = stringResource(R.string.file_is_missing_it_may_have_been_deleted),
                                             style = MaterialTheme.typography.bodySmall,

@@ -676,7 +676,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 bookTapAction = tapAction,
                                 onOpenBook = { bookInfo ->
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBook")
-                                    if (bookInfo.isGhostBook) {
+                                    if (bookInfo.isGhostBook(this@LibraryActivity)) {
                                         libraryViewModel.showMissingBook(bookInfo)
                                     } else {
                                         openBookInReaderRoute(bookInfo, navController)
@@ -1991,14 +1991,14 @@ open class LibraryActivity : AppCompatActivity() {
         } else if (openUri == null) {
             val dialog = MessageDialog(
                 R.string.error,
-                R.string.file_is_unavailable_may_not_have_read_permissions
+                R.string.file_is_missing_it_may_have_been_deleted
             )
             dialog.setButton(MessageDialog.StandardButtons.Ok)
             dialog.showDialog(this)
         } else if (!bookInfo.fileInfo.isFileReadable(this)) {
             val dialog = MessageDialog(
                 R.string.error,
-                R.string.file_is_unavailable_may_not_have_read_permissions
+                R.string.no_read_permissions
             )
             dialog.setButton(MessageDialog.StandardButtons.Ok)
             dialog.showDialog(this)

@@ -530,11 +530,23 @@ class BookInfo() : Parcelable {
     val isBookFileExists: Boolean
         get() = if (isStreamBook) !isFileMissing else fileInfo.isFileExists
 
+    fun isBookFileExists(context: Context): Boolean {
+        return if (isStreamBook) fileInfo.isFileExists(context) else fileInfo.isFileExists
+    }
+
     val isBookFileAvailable: Boolean
         get() = if (isStreamBook) !isFileMissing else fileInfo.isFileReadable
 
+    fun isBookFileAvailable(context: Context): Boolean {
+        return if (isStreamBook) fileInfo.isFileReadable(context) else fileInfo.isFileReadable
+    }
+
     val isGhostBook: Boolean
         get() = !isBookFileExists
+
+    fun isGhostBook(context: Context): Boolean {
+        return !isBookFileExists(context)
+    }
 
     private val isStreamBook: Boolean
         get() = fileInfo.pathNameWA?.startsWith("stream:/") == true

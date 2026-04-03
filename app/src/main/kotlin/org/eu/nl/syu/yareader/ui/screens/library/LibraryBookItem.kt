@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,7 +64,8 @@ internal fun LibraryBookItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val isGhost = book.isGhostBook
+    val context = LocalContext.current
+    val isGhost = book.isGhostBook(context)
     Surface(
         modifier = Modifier
             .fillMaxWidth()

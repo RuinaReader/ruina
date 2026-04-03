@@ -21,6 +21,8 @@
     <string name="reader_menu_buttons_per_line">Buttons per line</string>
     <string name="reader_menu_buttons_per_line_summary">Higher values make the menu denser; lower values leave more breathing room.</string>
     <string name="action_bookmarks">Bookmarks</string>
+    <string name="bookmarks_empty_title">No bookmarks yet</string>
+    <string name="bookmarks_empty_message">This book has no saved bookmarks.</string>
     <string name="add_bookmark_to_page">Bookmark page</string>
     <string name="dlg_book_info">Book Info</string>
     <string name="action_go_first_page">To first page</string>
