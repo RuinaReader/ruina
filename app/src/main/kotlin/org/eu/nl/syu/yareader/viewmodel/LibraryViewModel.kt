@@ -1,19 +1,34 @@
 package org.eu.nl.syu.yareader.viewmodel
 
 import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.SettingsPrefs
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.json.JSONArray
+import org.json.JSONObject
 
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
+
+    private fun SharedPreferences.getBooleanCompat(key: String, defaultValue: Boolean): Boolean {
+        return when (val value = all[key]) {
+            is Boolean -> value
+            is String -> value == "1" || value.equals("true", ignoreCase = true)
+            is Number -> value.toInt() != 0
+            else -> defaultValue
+        }
+    }
 
     data class DeleteBooksResult(
         val deletedCount: Int,
@@ -43,8 +58,78 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         dbServiceAccessor.bind()
+        loadPersistedSorting()
+        loadPersistedFilters()
         loadRecentBooks()
         loadCatalogBooks()
+    }
+
+    private fun loadPersistedSorting() {
+        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val sortTypeName = prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_SORT_TYPE, null) ?: return
+        val sortType = runCatching { DBService.BookSortType.valueOf(sortTypeName) }.getOrNull() ?: return
+        val sortDesc = prefs.getBooleanCompat(SettingsPrefs.PREF_KEY_LIBRARY_SORT_DESC, false)
+        _sorting.value = DBService.BooksSorting(sortType, sortDesc)
+    }
+
+    private fun persistSorting(sorting: DBService.BooksSorting) {
+        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(SettingsPrefs.PREF_KEY_LIBRARY_SORT_TYPE, sorting.sortType.name)
+            .putString(SettingsPrefs.PREF_KEY_LIBRARY_SORT_DESC, if (sorting.sortDesc) "1" else "0")
+            .apply()
+    }
+
+    private fun loadPersistedFilters() {
+        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, "0") != "1") return
+
+        val rawFilters = prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS, null) ?: return
+        val parsedFilters = decodeFilters(rawFilters)
+        if (parsedFilters != null) {
+            _filters.value = parsedFilters
+        }
+    }
+
+    private fun persistFilters(filters: DBService.BookFilters) {
+        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, "0") == "1") {
+            prefs.edit()
+                .putString(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS, encodeFilters(filters))
+                .apply()
+        } else {
+            prefs.edit()
+                .remove(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS)
+                .apply()
+        }
+    }
+
+    private fun encodeFilters(filters: DBService.BookFilters): String {
+        val array = JSONArray()
+        for (filter in filters) {
+            array.put(JSONObject().apply {
+                put("field", filter.filterField.name)
+                put("value", filter.filterValue)
+            })
+        }
+        return array.toString()
+    }
+
+    private fun decodeFilters(raw: String): DBService.BookFilters? {
+        return try {
+            val array = JSONArray(raw)
+            val filters = DBService.BookFilters(array.length())
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val fieldName = item.optString("field", "")
+                val value = item.optString("value", "")
+                val field = runCatching { DBService.BookFilterType.valueOf(fieldName) }.getOrNull() ?: continue
+                filters.add(DBService.BookFilter(field, value))
+            }
+            filters
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun loadRecentBooks() {
@@ -102,11 +187,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateSorting(sorting: DBService.BooksSorting) {
         _sorting.value = sorting
+        persistSorting(sorting)
         loadCatalogBooks()
     }
 
     fun updateFilters(filters: DBService.BookFilters) {
         _filters.value = filters
+        persistFilters(filters)
         loadCatalogBooks()
     }
 

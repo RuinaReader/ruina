@@ -25,6 +25,7 @@ import android.net.Uri
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -133,6 +134,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         newProps.setProperty(name, value)
         _properties.value = newProps
         saveSettings(newProps)
+
+        if (name == SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER && value != "1") {
+            getApplication<Application>()
+                .getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit()
+                .remove(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS)
+                .apply()
+        }
 
         if (name == PropNames.App.SYNC_BACKUP_FREQUENCY) {
             scheduleAutoBackup()

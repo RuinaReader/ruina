@@ -387,7 +387,8 @@ class SettingsManager(var context: Context) {
             PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED to "1",
             PropNames.App.SYNC_DIR to "",
             PropNames.App.SYNC_BACKUP_FREQUENCY to "0",
-            PropNames.App.SYNC_BACKUP_COUNT to "5"
+            PropNames.App.SYNC_BACKUP_COUNT to "5",
+            SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER to "0"
         )
         var GFF: Map<String, String> = mapOf()
             private set

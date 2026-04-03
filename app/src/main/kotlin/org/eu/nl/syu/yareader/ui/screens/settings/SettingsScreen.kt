@@ -282,6 +282,14 @@ fun GeneralSettings(viewModel: SettingsViewModel) {
                 checked = properties.getBool(PropNames.App.FULLSCREEN, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.FULLSCREEN, if (it) "1" else "0") }
             )
+            SwitchPreference(
+                title = stringResource(R.string.remember_library_filter),
+                summary = stringResource(R.string.remember_library_filter_summary),
+                checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, false),
+                onCheckedChange = {
+                    viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, if (it) "1" else "0")
+                }
+            )
             if (properties.getBool(PropNames.App.FULLSCREEN, false)) {
                 SwitchPreference(
                     title = stringResource(R.string.reader_fullscreen_allow_cutout_overlap),

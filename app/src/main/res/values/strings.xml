@@ -636,6 +636,8 @@
     <string name="change_folder">Change folder</string>
     <string name="force_import">Force import</string>
     <string name="general">General</string>
+    <string name="remember_library_filter">Remember library filter</string>
+    <string name="remember_library_filter_summary">Restore the last library filter after app restart.</string>
     <string name="appearance">Appearance</string>
     <string name="ignore_reading_time_when_finished">Ignore reading time when finished</string>
     <string name="ignore_reading_time_when_finished_summary">Reading time will not be counted while a book is marked as finished</string>

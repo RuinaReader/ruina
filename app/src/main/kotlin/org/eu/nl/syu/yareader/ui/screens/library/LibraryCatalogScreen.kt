@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -89,6 +91,7 @@ fun LibraryCatalogScreen(
     val sorting by viewModel.sorting.collectAsState()
     val filters by viewModel.filters.collectAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
+    val activeFilterCount = filters.size
 
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
@@ -179,6 +182,7 @@ fun LibraryCatalogScreen(
                     MarqueeText(
                         text = stringResource(R.string.library_searchbar_hint),
                         style = MaterialTheme.typography.bodyLarge.copy(lineHeight = TextUnit.Unspecified),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -274,7 +278,19 @@ fun LibraryCatalogScreen(
                     }) {
                         Text(stringResource(R.string.filters))
                         Spacer(Modifier.width(8.dp))
-                        Icon(painterResource(R.drawable.ic_action_filter), contentDescription = null)
+                        if (activeFilterCount > 0) {
+                            BadgedBox(
+                                badge = {
+                                    Badge {
+                                        Text(text = if (activeFilterCount > 9) "9+" else activeFilterCount.toString())
+                                    }
+                                }
+                            ) {
+                                Icon(painterResource(R.drawable.ic_action_filter), contentDescription = null)
+                            }
+                        } else {
+                            Icon(painterResource(R.drawable.ic_action_filter), contentDescription = null)
+                        }
                     }
                 } else {
                     Text(
@@ -484,6 +500,7 @@ private fun MarqueeText(
     text: String,
     modifier: Modifier = Modifier,
     style: androidx.compose.ui.text.TextStyle = androidx.compose.ui.text.TextStyle(),
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
     maxLines: Int = 1,
     overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip
 ) {
@@ -516,7 +533,7 @@ private fun MarqueeText(
     ) {
         androidx.compose.foundation.text.BasicText(
             text = text,
-            style = style,
+            style = style.copy(color = color),
             maxLines = maxLines,
             overflow = overflow,
             modifier = Modifier

@@ -1,6 +1,7 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,7 @@ import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.importexport.ImportScreen
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun LibraryScreen(
@@ -74,124 +76,132 @@ fun LibraryScreen(
 
     Scaffold(
         bottomBar = {
-            Surface(
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 8.dp,
-                shadowElevation = 8.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .height(72.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SecondaryTabRow(
-                        selectedTabIndex = pagerState.currentPage,
-                        modifier = Modifier.weight(1f),
-                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        indicator = {
-                            SecondaryIndicator(
-                                modifier = Modifier.tabIndicatorOffset(pagerState.currentPage),
-                                color = MaterialTheme.colorScheme.primary,
-                                height = 3.dp
-                            )
-                        },
-                        divider = {}
-                    ) {
-                        for (i in 0 until tabsCount) {
-                            val tabIcon = when (i) {
-                                0 -> Icons.Filled.History
-                                1 -> Icons.AutoMirrored.Filled.LibraryBooks
-                                2 -> Icons.Filled.FileDownload
-                                3 -> Icons.Filled.Folder
-                                else -> Icons.AutoMirrored.Filled.LibraryBooks
-                            }
-                            Tab(
-                                selected = pagerState.currentPage == i,
-                                onClick = { scope.launch { pagerState.animateScrollToPage(i) } },
-                                icon = {
-                                    Icon(
-                                        imageVector = tabIcon,
-                                        contentDescription = null,
-                                        tint = if (pagerState.currentPage == i)
-                                            MaterialTheme.colorScheme.primary
-                                        else
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        text = when (i) {
-                                            0 -> stringResource(R.string.tab_recent)
-                                            1 -> stringResource(R.string.tab_library)
-                                            2 -> stringResource(R.string.tab_import)
-                                            3 -> stringResource(R.string.tab_filesystem)
-                                            else -> ""
-                                        },
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (pagerState.currentPage == i)
-                                            MaterialTheme.colorScheme.primary
-                                        else
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            )
-                        }
-                    }
-                    
-                    VerticalDivider(
-                        modifier = Modifier.height(32.dp).padding(horizontal = 8.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
+            BoxWithConstraints {
+                val showTabLabels = maxWidth >= 380.dp
 
-                    Box {
-                        IconButton(onClick = { actionsMenuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Filled.MoreVert,
-                                contentDescription = stringResource(R.string.action_show_menu),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = actionsMenuExpanded,
-                            onDismissRequest = { actionsMenuExpanded = false }
+                Surface(
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 8.dp,
+                    shadowElevation = 8.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .height(72.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SecondaryTabRow(
+                            selectedTabIndex = pagerState.currentPage,
+                            modifier = Modifier.weight(1f),
+                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            indicator = {
+                                SecondaryIndicator(
+                                    modifier = Modifier.tabIndicatorOffset(pagerState.currentPage),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    height = 3.dp
+                                )
+                            },
+                            divider = {}
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.reading_history)) },
-                                onClick = {
-                                    actionsMenuExpanded = false
-                                    onShowHistory()
+                            for (i in 0 until tabsCount) {
+                                val tabIcon = when (i) {
+                                    0 -> Icons.Filled.History
+                                    1 -> Icons.AutoMirrored.Filled.LibraryBooks
+                                    2 -> Icons.Filled.FileDownload
+                                    3 -> Icons.Filled.Folder
+                                    else -> Icons.AutoMirrored.Filled.LibraryBooks
                                 }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_settings)) },
-                                onClick = {
-                                    actionsMenuExpanded = false
-                                    onShowSettings()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.title_activity_about)) },
-                                onClick = {
-                                    actionsMenuExpanded = false
-                                    onShowAbout()
-                                }
-                            )
-                            if (BuildConfig.DEBUG) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.title_debug)) },
-                                    onClick = {
-                                        actionsMenuExpanded = false
-                                        onShowDebug()
-                                    }
+                                Tab(
+                                    selected = pagerState.currentPage == i,
+                                    onClick = { scope.launch { pagerState.animateScrollToPage(i) } },
+                                    icon = {
+                                        Icon(
+                                            imageVector = tabIcon,
+                                            contentDescription = null,
+                                            tint = if (pagerState.currentPage == i)
+                                                MaterialTheme.colorScheme.primary
+                                            else
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    text = if (showTabLabels) {
+                                        {
+                                            Text(
+                                                text = when (i) {
+                                                    0 -> stringResource(R.string.tab_recent)
+                                                    1 -> stringResource(R.string.tab_library)
+                                                    2 -> stringResource(R.string.tab_import)
+                                                    3 -> stringResource(R.string.tab_filesystem)
+                                                    else -> ""
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (pagerState.currentPage == i)
+                                                    MaterialTheme.colorScheme.primary
+                                                else
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    } else null
                                 )
                             }
                         }
+
+                        VerticalDivider(
+                            modifier = Modifier.height(32.dp).padding(horizontal = 8.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+
+                        Box {
+                            IconButton(onClick = { actionsMenuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Filled.MoreVert,
+                                    contentDescription = stringResource(R.string.action_show_menu),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = actionsMenuExpanded,
+                                onDismissRequest = { actionsMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.reading_history)) },
+                                    onClick = {
+                                        actionsMenuExpanded = false
+                                        onShowHistory()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_settings)) },
+                                    onClick = {
+                                        actionsMenuExpanded = false
+                                        onShowSettings()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.title_activity_about)) },
+                                    onClick = {
+                                        actionsMenuExpanded = false
+                                        onShowAbout()
+                                    }
+                                )
+                                if (BuildConfig.DEBUG) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.title_debug)) },
+                                        onClick = {
+                                            actionsMenuExpanded = false
+                                            onShowDebug()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
                 }
             }
         }

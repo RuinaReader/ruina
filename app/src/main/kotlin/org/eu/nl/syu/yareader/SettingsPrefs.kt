@@ -116,5 +116,9 @@ object SettingsPrefs {
     const val PREF_KEY_BACKUP_EXPORT_READING_INFO = "pref_export_reading_info"
     const val PREF_KEY_BACKUP_IMPORT_READING_INFO = "pref_import_reading_info"
     const val PREF_KEY_IGNORE_READING_TIME_WHEN_FINISHED = "pref_ignore_reading_time_when_finished"
+    const val PREF_KEY_LIBRARY_REMEMBER_FILTER = "pref_library_remember_filter"
+    const val PREF_KEY_LIBRARY_FILTERS = "pref_library_filters"
+    const val PREF_KEY_LIBRARY_SORT_TYPE = "pref_library_sort_type"
+    const val PREF_KEY_LIBRARY_SORT_DESC = "pref_library_sort_desc"
     const val PREF_KEY_ONBOARDING_COMPLETE = "pref_onboarding_complete"
 }
