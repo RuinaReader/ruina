@@ -245,10 +245,8 @@ fun ImportScreen(
                 isImportProgressVisible = false
                 pendingImportAction = null
                 pendingImportTaskNameResId = null
-                settingsViewModel.refreshLibraryMissingState {
-                    onLibraryRefresh?.invoke()
-                    refreshCounts()
-                }
+                onLibraryRefresh?.invoke()
+                refreshCounts()
             }
         )
     } else {

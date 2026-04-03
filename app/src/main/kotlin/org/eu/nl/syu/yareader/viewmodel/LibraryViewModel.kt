@@ -216,7 +216,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun refreshLibraryMissingState() {
         viewModelScope.launch {
             dbServiceAccessor.awaitRefreshBookFileAvailability()
-            refreshLibraryData()
         }
     }
 

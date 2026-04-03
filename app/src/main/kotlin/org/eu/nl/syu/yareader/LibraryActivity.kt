@@ -638,6 +638,21 @@ open class LibraryActivity : AppCompatActivity() {
             }
 
             YAReaderTheme(themeMode = theme, dynamicColor = useDynamicColor) {
+                val missingBook by libraryViewModel.missingBook.collectAsState()
+                val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
+                if (missingBook != null) {
+                    MissingBookDialog(
+                        book = missingBook!!,
+                        candidateBooks = catalogBooks,
+                        onDismiss = { libraryViewModel.dismissMissingBook() },
+                        onPortBookData = { target ->
+                            libraryViewModel.portMissingBookData(missingBook!!, target) {
+                                libraryViewModel.dismissMissingBook()
+                            }
+                        }
+                    )
+                }
+
                 NavHost(
                     navController = navController,
                     startDestination = startDestination,
@@ -713,19 +728,6 @@ open class LibraryActivity : AppCompatActivity() {
                                 }
                             )
 
-                            val missingBook by libraryViewModel.missingBook.collectAsState()
-                            if (missingBook != null) {
-                                MissingBookDialog(
-                                    book = missingBook!!,
-                                    candidateBooks = libraryViewModel.catalogBooks.collectAsState().value,
-                                    onDismiss = { libraryViewModel.dismissMissingBook() },
-                                    onPortBookData = { target ->
-                                        libraryViewModel.portMissingBookData(missingBook!!, target) {
-                                            libraryViewModel.dismissMissingBook()
-                                        }
-                                    }
-                                )
-                            }
                         }
                     }
 
@@ -795,25 +797,10 @@ open class LibraryActivity : AppCompatActivity() {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}")
                                         navController.popBackStack()
                                     },
-                                    onOpenBook = { bookToOpen ->
+                                onOpenBook = { bookToOpen ->
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookInfo")
-                                        val openUri = bookToOpen.fileInfo.getReadableUri(this@LibraryActivity)
-                                        if (openUri != null) {
-                                            readerViewModel.pendingJumpToPage.value = resolvePageFromBookInfo(bookToOpen)
-                                            val readerRouteForNav = ReaderRoute(
-                                                filePath = openUri.toString(),
-                                                pageNo = 0,
-                                                readerSessionId = currentReaderSessionId(),
-                                                returnTarget = navContextViewModel.returnTarget.name
-                                            )
-                                            mReaderRouteState.value = readerRouteForNav
-                                            applyWindowInsets()
-                                            setCurrentBook(openUri.toString())
-                                            navController.navigate(readerRouteForNav) {
-                                                popUpTo(LibraryRoutes.Library) { inclusive = false }
-                                                launchSingleTop = true
-                                            }
-                                        }
+                                        readerViewModel.pendingJumpToPage.value = resolvePageFromBookInfo(bookToOpen)
+                                        openBookInReaderRoute(bookToOpen, navController)
                                     },
                                     onInfoChanged = { updated ->
                                         val targetPage = resolvePageFromBookInfo(updated)
@@ -1383,7 +1370,7 @@ open class LibraryActivity : AppCompatActivity() {
             readerView.onUiThemeOrLanguageChanged()
         }
         applyWindowInsets()
-        libraryViewModel.refreshLibraryMissingState()
+        libraryViewModel.requestLibraryRefresh()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1986,15 +1973,8 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun openBookInReaderRoute(bookInfo: BookInfo, navController: NavController, bookmark: Bookmark?) {
         val openUri = bookInfo.fileInfo.getReadableUri(this)
-        if (!bookInfo.isBookFileExists(this)) {
+        if (!bookInfo.isBookFileExists(this) || openUri == null) {
             libraryViewModel.showMissingBook(bookInfo)
-        } else if (openUri == null) {
-            val dialog = MessageDialog(
-                R.string.error,
-                R.string.file_is_missing_it_may_have_been_deleted
-            )
-            dialog.setButton(MessageDialog.StandardButtons.Ok)
-            dialog.showDialog(this)
         } else if (!bookInfo.isBookFileAvailable(this)) {
             val dialog = MessageDialog(
                 R.string.error,
