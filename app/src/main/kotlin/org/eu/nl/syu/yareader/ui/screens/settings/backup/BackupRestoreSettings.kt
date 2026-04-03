@@ -1,30 +1,40 @@
+/*
+ * book reader based on crengine-ng
+ * Copyright (C) 2024,2025 by Aleksey Chernov <valexlin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package org.eu.nl.syu.yareader.ui.screens.settings.backup
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.PropNames
+import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
-import java.text.SimpleDateFormat
-import java.util.*
 
 @Composable
 fun BackupRestoreSettings(viewModel: SettingsViewModel) {
     val properties by viewModel.properties.collectAsState()
-    var showImportModeDialog by remember { mutableStateOf(false) }
-    var pendingMergeMode by remember { mutableStateOf(true) }
 
     val exportReadingInfoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -35,82 +45,13 @@ fun BackupRestoreSettings(viewModel: SettingsViewModel) {
     val importReadingInfoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let { viewModel.importReadingInfo(it, pendingMergeMode) }
+        uri?.let { viewModel.importReadingInfo(it) }
     }
 
     val syncDirLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         uri?.let { viewModel.setSyncDirectory(it) }
-    }
-
-    if (showImportModeDialog) {
-        AlertDialog(
-            onDismissRequest = { showImportModeDialog = false },
-            title = { Text(stringResource(R.string.import_mode_title)) },
-            text = {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                pendingMergeMode = true
-                                showImportModeDialog = false
-                                importReadingInfoLauncher.launch(arrayOf("application/json", "application/octet-stream"))
-                            }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        RadioButton(
-                            selected = true,
-                            onClick = null
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.import_mode_merge),
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                text = stringResource(R.string.import_mode_merge_description),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                pendingMergeMode = false
-                                showImportModeDialog = false
-                                importReadingInfoLauncher.launch(arrayOf("application/json", "application/octet-stream"))
-                            }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        RadioButton(
-                            selected = false,
-                            onClick = null
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.import_mode_overwrite),
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                text = stringResource(R.string.import_mode_overwrite_description),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {}
-        )
     }
 
     LazyColumn {
@@ -148,9 +89,7 @@ fun BackupRestoreSettings(viewModel: SettingsViewModel) {
             )
             ClickablePreference(
                 title = stringResource(R.string.import_reading_info),
-                onClick = {
-                    showImportModeDialog = true
-                }
+                onClick = { importReadingInfoLauncher.launch(arrayOf("application/json", "application/octet-stream")) }
             )
         }
     }

@@ -37,6 +37,11 @@ import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
 import org.eu.nl.syu.yareader.backup.BackupFileNames
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportChange
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportChoice
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportConflict
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportMode
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportPreview
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
@@ -89,10 +94,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _importInfoDialogMessage = MutableStateFlow<String?>(null)
     val importInfoDialogMessage: StateFlow<String?> = _importInfoDialogMessage.asStateFlow()
 
+    private val _importPreview = MutableStateFlow(ReadingInfoImportPreview())
+    val importPreview: StateFlow<ReadingInfoImportPreview> = _importPreview.asStateFlow()
+
     private val dbServiceAccessor = DBServiceAccessor(application)
     private val ttsControlServiceAccessor = TTSControlServiceAccessor(application)
     private val libraryProcessingAccessor = LibraryProcessingAccessor(application)
     private var ttsBinder: TTSControlBinder? = null
+    private var pendingImportBooks: List<BookInfo> = emptyList()
+    private var pendingImportLocalByFingerprint: Map<String, BookInfo> = emptyMap()
+    private var pendingImportSettings: org.json.JSONObject? = null
+    private var pendingImportSessionToken = 0L
 
     init {
         loadSettings()
@@ -521,8 +533,227 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
-    fun importReadingInfo(uri: Uri, mergeMode: Boolean = true) {
-                if (!importInProgress.compareAndSet(false, true)) {
+    fun importReadingInfo(uri: Uri, mode: ReadingInfoImportMode = ReadingInfoImportMode.Review) {
+        when (mode) {
+            ReadingInfoImportMode.Review -> prepareReadingInfoImport(uri)
+            ReadingInfoImportMode.Merge -> runImportedReadingInfoImport(uri, mergeMode = true)
+            ReadingInfoImportMode.Overwrite -> runImportedReadingInfoImport(uri, mergeMode = false)
+        }
+    }
+
+    fun importReadingInfo(uri: Uri, mergeMode: Boolean) {
+        importReadingInfo(uri, if (mergeMode) ReadingInfoImportMode.Merge else ReadingInfoImportMode.Overwrite)
+    }
+
+    fun setReadingInfoImportChoice(fingerprint: String, choice: ReadingInfoImportChoice) {
+        val current = _importPreview.value
+        if (current.choiceByFingerprint[fingerprint] == choice) return
+        _importPreview.value = current.copy(
+            choiceByFingerprint = current.choiceByFingerprint + (fingerprint to choice)
+        )
+    }
+
+    fun setReadingInfoImportChoice(choice: ReadingInfoImportChoice) {
+        val current = _importPreview.value
+        if (current.choiceByFingerprint.isEmpty()) return
+        _importPreview.value = current.copy(
+            choiceByFingerprint = current.conflicts.associate { it.fingerprint to choice }
+        )
+    }
+
+    fun setReadingInfoImportMode(mode: ReadingInfoImportMode) {
+        val current = _importPreview.value
+        if (current.mode == mode) return
+        _importPreview.value = current.copy(mode = mode)
+    }
+
+    fun getReadingInfoImportPreview(): ReadingInfoImportPreview {
+        return _importPreview.value
+    }
+
+    fun confirmReadingInfoImport() {
+        val preview = _importPreview.value
+        val importedBooks = pendingImportBooks
+        if (preview.loading || importedBooks.isEmpty()) return
+        if (!importInProgress.get() && !importInProgress.compareAndSet(false, true)) {
+            Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val application = getApplication<Application>()
+        _importPreview.value = preview.copy(committing = true)
+        val finalBooks = ArrayList<BookInfo>(importedBooks.size)
+        for (imported in importedBooks) {
+            val fingerprint = imported.fileInfo.fingerprint.orEmpty()
+            val choice = preview.choiceByFingerprint[fingerprint] ?: ReadingInfoImportChoice.Imported
+            val local = pendingImportLocalByFingerprint[fingerprint]
+            finalBooks.add(if (choice == ReadingInfoImportChoice.Local && local != null) local else imported)
+        }
+
+        viewModelScope.launch {
+            try {
+                pendingImportSettings?.let { importSettingsJson(it) }
+                restoreImportedReadingInfo(finalBooks, importWarnings = emptyList(), mergeMode = preview.mode == ReadingInfoImportMode.Merge)
+                BackgroundThread.postGUI {
+                    _importPreview.value = ReadingInfoImportPreview()
+                    pendingImportBooks = emptyList()
+                    pendingImportLocalByFingerprint = emptyMap()
+                    pendingImportSettings = null
+                }
+            } catch (e: Exception) {
+                log.error("confirmReadingInfoImport() failed", e)
+                importInProgress.set(false)
+                BackgroundThread.postGUI {
+                    _importPreview.value = preview.copy(
+                        committing = false,
+                        loading = false,
+                        errorMessage = application.getString(R.string.failed_to_import_reading_info)
+                    )
+                    Toast.makeText(application, R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    fun cancelReadingInfoImport() {
+        pendingImportSessionToken++
+        importInProgress.set(false)
+        pendingImportBooks = emptyList()
+        pendingImportLocalByFingerprint = emptyMap()
+        pendingImportSettings = null
+        _importPreview.value = ReadingInfoImportPreview()
+    }
+
+    private fun prepareReadingInfoImport(uri: Uri) {
+        if (!importInProgress.compareAndSet(false, true)) {
+            Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        _importPreview.value = ReadingInfoImportPreview(loading = true, mode = ReadingInfoImportMode.Review)
+        val sessionToken = ++pendingImportSessionToken
+
+        viewModelScope.launch {
+            try {
+                val application = getApplication<Application>()
+                val jsonString = withContext(Dispatchers.IO) {
+                    application.contentResolver.openInputStream(uri)?.use { input ->
+                        val buffer = ByteArray(8192)
+                        val output = ByteArrayOutputStream()
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            total += read
+                            if (total > MAX_IMPORT_BYTES) {
+                                throw IOException("Import file too large")
+                            }
+                            output.write(buffer, 0, read)
+                        }
+                        String(output.toByteArray(), Charsets.UTF_8)
+                    }
+                } ?: run {
+                    importInProgress.set(false)
+                    _importPreview.value = ReadingInfoImportPreview()
+                    return@launch
+                }
+
+                val parsed = ReadingInfoBackup.parse(jsonString)
+                if (parsed.version > ReadingInfoBackup.CURRENT_SCHEMA_VERSION) {
+                    log.warn(
+                        "Import backup schema version ${parsed.version} is newer than supported ${ReadingInfoBackup.CURRENT_SCHEMA_VERSION}"
+                    )
+                }
+
+                pendingImportBooks = parsed.books
+                pendingImportSettings = parsed.settings
+
+                dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
+                            override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                                if (sessionToken != pendingImportSessionToken) return
+                                val existingByFingerprint = HashMap<String, MutableList<BookInfo>>()
+                                books?.forEach { existing ->
+                                    val fp = existing.fileInfo.fingerprint
+                                    if (!fp.isNullOrEmpty()) {
+                                        existingByFingerprint.getOrPut(fp) { mutableListOf() }.add(existing)
+                                    }
+                                }
+
+                                val importedCount = parsed.books.size
+                                val conflicts = ArrayList<ReadingInfoImportConflict>()
+                                val localByFingerprint = HashMap<String, BookInfo>()
+
+                                for (imported in parsed.books) {
+                                    val fp = imported.fileInfo.fingerprint.orEmpty()
+                                    if (fp.isEmpty()) continue
+
+                                    val localCandidates = existingByFingerprint[fp]
+                                    val local = selectBestExistingBook(localCandidates)
+                                    if (local != null) {
+                                        localByFingerprint[fp] = local
+                                        val changes = buildImportChanges(local, imported)
+                                        if (changes.isNotEmpty()) {
+                                            conflicts.add(
+                                                ReadingInfoImportConflict(
+                                                    fingerprint = fp,
+                                                    displayName = importedDisplayName(application, imported),
+                                                    localBook = local,
+                                                    importedBook = imported,
+                                                    changes = changes
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+
+                                pendingImportLocalByFingerprint = localByFingerprint
+
+                                val preview = ReadingInfoImportPreview(
+                                    loading = false,
+                                    committing = false,
+                                    mode = ReadingInfoImportMode.Review,
+                                    conflicts = conflicts.sortedBy { it.displayName.lowercase(Locale.getDefault()) },
+                                    choiceByFingerprint = conflicts.associate { it.fingerprint to ReadingInfoImportChoice.Imported },
+                                    importedCount = importedCount,
+                                    conflictCount = conflicts.size,
+                                    settingsIncluded = parsed.settings != null,
+                                    errorMessage = null
+                                )
+
+                                BackgroundThread.postGUI {
+                                    if (sessionToken != pendingImportSessionToken) return@postGUI
+                                    _importPreview.value = preview
+                                    if (conflicts.isEmpty()) {
+                                        confirmReadingInfoImport()
+                                    } else {
+                                        importInProgress.set(false)
+                                    }
+                                }
+                            }
+                        })
+                    }
+                })
+            } catch (e: Exception) {
+                log.error("prepareReadingInfoImport() failed", e)
+                importInProgress.set(false)
+                BackgroundThread.postGUI {
+                    if (sessionToken != pendingImportSessionToken) return@postGUI
+                    _importPreview.value = ReadingInfoImportPreview(
+                        loading = false,
+                        committing = false,
+                        mode = ReadingInfoImportMode.Review,
+                        errorMessage = getApplication<Application>().getString(R.string.failed_to_import_reading_info)
+                    )
+                    Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun runImportedReadingInfoImport(uri: Uri, mergeMode: Boolean) {
+        if (!importInProgress.compareAndSet(false, true)) {
             Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
             return
         }
@@ -542,7 +773,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                             if (total > MAX_IMPORT_BYTES) {
                                 throw IOException("Import file too large")
                             }
-                        output.write(buffer, 0, read)
+                            output.write(buffer, 0, read)
                         }
                         String(output.toByteArray(), Charsets.UTF_8)
                     }
@@ -561,13 +792,186 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 parsed.settings?.let { importSettingsJson(it) }
                 restoreReadingInfoFromJson(parsed, mergeMode)
             } catch (e: Exception) {
-                log.error("importReadingInfo() failed", e)
+                log.error("runImportedReadingInfoImport() failed", e)
                 importInProgress.set(false)
                 BackgroundThread.postGUI {
                     Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
                 }
             }
         }
+    }
+
+    private fun restoreImportedReadingInfo(importedBooks: Collection<BookInfo>, importWarnings: List<String>, mergeMode: Boolean) {
+        val application = getApplication<Application>()
+        if (importedBooks.isEmpty()) {
+            BackgroundThread.postGUI {
+                Toast.makeText(getApplication(), R.string.reading_info_imported_successfully, Toast.LENGTH_SHORT).show()
+                val summary = if (importWarnings.isEmpty()) {
+                    application.getString(R.string.import_summary_no_skips)
+                } else {
+                    buildString {
+                        append(application.getString(R.string.import_summary_title))
+                        append("\n\n")
+                        importWarnings.forEach { warn ->
+                            append("- ")
+                            append(warn)
+                            append('\n')
+                        }
+                    }.trimEnd()
+                }
+                _importInfoDialogMessage.value = summary
+                _importPreview.value = ReadingInfoImportPreview()
+                pendingImportBooks = emptyList()
+                pendingImportLocalByFingerprint = emptyMap()
+                pendingImportSettings = null
+                importInProgress.set(false)
+            }
+            return
+        }
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.restoreReadingInfo(importedBooks, mergeMode, object : DBService.BooleanResultCallback {
+                    override fun onResult(result: Boolean) {
+                        BackgroundThread.postGUI {
+                            val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
+                            Toast.makeText(getApplication(), messageResId, Toast.LENGTH_SHORT).show()
+
+                            val summary = if (importWarnings.isEmpty()) {
+                                application.getString(R.string.import_summary_no_skips)
+                            } else {
+                                buildString {
+                                    append(application.getString(R.string.import_summary_title))
+                                    append("\n\n")
+                                    importWarnings.forEach { warn ->
+                                        append("- ")
+                                        append(warn)
+                                        append('\n')
+                                    }
+                                }.trimEnd()
+                            }
+                            _importInfoDialogMessage.value = summary
+                            importInProgress.set(false)
+                        }
+                    }
+                })
+            }
+        })
+    }
+
+    private fun selectBestExistingBook(candidates: List<BookInfo>?): BookInfo? {
+        if (candidates.isNullOrEmpty()) return null
+        return candidates.maxWithOrNull(
+            compareBy<BookInfo> {
+                it.lastPosition?.readingTime ?: 0L
+            }.thenBy {
+                it.lastPosition?.percent ?: 0
+            }
+        ) ?: candidates.first()
+    }
+
+    private fun buildImportChanges(local: BookInfo, imported: BookInfo): List<ReadingInfoImportChange> {
+        val changes = ArrayList<ReadingInfoImportChange>()
+
+        if (local.title != imported.title) {
+            changes.add(ReadingInfoImportChange(R.string.title, local.title.orEmpty(), imported.title.orEmpty()))
+        }
+
+        val localAuthors = local.authors?.joinToString(", ").orEmpty()
+        val importedAuthors = imported.authors?.joinToString(", ").orEmpty()
+        if (localAuthors != importedAuthors) {
+            changes.add(ReadingInfoImportChange(R.string.authors, localAuthors, importedAuthors))
+        }
+
+        if (local.readingStatus != imported.readingStatus) {
+            changes.add(
+                ReadingInfoImportChange(
+                    R.string.reading_status,
+                    readingStatusLabel(local.readingStatus),
+                    readingStatusLabel(imported.readingStatus)
+                )
+            )
+        }
+
+        if (local.rating != imported.rating) {
+            changes.add(ReadingInfoImportChange(R.string.rating, local.rating.toString(), imported.rating.toString()))
+        }
+
+        val localLast = local.lastPosition
+        val importedLast = imported.lastPosition
+        if (localLast != importedLast) {
+            changes.add(
+                ReadingInfoImportChange(
+                    R.string.reading_progress_label,
+                    formatBookmarkSummary(localLast, local.bookmarkCount),
+                    formatBookmarkSummary(importedLast, imported.bookmarkCount)
+                )
+            )
+        } else if (local.bookmarkCount != imported.bookmarkCount) {
+            changes.add(
+                ReadingInfoImportChange(
+                    R.string.action_bookmarks,
+                    local.bookmarkCount.toString(),
+                    imported.bookmarkCount.toString()
+                )
+            )
+        } else if (local.allBookmarks != imported.allBookmarks) {
+            changes.add(
+                ReadingInfoImportChange(
+                    R.string.action_bookmarks,
+                    formatBookmarkSummary(localLast, local.bookmarkCount),
+                    formatBookmarkSummary(importedLast, imported.bookmarkCount)
+                )
+            )
+        }
+
+        return changes
+    }
+
+    private fun importedDisplayName(application: Application, book: BookInfo): String {
+        return book.fileInfo.fileName
+            ?: book.title
+            ?: application.getString(R.string.untitled)
+    }
+
+    private fun readingStatusLabel(status: BookInfo.ReadingStatus): String {
+        val app = getApplication<Application>()
+        return when (status) {
+            BookInfo.ReadingStatus.NONE -> app.getString(R.string.unspecified)
+            BookInfo.ReadingStatus.IN_READING -> app.getString(R.string.in_reading)
+            BookInfo.ReadingStatus.DONE -> app.getString(R.string.finished_reading)
+            BookInfo.ReadingStatus.PLANNED -> app.getString(R.string.planned)
+        }
+    }
+
+    private fun formatBookmarkSummary(lastPosition: Bookmark?, bookmarkCount: Int): String {
+        val last = lastPosition?.let { bm ->
+            val percent = (bm.percent / 100f).coerceAtLeast(0f)
+            val time = formatReadingTime(bm.readingTime)
+            if (time.isEmpty()) {
+                String.format(Locale.getDefault(), "%.2f%%", percent)
+            } else {
+                String.format(Locale.getDefault(), "%.2f%%, %s", percent, time)
+            }
+        }.orEmpty()
+        return if (last.isNotEmpty()) {
+            "$last ($bookmarkCount bookmarks)"
+        } else {
+            "$bookmarkCount bookmarks"
+        }
+    }
+
+    private fun formatReadingTime(readingTimeMillis: Long): String {
+        if (readingTimeMillis <= 0L) return ""
+        var totalSeconds = readingTimeMillis / 1000L
+        val hours = totalSeconds / 3600L
+        totalSeconds %= 3600L
+        val minutes = totalSeconds / 60L
+        val seconds = totalSeconds % 60L
+        return buildString {
+            if (hours > 0) append("${hours}h ")
+            if (minutes > 0 || hours > 0) append("${minutes}m ")
+            if (seconds > 0 || (hours == 0L && minutes == 0L)) append("${seconds}s")
+        }.trim()
     }
 
     fun dismissImportInfoDialog() {

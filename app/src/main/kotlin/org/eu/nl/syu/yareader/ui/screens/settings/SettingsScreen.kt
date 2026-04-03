@@ -54,6 +54,7 @@ import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import java.util.*
 
@@ -81,6 +82,7 @@ fun SettingsScreen(
     val navStack = remember { mutableListOf<SettingsSubScreen>() }
     val properties by viewModel.properties.collectAsState()
     val importInfoDialogMessage by viewModel.importInfoDialogMessage.collectAsState()
+    val importPreview by viewModel.importPreview.collectAsState()
 
     fun navigateTo(screen: SettingsSubScreen) {
         navStack.add(currentScreen)
@@ -96,7 +98,9 @@ fun SettingsScreen(
     }
 
     BackHandler {
-        if (!goBack()) {
+        if (currentScreen is SettingsSubScreen.BackupRestore && (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null)) {
+            viewModel.cancelReadingInfoImport()
+        } else if (!goBack()) {
             onBack()
         }
     }
@@ -143,7 +147,13 @@ fun SettingsScreen(
                 is SettingsSubScreen.General -> GeneralSettings(viewModel)
                 is SettingsSubScreen.Appearance -> AppearanceSettings(viewModel)
                 is SettingsSubScreen.Controls -> ControlsSettings(viewModel, ::navigateTo)
-                is SettingsSubScreen.BackupRestore -> BackupRestoreSettings(viewModel)
+                is SettingsSubScreen.BackupRestore -> {
+                    if (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null) {
+                        ReadingInfoImportReviewScreen(viewModel)
+                    } else {
+                        BackupRestoreSettings(viewModel)
+                    }
+                }
                 is SettingsSubScreen.Debug -> DebugSettings(viewModel)
                 is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel)
                 is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type)
