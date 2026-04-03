@@ -751,6 +751,111 @@ class DBService : AbstractService("db") {
         }
     }
 
+    fun loadMissingBooks(callback: BooksLoadingCallback, callerHandler: Handler) {
+        var books: Collection<BookInfo>? = null
+        postTask(object : AbstractTask("loadMissingBooks") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { books = it.loadMissingBooks() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadMissingBooks.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onBooksListLoaded(books) }
+            }
+        })
+    }
+
+    fun updateBookPathByFingerprint(
+        fingerprint: String,
+        newPath: String,
+        newDirPath: String?,
+        newFileName: String?,
+        callback: BooleanResultCallback? = null,
+        callerHandler: Handler
+    ) {
+        var result = false
+        postTask(object : AbstractTask("updateBookPathByFingerprint") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { result = it.updateBookPathByFingerprint(fingerprint, newPath, newDirPath, newFileName) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("updateBookPathByFingerprint.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(result) }
+                }
+            })
+        }
+    }
+
+    fun markBookMissing(bookId: Long, callback: BooleanResultCallback? = null, callerHandler: Handler) {
+        var result = false
+        postTask(object : AbstractTask("markBookMissing") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { result = it.markBookMissing(bookId) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("markBookMissing.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(result) }
+                }
+            })
+        }
+    }
+
+    fun clearBookMissing(bookId: Long, callback: BooleanResultCallback? = null, callerHandler: Handler) {
+        var result = false
+        postTask(object : AbstractTask("clearBookMissing") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { result = it.clearBookMissing(bookId) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("clearBookMissing.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(result) }
+                }
+            })
+        }
+    }
+
+    fun portBookInfo(
+        sourceBookId: Long,
+        targetBookId: Long,
+        callback: BooleanResultCallback? = null,
+        callerHandler: Handler
+    ) {
+        var result = false
+        postTask(object : AbstractTask("portBookInfo") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { result = it.portBookInfo(sourceBookId, targetBookId) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("portBookInfo.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(result) }
+                }
+            })
+        }
+    }
+
     /**
      * Gets the specified handbook
      * @param handbookType type of the handbook
@@ -778,6 +883,25 @@ class DBService : AbstractService("db") {
                 sendTask(callerHandler) { callback.onHandbookLoaded(handbook) }
             }
         })
+    }
+
+    fun refreshBookFileAvailability(callback: StringResultCallback? = null, callerHandler: Handler) {
+        var result = 0
+        postTask(object : AbstractTask("refreshBookFileAvailability") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { result = it.refreshBookFileAvailability() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("refreshBookFileAvailability.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(result.toString()) }
+                }
+            })
+        }
     }
 
     /**

@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 /*
  * book reader based on crengine-ng
  * Copyright (C) 2024,2025 by Aleksey Chernov <valexlin@gmail.com>
@@ -22,6 +24,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.FileObserver
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
@@ -29,9 +32,15 @@ import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.*
@@ -100,6 +109,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val dbServiceAccessor = DBServiceAccessor(application)
     private val ttsControlServiceAccessor = TTSControlServiceAccessor(application)
     private val libraryProcessingAccessor = LibraryProcessingAccessor(application)
+    private val syncRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    private var syncMonitorJob: Job? = null
+    private var syncPollJob: Job? = null
+    private var syncObserver: FileObserver? = null
+    private var syncDirectorySignature: String? = null
     private var ttsBinder: TTSControlBinder? = null
     private var pendingImportBooks: List<BookInfo> = emptyList()
     private var pendingImportLocalByFingerprint: Map<String, BookInfo> = emptyMap()
@@ -118,6 +132,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         libraryProcessingAccessor.bind()
         loadFontFamilies()
         scheduleAutoBackup()
+        startSyncMonitoring()
         
         // Auto import on start if configured
         if (_properties.value.getBool(PropNames.App.SYNC_AUTO_IMPORT, false)) {
@@ -158,6 +173,96 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (name == PropNames.App.SYNC_BACKUP_FREQUENCY) {
             scheduleAutoBackup()
         }
+
+        if (name == PropNames.App.SYNC_DIR) {
+            restartSyncMonitoring()
+            requestSync(true)
+        }
+    }
+
+    @OptIn(FlowPreview::class)
+    private fun startSyncMonitoring() {
+        if (syncMonitorJob == null) {
+            syncMonitorJob = viewModelScope.launch {
+                syncRequests
+                    .debounce(1500)
+                    .collectLatest {
+                        val forceImport = syncForceImportRequested.getAndSet(false)
+                        performSyncNow(forceImport)
+                    }
+            }
+        }
+        restartSyncMonitoring()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun restartSyncMonitoring() {
+        syncObserver?.stopWatching()
+        syncObserver = null
+        syncPollJob?.cancel()
+        syncPollJob = null
+        syncDirectorySignature = null
+
+        val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
+        if (syncDirUriString.isEmpty()) return
+
+        val syncDirUri = runCatching { Uri.parse(syncDirUriString) }.getOrNull() ?: return
+        val nativeFile = Utils.getNativeFile(syncDirUri, true)
+        if (nativeFile != null && nativeFile.isDirectory) {
+            syncObserver = object : FileObserver(nativeFile.absolutePath, CLOSE_WRITE or MOVED_TO or CREATE or DELETE or MOVED_FROM) {
+                override fun onEvent(event: Int, path: String?) {
+                    requestSync(false)
+                }
+            }.also { it.startWatching() }
+        } else {
+            syncPollJob = viewModelScope.launch {
+                while (true) {
+                    val signature = buildSyncSignature(syncDirUri)
+                    if (signature.isNotEmpty() && signature != syncDirectorySignature) {
+                        syncDirectorySignature = signature
+                        requestSync(false)
+                    }
+                    delay(5 * 60 * 1000L)
+                }
+            }
+        }
+    }
+
+    private suspend fun buildSyncSignature(syncDirUri: Uri): String {
+        return withContext(Dispatchers.IO) {
+            val root = DocumentFile.fromTreeUri(getApplication(), syncDirUri) ?: return@withContext ""
+            val filesDir = root.findFile("files") ?: return@withContext ""
+            val builder = StringBuilder()
+
+            fun walk(doc: DocumentFile, depth: Int) {
+                builder.append(depth)
+                builder.append(':')
+                builder.append(doc.name ?: "")
+                builder.append(':')
+                builder.append(doc.lastModified())
+                builder.append(':')
+                builder.append(doc.length())
+                builder.append('|')
+                if (doc.isDirectory) {
+                    val children = doc.listFiles().sortedBy { it.name ?: "" }
+                    for (child in children) {
+                        walk(child, depth + 1)
+                    }
+                }
+            }
+
+            walk(filesDir, 0)
+            builder.toString()
+        }
+    }
+
+    private val syncForceImportRequested = AtomicBoolean(false)
+
+    private fun requestSync(forceImport: Boolean) {
+        if (forceImport) {
+            syncForceImportRequested.set(true)
+        }
+        syncRequests.tryEmit(Unit)
     }
 
     private fun scheduleAutoBackup() {
@@ -203,6 +308,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setSyncDirectory(uri: Uri) {
         val context = getApplication<Application>()
+        if (!Utils.checkStoragePermissions(context)) {
+            Toast.makeText(context, R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage, Toast.LENGTH_LONG).show()
+            return
+        }
         try {
             // Take persistable URI permission
             val takeFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -1007,6 +1116,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun syncNow(forceImport: Boolean = false) {
+        requestSync(forceImport)
+    }
+
+    private fun performSyncNow(forceImport: Boolean) {
         val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
         if (syncDirUriString.isNotEmpty()) {
             try {
@@ -1030,6 +1143,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setupSyncFolder(uri: Uri) {
         val context = getApplication<Application>()
+        if (!Utils.checkStoragePermissions(context)) {
+            Toast.makeText(context, R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage, Toast.LENGTH_LONG).show()
+            return
+        }
         try {
             val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             context.contentResolver.takePersistableUriPermission(uri, takeFlags)
@@ -1060,6 +1177,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     override fun onCleared() {
         super.onCleared()
+        syncObserver?.stopWatching()
+        syncPollJob?.cancel()
+        syncMonitorJob?.cancel()
         dbServiceAccessor.unbind()
         ttsControlServiceAccessor.unbind()
         libraryProcessingAccessor.unbind()

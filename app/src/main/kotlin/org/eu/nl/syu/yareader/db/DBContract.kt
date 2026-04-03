@@ -195,6 +195,9 @@ object DBContract {
         // Book fingerprint. It is necessary to search for a book opened from an unknown stream, as well as to search for duplicates
         const val COLUMN_NAME_FINGERPRINT = "fingerprint"
 
+        // File availability flag. 0 = present, 1 = missing/unavailable.
+        const val COLUMN_NAME_FILE_MISSING = "file_missing"
+
         // Specific DOM version for this book.
         const val COLUMN_NAME_DOMVERSION = "domVersion"
 
@@ -228,6 +231,7 @@ object DBContract {
                     "$COLUMN_NAME_LANGUAGE VARCHAR, " +
                     "$COLUMN_NAME_DESCRIPTION TEXT, " +
                     "$COLUMN_NAME_FINGERPRINT VARCHAR, " +
+                    "$COLUMN_NAME_FILE_MISSING INTEGER DEFAULT 0, " +
                     "$COLUMN_NAME_DOMVERSION INTEGER, " +
                     "$COLUMN_NAME_RENDFLAGS INTEGER, " +
                     "$COLUMN_NAME_STATUS INTEGER DEFAULT 0, " +
@@ -240,11 +244,14 @@ object DBContract {
             "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_FILENAME}_idx ON $TABLE_NAME($COLUMN_NAME_FILENAME)"
         private const val SQL_CREATE_TITLE_INDEX =
             "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_TITLE}_idx ON $TABLE_NAME($COLUMN_NAME_TITLE)"
+        private const val SQL_CREATE_FINGERPRINT_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_FINGERPRINT}_idx ON $TABLE_NAME($COLUMN_NAME_FINGERPRINT)"
         val SQL_CREATE = arrayOf(
             SQL_CREATE_TABLE,
             SQL_CREATE_FILEPATH_INDEX,
             SQL_CREATE_FILENAME_INDEX,
-            SQL_CREATE_TITLE_INDEX
+            SQL_CREATE_TITLE_INDEX,
+            SQL_CREATE_FINGERPRINT_INDEX
         )
 
         // query all fields except cover image data
@@ -288,6 +295,7 @@ object DBContract {
                 ", $COLUMN_NAME_LANGUAGE" +
                 ", $COLUMN_NAME_DESCRIPTION" +
                 ", $COLUMN_NAME_FINGERPRINT" +
+                ", $COLUMN_NAME_FILE_MISSING" +
                 ", $COLUMN_NAME_DOMVERSION" +
                 ", $COLUMN_NAME_RENDFLAGS" +
                 ", $COLUMN_NAME_STATUS" +

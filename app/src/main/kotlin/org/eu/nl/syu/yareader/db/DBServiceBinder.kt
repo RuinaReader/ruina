@@ -97,6 +97,43 @@ class DBServiceBinder(val service: DBService) : Binder() {
         service.findBooksByFingerprint(fingerprint, callback, Handler(Looper.myLooper()!!))
     }
 
+    fun loadMissingBooks(callback: DBService.BooksLoadingCallback) {
+        service.loadMissingBooks(callback, Handler(Looper.myLooper()!!))
+    }
+
+    fun updateBookPathByFingerprint(
+        fingerprint: String,
+        newPath: String,
+        newDirPath: String?,
+        newFileName: String?,
+        callback: DBService.BooleanResultCallback? = null
+    ) {
+        service.updateBookPathByFingerprint(
+            fingerprint,
+            newPath,
+            newDirPath,
+            newFileName,
+            callback,
+            Handler(Looper.myLooper()!!)
+        )
+    }
+
+    fun markBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
+        service.markBookMissing(bookId, callback, Handler(Looper.myLooper()!!))
+    }
+
+    fun clearBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
+        service.clearBookMissing(bookId, callback, Handler(Looper.myLooper()!!))
+    }
+
+    fun portBookInfo(
+        sourceBookId: Long,
+        targetBookId: Long,
+        callback: DBService.BooleanResultCallback? = null
+    ) {
+        service.portBookInfo(sourceBookId, targetBookId, callback, Handler(Looper.myLooper()!!))
+    }
+
     /**
      * Get book cover image data
      * @param bookInfo book information for which to get the book cover image

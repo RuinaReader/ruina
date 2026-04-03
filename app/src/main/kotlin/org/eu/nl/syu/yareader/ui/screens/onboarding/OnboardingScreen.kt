@@ -1,8 +1,10 @@
 package org.eu.nl.syu.yareader.ui.screens.onboarding
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +41,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,14 +54,16 @@ import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SettingsManager
+import org.eu.nl.syu.yareader.Utils
 import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 private enum class OnboardingPage(val index: Int) {
     Theme(0),
-    Sync(1),
-    Backups(2);
+    Permissions(1),
+    Sync(2),
+    Backups(3);
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,18 +71,50 @@ private enum class OnboardingPage(val index: Int) {
 fun OnboardingScreen(
     viewModel: SettingsViewModel,
     onComplete: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onRequestAllFilesAccess: () -> Unit
 ) {
     val properties by viewModel.properties.collectAsState()
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerState = rememberPagerState(pageCount = { 4 })
     val scope = rememberCoroutineScope()
-    val isLastPage = pagerState.currentPage == 2
+    val isLastPage = pagerState.currentPage == OnboardingPage.Backups.index
     val isFirstPage = pagerState.currentPage == 0
+    val isPermissionPage = pagerState.currentPage == OnboardingPage.Permissions.index
     val context = androidx.compose.ui.platform.LocalContext.current
+    var allFilesGranted by remember { mutableStateOf(Utils.checkStoragePermissions(context)) }
+    val canSwipe = !isPermissionPage
     val batteryIntent = remember(context) { BatteryOptimizationHelper.createRequestIntent(context) }
     val batteryOptimizationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { }
+    val allFilesAccessLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        allFilesGranted = Utils.checkStoragePermissions(context)
+        if (allFilesGranted && pagerState.currentPage == OnboardingPage.Permissions.index) {
+            scope.launch { pagerState.animateScrollToPage(OnboardingPage.Sync.index) }
+        }
+    }
+
+    fun requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                allFilesAccessLauncher.launch(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        android.net.Uri.parse("package:${context.packageName}")
+                    )
+                )
+            } catch (_: ActivityNotFoundException) {
+                allFilesAccessLauncher.launch(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        } else {
+            allFilesGranted = true
+            if (pagerState.currentPage == OnboardingPage.Permissions.index) {
+                scope.launch { pagerState.animateScrollToPage(OnboardingPage.Sync.index) }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -91,14 +129,18 @@ fun OnboardingScreen(
                         }
                     }
                 },
+                /*
                 actions = {
-                    TextButton(onClick = {
-                        viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
-                        onComplete()
-                    }) {
-                        Text(stringResource(R.string.onboarding_skip))
+                    if (!isPermissionPage) {
+                        TextButton(onClick = {
+                            viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+                            onComplete()
+                        }) {
+                            Text(stringResource(R.string.onboarding_skip))
+                        }
                     }
                 }
+                */
             )
         },
         bottomBar = {
@@ -114,7 +156,7 @@ fun OnboardingScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    for (i in 0 until 3) {
+                    for (i in 0 until OnboardingPage.entries.size) {
                         Box(
                             modifier = Modifier
                                 .size(if (i == pagerState.currentPage) 10.dp else 8.dp)
@@ -140,13 +182,17 @@ fun OnboardingScreen(
                         if (isLastPage) {
                             viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
                             onComplete()
+                        } else if (pagerState.currentPage == 1 && !allFilesGranted) {
+                            onRequestAllFilesAccess()
                         } else {
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                         }
-                    }) {
+                    }, enabled = !isPermissionPage) {
                         Text(
-                            if (isLastPage) stringResource(R.string.onboarding_finish)
-                            else stringResource(R.string.onboarding_next)
+                            when {
+                                isLastPage -> stringResource(R.string.onboarding_finish)
+                                else -> stringResource(R.string.onboarding_next)
+                            }
                         )
                         if (!isLastPage) {
                             Spacer(Modifier.width(4.dp))
@@ -163,16 +209,72 @@ fun OnboardingScreen(
     ) { padding ->
         HorizontalPager(
             state = pagerState,
+            userScrollEnabled = canSwipe,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) { page ->
             when (page) {
                 0 -> ThemePage(viewModel, properties)
-                1 -> SyncPage(viewModel, properties)
-                2 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
+                1 -> PermissionsPage(
+                    hasAllFilesAccess = allFilesGranted,
+                    onRequestAllFilesAccess = { requestAllFilesAccess() }
+                )
+                2 -> SyncPage(
+                    viewModel = viewModel,
+                    properties = properties,
+                    hasAllFilesAccess = allFilesGranted,
+                    onRequestAllFilesAccess = {
+                        requestAllFilesAccess()
+                    }
+                )
+                3 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
             }
         }
+    }
+}
+
+@Composable
+private fun PermissionsPage(
+    hasAllFilesAccess: Boolean,
+    onRequestAllFilesAccess: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.onboarding_permissions_title),
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Text(
+            text = stringResource(R.string.onboarding_permissions_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = stringResource(R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (hasAllFilesAccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Button(onClick = onRequestAllFilesAccess) {
+            Text(stringResource(R.string.request_permissions))
+        }
+
+        Text(
+            text = if (hasAllFilesAccess) stringResource(R.string.permissions_granted) else stringResource(R.string.permissions_not_granted),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (hasAllFilesAccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+        )
     }
 }
 
@@ -226,7 +328,9 @@ private fun ThemePage(
 @Composable
 private fun SyncPage(
     viewModel: SettingsViewModel,
-    properties: org.eu.nl.syu.yareader.SRProperties
+    properties: org.eu.nl.syu.yareader.SRProperties,
+    hasAllFilesAccess: Boolean,
+    onRequestAllFilesAccess: () -> Unit
 ) {
     val syncDir = properties.getProperty(PropNames.App.SYNC_DIR, "")
 
@@ -268,8 +372,18 @@ private fun SyncPage(
                     Text(stringResource(R.string.sync_dir_summary))
                 }
             },
-            modifier = Modifier.clickable { syncDirLauncher.launch(null) }
+            modifier = Modifier.clickable(enabled = hasAllFilesAccess) {
+                if (hasAllFilesAccess) syncDirLauncher.launch(null) else onRequestAllFilesAccess()
+            }
         )
+
+        if (!hasAllFilesAccess) {
+            Text(
+                text = stringResource(R.string.permissions_not_granted),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
 
         SwitchPreferenceSimple(
             title = stringResource(R.string.auto_import_on_start),

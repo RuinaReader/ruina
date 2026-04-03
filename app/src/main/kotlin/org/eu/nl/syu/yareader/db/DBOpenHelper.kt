@@ -31,7 +31,7 @@ class DBOpenHelper(context: Context) :
 
         // If you change the database schema, you must increment the database version
         //  and update onUpgrade() method
-        const val DATABASE_VERSION = 12
+        const val DATABASE_VERSION = 13
 
         private val log = SRLog.create("dbhelper")
     }
@@ -190,6 +190,15 @@ class DBOpenHelper(context: Context) :
                 if (oldVersion < 12) {
                     totalCount += 1
                     if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.BookmarkTable.TABLE_NAME} ADD COLUMN ${DBContract.BookmarkTable.COLUMN_NAME_SNIPPET_TEXT} VARCHAR")) {
+                        okCount++
+                    }
+                }
+                if (oldVersion < 13) {
+                    totalCount += 2
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.BookTable.TABLE_NAME} ADD COLUMN ${DBContract.BookTable.COLUMN_NAME_FILE_MISSING} INTEGER DEFAULT 0")) {
+                        okCount++
+                    }
+                    if (execSQLIgnoringErrors(db, "CREATE INDEX IF NOT EXISTS ${DBContract.BookTable.TABLE_NAME}_${DBContract.BookTable.COLUMN_NAME_FINGERPRINT}_idx ON ${DBContract.BookTable.TABLE_NAME}(${DBContract.BookTable.COLUMN_NAME_FINGERPRINT})")) {
                         okCount++
                     }
                 }

@@ -456,6 +456,123 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         return resList
     }
 
+    fun loadMissingBooks(): Collection<BookInfo>? {
+        val resList = ArrayList<BookInfo>()
+        try {
+            db.rawQuery(
+                "${DBContract.BookTable.SQL_QUERY_ALL} WHERE ${DBContract.BookTable.COLUMN_NAME_FILE_MISSING} != 0",
+                null
+            ).use { rs ->
+                if (rs.moveToFirst()) {
+                    do {
+                        val bi = BookInfo()
+                        readBookInfoFromCursor(bi, rs)
+                        resList.add(bi)
+                    } while (rs.moveToNext())
+                }
+            }
+        } catch (e: SQLException) {
+            log.error("loadMissingBooks() error", e)
+        }
+        for (bi in resList) {
+            loadBookmarks(bi)
+        }
+        return if (resList.isEmpty()) null else resList
+    }
+
+    private fun loadBookById(bookInfo: BookInfo, bookId: Long): Boolean {
+        return findBookBy(bookInfo, "${DBContract.BookTable.TABLE_NAME}.${BaseColumns._ID}", bookId)
+    }
+
+    fun updateBookPathByFingerprint(fingerprint: String, newPath: String, newDirPath: String?, newFileName: String?): Boolean {
+        if (fingerprint.isEmpty() || newPath.isEmpty()) return false
+        return try {
+            val cv = ContentValues().apply {
+                put(DBContract.BookTable.COLUMN_NAME_FILEPATH, newPath)
+                put(DBContract.BookTable.COLUMN_NAME_DIRECTORY, getDirectoryId(newDirPath))
+                put(DBContract.BookTable.COLUMN_NAME_FILENAME, newFileName)
+                put(DBContract.BookTable.COLUMN_NAME_FILE_MISSING, 0)
+            }
+            db.update(
+                DBContract.BookTable.TABLE_NAME,
+                cv,
+                "${DBContract.BookTable.COLUMN_NAME_FINGERPRINT}=?",
+                arrayOf(fingerprint)
+            ) > 0
+        } catch (e: Exception) {
+            log.error("updateBookPathByFingerprint() failed", e)
+            false
+        }
+    }
+
+    fun markBookMissing(bookId: Long): Boolean {
+        return try {
+            val cv = ContentValues().apply { put(DBContract.BookTable.COLUMN_NAME_FILE_MISSING, 1) }
+            db.update(DBContract.BookTable.TABLE_NAME, cv, "${BaseColumns._ID}=?", arrayOf("$bookId")) > 0
+        } catch (e: Exception) {
+            log.error("markBookMissing() failed", e)
+            false
+        }
+    }
+
+    fun clearBookMissing(bookId: Long): Boolean {
+        return try {
+            val cv = ContentValues().apply { put(DBContract.BookTable.COLUMN_NAME_FILE_MISSING, 0) }
+            db.update(DBContract.BookTable.TABLE_NAME, cv, "${BaseColumns._ID}=?", arrayOf("$bookId")) > 0
+        } catch (e: Exception) {
+            log.error("clearBookMissing() failed", e)
+            false
+        }
+    }
+
+    fun refreshBookFileAvailability(): Int {
+        val books = loadBookList(DBService.BooksSorting(), DBService.BookFilters()) ?: return 0
+        var changed = 0
+        for (book in books) {
+            val missing = !book.fileInfo.isFileExists(context)
+            if (book.isFileMissing != missing) {
+                if (missing) {
+                    if (markBookMissing(book.id ?: continue)) changed++
+                } else {
+                    if (clearBookMissing(book.id ?: continue)) changed++
+                }
+            }
+        }
+        return changed
+    }
+
+    fun portBookInfo(sourceBookId: Long, targetBookId: Long): Boolean {
+        if (sourceBookId == targetBookId) return false
+        return try {
+            val source = BookInfo().also { loadBookById(it, sourceBookId) }
+            val target = BookInfo().also { loadBookById(it, targetBookId) }
+            target.title = source.title
+            target.authors = source.authors
+            target.series = source.series
+            target.seriesNumber = source.seriesNumber
+            target.keywords = source.keywords
+            target.genresIds = source.genresIds
+            target.unsupportedGenres = source.unsupportedGenres
+            target.language = source.language
+            target.description = source.description
+            target.format = source.format
+            target.flags = source.flags
+            target.domVersion = source.domVersion
+            target.blockRenderingFlags = source.blockRenderingFlags
+            target.readingStatus = source.readingStatus
+            target.rating = source.rating
+            target.extraData = source.extraData
+            target.setBookmarks(source.allBookmarks)
+            val saved = saveBookInfo(target)
+            if (!saved) return false
+            val deleted = removeBookInfo(source) != null
+            saved && deleted
+        } catch (e: Exception) {
+            log.error("portBookInfo() failed", e)
+            false
+        }
+    }
+
     /**
      * Remove book from recent list
      * @param bookInfo book info to remove from recent list
@@ -1577,6 +1694,12 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 oldValue.fileInfo.fingerprint
             )
             add(
+                DBContract.BookTable.COLUMN_NAME_FILE_MISSING,
+                if (newValue.isGhostBook) 1 else 0,
+                if (oldValue.isGhostBook) 1 else 0,
+                true
+            )
+            add(
                 DBContract.BookTable.COLUMN_NAME_DOMVERSION,
                 newValue.domVersion,
                 oldValue.domVersion
@@ -1771,7 +1894,16 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         ) {
             return true
         }
-        // TODO: find a moved book with the same fingerprint (if assigned)
+        if (bookInfo.fileInfo.fingerprint?.isNotEmpty() == true) {
+            if (findBookBy(
+                    bookInfo,
+                    DBContract.BookTable.COLUMN_NAME_FINGERPRINT,
+                    bookInfo.fileInfo.fingerprint
+                )
+            ) {
+                return true
+            }
+        }
         return false
     }
 
@@ -2505,12 +2637,13 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookInfo.language = rs.getStringWithNull(18)
         bookInfo.description = rs.getStringWithNull(19)
         fileInfo.fingerprint = rs.getStringWithNull(20)
-        bookInfo.domVersion = rs.getIntAllowNull(21, CREngineNGBinding.DOM_VERSION_CURRENT)
+        bookInfo.isFileMissing = rs.getIntAllowNull(21, 0) != 0
+        bookInfo.domVersion = rs.getIntAllowNull(22, CREngineNGBinding.DOM_VERSION_CURRENT)
         bookInfo.blockRenderingFlags =
-            rs.getIntAllowNull(22, CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB)
-        bookInfo.readingStatus = BookInfo.ReadingStatus.byOrdinal(rs.getInt(23))
-        bookInfo.rating = rs.getInt(24)
-        bookInfo.extraData = rs.getBlobWithNull(25)
+            rs.getIntAllowNull(23, CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB)
+        bookInfo.readingStatus = BookInfo.ReadingStatus.byOrdinal(rs.getInt(24))
+        bookInfo.rating = rs.getInt(25)
+        bookInfo.extraData = rs.getBlobWithNull(26)
 
         val parts = FileInfo.splitArcName(filePath)
         if (null != parts[1]) {

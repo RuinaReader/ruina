@@ -68,6 +68,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _filters = MutableStateFlow(DBService.BookFilters())
     val filters: StateFlow<DBService.BookFilters> = _filters.asStateFlow()
 
+    private val _missingBook = MutableStateFlow<BookInfo?>(null)
+    val missingBook: StateFlow<BookInfo?> = _missingBook.asStateFlow()
+
     init {
         dbServiceAccessor.bind()
         loadPersistedSorting()
@@ -253,6 +256,54 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         _filters.value = filters
         persistFilters(filters)
         loadCatalogBooks()
+    }
+
+    fun syncMissingBooks(onComplete: (Int) -> Unit = {}) {
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.loadMissingBooks(object : DBService.BooksLoadingCallback {
+                    override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                        viewModelScope.launch {
+                            _catalogBooks.value = _catalogBooks.value.map { current ->
+                                val missing = books?.firstOrNull { it.id == current.id }
+                                if (missing != null) BookInfo(missing) else current
+                            }
+                            onComplete(books?.size ?: 0)
+                        }
+                    }
+                })
+            }
+        })
+    }
+
+    fun showMissingBook(book: BookInfo) {
+        _missingBook.value = BookInfo(book)
+    }
+
+    fun dismissMissingBook() {
+        _missingBook.value = null
+    }
+
+    fun portMissingBookData(source: BookInfo, target: BookInfo, onComplete: (Boolean) -> Unit = {}) {
+        val sourceId = source.id ?: return onComplete(false)
+        val targetId = target.id ?: return onComplete(false)
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.portBookInfo(sourceId, targetId, object : DBService.BooleanResultCallback {
+                    override fun onResult(result: Boolean) {
+                        viewModelScope.launch {
+                            if (result) {
+                                loadRecentBooks()
+                                loadCatalogBooks()
+                                loadBookmarkBooks()
+                                loadBookmarkEntries()
+                            }
+                            onComplete(result)
+                        }
+                    }
+                })
+            }
+        })
     }
 
     fun removeBooksFromRecent(

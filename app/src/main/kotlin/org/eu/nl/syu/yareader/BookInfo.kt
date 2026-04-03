@@ -64,6 +64,8 @@ class BookInfo() : Parcelable {
     var fileInfo: FileInfo = FileInfo("")
         private set
 
+    var isFileMissing: Boolean = false
+
     /**
      * Book title
      */
@@ -204,6 +206,7 @@ class BookInfo() : Parcelable {
     constructor(bookInfo: BookInfo) : this() {
         id = bookInfo.id
         fileInfo = FileInfo(bookInfo.fileInfo)
+        isFileMissing = bookInfo.isFileMissing
         title = bookInfo.title
         bookInfo.authors?.let { authors = HashSet<String>(it) }
         series = bookInfo.series
@@ -246,6 +249,7 @@ class BookInfo() : Parcelable {
             FileInfo::class.java
         )
         fileInfo = fi ?: FileInfo("")
+        isFileMissing = parcel.readByte().toInt() != 0
         title = parcel.readString()
         val authorsRead = parcel.readString()
         val authorsArray = authorsRead?.split("|")
@@ -529,6 +533,9 @@ class BookInfo() : Parcelable {
     val isBookFileAvailable: Boolean
         get() = fileInfo.isFileReadable
 
+    val isGhostBook: Boolean
+        get() = !isBookFileExists
+
     override fun toString(): String {
         return ("BookInfo [fileInfo=${fileInfo}, lastPosition=${lastPosition}]")
     }
@@ -545,6 +552,7 @@ class BookInfo() : Parcelable {
             dest.writeByte(0.toByte())
         }
         dest.writeParcelable(fileInfo, flags)
+        dest.writeByte(if (isFileMissing) 1 else 0)
         dest.writeString(title)
         val authorsToWrite = StringBuilder()
         authors?.let {

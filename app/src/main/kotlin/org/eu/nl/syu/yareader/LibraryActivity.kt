@@ -25,6 +25,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,6 +65,7 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
+import org.eu.nl.syu.yareader.ui.screens.library.MissingBookDialog
 import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
@@ -675,7 +677,11 @@ open class LibraryActivity : AppCompatActivity() {
                                 bookTapAction = tapAction,
                                 onOpenBook = { bookInfo ->
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBook")
-                                    openBookInReaderRoute(bookInfo, navController)
+                                    if (bookInfo.isGhostBook) {
+                                        libraryViewModel.showMissingBook(bookInfo)
+                                    } else {
+                                        openBookInReaderRoute(bookInfo, navController)
+                                    }
                                 },
                                 onOpenBookInfo = { bookInfo ->
                                     val filePath = resolveBookInfoLookupPath(
@@ -707,6 +713,20 @@ open class LibraryActivity : AppCompatActivity() {
                                     }
                                 }
                             )
+
+                            val missingBook by libraryViewModel.missingBook.collectAsState()
+                            if (missingBook != null) {
+                                MissingBookDialog(
+                                    book = missingBook!!,
+                                    candidateBooks = libraryViewModel.catalogBooks.collectAsState().value,
+                                    onDismiss = { libraryViewModel.dismissMissingBook() },
+                                    onPortBookData = { target ->
+                                        libraryViewModel.portMissingBookData(missingBook!!, target) {
+                                            libraryViewModel.dismissMissingBook()
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
 
@@ -927,6 +947,20 @@ open class LibraryActivity : AppCompatActivity() {
                                     mSettingsManager?.reloadSettings(true)
                                     viewModel.getSettingsManager().reloadSettings(true)
                                     navController.popBackStack()
+                                },
+                                onRequestAllFilesAccess = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                        try {
+                                            startActivity(
+                                                Intent(
+                                                    android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                                    Uri.parse("package:$packageName")
+                                                )
+                                            )
+                                        } catch (_: ActivityNotFoundException) {
+                                            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                                        }
+                                    }
                                 }
                             )
                         }
@@ -1956,10 +1990,7 @@ open class LibraryActivity : AppCompatActivity() {
     private fun openBookInReaderRoute(bookInfo: BookInfo, navController: NavController, bookmark: Bookmark?) {
         val openUri = bookInfo.fileInfo.getReadableUri(this)
         if (!bookInfo.fileInfo.isFileExists(this)) {
-            val dialog =
-                MessageDialog(R.string.error, R.string.file_is_missing_it_may_have_been_deleted)
-            dialog.setButton(MessageDialog.StandardButtons.Ok)
-            dialog.showDialog(this)
+            libraryViewModel.showMissingBook(bookInfo)
         } else if (openUri == null) {
             val dialog = MessageDialog(
                 R.string.error,

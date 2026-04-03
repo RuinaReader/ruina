@@ -391,6 +391,10 @@
     <string name="save_book_information">Save information about book(s)</string>
     <string name="file_is_missing_it_may_have_been_deleted">The file is missing, it may have been deleted.</string>
     <string name="file_is_unavailable_may_not_have_read_permissions">The file is unavailable and may not have read permissions.</string>
+    <string name="missing_book_dialog_message">This book entry is still in the library, but its file is not available.</string>
+    <string name="missing_book_dialog_port_hint">Port the metadata to another local book:</string>
+    <string name="missing_book_dialog_port_action">Port book data</string>
+    <string name="missing_book_dialog_open_anyway">Try opening anyway</string>
     <string name="copy_folder_to_application_library">Copy folder to application library</string>
     <string name="copy_file_to_application_library">Copy file to application library</string>
     <string name="select_folder">Select folder</string>
@@ -661,6 +665,9 @@
     <string name="reading_time_not_counted_book_finished">Reading time is not being counted because this book is marked as finished</string>
     <string name="onboarding">Onboarding</string>
     <string name="onboarding_setup">Setup</string>
+    <string name="onboarding_permissions_title">Storage permission</string>
+    <string name="onboarding_permissions_subtitle">Grant all-files access before choosing the sync folder.</string>
+    <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
     <string name="onboarding_theme_title">Choose your theme</string>
     <string name="onboarding_theme_subtitle">Select the look and feel of the app. You can change this later in Settings.</string>
     <string name="onboarding_sync_title">Set up sync</string>

@@ -117,6 +117,23 @@ fun ImportScreen(
         }
     }
 
+    fun requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                allFilesPermsLauncher.launch(
+                    Intent(
+                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        "package:${activity.packageName}".toUri()
+                    )
+                )
+            } catch (e: ActivityNotFoundException) {
+                allFilesPermsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            storagePermsLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
+        }
+    }
+
     val postNotificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { result ->
         log.info("post notification request permission result: $result")
     }
@@ -176,9 +193,13 @@ fun ImportScreen(
     val syncFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             result.data?.data?.let { uri ->
-                val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                context.contentResolver.takePersistableUriPermission(uri, takeFlags)
-                settingsViewModel.setupSyncFolder(uri)
+                if (Utils.checkStoragePermissions(context)) {
+                    val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    context.contentResolver.takePersistableUriPermission(uri, takeFlags)
+                    settingsViewModel.setupSyncFolder(uri)
+                } else {
+                    MessageDialog(R.string.warning, R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage).showDialog(context)
+                }
             }
         }
     }
@@ -321,7 +342,20 @@ fun ImportScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
                 )
-                OutlinedButton(onClick = { syncFolderLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) }) {
+                if (!permissionsGranted) {
+                    Text(
+                        text = stringResource(R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                    )
+                    Button(onClick = { requestAllFilesAccess() }) {
+                        Text(stringResource(R.string.request_permissions))
+                    }
+                }
+                OutlinedButton(onClick = {
+                    if (permissionsGranted) syncFolderLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) else requestAllFilesAccess()
+                }) {
                     Text(stringResource(R.string.select_sync_folder))
                 }
             } else {
