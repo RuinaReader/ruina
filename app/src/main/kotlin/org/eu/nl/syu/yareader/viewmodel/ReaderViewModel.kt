@@ -79,6 +79,7 @@ class ReaderViewModel(
     val searchOpenRequestToken = mutableStateOf(0)
     val bookmarksOpenRequestToken = mutableStateOf(0)
     val bookmarkEditOpenRequestToken = mutableStateOf(0)
+    val libraryRefreshRequestToken = mutableStateOf(0)
 
     fun requestMenuOpen() { menuOpenRequestToken.value += 1 }
     fun requestTocOpen() { tocOpenRequestToken.value += 1 }
@@ -90,6 +91,7 @@ class ReaderViewModel(
     fun requestSearchOpen() { searchOpenRequestToken.value += 1 }
     fun requestBookmarksOpen() { bookmarksOpenRequestToken.value += 1 }
     fun requestBookmarkEditOpen() { bookmarkEditOpenRequestToken.value += 1 }
+    fun requestLibraryRefresh() { libraryRefreshRequestToken.value += 1 }
 
     // ── Progress ──
 

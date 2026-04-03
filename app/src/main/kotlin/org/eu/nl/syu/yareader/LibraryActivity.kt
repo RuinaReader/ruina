@@ -499,8 +499,16 @@ open class LibraryActivity : AppCompatActivity() {
 
             val resolvingLastBook by readerViewModel.resolvingLastBook
             val selectedBookId by viewModel.selectedBookId.collectAsState()
+            val libraryRefreshRequestToken by readerViewModel.libraryRefreshRequestToken
             var initialSearchDispatched by remember { mutableStateOf(false) }
             val currentBackStackEntry by navController.currentBackStackEntryAsState()
+
+            LaunchedEffect(libraryRefreshRequestToken) {
+                if (libraryRefreshRequestToken > 0) {
+                    libraryViewModel.loadRecentBooks()
+                    libraryViewModel.loadCatalogBooks()
+                }
+            }
 
             LaunchedEffect(startDestination, initialBookPathRaw, initialBookIdRaw, mStartupMode) {
                 // Handle Reader startup (LAST_BOOK, restored state, or initial book path)

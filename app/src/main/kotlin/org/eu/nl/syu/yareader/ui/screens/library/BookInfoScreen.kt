@@ -220,7 +220,7 @@ fun BookInfoScreen(
     fun updatePercentFromPageCounter(input: String) {
         val maxPages = maxPageCount ?: return
         val currentPage = input.toIntOrNull()?.coerceIn(1, maxPages) ?: return
-        val rawPercent = ((currentPage - 1).toFloat() / maxPages.toFloat()) * 100f
+        val rawPercent = (currentPage.toFloat() / maxPages.toFloat()) * 100f
         val normalized = (rawPercent * 100f).roundToInt().coerceIn(0, 10000)
         positionPercentText = readingPositionPercent(normalized)
     }

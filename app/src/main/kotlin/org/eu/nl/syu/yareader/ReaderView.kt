@@ -4519,6 +4519,9 @@ class ReaderView : SurfaceView, Recyclable {
             val pageNo = mCurrentPageCache?.position?.pageNo?.plus(1) ?: -1
             if (pageCount > 0 && pageNo > 0) {
                 bmk.posText = "$pageNo/$pageCount"
+                if (pageNo >= pageCount) {
+                    bmk.percent = 10000
+                }
             }
             log.debug(
                 "getCurrentPositionBookmark: posText='${bmk.posText}', " +
