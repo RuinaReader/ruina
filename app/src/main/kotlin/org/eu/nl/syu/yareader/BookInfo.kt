@@ -528,13 +528,16 @@ class BookInfo() : Parcelable {
     }
 
     val isBookFileExists: Boolean
-        get() = fileInfo.isFileExists
+        get() = if (isStreamBook) !isFileMissing else fileInfo.isFileExists
 
     val isBookFileAvailable: Boolean
-        get() = fileInfo.isFileReadable
+        get() = if (isStreamBook) !isFileMissing else fileInfo.isFileReadable
 
     val isGhostBook: Boolean
         get() = !isBookFileExists
+
+    private val isStreamBook: Boolean
+        get() = fileInfo.pathNameWA?.startsWith("stream:/") == true
 
     override fun toString(): String {
         return ("BookInfo [fileInfo=${fileInfo}, lastPosition=${lastPosition}]")
