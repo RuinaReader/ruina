@@ -7,16 +7,24 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.SettingsPrefs
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.awaitBookList
+import org.eu.nl.syu.yareader.db.awaitLoadMissingBooks
+import org.eu.nl.syu.yareader.db.awaitPortBookInfo
+import org.eu.nl.syu.yareader.db.awaitRecentBooks
+import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
+import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBooksFromRecent
+import org.eu.nl.syu.yareader.db.awaitSearchBooks
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -71,14 +79,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _missingBook = MutableStateFlow<BookInfo?>(null)
     val missingBook: StateFlow<BookInfo?> = _missingBook.asStateFlow()
 
+    private val libraryRefreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     init {
         dbServiceAccessor.bind()
+        viewModelScope.launch {
+            libraryRefreshRequests.collectLatest {
+                refreshLibraryData()
+            }
+        }
         loadPersistedSorting()
         loadPersistedFilters()
-        loadRecentBooks()
-        loadCatalogBooks()
-        loadBookmarkBooks()
-        loadBookmarkEntries()
+        viewModelScope.launch {
+            refreshLibraryData()
+        }
     }
 
     private fun loadPersistedSorting() {
@@ -151,18 +165,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun loadRecentBooks() {
         _isLoading.value = true
-        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.loadRecentBooks(100, object : DBService.BooksLoadingCallback {
-                    override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                        viewModelScope.launch {
-                            _recentBooks.value = books?.toList() ?: emptyList()
-                            _isLoading.value = false
-                        }
-                    }
-                })
+        viewModelScope.launch {
+            try {
+                _recentBooks.value = dbServiceAccessor.awaitRecentBooks(100)
+            } finally {
+                _isLoading.value = false
             }
-        })
+        }
     }
 
     fun loadCatalogBooks() {
@@ -171,74 +180,76 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val filter = _filters.value
 
         _isLoading.value = true
-        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                if (query.isNotEmpty()) {
-                    binder.searchBooks(query, sort, object : DBService.BookSearchCallback {
-                        override fun onBooksFound(books: Collection<BookInfo>?) {
-                            handleCatalogBooksResult(books)
-                        }
-                    })
+        viewModelScope.launch {
+            try {
+                val books = if (query.isNotEmpty()) {
+                    dbServiceAccessor.awaitSearchBooks(query, sort)
                 } else {
-                    binder.loadBookList(sort, filter, object : DBService.BooksLoadingCallback {
-                        override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                            handleCatalogBooksResult(books)
-                        }
-                    })
+                    dbServiceAccessor.awaitBookList(sort, filter)
                 }
+                _catalogBooks.value = books
+            } finally {
+                _isLoading.value = false
             }
-        })
+        }
     }
 
     fun loadBookmarkBooks() {
-        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.loadBookList(
-                    DBService.BooksSorting(),
-                    DBService.BookFilters(),
-                    object : DBService.BooksLoadingCallback {
-                        override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                            viewModelScope.launch {
-                                _bookmarkBooks.value = books?.filter { it.bookmarkCount > 0 }?.toList() ?: emptyList()
-                            }
-                        }
-                    }
-                )
-            }
-        })
+        viewModelScope.launch {
+            val books = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+            _bookmarkBooks.value = books.filter { it.bookmarkCount > 0 }
+        }
     }
 
     fun loadBookmarkEntries() {
-        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.loadBookList(
-                    DBService.BooksSorting(),
-                    DBService.BookFilters(),
-                    object : DBService.BooksLoadingCallback {
-                        override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                            viewModelScope.launch {
-                                val entries = ArrayList<BookmarkEntry>()
-                                books?.forEach { book ->
-                                    book.allBookmarks.forEach { bm ->
-                                        if (bm.type != Bookmark.TYPE_LAST_POSITION) {
-                                            entries.add(BookmarkEntry(BookInfo(book), Bookmark(bm)))
-                                        }
-                                    }
-                                }
-                                _bookmarkEntries.value = entries
-                            }
-                        }
-                    }
-                )
+        viewModelScope.launch {
+            val books = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+            _bookmarkEntries.value = buildBookmarkEntries(books)
+        }
+    }
+
+    fun requestLibraryRefresh() {
+        libraryRefreshRequests.tryEmit(Unit)
+    }
+
+    private suspend fun refreshLibraryData() {
+        _isLoading.value = true
+        try {
+            val query = _searchQuery.value
+            val sort = _sorting.value
+            val filter = _filters.value
+            val recentBooks = dbServiceAccessor.awaitRecentBooks(100)
+            val catalogBooks = if (query.isNotEmpty()) {
+                dbServiceAccessor.awaitSearchBooks(query, sort)
+            } else {
+                dbServiceAccessor.awaitBookList(sort, filter)
             }
-        })
+            val allBooks = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+
+            _recentBooks.value = recentBooks
+            _catalogBooks.value = catalogBooks
+            _bookmarkBooks.value = allBooks.filter { it.bookmarkCount > 0 }
+            _bookmarkEntries.value = buildBookmarkEntries(allBooks)
+        } finally {
+            _isLoading.value = false
+        }
     }
 
     private fun handleCatalogBooksResult(books: Collection<BookInfo>?) {
-        viewModelScope.launch {
-            _catalogBooks.value = books?.toList() ?: emptyList()
-            _isLoading.value = false
+        _catalogBooks.value = books?.toList() ?: emptyList()
+        _isLoading.value = false
+    }
+
+    private fun buildBookmarkEntries(books: Collection<BookInfo>): List<BookmarkEntry> {
+        val entries = ArrayList<BookmarkEntry>()
+        books.forEach { book ->
+            book.allBookmarks.forEach { bookmark ->
+                if (bookmark.type != Bookmark.TYPE_LAST_POSITION) {
+                    entries.add(BookmarkEntry(BookInfo(book), Bookmark(bookmark)))
+                }
+            }
         }
+        return entries
     }
 
     fun updateSearchQuery(query: String) {
@@ -259,21 +270,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun syncMissingBooks(onComplete: (Int) -> Unit = {}) {
-        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.loadMissingBooks(object : DBService.BooksLoadingCallback {
-                    override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                        viewModelScope.launch {
-                            _catalogBooks.value = _catalogBooks.value.map { current ->
-                                val missing = books?.firstOrNull { it.id == current.id }
-                                if (missing != null) BookInfo(missing) else current
-                            }
-                            onComplete(books?.size ?: 0)
-                        }
-                    }
-                })
+        viewModelScope.launch {
+            val books = dbServiceAccessor.awaitLoadMissingBooks()
+            _catalogBooks.value = _catalogBooks.value.map { current ->
+                val missing = books.firstOrNull { it.id == current.id }
+                if (missing != null) BookInfo(missing) else current
             }
-        })
+            onComplete(books.size)
+        }
     }
 
     fun showMissingBook(book: BookInfo) {
@@ -287,23 +291,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun portMissingBookData(source: BookInfo, target: BookInfo, onComplete: (Boolean) -> Unit = {}) {
         val sourceId = source.id ?: return onComplete(false)
         val targetId = target.id ?: return onComplete(false)
-        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.portBookInfo(sourceId, targetId, object : DBService.BooleanResultCallback {
-                    override fun onResult(result: Boolean) {
-                        viewModelScope.launch {
-                            if (result) {
-                                loadRecentBooks()
-                                loadCatalogBooks()
-                                loadBookmarkBooks()
-                                loadBookmarkEntries()
-                            }
-                            onComplete(result)
-                        }
-                    }
-                })
+        viewModelScope.launch {
+            val result = dbServiceAccessor.awaitPortBookInfo(sourceId, targetId)
+            if (result) {
+                requestLibraryRefresh()
             }
-        })
+            onComplete(result)
+        }
     }
 
     fun removeBooksFromRecent(
@@ -314,19 +308,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             onComplete(true)
             return
         }
-        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.removeMultipleBooksFromRecent(books, object : DBService.BooksOperationCallback {
-                    override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
-                        val success = result?.values?.all { it } == true
-                        viewModelScope.launch {
-                            loadRecentBooks()
-                            onComplete(success)
-                        }
-                    }
-                })
-            }
-        })
+        viewModelScope.launch {
+            val result = dbServiceAccessor.awaitRemoveMultipleBooksFromRecent(books)
+            val success = result.values.all { it }
+            requestLibraryRefresh()
+            onComplete(success)
+        }
     }
 
     fun deleteBooks(
@@ -349,11 +336,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
             if (saveBookInfo || deletedBooks.isEmpty()) {
                 viewModelScope.launch {
-            loadRecentBooks()
-            loadCatalogBooks()
-            loadBookmarkBooks()
-            loadBookmarkEntries()
-            onComplete(
+                    requestLibraryRefresh()
+                    onComplete(
                         DeleteBooksResult(
                             deletedCount = deletedBooks.size,
                             deleteFailed = deleteFailed,
@@ -365,33 +349,21 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
 
             viewModelScope.launch {
-                dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        binder.removeMultipleBookInfo(deletedBooks, object : DBService.BooksOperationCallback {
-                            override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
-                                val infoDeleteFailed = ArrayList<BookInfo>()
-                                result?.forEach { (book, removed) ->
-                                    if (!removed) {
-                                        infoDeleteFailed.add(book)
-                                    }
-                                }
-                                viewModelScope.launch {
-                    loadRecentBooks()
-                    loadCatalogBooks()
-                    loadBookmarkBooks()
-                    loadBookmarkEntries()
-                    onComplete(
-                                        DeleteBooksResult(
-                                            deletedCount = deletedBooks.size,
-                                            deleteFailed = deleteFailed,
-                                            infoDeleteFailed = infoDeleteFailed
-                                        )
-                                    )
-                                }
-                            }
-                        })
+                val result = dbServiceAccessor.awaitRemoveMultipleBookInfo(deletedBooks)
+                val infoDeleteFailed = ArrayList<BookInfo>()
+                result.forEach { (book, removed) ->
+                    if (!removed) {
+                        infoDeleteFailed.add(book)
                     }
-                })
+                }
+                requestLibraryRefresh()
+                onComplete(
+                    DeleteBooksResult(
+                        deletedCount = deletedBooks.size,
+                        deleteFailed = deleteFailed,
+                        infoDeleteFailed = infoDeleteFailed
+                    )
+                )
             }
         }
     }

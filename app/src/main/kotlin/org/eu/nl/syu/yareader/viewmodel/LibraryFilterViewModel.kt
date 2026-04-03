@@ -12,8 +12,8 @@ import org.eu.nl.syu.yareader.CREngineNGBinding
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.db.Handbook
+import org.eu.nl.syu.yareader.db.awaitHandbook
 import android.content.Context
 
 class LibraryFilterViewModel : ViewModel() {
@@ -106,43 +106,35 @@ class LibraryFilterViewModel : ViewModel() {
 
     fun loadGenreHandbookWithContext(context: Context) {
         _isLoading.value = true
-        val h = Handbook(allowDuplicateIds = true)
-        
-        fun enumGenreFunc(genre: GenreRecord, level: Int) {
-            val prefix = "  ".repeat(level)
-            h.addEntry(genre.id.toLong(), "${prefix}${genre.name}")
-            if (genre.hasChilds()) {
-                for (child in genre.childs) {
-                    enumGenreFunc(child, level + 1)
-                }
-            }
-        }
+        viewModelScope.launch {
+            try {
+                val h = Handbook(allowDuplicateIds = true)
 
-        val genresCollection = GenresCollection.getInstance(context)
-        for ((_, genre) in genresCollection.collection) {
-            enumGenreFunc(genre, 0)
-        }
-
-        val type = if (_onlyReferencedGenres.value) 
-            DBService.HandbookType.HandbookReferencedGenre 
-            else DBService.HandbookType.HandbookUnsupportedGenres
-
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                // Fragment logic was more complex (merged Referenced + Unsupported)
-                // We'll simplify or match it if possible.
-                binder.getHandbook(DBService.HandbookType.HandbookUnsupportedGenres, object : DBService.HandbookLoadingCallback {
-                    override fun onHandbookLoaded(handbook: Handbook?) {
-                        handbook?.forEach { 
-                            h.addEntry(it.id + DBService.UnsupportedGenreIdBase, it.name) 
+                fun enumGenreFunc(genre: GenreRecord, level: Int) {
+                    val prefix = "  ".repeat(level)
+                    h.addEntry(genre.id.toLong(), "${prefix}${genre.name}")
+                    if (genre.hasChilds()) {
+                        for (child in genre.childs) {
+                            enumGenreFunc(child, level + 1)
                         }
-                        handbooks[SelectionMode.Genre] = h
-                        _handbookItems.value = h.toList()
-                        _isLoading.value = false
                     }
-                })
+                }
+
+                val genresCollection = GenresCollection.getInstance(context)
+                for ((_, genre) in genresCollection.collection) {
+                    enumGenreFunc(genre, 0)
+                }
+
+                val handbook = dbServiceAccessor?.awaitHandbook(DBService.HandbookType.HandbookUnsupportedGenres)
+                handbook?.forEach {
+                    h.addEntry(it.id + DBService.UnsupportedGenreIdBase, it.name)
+                }
+                handbooks[SelectionMode.Genre] = h
+                _handbookItems.value = h.toList()
+            } finally {
+                _isLoading.value = false
             }
-        })
+        }
     }
 
     private fun loadDbHandbook(mode: SelectionMode) {
@@ -154,22 +146,20 @@ class LibraryFilterViewModel : ViewModel() {
             else -> return
         }
 
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.getHandbook(type, object : DBService.HandbookLoadingCallback {
-                    override fun onHandbookLoaded(handbook: Handbook?) {
-                        if (handbook != null) {
-                            val sorted = if (mode == SelectionMode.Author) handbook.sortedBy { it.name } else handbook.toList()
-                            val h = Handbook()
-                            h.addAll(sorted)
-                            handbooks[mode] = h
-                            _handbookItems.value = sorted
-                        }
-                        _isLoading.value = false
-                    }
-                })
+        viewModelScope.launch {
+            try {
+                val handbook = dbServiceAccessor?.awaitHandbook(type)
+                if (handbook != null) {
+                    val sorted = if (mode == SelectionMode.Author) handbook.sortedBy { it.name } else handbook.toList()
+                    val h = Handbook()
+                    h.addAll(sorted)
+                    handbooks[mode] = h
+                    _handbookItems.value = sorted
+                }
+            } finally {
+                _isLoading.value = false
             }
-        })
+        }
     }
 
     fun toggleFilter(type: SelectionMode, checked: Boolean) {

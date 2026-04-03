@@ -5,7 +5,13 @@ import androidx.lifecycle.viewModelScope
 import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.awaitClearDefinitionHistory
+import org.eu.nl.syu.yareader.db.awaitClearTextSearchHistory
+import org.eu.nl.syu.yareader.db.awaitDefinitionHistory
+import org.eu.nl.syu.yareader.db.awaitRemoveDefinitionHistoryItem
+import org.eu.nl.syu.yareader.db.awaitSaveDefinitionHistoryItem
+import org.eu.nl.syu.yareader.db.awaitSaveTextSearchHistoryItem
+import org.eu.nl.syu.yareader.db.awaitTextSearchHistory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -45,27 +51,15 @@ class SearchViewModel : ViewModel() {
     fun getDefinitionHistory(): List<DBService.SearchHistoryItem> = _definitionHistory.value
 
     private fun loadHistory() {
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.loadTextSearchHistory(100, object : DBService.SearchHistoryLoadingCallback {
-                    override fun onHistoryLoaded(history: Collection<DBService.SearchHistoryItem>?) {
-                        _searchHistory.value = history?.toList() ?: emptyList()
-                    }
-                })
-            }
-        })
+        viewModelScope.launch {
+            _searchHistory.value = dbServiceAccessor?.awaitTextSearchHistory(100) ?: emptyList()
+        }
     }
 
     private fun loadDefinitionHistory() {
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.loadDefinitionHistory(100, object : DBService.SearchHistoryLoadingCallback {
-                    override fun onHistoryLoaded(history: Collection<DBService.SearchHistoryItem>?) {
-                        _definitionHistory.value = history?.toList() ?: emptyList()
-                    }
-                })
-            }
-        })
+        viewModelScope.launch {
+            _definitionHistory.value = dbServiceAccessor?.awaitDefinitionHistory(100) ?: emptyList()
+        }
     }
 
     fun performSearch(query: String, caseSensitive: Boolean) {
@@ -99,65 +93,50 @@ class SearchViewModel : ViewModel() {
             caseSensitive,
             false // wholeWords TODO
         )
-        
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.saveTextSearchHistoryItem(item, object : DBService.BooleanResultCallback {
-                    override fun onResult(result: Boolean) {
-                        if (result) loadHistory()
-                    }
-                })
+
+        viewModelScope.launch {
+            val accessor = dbServiceAccessor ?: return@launch
+            if (accessor.awaitSaveTextSearchHistoryItem(item)) {
+                loadHistory()
             }
-        })
+        }
     }
 
     fun clearHistory() {
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.clearTextSearchHistoryItem(object : DBService.BooleanResultCallback {
-                    override fun onResult(result: Boolean) {
-                        if (result) _searchHistory.value = emptyList()
-                    }
-                })
+        viewModelScope.launch {
+            val accessor = dbServiceAccessor ?: return@launch
+            if (accessor.awaitClearTextSearchHistory()) {
+                _searchHistory.value = emptyList()
             }
-        })
+        }
     }
 
     fun saveDefinitionLookup(query: String) {
         if (query.isBlank()) return
         val item = DBService.SearchHistoryItem(Utils.timeStamp(), query)
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.saveDefinitionHistoryItem(item, object : DBService.BooleanResultCallback {
-                    override fun onResult(result: Boolean) {
-                        if (result) loadDefinitionHistory()
-                    }
-                })
+        viewModelScope.launch {
+            val accessor = dbServiceAccessor ?: return@launch
+            if (accessor.awaitSaveDefinitionHistoryItem(item)) {
+                loadDefinitionHistory()
             }
-        })
+        }
     }
 
     fun removeDefinitionLookup(item: DBService.SearchHistoryItem) {
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.removeDefinitionHistoryItem(item, object : DBService.BooleanResultCallback {
-                    override fun onResult(result: Boolean) {
-                        if (result) loadDefinitionHistory()
-                    }
-                })
+        viewModelScope.launch {
+            val accessor = dbServiceAccessor ?: return@launch
+            if (accessor.awaitRemoveDefinitionHistoryItem(item)) {
+                loadDefinitionHistory()
             }
-        })
+        }
     }
 
     fun clearDefinitionHistory() {
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.clearDefinitionHistoryItem(object : DBService.BooleanResultCallback {
-                    override fun onResult(result: Boolean) {
-                        if (result) _definitionHistory.value = emptyList()
-                    }
-                })
+        viewModelScope.launch {
+            val accessor = dbServiceAccessor ?: return@launch
+            if (accessor.awaitClearDefinitionHistory()) {
+                _definitionHistory.value = emptyList()
             }
-        })
+        }
     }
 }

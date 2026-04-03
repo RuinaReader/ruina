@@ -35,8 +35,14 @@ import org.eu.nl.syu.yareader.ReadingSession
  */
 class DBServiceBinder(val service: DBService) : Binder() {
 
+    // Return a Handler that posts to the caller's looper when available,
+    // otherwise fall back to the main looper. Previously code used
+    // Handler(Looper.myLooper()!!) which throws NPE when the caller
+    // thread has no Looper (e.g. WorkManager worker thread).
+    private fun callerHandler(): Handler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
+
     fun loadBookInfo(fileInfo: FileInfo, callback: DBService.BookInfoLoadingCallback) {
-        service.loadBookInfo(FileInfo(fileInfo), callback, Handler(Looper.myLooper()!!))
+        service.loadBookInfo(FileInfo(fileInfo), callback, callerHandler())
     }
 
     /**
@@ -47,7 +53,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * If the callback is not null, the callback will be called even if no books are saved.
      */
     fun saveBookInfo(bookInfo: BookInfo, callback: DBService.BooleanResultCallback? = null) {
-        service.saveBookInfo(BookInfo(bookInfo), callback, Handler(Looper.myLooper()!!))
+        service.saveBookInfo(BookInfo(bookInfo), callback, callerHandler())
     }
 
     /**
@@ -61,7 +67,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         books: Collection<BookInfo>,
         callback: DBService.BooksOperationCallback? = null
     ) {
-        service.saveMultipleBookInfo(books, callback, Handler(Looper.myLooper()!!))
+        service.saveMultipleBookInfo(books, callback, callerHandler())
     }
 
     /**
@@ -72,7 +78,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be null.
      */
     fun findBooks(bookInfo: BookInfo, callback: DBService.BookSearchCallback) {
-        service.findBooks(bookInfo, callback, Handler(Looper.myLooper()!!))
+        service.findBooks(bookInfo, callback, callerHandler())
     }
 
     /**
@@ -83,7 +89,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be null.
      */
     fun findBooksByPathName(path: String, callback: DBService.BookSearchCallback) {
-        service.findBooksByPathName(path, callback, Handler(Looper.myLooper()!!))
+        service.findBooksByPathName(path, callback, callerHandler())
     }
 
     /**
@@ -94,11 +100,11 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be null.
      */
     fun findBooksByFingerprint(fingerprint: String, callback: DBService.BookSearchCallback) {
-        service.findBooksByFingerprint(fingerprint, callback, Handler(Looper.myLooper()!!))
+        service.findBooksByFingerprint(fingerprint, callback, callerHandler())
     }
 
     fun loadMissingBooks(callback: DBService.BooksLoadingCallback) {
-        service.loadMissingBooks(callback, Handler(Looper.myLooper()!!))
+        service.loadMissingBooks(callback, callerHandler())
     }
 
     fun updateBookPathByFingerprint(
@@ -114,16 +120,16 @@ class DBServiceBinder(val service: DBService) : Binder() {
             newDirPath,
             newFileName,
             callback,
-            Handler(Looper.myLooper()!!)
+            callerHandler()
         )
     }
 
     fun markBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
-        service.markBookMissing(bookId, callback, Handler(Looper.myLooper()!!))
+        service.markBookMissing(bookId, callback, callerHandler())
     }
 
     fun clearBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
-        service.clearBookMissing(bookId, callback, Handler(Looper.myLooper()!!))
+        service.clearBookMissing(bookId, callback, callerHandler())
     }
 
     fun portBookInfo(
@@ -131,7 +137,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         targetBookId: Long,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.portBookInfo(sourceBookId, targetBookId, callback, Handler(Looper.myLooper()!!))
+        service.portBookInfo(sourceBookId, targetBookId, callback, callerHandler())
     }
 
     /**
@@ -140,7 +146,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param callback callback to run when cover data is loaded
      */
     fun getBookCoverData(bookInfo: BookInfo, callback: DBService.BookCoverDataResultCallback) {
-        service.getBookCoverData(bookInfo, callback, Handler(Looper.myLooper()!!))
+        service.getBookCoverData(bookInfo, callback, callerHandler())
     }
 
     /**
@@ -154,7 +160,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         data: ByteArray?,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.saveBookCoverData(bookInfo, data, callback, Handler(Looper.myLooper()!!))
+        service.saveBookCoverData(bookInfo, data, callback, callerHandler())
     }
 
     /**
@@ -168,7 +174,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         covers: Map<BookInfo, ByteArray?>,
         callback: DBService.BooksOperationCallback? = null
     ) {
-        service.saveMultipleBookCoverData(covers, callback, Handler(Looper.myLooper()!!))
+        service.saveMultipleBookCoverData(covers, callback, callerHandler())
     }
 
     /**
@@ -176,7 +182,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param callback callback with success result
      */
     fun clearAllBookCovers(callback: DBService.BooleanResultCallback? = null) {
-        service.clearAllBookCovers(callback, Handler(Looper.myLooper()!!))
+        service.clearAllBookCovers(callback, callerHandler())
     }
 
     /**
@@ -187,7 +193,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no recent books are found. In this case, the `books` callback argument will be empty.
      */
     fun loadRecentBooks(maxCount: Int, callback: DBService.BooksLoadingCallback) {
-        service.loadRecentBooks(maxCount, callback, Handler(Looper.myLooper()!!))
+        service.loadRecentBooks(maxCount, callback, callerHandler())
     }
 
     /**
@@ -198,7 +204,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called regardless of result.
      */
     fun removeBooksFromRecent(bookInfo: BookInfo, callback: DBService.BooleanResultCallback) {
-        service.removeBooksFromRecent(bookInfo, callback, Handler(Looper.myLooper()!!))
+        service.removeBooksFromRecent(bookInfo, callback, callerHandler())
     }
 
     /**
@@ -210,7 +216,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         books: Collection<BookInfo>,
         callback: DBService.BooksOperationCallback? = null
     ) {
-        service.removeMultipleBooksFromRecent(books, callback, Handler(Looper.myLooper()!!))
+        service.removeMultipleBooksFromRecent(books, callback, callerHandler())
     }
 
     /**
@@ -226,7 +232,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         filters: DBService.BookFilters,
         callback: DBService.BooksLoadingCallback
     ) {
-        service.loadBookList(sorting, filters, callback, Handler(Looper.myLooper()!!))
+        service.loadBookList(sorting, filters, callback, callerHandler())
     }
 
     /**
@@ -235,7 +241,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param callback callback to run at the end of operation
      */
     fun removeBookInfo(bookInfo: BookInfo, callback: DBService.BooleanResultCallback? = null) {
-        service.removeBookInfo(bookInfo, callback, Handler(Looper.myLooper()!!))
+        service.removeBookInfo(bookInfo, callback, callerHandler())
     }
 
     /**
@@ -247,7 +253,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         books: Collection<BookInfo>,
         callback: DBService.BooksOperationCallback? = null
     ) {
-        service.removeMultipleBookInfo(books, callback, Handler(Looper.myLooper()!!))
+        service.removeMultipleBookInfo(books, callback, callerHandler())
     }
 
     /**
@@ -259,7 +265,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         handbookType: DBService.HandbookType,
         callback: DBService.HandbookLoadingCallback
     ) {
-        service.getHandbook(handbookType, callback, Handler(Looper.myLooper()!!))
+        service.getHandbook(handbookType, callback, callerHandler())
     }
 
     /**
@@ -270,7 +276,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no history are found. In this case, the `history` callback argument will be null.
      */
     fun loadBookSearchHistory(maxCount: Int, callback: DBService.SearchHistoryLoadingCallback) {
-        service.loadBookSearchHistory(maxCount, callback, Handler(Looper.myLooper()!!))
+        service.loadBookSearchHistory(maxCount, callback, callerHandler())
     }
 
     /**
@@ -284,7 +290,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.saveBookSearchHistoryItem(searchItem, callback, Handler(Looper.myLooper()!!))
+        service.saveBookSearchHistoryItem(searchItem, callback, callerHandler())
     }
 
     /**
@@ -298,7 +304,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.removeBookSearchHistoryItem(searchItem, callback, Handler(Looper.myLooper()!!))
+        service.removeBookSearchHistoryItem(searchItem, callback, callerHandler())
     }
 
     /**
@@ -308,7 +314,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called on any result.
      */
     fun clearBookSearchHistoryItem(callback: DBService.BooleanResultCallback? = null) {
-        service.clearBookSearchHistoryItem(callback, Handler(Looper.myLooper()!!))
+        service.clearBookSearchHistoryItem(callback, callerHandler())
     }
 
     /**
@@ -325,7 +331,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         sorting: DBService.BooksSorting,
         callback: DBService.BookSearchCallback
     ) {
-        service.searchBooks(searchQuery, sorting, callback, Handler(Looper.myLooper()!!))
+        service.searchBooks(searchQuery, sorting, callback, callerHandler())
     }
 
     /**
@@ -336,11 +342,11 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no history are found. In this case, the `history` callback argument will be null.
      */
     fun loadTextSearchHistory(maxCount: Int, callback: DBService.SearchHistoryLoadingCallback) {
-        service.loadTextSearchHistory(maxCount, callback, Handler(Looper.myLooper()!!))
+        service.loadTextSearchHistory(maxCount, callback, callerHandler())
     }
 
     fun loadDefinitionHistory(maxCount: Int, callback: DBService.SearchHistoryLoadingCallback) {
-        service.loadDefinitionHistory(maxCount, callback, Handler(Looper.myLooper()!!))
+        service.loadDefinitionHistory(maxCount, callback, callerHandler())
     }
 
     /**
@@ -354,14 +360,14 @@ class DBServiceBinder(val service: DBService) : Binder() {
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.saveTextSearchHistoryItem(searchItem, callback, Handler(Looper.myLooper()!!))
+        service.saveTextSearchHistoryItem(searchItem, callback, callerHandler())
     }
 
     fun saveDefinitionHistoryItem(
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.saveDefinitionHistoryItem(searchItem, callback, Handler(Looper.myLooper()!!))
+        service.saveDefinitionHistoryItem(searchItem, callback, callerHandler())
     }
 
     /**
@@ -375,7 +381,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.removeTextSearchHistoryItem(searchItem, callback, Handler(Looper.myLooper()!!))
+        service.removeTextSearchHistoryItem(searchItem, callback, callerHandler())
     }
 
     /**
@@ -385,18 +391,18 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called on any result.
      */
     fun clearTextSearchHistoryItem(callback: DBService.BooleanResultCallback? = null) {
-        service.clearTextSearchHistoryItem(callback, Handler(Looper.myLooper()!!))
+        service.clearTextSearchHistoryItem(callback, callerHandler())
     }
 
     fun removeDefinitionHistoryItem(
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.removeDefinitionHistoryItem(searchItem, callback, Handler(Looper.myLooper()!!))
+        service.removeDefinitionHistoryItem(searchItem, callback, callerHandler())
     }
 
     fun clearDefinitionHistoryItem(callback: DBService.BooleanResultCallback? = null) {
-        service.clearDefinitionHistoryItem(callback, Handler(Looper.myLooper()!!))
+        service.clearDefinitionHistoryItem(callback, callerHandler())
     }
 
     /**
@@ -406,7 +412,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no books are found. In this case, the `result` callback argument will be empty.
      */
     fun getCurrentBook(callback: DBService.StringResultCallback) {
-        service.getCurrentBook(callback, Handler(Looper.myLooper()!!))
+        service.getCurrentBook(callback, callerHandler())
     }
 
     /**
@@ -422,7 +428,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         timestamp: Long,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.setCurrentBook(filePath, timestamp, callback, Handler(Looper.myLooper()!!))
+        service.setCurrentBook(filePath, timestamp, callback, callerHandler())
     }
 
     /**
@@ -432,7 +438,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if error occurred. In this case, the `result` callback argument will be false.
      */
     fun unsetCurrentBook(callback: DBService.BooleanResultCallback? = null) {
-        service.unsetCurrentBook(callback, Handler(Looper.myLooper()!!))
+        service.unsetCurrentBook(callback, callerHandler())
     }
 
     /**
@@ -457,19 +463,19 @@ class DBServiceBinder(val service: DBService) : Binder() {
     }
 
     fun saveReadingSession(session: ReadingSession, callback: DBService.BooleanResultCallback? = null) {
-        service.saveReadingSession(session, callback, Handler(Looper.myLooper()!!))
+        service.saveReadingSession(session, callback, callerHandler())
     }
 
     fun loadGlobalReadingHistory(callback: DBService.ReadingSessionsLoadingCallback) {
-        service.loadGlobalReadingHistory(callback, Handler(Looper.myLooper()!!))
+        service.loadGlobalReadingHistory(callback, callerHandler())
     }
 
     fun loadBookReadingHistory(bookId: Long, callback: DBService.ReadingSessionsLoadingCallback) {
-        service.loadBookReadingHistory(bookId, callback, Handler(Looper.myLooper()!!))
+        service.loadBookReadingHistory(bookId, callback, callerHandler())
     }
 
     fun deleteReadingSessionsByBookAndDay(bookId: Long, dayStart: Long, dayEnd: Long, callback: DBService.BooleanResultCallback? = null) {
-        service.deleteReadingSessionsByBookAndDay(bookId, dayStart, dayEnd, callback, Handler(Looper.myLooper()!!))
+        service.deleteReadingSessionsByBookAndDay(bookId, dayStart, dayEnd, callback, callerHandler())
     }
 
 }

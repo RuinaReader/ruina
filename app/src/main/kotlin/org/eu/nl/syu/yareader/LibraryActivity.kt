@@ -508,8 +508,7 @@ open class LibraryActivity : AppCompatActivity() {
 
             LaunchedEffect(libraryRefreshRequestToken) {
                 if (libraryRefreshRequestToken > 0) {
-                    libraryViewModel.loadRecentBooks()
-                    libraryViewModel.loadCatalogBooks()
+                    libraryViewModel.requestLibraryRefresh()
                 }
             }
 
@@ -661,7 +660,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     navController.navigate(LibraryRoutes.History)
                                 },
                                 onShowBookmarks = {
-                                    libraryViewModel.loadBookmarkEntries()
+                                    libraryViewModel.requestLibraryRefresh()
                                     navController.navigate("bookmarks")
                                 },
                                 onShowDebug = {
@@ -826,8 +825,7 @@ open class LibraryActivity : AppCompatActivity() {
                                                     object : DBService.BooleanResultCallback {
                                                         override fun onResult(result: Boolean) {
                                                             if (result) {
-                                                                libraryViewModel.loadRecentBooks()
-                                                                libraryViewModel.loadCatalogBooks()
+                                                                libraryViewModel.requestLibraryRefresh()
                                                                 loadedBookInfo = BookInfo(updated)
                                                                 if (targetPage > 0) {
                                                                     mRouteReaderView?.jumpToPage(targetPage)
@@ -847,7 +845,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     onShowBookmarks = { book ->
                                         val bookId = book.id ?: return@BookInfoScreen
-                                        libraryViewModel.loadBookmarkEntries()
+                                        libraryViewModel.requestLibraryRefresh()
                                         navController.navigate("bookmarks/$bookId")
                                     }
                                 )
@@ -1385,8 +1383,7 @@ open class LibraryActivity : AppCompatActivity() {
             readerView.onUiThemeOrLanguageChanged()
         }
         applyWindowInsets()
-        libraryViewModel.loadRecentBooks()
-        libraryViewModel.loadCatalogBooks()
+        libraryViewModel.requestLibraryRefresh()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

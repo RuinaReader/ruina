@@ -28,16 +28,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.BackgroundThread
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ReadingSession
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
+import org.eu.nl.syu.yareader.db.awaitFindBooks
+import org.eu.nl.syu.yareader.db.awaitBookReadingHistory
+import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.max
+import kotlinx.coroutines.launch
 
 data class DayStats(val label: String, val dayStart: Long, val segments: List<Pair<Long, Long>>)
 
@@ -110,35 +112,20 @@ fun ReadingHistoryScreen(
     var selectedDayStart by remember { mutableStateOf<Long?>(null) }
     val bookTitleCache = remember { mutableStateMapOf<Long, String>() }
     var sessionToDelete by remember { mutableStateOf<CombinedSession?>(null) }
+    val coroutineScope = rememberCoroutineScope()
 
     val chartData = remember(readingSessions, weekOffset) {
         calculateChartData(readingSessions, weekOffset)
     }
 
     LaunchedEffect(dbServiceAccessor, bookId) {
-        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                if (bookId != null) {
-                    binder.loadBookReadingHistory(bookId, object : DBService.ReadingSessionsLoadingCallback {
-                        override fun onSessionsLoaded(sessions: List<ReadingSession>) {
-                            BackgroundThread.postGUI {
-                                readingSessions = sessions
-                                selectedDayStart = null
-                            }
-                        }
-                    })
-                } else {
-                    binder.loadGlobalReadingHistory(object : DBService.ReadingSessionsLoadingCallback {
-                        override fun onSessionsLoaded(sessions: List<ReadingSession>) {
-                            BackgroundThread.postGUI {
-                                readingSessions = sessions
-                                selectedDayStart = null
-                            }
-                        }
-                    })
-                }
-            }
-        })
+        val sessions = when {
+            dbServiceAccessor == null -> emptyList()
+            bookId != null -> dbServiceAccessor.awaitBookReadingHistory(bookId)
+            else -> dbServiceAccessor.awaitGlobalReadingHistory()
+        }
+        readingSessions = sessions
+        selectedDayStart = null
     }
 
     Scaffold(
@@ -279,30 +266,23 @@ fun ReadingHistoryScreen(
                 text = { Text(stringResource(R.string.delete_reading_history_confirm)) },
                 confirmButton = {
                     TextButton(onClick = {
-                        val dayBoundaries = getDayBoundaries(session.lastStartTime)
-                        dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-                            override fun run(binder: DBServiceBinder) {
-                                binder.deleteReadingSessionsByBookAndDay(
+                        coroutineScope.launch {
+                            val dayBoundaries = getDayBoundaries(session.lastStartTime)
+                            val accessor = dbServiceAccessor
+                            if (accessor != null && accessor.awaitDeleteReadingSessionsByBookAndDay(
                                     session.bookId,
                                     dayBoundaries.first,
-                                    dayBoundaries.second,
-                                    object : DBService.BooleanResultCallback {
-                                        override fun onResult(result: Boolean) {
-                                            if (result) {
-                                                BackgroundThread.postGUI {
-                                                    readingSessions = readingSessions.filterNot { rs ->
-                                                        rs.bookId == session.bookId &&
-                                                        rs.startTime >= dayBoundaries.first &&
-                                                        rs.startTime < dayBoundaries.second
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                    dayBoundaries.second
                                 )
+                            ) {
+                                readingSessions = readingSessions.filterNot { rs ->
+                                    rs.bookId == session.bookId &&
+                                        rs.startTime >= dayBoundaries.first &&
+                                        rs.startTime < dayBoundaries.second
+                                }
                             }
-                        })
-                        sessionToDelete = null
+                            sessionToDelete = null
+                        }
                     }) {
                         Text(stringResource(R.string.delete))
                     }
@@ -362,19 +342,13 @@ fun HistoryItemView(
             } else {
                 Text(text = "Loading title...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LaunchedEffect(item.bookId) {
-                    dbServiceAccessor?.runWithService(object : DBServiceAccessor.Callback {
-                        override fun run(binder: DBServiceBinder) {
-                            val fakeBookInfo = BookInfo().apply { id = item.bookId }
-                            binder.findBooks(fakeBookInfo, object : DBService.BookSearchCallback {
-                                override fun onBooksFound(books: Collection<BookInfo>?) {
-                                    BackgroundThread.postGUI {
-                                        val title = books?.firstOrNull()?.title ?: "Unknown Book"
-                                        bookTitleCache[item.bookId] = title
-                                    }
-                                }
-                            })
-                        }
-                    })
+                    val title = if (dbServiceAccessor != null) {
+                        val fakeBookInfo = BookInfo().apply { id = item.bookId }
+                        dbServiceAccessor.awaitFindBooks(fakeBookInfo).firstOrNull()?.title ?: "Unknown Book"
+                    } else {
+                        "Unknown Book"
+                    }
+                    bookTitleCache[item.bookId] = title
                 }
             }
         }

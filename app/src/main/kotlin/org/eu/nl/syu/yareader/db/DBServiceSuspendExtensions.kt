@@ -1,0 +1,262 @@
+package org.eu.nl.syu.yareader.db
+
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.FileInfo
+import org.eu.nl.syu.yareader.ReadingSession
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+private fun <T> resumeIfActive(
+    continuation: CancellableContinuation<T>,
+    value: T
+) {
+    if (continuation.isActive) {
+        continuation.resume(value)
+    }
+}
+
+private suspend inline fun <T> DBServiceAccessor.awaitResult(
+    crossinline call: (DBServiceBinder, CancellableContinuation<T>) -> Unit
+): T = suspendCancellableCoroutine { continuation ->
+    runWithService(object : DBServiceAccessor.Callback {
+        override fun run(binder: DBServiceBinder) {
+            try {
+                call(binder, continuation)
+            } catch (throwable: Throwable) {
+                if (continuation.isActive) {
+                    continuation.resumeWithException(throwable)
+                }
+            }
+        }
+    })
+}
+
+suspend fun DBServiceAccessor.awaitLoadBookInfo(fileInfo: FileInfo): BookInfo? =
+    awaitResult { binder, continuation ->
+        binder.loadBookInfo(FileInfo(fileInfo), object : DBService.BookInfoLoadingCallback {
+            override fun onBooksInfoLoaded(bookInfo: BookInfo?) {
+                resumeIfActive(continuation, bookInfo)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitFindBooks(bookInfo: BookInfo): List<BookInfo> =
+    awaitResult { binder, continuation ->
+        binder.findBooks(BookInfo(bookInfo), object : DBService.BookSearchCallback {
+            override fun onBooksFound(books: Collection<BookInfo>?) {
+                resumeIfActive(continuation, books?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitFindBooksByPathName(path: String): List<BookInfo> =
+    awaitResult { binder, continuation ->
+        binder.findBooksByPathName(path, object : DBService.BookSearchCallback {
+            override fun onBooksFound(books: Collection<BookInfo>?) {
+                resumeIfActive(continuation, books?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitFindBooksByFingerprint(fingerprint: String): List<BookInfo> =
+    awaitResult { binder, continuation ->
+        binder.findBooksByFingerprint(fingerprint, object : DBService.BookSearchCallback {
+            override fun onBooksFound(books: Collection<BookInfo>?) {
+                resumeIfActive(continuation, books?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitRecentBooks(maxCount: Int): List<BookInfo> =
+    awaitResult { binder, continuation ->
+        binder.loadRecentBooks(maxCount, object : DBService.BooksLoadingCallback {
+            override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                resumeIfActive(continuation, books?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitBookList(
+    sorting: DBService.BooksSorting,
+    filters: DBService.BookFilters
+): List<BookInfo> =
+    awaitResult { binder, continuation ->
+        binder.loadBookList(sorting, filters.copy(), object : DBService.BooksLoadingCallback {
+            override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                resumeIfActive(continuation, books?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitSearchBooks(
+    query: String,
+    sorting: DBService.BooksSorting
+): List<BookInfo> =
+    awaitResult { binder, continuation ->
+        binder.searchBooks(query, sorting, object : DBService.BookSearchCallback {
+            override fun onBooksFound(books: Collection<BookInfo>?) {
+                resumeIfActive(continuation, books?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitHandbook(type: DBService.HandbookType): Handbook? =
+    awaitResult { binder, continuation ->
+        binder.getHandbook(type, object : DBService.HandbookLoadingCallback {
+            override fun onHandbookLoaded(handbook: Handbook?) {
+                resumeIfActive(continuation, handbook)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitBookReadingHistory(bookId: Long): List<ReadingSession> =
+    awaitResult { binder, continuation ->
+        binder.loadBookReadingHistory(bookId, object : DBService.ReadingSessionsLoadingCallback {
+            override fun onSessionsLoaded(sessions: List<ReadingSession>) {
+                resumeIfActive(continuation, sessions)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitGlobalReadingHistory(): List<ReadingSession> =
+    awaitResult { binder, continuation ->
+        binder.loadGlobalReadingHistory(object : DBService.ReadingSessionsLoadingCallback {
+            override fun onSessionsLoaded(sessions: List<ReadingSession>) {
+                resumeIfActive(continuation, sessions)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitDeleteReadingSessionsByBookAndDay(
+    bookId: Long,
+    dayStart: Long,
+    dayEnd: Long
+): Boolean = awaitResult { binder, continuation ->
+    binder.deleteReadingSessionsByBookAndDay(
+        bookId,
+        dayStart,
+        dayEnd,
+        object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                resumeIfActive(continuation, result)
+            }
+        }
+    )
+}
+
+suspend fun DBServiceAccessor.awaitTextSearchHistory(maxCount: Int): List<DBService.SearchHistoryItem> =
+    awaitResult { binder, continuation ->
+        binder.loadTextSearchHistory(maxCount, object : DBService.SearchHistoryLoadingCallback {
+            override fun onHistoryLoaded(history: Collection<DBService.SearchHistoryItem>?) {
+                resumeIfActive(continuation, history?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitDefinitionHistory(maxCount: Int): List<DBService.SearchHistoryItem> =
+    awaitResult { binder, continuation ->
+        binder.loadDefinitionHistory(maxCount, object : DBService.SearchHistoryLoadingCallback {
+            override fun onHistoryLoaded(history: Collection<DBService.SearchHistoryItem>?) {
+                resumeIfActive(continuation, history?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitSaveTextSearchHistoryItem(
+    searchItem: DBService.SearchHistoryItem
+): Boolean = awaitResult { binder, continuation ->
+    binder.saveTextSearchHistoryItem(searchItem, object : DBService.BooleanResultCallback {
+        override fun onResult(result: Boolean) {
+            resumeIfActive(continuation, result)
+        }
+    })
+}
+
+suspend fun DBServiceAccessor.awaitClearTextSearchHistory(): Boolean =
+    awaitResult { binder, continuation ->
+        binder.clearTextSearchHistoryItem(object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitSaveDefinitionHistoryItem(
+    searchItem: DBService.SearchHistoryItem
+): Boolean = awaitResult { binder, continuation ->
+    binder.saveDefinitionHistoryItem(searchItem, object : DBService.BooleanResultCallback {
+        override fun onResult(result: Boolean) {
+            resumeIfActive(continuation, result)
+        }
+    })
+}
+
+suspend fun DBServiceAccessor.awaitRemoveDefinitionHistoryItem(
+    item: DBService.SearchHistoryItem
+): Boolean = awaitResult { binder, continuation ->
+    binder.removeDefinitionHistoryItem(item, object : DBService.BooleanResultCallback {
+        override fun onResult(result: Boolean) {
+            resumeIfActive(continuation, result)
+        }
+    })
+}
+
+suspend fun DBServiceAccessor.awaitClearDefinitionHistory(): Boolean =
+    awaitResult { binder, continuation ->
+        binder.clearDefinitionHistoryItem(object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitLoadMissingBooks(): List<BookInfo> =
+    awaitResult { binder, continuation ->
+        binder.loadMissingBooks(object : DBService.BooksLoadingCallback {
+            override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                resumeIfActive(continuation, books?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitSaveBookInfo(bookInfo: BookInfo): Boolean =
+    awaitResult { binder, continuation ->
+        binder.saveBookInfo(BookInfo(bookInfo), object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitRemoveMultipleBooksFromRecent(
+    books: Collection<BookInfo>
+): Map<BookInfo, Boolean> = awaitResult { binder, continuation ->
+    binder.removeMultipleBooksFromRecent(books.toList(), object : DBService.BooksOperationCallback {
+        override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
+            resumeIfActive(continuation, result.orEmpty())
+        }
+    })
+}
+
+suspend fun DBServiceAccessor.awaitRemoveMultipleBookInfo(
+    books: Collection<BookInfo>
+): Map<BookInfo, Boolean> = awaitResult { binder, continuation ->
+    binder.removeMultipleBookInfo(books.toList(), object : DBService.BooksOperationCallback {
+        override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
+            resumeIfActive(continuation, result.orEmpty())
+        }
+    })
+}
+
+suspend fun DBServiceAccessor.awaitPortBookInfo(
+    sourceBookId: Long,
+    targetBookId: Long
+): Boolean = awaitResult { binder, continuation ->
+    binder.portBookInfo(sourceBookId, targetBookId, object : DBService.BooleanResultCallback {
+        override fun onResult(result: Boolean) {
+            resumeIfActive(continuation, result)
+        }
+    })
+}
