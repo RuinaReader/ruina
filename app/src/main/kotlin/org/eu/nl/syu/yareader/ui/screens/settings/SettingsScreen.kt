@@ -44,11 +44,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
@@ -264,6 +266,18 @@ fun MainSettings(
                 icon = Icons.Filled.BugReport,
                 title = stringResource(R.string.title_debug),
                 onClick = { onNavigate(SettingsSubScreen.Debug) }
+            )
+        }
+        item {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.version_s, BuildConfig.VERSION_NAME),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
         }
     }

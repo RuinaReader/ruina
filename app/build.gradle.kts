@@ -7,6 +7,13 @@ plugins {
     id("kotlin-parcelize")
 }
 
+val gitCommitCount = providers.exec {
+    workingDir = rootDir
+    commandLine("git", "rev-list", "--count", "HEAD")
+}.standardOutput.asText.map { output ->
+    output.trim().toIntOrNull() ?: 0
+}
+
 android {
     namespace = "org.eu.nl.syu.yareader"
     compileSdk = 36
@@ -28,11 +35,6 @@ android {
         applicationId = "org.eu.nl.syu.yareader"
         minSdk = 23
         targetSdk = 35
-        // 1.2.3   -> 01020300
-        // 1.2.3.0 -> 01020300
-        // 1.2.3.4 -> 01020304
-        versionCode = 80600
-        versionName = "0.8.6"
 
         val abiFilterProp = project.findProperty("android.injected.abiFilters") as? String
         if (!abiFilterProp.isNullOrEmpty()) {
@@ -147,6 +149,15 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.forEach { output ->
+            output.versionCode.set(gitCommitCount)
+            output.versionName.set(gitCommitCount.map { it.toString() })
+        }
     }
 }
 
