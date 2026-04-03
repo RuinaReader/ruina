@@ -21,13 +21,14 @@ import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 @Composable
 fun ImportProgressScreen(
     libraryProcessingAccessor: LibraryProcessingAccessor,
+    initialTaskNameResId: Int? = null,
+    onStartProcessing: (() -> Unit)? = null,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val activity = context as? FragmentActivity
 
-    var taskNameResId by remember { mutableStateOf<Int?>(null) }
     var errorResId by remember { mutableStateOf<Int?>(null) }
     
     var progressPercent by remember { mutableIntStateOf(0) }
@@ -36,6 +37,9 @@ fun ImportProgressScreen(
     var progressTotalFiles by remember { mutableIntStateOf(0) }
     var currentItem by remember { mutableStateOf("") }
     var completed by remember { mutableStateOf(false) }
+    var currentTaskNameResId by remember { mutableStateOf(initialTaskNameResId) }
+
+    val currentOnStartProcessing by rememberUpdatedState(onStartProcessing)
 
     // Lock screen orientation while processing
     DisposableEffect(Unit) {
@@ -58,15 +62,18 @@ fun ImportProgressScreen(
         
         val progressCallback = object : LibraryProcessingBinder.ProcessingProgressCallback {
             override fun onStarted() {
+                completed = false
             }
 
             override fun onItemProcessing(item: String) {
+                completed = false
                 currentItem = item
             }
 
             override fun onItemProcessed(item: String, status: LibraryProcessingBinder.ItemStatus) {}
 
             override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) {
+                completed = false
                 progressPercent = percent
                 progressAddedCount = addedCount
                 progressSkippedCount = skippedCount
@@ -74,19 +81,12 @@ fun ImportProgressScreen(
             }
 
             override fun onDone() {
-                libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
-                    override fun run(binder: LibraryProcessingBinder) {
-                        val status = binder.getProcessStatus()
-                        BackgroundThread.postGUI {
-                            completed = status.completed
-                            progressPercent = status.percent
-                            progressAddedCount = status.addedCount
-                            progressSkippedCount = status.skippedCount
-                            progressTotalFiles = status.totalFiles
-                            currentItem = status.currentItem
-                        }
+                BackgroundThread.postGUI {
+                    completed = true
+                    if (progressPercent < 100) {
+                        progressPercent = 100
                     }
-                })
+                }
             }
 
             override fun onError(errorStatus: LibraryProcessingBinder.ErrorStatus) {
@@ -102,24 +102,27 @@ fun ImportProgressScreen(
 
         libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
             override fun run(binder: LibraryProcessingBinder) {
+                binder.registerProgressCallback(progressCallback, handler)
+                currentOnStartProcessing?.invoke()
                 val status = binder.getProcessStatus()
                 BackgroundThread.postGUI {
-                    completed = status.completed
-                    progressPercent = status.percent
-                    progressAddedCount = status.addedCount
-                    progressSkippedCount = status.skippedCount
-                    progressTotalFiles = status.totalFiles
-                    currentItem = status.currentItem
-                    
-                    taskNameResId = when (status.lastOperation) {
-                        LibraryProcessingBinder.OperationType.None -> null
+                    val isActive = status.isBusy || (status.started && !status.completed)
+                    currentTaskNameResId = when (status.lastOperation) {
+                        LibraryProcessingBinder.OperationType.None -> currentTaskNameResId
                         LibraryProcessingBinder.OperationType.FolderCopy,
                         LibraryProcessingBinder.OperationType.FileCopy -> R.string.copy_process
                         LibraryProcessingBinder.OperationType.FolderLink -> R.string.indexing_process
                         LibraryProcessingBinder.OperationType.ImportFonts -> R.string.copy_fonts
                     }
+                    if (isActive) {
+                        completed = status.completed
+                        progressPercent = status.percent
+                        progressAddedCount = status.addedCount
+                        progressSkippedCount = status.skippedCount
+                        progressTotalFiles = status.totalFiles
+                        currentItem = status.currentItem
+                    }
                 }
-                binder.registerProgressCallback(progressCallback, handler)
             }
         })
         
@@ -139,8 +142,8 @@ fun ImportProgressScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        if (taskNameResId != null) {
-            Text(stringResource(taskNameResId!!), style = MaterialTheme.typography.titleLarge)
+        if (currentTaskNameResId != null) {
+            Text(stringResource(currentTaskNameResId!!), style = MaterialTheme.typography.titleLarge)
         }
 
         Spacer(modifier = Modifier.height(32.dp))

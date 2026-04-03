@@ -213,24 +213,22 @@ class LibraryProcessingService : AbstractService("library") {
     }
 
     internal fun copyFolder(folderUri: Uri) {
+        synchronized(mLocker) {
+            if (mBusy) {
+                mProgressCallback?.let {
+                    mCallbackHandler?.post {
+                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
+                    }
+                }
+                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
+                return
+            }
+            mProcessStatus.reset()
+            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderCopy
+            mBusy = true
+        }
         postTask(object : AbstractTask("copyFolder") {
             override fun work() {
-                synchronized(mLocker) {
-                    mProcessStatus.reset()
-                    if (mBusy) {
-                        mProgressCallback?.let {
-                            mCallbackHandler?.post {
-                                it.onError(
-                                    LibraryProcessingBinder.ErrorStatus.Busy
-                                )
-                            }
-                        }
-                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                        return
-                    }
-                    mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderCopy
-                    mBusy = true
-                }
                 val pseudoFolderName = "${folderUri.path}"
                 // enumerate files in folder
                 val files = ArrayList<DocumentFile>()
@@ -282,24 +280,22 @@ class LibraryProcessingService : AbstractService("library") {
     }
 
     internal fun copyFile(fileUri: Uri) {
+        synchronized(mLocker) {
+            if (mBusy) {
+                mProgressCallback?.let {
+                    mCallbackHandler?.post {
+                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
+                    }
+                }
+                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
+                return
+            }
+            mProcessStatus.reset()
+            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FileCopy
+            mBusy = true
+        }
         postTask(object : AbstractTask("copyFile") {
             override fun work() {
-                synchronized(mLocker) {
-                    mProcessStatus.reset()
-                    if (mBusy) {
-                        mProgressCallback?.let {
-                            mCallbackHandler?.post {
-                                it.onError(
-                                    LibraryProcessingBinder.ErrorStatus.Busy
-                                )
-                            }
-                        }
-                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                        return
-                    }
-                    mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FileCopy
-                    mBusy = true
-                }
                 val pseudoFileName = "${fileUri.path}"
                 val files = ArrayList<DocumentFile>(1)
                 try {
@@ -317,24 +313,22 @@ class LibraryProcessingService : AbstractService("library") {
     }
 
     internal fun indexFolder(folderPath: String) {
+        synchronized(mLocker) {
+            if (mBusy) {
+                mProgressCallback?.let {
+                    mCallbackHandler?.post {
+                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
+                    }
+                }
+                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
+                return
+            }
+            mProcessStatus.reset()
+            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderLink
+            mBusy = true
+        }
         postTask(object : AbstractTask("indexFolder") {
             override fun work() {
-                synchronized(mLocker) {
-                    mProcessStatus.reset()
-                    if (mBusy) {
-                        mProgressCallback?.let {
-                            mCallbackHandler?.post {
-                                it.onError(
-                                    LibraryProcessingBinder.ErrorStatus.Busy
-                                )
-                            }
-                        }
-                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                        return
-                    }
-                    mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderLink
-                    mBusy = true
-                }
                 indexFolderImpl(folderPath)
                 synchronized(mLocker) {
                     mBusy = false
@@ -344,24 +338,22 @@ class LibraryProcessingService : AbstractService("library") {
     }
 
     internal fun indexFolderUri(folderUri: Uri, forceImport: Boolean = false) {
+        synchronized(mLocker) {
+            if (mBusy) {
+                mProgressCallback?.let {
+                    mCallbackHandler?.post {
+                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
+                    }
+                }
+                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
+                return
+            }
+            mProcessStatus.reset()
+            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderLink
+            mBusy = true
+        }
         postTask(object : AbstractTask("indexFolderUri") {
             override fun work() {
-                synchronized(mLocker) {
-                    mProcessStatus.reset()
-                    if (mBusy) {
-                        mProgressCallback?.let {
-                            mCallbackHandler?.post {
-                                it.onError(
-                                    LibraryProcessingBinder.ErrorStatus.Busy
-                                )
-                            }
-                        }
-                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                        return
-                    }
-                    mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderLink
-                    mBusy = true
-                }
                 try {
                     indexFolderUriImpl(folderUri, forceImport)
                 } catch (e: Exception) {
@@ -386,24 +378,22 @@ class LibraryProcessingService : AbstractService("library") {
     }
 
     internal fun importFonts(folderUri: Uri) {
+        synchronized(mLocker) {
+            if (mBusy) {
+                mProgressCallback?.let {
+                    mCallbackHandler?.post {
+                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
+                    }
+                }
+                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
+                return
+            }
+            mProcessStatus.reset()
+            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.ImportFonts
+            mBusy = true
+        }
         postTask(object : AbstractTask("importFonts") {
             override fun work() {
-                synchronized(mLocker) {
-                    mProcessStatus.reset()
-                    if (mBusy) {
-                        mProgressCallback?.let {
-                            mCallbackHandler?.post {
-                                it.onError(
-                                    LibraryProcessingBinder.ErrorStatus.Busy
-                                )
-                            }
-                        }
-                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                        return
-                    }
-                    mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.ImportFonts
-                    mBusy = true
-                }
                 val pseudoFolderName = "${folderUri.path}"
                 // enumerate files in folder
                 val files = ArrayList<DocumentFile>()

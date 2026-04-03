@@ -55,6 +55,8 @@ fun ImportScreen(
     var intFontsFound by remember { mutableIntStateOf(0) }
     var permissionsGranted by remember { mutableStateOf(Utils.checkStoragePermissions(context)) }
     var isImportProgressVisible by remember { mutableStateOf(false) }
+    var pendingImportAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingImportTaskNameResId by remember { mutableStateOf<Int?>(null) }
 
     val libraryProcessingAccessor = remember { LibraryProcessingAccessor(context) }
 
@@ -144,25 +146,34 @@ fun ImportScreen(
         }
     }
 
-    val startImport = { action: (LibraryProcessingBinder) -> Unit ->
+    val startImport = { taskNameResId: Int?, action: () -> Unit ->
         ensurePostNotificationsAllowed()
-        libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
-            override fun run(binder: LibraryProcessingBinder) {
-                action(binder)
-            }
-        })
+        pendingImportTaskNameResId = taskNameResId
+        pendingImportAction = action
         isImportProgressVisible = true
     }
 
     val fileCopyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { uri -> startImport { it.copyFile(uri) } }
+            result.data?.data?.let { uri -> startImport(R.string.copy_process) {
+                libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                    override fun run(binder: LibraryProcessingBinder) {
+                        binder.copyFile(uri)
+                    }
+                })
+            } }
         }
     }
 
     val folderCopyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { uri -> startImport { it.copyFolder(uri) } }
+            result.data?.data?.let { uri -> startImport(R.string.copy_process) {
+                libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                    override fun run(binder: LibraryProcessingBinder) {
+                        binder.copyFolder(uri)
+                    }
+                })
+            } }
         }
     }
 
@@ -173,7 +184,13 @@ fun ImportScreen(
                 if (absolutePath != null) {
                     val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     context.contentResolver.takePersistableUriPermission(libUri, takeFlags)
-                    startImport { it.indexFolder(absolutePath) }
+                    startImport(R.string.indexing_process) {
+                        libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                            override fun run(binder: LibraryProcessingBinder) {
+                                binder.indexFolder(absolutePath)
+                            }
+                        })
+                    }
                 } else {
                     val dialog = MessageDialog(R.string.error)
                     dialog.setMessage(context.getString(R.string.failed_to_convert_document_tree_path_to_absolute_folder_path_, libUri.path))
@@ -186,7 +203,13 @@ fun ImportScreen(
 
     val importFontsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { uri -> startImport { it.importFonts(uri) } }
+            result.data?.data?.let { uri -> startImport(R.string.copy_fonts) {
+                libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                    override fun run(binder: LibraryProcessingBinder) {
+                        binder.importFonts(uri)
+                    }
+                })
+            } }
         }
     }
 
@@ -208,8 +231,19 @@ fun ImportScreen(
         ImportProgressScreen(
             modifier = modifier,
             libraryProcessingAccessor = libraryProcessingAccessor,
+            initialTaskNameResId = pendingImportTaskNameResId,
+            onStartProcessing = {
+                val action = pendingImportAction
+                pendingImportAction = null
+                pendingImportTaskNameResId = null
+                if (action != null) {
+                    BackgroundThread.postBackground { action.invoke() }
+                }
+            },
             onClose = {
                 isImportProgressVisible = false
+                pendingImportAction = null
+                pendingImportTaskNameResId = null
                 refreshCounts()
             }
         )
@@ -381,11 +415,11 @@ fun ImportScreen(
                 }
                 
                 Row {
-                    Button(onClick = { settingsViewModel.syncNow(); isImportProgressVisible = true }) {
+                    Button(onClick = { startImport(R.string.indexing_process) { settingsViewModel.syncNow() } }) {
                         Text(stringResource(R.string.sync_now))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    OutlinedButton(onClick = { settingsViewModel.syncNow(forceImport = true); isImportProgressVisible = true }) {
+                    OutlinedButton(onClick = { startImport(R.string.indexing_process) { settingsViewModel.syncNow(forceImport = true) } }) {
                         Text(stringResource(R.string.force_import))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
