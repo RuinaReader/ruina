@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.SettingsPrefs
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
@@ -47,6 +48,17 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _catalogBooks = MutableStateFlow<List<BookInfo>>(emptyList())
     val catalogBooks: StateFlow<List<BookInfo>> = _catalogBooks.asStateFlow()
 
+    private val _bookmarkBooks = MutableStateFlow<List<BookInfo>>(emptyList())
+    val bookmarkBooks: StateFlow<List<BookInfo>> = _bookmarkBooks.asStateFlow()
+
+    data class BookmarkEntry(
+        val bookInfo: BookInfo,
+        val bookmark: Bookmark
+    )
+
+    private val _bookmarkEntries = MutableStateFlow<List<BookmarkEntry>>(emptyList())
+    val bookmarkEntries: StateFlow<List<BookmarkEntry>> = _bookmarkEntries.asStateFlow()
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -62,6 +74,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         loadPersistedFilters()
         loadRecentBooks()
         loadCatalogBooks()
+        loadBookmarkBooks()
+        loadBookmarkEntries()
     }
 
     private fun loadPersistedSorting() {
@@ -173,6 +187,50 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         })
     }
 
+    fun loadBookmarkBooks() {
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.loadBookList(
+                    DBService.BooksSorting(),
+                    DBService.BookFilters(),
+                    object : DBService.BooksLoadingCallback {
+                        override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                            viewModelScope.launch {
+                                _bookmarkBooks.value = books?.filter { it.bookmarkCount > 0 }?.toList() ?: emptyList()
+                            }
+                        }
+                    }
+                )
+            }
+        })
+    }
+
+    fun loadBookmarkEntries() {
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.loadBookList(
+                    DBService.BooksSorting(),
+                    DBService.BookFilters(),
+                    object : DBService.BooksLoadingCallback {
+                        override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                            viewModelScope.launch {
+                                val entries = ArrayList<BookmarkEntry>()
+                                books?.forEach { book ->
+                                    book.allBookmarks.forEach { bm ->
+                                        if (bm.type != Bookmark.TYPE_LAST_POSITION) {
+                                            entries.add(BookmarkEntry(BookInfo(book), Bookmark(bm)))
+                                        }
+                                    }
+                                }
+                                _bookmarkEntries.value = entries
+                            }
+                        }
+                    }
+                )
+            }
+        })
+    }
+
     private fun handleCatalogBooksResult(books: Collection<BookInfo>?) {
         viewModelScope.launch {
             _catalogBooks.value = books?.toList() ?: emptyList()
@@ -240,9 +298,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
             if (saveBookInfo || deletedBooks.isEmpty()) {
                 viewModelScope.launch {
-                    loadRecentBooks()
-                    loadCatalogBooks()
-                    onComplete(
+            loadRecentBooks()
+            loadCatalogBooks()
+            loadBookmarkBooks()
+            loadBookmarkEntries()
+            onComplete(
                         DeleteBooksResult(
                             deletedCount = deletedBooks.size,
                             deleteFailed = deleteFailed,
@@ -265,9 +325,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                     }
                                 }
                                 viewModelScope.launch {
-                                    loadRecentBooks()
-                                    loadCatalogBooks()
-                                    onComplete(
+                    loadRecentBooks()
+                    loadCatalogBooks()
+                    loadBookmarkBooks()
+                    loadBookmarkEntries()
+                    onComplete(
                                         DeleteBooksResult(
                                             deletedCount = deletedBooks.size,
                                             deleteFailed = deleteFailed,

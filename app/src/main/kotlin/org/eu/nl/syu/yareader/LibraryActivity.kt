@@ -59,6 +59,7 @@ import org.eu.nl.syu.yareader.ui.screens.debug.DebugBookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.NavigationDebugScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.ProgressDebugScreen
 import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
+import org.eu.nl.syu.yareader.ui.screens.library.BookmarksScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
@@ -657,6 +658,10 @@ open class LibraryActivity : AppCompatActivity() {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}")
                                     navController.navigate(LibraryRoutes.History)
                                 },
+                                onShowBookmarks = {
+                                    libraryViewModel.loadBookmarkEntries()
+                                    navController.navigate("bookmarks")
+                                },
                                 onShowDebug = {
                                     if (BuildConfig.DEBUG) {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Debug}")
@@ -834,6 +839,18 @@ open class LibraryActivity : AppCompatActivity() {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.History}")
                                     navController.popBackStack()
                                     viewModel.hideReadingHistory()
+                                }
+                            )
+                        }
+                    }
+
+                    composable("bookmarks") {
+                        Surface(modifier = Modifier.fillMaxSize()) {
+                            BookmarksScreen(
+                                viewModel = libraryViewModel,
+                                onBack = { navController.popBackStack() },
+                                onOpenBookmark = { entry ->
+                                    openBookInReaderRoute(entry.bookInfo, navController, entry.bookmark)
                                 }
                             )
                         }
@@ -1075,6 +1092,9 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     onOpenBook = {
                                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.OPEN_BOOK)
+                                    },
+                                    onBookmarkGoBack = {
+                                        mRouteReaderView?.goBackFromBookmark()
                                     },
                                     readerMenuButtonsPerLine = effectiveSettings.getInt(
                                         PropNames.App.READER_MENU_BUTTONS_PER_LINE,
@@ -1911,6 +1931,10 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun openBookInReaderRoute(bookInfo: BookInfo, navController: NavController) {
+        openBookInReaderRoute(bookInfo, navController, null)
+    }
+
+    private fun openBookInReaderRoute(bookInfo: BookInfo, navController: NavController, bookmark: Bookmark?) {
         val openUri = bookInfo.fileInfo.getReadableUri(this)
         if (!bookInfo.fileInfo.isFileExists(this)) {
             val dialog =
@@ -1946,15 +1970,18 @@ open class LibraryActivity : AppCompatActivity() {
                 "openBookInReaderRoute(): returnTarget=${navContextViewModel.returnTarget}, " +
                     "readerSessionId=${navContextViewModel.readerSessionId}"
             )
-            val targetPage = resolvePageFromBookInfo(bookInfo)
+            val targetPage = if (bookmark == null) resolvePageFromBookInfo(bookInfo) else 0
             readerViewModel.pendingJumpToPage.value = targetPage
+            bookmark?.let { readerViewModel.focusBookmark(it) }
             val readerRoute = ReaderRoute(
                 filePath = openUri.toString(),
                 pageNo = 0,
                 readerSessionId = currentReaderSessionId(),
-                returnTarget = navContextViewModel.returnTarget.name
+                returnTarget = navContextViewModel.returnTarget.name,
+                startPos = bookmark?.startPos
             )
             mReaderRouteState.value = readerRoute
+            mRouteReaderRestoreStartPos = bookmark?.startPos
             applyWindowInsets()
             setCurrentBook(openUri.toString())
             NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")

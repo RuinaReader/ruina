@@ -118,6 +118,7 @@ object ReadingInfoBackup {
             bmJson.put("endPos", bm.endPos)
             bmJson.put("titleText", bm.titleText)
             bmJson.put("posText", bm.posText)
+            bmJson.put("snippetText", bm.snippetText)
             bmJson.put("commentText", bm.commentText)
             bmJson.put("readingTime", bm.readingTime)
             bookmarksArray.put(bmJson)
@@ -187,6 +188,7 @@ object ReadingInfoBackup {
         bm.endPos = bmJson.optString("endPos")
         bm.titleText = bmJson.optString("titleText")
         bm.posText = bmJson.optString("posText")
+        bm.snippetText = bmJson.optString("snippetText")
         bm.setCommentText(bmJson.optString("commentText"))
         bm.readingTime = bmJson.optLong("readingTime")
         return bm

@@ -55,6 +55,7 @@ fun LibraryScreen(
     onShowSettings: () -> Unit,
     onShowAbout: () -> Unit,
     onShowHistory: () -> Unit,
+    onShowBookmarks: () -> Unit,
     onShowDebug: () -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
@@ -173,6 +174,13 @@ fun LibraryScreen(
                                     onClick = {
                                         actionsMenuExpanded = false
                                         onShowHistory()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_bookmarks)) },
+                                    onClick = {
+                                        actionsMenuExpanded = false
+                                        onShowBookmarks()
                                     }
                                 )
                                 DropdownMenuItem(

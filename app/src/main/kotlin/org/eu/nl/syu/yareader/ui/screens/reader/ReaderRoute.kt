@@ -21,6 +21,9 @@ data class ReaderRoute(
     
     /** Reading position (page number or offset) */
     val pageNo: Int = 0,
+
+    /** Optional bookmark xpointer to restore after load */
+    val startPos: String? = null,
     
     /** Session ID for tracking multi-session scenarios */
     val readerSessionId: String = "",

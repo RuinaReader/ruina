@@ -409,6 +409,7 @@ class BookInfo() : Parcelable {
         item.type = bm.type
         item.timeStamp = bm.timeStamp
         item.posText = bm.posText
+        item.snippetText = bm.snippetText
         item.setCommentText(bm.commentText)
         return item
     }
@@ -425,6 +426,7 @@ class BookInfo() : Parcelable {
         val item = bookmarks[index]
         item.timeStamp = bm.timeStamp
         item.posText = bm.posText
+        item.snippetText = bm.snippetText
         item.setCommentText(bm.commentText)
         return item
     }

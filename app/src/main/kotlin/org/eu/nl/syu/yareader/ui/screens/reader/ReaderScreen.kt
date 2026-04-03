@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
@@ -56,9 +58,12 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -82,8 +87,68 @@ import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val log = SRLog.create("ReaderScreen")
+
+@Composable
+private fun BookmarkOverlay(
+    bookmark: Bookmark,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onClose: () -> Unit,
+    onGoBack: () -> Unit,
+    offset: IntOffset,
+    onOffsetChange: (IntOffset) -> Unit
+) {
+    val dragOffset = rememberUpdatedState(offset)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        Card(
+            modifier = Modifier
+                .offset { dragOffset.value }
+                .pointerInput(Unit) {
+                    detectDragGestures { change, dragAmount ->
+                        onOffsetChange(
+                            IntOffset(
+                                (dragOffset.value.x + dragAmount.x).roundToInt(),
+                                (dragOffset.value.y + dragAmount.y).roundToInt()
+                            )
+                        )
+                    }
+                }
+                .padding(8.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = bookmark.titleText ?: stringResource(R.string.action_bookmarks), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = bookmark.posText ?: stringResource(R.string.unknown), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Row {
+                        IconButton(onClick = onToggleExpanded) {
+                            Icon(if (expanded) Icons.Default.Close else Icons.Default.Menu, contentDescription = stringResource(R.string.action_show_menu))
+                        }
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
+                        }
+                    }
+                }
+                if (expanded) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = bookmark.snippetText ?: bookmark.commentText ?: bookmark.posText ?: "", maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(onClick = onGoBack) {
+                        Text(stringResource(R.string.action_go_back))
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Composable wrapper for Reader destination.
@@ -129,6 +194,7 @@ fun ReaderScreen(
     onStartSelection: () -> Unit = {},
     onToggleFullscreen: () -> Unit = {},
     onOpenBook: () -> Unit = {},
+    onBookmarkGoBack: () -> Unit = {},
     readerMenuButtonsPerLine: Int = 4,
     onRequestTocSnapshot: () -> Pair<List<ReaderTocItemUi>, Int>? = { null },
     onRequestGoState: () -> Pair<Int, Int>? = { null },
@@ -183,6 +249,8 @@ fun ReaderScreen(
     var showReaderBookmarkEdit by remember { mutableStateOf(false) }
     var activeBookmarkEditItem by remember { mutableStateOf<Bookmark?>(null) }
     var activeBookmarkEditIsNew by remember { mutableStateOf(false) }
+    var bookmarkOverlayExpanded by remember { mutableStateOf(true) }
+    var bookmarkOverlayOffset by remember { mutableStateOf(IntOffset(24, 120)) }
     var showExitConfirm by remember { mutableStateOf(false) }
     val definitionHistoryViewModel: SearchViewModel = viewModel()
     val imageViewerControlsState = readerViewModel.imageViewerControlsState.value
@@ -291,6 +359,10 @@ fun ReaderScreen(
             activeBookmarkEditIsNew = editReq.isNew
             showReaderBookmarkEdit = true
         }
+    }
+
+    LaunchedEffect(readerViewModel.bookmarkFocusRequestToken.value) {
+        bookmarkOverlayExpanded = true
     }
 
     // Pause reading timer when overlays/menus are open (but NOT for TTS)
@@ -752,6 +824,22 @@ fun ReaderScreen(
                 }
             }
 
+            val focusedBookmark = readerViewModel.focusedBookmark.value
+            if (focusedBookmark != null) {
+                BookmarkOverlay(
+                    bookmark = focusedBookmark,
+                    expanded = bookmarkOverlayExpanded,
+                    onToggleExpanded = { bookmarkOverlayExpanded = !bookmarkOverlayExpanded },
+                    onClose = {
+                        bookmarkOverlayExpanded = true
+                        readerViewModel.clearFocusedBookmark()
+                    },
+                    onGoBack = onBookmarkGoBack,
+                    offset = bookmarkOverlayOffset,
+                    onOffsetChange = { bookmarkOverlayOffset = it }
+                )
+            }
+
             if (showReaderBookmarks) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     ReaderBookmarksScreen(
@@ -762,6 +850,7 @@ fun ReaderScreen(
                         },
                         onOpenBookmark = { bookmark ->
                             showReaderBookmarks = false
+                            readerViewModel.focusBookmark(bookmark)
                             onBookmarkOpen(bookmark)
                         },
                         onEditBookmark = { bookmark ->

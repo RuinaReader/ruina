@@ -1621,6 +1621,11 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             )
             add(DBContract.BookmarkTable.COLUMN_NAME_POS_TEXT, newValue.posText, oldValue.posText)
             add(
+                DBContract.BookmarkTable.COLUMN_NAME_SNIPPET_TEXT,
+                newValue.snippetText,
+                oldValue.snippetText
+            )
+            add(
                 DBContract.BookmarkTable.COLUMN_NAME_COMMENT_TEXT,
                 newValue.commentText,
                 oldValue.commentText
@@ -2577,8 +2582,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookmark.endPos = rs.getString(6)
         bookmark.titleText = rs.getString(7)
         bookmark.posText = rs.getString(8)
-        bookmark.setCommentText(rs.getString(9))
-        bookmark.readingTime = rs.getLong(10)
+        bookmark.snippetText = rs.getString(9)
+        bookmark.setCommentText(rs.getString(10))
+        bookmark.readingTime = rs.getLong(11)
     }
 
     fun saveReadingSession(session: ReadingSession): Boolean {

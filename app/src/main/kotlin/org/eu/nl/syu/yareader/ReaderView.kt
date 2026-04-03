@@ -2386,6 +2386,20 @@ class ReaderView : SurfaceView, Recyclable {
         goToBookmark(bookmark)
     }
 
+    fun goBackFromBookmark() {
+        BackgroundThread.ensureGUI()
+        BackgroundThread.postBackground {
+            navigateByHistory(ReaderCommand.DCMD_LINK_BACK)
+        }
+    }
+
+    fun getCurrentBookmarkPositionInfo(): Pair<Int, Int>? {
+        BackgroundThread.ensureGUI()
+        val page = currentPageNumber()
+        val count = pageCount()
+        return if (page > 0 && count > 0) Pair(page, count) else null
+    }
+
     fun goToPageFromUi(pageNo: Int) {
         jumpToPage(pageNo)
     }
@@ -4547,10 +4561,14 @@ class ReaderView : SurfaceView, Recyclable {
             return null
         val bmk = mDoc.getCurrentPageBookmark() // mDoc.getCurrentPageBookmarkNoRender()
         if (null != bmk) {
+            val engineText = bmk.posText
             updateBookReadingStats()
             bmk.timeStamp = System.currentTimeMillis()
             bmk.type = Bookmark.TYPE_LAST_POSITION
             bmk.readingTime = bookReadingDuration
+            resolveChapterTitle(mCurrentPageCache?.position?.pageNo?.plus(1))?.let { chapterTitle ->
+                bmk.titleText = chapterTitle
+            }
             // Override posText with page counter when available (e.g. "42/100")
             // The native engine may provide posText as text excerpt for some formats (EPUB)
             val pageCount = mCurrentPageCache?.position?.pageCount ?: -1
@@ -4561,6 +4579,12 @@ class ReaderView : SurfaceView, Recyclable {
                     bmk.percent = 10000
                 }
             }
+            if (!engineText.isNullOrBlank() && !looksLikePageCounter(engineText)) {
+                bmk.snippetText = buildBookmarkSnippet(engineText)
+            }
+            if (bmk.titleText.isNullOrBlank() || isGenericChapterTitle(bmk.titleText)) {
+                bmk.titleText = resolveChapterTitle(pageNo) ?: mBookInfo?.title
+            }
             log.debug(
                 "getCurrentPositionBookmark: posText='${bmk.posText}', " +
                 "percent=${bmk.percent}, " +
@@ -4570,6 +4594,39 @@ class ReaderView : SurfaceView, Recyclable {
             )
         }
         return bmk
+    }
+
+    private fun resolveChapterTitle(pageNo: Int?): String? {
+        val pageIndex = pageNo?.let { it - 1 } ?: return mBookInfo?.title
+        val toc = mToc
+        if (toc != null) {
+            val chapter = toc.getChapterAtPage(pageIndex)
+            val chapterName = chapter?.name?.trim().orEmpty()
+            if (chapterName.isNotEmpty()) {
+                return chapterName
+            }
+        }
+        return mBookInfo?.title
+    }
+
+    private fun looksLikePageCounter(text: String): Boolean {
+        return text.matches(Regex("^\\d+/\\d+$"))
+    }
+
+    private fun isGenericChapterTitle(title: String?): Boolean {
+        val normalized = title?.trim()?.lowercase().orEmpty()
+        return normalized.isEmpty() || normalized == "table of contents" || normalized == "contents"
+    }
+
+    private fun resolveBookmarkChapterTitle(candidate: String?, pageNo: Int?): String? {
+        if (!candidate.isNullOrBlank() && !isGenericChapterTitle(candidate)) {
+            return candidate.trim()
+        }
+        return resolveChapterTitle(pageNo)
+    }
+
+    private fun buildBookmarkSnippet(text: String): String {
+        return text.replace(Regex("\\s+"), " ").trim().take(240)
     }
 
     private fun savePositionBookmark(bmk: Bookmark?) {
@@ -4842,8 +4899,9 @@ class ReaderView : SurfaceView, Recyclable {
                                 type = org.eu.nl.syu.yareader.Bookmark.TYPE_COMMENT
                                 startPos = sel.startXPtr
                                 endPos = sel.endXPtr
-                                titleText = sel.chapter
+                                titleText = resolveBookmarkChapterTitle(sel.chapter, mCurrentPageCache?.position?.pageNo?.plus(1))
                                 posText = text
+                                snippetText = buildBookmarkSnippet(text)
                                 percent = sel.percent
                                 readingTime = bookReadingDuration
                             }

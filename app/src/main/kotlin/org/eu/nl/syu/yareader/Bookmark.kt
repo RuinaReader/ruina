@@ -70,6 +70,12 @@ class Bookmark @UsedInJNI constructor() : Parcelable {
     var posText: String? = null
 
     /**
+     * Short contextual snippet for the bookmark.
+     */
+    @UsedInJNI
+    var snippetText: String? = null
+
+    /**
      * Comment on this bookmark
      */
     @UsedInJNI
@@ -96,6 +102,7 @@ class Bookmark @UsedInJNI constructor() : Parcelable {
         endPos = v.endPos
         titleText = v.titleText
         posText = v.posText
+        snippetText = v.snippetText
         commentText = v.commentText
         timeStamp = v.timeStamp
         readingTime = v.readingTime
@@ -113,6 +120,7 @@ class Bookmark @UsedInJNI constructor() : Parcelable {
         endPos = parcel.readString()
         titleText = parcel.readString()
         posText = parcel.readString()
+        snippetText = parcel.readString()
         commentText = parcel.readString()
         timeStamp = parcel.readLong()
         readingTime = parcel.readLong()
@@ -127,6 +135,7 @@ class Bookmark @UsedInJNI constructor() : Parcelable {
         result = prime * result + (endPos?.hashCode() ?: 0)
         result = prime * result + (titleText?.hashCode() ?: 0)
         result = prime * result + (posText?.hashCode() ?: 0)
+        result = prime * result + (snippetText?.hashCode() ?: 0)
         result = prime * result + (commentText?.hashCode() ?: 0)
         result = prime * result + timeStamp.hashCode()
         result = prime * result + readingTime.hashCode()
@@ -163,6 +172,8 @@ class Bookmark @UsedInJNI constructor() : Parcelable {
         if (percent != obj.percent)
             return false
         if (posText != obj.posText)
+            return false
+        if (snippetText != obj.snippetText)
             return false
         if (startPos != obj.startPos)
             return false
@@ -233,6 +244,7 @@ class Bookmark @UsedInJNI constructor() : Parcelable {
         dest.writeString(endPos)
         dest.writeString(titleText)
         dest.writeString(posText)
+        dest.writeString(snippetText)
         dest.writeString(commentText)
         dest.writeLong(timeStamp)
         dest.writeLong(readingTime)

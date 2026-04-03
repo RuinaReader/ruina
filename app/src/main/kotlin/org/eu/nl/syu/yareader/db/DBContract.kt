@@ -428,6 +428,9 @@ object DBContract {
         // The text of the element of the book pointed to by this bookmark
         const val COLUMN_NAME_POS_TEXT = "pos_text"
 
+        // Short contextual text snippet near this bookmark
+        const val COLUMN_NAME_SNIPPET_TEXT = "snippet_text"
+
         // Comment on this bookmark
         const val COLUMN_NAME_COMMENT_TEXT = "comment_text"
 
@@ -443,11 +446,12 @@ object DBContract {
                     "$COLUMN_NAME_TIME_STAMP INTEGER, " +
                     "$COLUMN_NAME_START_POS VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_END_POS VARCHAR, " +
-                    "$COLUMN_NAME_TITLE_TEXT VARCHAR, " +
-                    "$COLUMN_NAME_POS_TEXT VARCHAR, " +
-                    "$COLUMN_NAME_COMMENT_TEXT VARCHAR, " +
-                    "$COLUMN_NAME_READING_TIME INT DEFAULT 0" +
-                    ")"
+                     "$COLUMN_NAME_TITLE_TEXT VARCHAR, " +
+                     "$COLUMN_NAME_POS_TEXT VARCHAR, " +
+                     "$COLUMN_NAME_SNIPPET_TEXT VARCHAR, " +
+                     "$COLUMN_NAME_COMMENT_TEXT VARCHAR, " +
+                     "$COLUMN_NAME_READING_TIME INT DEFAULT 0" +
+                     ")"
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE)
 
         const val SQL_QUERY_ALL = "SELECT " +
@@ -460,6 +464,7 @@ object DBContract {
                 ", $COLUMN_NAME_END_POS" +
                 ", $COLUMN_NAME_TITLE_TEXT" +
                 ", $COLUMN_NAME_POS_TEXT" +
+                ", $COLUMN_NAME_SNIPPET_TEXT" +
                 ", $COLUMN_NAME_COMMENT_TEXT" +
                 ", $COLUMN_NAME_READING_TIME" +
                 " FROM $TABLE_NAME"
