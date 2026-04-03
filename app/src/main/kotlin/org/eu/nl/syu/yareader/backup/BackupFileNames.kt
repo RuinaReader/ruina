@@ -1,5 +1,8 @@
 package org.eu.nl.syu.yareader.backup
 
+import android.content.Context
+import android.os.Environment
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -18,6 +21,16 @@ object BackupFileNames {
         } else {
             "${PREFIX}_${timestamp}.json"
         }
+    }
+
+    fun defaultExportFile(context: Context, date: Date = Date()): File {
+        val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        val exportDir = File(baseDir, BACKUP_DIR_NAME)
+        return File(exportDir, fileName(false, date))
+    }
+
+    fun defaultExportPath(context: Context, date: Date = Date()): String {
+        return defaultExportFile(context, date).absolutePath
     }
 
     fun isAutoBackupFileName(name: String?): Boolean {

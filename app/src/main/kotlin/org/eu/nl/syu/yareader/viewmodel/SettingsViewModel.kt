@@ -46,6 +46,8 @@ import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
 import org.eu.nl.syu.yareader.backup.BackupFileNames
+import org.eu.nl.syu.yareader.backup.ReadingInfoExportOptions
+import org.eu.nl.syu.yareader.backup.ReadingInfoExportState
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportChange
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportChoice
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportChoiceKey
@@ -107,6 +109,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val _importPreview = MutableStateFlow(ReadingInfoImportPreview())
     val importPreview: StateFlow<ReadingInfoImportPreview> = _importPreview.asStateFlow()
+
+    private val _readingInfoExportState = MutableStateFlow(ReadingInfoExportState())
+    val readingInfoExportState: StateFlow<ReadingInfoExportState> = _readingInfoExportState.asStateFlow()
 
     private val dbServiceAccessor = DBServiceAccessor(application)
     private val ttsControlServiceAccessor = TTSControlServiceAccessor(application)
@@ -471,54 +476,89 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     // --- Backup & Restore Logic ---
 
-    fun exportReadingInfo(uri: Uri) {
+    fun defaultReadingInfoExportPath(): String {
+        return BackupFileNames.defaultExportPath(getApplication())
+    }
+
+    fun exportReadingInfo(
+        destination: Uri? = null,
+        file: File? = null,
+        options: ReadingInfoExportOptions = ReadingInfoExportOptions(),
+    ) {
+        val application = getApplication<Application>()
+        _readingInfoExportState.value = ReadingInfoExportState(inProgress = true)
         dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
             override fun run(binder: DBServiceBinder) {
                 binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
                     override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                        if (books != null) {
-                            try {
-                                val application = getApplication<Application>()
-                                val rootJson = ReadingInfoBackup.toJson(
-                                    books,
-                                    ReadingInfoBackup.settingsToJson(
-                                        application.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                        if (books == null) {
+                            _readingInfoExportState.value = ReadingInfoExportState(
+                                errorMessage = getApplication<Application>().getString(R.string.no_reading_info_to_export)
+                            )
+                            return
+                        }
+
+                        viewModelScope.launch(Dispatchers.IO) {
+                                try {
+                                    val rootJson = ReadingInfoBackup.toJson(
+                                        books,
+                                        if (options.appSettings) {
+                                            ReadingInfoBackup.settingsToJson(
+                                                application.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                                            )
+                                        } else {
+                                            null
+                                        },
+                                        options
                                     )
-                                )
 
-                                if (!ReadingInfoBackup.writeJson(application, uri, rootJson)) {
-                                    throw IOException("Failed to write export file")
-                                }
+                                    val outputWritten = when {
+                                        file != null -> ReadingInfoBackup.writeJson(file, rootJson)
+                                        destination != null -> ReadingInfoBackup.writeJson(application, destination, rootJson)
+                                        else -> ReadingInfoBackup.writeJson(BackupFileNames.defaultExportFile(application), rootJson)
+                                    }
 
-                                // Also copy to sync directory if configured
-                                val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
-                                if (syncDirUriString.isNotEmpty()) {
-                                    val syncDirUri = Uri.parse(syncDirUriString)
-                                    val root = DocumentFile.fromTreeUri(application, syncDirUri)
-                                    val backupDir = root?.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root?.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
-                                    if (backupDir != null && backupDir.isDirectory) {
-                                        val fileName = BackupFileNames.fileName(false)
-                                        val file = backupDir.createFile("application/json", fileName)
-                                        if (file != null && !ReadingInfoBackup.writeJson(application, file.uri, rootJson)) {
-                                            log.warn("Failed to write backup copy to sync directory")
+                                    if (!outputWritten) {
+                                        throw IOException("Failed to write export file")
+                                    }
+
+                                    val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
+                                    if (syncDirUriString.isNotEmpty()) {
+                                        val syncDirUri = Uri.parse(syncDirUriString)
+                                        val root = DocumentFile.fromTreeUri(application, syncDirUri)
+                                        val backupDir = root?.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root?.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
+                                        if (backupDir != null && backupDir.isDirectory) {
+                                            val fileName = BackupFileNames.fileName(false)
+                                            val backupCopy = backupDir.createFile("application/json", fileName)
+                                            if (backupCopy != null && !ReadingInfoBackup.writeJson(application, backupCopy.uri, rootJson)) {
+                                                log.warn("Failed to write backup copy to sync directory")
+                                            }
                                         }
                                     }
-                                }
 
-                                BackgroundThread.postGUI {
-                                    Toast.makeText(application, R.string.reading_info_exported_successfully, Toast.LENGTH_SHORT).show()
-                                }
-                            } catch (e: Exception) {
-                                log.error("exportReadingInfo() failed", e)
-                                BackgroundThread.postGUI {
-                                    Toast.makeText(getApplication(), R.string.failed_to_export_reading_info, Toast.LENGTH_LONG).show()
+                                    _readingInfoExportState.value = ReadingInfoExportState(
+                                        success = true,
+                                        destinationLabel = when {
+                                            file != null -> file.absolutePath
+                                            destination != null -> destination.toString()
+                                            else -> BackupFileNames.defaultExportPath(application)
+                                        }
+                                    )
+                                } catch (e: Exception) {
+                                    log.error("exportReadingInfo() failed", e)
+                                    _readingInfoExportState.value = ReadingInfoExportState(
+                                        errorMessage = getApplication<Application>().getString(R.string.failed_to_export_reading_info)
+                                    )
                                 }
                             }
-                        }
                     }
                 })
             }
         })
+    }
+
+    fun resetReadingInfoExportState() {
+        _readingInfoExportState.value = ReadingInfoExportState()
     }
 
     private fun importSettingsJson(settingsJson: JSONObject) {

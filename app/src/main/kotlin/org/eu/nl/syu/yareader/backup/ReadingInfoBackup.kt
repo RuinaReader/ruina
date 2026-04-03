@@ -3,11 +3,13 @@ package org.eu.nl.syu.yareader.backup
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import java.io.BufferedWriter
+import java.io.File
+import java.io.FileWriter
+import java.io.OutputStreamWriter
 import java.util.LinkedHashSet
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedWriter
-import java.io.OutputStreamWriter
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.DocumentFormat
@@ -26,14 +28,26 @@ object ReadingInfoBackup {
         val version: Int
     )
 
-    fun toJson(books: Collection<BookInfo>, settings: JSONObject?): JSONObject {
+    fun toJson(
+        books: Collection<BookInfo>,
+        settings: JSONObject?,
+        options: ReadingInfoExportOptions = ReadingInfoExportOptions()
+    ): JSONObject {
         val root = JSONObject()
         root.put(KEY_VERSION, CURRENT_SCHEMA_VERSION)
-        root.put(KEY_BOOKS, booksToJson(books))
-        if (settings != null) {
+        root.put(KEY_BOOKS, booksToJson(books, options))
+        if (settings != null && options.appSettings) {
             root.put(KEY_SETTINGS, settings)
         }
         return root
+    }
+
+    fun booksToJson(books: Collection<BookInfo>, options: ReadingInfoExportOptions = ReadingInfoExportOptions()): JSONArray {
+        val jsonArray = JSONArray()
+        for (book in books) {
+            jsonArray.put(bookToJson(book, options))
+        }
+        return jsonArray
     }
 
     fun writeJsonString(context: Context, uri: Uri, jsonString: String): Boolean {
@@ -50,6 +64,22 @@ object ReadingInfoBackup {
 
     fun writeJson(context: Context, uri: Uri, json: JSONObject): Boolean {
         return writeJsonString(context, uri, json.toString(2))
+    }
+
+    fun writeJson(file: File, json: JSONObject): Boolean {
+        return writeJsonString(file, json.toString(2))
+    }
+
+    fun writeJsonString(file: File, jsonString: String): Boolean {
+        return try {
+            file.parentFile?.mkdirs()
+            BufferedWriter(FileWriter(file)).use { writer ->
+                writer.write(jsonString)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun settingsToJson(sharedPreferences: SharedPreferences): JSONObject {
@@ -87,23 +117,23 @@ object ReadingInfoBackup {
         }
     }
 
-    fun booksToJson(books: Collection<BookInfo>): JSONArray {
-        val jsonArray = JSONArray()
-        for (book in books) {
-            jsonArray.put(bookToJson(book))
-        }
-        return jsonArray
-    }
-
-    fun bookToJson(book: BookInfo): JSONObject {
+    fun bookToJson(book: BookInfo, options: ReadingInfoExportOptions = ReadingInfoExportOptions()): JSONObject {
         val bookJson = JSONObject()
         bookJson.put("fingerprint", book.fileInfo.fingerprint)
         bookJson.put("fileName", book.fileInfo.fileName)
-        bookJson.put("title", book.title)
-        bookJson.put(KEY_AUTHORS, authorsToJson(book.authors))
-        bookJson.put("status", book.readingStatus.ordinal)
-        bookJson.put("rating", book.rating)
-        bookJson.put("bookmarks", bookmarksToJson(book.allBookmarks))
+        if (options.bookInformation) {
+            bookJson.put("title", book.title)
+            bookJson.put(KEY_AUTHORS, authorsToJson(book.authors))
+            bookJson.put("series", book.series)
+            bookJson.put("seriesNumber", book.seriesNumber)
+            bookJson.put("language", book.language)
+            bookJson.put("description", book.description)
+        }
+        if (options.readingHistory) {
+            bookJson.put("status", book.readingStatus.ordinal)
+            bookJson.put("rating", book.rating)
+            bookJson.put("bookmarks", bookmarksToJson(book.allBookmarks))
+        }
         return bookJson
     }
 

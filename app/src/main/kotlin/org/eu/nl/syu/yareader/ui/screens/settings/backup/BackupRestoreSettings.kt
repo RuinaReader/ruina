@@ -27,20 +27,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.backup.BackupFileNames
-import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
+import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 @Composable
-fun BackupRestoreSettings(viewModel: SettingsViewModel) {
+fun BackupRestoreSettings(
+    viewModel: SettingsViewModel,
+    onExportReadingInfo: () -> Unit,
+) {
     val properties by viewModel.properties.collectAsState()
-
-    val exportReadingInfoLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        uri?.let { viewModel.exportReadingInfo(it) }
-    }
 
     val importReadingInfoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -82,10 +78,8 @@ fun BackupRestoreSettings(viewModel: SettingsViewModel) {
             )
             ClickablePreference(
                 title = stringResource(R.string.export_reading_info),
-                onClick = {
-                    val fileName = BackupFileNames.fileName(false)
-                    exportReadingInfoLauncher.launch(fileName)
-                }
+                summary = stringResource(R.string.tap_to_export_reading_info),
+                onClick = onExportReadingInfo
             )
             ClickablePreference(
                 title = stringResource(R.string.import_reading_info),

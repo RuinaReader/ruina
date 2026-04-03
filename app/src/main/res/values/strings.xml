@@ -597,6 +597,16 @@
     <string name="import_reading_info">Import reading info</string>
     <string name="tap_to_export_reading_info">Tap to export reading progress, bookmarks, and settings</string>
     <string name="tap_to_import_reading_info">Tap to restore reading progress, bookmarks, and settings</string>
+    <string name="exporting_reading_info">Exporting reading information…</string>
+    <string name="export_destination">Destination</string>
+    <string name="change_location">Change location</string>
+    <string name="what_to_export">What to export</string>
+    <string name="export_book_information">Book information</string>
+    <string name="export_reading_history">Reading history</string>
+    <string name="export_app_settings">App settings</string>
+    <string name="export">Export</string>
+    <string name="done">Done</string>
+    <string name="successfully_exported">Successfully exported!</string>
     <string name="reading_info_exported_successfully">Reading information exported successfully to \"%s\"</string>
     <string name="failed_to_export_reading_info">Failed to export reading information!</string>
     <string name="no_reading_info_to_export">No reading information to export</string>

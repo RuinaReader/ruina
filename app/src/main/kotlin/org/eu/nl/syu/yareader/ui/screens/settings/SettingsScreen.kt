@@ -54,6 +54,7 @@ import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import java.util.*
@@ -64,6 +65,7 @@ sealed class SettingsSubScreen {
     object Appearance : SettingsSubScreen()
     object Controls : SettingsSubScreen()
     object BackupRestore : SettingsSubScreen()
+    object ExportReadingInfo : SettingsSubScreen()
     object Debug : SettingsSubScreen()
     object GenericFonts : SettingsSubScreen()
     data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen()
@@ -83,6 +85,7 @@ fun SettingsScreen(
     val properties by viewModel.properties.collectAsState()
     val importInfoDialogMessage by viewModel.importInfoDialogMessage.collectAsState()
     val importPreview by viewModel.importPreview.collectAsState()
+    val exportState by viewModel.readingInfoExportState.collectAsState()
 
     fun navigateTo(screen: SettingsSubScreen) {
         navStack.add(currentScreen)
@@ -100,6 +103,8 @@ fun SettingsScreen(
     BackHandler {
         if (currentScreen is SettingsSubScreen.BackupRestore && (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null)) {
             viewModel.cancelReadingInfoImport()
+        } else if (currentScreen is SettingsSubScreen.ExportReadingInfo && exportState.inProgress) {
+            return@BackHandler
         } else if (!goBack()) {
             onBack()
         }
@@ -116,6 +121,7 @@ fun SettingsScreen(
                             is SettingsSubScreen.Appearance -> stringResource(R.string.appearance)
                             is SettingsSubScreen.Controls -> stringResource(R.string.control)
                             is SettingsSubScreen.BackupRestore -> stringResource(R.string.category_backup_restore)
+                            is SettingsSubScreen.ExportReadingInfo -> stringResource(R.string.export_reading_info)
                             is SettingsSubScreen.Debug -> stringResource(R.string.title_debug)
                             is SettingsSubScreen.GenericFonts -> stringResource(R.string.generic_font_families)
                             is SettingsSubScreen.TapActions -> {
@@ -151,9 +157,21 @@ fun SettingsScreen(
                     if (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null) {
                         ReadingInfoImportReviewScreen(viewModel)
                     } else {
-                        BackupRestoreSettings(viewModel)
+                        BackupRestoreSettings(
+                            viewModel = viewModel,
+                            onExportReadingInfo = { navigateTo(SettingsSubScreen.ExportReadingInfo) }
+                        )
                     }
                 }
+                is SettingsSubScreen.ExportReadingInfo -> ReadingInfoExportScreen(
+                    viewModel = viewModel,
+                    onCancel = {
+                        if (goBack()) Unit else onBack()
+                    },
+                    onFinish = {
+                        if (!goBack()) onBack()
+                    }
+                )
                 is SettingsSubScreen.Debug -> DebugSettings(viewModel)
                 is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel)
                 is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type)
