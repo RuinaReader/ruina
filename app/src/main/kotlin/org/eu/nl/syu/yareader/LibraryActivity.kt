@@ -824,6 +824,11 @@ open class LibraryActivity : AppCompatActivity() {
                                         viewModel.showReadingHistory(bookId)
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}:fromBookInfo")
                                         navController.navigate(LibraryRoutes.History)
+                                    },
+                                    onShowBookmarks = { book ->
+                                        val bookId = book.id ?: return@BookInfoScreen
+                                        libraryViewModel.loadBookmarkEntries()
+                                        navController.navigate("bookmarks/$bookId")
                                     }
                                 )
                             }
@@ -848,6 +853,20 @@ open class LibraryActivity : AppCompatActivity() {
                         Surface(modifier = Modifier.fillMaxSize()) {
                             BookmarksScreen(
                                 viewModel = libraryViewModel,
+                                onBack = { navController.popBackStack() },
+                                onOpenBookmark = { entry ->
+                                    openBookInReaderRoute(entry.bookInfo, navController, entry.bookmark)
+                                }
+                            )
+                        }
+                    }
+
+                    composable("bookmarks/{bookId}") { backStackEntry ->
+                        val bookId = backStackEntry.arguments?.getString("bookId")?.toLongOrNull()
+                        Surface(modifier = Modifier.fillMaxSize()) {
+                            BookmarksScreen(
+                                viewModel = libraryViewModel,
+                                bookId = bookId,
                                 onBack = { navController.popBackStack() },
                                 onOpenBookmark = { entry ->
                                     openBookInReaderRoute(entry.bookInfo, navController, entry.bookmark)

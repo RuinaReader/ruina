@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Save
@@ -121,7 +122,8 @@ fun BookInfoScreen(
     onClose: () -> Unit,
     onOpenBook: (BookInfo) -> Unit,
     onInfoChanged: (BookInfo) -> Unit,
-    onShowReadingHistory: (BookInfo) -> Unit
+    onShowReadingHistory: (BookInfo) -> Unit,
+    onShowBookmarks: (BookInfo) -> Unit
 ) {
     var title by remember { mutableStateOf(initialBookInfo.title ?: "") }
     var authors by remember { mutableStateOf(initialBookInfo.authorsToString(", ")) }
@@ -398,6 +400,12 @@ fun BookInfoScreen(
                         Icon(
                             imageVector = Icons.Filled.History,
                             contentDescription = stringResource(R.string.reading_history)
+                        )
+                    }
+                    IconButton(onClick = { onShowBookmarks(BookInfo(lastAppliedBookInfo)) }) {
+                        Icon(
+                            imageVector = Icons.Filled.Bookmark,
+                            contentDescription = stringResource(R.string.action_bookmarks)
                         )
                     }
                     IconButton(onClick = { requestExit(PendingExitAction.OpenBook) }) {

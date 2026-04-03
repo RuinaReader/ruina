@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -130,7 +132,10 @@ private fun BookmarkOverlay(
                     }
                     Row {
                         IconButton(onClick = onToggleExpanded) {
-                            Icon(if (expanded) Icons.Default.Close else Icons.Default.Menu, contentDescription = stringResource(R.string.action_show_menu))
+                            Icon(
+                                if (expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                                contentDescription = stringResource(R.string.action_show_menu)
+                            )
                         }
                         IconButton(onClick = onClose) {
                             Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))

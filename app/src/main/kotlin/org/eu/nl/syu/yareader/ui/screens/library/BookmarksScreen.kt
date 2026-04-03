@@ -37,16 +37,19 @@ import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 @Composable
 fun BookmarksScreen(
     viewModel: LibraryViewModel,
+    bookId: Long? = null,
     onBack: () -> Unit,
     onOpenBookmark: (LibraryViewModel.BookmarkEntry) -> Unit
 ) {
-    val entries = viewModel.bookmarkEntries.collectAsState().value
+    val entries = viewModel.bookmarkEntries.collectAsState().value.filter { entry ->
+        bookId == null || entry.bookInfo.id == bookId
+    }
     BackHandler { onBack() }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.action_bookmarks)) },
+                title = { Text(if (bookId == null) stringResource(R.string.action_bookmarks) else stringResource(R.string.action_bookmarks)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
