@@ -240,7 +240,7 @@ fun LibraryScreen(
                     onOpenBookInfo = onOpenBookInfo,
                     onDeleteBooks = onDeleteBooks
                 )
-                2 -> ImportScreen(activity = activity)
+                2 -> ImportScreen(activity = activity, onLibraryRefresh = { libraryViewModel.requestLibraryRefresh() })
                 3 -> FolderViewScreen(
                     activity = activity,
                     bookCoverManager = bookCoverManager

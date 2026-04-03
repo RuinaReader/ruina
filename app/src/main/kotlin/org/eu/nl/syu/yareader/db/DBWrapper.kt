@@ -1695,8 +1695,8 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             )
             add(
                 DBContract.BookTable.COLUMN_NAME_FILE_MISSING,
-                if (newValue.isGhostBook) 1 else 0,
-                if (oldValue.isGhostBook) 1 else 0,
+                if (newValue.isFileMissing) 1 else 0,
+                if (oldValue.isFileMissing) 1 else 0,
                 true
             )
             add(

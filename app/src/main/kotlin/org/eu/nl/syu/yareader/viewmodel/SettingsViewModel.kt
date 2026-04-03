@@ -1260,6 +1260,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         requestSync(forceImport)
     }
 
+    fun refreshLibraryMissingState(onComplete: (() -> Unit)? = null) {
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.refreshBookFileAvailability(object : DBService.StringResultCallback {
+                    override fun onResult(result: String) {
+                        onComplete?.invoke()
+                    }
+                })
+            }
+        })
+    }
+
     private fun performSyncNow(forceImport: Boolean) {
         val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
         if (syncDirUriString.isNotEmpty()) {

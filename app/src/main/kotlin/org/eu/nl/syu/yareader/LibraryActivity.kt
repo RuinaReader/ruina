@@ -1383,7 +1383,7 @@ open class LibraryActivity : AppCompatActivity() {
             readerView.onUiThemeOrLanguageChanged()
         }
         applyWindowInsets()
-        libraryViewModel.requestLibraryRefresh()
+        libraryViewModel.refreshLibraryMissingState()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1986,7 +1986,7 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun openBookInReaderRoute(bookInfo: BookInfo, navController: NavController, bookmark: Bookmark?) {
         val openUri = bookInfo.fileInfo.getReadableUri(this)
-        if (!bookInfo.fileInfo.isFileExists(this)) {
+        if (!bookInfo.isBookFileExists(this)) {
             libraryViewModel.showMissingBook(bookInfo)
         } else if (openUri == null) {
             val dialog = MessageDialog(
@@ -1995,7 +1995,7 @@ open class LibraryActivity : AppCompatActivity() {
             )
             dialog.setButton(MessageDialog.StandardButtons.Ok)
             dialog.showDialog(this)
-        } else if (!bookInfo.fileInfo.isFileReadable(this)) {
+        } else if (!bookInfo.isBookFileAvailable(this)) {
             val dialog = MessageDialog(
                 R.string.error,
                 R.string.no_read_permissions

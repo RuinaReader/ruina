@@ -542,7 +542,7 @@ class BookInfo() : Parcelable {
     }
 
     val isGhostBook: Boolean
-        get() = !isBookFileExists
+        get() = isFileMissing
 
     fun isGhostBook(context: Context): Boolean {
         return !isBookFileExists(context)

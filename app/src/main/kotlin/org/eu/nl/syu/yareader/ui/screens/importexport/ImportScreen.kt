@@ -48,7 +48,8 @@ private val log = SRLog.create("library.import")
 fun ImportScreen(
     activity: FragmentActivity,
     modifier: Modifier = Modifier,
-    settingsViewModel: SettingsViewModel = viewModel()
+    settingsViewModel: SettingsViewModel = viewModel(),
+    onLibraryRefresh: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var intBooksFound by remember { mutableIntStateOf(0) }
@@ -244,7 +245,10 @@ fun ImportScreen(
                 isImportProgressVisible = false
                 pendingImportAction = null
                 pendingImportTaskNameResId = null
-                refreshCounts()
+                settingsViewModel.refreshLibraryMissingState {
+                    onLibraryRefresh?.invoke()
+                    refreshCounts()
+                }
             }
         )
     } else {

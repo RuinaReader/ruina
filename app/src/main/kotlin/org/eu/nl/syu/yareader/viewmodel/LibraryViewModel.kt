@@ -22,6 +22,7 @@ import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitLoadMissingBooks
 import org.eu.nl.syu.yareader.db.awaitPortBookInfo
 import org.eu.nl.syu.yareader.db.awaitRecentBooks
+import org.eu.nl.syu.yareader.db.awaitRefreshBookFileAvailability
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBooksFromRecent
 import org.eu.nl.syu.yareader.db.awaitSearchBooks
@@ -210,6 +211,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun requestLibraryRefresh() {
         libraryRefreshRequests.tryEmit(Unit)
+    }
+
+    fun refreshLibraryMissingState() {
+        viewModelScope.launch {
+            dbServiceAccessor.awaitRefreshBookFileAvailability()
+            refreshLibraryData()
+        }
     }
 
     private suspend fun refreshLibraryData() {

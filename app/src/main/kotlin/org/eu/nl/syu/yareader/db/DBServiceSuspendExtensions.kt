@@ -221,6 +221,15 @@ suspend fun DBServiceAccessor.awaitLoadMissingBooks(): List<BookInfo> =
         })
     }
 
+suspend fun DBServiceAccessor.awaitRefreshBookFileAvailability(): Int =
+    awaitResult { binder, continuation ->
+        binder.refreshBookFileAvailability(object : DBService.StringResultCallback {
+            override fun onResult(result: String) {
+                resumeIfActive(continuation, result.toIntOrNull() ?: 0)
+            }
+        })
+    }
+
 suspend fun DBServiceAccessor.awaitSaveBookInfo(bookInfo: BookInfo): Boolean =
     awaitResult { binder, continuation ->
         binder.saveBookInfo(BookInfo(bookInfo), object : DBService.BooleanResultCallback {

@@ -499,6 +499,8 @@ class FileInfo : Parcelable {
     companion object {
         private val log = SRLog.create("finfo")
         private const val STREAM_PATH_PREFIX = "stream:/"
+        private val streamCacheLock = Any()
+        private val streamRootCache = HashMap<String, DocumentFile?>()
 
         @JvmField
         val CREATOR: Parcelable.Creator<FileInfo?> = object : Parcelable.Creator<FileInfo?> {
@@ -538,6 +540,12 @@ class FileInfo : Parcelable {
             return if (s1 == null) s2 == null else s1 == s2
         }
 
+        fun clearStreamFileCache() {
+            synchronized(streamCacheLock) {
+                streamRootCache.clear()
+            }
+        }
+
         private fun findStreamDocFile(context: Context, streamPath: String): DocumentFile? {
             val relPath = streamPath.removePrefix(STREAM_PATH_PREFIX).trimStart('/')
             if (relPath.isEmpty())
@@ -546,8 +554,14 @@ class FileInfo : Parcelable {
             val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
             if (syncDirUriString.isEmpty())
                 return null
-            val root = try {
-                DocumentFile.fromTreeUri(context, Uri.parse(syncDirUriString))
+            val root = synchronized(streamCacheLock) {
+                streamRootCache[syncDirUriString]
+            } ?: try {
+                DocumentFile.fromTreeUri(context, Uri.parse(syncDirUriString))?.also { root ->
+                    synchronized(streamCacheLock) {
+                        streamRootCache[syncDirUriString] = root
+                    }
+                }
             } catch (_: Exception) {
                 null
             } ?: return null

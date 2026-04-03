@@ -107,6 +107,10 @@ class DBServiceBinder(val service: DBService) : Binder() {
         service.loadMissingBooks(callback, callerHandler())
     }
 
+    fun refreshBookFileAvailability(callback: DBService.StringResultCallback? = null) {
+        service.refreshBookFileAvailability(callback, callerHandler())
+    }
+
     fun updateBookPathByFingerprint(
         fingerprint: String,
         newPath: String,
