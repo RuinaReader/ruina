@@ -16,8 +16,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package org.eu.nl.syu.yareader.ui.screens.settings.backup
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,14 +31,34 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Percent
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,11 +66,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportChoice
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportChoiceKey
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportConflict
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportField
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportMode
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportPreview
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
@@ -90,7 +117,9 @@ fun ReadingInfoImportReviewScreen(
                     ImportConflictCard(
                         conflict = conflict,
                         choice = preview.choiceByFingerprint[conflict.fingerprint] ?: ReadingInfoImportChoice.Imported,
-                        onChoiceChange = { viewModel.setReadingInfoImportChoice(conflict.fingerprint, it) }
+                        fieldChoices = preview.choiceByFieldKey,
+                        onChoiceChange = { viewModel.setReadingInfoImportChoice(conflict.fingerprint, it) },
+                        onFieldChoiceChange = { field, choice -> viewModel.setReadingInfoImportChoice(conflict.fingerprint, field, choice) }
                     )
                 }
             }
@@ -120,35 +149,84 @@ private fun ImportReviewHeader(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.import_review_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.import_review_summary, preview.importedCount, preview.conflictCount))
+
+            /*
+            Text(
+                text = stringResource(R.string.import_review_summary, preview.importedCount, preview.conflictCount),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            */
+
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                StatPill(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.import_review_books_found),
+                    value = preview.importedCount.toString()
+                )
+                Text(text = "/", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
+                StatPill(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.import_review_books_changed),
+                    value = preview.conflictCount.toString()
+                )
+            }
+
             if (preview.settingsIncluded) {
                 Text(stringResource(R.string.import_review_settings_included), style = MaterialTheme.typography.bodySmall)
             }
-            Text(stringResource(R.string.import_mode_review_description), style = MaterialTheme.typography.bodySmall)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Imported) }) {
-                    Text(stringResource(R.string.import_review_use_imported_all))
+            Text(
+                text = stringResource(R.string.import_review_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            SectionLabel(text = stringResource(R.string.import_review_bulk_actions))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Imported) }
+                ) {
+                    IconWithLabel(icon = Icons.Filled.DoneAll, text = stringResource(R.string.import_review_use_imported_all))
                 }
-                OutlinedButton(onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Local) }) {
-                    Text(stringResource(R.string.import_review_keep_local_all))
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Local) }
+                ) {
+                    IconWithLabel(icon = Icons.Filled.Devices, text = stringResource(R.string.import_review_keep_local_all))
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { viewModel.confirmReadingInfoImport() }) {
-                    Text(stringResource(R.string.import_review_apply))
-                }
-                TextButton(onClick = { viewModel.setReadingInfoImportMode(ReadingInfoImportMode.Merge) }) {
-                    Text(stringResource(R.string.import_mode_merge))
-                }
-                TextButton(onClick = { viewModel.setReadingInfoImportMode(ReadingInfoImportMode.Overwrite) }) {
-                    Text(stringResource(R.string.import_mode_overwrite))
+            SectionLabel(text = stringResource(R.string.import_review_import_strategy))
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = preview.mode == ReadingInfoImportMode.Merge,
+                    onClick = { viewModel.setReadingInfoImportMode(ReadingInfoImportMode.Merge) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    icon = { Icon(imageVector = Icons.Filled.SwapHoriz, contentDescription = null) },
+                    label = { Text(stringResource(R.string.import_mode_merge)) }
+                )
+                SegmentedButton(
+                    selected = preview.mode == ReadingInfoImportMode.Overwrite,
+                    onClick = { viewModel.setReadingInfoImportMode(ReadingInfoImportMode.Overwrite) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    icon = { Icon(imageVector = Icons.Filled.DeleteOutline, contentDescription = null) },
+                    label = { Text(stringResource(R.string.import_mode_overwrite)) }
+                )
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    modifier = Modifier.weight(1f),
+                    onClick = { viewModel.confirmReadingInfoImport() }
+                ) {
+                    IconWithLabel(icon = Icons.Filled.CheckCircle, text = stringResource(R.string.import_review_apply))
                 }
                 TextButton(onClick = { viewModel.cancelReadingInfoImport() }) {
-                    Text(stringResource(R.string.cancel))
+                    IconWithLabel(icon = Icons.Filled.Close, text = stringResource(R.string.cancel))
                 }
             }
         }
@@ -159,35 +237,84 @@ private fun ImportReviewHeader(
 private fun ImportConflictCard(
     conflict: ReadingInfoImportConflict,
     choice: ReadingInfoImportChoice,
+    fieldChoices: Map<ReadingInfoImportChoiceKey, ReadingInfoImportChoice>,
     onChoiceChange: (ReadingInfoImportChoice) -> Unit,
+    onFieldChoiceChange: (ReadingInfoImportField, ReadingInfoImportChoice) -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(conflict.displayName, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.import_review_conflict_count, conflict.changes.size))
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = conflict.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = conflict.importedBook.fileInfo.fileName?.take(48).orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Text(
+                        text = conflict.changes.size.toString(),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
                     selected = choice == ReadingInfoImportChoice.Local,
                     onClick = { onChoiceChange(ReadingInfoImportChoice.Local) },
-                    label = { Text(stringResource(R.string.import_review_keep_local)) }
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
+                    icon = { Icon(imageVector = Icons.Filled.Devices, contentDescription = null) },
+                    label = { Text(stringResource(R.string.import_review_source_local)) }
                 )
-                FilterChip(
+                SegmentedButton(
                     selected = choice == ReadingInfoImportChoice.Imported,
                     onClick = { onChoiceChange(ReadingInfoImportChoice.Imported) },
-                    label = { Text(stringResource(R.string.import_review_use_imported)) }
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
+                    icon = { Icon(imageVector = Icons.Filled.CloudDownload, contentDescription = null) },
+                    label = { Text(stringResource(R.string.import_review_source_imported)) }
+                )
+                SegmentedButton(
+                    selected = choice == ReadingInfoImportChoice.Custom,
+                    onClick = { onChoiceChange(ReadingInfoImportChoice.Custom) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
+                    icon = { Icon(imageVector = Icons.Filled.Settings, contentDescription = null) },
+                    label = { Text(stringResource(R.string.import_review_source_custom)) }
                 )
             }
 
             HorizontalDivider()
 
-            conflict.changes.forEach { change ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(change.labelResId), style = MaterialTheme.typography.labelLarge)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ValueColumn(title = stringResource(R.string.import_review_local), value = change.localValue)
-                        ValueColumn(title = stringResource(R.string.import_review_imported), value = change.importedValue)
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                conflict.changes.forEach { change ->
+                    val field = change.field
+                    val fieldChoice = field?.let { fieldChoices[ReadingInfoImportChoiceKey(conflict.fingerprint, it)] }
+                        ?: choice
+                    FieldTile(
+                        title = stringResource(change.labelResId),
+                        field = field,
+                        selected = fieldChoice,
+                        localValue = change.localValue,
+                        importedValue = change.importedValue,
+                        onToggle = field?.let {
+                            {
+                                onFieldChoiceChange(
+                                    it,
+                                    if (fieldChoice == ReadingInfoImportChoice.Local) ReadingInfoImportChoice.Imported else ReadingInfoImportChoice.Local
+                                )
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -195,9 +322,123 @@ private fun ImportConflictCard(
 }
 
 @Composable
-private fun RowScope.ValueColumn(title: String, value: String) {
-    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value.ifEmpty { stringResource(R.string.import_review_empty_value) })
+private fun FieldTile(
+    title: String,
+    field: ReadingInfoImportField?,
+    selected: ReadingInfoImportChoice,
+    localValue: String,
+    importedValue: String,
+    onToggle: (() -> Unit)?,
+) {
+    val containerColor = when (selected) {
+        ReadingInfoImportChoice.Local -> MaterialTheme.colorScheme.primaryContainer
+        ReadingInfoImportChoice.Imported -> MaterialTheme.colorScheme.surfaceVariant
+        ReadingInfoImportChoice.Custom -> MaterialTheme.colorScheme.tertiaryContainer
+    }
+
+    Surface(
+        onClick = { onToggle?.invoke() },
+        shape = MaterialTheme.shapes.medium,
+        color = containerColor,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(imageVector = fieldIcon(field), contentDescription = null)
+                Text(text = title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                SourceBadge(selected)
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ValueBox(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.import_review_local),
+                    value = localValue,
+                    active = selected == ReadingInfoImportChoice.Local
+                )
+                ValueBox(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.import_review_imported),
+                    value = importedValue,
+                    active = selected == ReadingInfoImportChoice.Imported || selected == ReadingInfoImportChoice.Custom
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ValueBox(
+    modifier: Modifier = Modifier,
+    label: String,
+    value: String,
+    active: Boolean,
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.small,
+        color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value.ifEmpty { stringResource(R.string.import_review_empty_value) }, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun StatPill(modifier: Modifier = Modifier, label: String, value: String) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.primaryContainer
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text = value, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text = text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun IconWithLabel(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(imageVector = icon, contentDescription = null)
+        Text(text)
+    }
+}
+
+@Composable
+private fun SourceBadge(choice: ReadingInfoImportChoice) {
+    val (label, color) = when (choice) {
+        ReadingInfoImportChoice.Local -> stringResource(R.string.import_review_source_local) to MaterialTheme.colorScheme.primaryContainer
+        ReadingInfoImportChoice.Imported -> stringResource(R.string.import_review_source_imported) to MaterialTheme.colorScheme.surfaceVariant
+        ReadingInfoImportChoice.Custom -> stringResource(R.string.import_review_source_custom) to MaterialTheme.colorScheme.tertiaryContainer
+    }
+    Surface(shape = MaterialTheme.shapes.small, color = color) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+}
+
+private fun fieldIcon(field: ReadingInfoImportField?): ImageVector {
+    return when (field) {
+        ReadingInfoImportField.Title -> Icons.Filled.Book
+        ReadingInfoImportField.Authors -> Icons.Filled.Edit
+        ReadingInfoImportField.Series -> Icons.Filled.Book
+        ReadingInfoImportField.ReadingStatus -> Icons.Filled.Info
+        ReadingInfoImportField.Rating -> Icons.Filled.Star
+        ReadingInfoImportField.PercentRead -> Icons.Filled.Percent
+        ReadingInfoImportField.ReadingTime -> Icons.Filled.Schedule
+        ReadingInfoImportField.Bookmarks -> Icons.Filled.Bookmark
+        null -> Icons.Filled.Settings
     }
 }

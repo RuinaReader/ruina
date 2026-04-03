@@ -178,8 +178,6 @@ fun SettingsScreen(
     }
 }
 
-// --- Category Tile ---
-
 @Composable
 fun CategoryTile(
     icon: ImageVector,
@@ -217,8 +215,6 @@ fun CategoryTile(
         }
     }
 }
-
-// --- Main Settings (Category Tiles) ---
 
 @Composable
 fun MainSettings(
@@ -293,8 +289,6 @@ fun MainSettings(
     }
 }
 
-// --- General Settings ---
-
 @Composable
 fun GeneralSettings(viewModel: SettingsViewModel) {
     val properties by viewModel.properties.collectAsState()
@@ -366,8 +360,6 @@ fun GeneralSettings(viewModel: SettingsViewModel) {
     }
 }
 
-// --- Appearance Settings ---
-
 @Composable
 fun AppearanceSettings(viewModel: SettingsViewModel) {
     val properties by viewModel.properties.collectAsState()
@@ -402,8 +394,6 @@ fun AppearanceSettings(viewModel: SettingsViewModel) {
         }
     }
 }
-
-// --- Controls Settings ---
 
 @Composable
 fun ControlsSettings(
@@ -537,8 +527,6 @@ fun ControlsSettings(
     }
 }
 
-// --- Debug Settings ---
-
 @Composable
 fun DebugSettings(viewModel: SettingsViewModel) {
     val properties by viewModel.properties.collectAsState()
@@ -562,8 +550,6 @@ fun DebugSettings(viewModel: SettingsViewModel) {
         }
     }
 }
-
-// --- Generic Fonts Settings ---
 
 @Composable
 fun GenericFontsSettings(viewModel: SettingsViewModel) {
@@ -608,8 +594,6 @@ fun GenericFontsSettings(viewModel: SettingsViewModel) {
         }
     }
 }
-
-// --- Rendering Settings ---
 
 @Composable
 fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScreen) -> Unit) {
@@ -703,8 +687,6 @@ fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScre
         }
     }
 }
-
-// --- Tap Actions Settings ---
 
 @Composable
 fun TapActionsSettings(viewModel: SettingsViewModel, type: SettingsManager.PressOrTapType) {
@@ -913,8 +895,6 @@ private fun getTapZoneNameResId(zone: Int): Int {
         else -> R.string.stub
     }
 }
-
-// --- Key Actions Settings ---
 
 @Composable
 fun KeyActionsSettings(viewModel: SettingsViewModel) {
@@ -1143,8 +1123,6 @@ fun KeyActionsSettings(viewModel: SettingsViewModel) {
     }
 }
 
-// --- TTS Settings ---
-
 @Composable
 fun TTSSettings(viewModel: SettingsViewModel) {
     val properties by viewModel.properties.collectAsState()
@@ -1195,8 +1173,6 @@ fun TTSSettings(viewModel: SettingsViewModel) {
         }
     }
 }
-
-// --- Common UI Components ---
 
 @Composable
 fun PreferenceCategory(title: String) {

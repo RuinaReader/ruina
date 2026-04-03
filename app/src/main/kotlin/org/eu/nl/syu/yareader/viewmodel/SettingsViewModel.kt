@@ -48,7 +48,9 @@ import org.eu.nl.syu.yareader.backup.AutoBackupWorker
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportChange
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportChoice
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportChoiceKey
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportConflict
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportField
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportMode
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportPreview
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
@@ -656,17 +658,74 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setReadingInfoImportChoice(fingerprint: String, choice: ReadingInfoImportChoice) {
         val current = _importPreview.value
-        if (current.choiceByFingerprint[fingerprint] == choice) return
-        _importPreview.value = current.copy(
-            choiceByFingerprint = current.choiceByFingerprint + (fingerprint to choice)
-        )
+        val conflict = current.conflicts.firstOrNull { it.fingerprint == fingerprint } ?: return
+        val fieldKeys = conflict.changes.mapNotNull { it.field }.distinct()
+        val updated = when (choice) {
+            ReadingInfoImportChoice.Local -> {
+                val updatedFieldChoices = current.choiceByFieldKey + fieldKeys.associate { ReadingInfoImportChoiceKey(fingerprint, it) to ReadingInfoImportChoice.Local }
+                current.copy(
+                    choiceByFieldKey = updatedFieldChoices,
+                    choiceByFingerprint = current.choiceByFingerprint + (fingerprint to ReadingInfoImportChoice.Local)
+                )
+            }
+            ReadingInfoImportChoice.Imported -> {
+                val updatedFieldChoices = current.choiceByFieldKey.filterKeys { it.fingerprint != fingerprint }
+                current.copy(
+                    choiceByFieldKey = updatedFieldChoices,
+                    choiceByFingerprint = current.choiceByFingerprint + (fingerprint to ReadingInfoImportChoice.Imported)
+                )
+            }
+            ReadingInfoImportChoice.Custom -> current.copy(
+                choiceByFingerprint = current.choiceByFingerprint + (fingerprint to ReadingInfoImportChoice.Custom)
+            )
+        }
+        _importPreview.value = updated
     }
 
     fun setReadingInfoImportChoice(choice: ReadingInfoImportChoice) {
         val current = _importPreview.value
         if (current.choiceByFingerprint.isEmpty()) return
+        _importPreview.value = when (choice) {
+            ReadingInfoImportChoice.Local -> {
+                val allLocal = current.choiceByFieldKey + current.conflicts.flatMap { conflict ->
+                    conflict.changes.mapNotNull { change ->
+                        change.field?.let { ReadingInfoImportChoiceKey(conflict.fingerprint, it) to ReadingInfoImportChoice.Local }
+                    }
+                }
+                current.copy(
+                    choiceByFingerprint = current.conflicts.associate { it.fingerprint to ReadingInfoImportChoice.Local },
+                    choiceByFieldKey = allLocal
+                )
+            }
+            ReadingInfoImportChoice.Imported -> current.copy(
+                choiceByFingerprint = current.conflicts.associate { it.fingerprint to ReadingInfoImportChoice.Imported },
+                choiceByFieldKey = emptyMap()
+            )
+            ReadingInfoImportChoice.Custom -> current.copy(
+                choiceByFingerprint = current.conflicts.associate { it.fingerprint to ReadingInfoImportChoice.Custom },
+                choiceByFieldKey = current.choiceByFieldKey
+            )
+        }
+    }
+
+    fun setReadingInfoImportChoice(fingerprint: String, field: ReadingInfoImportField, choice: ReadingInfoImportChoice) {
+        val current = _importPreview.value
+        val key = ReadingInfoImportChoiceKey(fingerprint, field)
+        val conflict = current.conflicts.firstOrNull { it.fingerprint == fingerprint } ?: return
+        val updatedFieldChoices = when (choice) {
+            ReadingInfoImportChoice.Local -> current.choiceByFieldKey + (key to ReadingInfoImportChoice.Local)
+            ReadingInfoImportChoice.Imported -> current.choiceByFieldKey - key
+            ReadingInfoImportChoice.Custom -> current.choiceByFieldKey
+        }
+        val topChoice = if (updatedFieldChoices.keys.any { it.fingerprint == fingerprint }) {
+            ReadingInfoImportChoice.Custom
+        } else {
+            ReadingInfoImportChoice.Imported
+        }
+
         _importPreview.value = current.copy(
-            choiceByFingerprint = current.conflicts.associate { it.fingerprint to choice }
+            choiceByFieldKey = updatedFieldChoices,
+            choiceByFingerprint = current.choiceByFingerprint + (fingerprint to topChoice)
         )
     }
 
@@ -696,7 +755,65 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             val fingerprint = imported.fileInfo.fingerprint.orEmpty()
             val choice = preview.choiceByFingerprint[fingerprint] ?: ReadingInfoImportChoice.Imported
             val local = pendingImportLocalByFingerprint[fingerprint]
-            finalBooks.add(if (choice == ReadingInfoImportChoice.Local && local != null) local else imported)
+            val selected = if (choice == ReadingInfoImportChoice.Local && local != null) BookInfo(local) else BookInfo(imported)
+            if (local != null) {
+                val localLast = local.lastPosition
+                val importedLast = imported.lastPosition
+                val selectedLast = selected.lastPosition ?: (localLast?.let { Bookmark(it) } ?: importedLast?.let { Bookmark(it) })
+                if (selectedLast != null) {
+                    val fieldChoices = preview.choiceByFieldKey
+                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.PercentRead)]) {
+                        ReadingInfoImportChoice.Local -> localLast?.let { selectedLast.percent = it.percent }
+                        ReadingInfoImportChoice.Imported -> importedLast?.let { selectedLast.percent = it.percent }
+                        ReadingInfoImportChoice.Custom,
+                        null -> Unit
+                    }
+                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.ReadingTime)]) {
+                        ReadingInfoImportChoice.Local -> localLast?.let { selectedLast.readingTime = it.readingTime }
+                        ReadingInfoImportChoice.Imported -> importedLast?.let { selectedLast.readingTime = it.readingTime }
+                        ReadingInfoImportChoice.Custom,
+                        null -> Unit
+                    }
+                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Title)]) {
+                        ReadingInfoImportChoice.Local -> selected.title = local.title
+                        ReadingInfoImportChoice.Imported -> selected.title = imported.title
+                        ReadingInfoImportChoice.Custom,
+                        null -> Unit
+                    }
+                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Authors)]) {
+                        ReadingInfoImportChoice.Local -> local.authors?.let { selected.authors = HashSet(it) }
+                        ReadingInfoImportChoice.Imported -> imported.authors?.let { selected.authors = HashSet(it) }
+                        ReadingInfoImportChoice.Custom,
+                        null -> Unit
+                    }
+                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.ReadingStatus)]) {
+                        ReadingInfoImportChoice.Local -> selected.readingStatus = local.readingStatus
+                        ReadingInfoImportChoice.Imported -> selected.readingStatus = imported.readingStatus
+                        ReadingInfoImportChoice.Custom,
+                        null -> Unit
+                    }
+                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Series)]) {
+                        ReadingInfoImportChoice.Local -> selected.series = local.series
+                        ReadingInfoImportChoice.Imported -> selected.series = imported.series
+                        ReadingInfoImportChoice.Custom,
+                        null -> Unit
+                    }
+                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Rating)]) {
+                        ReadingInfoImportChoice.Local -> selected.rating = local.rating
+                        ReadingInfoImportChoice.Imported -> selected.rating = imported.rating
+                        ReadingInfoImportChoice.Custom,
+                        null -> Unit
+                    }
+                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Bookmarks)]) {
+                        ReadingInfoImportChoice.Local -> selected.setBookmarks(local.allBookmarks)
+                        ReadingInfoImportChoice.Imported -> selected.setBookmarks(imported.allBookmarks)
+                        ReadingInfoImportChoice.Custom,
+                        null -> Unit
+                    }
+                    selected.setLastPosition(selectedLast)
+                }
+            }
+            finalBooks.add(selected)
         }
 
         viewModelScope.launch {
@@ -739,7 +856,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             return
         }
 
-        _importPreview.value = ReadingInfoImportPreview(loading = true, mode = ReadingInfoImportMode.Review)
+        _importPreview.value = ReadingInfoImportPreview(loading = true, mode = ReadingInfoImportMode.Merge)
         val sessionToken = ++pendingImportSessionToken
 
         viewModelScope.launch {
@@ -822,7 +939,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                 val preview = ReadingInfoImportPreview(
                                     loading = false,
                                     committing = false,
-                                    mode = ReadingInfoImportMode.Review,
+                                    mode = ReadingInfoImportMode.Merge,
                                     conflicts = conflicts.sortedBy { it.displayName.lowercase(Locale.getDefault()) },
                                     choiceByFingerprint = conflicts.associate { it.fingerprint to ReadingInfoImportChoice.Imported },
                                     importedCount = importedCount,
@@ -852,7 +969,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     _importPreview.value = ReadingInfoImportPreview(
                         loading = false,
                         committing = false,
-                        mode = ReadingInfoImportMode.Review,
+                        mode = ReadingInfoImportMode.Merge,
                         errorMessage = getApplication<Application>().getString(R.string.failed_to_import_reading_info)
                     )
                     Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
@@ -982,13 +1099,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val changes = ArrayList<ReadingInfoImportChange>()
 
         if (local.title != imported.title) {
-            changes.add(ReadingInfoImportChange(R.string.title, local.title.orEmpty(), imported.title.orEmpty()))
+            changes.add(ReadingInfoImportChange(R.string.title, local.title.orEmpty(), imported.title.orEmpty(), ReadingInfoImportField.Title))
         }
 
         val localAuthors = local.authors?.joinToString(", ").orEmpty()
         val importedAuthors = imported.authors?.joinToString(", ").orEmpty()
         if (localAuthors != importedAuthors) {
-            changes.add(ReadingInfoImportChange(R.string.authors, localAuthors, importedAuthors))
+            changes.add(ReadingInfoImportChange(R.string.authors, localAuthors, importedAuthors, ReadingInfoImportField.Authors))
+        }
+
+        if (local.series != imported.series) {
+            changes.add(ReadingInfoImportChange(R.string.series, local.series.orEmpty(), imported.series.orEmpty(), ReadingInfoImportField.Series))
         }
 
         if (local.readingStatus != imported.readingStatus) {
@@ -996,39 +1117,58 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 ReadingInfoImportChange(
                     R.string.reading_status,
                     readingStatusLabel(local.readingStatus),
-                    readingStatusLabel(imported.readingStatus)
+                    readingStatusLabel(imported.readingStatus),
+                    ReadingInfoImportField.ReadingStatus
                 )
             )
         }
 
         if (local.rating != imported.rating) {
-            changes.add(ReadingInfoImportChange(R.string.rating, local.rating.toString(), imported.rating.toString()))
+            changes.add(ReadingInfoImportChange(R.string.rating, local.rating.toString(), imported.rating.toString(), ReadingInfoImportField.Rating))
         }
 
         val localLast = local.lastPosition
         val importedLast = imported.lastPosition
-        if (localLast != importedLast) {
+        if (localLast?.percent != importedLast?.percent) {
             changes.add(
                 ReadingInfoImportChange(
-                    R.string.reading_progress_label,
-                    formatBookmarkSummary(localLast, local.bookmarkCount),
-                    formatBookmarkSummary(importedLast, imported.bookmarkCount)
+                    R.string.import_review_percent_read,
+                    formatPercent(localLast?.percent),
+                    formatPercent(importedLast?.percent),
+                    ReadingInfoImportField.PercentRead
                 )
             )
-        } else if (local.bookmarkCount != imported.bookmarkCount) {
+        }
+
+        if (localLast?.readingTime != importedLast?.readingTime) {
+            changes.add(
+                ReadingInfoImportChange(
+                    R.string.import_review_reading_time,
+                    formatReadingTime(localLast?.readingTime ?: 0L),
+                    formatReadingTime(importedLast?.readingTime ?: 0L),
+                    ReadingInfoImportField.ReadingTime
+                )
+            )
+        }
+
+        if (local.bookmarkCount != imported.bookmarkCount) {
             changes.add(
                 ReadingInfoImportChange(
                     R.string.action_bookmarks,
                     local.bookmarkCount.toString(),
-                    imported.bookmarkCount.toString()
+                    imported.bookmarkCount.toString(),
+                    ReadingInfoImportField.Bookmarks
                 )
             )
-        } else if (local.allBookmarks != imported.allBookmarks) {
+        }
+
+        if (local.allBookmarks != imported.allBookmarks) {
             changes.add(
                 ReadingInfoImportChange(
                     R.string.action_bookmarks,
                     formatBookmarkSummary(localLast, local.bookmarkCount),
-                    formatBookmarkSummary(importedLast, imported.bookmarkCount)
+                    formatBookmarkSummary(importedLast, imported.bookmarkCount),
+                    ReadingInfoImportField.Bookmarks
                 )
             )
         }
@@ -1037,8 +1177,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun importedDisplayName(application: Application, book: BookInfo): String {
-        return book.fileInfo.fileName
-            ?: book.title
+        return book.title
+            ?: book.fileInfo.fileName
             ?: application.getString(R.string.untitled)
     }
 
@@ -1054,19 +1194,20 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private fun formatBookmarkSummary(lastPosition: Bookmark?, bookmarkCount: Int): String {
         val last = lastPosition?.let { bm ->
-            val percent = (bm.percent / 100f).coerceAtLeast(0f)
+            val percent = formatPercent(bm.percent)
             val time = formatReadingTime(bm.readingTime)
-            if (time.isEmpty()) {
-                String.format(Locale.getDefault(), "%.2f%%", percent)
-            } else {
-                String.format(Locale.getDefault(), "%.2f%%, %s", percent, time)
-            }
+            if (time.isEmpty()) percent else "$percent, $time"
         }.orEmpty()
         return if (last.isNotEmpty()) {
             "$last ($bookmarkCount bookmarks)"
         } else {
             "$bookmarkCount bookmarks"
         }
+    }
+
+    private fun formatPercent(percent: Int?): String {
+        if (percent == null) return getApplication<Application>().getString(R.string.import_review_empty_value)
+        return String.format(Locale.getDefault(), "%.2f%%", (percent / 100f).coerceAtLeast(0f))
     }
 
     private fun formatReadingTime(readingTimeMillis: Long): String {

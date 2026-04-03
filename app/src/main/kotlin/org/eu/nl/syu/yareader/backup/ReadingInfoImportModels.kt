@@ -28,13 +28,31 @@ enum class ReadingInfoImportMode {
 
 enum class ReadingInfoImportChoice {
     Local,
-    Imported
+    Imported,
+    Custom
 }
+
+enum class ReadingInfoImportField {
+    Title,
+    Authors,
+    Series,
+    ReadingStatus,
+    Rating,
+    PercentRead,
+    ReadingTime,
+    Bookmarks
+}
+
+data class ReadingInfoImportChoiceKey(
+    val fingerprint: String,
+    val field: ReadingInfoImportField
+)
 
 data class ReadingInfoImportChange(
     val labelResId: Int,
     val localValue: String,
-    val importedValue: String
+    val importedValue: String,
+    val field: ReadingInfoImportField? = null
 )
 
 data class ReadingInfoImportConflict(
@@ -48,9 +66,10 @@ data class ReadingInfoImportConflict(
 data class ReadingInfoImportPreview(
     val loading: Boolean = false,
     val committing: Boolean = false,
-    val mode: ReadingInfoImportMode = ReadingInfoImportMode.Review,
+    val mode: ReadingInfoImportMode = ReadingInfoImportMode.Merge,
     val conflicts: List<ReadingInfoImportConflict> = emptyList(),
     val choiceByFingerprint: Map<String, ReadingInfoImportChoice> = emptyMap(),
+    val choiceByFieldKey: Map<ReadingInfoImportChoiceKey, ReadingInfoImportChoice> = emptyMap(),
     val importedCount: Int = 0,
     val conflictCount: Int = 0,
     val settingsIncluded: Boolean = false,
