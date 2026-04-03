@@ -2978,6 +2978,44 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     /**
+     * Apply Book Info edits back into the live reader state.
+     *
+     * This keeps the in-memory copy aligned with manual metadata edits so a later
+     * reader save does not overwrite them with stale engine-derived values.
+     */
+    fun applyEditedBookInfo(bookInfo: BookInfo) {
+        val current = mBookInfo ?: return
+        current.title = bookInfo.title
+        current.authors = bookInfo.authors?.let { HashSet(it) }
+        current.series = bookInfo.series
+        current.seriesNumber = bookInfo.seriesNumber
+        current.keywords = bookInfo.keywords?.let { HashSet(it) }
+        current.language = bookInfo.language
+        current.description = bookInfo.description
+        current.readingStatus = bookInfo.readingStatus
+        current.rating = bookInfo.rating
+        current.genresIds = bookInfo.genresIds?.let { HashSet(it) }
+        current.unsupportedGenres = bookInfo.unsupportedGenres?.let { HashSet(it) }
+
+        bookInfo.lastPosition?.let { editedLastPosition ->
+            current.lastPosition?.let { currentLastPosition ->
+                currentLastPosition.percent = editedLastPosition.percent
+                currentLastPosition.posText = editedLastPosition.posText
+                currentLastPosition.readingTime = editedLastPosition.readingTime
+                currentLastPosition.timeStamp = editedLastPosition.timeStamp
+                if (!editedLastPosition.startPos.isNullOrEmpty()) {
+                    currentLastPosition.startPos = editedLastPosition.startPos
+                }
+                if (!editedLastPosition.endPos.isNullOrEmpty()) {
+                    currentLastPosition.endPos = editedLastPosition.endPos
+                }
+                currentLastPosition.titleText = editedLastPosition.titleText
+            } ?: current.setLastPosition(Bookmark(editedLastPosition))
+            bookReadingDuration = editedLastPosition.readingTime
+        }
+    }
+
+    /**
      * Save current open book to database.
      * Captures the current reading position from the engine before persisting,
      * so the saved position always reflects where the user actually is,

@@ -101,6 +101,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import androidx.core.net.toUri
 
 private val bookInfoLog = SRLog.create("BookInfoScreen")
 
@@ -879,7 +880,7 @@ private fun BookCoverPreviewDialog(
                                     snackbarHostState.showSnackbar(context.getString(R.string.sync_dir_not_set))
                                     return@launch
                                 }
-                                val syncDirUri = android.net.Uri.parse(syncDirUriString)
+                                val syncDirUri = syncDirUriString.toUri()
                                 val exporter = ImageExporter(context)
                                 val bookTitle = book.title ?: book.fileInfo.fileName ?: "book"
                                 val sanitizedTitle = ImageExporter.sanitizeFileName(bookTitle)

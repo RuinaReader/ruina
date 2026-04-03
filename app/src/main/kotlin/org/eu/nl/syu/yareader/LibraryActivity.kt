@@ -792,6 +792,8 @@ open class LibraryActivity : AppCompatActivity() {
                                         }
                                     },
                                     onInfoChanged = { updated ->
+                                        val targetPage = resolvePageFromBookInfo(updated)
+                                        mRouteReaderView?.applyEditedBookInfo(updated)
                                         mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                                             override fun run(binder: DBServiceBinder) {
                                                 binder.saveBookInfo(
@@ -802,6 +804,9 @@ open class LibraryActivity : AppCompatActivity() {
                                                                 libraryViewModel.loadRecentBooks()
                                                                 libraryViewModel.loadCatalogBooks()
                                                                 loadedBookInfo = BookInfo(updated)
+                                                                if (targetPage > 0) {
+                                                                    mRouteReaderView?.jumpToPage(targetPage)
+                                                                }
                                                             }
                                                         }
                                                     }
