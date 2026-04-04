@@ -24,6 +24,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.ui.res.stringResource
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
@@ -55,6 +62,7 @@ fun BackupRestoreSettings(
             ClickablePreference(
                 title = stringResource(R.string.sync_dir),
                 summary = (properties.getProperty(PropNames.App.SYNC_DIR) ?: "").ifEmpty { stringResource(R.string.sync_dir_summary) },
+                icon = Icons.Outlined.FolderOpen,
                 onClick = { syncDirLauncher.launch(null) }
             )
             ListPreference(
@@ -68,21 +76,25 @@ fun BackupRestoreSettings(
                     "4" to stringResource(R.string.backup_2d),
                     "5" to stringResource(R.string.backup_weekly)
                 ),
+                icon = Icons.Outlined.Schedule,
                 onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_FREQUENCY, it) }
             )
             ListPreference(
                 title = stringResource(R.string.backup_count),
                 currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_COUNT),
                 entries = (1..20).associate { it.toString() to it.toString() },
+                icon = Icons.Outlined.Storage,
                 onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_COUNT, it) }
             )
             ClickablePreference(
                 title = stringResource(R.string.export_reading_info),
                 summary = stringResource(R.string.tap_to_export_reading_info),
+                icon = Icons.Outlined.UploadFile,
                 onClick = onExportReadingInfo
             )
             ClickablePreference(
                 title = stringResource(R.string.import_reading_info),
+                icon = Icons.Outlined.CloudDownload,
                 onClick = { importReadingInfoLauncher.launch(arrayOf("application/json", "application/octet-stream")) }
             )
         }

@@ -45,8 +45,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -175,7 +175,7 @@ fun ReadingInfoExportScreen(
                             val defaultName = BackupFileNames.fileName(false)
                             createDocumentLauncher.launch(defaultName)
                         }) {
-                            Icon(imageVector = Icons.Filled.FolderOpen, contentDescription = null)
+                            Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(modifier = Modifier.padding(4.dp))
                             Text(stringResource(R.string.change_location))
                         }
@@ -263,7 +263,7 @@ private fun ExportSuccessContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null)
+        Icon(imageVector = Icons.Outlined.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(modifier = Modifier.padding(8.dp))
         Text(stringResource(R.string.successfully_exported))
 

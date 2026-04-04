@@ -32,13 +32,44 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Animation
+import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.ColorLens
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.FontDownload
+import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LockClock
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.RocketLaunch
+import androidx.compose.material.icons.outlined.ScreenRotation
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ShieldMoon
+import androidx.compose.material.icons.outlined.SpaceBar
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.TextFormat
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ViewColumn
+import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -222,7 +253,7 @@ fun CategoryTile(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(28.dp),
-                tint = MaterialTheme.colorScheme.primary
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.width(16.dp))
             Text(
@@ -245,49 +276,49 @@ fun MainSettings(
     ) {
         item {
             CategoryTile(
-                icon = Icons.Filled.Settings,
+                icon = Icons.Outlined.Settings,
                 title = stringResource(R.string.general),
                 onClick = { onNavigate(SettingsSubScreen.General) }
             )
         }
         item {
             CategoryTile(
-                icon = Icons.Filled.Palette,
+                icon = Icons.Outlined.Palette,
                 title = stringResource(R.string.appearance),
                 onClick = { onNavigate(SettingsSubScreen.Appearance) }
             )
         }
         item {
             CategoryTile(
-                icon = Icons.Filled.AutoFixHigh,
+                icon = Icons.Outlined.AutoFixHigh,
                 title = stringResource(R.string.rendering),
                 onClick = { onNavigate(SettingsSubScreen.Rendering) }
             )
         }
         item {
             CategoryTile(
-                icon = Icons.Filled.TouchApp,
+                icon = Icons.Outlined.TouchApp,
                 title = stringResource(R.string.control),
                 onClick = { onNavigate(SettingsSubScreen.Controls) }
             )
         }
         item {
             CategoryTile(
-                icon = Icons.Filled.Headphones,
+                icon = Icons.Outlined.Headphones,
                 title = stringResource(R.string.read_aloud),
                 onClick = { onNavigate(SettingsSubScreen.TTS) }
             )
         }
         item {
             CategoryTile(
-                icon = Icons.Filled.Sync,
+                icon = Icons.Outlined.Sync,
                 title = stringResource(R.string.category_backup_restore),
                 onClick = { onNavigate(SettingsSubScreen.BackupRestore) }
             )
         }
         item {
             CategoryTile(
-                icon = Icons.Filled.BugReport,
+                icon = Icons.Outlined.BugReport,
                 title = stringResource(R.string.title_debug),
                 onClick = { onNavigate(SettingsSubScreen.Debug) }
             )
@@ -304,6 +335,89 @@ fun MainSettings(
                 textAlign = TextAlign.Center
             )
         }
+    }
+}
+
+@Composable
+private fun settingIconFor(title: String): ImageVector {
+    return when (title) {
+        stringResource(R.string.general) -> Icons.Outlined.Settings
+        stringResource(R.string.appearance) -> Icons.Outlined.Palette
+        stringResource(R.string.rendering) -> Icons.Outlined.AutoFixHigh
+        stringResource(R.string.control) -> Icons.Outlined.TouchApp
+        stringResource(R.string.read_aloud) -> Icons.Outlined.Headphones
+        stringResource(R.string.category_backup_restore) -> Icons.Outlined.Sync
+        stringResource(R.string.title_debug) -> Icons.Outlined.BugReport
+        stringResource(R.string.fullscreen_mode) -> Icons.Outlined.Fullscreen
+        stringResource(R.string.remember_library_filter) -> Icons.Outlined.FilterAlt
+        stringResource(R.string.reader_fullscreen_allow_cutout_overlap) -> Icons.Outlined.ScreenRotation
+        stringResource(R.string.screen_orientation) -> Icons.Outlined.ScreenRotation
+        stringResource(R.string.pages_in_landscape) -> Icons.Outlined.ViewModule
+        stringResource(R.string.leave_screen_on_for_up_to) -> Icons.Outlined.Schedule
+        stringResource(R.string.action_on_startup) -> Icons.Outlined.PlayArrow
+        stringResource(R.string.ignore_reading_time_when_finished) -> Icons.Outlined.Schedule
+        stringResource(R.string.interface_theme) -> Icons.Outlined.Palette
+        stringResource(R.string.interface_language) -> Icons.Outlined.Language
+        stringResource(R.string.night_mode) -> Icons.Outlined.DarkMode
+        stringResource(R.string.toolbar_position) -> Icons.Outlined.ViewColumn
+        stringResource(R.string.double_tap_mode) -> Icons.Outlined.Gesture
+        stringResource(R.string.long_tap_mode) -> Icons.Outlined.Gesture
+        stringResource(R.string.library_item_single_tap_action) -> Icons.Outlined.TouchApp
+        stringResource(R.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen) -> Icons.Outlined.Tune
+        stringResource(R.string.selection_action) -> Icons.Outlined.TextFields
+        stringResource(R.string.dictionary) -> Icons.Outlined.Book
+        stringResource(R.string.touch_screen_actions_double_tap) -> Icons.Outlined.TouchApp
+        stringResource(R.string.touch_screen_actions_single_tap) -> Icons.Outlined.TouchApp
+        stringResource(R.string.touch_screen_actions_long_tap) -> Icons.Outlined.TouchApp
+        stringResource(R.string.show_tap_zones_on_open) -> Icons.Outlined.TouchApp
+        stringResource(R.string.tap_zones_keep_until_tapped) -> Icons.Outlined.LockClock
+        stringResource(R.string.reader_menu_buttons_per_line) -> Icons.Outlined.ViewModule
+        stringResource(R.string.keys_actions) -> Icons.Outlined.Keyboard
+        stringResource(R.string.enable_program_logging) -> Icons.Outlined.BugReport
+        stringResource(R.string.pref_clear_cover_cache_title) -> Icons.Outlined.DeleteSweep
+        stringResource(R.string.generic_font_families) -> Icons.Outlined.FontDownload
+        stringResource(R.string.serif_font) -> Icons.Outlined.FontDownload
+        stringResource(R.string.sans_serif_font) -> Icons.Outlined.FontDownload
+        stringResource(R.string.cursive_font) -> Icons.Outlined.FontDownload
+        stringResource(R.string.fantasy_font) -> Icons.Outlined.FontDownload
+        stringResource(R.string.monospace_font) -> Icons.Outlined.FontDownload
+        stringResource(R.string.view_mode) -> Icons.Outlined.ViewModule
+        stringResource(R.string.page_flip_animation) -> Icons.Outlined.Animation
+        stringResource(R.string.show_footnotes_at_bottom_of_page) -> Icons.AutoMirrored.Outlined.MenuBook
+        stringResource(R.string.allow_embedded_document_styles) -> Icons.Outlined.AutoFixHigh
+        stringResource(R.string.allow_embedded_document_fonts) -> Icons.Outlined.FontDownload
+        stringResource(R.string.allow_hyphenations) -> Icons.Outlined.TextFields
+        stringResource(R.string.hanging_punctuation) -> Icons.Outlined.FormatQuote
+        stringResource(R.string.kerning) -> Icons.Outlined.Tune
+        stringResource(R.string.font_hinting) -> Icons.Outlined.Tune
+        stringResource(R.string.text_shaping) -> Icons.Outlined.TextFormat
+        stringResource(R.string.font_antialiasing) -> Icons.Outlined.Tune
+        stringResource(R.string.show_bookmarks) -> Icons.Outlined.BookmarkBorder
+        stringResource(R.string.options_tts_engine) -> Icons.Outlined.Headphones
+        stringResource(R.string.options_tts_autoset_language) -> Icons.Outlined.Language
+        stringResource(R.string.options_tts_language) -> Icons.Outlined.Language
+        stringResource(R.string.options_tts_voice) -> Icons.Outlined.Mic
+        stringResource(R.string.options_tts_use_dictionary) -> Icons.Outlined.Book
+        stringResource(R.string.import_dictionary) -> Icons.Outlined.FolderOpen
+        stringResource(R.string.allow_volume_keys) -> Icons.Outlined.Keyboard
+        stringResource(R.string.handle_long_key_press) -> Icons.Outlined.TouchApp
+        stringResource(R.string.key_menu) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_left) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_right) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_up) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_down) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_search) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_page_up) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_page_down) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_volume_up) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_volume_down) -> Icons.Outlined.Keyboard
+        stringResource(R.string.key_camera) -> Icons.Outlined.Keyboard
+        stringResource(R.string.sync_dir) -> Icons.Outlined.FolderOpen
+        stringResource(R.string.backup_frequency) -> Icons.Outlined.Schedule
+        stringResource(R.string.backup_count) -> Icons.AutoMirrored.Outlined.Notes
+        stringResource(R.string.export_reading_info) -> Icons.Outlined.Sync
+        stringResource(R.string.import_reading_info) -> Icons.Outlined.FolderOpen
+        else -> Icons.Outlined.Tune
     }
 }
 
@@ -1207,9 +1321,14 @@ fun ClickablePreference(
     title: String,
     summary: String? = null,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
     onClick: () -> Unit
 ) {
+    val leadingIcon = icon ?: settingIconFor(title)
     ListItem(
+        leadingContent = {
+            Icon(imageVector = leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
         headlineContent = {
             Text(
                 text = title,
@@ -1224,6 +1343,9 @@ fun ClickablePreference(
                 )
             }
         },
+        trailingContent = {
+            Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
         modifier = Modifier.clickable(enabled = enabled) { onClick() }
     )
 }
@@ -1233,10 +1355,15 @@ fun SwitchPreference(
     title: String,
     summary: String? = null,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val leadingIcon = icon ?: settingIconFor(title)
     ListItem(
+        leadingContent = {
+            Icon(imageVector = leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
         headlineContent = {
             Text(
                 text = title,
@@ -1265,11 +1392,16 @@ fun ListPreference(
     entries: Map<String, String>,
     summary: String? = null,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
     onValueChange: (String) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    val leadingIcon = icon ?: settingIconFor(title)
 
     ListItem(
+        leadingContent = {
+            Icon(imageVector = leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
         headlineContent = {
             Text(
                 text = title,
@@ -1289,6 +1421,9 @@ fun ListPreference(
                     color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                 )
             }
+        },
+        trailingContent = {
+            //Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
         modifier = Modifier.clickable(enabled = enabled) { showDialog = true }
     )

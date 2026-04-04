@@ -26,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -447,8 +449,10 @@ private fun BackupPage(
 
         if (batteryIntent != null) {
             ListItem(
+                leadingContent = { Icon(imageVector = Icons.Outlined.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 headlineContent = { Text(stringResource(R.string.onboarding_battery_title)) },
                 supportingContent = { Text(stringResource(R.string.onboarding_battery_subtitle)) },
+                trailingContent = { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 modifier = Modifier.clickable {
                     batteryOptimizationLauncher.launch(batteryIntent)
                 }
@@ -465,6 +469,7 @@ private fun SwitchPreferenceSimple(
     onCheckedChange: (Boolean) -> Unit
 ) {
     ListItem(
+        leadingContent = { Icon(imageVector = Icons.Outlined.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         headlineContent = { Text(title) },
         supportingContent = summary?.let { { Text(it) } },
         trailingContent = {

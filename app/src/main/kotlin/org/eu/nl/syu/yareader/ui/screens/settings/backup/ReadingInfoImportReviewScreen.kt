@@ -32,21 +32,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Percent
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Percent
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -190,13 +190,13 @@ private fun ImportReviewHeader(
                     modifier = Modifier.weight(1f),
                     onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Imported) }
                 ) {
-                    IconWithLabel(icon = Icons.Filled.DoneAll, text = stringResource(R.string.import_review_use_imported_all))
+                    IconWithLabel(icon = Icons.Outlined.DoneAll, text = stringResource(R.string.import_review_use_imported_all))
                 }
                 OutlinedButton(
                     modifier = Modifier.weight(1f),
                     onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Local) }
                 ) {
-                    IconWithLabel(icon = Icons.Filled.Devices, text = stringResource(R.string.import_review_keep_local_all))
+                    IconWithLabel(icon = Icons.Outlined.Devices, text = stringResource(R.string.import_review_keep_local_all))
                 }
             }
 
@@ -206,14 +206,14 @@ private fun ImportReviewHeader(
                     selected = preview.mode == ReadingInfoImportMode.Merge,
                     onClick = { viewModel.setReadingInfoImportMode(ReadingInfoImportMode.Merge) },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    icon = { Icon(imageVector = Icons.Filled.SwapHoriz, contentDescription = null) },
+                    icon = { Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = null) },
                     label = { Text(stringResource(R.string.import_mode_merge)) }
                 )
                 SegmentedButton(
                     selected = preview.mode == ReadingInfoImportMode.Overwrite,
                     onClick = { viewModel.setReadingInfoImportMode(ReadingInfoImportMode.Overwrite) },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    icon = { Icon(imageVector = Icons.Filled.DeleteOutline, contentDescription = null) },
+                    icon = { Icon(imageVector = Icons.Outlined.DeleteOutline, contentDescription = null) },
                     label = { Text(stringResource(R.string.import_mode_overwrite)) }
                 )
             }
@@ -274,21 +274,21 @@ private fun ImportConflictCard(
                     selected = choice == ReadingInfoImportChoice.Local,
                     onClick = { onChoiceChange(ReadingInfoImportChoice.Local) },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-                    icon = { Icon(imageVector = Icons.Filled.Devices, contentDescription = null) },
+                    icon = { Icon(imageVector = Icons.Outlined.Devices, contentDescription = null) },
                     label = { Text(stringResource(R.string.import_review_source_local)) }
                 )
                 SegmentedButton(
                     selected = choice == ReadingInfoImportChoice.Imported,
                     onClick = { onChoiceChange(ReadingInfoImportChoice.Imported) },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-                    icon = { Icon(imageVector = Icons.Filled.CloudDownload, contentDescription = null) },
+                    icon = { Icon(imageVector = Icons.Outlined.CloudDownload, contentDescription = null) },
                     label = { Text(stringResource(R.string.import_review_source_imported)) }
                 )
                 SegmentedButton(
                     selected = choice == ReadingInfoImportChoice.Custom,
                     onClick = { onChoiceChange(ReadingInfoImportChoice.Custom) },
                     shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-                    icon = { Icon(imageVector = Icons.Filled.Settings, contentDescription = null) },
+                    icon = { Icon(imageVector = Icons.Outlined.Settings, contentDescription = null) },
                     label = { Text(stringResource(R.string.import_review_source_custom)) }
                 )
             }
@@ -431,14 +431,14 @@ private fun SourceBadge(choice: ReadingInfoImportChoice) {
 
 private fun fieldIcon(field: ReadingInfoImportField?): ImageVector {
     return when (field) {
-        ReadingInfoImportField.Title -> Icons.Filled.Book
-        ReadingInfoImportField.Authors -> Icons.Filled.Edit
-        ReadingInfoImportField.Series -> Icons.Filled.Book
-        ReadingInfoImportField.ReadingStatus -> Icons.Filled.Info
-        ReadingInfoImportField.Rating -> Icons.Filled.Star
-        ReadingInfoImportField.PercentRead -> Icons.Filled.Percent
-        ReadingInfoImportField.ReadingTime -> Icons.Filled.Schedule
-        ReadingInfoImportField.Bookmarks -> Icons.Filled.Bookmark
-        null -> Icons.Filled.Settings
+        ReadingInfoImportField.Title -> Icons.Outlined.Book
+        ReadingInfoImportField.Authors -> Icons.Outlined.Edit
+        ReadingInfoImportField.Series -> Icons.Outlined.Book
+        ReadingInfoImportField.ReadingStatus -> Icons.Outlined.Info
+        ReadingInfoImportField.Rating -> Icons.Outlined.StarOutline
+        ReadingInfoImportField.PercentRead -> Icons.Outlined.Percent
+        ReadingInfoImportField.ReadingTime -> Icons.Outlined.Schedule
+        ReadingInfoImportField.Bookmarks -> Icons.Outlined.BookmarkBorder
+        null -> Icons.Outlined.Settings
     }
 }
