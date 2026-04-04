@@ -66,6 +66,10 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookDialog
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerScreen
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksRoute
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
 import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
@@ -684,6 +688,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         navController.navigate(LibraryRoutes.Debug)
                                     }
                                 },
+                                onOpenAudiobookPlayer = { bookId -> navController.navigate(AudioPlayerRoute(bookId)) },
                                 initialPage = navContextViewModel.initialPage,
                                 activity = this@LibraryActivity,
                                 libraryViewModel = libraryViewModel,
@@ -852,6 +857,20 @@ open class LibraryActivity : AppCompatActivity() {
                                 }
                             )
                         }
+                    }
+
+                    composable<AudiobooksRoute> {
+                        AudiobooksScreen(
+                            onOpenPlayer = { bookId -> navController.navigate(AudioPlayerRoute(bookId)) }
+                        )
+                    }
+
+                    composable<AudioPlayerRoute> { backStackEntry ->
+                        val route = backStackEntry.toRoute<AudioPlayerRoute>()
+                        AudioPlayerScreen(
+                            bookId = route.bookId,
+                            onClose = { navController.popBackStack() }
+                        )
                     }
 
                     composable("bookmarks") {

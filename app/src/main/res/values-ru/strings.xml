@@ -309,6 +309,7 @@
     <string name="title_activity_library">Библиотека</string>
     <string name="tab_recent">Недавние</string>
     <string name="tab_library">Библиотека</string>
+    <string name="tab_audiobooks">Аудиокниги</string>
     <string name="tab_import">Импорт</string>
     <string name="reading_progress_">прогресс чтения - %s</string>
     <string name="last_read_at_">Последнее чтение: %s</string>

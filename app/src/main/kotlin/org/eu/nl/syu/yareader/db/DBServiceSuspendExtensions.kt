@@ -5,6 +5,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.FileInfo
 import org.eu.nl.syu.yareader.ReadingSession
+import org.eu.nl.syu.yareader.audio.AudioSeries
+import org.eu.nl.syu.yareader.audio.AudiobookInfo
+import org.eu.nl.syu.yareader.audio.AudiobookProgress
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -269,3 +272,57 @@ suspend fun DBServiceAccessor.awaitPortBookInfo(
         }
     })
 }
+
+suspend fun DBServiceAccessor.awaitLoadAudiobooks(): List<AudiobookInfo> =
+    awaitResult { binder, continuation ->
+        binder.loadAudiobooks(object : DBService.AudiobooksLoadingCallback {
+            override fun onAudiobooksLoaded(audiobooks: List<AudiobookInfo>) {
+                resumeIfActive(continuation, audiobooks)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitLoadAudiobookById(audiobookId: Long): AudiobookInfo? =
+    awaitResult { binder, continuation ->
+        binder.loadAudiobookById(audiobookId, object : DBService.AudiobookLoadingCallback {
+            override fun onAudiobookLoaded(audiobook: AudiobookInfo?) {
+                resumeIfActive(continuation, audiobook)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitSaveAudiobooks(audiobooks: Collection<AudiobookInfo>): Boolean =
+    awaitResult { binder, continuation ->
+        binder.saveAudiobooks(audiobooks, object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitSaveAudiobookProgress(progress: AudiobookProgress): Boolean =
+    awaitResult { binder, continuation ->
+        binder.saveAudiobookProgress(progress, object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitLoadAudiobookProgress(audiobookId: Long): AudiobookProgress? =
+    awaitResult { binder, continuation ->
+        binder.loadAudiobookProgress(audiobookId, object : DBService.AudiobookProgressLoadingCallback {
+            override fun onProgressLoaded(progress: AudiobookProgress?) {
+                resumeIfActive(continuation, progress)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitSaveAudiobookSeries(series: AudioSeries): Long? =
+    awaitResult { binder, continuation ->
+        binder.saveAudiobookSeries(series, object : DBService.LongResultCallback {
+            override fun onResult(result: Long?) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }

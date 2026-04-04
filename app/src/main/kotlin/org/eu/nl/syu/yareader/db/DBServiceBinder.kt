@@ -24,6 +24,9 @@ import android.os.Looper
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.FileInfo
 import org.eu.nl.syu.yareader.ReadingSession
+import org.eu.nl.syu.yareader.audio.AudioSeries
+import org.eu.nl.syu.yareader.audio.AudiobookInfo
+import org.eu.nl.syu.yareader.audio.AudiobookProgress
 
 
 /**
@@ -480,6 +483,30 @@ class DBServiceBinder(val service: DBService) : Binder() {
 
     fun deleteReadingSessionsByBookAndDay(bookId: Long, dayStart: Long, dayEnd: Long, callback: DBService.BooleanResultCallback? = null) {
         service.deleteReadingSessionsByBookAndDay(bookId, dayStart, dayEnd, callback, callerHandler())
+    }
+
+    fun saveAudiobooks(audiobooks: Collection<AudiobookInfo>, callback: DBService.BooleanResultCallback? = null) {
+        service.saveAudiobooks(audiobooks, callback, callerHandler())
+    }
+
+    fun loadAudiobooks(callback: DBService.AudiobooksLoadingCallback) {
+        service.loadAudiobooks(callback, callerHandler())
+    }
+
+    fun loadAudiobookById(audiobookId: Long, callback: DBService.AudiobookLoadingCallback) {
+        service.loadAudiobookById(audiobookId, callback, callerHandler())
+    }
+
+    fun saveAudiobookProgress(progress: AudiobookProgress, callback: DBService.BooleanResultCallback? = null) {
+        service.saveAudiobookProgress(progress, callback, callerHandler())
+    }
+
+    fun loadAudiobookProgress(audiobookId: Long, callback: DBService.AudiobookProgressLoadingCallback) {
+        service.loadAudiobookProgress(audiobookId, callback, callerHandler())
+    }
+
+    fun saveAudiobookSeries(series: AudioSeries, callback: DBService.LongResultCallback? = null) {
+        service.saveAudiobookSeries(series, callback, callerHandler())
     }
 
 }

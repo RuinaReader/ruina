@@ -31,7 +31,7 @@ class DBOpenHelper(context: Context) :
 
         // If you change the database schema, you must increment the database version
         //  and update onUpgrade() method
-        const val DATABASE_VERSION = 13
+        const val DATABASE_VERSION = 15
 
         private val log = SRLog.create("dbhelper")
     }
@@ -86,6 +86,14 @@ class DBOpenHelper(context: Context) :
             for (sql in DBContract.CurrentBookTable.SQL_CREATE)
                 db?.execSQL(sql)
             for (sql in DBContract.ReadingSessionTable.SQL_CREATE)
+                db?.execSQL(sql)
+            for (sql in DBContract.AudioSeriesTable.SQL_CREATE)
+                db?.execSQL(sql)
+            for (sql in DBContract.AudiobookTable.SQL_CREATE)
+                db?.execSQL(sql)
+            for (sql in DBContract.AudioChapterTable.SQL_CREATE)
+                db?.execSQL(sql)
+            for (sql in DBContract.AudiobookProgressTable.SQL_CREATE)
                 db?.execSQL(sql)
         } catch (e: SQLException) {
             log.error("SQL (CREATE) failed", e)
@@ -199,6 +207,30 @@ class DBOpenHelper(context: Context) :
                         okCount++
                     }
                     if (execSQLIgnoringErrors(db, "CREATE INDEX IF NOT EXISTS ${DBContract.BookTable.TABLE_NAME}_${DBContract.BookTable.COLUMN_NAME_FINGERPRINT}_idx ON ${DBContract.BookTable.TABLE_NAME}(${DBContract.BookTable.COLUMN_NAME_FINGERPRINT})")) {
+                        okCount++
+                    }
+                }
+                if (oldVersion < 14) {
+                    totalCount += DBContract.AudioSeriesTable.SQL_CREATE.size +
+                        DBContract.AudiobookTable.SQL_CREATE.size +
+                        DBContract.AudioChapterTable.SQL_CREATE.size +
+                        DBContract.AudiobookProgressTable.SQL_CREATE.size
+                    for (sql in DBContract.AudioSeriesTable.SQL_CREATE) {
+                        if (execSQLIgnoringErrors(db, sql)) okCount++
+                    }
+                    for (sql in DBContract.AudiobookTable.SQL_CREATE) {
+                        if (execSQLIgnoringErrors(db, sql)) okCount++
+                    }
+                    for (sql in DBContract.AudioChapterTable.SQL_CREATE) {
+                        if (execSQLIgnoringErrors(db, sql)) okCount++
+                    }
+                    for (sql in DBContract.AudiobookProgressTable.SQL_CREATE) {
+                        if (execSQLIgnoringErrors(db, sql)) okCount++
+                    }
+                }
+                if (oldVersion < 15) {
+                    totalCount += 1
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_COVER_URI} VARCHAR")) {
                         okCount++
                     }
                 }

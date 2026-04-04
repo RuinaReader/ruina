@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.db
 
 import android.content.Intent
 import android.database.SQLException
+import android.database.sqlite.SQLiteDatabase
 import android.os.Handler
 import android.os.IBinder
 import org.eu.nl.syu.yareader.AbstractService
@@ -28,6 +29,9 @@ import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.FileInfo
 import org.eu.nl.syu.yareader.ReadingSession
 import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.audio.AudioSeries
+import org.eu.nl.syu.yareader.audio.AudiobookInfo
+import org.eu.nl.syu.yareader.audio.AudiobookProgress
 import java.io.Serial
 import java.io.Serializable
 
@@ -72,6 +76,22 @@ class DBService : AbstractService("db") {
 
     interface ReadingSessionsLoadingCallback {
         fun onSessionsLoaded(sessions: List<ReadingSession>)
+    }
+
+    interface AudiobooksLoadingCallback {
+        fun onAudiobooksLoaded(audiobooks: List<AudiobookInfo>)
+    }
+
+    interface AudiobookLoadingCallback {
+        fun onAudiobookLoaded(audiobook: AudiobookInfo?)
+    }
+
+    interface AudiobookProgressLoadingCallback {
+        fun onProgressLoaded(progress: AudiobookProgress?)
+    }
+
+    interface LongResultCallback {
+        fun onResult(result: Long?)
     }
 
     enum class BookSortType {
@@ -1360,6 +1380,126 @@ class DBService : AbstractService("db") {
             postTask(object : AbstractTask("saveReadingSession.result") {
                 override fun work() {
                     sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    fun saveAudiobooks(
+        audiobooks: Collection<AudiobookInfo>,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("saveAudiobooks") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.saveAudiobooks(audiobooks) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("saveAudiobooks.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    fun loadAudiobooks(callback: AudiobooksLoadingCallback, callerHandler: Handler) {
+        var audiobooks = emptyList<AudiobookInfo>()
+        postTask(object : AbstractTask("loadAudiobooks") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { audiobooks = it.loadAudiobooks() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadAudiobooks.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onAudiobooksLoaded(audiobooks) }
+            }
+        })
+    }
+
+    fun loadAudiobookById(audiobookId: Long, callback: AudiobookLoadingCallback, callerHandler: Handler) {
+        var audiobook: AudiobookInfo? = null
+        postTask(object : AbstractTask("loadAudiobookById") {
+            override fun work() {
+                synchronized(mLocker) {
+                    audiobook = mDB?.loadAudiobookById(audiobookId)
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadAudiobookById.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onAudiobookLoaded(audiobook) }
+            }
+        })
+    }
+
+    fun saveAudiobookProgress(
+        progress: AudiobookProgress,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("saveAudiobookProgress") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.saveAudiobookProgress(progress) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("saveAudiobookProgress.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    fun loadAudiobookProgress(audiobookId: Long, callback: AudiobookProgressLoadingCallback, callerHandler: Handler) {
+        var progress: AudiobookProgress? = null
+        postTask(object : AbstractTask("loadAudiobookProgress") {
+            override fun work() {
+                synchronized(mLocker) {
+                    progress = mDB?.loadAudiobookProgress(audiobookId)
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadAudiobookProgress.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onProgressLoaded(progress) }
+            }
+        })
+    }
+
+    fun saveAudiobookSeries(
+        series: AudioSeries,
+        callback: LongResultCallback?,
+        callerHandler: Handler
+    ) {
+        var result: Long? = null
+        postTask(object : AbstractTask("saveAudiobookSeries") {
+            override fun work() {
+                synchronized(mLocker) {
+                    result = mDB?.saveAudiobookSeries(series)
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("saveAudiobookSeries.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(result) }
                 }
             })
         }

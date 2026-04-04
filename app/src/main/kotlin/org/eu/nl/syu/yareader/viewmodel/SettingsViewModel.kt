@@ -328,7 +328,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             // Create folder structure
             val root = DocumentFile.fromTreeUri(context, uri)
             if (root != null && root.isDirectory) {
-                val folders = listOf("files", "removed", "backup", "autobackup", "images")
+                val folders = listOf("files", "removed", "backup", "autobackup", "images", "audio")
                 val created = mutableListOf<String>()
                 folders.forEach { name ->
                     val existing = root.findFile(name)
@@ -1343,8 +1343,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val backup = root.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
         val autoBackup = root.findFile(BackupFileNames.AUTO_BACKUP_DIR_NAME) ?: root.createDirectory(BackupFileNames.AUTO_BACKUP_DIR_NAME)
         val images = root.findFile("images") ?: root.createDirectory("images")
+        val audio = root.findFile("audio") ?: root.createDirectory("audio")
 
-        if (files != null && removed != null && backup != null && autoBackup != null && images != null) {
+        if (files != null && removed != null && backup != null && autoBackup != null && images != null && audio != null) {
             setSetting(PropNames.App.SYNC_DIR, uri.toString())
             BackgroundThread.postGUI {
                 Toast.makeText(getApplication(), R.string.sync_folder_setup_successful, Toast.LENGTH_SHORT).show()

@@ -15,6 +15,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
@@ -47,6 +48,7 @@ import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
 import org.eu.nl.syu.yareader.ui.screens.importexport.ImportScreen
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -57,6 +59,7 @@ fun LibraryScreen(
     onShowHistory: () -> Unit,
     onShowBookmarks: () -> Unit,
     onShowDebug: () -> Unit,
+    onOpenAudiobookPlayer: (Long) -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
@@ -67,7 +70,7 @@ fun LibraryScreen(
     onRemoveBookFromRecent: (org.eu.nl.syu.yareader.BookInfo) -> Unit,
     onDeleteBooks: (Collection<org.eu.nl.syu.yareader.BookInfo>) -> Unit
 ) {
-    val tabsCount = 4
+    val tabsCount = 5
     val pagerState = rememberPagerState(
         initialPage = initialPage.coerceIn(0, tabsCount - 1),
         pageCount = { tabsCount }
@@ -111,8 +114,9 @@ fun LibraryScreen(
                                 val tabIcon = when (i) {
                                     0 -> Icons.Filled.History
                                     1 -> Icons.AutoMirrored.Filled.LibraryBooks
-                                    2 -> Icons.Filled.FileDownload
-                                    3 -> Icons.Filled.Folder
+                                    2 -> Icons.Outlined.LibraryMusic
+                                    3 -> Icons.Filled.FileDownload
+                                    4 -> Icons.Filled.Folder
                                     else -> Icons.AutoMirrored.Filled.LibraryBooks
                                 }
                                 Tab(
@@ -134,8 +138,9 @@ fun LibraryScreen(
                                                 text = when (i) {
                                                     0 -> stringResource(R.string.tab_recent)
                                                     1 -> stringResource(R.string.tab_library)
-                                                    2 -> stringResource(R.string.tab_import)
-                                                    3 -> stringResource(R.string.tab_filesystem)
+                                                    2 -> stringResource(R.string.tab_audiobooks)
+                                                    3 -> stringResource(R.string.tab_import)
+                                                    4 -> stringResource(R.string.tab_filesystem)
                                                     else -> ""
                                                 },
                                                 maxLines = 1,
@@ -240,8 +245,9 @@ fun LibraryScreen(
                     onOpenBookInfo = onOpenBookInfo,
                     onDeleteBooks = onDeleteBooks
                 )
-                2 -> ImportScreen(activity = activity, onLibraryRefresh = { libraryViewModel.requestLibraryRefresh() })
-                3 -> FolderViewScreen(
+                2 -> AudiobooksScreen(onOpenPlayer = onOpenAudiobookPlayer)
+                3 -> ImportScreen(activity = activity, onLibraryRefresh = { libraryViewModel.requestLibraryRefresh() })
+                4 -> FolderViewScreen(
                     activity = activity,
                     bookCoverManager = bookCoverManager
                 )

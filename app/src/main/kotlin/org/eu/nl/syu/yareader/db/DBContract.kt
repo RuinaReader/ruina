@@ -647,4 +647,97 @@ object DBContract {
                 ", $COLUMN_NAME_DURATION" +
                 " FROM $TABLE_NAME"
     }
+
+    object AudioSeriesTable : BaseColumns {
+        const val TABLE_NAME = "audio_series"
+
+        const val COLUMN_NAME_ROOT_PATH = "root_path"
+        const val COLUMN_NAME_NAME = "name"
+        const val COLUMN_NAME_DISPLAY_NAME = "display_name"
+        const val COLUMN_NAME_LAST_SCAN_TIME = "last_scan_time"
+
+        private const val SQL_CREATE_TABLE =
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$COLUMN_NAME_ROOT_PATH VARCHAR NOT NULL UNIQUE, " +
+                    "$COLUMN_NAME_NAME VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_DISPLAY_NAME VARCHAR, " +
+                    "$COLUMN_NAME_LAST_SCAN_TIME INTEGER NOT NULL DEFAULT 0" +
+                    ")"
+        private const val SQL_CREATE_ROOT_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_ROOT_PATH}_idx ON $TABLE_NAME($COLUMN_NAME_ROOT_PATH)"
+        val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_ROOT_INDEX)
+    }
+
+    object AudiobookTable : BaseColumns {
+        const val TABLE_NAME = "audiobook"
+
+        const val COLUMN_NAME_FOLDER_PATH = "folder_path"
+        const val COLUMN_NAME_FOLDER_NAME = "folder_name"
+        const val COLUMN_NAME_TITLE = "title"
+        const val COLUMN_NAME_COVER_URI = "cover_uri"
+        const val COLUMN_NAME_SERIES = "series"
+        const val COLUMN_NAME_LAST_SCAN_TIME = "last_scan_time"
+
+        private const val SQL_CREATE_TABLE =
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$COLUMN_NAME_FOLDER_PATH VARCHAR NOT NULL UNIQUE, " +
+                    "$COLUMN_NAME_FOLDER_NAME VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_TITLE VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_COVER_URI VARCHAR, " +
+                    "$COLUMN_NAME_SERIES INTEGER REFERENCES ${AudioSeriesTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_LAST_SCAN_TIME INTEGER NOT NULL DEFAULT 0" +
+                    ")"
+        private const val SQL_CREATE_FOLDER_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_FOLDER_PATH}_idx ON $TABLE_NAME($COLUMN_NAME_FOLDER_PATH)"
+        private const val SQL_CREATE_SERIES_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_SERIES}_idx ON $TABLE_NAME($COLUMN_NAME_SERIES)"
+        val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_FOLDER_INDEX, SQL_CREATE_SERIES_INDEX)
+    }
+
+    object AudioChapterTable : BaseColumns {
+        const val TABLE_NAME = "audio_chapter"
+
+        const val COLUMN_NAME_AUDIOBOOK = "audiobook"
+        const val COLUMN_NAME_TITLE = "title"
+        const val COLUMN_NAME_FILE_NAME = "file_name"
+        const val COLUMN_NAME_URI = "uri"
+        const val COLUMN_NAME_SORT_ORDER = "sort_order"
+        const val COLUMN_NAME_DURATION_MS = "duration_ms"
+
+        private const val SQL_CREATE_TABLE =
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$COLUMN_NAME_AUDIOBOOK INTEGER NOT NULL REFERENCES ${AudiobookTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE, " +
+                    "$COLUMN_NAME_TITLE VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_FILE_NAME VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_URI VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_SORT_ORDER INTEGER NOT NULL DEFAULT 0, " +
+                    "$COLUMN_NAME_DURATION_MS INTEGER NOT NULL DEFAULT 0, " +
+                    "UNIQUE($COLUMN_NAME_AUDIOBOOK, $COLUMN_NAME_URI)" +
+                    ")"
+        private const val SQL_CREATE_AUDIOBOOK_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_AUDIOBOOK}_idx ON $TABLE_NAME($COLUMN_NAME_AUDIOBOOK)"
+        val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_AUDIOBOOK_INDEX)
+    }
+
+    object AudiobookProgressTable : BaseColumns {
+        const val TABLE_NAME = "audio_progress"
+
+        const val COLUMN_NAME_AUDIOBOOK = "audiobook"
+        const val COLUMN_NAME_CHAPTER_INDEX = "chapter_index"
+        const val COLUMN_NAME_POSITION_MS = "position_ms"
+        const val COLUMN_NAME_UPDATED_AT = "updated_at"
+
+        private const val SQL_CREATE_TABLE =
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$COLUMN_NAME_AUDIOBOOK INTEGER NOT NULL UNIQUE REFERENCES ${AudiobookTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE, " +
+                    "$COLUMN_NAME_CHAPTER_INDEX INTEGER NOT NULL DEFAULT 0, " +
+                    "$COLUMN_NAME_POSITION_MS INTEGER NOT NULL DEFAULT 0, " +
+                    "$COLUMN_NAME_UPDATED_AT INTEGER NOT NULL DEFAULT 0" +
+                    ")"
+        val SQL_CREATE = arrayOf(SQL_CREATE_TABLE)
+    }
 }

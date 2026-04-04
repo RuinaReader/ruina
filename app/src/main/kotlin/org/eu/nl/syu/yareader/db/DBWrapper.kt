@@ -42,6 +42,10 @@ import org.eu.nl.syu.yareader.FileInfo
 import org.eu.nl.syu.yareader.ReadingSession
 import org.eu.nl.syu.yareader.SRLog
 import org.eu.nl.syu.yareader.Utils
+import org.eu.nl.syu.yareader.audio.AudioChapter
+import org.eu.nl.syu.yareader.audio.AudioSeries
+import org.eu.nl.syu.yareader.audio.AudiobookInfo
+import org.eu.nl.syu.yareader.audio.AudiobookProgress
 import java.io.Closeable
 import java.util.regex.Pattern
 
@@ -2817,6 +2821,283 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             cursor?.close()
         }
         return list
+    }
+
+    fun saveAudiobooks(audiobooks: Collection<AudiobookInfo>): Boolean {
+        try {
+            db.beginTransaction()
+            for (audiobook in audiobooks) {
+                val seriesId = audiobook.series?.let { saveAudioSeries(it) }
+                val audiobookId = saveAudiobook(audiobook, seriesId)
+                if (audiobookId != null) {
+                    saveAudioChapters(audiobookId, audiobook.chapters)
+                    audiobook.progress?.let { saveAudiobookProgress(it.copy(audiobookId = audiobookId)) }
+                }
+            }
+            db.setTransactionSuccessful()
+            return true
+        } catch (e: Exception) {
+            log.error("saveAudiobooks() failed", e)
+        } finally {
+            db.endTransaction()
+        }
+        return false
+    }
+
+    fun loadAudiobooks(): List<AudiobookInfo> {
+        val audiobooks = mutableListOf<AudiobookInfo>()
+        val seriesMap = mutableMapOf<Long, AudioSeries>()
+        try {
+            db.rawQuery(
+                "SELECT ${BaseColumns._ID}, ${DBContract.AudioSeriesTable.COLUMN_NAME_ROOT_PATH}, ${DBContract.AudioSeriesTable.COLUMN_NAME_NAME}, ${DBContract.AudioSeriesTable.COLUMN_NAME_DISPLAY_NAME}, ${DBContract.AudioSeriesTable.COLUMN_NAME_LAST_SCAN_TIME} FROM ${DBContract.AudioSeriesTable.TABLE_NAME}",
+                null
+            ).use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(BaseColumns._ID)
+                val rootPathCol = cursor.getColumnIndexOrThrow(DBContract.AudioSeriesTable.COLUMN_NAME_ROOT_PATH)
+                val nameCol = cursor.getColumnIndexOrThrow(DBContract.AudioSeriesTable.COLUMN_NAME_NAME)
+                val displayNameCol = cursor.getColumnIndexOrThrow(DBContract.AudioSeriesTable.COLUMN_NAME_DISPLAY_NAME)
+                val lastScanCol = cursor.getColumnIndexOrThrow(DBContract.AudioSeriesTable.COLUMN_NAME_LAST_SCAN_TIME)
+                while (cursor.moveToNext()) {
+                    val series = AudioSeries(
+                        id = cursor.getLong(idCol),
+                        rootPath = cursor.getString(rootPathCol),
+                        name = cursor.getString(nameCol),
+                        displayName = cursor.getString(displayNameCol),
+                        lastScanTime = cursor.getLong(lastScanCol)
+                    )
+                    seriesMap[series.id!!] = series
+                }
+            }
+
+            db.rawQuery(
+                "SELECT ${BaseColumns._ID}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_NAME}, ${DBContract.AudiobookTable.COLUMN_NAME_TITLE}, ${DBContract.AudiobookTable.COLUMN_NAME_COVER_URI}, ${DBContract.AudiobookTable.COLUMN_NAME_SERIES}, ${DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME} FROM ${DBContract.AudiobookTable.TABLE_NAME} ORDER BY ${DBContract.AudiobookTable.COLUMN_NAME_TITLE} COLLATE NOCASE",
+                null
+            ).use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(BaseColumns._ID)
+                val folderPathCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH)
+                val folderNameCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_FOLDER_NAME)
+                val titleCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_TITLE)
+                val coverUriCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_COVER_URI)
+                val seriesCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_SERIES)
+                val lastScanCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME)
+                while (cursor.moveToNext()) {
+                    val audiobookId = cursor.getLong(idCol)
+                    val seriesId = if (cursor.isNull(seriesCol)) null else cursor.getLong(seriesCol)
+                    val audiobook = AudiobookInfo(
+                        id = audiobookId,
+                        folderPath = cursor.getString(folderPathCol),
+                        folderName = cursor.getString(folderNameCol),
+                        title = cursor.getString(titleCol),
+                        coverUri = cursor.getString(coverUriCol),
+                        series = seriesId?.let { seriesMap[it] },
+                        chapters = loadAudioChapters(audiobookId),
+                        progress = loadAudiobookProgress(audiobookId),
+                        lastScanTime = cursor.getLong(lastScanCol)
+                    )
+                    audiobooks.add(audiobook)
+                }
+            }
+        } catch (e: Exception) {
+            log.error("loadAudiobooks() failed", e)
+        }
+        return audiobooks
+    }
+
+    fun loadAudiobookById(audiobookId: Long): AudiobookInfo? {
+        return loadAudiobooks().firstOrNull { it.id == audiobookId }
+    }
+
+    fun saveAudiobookProgress(progress: AudiobookProgress): Boolean {
+        try {
+            val cv = ContentValues()
+            cv.put(DBContract.AudiobookProgressTable.COLUMN_NAME_AUDIOBOOK, progress.audiobookId)
+            cv.put(DBContract.AudiobookProgressTable.COLUMN_NAME_CHAPTER_INDEX, progress.chapterIndex)
+            cv.put(DBContract.AudiobookProgressTable.COLUMN_NAME_POSITION_MS, progress.positionMs)
+            cv.put(DBContract.AudiobookProgressTable.COLUMN_NAME_UPDATED_AT, progress.updatedAt)
+            db.insertWithOnConflict(
+                DBContract.AudiobookProgressTable.TABLE_NAME,
+                null,
+                cv,
+                SQLiteDatabase.CONFLICT_REPLACE
+            )
+            return true
+        } catch (e: Exception) {
+            log.error("saveAudiobookProgress() failed", e)
+        }
+        return false
+    }
+
+    fun loadAudiobookProgress(audiobookId: Long): AudiobookProgress? {
+        try {
+            db.query(
+                DBContract.AudiobookProgressTable.TABLE_NAME,
+                null,
+                "${DBContract.AudiobookProgressTable.COLUMN_NAME_AUDIOBOOK} = ?",
+                arrayOf(audiobookId.toString()),
+                null,
+                null,
+                null
+            ).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val chapterIndexCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookProgressTable.COLUMN_NAME_CHAPTER_INDEX)
+                    val positionCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookProgressTable.COLUMN_NAME_POSITION_MS)
+                    val updatedCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookProgressTable.COLUMN_NAME_UPDATED_AT)
+                    return AudiobookProgress(
+                        audiobookId = audiobookId,
+                        chapterIndex = cursor.getInt(chapterIndexCol),
+                        positionMs = cursor.getLong(positionCol),
+                        updatedAt = cursor.getLong(updatedCol)
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            log.error("loadAudiobookProgress() failed", e)
+        }
+        return null
+    }
+
+    fun saveAudiobookSeries(series: AudioSeries): Long? {
+        return saveAudioSeries(series)
+    }
+
+    private fun saveAudioSeries(series: AudioSeries): Long? {
+        try {
+            val existing = findAudioSeriesId(series.rootPath)
+            val cv = ContentValues()
+            cv.put(DBContract.AudioSeriesTable.COLUMN_NAME_ROOT_PATH, series.rootPath)
+            cv.put(DBContract.AudioSeriesTable.COLUMN_NAME_NAME, series.name)
+            cv.put(DBContract.AudioSeriesTable.COLUMN_NAME_DISPLAY_NAME, series.displayName)
+            cv.put(DBContract.AudioSeriesTable.COLUMN_NAME_LAST_SCAN_TIME, series.lastScanTime)
+            return if (existing == null) {
+                db.insertOrThrow(DBContract.AudioSeriesTable.TABLE_NAME, null, cv)
+            } else {
+                db.update(DBContract.AudioSeriesTable.TABLE_NAME, cv, "${BaseColumns._ID} = ?", arrayOf(existing.toString()))
+                existing
+            }
+        } catch (e: Exception) {
+            log.error("saveAudioSeries() failed", e)
+        }
+        return null
+    }
+
+    private fun saveAudiobook(audiobook: AudiobookInfo, seriesId: Long?): Long? {
+        try {
+            val existing = findAudiobookId(audiobook.folderPath)
+            val cv = ContentValues()
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH, audiobook.folderPath)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_FOLDER_NAME, audiobook.folderName)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_TITLE, audiobook.title)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_COVER_URI, audiobook.coverUri)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_SERIES, seriesId)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME, audiobook.lastScanTime)
+            return if (existing == null) {
+                db.insertOrThrow(DBContract.AudiobookTable.TABLE_NAME, null, cv)
+            } else {
+                db.update(DBContract.AudiobookTable.TABLE_NAME, cv, "${BaseColumns._ID} = ?", arrayOf(existing.toString()))
+                existing
+            }
+        } catch (e: Exception) {
+            log.error("saveAudiobook() failed", e)
+        }
+        return null
+    }
+
+    private fun saveAudioChapters(audiobookId: Long, chapters: List<AudioChapter>) {
+        try {
+            db.delete(
+                DBContract.AudioChapterTable.TABLE_NAME,
+                "${DBContract.AudioChapterTable.COLUMN_NAME_AUDIOBOOK} = ?",
+                arrayOf(audiobookId.toString())
+            )
+            for (chapter in chapters) {
+                val cv = ContentValues()
+                cv.put(DBContract.AudioChapterTable.COLUMN_NAME_AUDIOBOOK, audiobookId)
+                cv.put(DBContract.AudioChapterTable.COLUMN_NAME_TITLE, chapter.title)
+                cv.put(DBContract.AudioChapterTable.COLUMN_NAME_FILE_NAME, chapter.fileName)
+                cv.put(DBContract.AudioChapterTable.COLUMN_NAME_URI, chapter.uri)
+                cv.put(DBContract.AudioChapterTable.COLUMN_NAME_SORT_ORDER, chapter.sortOrder)
+                cv.put(DBContract.AudioChapterTable.COLUMN_NAME_DURATION_MS, chapter.durationMs)
+                db.insertOrThrow(DBContract.AudioChapterTable.TABLE_NAME, null, cv)
+            }
+        } catch (e: Exception) {
+            log.error("saveAudioChapters() failed", e)
+        }
+    }
+
+    private fun loadAudioChapters(audiobookId: Long): List<AudioChapter> {
+        val chapters = mutableListOf<AudioChapter>()
+        try {
+            db.query(
+                DBContract.AudioChapterTable.TABLE_NAME,
+                null,
+                "${DBContract.AudioChapterTable.COLUMN_NAME_AUDIOBOOK} = ?",
+                arrayOf(audiobookId.toString()),
+                null,
+                null,
+                "${DBContract.AudioChapterTable.COLUMN_NAME_SORT_ORDER} ASC, ${DBContract.AudioChapterTable.COLUMN_NAME_FILE_NAME} COLLATE NOCASE"
+            ).use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(BaseColumns._ID)
+                val titleCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_TITLE)
+                val fileNameCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_FILE_NAME)
+                val uriCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_URI)
+                val sortOrderCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_SORT_ORDER)
+                val durationCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_DURATION_MS)
+                while (cursor.moveToNext()) {
+                    chapters.add(
+                        AudioChapter(
+                            id = cursor.getLong(idCol),
+                            audiobookId = audiobookId,
+                            title = cursor.getString(titleCol),
+                            fileName = cursor.getString(fileNameCol),
+                            uri = cursor.getString(uriCol),
+                            sortOrder = cursor.getInt(sortOrderCol),
+                            durationMs = cursor.getLong(durationCol)
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            log.error("loadAudioChapters() failed", e)
+        }
+        return chapters
+    }
+
+    private fun findAudioSeriesId(rootPath: String): Long? {
+        try {
+            db.query(
+                DBContract.AudioSeriesTable.TABLE_NAME,
+                arrayOf(BaseColumns._ID),
+                "${DBContract.AudioSeriesTable.COLUMN_NAME_ROOT_PATH} = ?",
+                arrayOf(rootPath),
+                null,
+                null,
+                null
+            ).use { cursor ->
+                if (cursor.moveToFirst()) return cursor.getLong(0)
+            }
+        } catch (e: Exception) {
+            log.error("findAudioSeriesId() failed", e)
+        }
+        return null
+    }
+
+    private fun findAudiobookId(folderPath: String): Long? {
+        try {
+            db.query(
+                DBContract.AudiobookTable.TABLE_NAME,
+                arrayOf(BaseColumns._ID),
+                "${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH} = ?",
+                arrayOf(folderPath),
+                null,
+                null,
+                null
+            ).use { cursor ->
+                if (cursor.moveToFirst()) return cursor.getLong(0)
+            }
+        } catch (e: Exception) {
+            log.error("findAudiobookId() failed", e)
+        }
+        return null
     }
 
     init {
