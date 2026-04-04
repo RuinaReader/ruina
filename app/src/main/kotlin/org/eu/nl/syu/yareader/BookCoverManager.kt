@@ -156,6 +156,9 @@ class BookCoverManager(
                 resultCallback.onResult(makeCoverDrawable(cachedBitmap, bookInfo))
                 return
             }
+            synchronized(bitmapCacheLocker) {
+                bitmapCache.remove(cacheKey)
+            }
         }
 
         val shouldStartLoading = synchronized(pendingRequestsLocker) {
@@ -289,6 +292,15 @@ class BookCoverManager(
                 override fun sizeOf(key: String, value: Bitmap): Int {
                     return (value.byteCount / 1024).coerceAtLeast(1)
                 }
+            }
+        }
+
+        fun clearMemoryCache() {
+            synchronized(bitmapCacheLocker) {
+                bitmapCache.evictAll()
+            }
+            synchronized(pendingRequestsLocker) {
+                pendingCoverRequests.clear()
             }
         }
     }

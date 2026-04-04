@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.*
+import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.ReadingInfoExportOptions
@@ -1287,6 +1288,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     override fun onResult(result: Boolean) {
                         BackgroundThread.postGUI {
                             if (result) {
+                                BookCoverManager.clearMemoryCache()
                                 Toast.makeText(getApplication(), R.string.cover_cache_cleared, Toast.LENGTH_SHORT).show()
                                 onSuccess()
                             } else {

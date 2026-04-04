@@ -1,45 +1,91 @@
+/*
+ * book reader based on crengine-ng
+ * Copyright (C) 2026 by LXReader contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SdCard
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.DividerDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
-import org.eu.nl.syu.yareader.*
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.eu.nl.syu.yareader.BackgroundThread
+import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.StorageEnumerator
+import org.eu.nl.syu.yareader.Utils
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
-import java.text.DateFormat
-import java.util.Date
-
-private enum class FileSortType {
-    SortNone,
-    SortByName,
-    SortByExt,
-    SortBySize,
-    SortByDate
-}
-
-private data class FileSorting(
-    var sortType: FileSortType = FileSortType.SortNone,
-    var sortDesc: Boolean = false
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,247 +94,291 @@ fun FolderViewScreen(
     bookCoverManager: BookCoverManager?,
 ) {
     val context = LocalContext.current
-    
-    // Check baseline permissions on mount
+    val lazyListState = rememberLazyListState()
+    val focusRequester = remember { FocusRequester() }
     var hasStoragePermission by remember { mutableStateOf(Utils.checkStoragePermissions(context)) }
-    
-    val requestPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
+
+    val requestStorageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        hasStoragePermission = Utils.checkStoragePermissions(context)
+    }
+    val requestAllFilesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         hasStoragePermission = Utils.checkStoragePermissions(context)
     }
 
-    val requestAllFilesLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        hasStoragePermission = Utils.checkStoragePermissions(context)
-    }
+    var currentPath by rememberSaveable { mutableStateOf(StorageEnumerator.storageEntries.firstOrNull()?.path.orEmpty()) }
+    var sortType by rememberSaveable { mutableStateOf(FileSortType.SortByName) }
+    var sortDescending by rememberSaveable { mutableStateOf(false) }
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    var showStorageMenu by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
 
-    // Initialize root path
-    var currentPath by remember { 
-        mutableStateOf(
-            if (StorageEnumerator.storageEntries.isNotEmpty()) 
-                StorageEnumerator.storageEntries.first().path 
-            else ""
-        )
-    }
-    
-    var fileList by remember { mutableStateOf<List<FileInfo>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
-    var sortType by remember { mutableStateOf(FileSortType.SortByName) }
-    var sortDesc by remember { mutableStateOf(false) }
+    val browseViewModel: FolderBrowseViewModel = viewModel()
+    val browseState by browseViewModel.state.collectAsState()
 
-    // Load files when path or sort changes
-    LaunchedEffect(currentPath, sortType, sortDesc, hasStoragePermission) {
-        if (!hasStoragePermission || currentPath.isEmpty()) return@LaunchedEffect
-        
-        isLoading = true
-        BackgroundThread.postBackground {
-            val f = File(currentPath)
-            val cre = bookCoverManager?.crEngineNGBinding
-            val list = cre?.listFiles(f)
-            val mapped = list?.mapNotNull { it?.let { fileInfoFile -> FileInfo(fileInfoFile) } } ?: emptyList()
-            
-            val sorting = FileSorting(sortType, sortDesc)
-            val sortedList = mapped.sortedWith { f1, f2 -> 
-                // Simple comparator reimplementation or reuse existing if accessible
-                if (f1.isDirectory && !f2.isDirectory) return@sortedWith 1
-                if (!f1.isDirectory && f2.isDirectory) return@sortedWith -1
-                
-                val f1Name = if (f1.isArchive) File(f1.archiveName.toString()).name else f1.fileName.toString()
-                val f2Name = if (f2.isArchive) File(f2.archiveName.toString()).name else f2.fileName.toString()
-                
-                var res = when (sorting.sortType) {
-                    FileSortType.SortByName -> f1Name.compareTo(f2Name)
-                    FileSortType.SortByExt -> {
-                        val ext1 = f1Name.substringAfterLast('.', "")
-                        val ext2 = f2Name.substringAfterLast('.', "")
-                        val extCmp = ext1.compareTo(ext2)
-                        if (extCmp == 0) f1Name.compareTo(f2Name) else extCmp
-                    }
-                    FileSortType.SortBySize -> {
-                        val szCmp = f1.size.compareTo(f2.size)
-                        if (szCmp == 0) f1Name.compareTo(f2Name) else szCmp
-                    }
-                    FileSortType.SortByDate -> {
-                        val dtCmp = f1.modificationTime.compareTo(f2.modificationTime)
-                        if (dtCmp == 0) f1Name.compareTo(f2Name) else dtCmp
-                    }
-                    else -> 0
-                }
-                if (sorting.sortDesc) res = -res
-                res
-            }
-            
-            BackgroundThread.postGUI {
-                fileList = sortedList
-                isLoading = false
-            }
-        }
-    }
+    BackHandler(enabled = isSearching) { isSearching = false }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { 
-                    var title = File(currentPath).name
-                    StorageEnumerator.storageEntries.find { it.path == currentPath }?.let {
-                        title = it.label
-                    }
-                    Text(title)
-                },
-                navigationIcon = {
-                    val parentUrl = File(currentPath).parentFile?.absolutePath
-                    if (parentUrl != null && File(parentUrl).isDirectory && File(parentUrl).canRead()) {
-                        IconButton(onClick = { currentPath = parentUrl }) {
-                            Icon(painterResource(R.drawable.ic_action_back), contentDescription = "Back")
-                        }
-                    }
-                },
-                actions = {
-                    var showSortMenu by remember { mutableStateOf(false) }
-                    var showStorageMenu by remember { mutableStateOf(false) }
-
-                    Box {
-                        IconButton(onClick = { showSortMenu = true }) {
-                            Icon(painterResource(R.drawable.ic_action_sort_desc), contentDescription = "Sort")
-                        }
-                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_name_asc)) }, onClick = { sortType = FileSortType.SortByName; sortDesc = false; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_name_desc)) }, onClick = { sortType = FileSortType.SortByName; sortDesc = true; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_type_asc)) }, onClick = { sortType = FileSortType.SortByExt; sortDesc = false; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_type_desc)) }, onClick = { sortType = FileSortType.SortByExt; sortDesc = true; showSortMenu = false })
-                        }
-                    }
-
-                    Box {
-                        IconButton(onClick = { showStorageMenu = true }) {
-                            Icon(painterResource(R.drawable.ic_action_select_storage_device), contentDescription = "Storage")
-                        }
-                        DropdownMenu(expanded = showStorageMenu, onDismissRequest = { showStorageMenu = false }) {
-                            StorageEnumerator.storageEntries.forEach { entry ->
-                                DropdownMenuItem(
-                                    text = { Text(entry.label) },
-                                    leadingIcon = {
-                                         if (currentPath.startsWith(entry.path)) {
-                                             Icon(painterResource(R.drawable.ic_emblem_check), contentDescription = null)
-                                         }
-                                    },
-                                    onClick = {
-                                        currentPath = entry.path
-                                        showStorageMenu = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
+    LaunchedEffect(currentPath, sortType, sortDescending, hasStoragePermission) {
+        if (hasStoragePermission && currentPath.isNotEmpty()) {
+            browseViewModel.load(
+                context = context,
+                rootPath = currentPath,
+                sortType = sortType,
+                sortDescending = sortDescending,
+                query = searchQuery.text
             )
         }
-    ) { padding ->
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (!hasStoragePermission) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(stringResource(R.string.unfortunately_you_have_not_granted_storage_permissions), modifier = Modifier.padding(16.dp))
-                    Button(onClick = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            try {
-                                requestAllFilesLauncher.launch(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                        Uri.parse("package:${context.packageName}")
-                                    )
-                                )
-                            } catch (e: ActivityNotFoundException) {
-                                // fallback
-                            }
-                        } else {
-                            requestPermissionLauncher.launch(
-                                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                            )
-                        }
-                    }) {
-                        Text(stringResource(R.string.request_permissions))
-                    }
-                }
-            } else if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(fileList) { item ->
-                        FolderItemView(item = item, onClick = {
-                            if (item.isDirectory) {
-                                currentPath += File.separator + item.fileName
-                            } else {
-                                val intent = Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.Builder().scheme("file").path(item.pathNameWA).build(),
-                                    context,
-                                    StartupActivity::class.java
-                                ).apply {
-                                    setPackage(context.packageName)
+    }
+
+    LaunchedEffect(searchQuery.text, isSearching) {
+        if (isSearching) {
+            browseViewModel.load(
+                context = context,
+                rootPath = currentPath,
+                sortType = sortType,
+                sortDescending = sortDescending,
+                query = searchQuery.text
+            )
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = lazyListState,
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
+            item {
+                Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                    if (!hasStoragePermission) {
+                        TextButton(
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    try {
+                                        requestAllFilesLauncher.launch(
+                                            Intent(
+                                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                                Uri.parse("package:${context.packageName}")
+                                            )
+                                        )
+                                    } catch (_: ActivityNotFoundException) {
+                                        requestAllFilesLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                                    }
+                                } else {
+                                    requestStorageLauncher.launch(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE))
                                 }
-                                context.startActivity(intent)
+                                hasStoragePermission = Utils.checkStoragePermissions(context)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.request_permissions), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    ) {
+                        IconButton(onClick = { isSearching = true }) {
+                            Icon(Icons.Rounded.Search, contentDescription = null)
+                        }
+                        if (isSearching) {
+                            TextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                singleLine = true,
+                                placeholder = { Text(stringResource(R.string.action_search)) },
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                ),
+                                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
+                            )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
+                                Icon(painterResource(R.drawable.ic_action_select_storage_device), contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.select_folder))
                             }
-                        })
-                        HorizontalDivider()
+                        }
+                        IconButton(onClick = { showStorageMenu = true }) { Icon(Icons.Rounded.SdCard, contentDescription = null) }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
+                        TextButton(onClick = { showSortMenu = true }) { Text(stringResource(R.string.sort_by_name_asc)) }
+                        Spacer(Modifier.weight(1f))
+                        Text(text = stringResource(R.string._n_items, browseState.items.size), color = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
+
+            if (showStorageMenu) {
+                item {
+                    androidx.compose.material3.DropdownMenu(expanded = true, onDismissRequest = { showStorageMenu = false }) {
+                        StorageEnumerator.storageEntries.forEach { entry ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(entry.label) },
+                                onClick = {
+                                    currentPath = entry.path
+                                    showStorageMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (showSortMenu) {
+                item {
+                    androidx.compose.material3.DropdownMenu(expanded = true, onDismissRequest = { showSortMenu = false }) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_name_asc)) }, onClick = { sortType = FileSortType.SortByName; sortDescending = false; showSortMenu = false })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_name_desc)) }, onClick = { sortType = FileSortType.SortByName; sortDescending = true; showSortMenu = false })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_type_asc)) }, onClick = { sortType = FileSortType.SortByType; sortDescending = false; showSortMenu = false })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.sort_by_type_desc)) }, onClick = { sortType = FileSortType.SortByType; sortDescending = true; showSortMenu = false })
+                    }
+                }
+            }
+
+            if (browseState.parentPath != null) {
+                item {
+                    BrowseFolderRow(
+                        title = stringResource(R.string.back),
+                        subtitle = browseState.parentPath.orEmpty(),
+                        onClick = { currentPath = browseState.parentPath.orEmpty() }
+                    )
+                }
+            }
+
+            itemsIndexed(browseState.items, key = { _, item -> item.key }) { _, item ->
+                if (item.isDirectory) {
+                    BrowseFolderRow(
+                        title = item.displayName,
+                        subtitle = item.subtitle,
+                        onClick = { currentPath = item.path }
+                    )
+                } else {
+                    BrowseFileRow(item = item, onClick = {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.fromFile(File(item.path)), context, org.eu.nl.syu.yareader.StartupActivity::class.java).apply {
+                                setPackage(context.packageName)
+                            }
+                        )
+                    })
+                }
+                HorizontalDivider(thickness = DividerDefaults.Thickness)
+            }
+        }
+
+        TopAppBar(
+            title = {
+                Column {
+                    Text(browseState.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!browseState.subtitle.isNullOrBlank()) {
+                        Text(browseState.subtitle!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    }
+                }
+            },
+            navigationIcon = {
+                IconButton(onClick = {
+                    if (isSearching) {
+                        isSearching = false
+                        searchQuery = TextFieldValue()
+                    } else {
+                        currentPath = browseState.parentPath ?: currentPath
+                    }
+                }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                }
+            }
+        )
+    }
+}
+
+enum class FileSortType { SortByName, SortByType, SortBySize, SortByDate }
+
+data class BrowseItem(
+    val key: String,
+    val path: String,
+    val displayName: String,
+    val subtitle: String? = null,
+    val isDirectory: Boolean,
+    val size: Long = 0L,
+    val modified: Long = 0L
+)
+
+data class BrowseState(
+    val title: String = "",
+    val subtitle: String? = null,
+    val parentPath: String? = null,
+    val items: List<BrowseItem> = emptyList()
+)
+
+class FolderBrowseViewModel : androidx.lifecycle.ViewModel() {
+    private val _state = kotlinx.coroutines.flow.MutableStateFlow(BrowseState())
+    val state: StateFlow<BrowseState> = _state.asStateFlow()
+
+    fun load(context: android.content.Context, rootPath: String, sortType: FileSortType, sortDescending: Boolean, query: String) {
+        BackgroundThread.postBackground {
+            val root = java.io.File(rootPath)
+            val children = root.listFiles()?.map { file ->
+                BrowseItem(
+                    key = file.absolutePath,
+                    path = file.absolutePath,
+                    displayName = file.name,
+                    subtitle = if (file.isDirectory) context.getString(R.string._dir_) else null,
+                    isDirectory = file.isDirectory,
+                    size = file.length(),
+                    modified = file.lastModified()
+                )
+            }.orEmpty().filter {
+                query.isBlank() || it.displayName.contains(query, ignoreCase = true)
+            }.sortedWith(compareBy<BrowseItem> { !it.isDirectory }
+                .thenBy { when (sortType) {
+                    FileSortType.SortByName -> it.displayName.lowercase()
+                    FileSortType.SortByType -> java.io.File(it.displayName).extension.lowercase()
+                    FileSortType.SortBySize -> it.size.toString()
+                    FileSortType.SortByDate -> it.modified.toString()
+                } }) ?: emptyList()
+
+            val items = if (sortDescending) children.asReversed() else children
+            _state.value = BrowseState(
+                title = root.name.ifBlank { rootPath },
+                subtitle = root.parent,
+                parentPath = root.parent,
+                items = items
+            )
         }
     }
 }
 
 @Composable
-fun FolderItemView(item: FileInfo, onClick: () -> Unit) {
+private fun BrowseFolderRow(title: String, subtitle: String?, onClick: () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        val iconRes = if (item.isDirectory) {
-            R.mipmap.mime_folder
-        } else {
-            val format = item.fileName?.let { DocumentFormat.byExtension(it) }
-            format?.iconResourceId ?: R.mipmap.mime_text_x_generic_template
-        }
-        
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            modifier = Modifier.size(40.dp)
-        )
-        
-        Spacer(modifier = Modifier.width(16.dp))
-        
+        Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null)
         Column(modifier = Modifier.weight(1f)) {
-            val context = LocalContext.current
-            val name = if (item.isArchive && !item.isDirectory) File(item.archiveName.toString()).name else item.fileName.toString()
-            Text(text = name, style = MaterialTheme.typography.bodyLarge)
-            
-            val sizeStr = if (item.isDirectory) {
-                stringResource(R.string._dir_)
-            } else {
-                val s = if (item.isArchive) item.arcSize else item.size
-                Utils.getHumanReadableFileSize(s, context, SettingsManager.activeLang.locale)
-            }
-            Text(text = sizeStr, style = MaterialTheme.typography.bodyMedium)
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            subtitle?.let { Text(it, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        
-        val dateFormat = DateFormat.getDateTimeInstance(
-            DateFormat.SHORT,
-            DateFormat.DEFAULT,
-            SettingsManager.activeLang.locale
-        )
-        Text(
-            text = dateFormat.format(Date(item.modificationTime)),
-            style = MaterialTheme.typography.bodySmall
-        )
+    }
+}
+
+@Composable
+private fun BrowseFileRow(item: BrowseItem, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(Icons.Rounded.MoreVert, contentDescription = null)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(item.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.path, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

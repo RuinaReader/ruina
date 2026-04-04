@@ -104,7 +104,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val startPosition = progress?.positionMs?.coerceAtLeast(0L) ?: audiobook?.resumePositionMs() ?: 0L
             _currentChapterIndex.value = chapterIndex
             _positionMs.value = startPosition
-            _durationMs.value = 0L
+            _durationMs.value = orderedChapters.getOrNull(chapterIndex)?.durationMs ?: audiobook?.totalDurationMs ?: 0L
             _playbackState.value = Player.STATE_IDLE
             _isBuffering.value = false
 
@@ -115,7 +115,9 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     .setMediaMetadata(
                         MediaMetadata.Builder()
                             .setTitle(chapter.title)
-                            .setArtist(audiobook?.title)
+                            .setArtist(chapter.artist ?: audiobook?.artist ?: audiobook?.title)
+                            .setAlbumTitle(chapter.album ?: audiobook?.album ?: audiobook?.title)
+                            .setTrackNumber(chapter.trackNumber ?: index + 1)
                             .build()
                     )
                     .build()
@@ -146,10 +148,10 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val audiobook = _currentAudiobook.value ?: return
         val audiobookId = audiobook.id ?: return
         viewModelScope.launch {
-            val currentController = controller
-            val chapterIndex = currentController?.currentMediaItemIndex ?: _currentChapterIndex.value
-            val position = currentController?.currentPosition ?: _positionMs.value
-            repository.saveProgress(
+                val currentController = controller
+                val chapterIndex = currentController?.currentMediaItemIndex ?: _currentChapterIndex.value
+                val position = currentController?.currentPosition ?: _positionMs.value
+                repository.saveProgress(
                 AudiobookProgress(
                     audiobookId = audiobookId,
                     chapterIndex = chapterIndex.coerceAtLeast(0),
@@ -189,6 +191,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             _currentChapterIndex.value = controller?.currentMediaItemIndex ?: 0
             _positionMs.value = controller?.currentPosition ?: 0L
+            _durationMs.value = queue.value.getOrNull(_currentChapterIndex.value)?.durationMs ?: controller?.duration?.coerceAtLeast(0L) ?: 0L
         }
 
         override fun onPlayerError(error: PlaybackException) {

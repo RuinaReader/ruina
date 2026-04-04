@@ -12,7 +12,9 @@ package org.eu.nl.syu.yareader.ui.screens.audiobooks
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SkipNext
@@ -75,6 +78,7 @@ fun AudioPlayerScreen(
     val queue by viewModel.queue.collectAsState()
     val currentChapterIndex by viewModel.currentChapterIndex.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val currentChapter = queue.getOrNull(currentChapterIndex)
 
     LaunchedEffect(bookId) {
         viewModel.connect()
@@ -112,37 +116,66 @@ fun AudioPlayerScreen(
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                ) {
-                    AsyncImage(
-                        model = cover,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(280.dp)
-                    )
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            if (cover.isNullOrBlank()) {
+                                Box(modifier = Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                }
+                            } else {
+                                AsyncImage(
+                                    model = cover,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(112.dp)
+                                )
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = audiobook?.title ?: stringResource(R.string.untitled),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(audiobook?.artist ?: audiobook?.series?.displayName ?: stringResource(R.string.audiobooks_standalone_label), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (!audiobook?.album.isNullOrBlank() && audiobook?.album != audiobook?.title) {
+                                Text(audiobook?.album.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(text = stringResource(R.string.audiobooks_chapters_chip, queue.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(text = formatTime(audiobook?.totalDurationMs ?: duration), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
             }
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = audiobook?.title ?: stringResource(R.string.untitled),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = audiobook?.series?.displayName ?: stringResource(R.string.audiobooks_standalone_label),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    currentChapter?.let {
+                        Text(
+                            text = it.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (it.fileName != it.title) {
+                            Text(it.fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                     if (errorMessage != null) {
                         Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
                     }
@@ -150,39 +183,43 @@ fun AudioPlayerScreen(
             }
 
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Slider(
-                        value = scrubPosition,
-                        onValueChange = { scrubPosition = it },
-                        onValueChangeFinished = { viewModel.seekTo(scrubPosition.toLong()) },
-                        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                        enabled = duration > 0L
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatTime(position))
-                        Text(formatTime(duration))
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Slider(
+                            value = scrubPosition,
+                            onValueChange = { scrubPosition = it },
+                            onValueChangeFinished = { viewModel.seekTo(scrubPosition.toLong()) },
+                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                            enabled = duration > 0L
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(formatTime(position))
+                            Text(formatTime(duration))
+                        }
                     }
                 }
             }
 
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { viewModel.previousChapter() }) {
-                        Icon(Icons.Outlined.SkipPrevious, contentDescription = null)
-                    }
-                    IconButton(onClick = { if (isPlaying) viewModel.pause() else viewModel.play() }) {
-                        if (isBuffering) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
-                        } else {
-                            Icon(if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = null)
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { viewModel.previousChapter() }) {
+                            Icon(Icons.Outlined.SkipPrevious, contentDescription = null)
                         }
-                    }
-                    IconButton(onClick = { viewModel.nextChapter() }) {
-                        Icon(Icons.Outlined.SkipNext, contentDescription = null)
+                        IconButton(onClick = { if (isPlaying) viewModel.pause() else viewModel.play() }) {
+                            if (isBuffering) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                            } else {
+                                Icon(if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = null)
+                            }
+                        }
+                        IconButton(onClick = { viewModel.nextChapter() }) {
+                            Icon(Icons.Outlined.SkipNext, contentDescription = null)
+                        }
                     }
                 }
             }
@@ -231,8 +268,14 @@ private fun ChapterQueueRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(chapter.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(chapter.fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val displayTitle = if (chapter.trackNumber != null) {
+                    "%02d. %s".format(chapter.trackNumber, chapter.title)
+                } else {
+                    chapter.title
+                }
+                Text(displayTitle, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val subtitle = listOfNotNull(chapter.artist, chapter.album).distinct().joinToString(" • ").ifBlank { chapter.fileName }
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (isCurrent) {
                 LinearProgressIndicator(modifier = Modifier.size(width = 56.dp, height = 4.dp))

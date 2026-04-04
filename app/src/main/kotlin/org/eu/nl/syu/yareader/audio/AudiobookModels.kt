@@ -60,7 +60,8 @@ data class AudiobookInfo(
 
 fun AudiobookInfo.orderedChapters(): List<AudioChapter> =
     chapters.sortedWith(
-        compareBy<AudioChapter> { it.sortOrder }
+        compareBy<AudioChapter> { it.trackNumber ?: Int.MAX_VALUE }
+            .thenBy { it.sortOrder }
             .thenBy { it.fileName.lowercase() }
             .thenBy { it.uri }
     )
