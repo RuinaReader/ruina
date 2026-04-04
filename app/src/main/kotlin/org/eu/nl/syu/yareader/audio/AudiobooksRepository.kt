@@ -44,6 +44,10 @@ class AudiobooksRepository(private val application: Application) {
         return reloadCache().firstOrNull { it.id == audiobookId }
     }
 
+    suspend fun loadOrderedChapters(audiobookId: Long): List<AudioChapter> {
+        return loadById(audiobookId)?.orderedChapters().orEmpty()
+    }
+
     suspend fun loadProgress(audiobookId: Long): AudiobookProgress? {
         if (cachedProgressById.containsKey(audiobookId)) return cachedProgressById[audiobookId]
         val progress = dbAccessor.awaitLoadAudiobookProgress(audiobookId)
@@ -59,7 +63,7 @@ class AudiobooksRepository(private val application: Application) {
 
     suspend fun saveSeries(series: AudioSeries): Long? {
         val result = dbAccessor.awaitSaveAudiobookSeries(series)
-        invalidateCache()
+        if (result != null) invalidateCache()
         return result
     }
 
@@ -81,6 +85,12 @@ class AudiobooksRepository(private val application: Application) {
         return saved
     }
 
+    suspend fun saveAudiobook(audiobook: AudiobookInfo): Boolean {
+        val saved = dbAccessor.awaitSaveAudiobooks(listOf(audiobook))
+        if (saved) invalidateCache()
+        return saved
+    }
+
     fun currentAudioRoot(): DocumentFile? {
         val syncDir = prefs.getString(PropNames.App.SYNC_DIR, "").orEmpty()
         if (syncDir.isBlank()) return null
@@ -90,12 +100,6 @@ class AudiobooksRepository(private val application: Application) {
 
     fun close() {
         dbAccessor.unbind()
-    }
-
-    suspend fun saveAudiobook(audiobook: AudiobookInfo): Boolean {
-        val saved = dbAccessor.awaitSaveAudiobooks(listOf(audiobook))
-        if (saved) invalidateCache()
-        return saved
     }
 
     private suspend fun reloadCache(): List<AudiobookInfo> {

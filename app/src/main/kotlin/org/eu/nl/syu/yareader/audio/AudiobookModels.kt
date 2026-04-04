@@ -25,7 +25,15 @@ data class AudioChapter(
     val fileName: String,
     val uri: String,
     val sortOrder: Int = 0,
+    val trackNumber: Int? = null,
+    val artist: String? = null,
+    val album: String? = null,
     val durationMs: Long = 0L,
+)
+
+data class AudioChapterOrdering(
+    val uri: String,
+    val sortOrder: Int,
 )
 
 data class AudiobookProgress(
@@ -42,7 +50,31 @@ data class AudiobookInfo(
     val title: String,
     val coverUri: String? = null,
     val series: AudioSeries? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val totalDurationMs: Long = 0L,
     val chapters: List<AudioChapter> = emptyList(),
     val progress: AudiobookProgress? = null,
     val lastScanTime: Long = 0L,
 )
+
+fun AudiobookInfo.orderedChapters(): List<AudioChapter> =
+    chapters.sortedWith(
+        compareBy<AudioChapter> { it.sortOrder }
+            .thenBy { it.fileName.lowercase() }
+            .thenBy { it.uri }
+    )
+
+fun AudiobookInfo.chapterCount(): Int = chapters.size
+
+fun AudiobookInfo.isSeriesBook(): Boolean = series != null
+
+fun AudiobookInfo.resumeChapterIndex(): Int {
+    val chapterCount = chapterCount()
+    if (chapterCount == 0) return 0
+    return progress?.chapterIndex?.coerceIn(0, chapterCount - 1) ?: 0
+}
+
+fun AudiobookInfo.resumePositionMs(): Long = progress?.positionMs?.coerceAtLeast(0L) ?: 0L
+
+fun AudiobookInfo.chapterForIndex(index: Int): AudioChapter? = orderedChapters().getOrNull(index)

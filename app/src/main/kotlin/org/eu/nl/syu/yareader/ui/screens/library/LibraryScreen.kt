@@ -1,5 +1,6 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import android.annotation.SuppressLint
 import android.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -275,6 +276,7 @@ private fun HistoryFeedCard(
     }
 }
 
+@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 private fun LibraryTabScreen(
     activity: FragmentActivity,
@@ -296,11 +298,10 @@ private fun LibraryTabScreen(
                 Icon(Icons.Outlined.FileUpload, contentDescription = stringResource(R.string.action_import))
             }
         }
-    ) { paddingValues ->
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
         ) {
             LibraryCatalogScreen(
                 activity = activity,

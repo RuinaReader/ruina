@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.audio.AudioSeries
+import org.eu.nl.syu.yareader.audio.chapterCount
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.AudiobooksRepository
 
@@ -25,6 +26,9 @@ class AudiobooksViewModel(application: Application) : AndroidViewModel(applicati
     private val _series = MutableStateFlow<List<AudioSeries>>(emptyList())
     val series: StateFlow<List<AudioSeries>> = _series.asStateFlow()
 
+    private val _selectedAudiobookId = MutableStateFlow<Long?>(null)
+    val selectedAudiobookId: StateFlow<Long?> = _selectedAudiobookId.asStateFlow()
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -35,17 +39,25 @@ class AudiobooksViewModel(application: Application) : AndroidViewModel(applicati
     fun refresh() {
         viewModelScope.launch {
             _isLoading.value = true
-            val items = repository.refreshLibrary()
-            _audiobooks.value = items
-            _series.value = items.mapNotNull { it.series }.distinctBy { it.rootPath }
-            _isLoading.value = false
+            try {
+                val items = repository.refreshLibrary()
+                _audiobooks.value = items
+                _series.value = items.mapNotNull { it.series }.distinctBy { it.rootPath }
+            } finally {
+                _isLoading.value = false
+            }
         }
+    }
+
+    fun selectAudiobook(audiobookId: Long?) {
+        _selectedAudiobookId.value = audiobookId
     }
 
     private fun loadCached() {
         viewModelScope.launch {
-            _audiobooks.value = repository.loadAll()
-            _series.value = _audiobooks.value.mapNotNull { it.series }.distinctBy { it.rootPath }
+            val items = repository.loadAll()
+            _audiobooks.value = items
+            _series.value = items.mapNotNull { it.series }.distinctBy { it.rootPath }
         }
     }
 
@@ -69,6 +81,8 @@ class AudiobooksViewModel(application: Application) : AndroidViewModel(applicati
             onDone?.invoke()
         }
     }
+
+    fun audiobookChapterCount(audiobook: AudiobookInfo): Int = audiobook.chapterCount()
 
     override fun onCleared() {
         repository.close()

@@ -677,6 +677,9 @@ object DBContract {
         const val COLUMN_NAME_TITLE = "title"
         const val COLUMN_NAME_COVER_URI = "cover_uri"
         const val COLUMN_NAME_SERIES = "series"
+        const val COLUMN_NAME_ARTIST = "artist"
+        const val COLUMN_NAME_ALBUM = "album"
+        const val COLUMN_NAME_TOTAL_DURATION_MS = "total_duration_ms"
         const val COLUMN_NAME_LAST_SCAN_TIME = "last_scan_time"
 
         private const val SQL_CREATE_TABLE =
@@ -687,6 +690,9 @@ object DBContract {
                     "$COLUMN_NAME_TITLE VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_COVER_URI VARCHAR, " +
                     "$COLUMN_NAME_SERIES INTEGER REFERENCES ${AudioSeriesTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_ARTIST VARCHAR, " +
+                    "$COLUMN_NAME_ALBUM VARCHAR, " +
+                    "$COLUMN_NAME_TOTAL_DURATION_MS INTEGER NOT NULL DEFAULT 0, " +
                     "$COLUMN_NAME_LAST_SCAN_TIME INTEGER NOT NULL DEFAULT 0" +
                     ")"
         private const val SQL_CREATE_FOLDER_INDEX =
@@ -704,6 +710,9 @@ object DBContract {
         const val COLUMN_NAME_FILE_NAME = "file_name"
         const val COLUMN_NAME_URI = "uri"
         const val COLUMN_NAME_SORT_ORDER = "sort_order"
+        const val COLUMN_NAME_TRACK_NUMBER = "track_number"
+        const val COLUMN_NAME_ARTIST = "artist"
+        const val COLUMN_NAME_ALBUM = "album"
         const val COLUMN_NAME_DURATION_MS = "duration_ms"
 
         private const val SQL_CREATE_TABLE =
@@ -714,6 +723,9 @@ object DBContract {
                     "$COLUMN_NAME_FILE_NAME VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_URI VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_SORT_ORDER INTEGER NOT NULL DEFAULT 0, " +
+                    "$COLUMN_NAME_TRACK_NUMBER INTEGER, " +
+                    "$COLUMN_NAME_ARTIST VARCHAR, " +
+                    "$COLUMN_NAME_ALBUM VARCHAR, " +
                     "$COLUMN_NAME_DURATION_MS INTEGER NOT NULL DEFAULT 0, " +
                     "UNIQUE($COLUMN_NAME_AUDIOBOOK, $COLUMN_NAME_URI)" +
                     ")"

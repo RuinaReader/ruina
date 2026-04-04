@@ -2887,7 +2887,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             }
 
             db.rawQuery(
-                "SELECT ${BaseColumns._ID}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_NAME}, ${DBContract.AudiobookTable.COLUMN_NAME_TITLE}, ${DBContract.AudiobookTable.COLUMN_NAME_COVER_URI}, ${DBContract.AudiobookTable.COLUMN_NAME_SERIES}, ${DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME} FROM ${DBContract.AudiobookTable.TABLE_NAME} ORDER BY ${DBContract.AudiobookTable.COLUMN_NAME_TITLE} COLLATE NOCASE",
+                "SELECT ${BaseColumns._ID}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_NAME}, ${DBContract.AudiobookTable.COLUMN_NAME_TITLE}, ${DBContract.AudiobookTable.COLUMN_NAME_COVER_URI}, ${DBContract.AudiobookTable.COLUMN_NAME_SERIES}, ${DBContract.AudiobookTable.COLUMN_NAME_ARTIST}, ${DBContract.AudiobookTable.COLUMN_NAME_ALBUM}, ${DBContract.AudiobookTable.COLUMN_NAME_TOTAL_DURATION_MS}, ${DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME} FROM ${DBContract.AudiobookTable.TABLE_NAME} ORDER BY ${DBContract.AudiobookTable.COLUMN_NAME_TITLE} COLLATE NOCASE",
                 null
             ).use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(BaseColumns._ID)
@@ -2896,6 +2896,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 val titleCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_TITLE)
                 val coverUriCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_COVER_URI)
                 val seriesCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_SERIES)
+                val artistCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_ARTIST)
+                val albumCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_ALBUM)
+                val totalDurationCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_TOTAL_DURATION_MS)
                 val lastScanCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME)
                 while (cursor.moveToNext()) {
                     val audiobookId = cursor.getLong(idCol)
@@ -2907,6 +2910,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         title = cursor.getString(titleCol),
                         coverUri = cursor.getString(coverUriCol),
                         series = seriesId?.let { seriesMap[it] },
+                        artist = cursor.getString(artistCol),
+                        album = cursor.getString(albumCol),
+                        totalDurationMs = cursor.getLong(totalDurationCol),
                         chapters = loadAudioChapters(audiobookId),
                         progress = loadAudiobookProgress(audiobookId),
                         lastScanTime = cursor.getLong(lastScanCol)
@@ -3012,6 +3018,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_TITLE, audiobook.title)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_COVER_URI, audiobook.coverUri)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_SERIES, seriesId)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_ARTIST, audiobook.artist)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_ALBUM, audiobook.album)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_TOTAL_DURATION_MS, audiobook.totalDurationMs)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME, audiobook.lastScanTime)
             return if (existing == null) {
                 db.insertOrThrow(DBContract.AudiobookTable.TABLE_NAME, null, cv)
@@ -3039,6 +3048,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 cv.put(DBContract.AudioChapterTable.COLUMN_NAME_FILE_NAME, chapter.fileName)
                 cv.put(DBContract.AudioChapterTable.COLUMN_NAME_URI, chapter.uri)
                 cv.put(DBContract.AudioChapterTable.COLUMN_NAME_SORT_ORDER, chapter.sortOrder)
+                cv.put(DBContract.AudioChapterTable.COLUMN_NAME_TRACK_NUMBER, chapter.trackNumber)
+                cv.put(DBContract.AudioChapterTable.COLUMN_NAME_ARTIST, chapter.artist)
+                cv.put(DBContract.AudioChapterTable.COLUMN_NAME_ALBUM, chapter.album)
                 cv.put(DBContract.AudioChapterTable.COLUMN_NAME_DURATION_MS, chapter.durationMs)
                 db.insertOrThrow(DBContract.AudioChapterTable.TABLE_NAME, null, cv)
             }
@@ -3064,6 +3076,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 val fileNameCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_FILE_NAME)
                 val uriCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_URI)
                 val sortOrderCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_SORT_ORDER)
+                val trackNumberCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_TRACK_NUMBER)
+                val artistCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_ARTIST)
+                val albumCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_ALBUM)
                 val durationCol = cursor.getColumnIndexOrThrow(DBContract.AudioChapterTable.COLUMN_NAME_DURATION_MS)
                 while (cursor.moveToNext()) {
                     chapters.add(
@@ -3074,6 +3089,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                             fileName = cursor.getString(fileNameCol),
                             uri = cursor.getString(uriCol),
                             sortOrder = cursor.getInt(sortOrderCol),
+                            trackNumber = if (cursor.isNull(trackNumberCol)) null else cursor.getInt(trackNumberCol),
+                            artist = cursor.getString(artistCol),
+                            album = cursor.getString(albumCol),
                             durationMs = cursor.getLong(durationCol)
                         )
                     )
