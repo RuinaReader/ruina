@@ -72,6 +72,15 @@ suspend fun DBServiceAccessor.awaitFindBooksByFingerprint(fingerprint: String): 
         })
     }
 
+suspend fun DBServiceAccessor.awaitCurrentBook(): String =
+    awaitResult { binder, continuation ->
+        binder.getCurrentBook(object : DBService.StringResultCallback {
+            override fun onResult(result: String) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }
+
 suspend fun DBServiceAccessor.awaitRecentBooks(maxCount: Int): List<BookInfo> =
     awaitResult { binder, continuation ->
         binder.loadRecentBooks(maxCount, object : DBService.BooksLoadingCallback {

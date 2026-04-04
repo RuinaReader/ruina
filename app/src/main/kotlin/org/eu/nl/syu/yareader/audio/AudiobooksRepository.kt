@@ -11,7 +11,6 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.awaitLoadAudiobookById
 import org.eu.nl.syu.yareader.db.awaitLoadAudiobooks
 import org.eu.nl.syu.yareader.db.awaitLoadAudiobookProgress
 import org.eu.nl.syu.yareader.db.awaitSaveAudiobookProgress
@@ -21,6 +20,9 @@ import org.eu.nl.syu.yareader.db.awaitSaveAudiobookSeries
 class AudiobooksRepository(private val application: Application) {
     private val dbAccessor = DBServiceAccessor(application)
     private val scanner = AudiobookScanner(application)
+    private var cachedAudiobooks: List<AudiobookInfo>? = null
+    private var cachedAudiobooksById: Map<Long, AudiobookInfo> = emptyMap()
+    private var cachedProgressById: MutableMap<Long, AudiobookProgress?> = mutableMapOf()
 
     private val prefs
         get() = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -30,20 +32,36 @@ class AudiobooksRepository(private val application: Application) {
         if (syncDir.isBlank()) return emptyList()
         val result = scanner.scan(syncDir)
         dbAccessor.awaitSaveAudiobooks(result.audiobooks)
-        return dbAccessor.awaitLoadAudiobooks()
+        return reloadCache()
     }
 
     fun ensureAudioRoot(): Boolean = currentAudioRoot() != null
 
-    suspend fun loadAll(): List<AudiobookInfo> = dbAccessor.awaitLoadAudiobooks()
+    suspend fun loadAll(): List<AudiobookInfo> = cachedAudiobooks ?: reloadCache()
 
-    suspend fun loadById(audiobookId: Long): AudiobookInfo? = dbAccessor.awaitLoadAudiobookById(audiobookId)
+    suspend fun loadById(audiobookId: Long): AudiobookInfo? {
+        cachedAudiobooksById[audiobookId]?.let { return it }
+        return reloadCache().firstOrNull { it.id == audiobookId }
+    }
 
-    suspend fun loadProgress(audiobookId: Long): AudiobookProgress? = dbAccessor.awaitLoadAudiobookProgress(audiobookId)
+    suspend fun loadProgress(audiobookId: Long): AudiobookProgress? {
+        if (cachedProgressById.containsKey(audiobookId)) return cachedProgressById[audiobookId]
+        val progress = dbAccessor.awaitLoadAudiobookProgress(audiobookId)
+        cachedProgressById[audiobookId] = progress
+        return progress
+    }
 
-    suspend fun saveProgress(progress: AudiobookProgress): Boolean = dbAccessor.awaitSaveAudiobookProgress(progress)
+    suspend fun saveProgress(progress: AudiobookProgress): Boolean {
+        val saved = dbAccessor.awaitSaveAudiobookProgress(progress)
+        if (saved) cachedProgressById[progress.audiobookId] = progress
+        return saved
+    }
 
-    suspend fun saveSeries(series: AudioSeries): Long? = dbAccessor.awaitSaveAudiobookSeries(series)
+    suspend fun saveSeries(series: AudioSeries): Long? {
+        val result = dbAccessor.awaitSaveAudiobookSeries(series)
+        invalidateCache()
+        return result
+    }
 
     suspend fun renameSeries(seriesId: Long?, displayName: String): Boolean {
         val all = loadAll()
@@ -58,7 +76,9 @@ class AudiobooksRepository(private val application: Application) {
             byUri[uri]?.copy(sortOrder = index)
         }
         if (reordered.size != audiobook.chapters.size) return false
-        return dbAccessor.awaitSaveAudiobooks(listOf(audiobook.copy(chapters = reordered)))
+        val saved = dbAccessor.awaitSaveAudiobooks(listOf(audiobook.copy(chapters = reordered)))
+        if (saved) invalidateCache()
+        return saved
     }
 
     fun currentAudioRoot(): DocumentFile? {
@@ -72,6 +92,27 @@ class AudiobooksRepository(private val application: Application) {
         dbAccessor.unbind()
     }
 
-    suspend fun saveAudiobook(audiobook: AudiobookInfo): Boolean =
-        dbAccessor.awaitSaveAudiobooks(listOf(audiobook))
+    suspend fun saveAudiobook(audiobook: AudiobookInfo): Boolean {
+        val saved = dbAccessor.awaitSaveAudiobooks(listOf(audiobook))
+        if (saved) invalidateCache()
+        return saved
+    }
+
+    private suspend fun reloadCache(): List<AudiobookInfo> {
+        val items = dbAccessor.awaitLoadAudiobooks()
+        cachedAudiobooks = items
+        cachedAudiobooksById = items.mapNotNull { it.id?.let { id -> id to it } }.toMap()
+        cachedProgressById = mutableMapOf<Long, AudiobookProgress?>().apply {
+            items.forEach { audiobook ->
+                audiobook.id?.let { id -> put(id, audiobook.progress) }
+            }
+        }
+        return items
+    }
+
+    private fun invalidateCache() {
+        cachedAudiobooks = null
+        cachedAudiobooksById = emptyMap()
+        cachedProgressById.clear()
+    }
 }

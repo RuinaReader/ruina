@@ -64,6 +64,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     private val mUnsupportedGenresHandbook = Handbook()
     private val mDirectoriesHandbook = Handbook()
 
+    private var mAudiobookCache: List<AudiobookInfo>? = null
+    private var mAudiobookCacheById: Map<Long, AudiobookInfo> = emptyMap()
+
     private fun Cursor.getStringWithNull(columnIndex: Int): String? {
         if (this.isNull(columnIndex))
             return null
@@ -114,6 +117,18 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         mKeywordsHandbook.clear()
         mDirectoriesHandbook.clear()
         db.close()
+    }
+
+    private fun cacheAudiobooks(audiobooks: List<AudiobookInfo>) {
+        mAudiobookCache = audiobooks
+        mAudiobookCacheById = audiobooks.mapNotNull { audiobook ->
+            audiobook.id?.let { it to audiobook }
+        }.toMap()
+    }
+
+    private fun invalidateAudiobookCache() {
+        mAudiobookCache = null
+        mAudiobookCacheById = emptyMap()
     }
 
     /**
@@ -2835,6 +2850,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 }
             }
             db.setTransactionSuccessful()
+            invalidateAudiobookCache()
             return true
         } catch (e: Exception) {
             log.error("saveAudiobooks() failed", e)
@@ -2845,6 +2861,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     }
 
     fun loadAudiobooks(): List<AudiobookInfo> {
+        mAudiobookCache?.let { return it }
         val audiobooks = mutableListOf<AudiobookInfo>()
         val seriesMap = mutableMapOf<Long, AudioSeries>()
         try {
@@ -2900,10 +2917,12 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: Exception) {
             log.error("loadAudiobooks() failed", e)
         }
+        cacheAudiobooks(audiobooks)
         return audiobooks
     }
 
     fun loadAudiobookById(audiobookId: Long): AudiobookInfo? {
+        mAudiobookCacheById[audiobookId]?.let { return it }
         return loadAudiobooks().firstOrNull { it.id == audiobookId }
     }
 
@@ -2920,6 +2939,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 cv,
                 SQLiteDatabase.CONFLICT_REPLACE
             )
+            invalidateAudiobookCache()
             return true
         } catch (e: Exception) {
             log.error("saveAudiobookProgress() failed", e)
@@ -2928,6 +2948,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     }
 
     fun loadAudiobookProgress(audiobookId: Long): AudiobookProgress? {
+        mAudiobookCacheById[audiobookId]?.progress?.let { return it }
         try {
             db.query(
                 DBContract.AudiobookProgressTable.TABLE_NAME,
@@ -2957,7 +2978,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     }
 
     fun saveAudiobookSeries(series: AudioSeries): Long? {
-        return saveAudioSeries(series)
+        val result = saveAudioSeries(series)
+        if (result != null) invalidateAudiobookCache()
+        return result
     }
 
     private fun saveAudioSeries(series: AudioSeries): Long? {

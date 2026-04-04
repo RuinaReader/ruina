@@ -25,6 +25,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -60,6 +61,8 @@ import org.eu.nl.syu.yareader.ui.screens.debug.DebugBookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.NavigationDebugScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.ProgressDebugScreen
 import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
+import org.eu.nl.syu.yareader.ui.screens.importexport.ImportScreen
+import org.eu.nl.syu.yareader.ui.screens.library.FolderViewScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookmarksScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
@@ -673,6 +676,15 @@ open class LibraryActivity : AppCompatActivity() {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.About}")
                                     navController.navigate(LibraryRoutes.About)
                                 },
+                                onOpenImport = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_IMPORT")
+                                    navController.navigate(ROUTE_IMPORT)
+                                },
+                                onOpenBrowse = {
+                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_BROWSE")
+                                    navController.navigate(ROUTE_BROWSE)
+                                },
+                                onOpenAudiobookPlayer = { bookId -> navController.navigate(AudioPlayerRoute(bookId)) },
                                 onShowHistory = {
                                     viewModel.showReadingHistory()
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}")
@@ -688,7 +700,6 @@ open class LibraryActivity : AppCompatActivity() {
                                         navController.navigate(LibraryRoutes.Debug)
                                     }
                                 },
-                                onOpenAudiobookPlayer = { bookId -> navController.navigate(AudioPlayerRoute(bookId)) },
                                 initialPage = navContextViewModel.initialPage,
                                 activity = this@LibraryActivity,
                                 libraryViewModel = libraryViewModel,
@@ -932,6 +943,24 @@ open class LibraryActivity : AppCompatActivity() {
                                         }
                                     }
                                 }
+                            )
+                        }
+                    }
+
+                    composable(ROUTE_IMPORT) {
+                        Surface(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                            ImportScreen(
+                                activity = this@LibraryActivity,
+                                onLibraryRefresh = { libraryViewModel.requestLibraryRefresh() }
+                            )
+                        }
+                    }
+
+                    composable(ROUTE_BROWSE) {
+                        Surface(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                            FolderViewScreen(
+                                activity = this@LibraryActivity,
+                                bookCoverManager = mBookCoverManager
                             )
                         }
                     }
@@ -1312,17 +1341,17 @@ open class LibraryActivity : AppCompatActivity() {
                                             onOpenBookInfo = { bookInfo ->
                                                 val currentPage = mRouteReaderView?.currentPageNumber() ?: 0
                                                 mReaderRouteState.value = mReaderRouteState.value?.copy(pageNo = currentPage)
-                        val filePath = resolveBookInfoLookupPath(
-                            bookInfo.fileInfo.pathNameWA ?: bookInfo.fileInfo.pathName ?: ""
-                        )
-                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}:fromReaderRoute")
-                        navController.navigate(
-                            BookInfoRoute(
-                                filePath = filePath,
-                                fromReader = true,
-                                bookId = bookInfo.id
-                            )
-                        )
+                                                val filePath = resolveBookInfoLookupPath(
+                                                    bookInfo.fileInfo.pathNameWA ?: bookInfo.fileInfo.pathName ?: ""
+                                                )
+                                                NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}:fromReaderRoute")
+                                                navController.navigate(
+                                                    BookInfoRoute(
+                                                        filePath = filePath,
+                                                        fromReader = true,
+                                                        bookId = bookInfo.id
+                                                    )
+                                                )
                                             },
                                             onOpenBookmarkEdit = { bookmark, isNew, actionsListener ->
                                                 readerViewModel.bookmarkEditRequest.value = ReaderViewModel.BookmarkEditRequest(
@@ -2080,13 +2109,15 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_LIBRARY = "library"
         const val ROUTE_SETTINGS = "settings"
         const val ROUTE_ABOUT = "about"
+        const val ROUTE_IMPORT = "import"
+        const val ROUTE_BROWSE = "browse"
         const val ROUTE_BOOK_INFO = "bookInfo"
         const val ROUTE_HISTORY = "history"
         const val ROUTE_SEARCH = "search"
         const val ROUTE_READER = "reader"
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
-        val TABS_COUNT = if (BuildConfig.ENABLE_INT_FM) 4 else 3
+        const val TABS_COUNT = 4
         private val log = SRLog.create("library")
     }
 

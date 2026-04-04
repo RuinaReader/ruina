@@ -339,9 +339,13 @@
     <string name="build_type_s">Build Type: %s</string>
     <string name="title_activity_about">About</string>
     <string name="title_activity_library">Library</string>
+    <string name="tab_home">Home</string>
     <string name="tab_recent">Recent</string>
     <string name="tab_library">Library</string>
     <string name="tab_audiobooks">Audiobooks</string>
+    <string name="tab_ebooks">Ebooks</string>
+    <string name="tab_browse">Browse</string>
+    <string name="tab_more">More</string>
     <string name="tab_import">Import</string>
     <string name="navigation_debug">Navigation debug</string>
     <string name="progress_debug">Progress debug</string>
@@ -349,6 +353,12 @@
     <string name="reading_progress_label">Reading progress</string>
     <string name="last_read_at_">Last read at %s</string>
     <string name="library_searchbar_hint">Find your next read by title, author, or series</string>
+    <string name="last_opened_book">Last opened book</string>
+    <string name="continue_reading">Continue reading</string>
+    <string name="home_no_active_book_title">No active book</string>
+    <string name="home_no_active_book_message">Open a book to pin it here as your current read.</string>
+    <string name="import_or_browse">Import or Browse</string>
+    <string name="import_or_browse_message">Choose whether to import books into the library or browse files first.</string>
     <string name="by_author_ascending">By author (ascending)</string>
     <string name="by_author_descending">By author (descending)</string>
     <string name="by_title_ascending">By title (ascending)</string>
@@ -551,6 +561,7 @@
     <string name="remove_book_from_recents_or_delete_it_">Choose whether to remove this book from recents only or delete it from storage.</string>
     <string name="library_selected_count">%d selected</string>
     <string name="tab_filesystem">Browse</string>
+    <string name="action_import">Import</string>
     <string name="file_type_icon">file type icon</string>
     <string name="_dir_">[dir]</string>
     <string name="file_size_suffix_bytes">B</string>

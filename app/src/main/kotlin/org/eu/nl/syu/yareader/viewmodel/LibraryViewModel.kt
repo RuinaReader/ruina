@@ -3,6 +3,7 @@ package org.eu.nl.syu.yareader.viewmodel
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.core.content.edit
@@ -15,10 +16,15 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
+import org.eu.nl.syu.yareader.ReadingSession
 import org.eu.nl.syu.yareader.SettingsPrefs
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList
+import org.eu.nl.syu.yareader.db.awaitCurrentBook
+import org.eu.nl.syu.yareader.db.awaitFindBooks
+import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
+import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
 import org.eu.nl.syu.yareader.db.awaitLoadMissingBooks
 import org.eu.nl.syu.yareader.db.awaitPortBookInfo
 import org.eu.nl.syu.yareader.db.awaitRecentBooks
@@ -50,6 +56,21 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _recentBooks = MutableStateFlow<List<BookInfo>>(emptyList())
     val recentBooks: StateFlow<List<BookInfo>> = _recentBooks.asStateFlow()
+
+    private val _currentBook = MutableStateFlow<BookInfo?>(null)
+    val currentBook: StateFlow<BookInfo?> = _currentBook.asStateFlow()
+
+    data class HomeHistoryEntry(
+        val bookInfo: BookInfo,
+        val duration: Long,
+        val lastStartTime: Long
+    )
+
+    private val _homeHistoryEntries = MutableStateFlow<List<HomeHistoryEntry>>(emptyList())
+    val homeHistoryEntries: StateFlow<List<HomeHistoryEntry>> = _homeHistoryEntries.asStateFlow()
+
+    private val _homeLoading = MutableStateFlow(false)
+    val homeLoading: StateFlow<Boolean> = _homeLoading.asStateFlow()
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -175,6 +196,41 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun loadHomeDashboard() {
+        _homeLoading.value = true
+        viewModelScope.launch {
+            try {
+                val currentPath = dbServiceAccessor.awaitCurrentBook().trim()
+                _currentBook.value = if (currentPath.isNotEmpty()) {
+                    val lookupPath = resolveLookupPath(currentPath)
+                    dbServiceAccessor.awaitFindBooksByPathName(lookupPath).firstOrNull()
+                        ?: BookInfo(lookupPath)
+                } else {
+                    null
+                }
+                _homeHistoryEntries.value = buildHomeHistoryEntries(dbServiceAccessor.awaitGlobalReadingHistory())
+            } finally {
+                _homeLoading.value = false
+            }
+        }
+    }
+
+    fun loadCurrentBook() {
+        viewModelScope.launch {
+            val rawPath = dbServiceAccessor.awaitCurrentBook().trim()
+            if (rawPath.isEmpty()) {
+                _currentBook.value = null
+                return@launch
+            }
+
+            val lookupPath = resolveLookupPath(rawPath)
+
+            val book = dbServiceAccessor.awaitFindBooksByPathName(lookupPath).firstOrNull()
+                ?: BookInfo(lookupPath)
+            _currentBook.value = book
+        }
+    }
+
     fun loadCatalogBooks() {
         val query = _searchQuery.value
         val sort = _sorting.value
@@ -257,6 +313,30 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         return entries
+    }
+
+    private suspend fun buildHomeHistoryEntries(sessions: List<ReadingSession>): List<HomeHistoryEntry> {
+        if (sessions.isEmpty()) return emptyList()
+        val grouped = sessions.groupBy { session ->
+            "${session.bookId}_${session.startTime / (24L * 60L * 60L * 1000L)}"
+        }
+        return grouped.map { (_, list) ->
+            val first = list.first()
+            val bookInfo = dbServiceAccessor.awaitFindBooks(BookInfo().apply { id = first.bookId })
+                .firstOrNull() ?: BookInfo().apply { id = first.bookId }
+            HomeHistoryEntry(
+                bookInfo = bookInfo,
+                duration = list.sumOf { it.duration },
+                lastStartTime = list.maxOf { it.startTime }
+            )
+        }.sortedByDescending { it.lastStartTime }
+    }
+
+    private fun resolveLookupPath(rawPath: String): String {
+        return runCatching {
+            val uri = Uri.parse(rawPath)
+            if (uri.scheme == "file") uri.path ?: rawPath else rawPath
+        }.getOrDefault(rawPath)
     }
 
     fun updateSearchQuery(query: String) {

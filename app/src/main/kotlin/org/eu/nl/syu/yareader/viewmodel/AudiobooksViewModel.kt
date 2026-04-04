@@ -29,7 +29,7 @@ class AudiobooksViewModel(application: Application) : AndroidViewModel(applicati
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     init {
-        refresh()
+        loadCached()
     }
 
     fun refresh() {
@@ -39,6 +39,13 @@ class AudiobooksViewModel(application: Application) : AndroidViewModel(applicati
             _audiobooks.value = items
             _series.value = items.mapNotNull { it.series }.distinctBy { it.rootPath }
             _isLoading.value = false
+        }
+    }
+
+    private fun loadCached() {
+        viewModelScope.launch {
+            _audiobooks.value = repository.loadAll()
+            _series.value = _audiobooks.value.mapNotNull { it.series }.distinctBy { it.rootPath }
         }
     }
 

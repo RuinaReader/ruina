@@ -140,7 +140,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         loadFontFamilies()
         scheduleAutoBackup()
         startSyncMonitoring()
-        
+
         // Auto import on start if configured
         if (_properties.value.getBool(PropNames.App.SYNC_AUTO_IMPORT, false)) {
             syncNow()
@@ -223,11 +223,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }.also { it.startWatching() }
         } else {
             syncPollJob = viewModelScope.launch {
+                syncDirectorySignature = buildSyncSignature(syncDirUri)
                 while (true) {
                     val signature = buildSyncSignature(syncDirUri)
-                    if (signature.isNotEmpty() && signature != syncDirectorySignature) {
+                    if (signature.isNotEmpty() && syncDirectorySignature != null && signature != syncDirectorySignature) {
                         syncDirectorySignature = signature
                         requestSync(false)
+                    } else if (syncDirectorySignature == null && signature.isNotEmpty()) {
+                        syncDirectorySignature = signature
                     }
                     delay(5 * 60 * 1000L)
                 }
