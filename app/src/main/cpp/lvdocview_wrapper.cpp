@@ -43,6 +43,8 @@
 #include <sys/stat.h>
 #include <vector>
 
+#include <crimageinfo.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -1341,7 +1343,12 @@ Java_org_eu_nl_syu_yareader_LVDocViewWrapper_selectSearchResult_1native(
   return JNI_TRUE;
 }
 
-// Context for image enumeration callback
+// Close C linkage for C++ helpers
+#ifdef __cplusplus
+}
+#endif
+
+// Context for image enumeration callback (C++ linkage)
 struct EnumImagesJNIContext {
     JNIEnv* env;
     std::vector<cr_image_info_t> images;
@@ -1351,6 +1358,10 @@ static void collectImageCallback(const cr_image_info_t& info, void* userData) {
     auto* ctx = (EnumImagesJNIContext*)userData;
     ctx->images.push_back(info);
 }
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /*
  * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
