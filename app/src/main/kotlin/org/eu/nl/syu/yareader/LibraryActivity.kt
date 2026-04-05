@@ -878,10 +878,12 @@ open class LibraryActivity : AppCompatActivity() {
 
                     composable<AudioPlayerRoute> { backStackEntry ->
                         val route = backStackEntry.toRoute<AudioPlayerRoute>()
-                        AudioPlayerScreen(
-                            bookId = route.bookId,
-                            onClose = { navController.popBackStack() }
-                        )
+                        Surface(modifier = Modifier.fillMaxSize()) {
+                            AudioPlayerScreen(
+                                bookId = route.bookId,
+                                onClose = { navController.popBackStack() }
+                            )
+                        }
                     }
 
                     composable("bookmarks") {

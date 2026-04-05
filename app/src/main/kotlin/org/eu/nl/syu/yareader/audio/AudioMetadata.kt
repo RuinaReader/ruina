@@ -21,12 +21,62 @@ data class AudioTrackMetadata(
     val coverUri: String? = null,
 )
 
-private data class ParsedAudioName(
+data class ParsedAudioName(
     val trackNumber: Int? = null,
     val artist: String? = null,
     val album: String? = null,
     val title: String? = null,
 )
+
+private val SPACED_DASH_SEPARATOR_REGEX = Regex("\\s+[\\u2012\\u2013\\u2014-]\\s+")
+private val COMPACT_DASH_SEPARATOR_REGEX = Regex("[\\u2012\\u2013\\u2014-]")
+private val LEADING_TRACK_PREFIX_REGEX = Regex(
+    pattern = "^\\s*(?:cd\\s*\\d+\\s*[._: -]+)?(?:track\\s*)?0*(\\d{1,4})(?:\\s*/\\s*\\d{1,4})?(?:[._: -]+)?",
+    option = RegexOption.IGNORE_CASE
+)
+
+fun audioBaseName(value: String?): String {
+    val candidate = value?.trim().orEmpty()
+    if (candidate.isBlank()) return ""
+    val rawBase = File(candidate).nameWithoutExtension.ifBlank { candidate }
+    return normalizeAudioText(rawBase)
+}
+
+fun bestEffortAudioTitle(value: String?): String {
+    val base = audioBaseName(value)
+    if (base.isBlank()) return ""
+    return parseAudioName(base).title ?: base
+}
+
+fun parseAudioName(value: String?): ParsedAudioName {
+    val base = audioBaseName(value)
+    if (base.isBlank()) return ParsedAudioName()
+
+    val withoutTrackPrefix = base.replaceFirst(LEADING_TRACK_PREFIX_REGEX, "").trim()
+    val trackNumber = parseTrackNumber(base) ?: parseTrackNumber(withoutTrackPrefix)
+    val titleSource = withoutTrackPrefix.ifBlank { base }
+    val segments = splitByDashGroups(titleSource)
+
+    return when {
+        segments.size >= 3 -> ParsedAudioName(
+            trackNumber = trackNumber,
+            artist = segments.firstOrNull(),
+            album = segments.getOrNull(1),
+            title = segments.drop(2).joinToString(" - ").ifBlank { titleSource }
+        )
+
+        segments.size == 2 -> ParsedAudioName(
+            trackNumber = trackNumber,
+            artist = segments.firstOrNull(),
+            title = segments.getOrNull(1)
+        )
+
+        else -> ParsedAudioName(
+            trackNumber = trackNumber,
+            title = titleSource
+        )
+    }
+}
 
 object AudioMetadataParser {
     fun read(
@@ -36,12 +86,20 @@ object AudioMetadataParser {
     ): AudioTrackMetadata {
         val retriever = MediaMetadataRetriever()
         return try {
-            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                retriever.setDataSource(pfd.fileDescriptor)
+            val metadata = runCatching {
+                retriever.setDataSource(context, uri)
                 fromRetriever(retriever, context, uri, fallbackName)
-            } ?: fromFilenameOnly(context, uri, fallbackName)
+            }.recoverCatching {
+                context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                    retriever.setDataSource(pfd.fileDescriptor)
+                    fromRetriever(retriever, context, uri, fallbackName)
+                } ?: fromFilenameOnly(fallbackName)
+            }.getOrElse {
+                fromFilenameOnly(fallbackName)
+            }
+            if (metadata.isProbablyUnusable(fallbackName)) fromFilenameOnly(fallbackName) else metadata
         } catch (_: Exception) {
-            fromFilenameOnly(context, uri, fallbackName)
+            fromFilenameOnly(fallbackName)
         } finally {
             runCatching { retriever.release() }
         }
@@ -53,14 +111,16 @@ object AudioMetadataParser {
         uri: Uri,
         fallbackName: String?
     ): AudioTrackMetadata {
-        val parsedName = parseName(fallbackName)
+        val parsedName = parseAudioName(fallbackName)
         val title = firstNonBlank(
             retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
             parsedName.title,
-            fallbackBaseName(fallbackName)
+            audioBaseName(fallbackName)
         )
         val artist = firstNonBlank(
             retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST),
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_AUTHOR),
             parsedName.artist
         )
         val album = firstNonBlank(
@@ -87,14 +147,10 @@ object AudioMetadataParser {
         )
     }
 
-    private fun fromFilenameOnly(
-        context: Context,
-        uri: Uri,
-        fallbackName: String?
-    ): AudioTrackMetadata {
-        val parsedName = parseName(fallbackName)
+    private fun fromFilenameOnly(fallbackName: String?): AudioTrackMetadata {
+        val parsedName = parseAudioName(fallbackName)
         return AudioTrackMetadata(
-            title = parsedName.title ?: fallbackBaseName(fallbackName),
+            title = parsedName.title ?: audioBaseName(fallbackName),
             artist = parsedName.artist,
             album = parsedName.album,
             trackNumber = parsedName.trackNumber,
@@ -103,52 +159,18 @@ object AudioMetadataParser {
         )
     }
 
-    private fun parseName(name: String?): ParsedAudioName {
-        val base = fallbackBaseName(name)
-        if (base.isBlank()) return ParsedAudioName()
-
-        val strippedTrack = base.replaceFirst(Regex("^\\s*(\\d{1,4})(?:[._\\- ]+|\\s+)?"), "")
-        val trackNumber = parseTrackNumber(base) ?: parseTrackNumber(strippedTrack)
-        val segments = strippedTrack.split(Regex("\\s+-\\s+"))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-
-        return when {
-            segments.size >= 3 -> ParsedAudioName(
-                trackNumber = trackNumber,
-                artist = segments.firstOrNull(),
-                album = segments.getOrNull(1),
-                title = segments.drop(2).joinToString(" - ").ifBlank { strippedTrack }
-            )
-            segments.size == 2 -> ParsedAudioName(
-                trackNumber = trackNumber,
-                artist = segments.firstOrNull(),
-                title = segments.getOrNull(1)
-            )
-            else -> ParsedAudioName(
-                trackNumber = trackNumber,
-                title = strippedTrack.ifBlank { base }
-            )
-        }
-    }
-
-    private fun fallbackBaseName(name: String?): String {
-        val value = name?.trim().orEmpty()
-        if (value.isBlank()) return ""
-        return File(value).nameWithoutExtension.ifBlank { value }
-    }
-
-    private fun parseTrackNumber(value: String?): Int? {
-        val text = value?.trim().orEmpty()
-        if (text.isBlank()) return null
-        val leading = Regex("^\\s*0*(\\d{1,4})").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        if (leading != null && leading > 0) return leading
-        val numeric = text.substringBefore('/').trim()
-        return numeric.toIntOrNull()?.takeIf { it > 0 }
-    }
-
     private fun firstNonBlank(vararg values: String?): String? {
         return values.firstOrNull { !it.isNullOrBlank() }?.trim()
+    }
+
+    private fun AudioTrackMetadata.isProbablyUnusable(fallbackName: String?): Boolean {
+        val baseName = audioBaseName(fallbackName)
+        if (baseName.isBlank()) return false
+        return title.isNullOrBlank() || title.equals(baseName, ignoreCase = true) &&
+            artist.isNullOrBlank() &&
+            album.isNullOrBlank() &&
+            trackNumber == null &&
+            durationMs <= 0L
     }
 
     private fun saveEmbeddedPicture(context: Context, sourceUri: Uri, picture: ByteArray): String? {
@@ -172,6 +194,57 @@ object AudioMetadataParser {
             digest.forEach { append("%02x".format(it)) }
         }
     }
+}
+
+private fun splitByDashGroups(value: String): List<String> {
+    val normalized = normalizeAudioText(value)
+    if (normalized.isBlank()) return emptyList()
+
+    val spaced = normalized.split(SPACED_DASH_SEPARATOR_REGEX)
+        .map { normalizeAudioText(it) }
+        .filter { it.isNotBlank() }
+    if (spaced.size > 1) return spaced
+
+    val compactDashCount = normalized.count { COMPACT_DASH_SEPARATOR_REGEX.matches(it.toString()) }
+    if (compactDashCount >= 2) {
+        val compact = normalized.split(COMPACT_DASH_SEPARATOR_REGEX)
+            .map { normalizeAudioText(it) }
+            .filter { it.isNotBlank() }
+        if (compact.size > 1) return compact
+    }
+
+    return listOf(normalized)
+}
+
+private fun normalizeAudioText(value: String): String {
+    return value
+        .replace('_', ' ')
+        .replace(Regex("\\s+"), " ")
+        .trim()
+}
+
+private fun parseTrackNumber(value: String?): Int? {
+    val text = value?.trim().orEmpty()
+    if (text.isBlank()) return null
+
+    val leading = LEADING_TRACK_PREFIX_REGEX.find(text)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.toIntOrNull()
+        ?.takeIf { it > 0 }
+    if (leading != null) return leading
+
+    val slashPrefixed = text.substringBefore('/').trim()
+    val numeric = slashPrefixed.toIntOrNull()?.takeIf { it > 0 }
+    if (numeric != null) return numeric
+
+    val relaxedLeading = Regex("^\\s*0*(\\d{1,4})(?=\\D|$)")
+        .find(text)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.toIntOrNull()
+        ?.takeIf { it > 0 }
+    return relaxedLeading
 }
 
 fun naturalCompare(left: String, right: String): Int {

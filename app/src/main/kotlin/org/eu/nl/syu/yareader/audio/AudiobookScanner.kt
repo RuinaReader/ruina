@@ -8,10 +8,14 @@ package org.eu.nl.syu.yareader.audio
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
-import java.io.File
 import java.util.Comparator
 
 class AudiobookScanner(private val context: Context) {
+
+    private data class ChapterScanResult(
+        val chapter: AudioChapter,
+        val coverUri: String?
+    )
 
     data class ScanResult(
         val audiobooks: List<AudiobookInfo>,
@@ -53,26 +57,25 @@ class AudiobookScanner(private val context: Context) {
     }
 
     private fun buildStandaloneFileAudiobook(file: DocumentFile): AudiobookInfo {
-        val metadata = AudioMetadataParser.read(context, file.uri, file.name)
-        val fileName = file.name.orEmpty()
-        val chapter = AudioChapter(
-            title = metadata.title ?: titleFromFileName(fileName),
-            fileName = fileName,
-            uri = file.uri.toString(),
-            sortOrder = 0,
-            trackNumber = metadata.trackNumber,
-            artist = metadata.artist,
-            album = metadata.album,
-            durationMs = metadata.durationMs,
-        )
+        val scannedChapter = buildChapter(file, sortOrder = 0)
+        val chapter = scannedChapter.chapter
+        val fileName = chapter.fileName
+        val parsedName = parseAudioName(fileName)
+        val title = firstNonBlank(
+            chapter.album,
+            chapter.title,
+            parsedName.album,
+            parsedName.title,
+            bestEffortAudioTitle(fileName)
+        ) ?: audioBaseName(fileName)
         return AudiobookInfo(
             folderPath = file.uri.toString(),
             folderName = file.parentFile?.name.orEmpty().ifBlank { fileName },
-            title = metadata.album ?: chapter.title,
-            coverUri = findCoverUri(file.parentFile ?: file) ?: metadata.coverUri,
-            artist = metadata.artist,
-            album = metadata.album,
-            totalDurationMs = metadata.durationMs,
+            title = title,
+            coverUri = findCoverUri(file.parentFile ?: file) ?: scannedChapter.coverUri,
+            artist = chapter.artist,
+            album = chapter.album,
+            totalDurationMs = chapter.durationMs,
             lastScanTime = System.currentTimeMillis(),
             chapters = listOf(chapter)
         )
@@ -82,10 +85,18 @@ class AudiobookScanner(private val context: Context) {
         val name = folder.name.orEmpty()
         val scannedChapters = files.sortedWith(Comparator { left, right -> naturalCompare(left.name.orEmpty(), right.name.orEmpty()) })
             .mapIndexed { index, file -> buildChapter(file, index) }
-        val coverUri = findCoverUri(folder)
-        val artist = commonAudioText(scannedChapters.map { it.artist })
-        val album = commonAudioText(scannedChapters.map { it.album })
-        val title = album ?: scannedChapters.firstOrNull()?.title ?: titleFromFolderName(name)
+        val chapterItems = scannedChapters.map { it.chapter }
+        val parsedFolderName = parseAudioName(name)
+        val coverUri = findCoverUri(folder) ?: scannedChapters.firstNotNullOfOrNull { it.coverUri }
+        val artist = commonAudioText(chapterItems.map { it.artist }) ?: parsedFolderName.artist
+        val album = commonAudioText(chapterItems.map { it.album }) ?: parsedFolderName.album
+        val title = firstNonBlank(
+            album,
+            parsedFolderName.title,
+            chapterItems.firstOrNull()?.album,
+            chapterItems.firstOrNull()?.title,
+            audioBaseName(name)
+        ) ?: audioBaseName(name)
         return AudiobookInfo(
             folderPath = folder.uri.toString(),
             folderName = name,
@@ -93,27 +104,35 @@ class AudiobookScanner(private val context: Context) {
             coverUri = coverUri,
             artist = artist,
             album = album,
-            totalDurationMs = scannedChapters.sumOf { it.durationMs },
+            totalDurationMs = chapterItems.sumOf { it.durationMs },
             lastScanTime = System.currentTimeMillis(),
-            chapters = scannedChapters
+            chapters = chapterItems
         )
     }
 
     private fun buildSeriesAudiobook(seriesFolder: DocumentFile, seriesName: String, bookFolder: DocumentFile, chapters: List<DocumentFile>): AudiobookInfo {
-        val title = bookFolder.name.orEmpty()
+        val bookFolderName = bookFolder.name.orEmpty()
         val scannedChapters = chapters.sortedWith(Comparator { left, right -> naturalCompare(left.name.orEmpty(), right.name.orEmpty()) })
             .mapIndexed { index, file -> buildChapter(file, index) }
-        val coverUri = findCoverUri(bookFolder)
-        val artist = commonAudioText(scannedChapters.map { it.artist })
-        val album = commonAudioText(scannedChapters.map { it.album }) ?: title
+        val chapterItems = scannedChapters.map { it.chapter }
+        val parsedBookName = parseAudioName(bookFolderName)
+        val coverUri = findCoverUri(bookFolder) ?: scannedChapters.firstNotNullOfOrNull { it.coverUri }
+        val artist = commonAudioText(chapterItems.map { it.artist }) ?: parsedBookName.artist
+        val album = commonAudioText(chapterItems.map { it.album })
+        val title = firstNonBlank(
+            album,
+            parsedBookName.album,
+            parsedBookName.title,
+            audioBaseName(bookFolderName)
+        ) ?: audioBaseName(bookFolderName)
         return AudiobookInfo(
             folderPath = bookFolder.uri.toString(),
             folderName = title,
-            title = album,
+            title = title,
             coverUri = coverUri,
             artist = artist,
             album = album,
-            totalDurationMs = scannedChapters.sumOf { it.durationMs },
+            totalDurationMs = chapterItems.sumOf { it.durationMs },
             lastScanTime = System.currentTimeMillis(),
             series = AudioSeries(
                 rootPath = seriesFolder.uri.toString(),
@@ -121,72 +140,30 @@ class AudiobookScanner(private val context: Context) {
                 displayName = seriesName,
                 lastScanTime = System.currentTimeMillis()
             ),
-            chapters = scannedChapters
+            chapters = chapterItems
         )
     }
 
-    private fun buildChapter(file: DocumentFile, sortOrder: Int): AudioChapter {
+    private fun buildChapter(file: DocumentFile, sortOrder: Int): ChapterScanResult {
         val metadata = AudioMetadataParser.read(context, file.uri, file.name)
         val fileName = file.name.orEmpty()
-        return AudioChapter(
-            title = metadata.title ?: titleFromFileName(fileName),
+        val parsedName = parseAudioName(fileName)
+        val chapter = AudioChapter(
+            title = firstNonBlank(metadata.title, parsedName.title, bestEffortAudioTitle(fileName)) ?: audioBaseName(fileName),
             fileName = fileName,
             uri = file.uri.toString(),
             sortOrder = sortOrder,
-            trackNumber = metadata.trackNumber,
-            artist = metadata.artist,
-            album = metadata.album,
+            trackNumber = metadata.trackNumber ?: parsedName.trackNumber,
+            artist = firstNonBlank(metadata.artist, parsedName.artist),
+            album = firstNonBlank(metadata.album, parsedName.album),
             durationMs = metadata.durationMs,
         )
+        return ChapterScanResult(chapter = chapter, coverUri = metadata.coverUri)
     }
 
     private fun isAudioFile(name: String): Boolean {
         val lower = name.lowercase()
         return lower.endsWith(".mp3") || lower.endsWith(".m4a") || lower.endsWith(".aac") || lower.endsWith(".flac") || lower.endsWith(".ogg") || lower.endsWith(".wav") || lower.endsWith(".opus")
-    }
-
-    private fun titleFromFileName(name: String): String {
-        val base = File(name).nameWithoutExtension
-        val parsed = parseNameParts(base)
-        return parsed.title ?: base.ifEmpty { name }
-    }
-
-    private fun titleFromFolderName(name: String): String {
-        return parseNameParts(name).title ?: name
-    }
-
-    private fun parseNameParts(name: String): ParsedAudioName {
-        val base = File(name).nameWithoutExtension.ifBlank { name }
-        if (base.isBlank()) return ParsedAudioName()
-        val strippedTrack = base.replaceFirst(Regex("^\\s*(\\d{1,4})(?:[._\\- ]+|\\s+)?"), "")
-        val trackNumber = parseTrackNumber(base) ?: parseTrackNumber(strippedTrack)
-        val segments = strippedTrack.split(Regex("\\s+-\\s+"))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        return when {
-            segments.size >= 3 -> ParsedAudioName(
-                trackNumber = trackNumber,
-                artist = segments.firstOrNull(),
-                album = segments.getOrNull(1),
-                title = segments.drop(2).joinToString(" - ").ifBlank { strippedTrack }
-            )
-            segments.size == 2 -> ParsedAudioName(
-                trackNumber = trackNumber,
-                artist = segments.firstOrNull(),
-                title = segments.getOrNull(1)
-            )
-            else -> ParsedAudioName(
-                trackNumber = trackNumber,
-                title = strippedTrack.ifBlank { base }
-            )
-        }
-    }
-
-    private fun parseTrackNumber(value: String?): Int? {
-        val text = value?.trim().orEmpty()
-        if (text.isBlank()) return null
-        val numeric = text.substringBefore('/').trim()
-        return numeric.toIntOrNull() ?: numeric.replace(Regex("^0+(?!$)"), "").toIntOrNull()
     }
 
     private fun findCoverUri(folder: DocumentFile): String? {
@@ -200,10 +177,7 @@ class AudiobookScanner(private val context: Context) {
             ?.toString()
     }
 
-    private data class ParsedAudioName(
-        val trackNumber: Int? = null,
-        val artist: String? = null,
-        val album: String? = null,
-        val title: String? = null,
-    )
+    private fun firstNonBlank(vararg values: String?): String? {
+        return values.firstOrNull { !it.isNullOrBlank() }?.trim()
+    }
 }

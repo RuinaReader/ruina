@@ -596,7 +596,15 @@
     <string name="audiobooks_series_name">Series name</string>
     <string name="audiobooks_chapter_order">Chapter order</string>
     <string name="audiobooks_player_title">Audiobook player</string>
+    <string name="audiobooks_now_playing">Now playing</string>
+    <string name="audiobooks_chapter_position">Chapter %1$d of %2$d</string>
     <string name="audiobooks_queue_title">Queue</string>
+    <string name="audiobooks_toggle_shuffle">Toggle shuffle</string>
+    <string name="audiobooks_repeat_off">Repeat off</string>
+    <string name="audiobooks_repeat_all">Repeat all</string>
+    <string name="audiobooks_repeat_one">Repeat one</string>
+    <string name="audiobooks_seek_backward_10">Seek backward 10 seconds</string>
+    <string name="audiobooks_seek_forward_10">Seek forward 10 seconds</string>
     <string name="audiobooks_connected">Connected to playback service</string>
     <string name="audiobooks_connecting">Connecting to playback service…</string>
     <string name="search_phrase">Search phrase</string>

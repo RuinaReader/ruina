@@ -13,6 +13,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM
+import androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM
+import androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
 import androidx.media3.common.PlaybackException
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -64,6 +67,18 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val _isBuffering = MutableStateFlow(false)
     val isBuffering: StateFlow<Boolean> = _isBuffering.asStateFlow()
 
+    private val _shuffleModeEnabled = MutableStateFlow(false)
+    val shuffleModeEnabled: StateFlow<Boolean> = _shuffleModeEnabled.asStateFlow()
+
+    private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
+    val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+
+    private val _canSkipPrevious = MutableStateFlow(false)
+    val canSkipPrevious: StateFlow<Boolean> = _canSkipPrevious.asStateFlow()
+
+    private val _canSkipNext = MutableStateFlow(false)
+    val canSkipNext: StateFlow<Boolean> = _canSkipNext.asStateFlow()
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
@@ -78,9 +93,11 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         future.addListener({
             runCatching { future.get() }
                 .onSuccess { built ->
+                    log.info("Connected to MediaController")
                     controller = built
                     controller?.addListener(playerListener)
                     _connected.value = true
+                    refreshFromController(built)
                     startProgressTicker()
                     pendingAudiobookId?.let { audiobookId ->
                         if (_currentAudiobook.value?.id != audiobookId) {
@@ -107,6 +124,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             _durationMs.value = orderedChapters.getOrNull(chapterIndex)?.durationMs ?: audiobook?.totalDurationMs ?: 0L
             _playbackState.value = Player.STATE_IDLE
             _isBuffering.value = false
+            _errorMessage.value = null
 
             val items: List<MediaItem> = orderedChapters.mapIndexed { index, chapter ->
                 MediaItem.Builder()
@@ -117,17 +135,42 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             .setTitle(chapter.title)
                             .setArtist(chapter.artist ?: audiobook?.artist ?: audiobook?.title)
                             .setAlbumTitle(chapter.album ?: audiobook?.album ?: audiobook?.title)
-                            .setTrackNumber(chapter.trackNumber ?: index + 1)
+                            .setTrackNumber(chapter.trackNumber ?: (index + 1))
                             .build()
                     )
                     .build()
             }
+            // Dump audio file metadata to log for debugging
+            try {
+                log.info("Loading audiobook id=$audiobookId, chapters=${orderedChapters.size}")
+                orderedChapters.forEachIndexed { index, chapter ->
+                    log.info(
+                        "Chapter[$index]: id=${chapter.id}, fileName='${chapter.fileName}', uri='${chapter.uri}', " +
+                                "title='${chapter.title}', artist='${chapter.artist}', album='${chapter.album}', " +
+                                "trackNumber=${chapter.trackNumber}, durationMs=${chapter.durationMs}"
+                    )
+                }
+                items.forEachIndexed { index, mi ->
+                    val md = mi.mediaMetadata
+                    val ch = orderedChapters.getOrNull(index)
+                    log.info(
+                        "MediaItem[$index]: mediaId='${mi.mediaId}', uri='${ch?.uri}', " +
+                                "metadata: title='${md.title?.toString()}', artist='${md.artist?.toString()}', " +
+                                "album='${md.albumTitle?.toString()}', trackNumber=${md.trackNumber ?: "null"}"
+                    )
+                }
+            } catch (e: Exception) {
+                log.error("Failed to dump audio metadata", e)
+            }
+
             controller?.let { player ->
                 if (items.isEmpty()) {
                     player.clearMediaItems()
+                    refreshFromController(player)
                 } else {
                     player.setMediaItems(items, chapterIndex.coerceIn(0, items.lastIndex), startPosition)
                     player.prepare()
+                    refreshFromController(player)
                 }
             }
         }
@@ -138,10 +181,34 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun nextChapter() { controller?.seekToNextMediaItem() }
     fun previousChapter() { controller?.seekToPreviousMediaItem() }
     fun seekTo(positionMs: Long) { controller?.seekTo(positionMs) }
+    fun seekBy(deltaMs: Long) {
+        val player = controller ?: return
+        val current = player.currentPosition.coerceAtLeast(0L)
+        val target = (current + deltaMs).coerceAtLeast(0L)
+        player.seekTo(target)
+    }
+
+    fun toggleShuffle() {
+        val player = controller ?: return
+        player.shuffleModeEnabled = !player.shuffleModeEnabled
+        refreshFromController(player)
+    }
+
+    fun toggleRepeatMode() {
+        val player = controller ?: return
+        player.repeatMode = when (player.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+        refreshFromController(player)
+    }
+
     fun seekToChapter(index: Int) {
         val current = controller ?: return
         if (current.mediaItemCount <= 0) return
         current.seekTo(index.coerceIn(0, current.mediaItemCount - 1), 0L)
+        refreshFromController(current)
     }
 
     fun saveProgress() {
@@ -165,33 +232,60 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         progressJob?.cancel()
         progressJob = viewModelScope.launch {
             while (true) {
-                delay(1000)
+                delay(500)
                 val c = controller ?: continue
-                _isPlaying.value = c.isPlaying
-                _positionMs.value = c.currentPosition.coerceAtLeast(0L)
-                _durationMs.value = c.duration.coerceAtLeast(0L)
-                _currentChapterIndex.value = c.currentMediaItemIndex.coerceAtLeast(0)
-                _playbackState.value = c.playbackState
-                _isBuffering.value = c.playbackState == Player.STATE_BUFFERING
+                refreshFromController(c)
             }
         }
+    }
+
+    private fun refreshFromController(player: Player) {
+        _isPlaying.value = player.isPlaying
+        _positionMs.value = player.currentPosition.coerceAtLeast(0L)
+        _durationMs.value = player.duration.coerceAtLeast(0L)
+        _currentChapterIndex.value = player.currentMediaItemIndex.coerceAtLeast(0)
+        _playbackState.value = player.playbackState
+        _isBuffering.value = player.playbackState == Player.STATE_BUFFERING
+        _shuffleModeEnabled.value = player.shuffleModeEnabled
+        _repeatMode.value = player.repeatMode
+        _canSkipPrevious.value = player.isCommandAvailable(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) ||
+            player.isCommandAvailable(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+        _canSkipNext.value = player.isCommandAvailable(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
     }
 
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
             _playbackState.value = playbackState
             _isBuffering.value = playbackState == Player.STATE_BUFFERING
+            controller?.let(::refreshFromController)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
             if (!isPlaying) saveProgress()
+            controller?.let(::refreshFromController)
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            _shuffleModeEnabled.value = shuffleModeEnabled
+            controller?.let(::refreshFromController)
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            _repeatMode.value = repeatMode
+            controller?.let(::refreshFromController)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            _currentChapterIndex.value = controller?.currentMediaItemIndex ?: 0
-            _positionMs.value = controller?.currentPosition ?: 0L
-            _durationMs.value = queue.value.getOrNull(_currentChapterIndex.value)?.durationMs ?: controller?.duration?.coerceAtLeast(0L) ?: 0L
+            controller?.let(::refreshFromController)
+            val chapterDuration = queue.value.getOrNull(_currentChapterIndex.value)?.durationMs
+            if (chapterDuration != null && chapterDuration > 0L && _durationMs.value <= 0L) {
+                _durationMs.value = chapterDuration
+            }
+        }
+
+        override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+            controller?.let(::refreshFromController)
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -213,5 +307,10 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         controller?.removeListener(playerListener)
         controller?.release()
         controller = null
+        _connected.value = false
+        _isPlaying.value = false
+        _isBuffering.value = false
+        _canSkipPrevious.value = false
+        _canSkipNext.value = false
     }
 }
