@@ -1,0 +1,89 @@
+package org.eu.nl.syu.yareader.ui.screens.debug
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import org.eu.nl.syu.yareader.viewmodel.StartupPhase
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.eu.nl.syu.yareader.viewmodel.StartupViewModel
+
+@Composable
+fun StartupDebugScreen(
+    startupViewModel: StartupViewModel,
+    onNavigateBack: () -> Unit
+) {
+    val seqTrigger = remember { mutableStateOf(0) }
+
+    // Drive the real startup state so the activity overlay animates, then clear it.
+    LaunchedEffect(seqTrigger.value) {
+        if (seqTrigger.value == 0) {
+            return@LaunchedEffect
+        }
+
+        suspend fun runPhase(phase: StartupPhase, message: String, durationMs: Long) {
+            val steps = 20
+            val delayPerStep = (durationMs / steps).coerceAtLeast(20L)
+            for (i in 0..steps) {
+                val progress = (i * 100 / steps).coerceIn(0, 100)
+                startupViewModel.update(
+                    phase = phase,
+                    message = message,
+                    progress = progress
+                )
+                kotlinx.coroutines.delay(delayPerStep)
+            }
+        }
+
+        try {
+            runPhase(StartupPhase.ResolvingIntent, "Resolving launch intent", 360)
+            runPhase(StartupPhase.LoadingSettings, "Loading settings", 520)
+            runPhase(StartupPhase.BindingDatabase, "Binding database", 720)
+            runPhase(StartupPhase.InitializingEngine, "Initializing engine", 840)
+            runPhase(StartupPhase.ScanningStorage, "Scanning storage", 1100)
+            runPhase(StartupPhase.PreparingUi, "Preparing UI", 400)
+
+            startupViewModel.markReady()
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            // cancelled when leaving the screen or restarting; ignore
+        }
+    }
+
+    Surface(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(text = "Startup Debug", modifier = Modifier.fillMaxWidth())
+            HorizontalDivider()
+            Text(text = "The startup overlay is rendered by the activity.")
+            Button(
+                onClick = {
+                    startupViewModel.reset()
+                    seqTrigger.value = seqTrigger.value + 1
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Restart sequence")
+            }
+            OutlinedButton(onClick = onNavigateBack, modifier = Modifier.fillMaxWidth()) {
+                Text("Back")
+            }
+        }
+    }
+}

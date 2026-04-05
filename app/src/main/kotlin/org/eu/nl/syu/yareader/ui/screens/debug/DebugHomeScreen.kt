@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 fun DebugHomeScreen(
     onNavigateToNavigation: () -> Unit,
     onNavigateToProgress: () -> Unit,
+    onNavigateToStartup: () -> Unit,
     onNavigateToOnboarding: () -> Unit,
     onNavigateToBook: () -> Unit
 ) {
@@ -36,6 +37,9 @@ fun DebugHomeScreen(
             }
             Button(onClick = onNavigateToProgress, modifier = Modifier.fillMaxWidth()) {
                 Text("Progress debug")
+            }
+            Button(onClick = onNavigateToStartup, modifier = Modifier.fillMaxWidth()) {
+                Text("Startup debug")
             }
             Button(onClick = onNavigateToOnboarding, modifier = Modifier.fillMaxWidth()) {
                 Text("Onboarding debug")

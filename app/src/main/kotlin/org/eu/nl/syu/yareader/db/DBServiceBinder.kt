@@ -453,7 +453,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param callback callback to run at the end of the loading
      */
     fun loadAllReadingInfo(callback: DBService.BooksLoadingCallback) {
-        service.loadAllReadingInfo(callback, Handler(Looper.myLooper()!!))
+        service.loadAllReadingInfo(callback, callerHandler())
     }
 
     /**
@@ -466,7 +466,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         mergeMode: Boolean = false,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.restoreReadingInfo(books, mergeMode, callback, Handler(Looper.myLooper()!!))
+        service.restoreReadingInfo(books, mergeMode, callback, callerHandler())
     }
 
     fun saveReadingSession(session: ReadingSession, callback: DBService.BooleanResultCallback? = null) {
