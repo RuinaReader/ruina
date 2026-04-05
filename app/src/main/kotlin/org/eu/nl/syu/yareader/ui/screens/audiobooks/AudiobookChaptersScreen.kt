@@ -36,10 +36,8 @@ import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -126,9 +124,6 @@ fun AudiobookChaptersScreen(
                 }
             }
 
-            if (isLoading && audiobook == null) {
-                item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
-            }
 
             if (chapters.isEmpty() && !isLoading) {
                 item {
@@ -279,9 +274,7 @@ private fun ChapterRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (isCurrent) {
-                    LinearProgressIndicator(modifier = Modifier.size(width = 48.dp, height = 4.dp))
-                }
+
             }
         }
     }
