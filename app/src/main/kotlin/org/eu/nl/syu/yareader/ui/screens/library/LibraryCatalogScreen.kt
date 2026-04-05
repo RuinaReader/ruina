@@ -65,6 +65,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalDensity
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.BookCoverManager
@@ -91,6 +92,7 @@ fun LibraryCatalogScreen(
     val sorting by viewModel.sorting.collectAsState()
     val filters by viewModel.filters.collectAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
     val activeFilterCount = filters.size
 
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -117,6 +119,20 @@ fun LibraryCatalogScreen(
                     Text(stringResource(R.string.action_keep_in_library))
                 }
             }
+        )
+    }
+
+    LaunchedEffect(books, bookCoverManager, density) {
+        val manager = bookCoverManager ?: return@LaunchedEffect
+        val (coverWidthPx, coverHeightPx) = LibraryUiDefaults.coverRequestSizePx(
+            density,
+            LibraryUiDefaults.CATALOG_COVER_HEIGHT
+        )
+        manager.warmUpBookCoverDrawables(
+            books,
+            coverWidthPx,
+            coverHeightPx,
+            maxCount = LibraryUiDefaults.COVER_WARMUP_MAX_ITEMS
         )
     }
 

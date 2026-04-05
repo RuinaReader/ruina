@@ -158,7 +158,7 @@ class BookCoverManager(
             bitmapCache.get(cacheKey)
         }?.let { cachedBitmap ->
             if (!cachedBitmap.isRecycled) {
-                resultCallback.onResult(makeCoverDrawable(cachedBitmap, bookInfo))
+                deliverDrawableResult(resultCallback, makeCoverDrawable(cachedBitmap, bookInfo))
                 return
             }
             synchronized(bitmapCacheLocker) {
@@ -218,6 +218,39 @@ class BookCoverManager(
             })
     }
 
+    fun warmUpBookCoverDrawables(
+        books: Collection<BookInfo>,
+        maxWidth: Int,
+        maxHeight: Int,
+        maxCount: Int = DEFAULT_WARMUP_COUNT
+    ) {
+        if (books.isEmpty() || maxWidth <= 0 || maxHeight <= 0 || maxCount <= 0) {
+            return
+        }
+
+        BackgroundThread.postBackground {
+            val warmupBooks = ArrayList<BookInfo>(minOf(books.size, maxCount))
+            val seenKeys = HashSet<String>()
+            for (book in books) {
+                val key = warmUpCacheKey(book)
+                if (seenKeys.add(key)) {
+                    warmupBooks.add(book)
+                }
+                if (warmupBooks.size >= maxCount) {
+                    break
+                }
+            }
+
+            for (book in warmupBooks) {
+                try {
+                    getBookCoverDrawable(book, maxWidth, maxHeight, NO_OP_DRAWABLE_RESULT)
+                } catch (e: Exception) {
+                    log.debug("Cover warmup failed for $book: $e")
+                }
+            }
+        }
+    }
+
     fun getBookCoverImageData(
         bookInfo: BookInfo,
         maxWidth: Int,
@@ -255,14 +288,15 @@ class BookCoverManager(
                                                 }
                                             }
                                         }
-                                        if (null != imgData)
+                                        if (null != imgData) {
                                             binder.saveBookCoverData(bookInfo, imgData, null)
-                                        result.onResult(imgData)
+                                        }
+                                        deliverCoverDataResult(result, imgData)
                                     }
                                 } else {
                                     // Found in DB
                                     log.debug("Book cover found in DB")
-                                    result.onResult(data)
+                                    deliverCoverDataResult(result, data)
                                 }
                             }
                         })
@@ -278,6 +312,10 @@ class BookCoverManager(
         private val bitmapCacheLocker = Any()
         private val pendingRequestsLocker = Any()
         private val pendingCoverRequests = HashMap<String, MutableList<BookCoverDrawableResultCallback>>()
+        private val NO_OP_DRAWABLE_RESULT = object : BookCoverDrawableResultCallback {
+            override fun onResult(drawable: Drawable?) = Unit
+        }
+        private const val DEFAULT_WARMUP_COUNT = 24
         private val bitmapCache: LruCache<String, Bitmap> by lazy {
             val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024L).toInt()
             val cacheSizeKb = (maxMemoryKb / 16).coerceAtLeast(2048)
@@ -296,6 +334,15 @@ class BookCoverManager(
                 pendingCoverRequests.clear()
             }
         }
+    }
+
+    private fun warmUpCacheKey(bookInfo: BookInfo): String {
+        val fileInfo = bookInfo.fileInfo
+        return fileInfo.pathNameWA
+            ?: fileInfo.fingerprint
+            ?: fileInfo.fileName
+            ?: bookInfo.id?.toString()
+            ?: "unknown"
     }
 
     private fun makeCoverDrawable(bitmap: Bitmap, bookInfo: BookInfo): Drawable {
@@ -361,11 +408,29 @@ class BookCoverManager(
         }
         callbacks?.forEach { cb ->
             try {
-                cb.onResult(drawable)
+                deliverDrawableResult(cb, drawable)
             } catch (e: Exception) {
                 log.error("Failed to notify cover callback: $e")
             }
         }
+    }
+
+    private fun deliverDrawableResult(
+        callback: BookCoverDrawableResultCallback,
+        drawable: Drawable?
+    ) {
+        BackgroundThread.postGUI(Runnable {
+            callback.onResult(drawable)
+        })
+    }
+
+    private fun deliverCoverDataResult(
+        callback: DBService.BookCoverDataResultCallback,
+        data: ByteArray?
+    ) {
+        BackgroundThread.postGUI(Runnable {
+            callback.onResult(data)
+        })
     }
 
     private fun isBookProbablyReadableFast(fileInfo: FileInfo): Boolean {

@@ -59,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -100,6 +101,8 @@ fun LibraryScreen(
     onDeleteBooks: (Collection<BookInfo>) -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(initialPage.coerceIn(0, 3)) }
+    val density = LocalDensity.current
+    val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
     val destinations = listOf(
         BottomDestination(stringResource(R.string.tab_home), Icons.Outlined.Home),
         BottomDestination(stringResource(R.string.tab_ebooks), Icons.Outlined.MenuBook),
@@ -111,6 +114,21 @@ fun LibraryScreen(
         if (selectedTab == 0) {
             libraryViewModel.loadHomeDashboard()
         }
+    }
+
+    LaunchedEffect(selectedTab, density, bookCoverManager, catalogBooks) {
+        if (selectedTab != 1) return@LaunchedEffect
+        val manager = bookCoverManager ?: return@LaunchedEffect
+        val (coverWidthPx, coverHeightPx) = LibraryUiDefaults.coverRequestSizePx(
+            density,
+            LibraryUiDefaults.CATALOG_COVER_HEIGHT
+        )
+        manager.warmUpBookCoverDrawables(
+            catalogBooks,
+            coverWidthPx,
+            coverHeightPx,
+            maxCount = LibraryUiDefaults.COVER_WARMUP_MAX_ITEMS
+        )
     }
 
     Scaffold(
@@ -176,6 +194,26 @@ private fun HomeDashboardScreen(
     val currentBook by viewModel.currentBook.collectAsState()
     val historyEntries by viewModel.homeHistoryEntries.collectAsState()
     val isLoading by viewModel.homeLoading.collectAsState()
+    val density = LocalDensity.current
+
+    LaunchedEffect(currentBook, historyEntries, bookCoverManager, density) {
+        val manager = bookCoverManager ?: return@LaunchedEffect
+        val books = buildList {
+            currentBook?.let(::add)
+            historyEntries.take(LibraryUiDefaults.COVER_WARMUP_MAX_ITEMS).forEach { add(it.bookInfo) }
+        }
+        if (books.isEmpty()) return@LaunchedEffect
+        val (coverWidthPx, coverHeightPx) = LibraryUiDefaults.coverRequestSizePx(
+            density,
+            LibraryUiDefaults.RECENT_COVER_HEIGHT
+        )
+        manager.warmUpBookCoverDrawables(
+            books,
+            coverWidthPx,
+            coverHeightPx,
+            maxCount = LibraryUiDefaults.COVER_WARMUP_MAX_ITEMS
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

@@ -7,6 +7,7 @@ import kotlin.math.max
 
 object LibraryUiDefaults {
     const val BOOK_COVER_ASPECT_RATIO = 2f / 3f
+    const val COVER_WARMUP_MAX_ITEMS = 24
 
     val RECENT_COVER_HEIGHT: Dp = 90.dp
     val CATALOG_COVER_HEIGHT: Dp = 96.dp

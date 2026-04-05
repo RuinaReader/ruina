@@ -116,16 +116,14 @@ private fun rememberStepState(state: StartupUiState, step: StartupStep): StepSta
 private fun StepIcon(fill: Float, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
     Box(
         modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f + (0.55f * fill))),
+            .size(48.dp),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f + (0.82f * fill)),
-            modifier = Modifier.size(18.dp)
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f + (0.70f * fill)),
+            modifier = Modifier.size(32.dp)
         )
     }
 }

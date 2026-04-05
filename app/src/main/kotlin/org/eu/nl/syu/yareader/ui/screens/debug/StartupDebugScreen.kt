@@ -75,7 +75,7 @@ fun StartupDebugScreen(
             Button(
                 onClick = {
                     startupViewModel.reset()
-                    seqTrigger.value = seqTrigger.value + 1
+                    seqTrigger.value += 1
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {

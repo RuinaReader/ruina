@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.BookCoverManager
@@ -27,6 +28,21 @@ fun RecentBooksScreen(
 ) {
     val books by viewModel.recentBooks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val density = LocalDensity.current
+
+    LaunchedEffect(books, bookCoverManager, density) {
+        val manager = bookCoverManager ?: return@LaunchedEffect
+        val (coverWidthPx, coverHeightPx) = LibraryUiDefaults.coverRequestSizePx(
+            density,
+            LibraryUiDefaults.RECENT_COVER_HEIGHT
+        )
+        manager.warmUpBookCoverDrawables(
+            books,
+            coverWidthPx,
+            coverHeightPx,
+            maxCount = LibraryUiDefaults.COVER_WARMUP_MAX_ITEMS
+        )
+    }
 
     if (isLoading && books.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -134,4 +150,3 @@ fun RecentBookItem(
         }
     }
 }
-

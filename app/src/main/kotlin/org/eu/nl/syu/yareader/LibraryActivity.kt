@@ -117,7 +117,7 @@ open class LibraryActivity : AppCompatActivity() {
 
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
-    private var mBookCoverManager: BookCoverManager? = null
+    private var mBookCoverManager by mutableStateOf<BookCoverManager?>(null)
     private var mCurrentThemeResId: Int = -1
     private var mRouteReaderHost: FrameLayout? = null
     private var mRouteReaderView: ReaderView? = null
