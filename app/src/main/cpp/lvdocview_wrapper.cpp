@@ -43,8 +43,6 @@
 #include <sys/stat.h>
 #include <vector>
 
-#include <crimageinfo.h>
-
 #ifdef __cplusplus
 extern "C" {
 #endif
