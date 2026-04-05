@@ -14,26 +14,35 @@ object BackupFileNames {
     private const val PREFIX = "yareader"
     private const val DATE_PATTERN = "yyyy-MM-dd_HH-mm-ss"
 
-    fun fileName(auto: Boolean = false, date: Date = Date()): String {
+    fun fileName(auto: Boolean = false, compressed: Boolean = true, date: Date = Date()): String {
         val timestamp = SimpleDateFormat(DATE_PATTERN, Locale.US).format(date)
         return if (auto) {
-            "${PREFIX}_${timestamp}_auto.json"
+            if (compressed) {
+                "${PREFIX}_${timestamp}_auto.json.gz"
+            } else {
+                "${PREFIX}_${timestamp}_auto.json"
+            }
         } else {
-            "${PREFIX}_${timestamp}.json"
+            if (compressed) {
+                "${PREFIX}_${timestamp}.json.gz"
+            } else {
+                "${PREFIX}_${timestamp}.json"
+            }
         }
     }
 
-    fun defaultExportFile(context: Context, date: Date = Date()): File {
+    fun defaultExportFile(context: Context, compressed: Boolean = true, date: Date = Date()): File {
         val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
         val exportDir = File(baseDir, BACKUP_DIR_NAME)
-        return File(exportDir, fileName(false, date))
+        return File(exportDir, fileName(false, compressed, date))
     }
 
-    fun defaultExportPath(context: Context, date: Date = Date()): String {
-        return defaultExportFile(context, date).absolutePath
+    fun defaultExportPath(context: Context, compressed: Boolean = true, date: Date = Date()): String {
+        return defaultExportFile(context, compressed, date).absolutePath
     }
 
     fun isAutoBackupFileName(name: String?): Boolean {
-        return name?.startsWith("${PREFIX}_") == true && name.endsWith("_auto.json")
+        return name?.startsWith("${PREFIX}_") == true &&
+            (name.endsWith("_auto.json") || name.endsWith("_auto.json.gz"))
     }
 }

@@ -7,6 +7,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.ReadingSession
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.SRLog
 import org.eu.nl.syu.yareader.db.DBService
@@ -71,13 +72,41 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
                 return false
             }
 
-            val fileName = BackupFileNames.fileName(auto = true)
+            var sessionsList: List<ReadingSession>? = null
+            val sessionsLatch = CountDownLatch(1)
+            dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                override fun run(binder: DBServiceBinder) {
+                    binder.loadGlobalReadingHistory(object : DBService.ReadingSessionsLoadingCallback {
+                        override fun onSessionsLoaded(sessions: List<ReadingSession>) {
+                            sessionsList = sessions
+                            sessionsLatch.countDown()
+                        }
+                    })
+                }
+            })
+            if (!sessionsLatch.await(30, TimeUnit.SECONDS)) {
+                log.warn("performBackup() timed out waiting for reading history")
+                return false
+            }
+
+            val fingerprintByBookId = books.mapNotNull { book ->
+                val bookId = book.id ?: return@mapNotNull null
+                val fingerprint = book.fileInfo.fingerprint ?: return@mapNotNull null
+                bookId to fingerprint
+            }.toMap()
+            val sessions = (sessionsList ?: emptyList()).mapNotNull { session ->
+                val fingerprint = fingerprintByBookId[session.bookId] ?: return@mapNotNull null
+                ReadingInfoBackup.ReadingHistoryEntry(fingerprint, session.startTime, session.duration)
+            }
+
+            val fileName = BackupFileNames.fileName(auto = true, compressed = true)
             val file = autoBackupDir.createFile("application/json", fileName) ?: return false
             val rootJson = ReadingInfoBackup.toJson(
                 books,
+                sessions,
                 ReadingInfoBackup.settingsToJson(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
             )
-            return ReadingInfoBackup.writeJson(context, file.uri, rootJson)
+            return ReadingInfoBackup.writeJson(context, file.uri, rootJson, true)
         } catch (e: Exception) {
             log.error("performBackup() failed", e)
             return false

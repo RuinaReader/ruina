@@ -72,6 +72,15 @@ suspend fun DBServiceAccessor.awaitFindBooksByFingerprint(fingerprint: String): 
         })
     }
 
+suspend fun DBServiceAccessor.awaitLoadAllReadingInfo(): List<BookInfo> =
+    awaitResult { binder, continuation ->
+        binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
+            override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                resumeIfActive(continuation, books?.toList().orEmpty())
+            }
+        })
+    }
+
 suspend fun DBServiceAccessor.awaitCurrentBook(): String =
     awaitResult { binder, continuation ->
         binder.getCurrentBook(object : DBService.StringResultCallback {
@@ -331,6 +340,15 @@ suspend fun DBServiceAccessor.awaitSaveAudiobookSeries(series: AudioSeries): Lon
     awaitResult { binder, continuation ->
         binder.saveAudiobookSeries(series, object : DBService.LongResultCallback {
             override fun onResult(result: Long?) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitSaveReadingSession(session: ReadingSession): Boolean =
+    awaitResult { binder, continuation ->
+        binder.saveReadingSession(session, object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
                 resumeIfActive(continuation, result)
             }
         })

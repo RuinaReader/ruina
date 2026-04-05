@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Headphones
@@ -53,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,12 +102,12 @@ fun LibraryScreen(
     onRemoveBookFromRecent: (BookInfo) -> Unit,
     onDeleteBooks: (Collection<BookInfo>) -> Unit
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(initialPage.coerceIn(0, 3)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, 3)) }
     val density = LocalDensity.current
     val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
     val destinations = listOf(
         BottomDestination(stringResource(R.string.tab_home), Icons.Outlined.Home),
-        BottomDestination(stringResource(R.string.tab_ebooks), Icons.Outlined.MenuBook),
+        BottomDestination(stringResource(R.string.tab_ebooks), Icons.AutoMirrored.Outlined.MenuBook),
         BottomDestination(stringResource(R.string.tab_audiobooks), Icons.Outlined.Headphones),
         BottomDestination(stringResource(R.string.tab_more), Icons.Outlined.MoreHoriz)
     )

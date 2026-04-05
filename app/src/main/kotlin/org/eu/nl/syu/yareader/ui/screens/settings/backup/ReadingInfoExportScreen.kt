@@ -56,6 +56,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -91,7 +92,7 @@ fun ReadingInfoExportScreen(
     var exportOptions by remember { mutableStateOf(ReadingInfoExportOptions()) }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
         if (uri != null) {
             destinationUri = uri
@@ -172,7 +173,7 @@ fun ReadingInfoExportScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         OutlinedButton(onClick = {
-                            val defaultName = BackupFileNames.fileName(false)
+                            val defaultName = viewModel.exportReadingInfoFileName(exportOptions.compressionEnabled)
                             createDocumentLauncher.launch(defaultName)
                         }) {
                             Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -210,6 +211,11 @@ fun ReadingInfoExportScreen(
                             checked = exportOptions.appSettings,
                             onCheckedChange = { exportOptions = exportOptions.copy(appSettings = it) }
                         )
+                        ExportToggleItem(
+                            text = stringResource(R.string.export_compression),
+                            checked = exportOptions.compressionEnabled,
+                            onCheckedChange = { exportOptions = exportOptions.copy(compressionEnabled = it) }
+                        )
                     }
                 }
             }
@@ -233,6 +239,24 @@ private fun ExportCheckItem(
         Checkbox(checked = checked, onCheckedChange = onCheckedChange)
         Spacer(modifier = Modifier.width(8.dp))
         Text(text = text, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ExportToggleItem(
+    text: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = text, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

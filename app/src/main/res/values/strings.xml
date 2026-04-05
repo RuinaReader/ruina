@@ -643,6 +643,7 @@
     <string name="export_book_information">Book information</string>
     <string name="export_reading_history">Reading history</string>
     <string name="export_app_settings">App settings</string>
+    <string name="export_compression">Compression</string>
     <string name="export">Export</string>
     <string name="done">Done</string>
     <string name="successfully_exported">Successfully exported!</string>

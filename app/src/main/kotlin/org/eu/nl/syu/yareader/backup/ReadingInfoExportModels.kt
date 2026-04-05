@@ -22,6 +22,7 @@ data class ReadingInfoExportOptions(
     val bookInformation: Boolean = true,
     val readingHistory: Boolean = true,
     val appSettings: Boolean = true,
+    val compressionEnabled: Boolean = true,
 )
 
 data class ReadingInfoExportState(

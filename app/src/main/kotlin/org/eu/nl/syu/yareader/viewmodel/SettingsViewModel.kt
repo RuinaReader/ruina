@@ -73,9 +73,13 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ReadingSession
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.audio.AudiobooksRepository
+import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
+import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
+import org.eu.nl.syu.yareader.db.awaitSaveReadingSession
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val log = SRLog.create("settings.viewmodel")
@@ -131,6 +135,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private var pendingImportBooks: List<BookInfo> = emptyList()
     private var pendingImportLocalByFingerprint: Map<String, BookInfo> = emptyMap()
     private var pendingImportSettings: org.json.JSONObject? = null
+    private var pendingImportSessions: List<ReadingInfoBackup.ReadingHistoryEntry> = emptyList()
     private var pendingImportSessionToken = 0L
 
     init {
@@ -509,7 +514,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     // --- Backup & Restore Logic ---
 
     fun defaultReadingInfoExportPath(): String {
-        return BackupFileNames.defaultExportPath(getApplication())
+        return BackupFileNames.defaultExportPath(getApplication(), true)
     }
 
     fun exportReadingInfo(
@@ -519,78 +524,87 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     ) {
         val application = getApplication<Application>()
         _readingInfoExportState.value = ReadingInfoExportState(inProgress = true)
-        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
-                    override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                        if (books == null) {
-                            _readingInfoExportState.value = ReadingInfoExportState(
-                                errorMessage = getApplication<Application>().getString(R.string.no_reading_info_to_export)
-                            )
-                            return
-                        }
+        viewModelScope.launch {
+            try {
+                val books = dbServiceAccessor.awaitLoadAllReadingInfo()
+                if (books.isEmpty()) {
+                    _readingInfoExportState.value = ReadingInfoExportState(
+                        errorMessage = application.getString(R.string.no_reading_info_to_export)
+                    )
+                    return@launch
+                }
 
-                        viewModelScope.launch(Dispatchers.IO) {
-                                try {
-                                    val rootJson = ReadingInfoBackup.toJson(
-                                        books,
-                                        if (options.appSettings) {
-                                            ReadingInfoBackup.settingsToJson(
-                                                application.getSharedPreferences("settings", Context.MODE_PRIVATE)
-                                            )
-                                        } else {
-                                            null
-                                        },
-                                        options
-                                    )
-
-                                    val outputWritten = when {
-                                        file != null -> ReadingInfoBackup.writeJson(file, rootJson)
-                                        destination != null -> ReadingInfoBackup.writeJson(application, destination, rootJson)
-                                        else -> ReadingInfoBackup.writeJson(BackupFileNames.defaultExportFile(application), rootJson)
-                                    }
-
-                                    if (!outputWritten) {
-                                        throw IOException("Failed to write export file")
-                                    }
-
-                                    val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
-                                    if (syncDirUriString.isNotEmpty()) {
-                                        val syncDirUri = Uri.parse(syncDirUriString)
-                                        val root = DocumentFile.fromTreeUri(application, syncDirUri)
-                                        val backupDir = root?.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root?.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
-                                        if (backupDir != null && backupDir.isDirectory) {
-                                            val fileName = BackupFileNames.fileName(false)
-                                            val backupCopy = backupDir.createFile("application/json", fileName)
-                                            if (backupCopy != null && !ReadingInfoBackup.writeJson(application, backupCopy.uri, rootJson)) {
-                                                log.warn("Failed to write backup copy to sync directory")
-                                            }
-                                        }
-                                    }
-
-                                    _readingInfoExportState.value = ReadingInfoExportState(
-                                        success = true,
-                                        destinationLabel = when {
-                                            file != null -> file.absolutePath
-                                            destination != null -> destination.toString()
-                                            else -> BackupFileNames.defaultExportPath(application)
-                                        }
-                                    )
-                                } catch (e: Exception) {
-                                    log.error("exportReadingInfo() failed", e)
-                                    _readingInfoExportState.value = ReadingInfoExportState(
-                                        errorMessage = getApplication<Application>().getString(R.string.failed_to_export_reading_info)
-                                    )
-                                }
-                            }
+                val sessions = if (options.readingHistory) {
+                    dbServiceAccessor.awaitGlobalReadingHistory().mapNotNull { session ->
+                        val fingerprint = books.firstOrNull { it.id == session.bookId }?.fileInfo?.fingerprint
+                        if (fingerprint.isNullOrBlank()) null else ReadingInfoBackup.ReadingHistoryEntry(fingerprint, session.startTime, session.duration)
                     }
-                })
+                } else {
+                    emptyList()
+                }
+
+                val rootJson = ReadingInfoBackup.toJson(
+                    books,
+                    sessions,
+                    if (options.appSettings) {
+                        ReadingInfoBackup.settingsToJson(
+                            application.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                        )
+                    } else {
+                        null
+                    },
+                    options
+                )
+
+                val outputWritten = withContext(Dispatchers.IO) {
+                    when {
+                        file != null -> ReadingInfoBackup.writeJson(file, rootJson, options.compressionEnabled)
+                        destination != null -> ReadingInfoBackup.writeJson(application, destination, rootJson, options.compressionEnabled)
+                        else -> ReadingInfoBackup.writeJson(BackupFileNames.defaultExportFile(application, options.compressionEnabled), rootJson, options.compressionEnabled)
+                    }
+                }
+
+                if (!outputWritten) {
+                    throw IOException("Failed to write export file")
+                }
+
+                val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
+                if (syncDirUriString.isNotEmpty()) {
+                    val syncDirUri = Uri.parse(syncDirUriString)
+                    val root = DocumentFile.fromTreeUri(application, syncDirUri)
+                    val backupDir = root?.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root?.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
+                    if (backupDir != null && backupDir.isDirectory) {
+                        val fileName = BackupFileNames.fileName(false, options.compressionEnabled)
+                        val backupCopy = backupDir.createFile(if (options.compressionEnabled) "application/gzip" else "application/json", fileName)
+                        if (backupCopy != null && !ReadingInfoBackup.writeJson(application, backupCopy.uri, rootJson, options.compressionEnabled)) {
+                            log.warn("Failed to write backup copy to sync directory")
+                        }
+                    }
+                }
+
+                _readingInfoExportState.value = ReadingInfoExportState(
+                    success = true,
+                    destinationLabel = when {
+                        file != null -> file.absolutePath
+                        destination != null -> destination.toString()
+                        else -> BackupFileNames.defaultExportPath(application, options.compressionEnabled)
+                    }
+                )
+            } catch (e: Exception) {
+                log.error("exportReadingInfo() failed", e)
+                _readingInfoExportState.value = ReadingInfoExportState(
+                    errorMessage = application.getString(R.string.failed_to_export_reading_info)
+                )
             }
-        })
+        }
     }
 
     fun resetReadingInfoExportState() {
         _readingInfoExportState.value = ReadingInfoExportState()
+    }
+
+    fun exportReadingInfoFileName(compressed: Boolean = true): String {
+        return BackupFileNames.fileName(false, compressed)
     }
 
     private fun importSettingsJson(settingsJson: JSONObject) {
@@ -599,6 +613,31 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         ReadingInfoBackup.applySettings(editor, settingsJson)
         editor.apply()
         loadSettings()
+    }
+
+    private fun saveImportedReadingSessions(
+        sessions: List<ReadingSession>,
+        onDone: () -> Unit,
+    ) {
+        if (sessions.isEmpty()) {
+            BackgroundThread.postGUI(onDone)
+            return
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val books = dbServiceAccessor.awaitLoadAllReadingInfo()
+            for (session in sessions) {
+                dbServiceAccessor.awaitSaveReadingSession(
+                    ReadingSession(
+                        bookId = session.bookId,
+                        startTime = session.startTime,
+                        duration = session.duration
+                    )
+                )
+            }
+
+            BackgroundThread.postGUI(onDone)
+        }
     }
 
     private fun restoreReadingInfoFromJson(parsed: ReadingInfoBackup.ReadingBackup, mergeMode: Boolean) {
@@ -919,6 +958,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         pendingImportBooks = emptyList()
         pendingImportLocalByFingerprint = emptyMap()
         pendingImportSettings = null
+        pendingImportSessions = emptyList()
         _importPreview.value = ReadingInfoImportPreview()
     }
 
@@ -934,21 +974,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val application = getApplication<Application>()
-                val jsonString = withContext(Dispatchers.IO) {
+                val parsed = withContext(Dispatchers.IO) {
                     application.contentResolver.openInputStream(uri)?.use { input ->
-                        val buffer = ByteArray(8192)
-                        val output = ByteArrayOutputStream()
-                        var total = 0L
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read <= 0) break
-                            total += read
-                            if (total > MAX_IMPORT_BYTES) {
-                                throw IOException("Import file too large")
-                            }
-                            output.write(buffer, 0, read)
-                        }
-                        String(output.toByteArray(), Charsets.UTF_8)
+                        ReadingInfoBackup.parse(input, MAX_IMPORT_BYTES)
                     }
                 } ?: run {
                     importInProgress.set(false)
@@ -956,7 +984,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     return@launch
                 }
 
-                val parsed = ReadingInfoBackup.parse(jsonString)
                 if (parsed.version > ReadingInfoBackup.CURRENT_SCHEMA_VERSION) {
                     log.warn(
                         "Import backup schema version ${parsed.version} is newer than supported ${ReadingInfoBackup.CURRENT_SCHEMA_VERSION}"
@@ -965,6 +992,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
                 pendingImportBooks = parsed.books
                 pendingImportSettings = parsed.settings
+                pendingImportSessions = parsed.sessions
 
                 dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                     override fun run(binder: DBServiceBinder) {
@@ -1017,7 +1045,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     importedCount = importedCount,
                                     conflictCount = conflicts.size,
                                     settingsIncluded = parsed.settings != null,
-                                    historyIncluded = parsed.books.isNotEmpty(),
+                                    historyIncluded = parsed.books.isNotEmpty() || parsed.sessions.isNotEmpty(),
                                     errorMessage = null
                                 )
 
@@ -1060,28 +1088,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val application = getApplication<Application>()
-                val jsonString = withContext(Dispatchers.IO) {
+                val parsed = withContext(Dispatchers.IO) {
                     application.contentResolver.openInputStream(uri)?.use { input ->
-                        val buffer = ByteArray(8192)
-                        val output = ByteArrayOutputStream()
-                        var total = 0L
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read <= 0) break
-                            total += read
-                            if (total > MAX_IMPORT_BYTES) {
-                                throw IOException("Import file too large")
-                            }
-                            output.write(buffer, 0, read)
-                        }
-                        String(output.toByteArray(), Charsets.UTF_8)
+                        ReadingInfoBackup.parse(input, MAX_IMPORT_BYTES)
                     }
                 } ?: run {
                     importInProgress.set(false)
                     return@launch
                 }
 
-                val parsed = ReadingInfoBackup.parse(jsonString)
                 if (parsed.version > ReadingInfoBackup.CURRENT_SCHEMA_VERSION) {
                     log.warn(
                         "Import backup schema version ${parsed.version} is newer than supported ${ReadingInfoBackup.CURRENT_SCHEMA_VERSION}"
@@ -1123,6 +1138,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 pendingImportBooks = emptyList()
                 pendingImportLocalByFingerprint = emptyMap()
                 pendingImportSettings = null
+                pendingImportSessions = emptyList()
                 importInProgress.set(false)
             }
             return
@@ -1149,7 +1165,21 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                 }.trimEnd()
                             }
                             _importInfoDialogMessage.value = summary
-                            importInProgress.set(false)
+                            if (result) {
+                                saveImportedReadingSessions(pendingImportSessions.mapNotNull { session ->
+                                    val local = pendingImportLocalByFingerprint[session.fingerprint]
+                                    val bookId = local?.id ?: return@mapNotNull null
+                                    ReadingSession(bookId = bookId, startTime = session.startTime, duration = session.duration)
+                                }) {
+                                    importInProgress.set(false)
+                                    pendingImportBooks = emptyList()
+                                    pendingImportLocalByFingerprint = emptyMap()
+                                    pendingImportSettings = null
+                                    pendingImportSessions = emptyList()
+                                }
+                            } else {
+                                importInProgress.set(false)
+                            }
                         }
                     }
                 })
