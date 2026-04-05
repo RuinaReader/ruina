@@ -523,7 +523,7 @@ class BookInfo() : Parcelable {
         return res.toString()
     }
 
-    fun deleteBookFile(context: Context? = null): Boolean {
+    fun deleteBookFile(context: Context? = null): FileInfo.DeleteResult {
         return fileInfo.deleteFile(context)
     }
 

@@ -79,6 +79,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.BuildConfig
@@ -117,6 +121,7 @@ fun SettingsScreen(
     val importInfoDialogMessage by viewModel.importInfoDialogMessage.collectAsState()
     val importPreview by viewModel.importPreview.collectAsState()
     val exportState by viewModel.readingInfoExportState.collectAsState()
+    val audioRescanInProgress by viewModel.audioRescanInProgress.collectAsState()
 
     fun navigateTo(screen: SettingsSubScreen) {
         navStack.add(currentScreen)
@@ -222,6 +227,27 @@ fun SettingsScreen(
                         }
                     }
                 )
+            }
+
+            if (audioRescanInProgress) {
+                // Reuse the reader progress overlay so the UX is consistent with other long-running tasks.
+                // Audiobook rescan does not currently emit fine-grained progress, so show an indeterminate state.
+                val state = ProgressState(
+                    taskName = stringResource(R.string.debug_rescan_audiobooks),
+                    progress = 0,
+                    isIndeterminate = true,
+                    filePath = "",
+                    title = null,
+                    authors = null,
+                    format = null
+                )
+
+                Dialog(
+                    onDismissRequest = {},
+                    properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)
+                ) {
+                    ReaderProgressOverlay(state = state)
+                }
             }
         }
     }
@@ -678,6 +704,11 @@ fun DebugSettings(viewModel: SettingsViewModel) {
                         // Success handling already shows toast in VM
                     }
                 }
+            )
+            ClickablePreference(
+                title = stringResource(R.string.debug_rescan_audiobooks),
+                summary = stringResource(R.string.debug_rescan_audiobooks_summary),
+                onClick = { viewModel.rescanAudiobooks() }
             )
         }
     }

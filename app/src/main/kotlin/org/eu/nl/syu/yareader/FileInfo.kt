@@ -215,78 +215,71 @@ class FileInfo : Parcelable {
         )
     }
 
-    fun deleteFile(context: Context? = null): Boolean {
+    enum class DeleteResult {
+        SUCCESS,
+        MOVE_FAILED,
+        NOT_SYNC_FILE_SKIPPED
+    }
+
+    fun deleteFile(context: Context? = null): DeleteResult {
         log.debug("deleting book file $this")
-        var res = false
-
         if (isRestoredPlaceholder)
-            return false
+            return DeleteResult.SUCCESS
         
-        // Check if we should move to 'removed' folder instead of deleting
-        if (context != null) {
-            val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-            val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
-            if (syncDirUriString.isNotEmpty()) {
-                try {
-                    val root = DocumentFile.fromTreeUri(context, Uri.parse(syncDirUriString))
-                    val removedDir = root?.findFile("removed")
-                    if (removedDir != null && removedDir.isDirectory) {
-                        val sourceFile = File(if (isArchive) archiveName!! else pathName!!)
-                        if (sourceFile.exists()) {
-                            val destFile = removedDir.createFile("application/octet-stream", sourceFile.name)
-                            if (destFile != null) {
-                                context.contentResolver.openOutputStream(destFile.uri)?.use { os ->
-                                    sourceFile.inputStream().use { it.copyTo(os) }
-                                }
-                                res = sourceFile.delete()
-                                log.debug("Moved to removed folder: $res")
-                                return res
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    log.error("Failed to move to removed folder: ${e.message}")
-                }
-            }
-        }
+        if (context == null) return DeleteResult.NOT_SYNC_FILE_SKIPPED
 
-        if (isArchive) {
-            if (isDirectory)
-                return false
-            archiveName?.let {
-                val arcContents = CREngineNGBinding.getArchiveItems(it)
-                if (arcContents.size <= 1) {
-                    // Remove only archive with one file
-                    // /somepath/somebook.fb2.zip@/somebook.fb2
-                    // /somepath/somebook.fb2.zip :
-                    //   somebook.fb2
-                    // TODO: allow to remove archive with one html/md and multiple images, css, js, etc...
-                    val file = File(it)
-                    if (!file.exists()) {
-                        log.debug(" file not exist!")
-                    } else if (file.isDirectory) {
-                        log.debug(" directory can't be deleted")
-                    } else {
-                        res = file.delete()
-                    }
+        val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
+        
+        val isSyncedFile = if (syncDirUriString.isNotEmpty()) {
+            val fullPath = pathNameWA ?: ""
+            if (fullPath.startsWith("stream:/files/")) {
+                true
+            } else {
+                val syncDirUri = Uri.parse(syncDirUriString)
+                val syncDirFile = Utils.getNativeFile(syncDirUri, false)
+                if (syncDirFile != null) {
+                    val syncFilesPath = File(syncDirFile, "files").absolutePath
+                    val absolutePath = File(if (isArchive) archiveName!! else pathName!!).absolutePath
+                    absolutePath.startsWith(syncFilesPath)
                 } else {
-                    log.debug("  We will not delete this archive file with many subfiles")
+                    false
                 }
             }
         } else {
-            pathName?.let {
-                val file = File(it)
-                if (!file.exists()) {
-                    log.debug(" file not exist!")
-                } else if (file.isDirectory) {
-                    log.debug(" directory can't be deleted")
-                } else {
-                    res = file.delete()
-                }
-            }
+            false
         }
-        log.debug("  delete result: $res")
-        return res
+
+        if (isSyncedFile) {
+            try {
+                val root = DocumentFile.fromTreeUri(context, Uri.parse(syncDirUriString))
+                val removedDir = root?.findFile("removed")
+                if (removedDir != null && removedDir.isDirectory) {
+                    val sourceFile = File(if (isArchive) archiveName!! else pathName!!)
+                    if (sourceFile.exists()) {
+                        val destFile = removedDir.createFile("application/octet-stream", sourceFile.name)
+                        if (destFile != null) {
+                            context.contentResolver.openOutputStream(destFile.uri)?.use { os ->
+                                sourceFile.inputStream().use { it.copyTo(os) }
+                            }
+                            if (sourceFile.delete()) {
+                                log.debug("Moved to removed folder: true")
+                                return DeleteResult.SUCCESS
+                            }
+                        }
+                    } else {
+                        // For archives, if sourceFile doesn't exist, it might be already deleted or just missing
+                        return DeleteResult.SUCCESS
+                    }
+                }
+            } catch (e: Exception) {
+                log.error("Failed to move to removed folder: ${e.message}")
+            }
+            return DeleteResult.MOVE_FAILED
+        }
+
+        // For non-synced files, we do NOT delete them as requested.
+        return DeleteResult.NOT_SYNC_FILE_SKIPPED
     }
 
     val isFileExists: Boolean

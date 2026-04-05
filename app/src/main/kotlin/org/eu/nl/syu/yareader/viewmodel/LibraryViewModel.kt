@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.FileInfo
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.ReadingSession
 import org.eu.nl.syu.yareader.SettingsPrefs
@@ -100,6 +101,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _missingBook = MutableStateFlow<BookInfo?>(null)
     val missingBook: StateFlow<BookInfo?> = _missingBook.asStateFlow()
+
+    private val _moveFailures = MutableStateFlow<List<BookInfo>>(emptyList())
+    val moveFailures: StateFlow<List<BookInfo>> = _moveFailures.asStateFlow()
 
     private val libraryRefreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -410,15 +414,23 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             val deletedBooks = ArrayList<BookInfo>()
+            val moveFailed = ArrayList<BookInfo>()
             val deleteFailed = ArrayList<BookInfo>()
             val appContext = getApplication<Application>().applicationContext
             for (book in books) {
-                val deleted = if (book.isBookFileExists(appContext)) book.deleteBookFile(appContext) else true
-                if (deleted) {
-                    deletedBooks.add(book)
-                } else {
-                    deleteFailed.add(book)
+                val result = if (book.isBookFileExists(appContext)) book.deleteBookFile(appContext) else FileInfo.DeleteResult.SUCCESS
+                when (result) {
+                    FileInfo.DeleteResult.SUCCESS, FileInfo.DeleteResult.NOT_SYNC_FILE_SKIPPED -> {
+                        deletedBooks.add(book)
+                    }
+                    FileInfo.DeleteResult.MOVE_FAILED -> {
+                        moveFailed.add(book)
+                    }
                 }
+            }
+
+            if (moveFailed.isNotEmpty()) {
+                _moveFailures.value = moveFailed
             }
 
             if (saveBookInfo || deletedBooks.isEmpty()) {
@@ -453,6 +465,18 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
         }
+    }
+
+    fun removeBooksFromAppOnly(books: Collection<BookInfo>) {
+        viewModelScope.launch {
+            dbServiceAccessor.awaitRemoveMultipleBookInfo(books)
+            _moveFailures.value = _moveFailures.value.filter { it !in books }
+            requestLibraryRefresh()
+        }
+    }
+
+    fun dismissMoveFailures() {
+        _moveFailures.value = emptyList()
     }
 
     override fun onCleared() {

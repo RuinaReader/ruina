@@ -757,4 +757,10 @@
     <string name="images_saved_successfully">Saved %d image(s) successfully</string>
     <string name="no_images_found">No images found in this book</string>
     <string name="failed_to_save_images">Failed to save images</string>
+    <string name="debug_rescan_audiobooks">Rescan audiobook library</string>
+    <string name="debug_rescan_audiobooks_summary">Re-scan the audio/ folder to refresh metadata and chapters</string>
+    <string name="move_failed_title">Move Failed</string>
+    <string name="move_failed_message">Failed to move some synced files to the \'removed\' folder. Would you like to remove them from the application library only, or keep them?</string>
+    <string name="action_remove_from_app_only">Remove from app only</string>
+    <string name="action_keep_in_library">Keep in library</string>
 </resources>

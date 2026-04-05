@@ -100,6 +100,25 @@ fun LibraryCatalogScreen(
     var isSelectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedBookKeys by rememberSaveable { mutableStateOf(setOf<String>()) }
     var showDeleteSelectionDialog by rememberSaveable { mutableStateOf(false) }
+    val moveFailures by viewModel.moveFailures.collectAsState()
+
+    if (moveFailures.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissMoveFailures() },
+            title = { Text(stringResource(R.string.move_failed_title)) },
+            text = { Text(stringResource(R.string.move_failed_message)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.removeBooksFromAppOnly(moveFailures) }) {
+                    Text(stringResource(R.string.action_remove_from_app_only))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissMoveFailures() }) {
+                    Text(stringResource(R.string.action_keep_in_library))
+                }
+            }
+        )
+    }
 
     fun clearSelection() {
         selectedBookKeys = emptySet()

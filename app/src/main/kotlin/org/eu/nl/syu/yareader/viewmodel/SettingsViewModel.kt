@@ -75,6 +75,7 @@ import org.json.JSONObject
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
+import org.eu.nl.syu.yareader.audio.AudiobooksRepository
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val log = SRLog.create("settings.viewmodel")
@@ -114,9 +115,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _readingInfoExportState = MutableStateFlow(ReadingInfoExportState())
     val readingInfoExportState: StateFlow<ReadingInfoExportState> = _readingInfoExportState.asStateFlow()
 
+    private val _audioRescanInProgress = MutableStateFlow(false)
+    val audioRescanInProgress: StateFlow<Boolean> = _audioRescanInProgress.asStateFlow()
+
     private val dbServiceAccessor = DBServiceAccessor(application)
     private val ttsControlServiceAccessor = TTSControlServiceAccessor(application)
     private val libraryProcessingAccessor = LibraryProcessingAccessor(application)
+    private val audiobooksRepository = AudiobooksRepository(application)
     private val syncRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private var syncMonitorJob: Job? = null
     private var syncPollJob: Job? = null
@@ -476,6 +481,29 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 _dictionarySize.value = result
             }
         })
+    }
+
+    fun rescanAudiobooks() {
+        if (_audioRescanInProgress.value) return
+        
+        viewModelScope.launch {
+            _audioRescanInProgress.value = true
+            try {
+                withContext(Dispatchers.IO) {
+                    audiobooksRepository.refreshLibrary()
+                }
+                BackgroundThread.postGUI {
+                    Toast.makeText(getApplication(), R.string.done, Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                log.error("rescanAudiobooks() failed", e)
+                BackgroundThread.postGUI {
+                    Toast.makeText(getApplication(), R.string.error, Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                _audioRescanInProgress.value = false
+            }
+        }
     }
 
     // --- Backup & Restore Logic ---
@@ -1370,5 +1398,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         dbServiceAccessor.unbind()
         ttsControlServiceAccessor.unbind()
         libraryProcessingAccessor.unbind()
+        audiobooksRepository.close()
     }
 }

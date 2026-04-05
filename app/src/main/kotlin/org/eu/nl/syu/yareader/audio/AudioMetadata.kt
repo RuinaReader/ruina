@@ -123,18 +123,56 @@ object AudioMetadataParser {
         uri: Uri,
         fallbackName: String? = null
     ): AudioTrackMetadata {
+        val log = org.eu.nl.syu.yareader.SRLog.create("AudioMetadataParser")
+        log.info("Reading metadata for: $fallbackName uri=$uri")
         val retriever = MediaMetadataRetriever()
+        var afd: android.content.res.AssetFileDescriptor? = null
+        var pfd: android.os.ParcelFileDescriptor? = null
         return try {
             val metadata = runCatching {
-                setDataSource(retriever, context, uri)
-                fromRetriever(retriever, context, uri, fallbackName)
+                if (uri.scheme == "content") {
+                    try {
+                        afd = context.contentResolver.openAssetFileDescriptor(uri, "r")
+                        if (afd != null) {
+                            if (afd!!.length > 0L) {
+                                retriever.setDataSource(afd!!.fileDescriptor, afd!!.startOffset, afd!!.length)
+                            } else {
+                                retriever.setDataSource(afd!!.fileDescriptor)
+                            }
+                        } else {
+                            pfd = context.contentResolver.openFileDescriptor(uri, "r")
+                            if (pfd != null) {
+                                retriever.setDataSource(pfd!!.fileDescriptor)
+                            } else {
+                                retriever.setDataSource(context, uri)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        try { retriever.setDataSource(context, uri) } catch (_: Exception) {}
+                    }
+                } else {
+                    retriever.setDataSource(context, uri)
+                }
+                val md = fromRetriever(retriever, context, uri, fallbackName)
+                log.info("fromRetriever extracted -> duration=${md.durationMs}, title='${md.title}', artist='${md.artist}'")
+                md
             }.getOrElse {
-                fromFilenameOnly(fallbackName)
+                log.error("Exception during setDataSource or fromRetriever for $fallbackName", it)
+                fromFilenameOnly(fallbackName, 0L)
             }
-            if (metadata.isProbablyUnusable(fallbackName)) fromFilenameOnly(fallbackName) else metadata
-        } catch (_: Exception) {
-            fromFilenameOnly(fallbackName)
+            if (metadata.isProbablyUnusable(fallbackName)) {
+                log.warn("Metadata isProbablyUnusable for $fallbackName. duration=${metadata.durationMs}. Falling back to filename")
+                fromFilenameOnly(fallbackName, metadata.durationMs)
+            } else {
+                log.info("Successfully read metadata for $fallbackName")
+                metadata
+            }
+        } catch (e: Exception) {
+            log.error("Unexpected exception in read for $fallbackName", e)
+            fromFilenameOnly(fallbackName, 0L)
         } finally {
+            runCatching { afd?.close() }
+            runCatching { pfd?.close() }
             runCatching { retriever.release() }
         }
     }
@@ -186,14 +224,14 @@ object AudioMetadataParser {
         )
     }
 
-    private fun fromFilenameOnly(fallbackName: String?): AudioTrackMetadata {
+    private fun fromFilenameOnly(fallbackName: String?, durationMs: Long = 0L): AudioTrackMetadata {
         val parsedName = parseAudioName(fallbackName)
         return AudioTrackMetadata(
             title = parsedName.title ?: audioBaseName(fallbackName),
             artist = parsedName.artist,
             album = parsedName.album,
             trackNumber = parsedName.trackNumber,
-            durationMs = 0L,
+            durationMs = durationMs,
             coverUri = null
         )
     }
@@ -219,29 +257,7 @@ object AudioMetadataParser {
         return firstNonBlank(parsedTitle, normalizedRawTitle, baseName)
     }
 
-    private fun setDataSource(retriever: MediaMetadataRetriever, context: Context, uri: Uri) {
-        if (uri.scheme == "content") {
-            try {
-                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
-                    if (afd.length > 0L) {
-                        retriever.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                    } else {
-                        retriever.setDataSource(afd.fileDescriptor)
-                    }
-                    return
-                }
-            } catch (_: Exception) {
-            }
-            try {
-                context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                    retriever.setDataSource(pfd.fileDescriptor)
-                    return
-                }
-            } catch (_: Exception) {
-            }
-        }
-        retriever.setDataSource(context, uri)
-    }
+
 
     private fun AudioTrackMetadata.isProbablyUnusable(fallbackName: String?): Boolean {
         val baseName = audioBaseName(fallbackName)
