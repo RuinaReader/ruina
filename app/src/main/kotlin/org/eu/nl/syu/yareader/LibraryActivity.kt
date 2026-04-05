@@ -71,6 +71,8 @@ import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookDialog
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerScreen
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookChaptersRoute
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookChaptersScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
 import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
@@ -684,7 +686,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_BROWSE")
                                     navController.navigate(ROUTE_BROWSE)
                                 },
-                                onOpenAudiobookPlayer = { bookId -> navController.navigate(AudioPlayerRoute(bookId)) },
+                                onOpenAudiobookPlayer = { bookId -> navController.navigate(AudiobookChaptersRoute(bookId)) },
                                 onShowHistory = {
                                     viewModel.showReadingHistory()
                                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}")
@@ -872,8 +874,19 @@ open class LibraryActivity : AppCompatActivity() {
 
                     composable<AudiobooksRoute> {
                         AudiobooksScreen(
-                            onOpenPlayer = { bookId -> navController.navigate(AudioPlayerRoute(bookId)) }
+                            onOpenAudiobook = { bookId -> navController.navigate(AudiobookChaptersRoute(bookId)) }
                         )
+                    }
+
+                    composable<AudiobookChaptersRoute> { backStackEntry ->
+                        val route = backStackEntry.toRoute<AudiobookChaptersRoute>()
+                        Surface(modifier = Modifier.fillMaxSize()) {
+                            AudiobookChaptersScreen(
+                                bookId = route.bookId,
+                                onBack = { navController.popBackStack() },
+                                onOpenChapter = { chapterIndex -> navController.navigate(AudioPlayerRoute(route.bookId, chapterIndex)) }
+                            )
+                        }
                     }
 
                     composable<AudioPlayerRoute> { backStackEntry ->
@@ -881,6 +894,7 @@ open class LibraryActivity : AppCompatActivity() {
                         Surface(modifier = Modifier.fillMaxSize()) {
                             AudioPlayerScreen(
                                 bookId = route.bookId,
+                                chapterIndex = route.chapterIndex,
                                 onClose = { navController.popBackStack() }
                             )
                         }

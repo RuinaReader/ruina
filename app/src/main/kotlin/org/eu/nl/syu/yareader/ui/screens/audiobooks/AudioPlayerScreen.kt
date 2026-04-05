@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FastForward
 import androidx.compose.material.icons.outlined.FastRewind
@@ -83,6 +84,7 @@ import java.util.Locale
 @Composable
 fun AudioPlayerScreen(
     bookId: Long,
+    chapterIndex: Int? = null,
     onClose: () -> Unit,
     viewModel: AudioPlayerViewModel = viewModel()
 ) {
@@ -106,9 +108,9 @@ fun AudioPlayerScreen(
         ?: audiobook?.totalDurationMs
         ?: 0L
 
-    LaunchedEffect(bookId) {
+    LaunchedEffect(bookId, chapterIndex) {
         viewModel.connect()
-        viewModel.loadAudiobook(bookId)
+        viewModel.loadAudiobook(bookId, chapterIndex = chapterIndex, playWhenReady = chapterIndex != null)
     }
 
     DisposableEffect(bookId) {
@@ -136,6 +138,9 @@ fun AudioPlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                }
                 Text(
                     text = stringResource(R.string.audiobooks_player_title),
                     style = MaterialTheme.typography.headlineSmall,
@@ -168,6 +173,18 @@ fun AudioPlayerScreen(
                         album = audiobook?.album,
                         chapterCount = queue.size,
                         totalDurationMs = audiobook?.totalDurationMs ?: effectiveDuration
+                    )
+                }
+
+                item {
+                    PlaybackSummaryCard(
+                        audiobook = audiobook,
+                        queueSize = queue.size,
+                        currentChapterIndex = currentChapterIndex,
+                        currentChapter = currentChapter,
+                        isPlaying = isPlaying,
+                        position = position,
+                        duration = effectiveDuration
                     )
                 }
 
@@ -277,6 +294,64 @@ fun AudioPlayerScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PlaybackSummaryCard(
+    audiobook: org.eu.nl.syu.yareader.audio.AudiobookInfo?,
+    queueSize: Int,
+    currentChapterIndex: Int,
+    currentChapter: AudioChapter?,
+    isPlaying: Boolean,
+    position: Long,
+    duration: Long
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.audiobooks_now_playing),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = audiobook?.title ?: stringResource(R.string.untitled),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = currentChapter?.let { chapterDisplayTitle(it) } ?: stringResource(R.string.loading),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = {}, label = { Text(stringResource(R.string.audiobooks_chapters_chip, queueSize)) })
+                AssistChip(onClick = {}, label = { Text(formatTime(duration)) })
+                AssistChip(onClick = {}, label = { Text(if (isPlaying) "Playing" else "Paused") })
+            }
+            if (duration > 0L) {
+                LinearProgressIndicator(
+                    progress = { position.coerceAtLeast(0L).toFloat() / duration.toFloat() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Text(
+                text = stringResource(
+                    R.string.audiobooks_chapter_position,
+                    (currentChapterIndex + 1).coerceAtLeast(1),
+                    queueSize.coerceAtLeast(1)
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

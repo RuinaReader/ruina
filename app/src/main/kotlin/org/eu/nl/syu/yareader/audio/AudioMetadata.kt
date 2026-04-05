@@ -28,6 +28,12 @@ data class ParsedAudioName(
     val title: String? = null,
 )
 
+data class ParsedAudiobookFolderName(
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+)
+
 private val SPACED_DASH_SEPARATOR_REGEX = Regex("\\s+[\\u2012\\u2013\\u2014-]\\s+")
 private val COMPACT_DASH_SEPARATOR_REGEX = Regex("[\\u2012\\u2013\\u2014-]")
 private val LEADING_TRACK_PREFIX_REGEX = Regex(
@@ -46,6 +52,14 @@ fun bestEffortAudioTitle(value: String?): String {
     val base = audioBaseName(value)
     if (base.isBlank()) return ""
     return parseAudioName(base).title ?: base
+}
+
+fun looksLikeGenericAudioTitle(value: String?): Boolean {
+    val text = audioBaseName(value)
+    if (text.isBlank()) return true
+    if (text.matches(Regex("^\\d+$"))) return true
+    if (text.matches(Regex("^(?:track|chapter)\\s*\\d+$", RegexOption.IGNORE_CASE))) return true
+    return false
 }
 
 fun parseAudioName(value: String?): ParsedAudioName {
@@ -78,6 +92,31 @@ fun parseAudioName(value: String?): ParsedAudioName {
     }
 }
 
+fun parseAudiobookFolderName(value: String?): ParsedAudiobookFolderName {
+    val base = audioBaseName(value)
+    if (base.isBlank()) return ParsedAudiobookFolderName()
+
+    val segments = splitByDashGroups(base)
+    return when {
+        segments.size >= 3 -> ParsedAudiobookFolderName(
+            title = segments.firstOrNull(),
+            artist = segments.lastOrNull(),
+            album = segments.drop(1).joinToString(" - ").ifBlank { segments.firstOrNull().orEmpty() }
+        )
+
+        segments.size == 2 -> ParsedAudiobookFolderName(
+            title = segments.firstOrNull(),
+            artist = segments.getOrNull(1),
+            album = segments.firstOrNull()
+        )
+
+        else -> ParsedAudiobookFolderName(
+            title = base,
+            album = base
+        )
+    }
+}
+
 object AudioMetadataParser {
     fun read(
         context: Context,
@@ -87,13 +126,8 @@ object AudioMetadataParser {
         val retriever = MediaMetadataRetriever()
         return try {
             val metadata = runCatching {
-                retriever.setDataSource(context, uri)
+                setDataSource(retriever, context, uri)
                 fromRetriever(retriever, context, uri, fallbackName)
-            }.recoverCatching {
-                context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                    retriever.setDataSource(pfd.fileDescriptor)
-                    fromRetriever(retriever, context, uri, fallbackName)
-                } ?: fromFilenameOnly(fallbackName)
             }.getOrElse {
                 fromFilenameOnly(fallbackName)
             }
@@ -112,10 +146,15 @@ object AudioMetadataParser {
         fallbackName: String?
     ): AudioTrackMetadata {
         val parsedName = parseAudioName(fallbackName)
+        val baseName = audioBaseName(fallbackName)
         val title = firstNonBlank(
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+            resolveTitle(
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                parsedName,
+                fallbackName
+            ),
             parsedName.title,
-            audioBaseName(fallbackName)
+            baseName
         )
         val artist = firstNonBlank(
             retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
@@ -163,14 +202,54 @@ object AudioMetadataParser {
         return values.firstOrNull { !it.isNullOrBlank() }?.trim()
     }
 
+    private fun resolveTitle(rawTitle: String?, parsedName: ParsedAudioName, fallbackName: String?): String? {
+        val normalizedRawTitle = rawTitle?.trim().orEmpty()
+        val baseName = audioBaseName(fallbackName)
+        val parsedTitle = parsedName.title?.trim().orEmpty()
+        val parsedLooksUseful = parsedTitle.isNotBlank() && !looksLikeGenericAudioTitle(parsedTitle)
+        val rawLooksUseful = normalizedRawTitle.isNotBlank() && !looksLikeGenericAudioTitle(normalizedRawTitle)
+        val rawMatchesFileName = audioBaseName(normalizedRawTitle).equals(baseName, ignoreCase = true)
+
+        if (rawLooksUseful && !rawMatchesFileName) {
+            return normalizedRawTitle
+        }
+        if (parsedLooksUseful) {
+            return parsedTitle
+        }
+        return firstNonBlank(parsedTitle, normalizedRawTitle, baseName)
+    }
+
+    private fun setDataSource(retriever: MediaMetadataRetriever, context: Context, uri: Uri) {
+        if (uri.scheme == "content") {
+            try {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                    if (afd.length > 0L) {
+                        retriever.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                    } else {
+                        retriever.setDataSource(afd.fileDescriptor)
+                    }
+                    return
+                }
+            } catch (_: Exception) {
+            }
+            try {
+                context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                    retriever.setDataSource(pfd.fileDescriptor)
+                    return
+                }
+            } catch (_: Exception) {
+            }
+        }
+        retriever.setDataSource(context, uri)
+    }
+
     private fun AudioTrackMetadata.isProbablyUnusable(fallbackName: String?): Boolean {
         val baseName = audioBaseName(fallbackName)
         if (baseName.isBlank()) return false
-        return title.isNullOrBlank() || title.equals(baseName, ignoreCase = true) &&
-            artist.isNullOrBlank() &&
-            album.isNullOrBlank() &&
-            trackNumber == null &&
-            durationMs <= 0L
+        val isTitleUseless = title.isNullOrBlank() || audioBaseName(title).equals(baseName, ignoreCase = true)
+        val hasMeaningfulTags = !artist.isNullOrBlank() || !album.isNullOrBlank() || trackNumber != null
+
+        return isTitleUseless && !hasMeaningfulTags
     }
 
     private fun saveEmbeddedPicture(context: Context, sourceUri: Uri, picture: ByteArray): String? {

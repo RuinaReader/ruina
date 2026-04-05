@@ -85,6 +85,8 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var controller: MediaController? = null
     private var progressJob: Job? = null
     private var pendingAudiobookId: Long? = null
+    private var pendingChapterIndex: Int? = null
+    private var pendingAutoPlay: Boolean = false
 
     fun connect() {
         if (controller != null) return
@@ -100,28 +102,43 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     refreshFromController(built)
                     startProgressTicker()
                     pendingAudiobookId?.let { audiobookId ->
-                        if (_currentAudiobook.value?.id != audiobookId) {
-                            loadAudiobook(audiobookId)
-                        }
+                        loadAudiobook(
+                            audiobookId = audiobookId,
+                            chapterIndex = pendingChapterIndex,
+                            playWhenReady = pendingAutoPlay
+                        )
                     }
                 }
                 .onFailure { log.error("Failed to connect MediaController", it) }
         }, ContextCompat.getMainExecutor(getApplication()))
     }
 
-    fun loadAudiobook(audiobookId: Long) {
+    fun loadAudiobook(
+        audiobookId: Long,
+        chapterIndex: Int? = null,
+        playWhenReady: Boolean = chapterIndex != null
+    ) {
         pendingAudiobookId = audiobookId
+        pendingChapterIndex = chapterIndex
+        pendingAutoPlay = playWhenReady
         viewModelScope.launch {
             val audiobook = repository.loadById(audiobookId)
             _currentAudiobook.value = audiobook
             val progress = repository.loadProgress(audiobookId)
             val orderedChapters = audiobook?.orderedChapters().orEmpty()
             _queue.value = orderedChapters
-            val chapterIndex = progress?.chapterIndex?.coerceIn(0, orderedChapters.lastIndex.coerceAtLeast(0)) ?: audiobook?.resumeChapterIndex() ?: 0
-            val startPosition = progress?.positionMs?.coerceAtLeast(0L) ?: audiobook?.resumePositionMs() ?: 0L
-            _currentChapterIndex.value = chapterIndex
+            val selectedChapterIndex = chapterIndex?.coerceIn(0, orderedChapters.lastIndex.coerceAtLeast(0))
+                ?: progress?.chapterIndex?.coerceIn(0, orderedChapters.lastIndex.coerceAtLeast(0))
+                ?: audiobook?.resumeChapterIndex()
+                ?: 0
+            val startPosition = if (chapterIndex != null) {
+                0L
+            } else {
+                progress?.positionMs?.coerceAtLeast(0L) ?: audiobook?.resumePositionMs() ?: 0L
+            }
+            _currentChapterIndex.value = selectedChapterIndex
             _positionMs.value = startPosition
-            _durationMs.value = orderedChapters.getOrNull(chapterIndex)?.durationMs ?: audiobook?.totalDurationMs ?: 0L
+            _durationMs.value = orderedChapters.getOrNull(selectedChapterIndex)?.durationMs ?: audiobook?.totalDurationMs ?: 0L
             _playbackState.value = Player.STATE_IDLE
             _isBuffering.value = false
             _errorMessage.value = null
@@ -168,8 +185,12 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     player.clearMediaItems()
                     refreshFromController(player)
                 } else {
-                    player.setMediaItems(items, chapterIndex.coerceIn(0, items.lastIndex), startPosition)
+                    player.setMediaItems(items, selectedChapterIndex.coerceIn(0, items.lastIndex), startPosition)
+                    player.playWhenReady = playWhenReady
                     player.prepare()
+                    if (playWhenReady) {
+                        player.play()
+                    }
                     refreshFromController(player)
                 }
             }
@@ -215,10 +236,10 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val audiobook = _currentAudiobook.value ?: return
         val audiobookId = audiobook.id ?: return
         viewModelScope.launch {
-                val currentController = controller
-                val chapterIndex = currentController?.currentMediaItemIndex ?: _currentChapterIndex.value
-                val position = currentController?.currentPosition ?: _positionMs.value
-                repository.saveProgress(
+            val currentController = controller
+            val chapterIndex = currentController?.currentMediaItemIndex ?: _currentChapterIndex.value
+            val position = currentController?.currentPosition ?: _positionMs.value
+            repository.saveProgress(
                 AudiobookProgress(
                     audiobookId = audiobookId,
                     chapterIndex = chapterIndex.coerceAtLeast(0),

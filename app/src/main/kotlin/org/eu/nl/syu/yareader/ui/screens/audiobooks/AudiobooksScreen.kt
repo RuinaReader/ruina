@@ -74,7 +74,7 @@ import org.eu.nl.syu.yareader.viewmodel.AudiobooksViewModel
 
 @Composable
 fun AudiobooksScreen(
-    onOpenPlayer: (Long) -> Unit,
+    onOpenAudiobook: (Long) -> Unit,
     viewModel: AudiobooksViewModel = viewModel()
 ) {
     val items by viewModel.audiobooks.collectAsState()
@@ -103,7 +103,7 @@ fun AudiobooksScreen(
                     items(seriesItems, key = { it.id ?: it.folderPath }) { audiobook ->
                         AudiobookCard(
                             audiobook = audiobook,
-                            onOpenPlayer = onOpenPlayer,
+                            onOpenAudiobook = onOpenAudiobook,
                             onRenameSeries = { displayName -> viewModel.renameSeries(audiobook, displayName) },
                             onReorderChapters = { orderedUris -> viewModel.updateChapterOrder(audiobook, orderedUris) }
                         )
@@ -117,7 +117,7 @@ fun AudiobooksScreen(
                     items(standaloneItems, key = { it.id ?: it.folderPath }) { audiobook ->
                         AudiobookCard(
                             audiobook = audiobook,
-                            onOpenPlayer = onOpenPlayer,
+                            onOpenAudiobook = onOpenAudiobook,
                             onRenameSeries = { },
                             onReorderChapters = { orderedUris -> viewModel.updateChapterOrder(audiobook, orderedUris) }
                         )
@@ -156,7 +156,7 @@ private fun EmptyAudiobooksState() {
 @Composable
 private fun AudiobookCard(
     audiobook: AudiobookInfo,
-    onOpenPlayer: (Long) -> Unit,
+    onOpenAudiobook: (Long) -> Unit,
     onRenameSeries: (String) -> Unit,
     onReorderChapters: (List<String>) -> Unit
 ) {
@@ -166,7 +166,7 @@ private fun AudiobookCard(
     val progressFraction = if (orderedChapters.isEmpty()) 0f else (progressIndex + 1).toFloat() / orderedChapters.size.toFloat()
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(enabled = audiobook.id != null) { audiobook.id?.let(onOpenPlayer) },
+        modifier = Modifier.fillMaxWidth().clickable(enabled = audiobook.id != null) { audiobook.id?.let(onOpenAudiobook) },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {

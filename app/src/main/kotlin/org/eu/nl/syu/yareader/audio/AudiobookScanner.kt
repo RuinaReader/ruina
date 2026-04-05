@@ -61,11 +61,13 @@ class AudiobookScanner(private val context: Context) {
         val chapter = scannedChapter.chapter
         val fileName = chapter.fileName
         val parsedName = parseAudioName(fileName)
+        val parsedFolderName = parseAudiobookFolderName(file.parentFile?.name.orEmpty())
         val title = firstNonBlank(
             chapter.album,
+            parsedFolderName.title,
+            parsedFolderName.album,
             chapter.title,
             parsedName.album,
-            parsedName.title,
             bestEffortAudioTitle(fileName)
         ) ?: audioBaseName(fileName)
         return AudiobookInfo(
@@ -86,13 +88,13 @@ class AudiobookScanner(private val context: Context) {
         val scannedChapters = files.sortedWith(Comparator { left, right -> naturalCompare(left.name.orEmpty(), right.name.orEmpty()) })
             .mapIndexed { index, file -> buildChapter(file, index) }
         val chapterItems = scannedChapters.map { it.chapter }
-        val parsedFolderName = parseAudioName(name)
+        val parsedFolderName = parseAudiobookFolderName(name)
         val coverUri = findCoverUri(folder) ?: scannedChapters.firstNotNullOfOrNull { it.coverUri }
         val artist = commonAudioText(chapterItems.map { it.artist }) ?: parsedFolderName.artist
         val album = commonAudioText(chapterItems.map { it.album }) ?: parsedFolderName.album
         val title = firstNonBlank(
-            album,
             parsedFolderName.title,
+            album,
             chapterItems.firstOrNull()?.album,
             chapterItems.firstOrNull()?.title,
             audioBaseName(name)
@@ -115,14 +117,14 @@ class AudiobookScanner(private val context: Context) {
         val scannedChapters = chapters.sortedWith(Comparator { left, right -> naturalCompare(left.name.orEmpty(), right.name.orEmpty()) })
             .mapIndexed { index, file -> buildChapter(file, index) }
         val chapterItems = scannedChapters.map { it.chapter }
-        val parsedBookName = parseAudioName(bookFolderName)
+        val parsedBookName = parseAudiobookFolderName(bookFolderName)
         val coverUri = findCoverUri(bookFolder) ?: scannedChapters.firstNotNullOfOrNull { it.coverUri }
         val artist = commonAudioText(chapterItems.map { it.artist }) ?: parsedBookName.artist
         val album = commonAudioText(chapterItems.map { it.album })
         val title = firstNonBlank(
-            album,
             parsedBookName.album,
             parsedBookName.title,
+            album,
             audioBaseName(bookFolderName)
         ) ?: audioBaseName(bookFolderName)
         return AudiobookInfo(
@@ -148,14 +150,22 @@ class AudiobookScanner(private val context: Context) {
         val metadata = AudioMetadataParser.read(context, file.uri, file.name)
         val fileName = file.name.orEmpty()
         val parsedName = parseAudioName(fileName)
+        val metadataTitle = metadata.title?.takeUnless {
+            looksLikeGenericAudioTitle(it) || audioBaseName(it).equals(audioBaseName(fileName), ignoreCase = true)
+        }
+        val parsedTitle = parsedName.title?.takeUnless(::looksLikeGenericAudioTitle)
+        val metadataArtist = metadata.artist?.takeUnless(::looksLikeGenericAudioTitle)
+        val parsedArtist = parsedName.artist?.takeUnless(::looksLikeGenericAudioTitle)
+        val metadataAlbum = metadata.album?.takeUnless(::looksLikeGenericAudioTitle)
+        val parsedAlbum = parsedName.album?.takeUnless(::looksLikeGenericAudioTitle)
         val chapter = AudioChapter(
-            title = firstNonBlank(metadata.title, parsedName.title, bestEffortAudioTitle(fileName)) ?: audioBaseName(fileName),
+            title = firstNonBlank(metadataTitle, parsedTitle, bestEffortAudioTitle(fileName)) ?: audioBaseName(fileName),
             fileName = fileName,
             uri = file.uri.toString(),
             sortOrder = sortOrder,
             trackNumber = metadata.trackNumber ?: parsedName.trackNumber,
-            artist = firstNonBlank(metadata.artist, parsedName.artist),
-            album = firstNonBlank(metadata.album, parsedName.album),
+            artist = firstNonBlank(metadataArtist, parsedArtist),
+            album = firstNonBlank(metadataAlbum, parsedAlbum),
             durationMs = metadata.durationMs,
         )
         return ChapterScanResult(chapter = chapter, coverUri = metadata.coverUri)

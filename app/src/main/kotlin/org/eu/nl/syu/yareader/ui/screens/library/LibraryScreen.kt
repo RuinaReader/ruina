@@ -152,7 +152,7 @@ fun LibraryScreen(
                     onOpenImport = onOpenImport,
                     onOpenBrowse = onOpenBrowse
                 )
-                2 -> AudiobooksScreen(onOpenPlayer = onOpenAudiobookPlayer)
+                2 -> AudiobooksScreen(onOpenAudiobook = onOpenAudiobookPlayer)
                 3 -> MoreScreen(
                     onShowBookmarks = onShowBookmarks,
                     onShowHistory = onShowHistory,

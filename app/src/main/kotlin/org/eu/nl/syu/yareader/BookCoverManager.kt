@@ -19,12 +19,16 @@
 package org.eu.nl.syu.yareader
 
 import android.content.Context
-import android.net.Uri
 import android.graphics.Bitmap
+import android.net.Uri
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.PixelFormat
+import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
@@ -32,6 +36,9 @@ import androidx.core.content.res.ResourcesCompat
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackBackgroundArgb
+import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackForegroundArgb
+import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackGlyph
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -86,8 +93,6 @@ class BookCoverManager(
             mOverlayDrawable = ResourcesCompat.getDrawable(context.resources, overlayResId, null)
         }
     }
-
-    val fontFace = "Droid Sans"
 
     /**
      * Get book cover as drawable.
@@ -231,10 +236,10 @@ class BookCoverManager(
                                     // Not found in DB, fetch cover from file
                                     BackgroundThread.postBackground {
                                         var imgData = extractCoverDataFromBookSource(bookInfo, maxWidth, maxHeight)
-                                        if (null == imgData) {
-                                            // there is no cover in the book file or it could not be obtained
-                                            // make image & draw to the image book name, author, etc.
-                                            log.debug("Book without cover or cover can't be obtained, generating from metadata...")
+                                if (null == imgData) {
+                                    // there is no cover in the book file or it could not be obtained
+                                    // generate a minimalistic fallback cover from the title/file name.
+                                    log.debug("Book without cover or cover can't be obtained, generating fallback cover...")
                                             var titleOrFileName = ""
                                             if (!bookInfo.title.isNullOrEmpty())
                                                 titleOrFileName = bookInfo.title!!
@@ -242,19 +247,7 @@ class BookCoverManager(
                                                 bookInfo.fileInfo.fileName?.let {
                                                     titleOrFileName = it
                                                 }
-                                            val authors = bookInfo.authorsToString(", ")
-                                            val bitmap = crEngineNGBinding.drawBookCover(
-                                                null,
-                                                maxWidth,
-                                                maxHeight,
-                                                true,
-                                                fontFace,
-                                                titleOrFileName,
-                                                authors,
-                                                bookInfo.series,
-                                                bookInfo.seriesNumber ?: 0,
-                                                16
-                                            )
+                                            val bitmap = createFallbackCoverBitmap(bookInfo, maxWidth, maxHeight)
                                             if (null != bitmap) {
                                                 imgData = bitmapToPng(bitmap)
                                                 if (imgData == null) {
@@ -315,6 +308,42 @@ class BookCoverManager(
             )
         }
         return drawable
+    }
+
+    private fun createFallbackCoverBitmap(bookInfo: BookInfo, maxWidth: Int, maxHeight: Int): Bitmap? {
+        if (maxWidth <= 0 || maxHeight <= 0) {
+            return null
+        }
+
+        val bitmap = Bitmap.createBitmap(maxWidth, maxHeight, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val backgroundArgb = bookCoverFallbackBackgroundArgb(bookInfo)
+        canvas.drawColor(backgroundArgb)
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.isDither = true
+
+        val accent = Color.argb(36, 255, 255, 255)
+        paint.color = accent
+        canvas.drawRoundRect(
+            RectF(0f, 0f, maxWidth.toFloat(), maxHeight.toFloat()),
+            maxWidth * 0.08f,
+            maxHeight * 0.08f,
+            paint
+        )
+
+        val glyph = bookCoverFallbackGlyph(bookInfo)
+        paint.color = bookCoverFallbackForegroundArgb(backgroundArgb)
+        paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = maxHeight * 0.58f
+
+        val x = maxWidth / 2f
+        val y = maxHeight / 2f - (paint.descent() + paint.ascent()) / 2f
+        canvas.drawText(glyph, x, y, paint)
+
+        return bitmap
     }
 
     private fun buildCoverCacheKey(bookInfo: BookInfo, maxWidth: Int, maxHeight: Int): String {

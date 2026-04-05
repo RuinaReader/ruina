@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Checkbox
@@ -180,11 +179,7 @@ internal fun LibraryBookCover(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.Book,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-            )
+            BookCoverFallback(bookInfo = book, modifier = Modifier.fillMaxSize())
         }
     }
 }

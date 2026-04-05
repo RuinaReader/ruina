@@ -6,4 +6,7 @@ import kotlinx.serialization.Serializable
 data object AudiobooksRoute
 
 @Serializable
-data class AudioPlayerRoute(val bookId: Long)
+data class AudiobookChaptersRoute(val bookId: Long)
+
+@Serializable
+data class AudioPlayerRoute(val bookId: Long, val chapterIndex: Int? = null)
