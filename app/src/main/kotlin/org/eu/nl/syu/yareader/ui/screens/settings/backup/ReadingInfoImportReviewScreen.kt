@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -163,19 +164,20 @@ private fun ImportReviewHeader(
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 StatPill(
                     modifier = Modifier.weight(1f),
-                    label = stringResource(R.string.import_review_books_found),
-                    value = preview.importedCount.toString()
+                    label = stringResource(R.string.import_review_books_changed),
+                    value = preview.conflictCount.toString()
                 )
                 Text(text = "/", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
                 StatPill(
                     modifier = Modifier.weight(1f),
-                    label = stringResource(R.string.import_review_books_changed),
-                    value = preview.conflictCount.toString()
+                    label = stringResource(R.string.import_review_books_found),
+                    value = preview.importedCount.toString()
                 )
             }
 
-            if (preview.settingsIncluded) {
-                Text(stringResource(R.string.import_review_settings_included), style = MaterialTheme.typography.bodySmall)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                IncludedStatus(stringResource(R.string.export_app_settings), preview.settingsIncluded)
+                IncludedStatus(stringResource(R.string.export_reading_history), preview.historyIncluded)
             }
 
             Text(
@@ -442,3 +444,17 @@ private fun fieldIcon(field: ReadingInfoImportField?): ImageVector {
         null -> Icons.Outlined.Settings
     }
 }
+
+@Composable
+private fun IncludedStatus(label: String, included: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(
+            imageVector = if (included) Icons.Filled.CheckCircle else Icons.Filled.Close,
+            contentDescription = null,
+            tint = if (included) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(text = label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+

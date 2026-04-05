@@ -73,5 +73,6 @@ data class ReadingInfoImportPreview(
     val importedCount: Int = 0,
     val conflictCount: Int = 0,
     val settingsIncluded: Boolean = false,
+    val historyIncluded: Boolean = false,
     val errorMessage: String? = null
 )

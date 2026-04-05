@@ -1017,6 +1017,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     importedCount = importedCount,
                                     conflictCount = conflicts.size,
                                     settingsIncluded = parsed.settings != null,
+                                    historyIncluded = parsed.books.isNotEmpty(),
                                     errorMessage = null
                                 )
 
