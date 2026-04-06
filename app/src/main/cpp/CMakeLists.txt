@@ -53,6 +53,7 @@ find_library(android-lib android)
 #set(CMAKE_FIND_DEBUG_MODE ON)
 find_package(crengine-ng 0.9.13 REQUIRED CONFIG)
 
+include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CRENGINE_NG_INCLUDE_DIR})
 include_directories(${THIRDPARTY_PREFIX}/include)
 
