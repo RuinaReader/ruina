@@ -115,6 +115,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.UUID
 import androidx.core.net.toUri
+import com.google.android.material.color.DynamicColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -390,6 +391,9 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         log.debug("onCreate()")
+
+        DynamicColors.applyToActivityIfAvailable(this)
+
         val savedPageNo = savedInstanceState?.getInt(EXTRA_PAGE_NO, 0) ?: 0
         val intentPageNo = intent?.getIntExtra(EXTRA_PAGE_NO, savedPageNo) ?: savedPageNo
         val launchSourceRaw = intent?.getStringExtra(EXTRA_LAUNCH_SOURCE)
@@ -483,10 +487,17 @@ open class LibraryActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 SettingsManager.Theme.DAYNIGHT
             }
-            val useDynamicColor =
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    theme != SettingsManager.Theme.WHITE &&
-                    theme != SettingsManager.Theme.BLACK
+            val themeColorCode =
+                settingsEditorState.getProperty(PropNames.App.THEME_COLOR)
+                    ?: settingsState.getProperty(PropNames.App.THEME_COLOR)
+                    ?: SettingsManager.ThemeColor.DYNAMIC.code
+
+            val useDynamicColor = themeColorCode == SettingsManager.ThemeColor.DYNAMIC.code
+            val customSeedHex =
+                settingsEditorState.getProperty(PropNames.App.CUSTOM_SEED_COLOR)
+                    ?: settingsState.getProperty(PropNames.App.CUSTOM_SEED_COLOR)
+                    ?: "FF000000"
+            log.debug("setContent: theme=$theme, themeColorCode=$themeColorCode, composeFullscreen=$composeFullscreen")
             val navController = rememberNavController()
             DisposableEffect(navController) {
                 mReaderNavController = navController
@@ -647,7 +658,7 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
 
-            YAReaderTheme(themeMode = theme, dynamicColor = useDynamicColor) {
+            YAReaderTheme(themeMode = theme, themeColorCode = themeColorCode, customSeedHex = customSeedHex) {
                 val missingBook by libraryViewModel.missingBook.collectAsState()
                 val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
                 Scaffold(

@@ -152,10 +152,14 @@ class SettingsManager(var context: Context) {
     enum class Theme(val themeId: Int, val nameResId: Int) {
         @RequiresApi(Build.VERSION_CODES.Q)
         DAYNIGHT(R.style.AppTheme_DayNight, R.string.options_app_ui_theme_day_night),
-        WHITE(R.style.AppTheme_White, R.string.options_app_ui_theme_white),
-        BLACK(R.style.AppTheme_Black, R.string.options_app_ui_theme_black),
         LIGHT(R.style.AppTheme_Light, R.string.options_app_ui_theme_light),
         DARK(R.style.AppTheme_Dark, R.string.options_app_ui_theme_dark)
+    }
+
+    enum class ThemeColor(val code: String, val nameResId: Int) {
+        DYNAMIC("dynamic", R.string.dynamic_colors),
+        DEFAULT("default", R.string.default_colors),
+        CUSTOM("custom", R.string.custom_colors)
     }
 
     enum class ScreenOrientation(val code: Int, val nameResId: Int) {
@@ -359,6 +363,8 @@ class SettingsManager(var context: Context) {
                         Theme.DAYNIGHT.name
                     else
                         Theme.LIGHT.name,
+            PropNames.App.THEME_COLOR to ThemeColor.DYNAMIC.code,
+            PropNames.App.CUSTOM_SEED_COLOR to "FF000000",
             PropNames.App.LOCALE to Lang.SYSTEM.name,
             PropNames.App.FULLSCREEN to "0",
             PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP to "0",
@@ -566,9 +572,11 @@ class SettingsManager(var context: Context) {
         val BACKGROUND_NONE = PageBackgroundInfo("id:none", nameResId = R.string.solid_color)
 
         val SUPPORTED_THEMES = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-            arrayOf(Theme.DAYNIGHT, Theme.LIGHT, Theme.DARK, Theme.WHITE, Theme.BLACK)
+            arrayOf(Theme.DAYNIGHT, Theme.LIGHT, Theme.DARK)
         else
-            arrayOf(Theme.LIGHT, Theme.DARK, Theme.WHITE, Theme.BLACK)
+            arrayOf(Theme.LIGHT, Theme.DARK)
+
+        val SUPPORTED_THEME_COLORS = arrayOf(ThemeColor.DYNAMIC, ThemeColor.DEFAULT, ThemeColor.CUSTOM)
 
         val SUPPORTED_LANGUAGES = arrayOf(Lang.SYSTEM, Lang.RU, Lang.EN)
 

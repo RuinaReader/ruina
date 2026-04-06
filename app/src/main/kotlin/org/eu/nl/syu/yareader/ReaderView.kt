@@ -4510,11 +4510,9 @@ class ReaderView : SurfaceView, Recyclable {
             (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
         val targetTheme = when (currentTheme) {
-            SettingsManager.Theme.DARK,
-            SettingsManager.Theme.BLACK -> SettingsManager.Theme.LIGHT
+            SettingsManager.Theme.DARK -> SettingsManager.Theme.LIGHT
 
-            SettingsManager.Theme.LIGHT,
-            SettingsManager.Theme.WHITE -> SettingsManager.Theme.DARK
+            SettingsManager.Theme.LIGHT -> SettingsManager.Theme.DARK
 
             SettingsManager.Theme.DAYNIGHT ->
                 if (isSystemNightMode) SettingsManager.Theme.LIGHT else SettingsManager.Theme.DARK

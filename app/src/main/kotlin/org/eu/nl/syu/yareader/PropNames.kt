@@ -142,8 +142,14 @@ object PropNames {
         // Page flipping with gestures
         const val GESTURE_PAGE_FLIPPING = "app.touch.gesture.page.flipping"
 
-        // Interface Theme, possible values in SettingsManager.Theme (use Enum.name property)
+        // Interface Theme, possible values in SettingsManager.ThemeMode
         const val THEME = "app.ui.theme"
+
+        // Theme Color Scheme, possible values in SettingsManager.ThemeColor
+        const val THEME_COLOR = "app.ui.theme.color"
+
+        // Custom Seed Color for theme generation (Hex string, e.g., "FF00FF00")
+        const val CUSTOM_SEED_COLOR = "app.ui.theme.custom.seed"
 
         // Incognito mode, disables reading history tracking
         const val INCOGNITO_MODE = "app.incognito.mode"

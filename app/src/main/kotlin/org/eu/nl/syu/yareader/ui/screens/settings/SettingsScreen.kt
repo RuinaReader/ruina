@@ -154,7 +154,7 @@ fun SettingsScreen(
         contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
-                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
+                //windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
                 title = {
                     Text(
                         when (val screen = currentScreen) {
@@ -536,6 +536,39 @@ fun AppearanceSettings(viewModel: SettingsViewModel) {
                 entries = SettingsManager.SUPPORTED_THEMES.associate { it.name to stringResource(it.nameResId) },
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME, it) }
             )
+
+            val themeColor = properties.getProperty(PropNames.App.THEME_COLOR) ?: SettingsManager.ThemeColor.DYNAMIC.code
+            ListPreference(
+                title = stringResource(R.string.theme_color_palette),
+                currentValue = themeColor,
+                entries = SettingsManager.SUPPORTED_THEME_COLORS.associate { it.code to stringResource(it.nameResId) },
+                onValueChange = { viewModel.setSetting(PropNames.App.THEME_COLOR, it) }
+            )
+
+            if (themeColor == SettingsManager.ThemeColor.CUSTOM.code) {
+                var tempSeed by remember(properties.getProperty(PropNames.App.CUSTOM_SEED_COLOR)) {
+                    mutableStateOf(
+                        properties.getProperty(PropNames.App.CUSTOM_SEED_COLOR) ?: "FF000000"
+                    )
+                }
+                OutlinedTextField(
+                    value = tempSeed,
+                    onValueChange = {
+                        tempSeed = it
+                        if (it.length == 8) {
+                            try {
+                                android.graphics.Color.parseColor("#$it") // Validate color logic
+                                viewModel.setSetting(PropNames.App.CUSTOM_SEED_COLOR, it)
+                            } catch (e: Exception) {
+                                // Ignore invalid colors
+                            }
+                        }
+                    },
+                    label = { Text("Seed Hex (AARRGGBB)") },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+
             ListPreference(
                 title = stringResource(R.string.interface_language),
                 currentValue = properties.getProperty(PropNames.App.LOCALE),

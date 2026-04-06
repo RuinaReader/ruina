@@ -48,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -361,7 +362,8 @@ private fun LibraryTabScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.28f))
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.40f))
+                    .clickable(onClick = { isFabExpanded = false })
             )
         }
 
@@ -405,13 +407,15 @@ private fun ExpandableLibraryFabMenu(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.padding(bottom = 4.dp)
             ) {
-                SmallFloatingActionButton(
+                TextButton(
                     onClick = {
                         onExpandedChanged(false)
                         onOpenBrowse()
                     },
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(16.dp)
+                    modifier = Modifier.background(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(32.dp)
+                    )
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -426,13 +430,15 @@ private fun ExpandableLibraryFabMenu(
                     }
                 }
 
-                SmallFloatingActionButton(
+                TextButton(
                     onClick = {
                         onExpandedChanged(false)
                         onOpenImport()
                     },
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(16.dp)
+                    modifier = Modifier.background(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(32.dp)
+                    )
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

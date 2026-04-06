@@ -767,4 +767,8 @@
     <string name="move_failed_message">Failed to move some synced files to the \'removed\' folder. Would you like to remove them from the application library only, or keep them?</string>
     <string name="action_remove_from_app_only">Remove from app only</string>
     <string name="action_keep_in_library">Keep in library</string>
+    <string name="theme_color_palette">Color Palette</string>
+    <string name="dynamic_colors">System Dynamic Theme</string>
+    <string name="default_colors">Default Theme</string>
+    <string name="custom_colors">Custom Colors</string>
 </resources>

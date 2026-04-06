@@ -6,71 +6,150 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.google.android.material.color.utilities.Hct
+import com.google.android.material.color.utilities.SchemeTonalSpot
 import org.eu.nl.syu.yareader.SettingsManager
+import androidx.core.graphics.toColorInt
+import org.eu.nl.syu.yareader.SRLog
 
 private val LightColorScheme = lightColorScheme(
-    primary = LightGray,
-    onPrimary = White,
-    surface = White,
-    onSurface = DarkGray,
+    primary = Purple40,
+    secondary = PurpleGrey40,
+    tertiary = Pink40
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = LightGray,
-    onPrimary = Black,
-    surface = DarkGray,
-    onSurface = LightLightGray,
+    primary = Purple80,
+    secondary = PurpleGrey80,
+    tertiary = Pink80
 )
 
-private val WhiteColorScheme = lightColorScheme(
-    primary = Black,
-    onPrimary = White,
-    surface = White,
-    onSurface = Black,
-    surfaceVariant = LightLightGray,
-    onSurfaceVariant = DarkGray,
-    outline = LightGray
-)
-
-private val BlackColorScheme = darkColorScheme(
-    primary = White,
-    onPrimary = Black,
-    surface = Black,
-    onSurface = White,
-    surfaceVariant = DarkGray,
-    onSurfaceVariant = LightLightGray,
-    outline = LightGray
-)
+fun dynamicColorSchemeFromSeed(seedColor: Color, isDark: Boolean): ColorScheme {
+    val hct = Hct.fromInt(seedColor.toArgb())
+    val scheme = SchemeTonalSpot(hct, isDark, 0.0)
+    return if (isDark) {
+        darkColorScheme(
+            primary = Color(scheme.primary),
+            onPrimary = Color(scheme.onPrimary),
+            primaryContainer = Color(scheme.primaryContainer),
+            onPrimaryContainer = Color(scheme.onPrimaryContainer),
+            secondary = Color(scheme.secondary),
+            onSecondary = Color(scheme.onSecondary),
+            secondaryContainer = Color(scheme.secondaryContainer),
+            onSecondaryContainer = Color(scheme.onSecondaryContainer),
+            tertiary = Color(scheme.tertiary),
+            onTertiary = Color(scheme.onTertiary),
+            tertiaryContainer = Color(scheme.tertiaryContainer),
+            onTertiaryContainer = Color(scheme.onTertiaryContainer),
+            error = Color(scheme.error),
+            onError = Color(scheme.onError),
+            errorContainer = Color(scheme.errorContainer),
+            onErrorContainer = Color(scheme.onErrorContainer),
+            background = Color(scheme.background),
+            onBackground = Color(scheme.onBackground),
+            surface = Color(scheme.surface),
+            onSurface = Color(scheme.onSurface),
+            surfaceVariant = Color(scheme.surfaceVariant),
+            onSurfaceVariant = Color(scheme.onSurfaceVariant),
+            outline = Color(scheme.outline),
+            outlineVariant = Color(scheme.outlineVariant),
+            scrim = Color(scheme.scrim),
+            inverseSurface = Color(scheme.inverseSurface),
+            inverseOnSurface = Color(scheme.inverseOnSurface),
+            inversePrimary = Color(scheme.inversePrimary),
+            surfaceDim = Color(scheme.surfaceDim),
+            surfaceBright = Color(scheme.surfaceBright),
+            surfaceContainerLowest = Color(scheme.surfaceContainerLowest),
+            surfaceContainerLow = Color(scheme.surfaceContainerLow),
+            surfaceContainer = Color(scheme.surfaceContainer),
+            surfaceContainerHigh = Color(scheme.surfaceContainerHigh),
+            surfaceContainerHighest = Color(scheme.surfaceContainerHighest)
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(scheme.primary),
+            onPrimary = Color(scheme.onPrimary),
+            primaryContainer = Color(scheme.primaryContainer),
+            onPrimaryContainer = Color(scheme.onPrimaryContainer),
+            secondary = Color(scheme.secondary),
+            onSecondary = Color(scheme.onSecondary),
+            secondaryContainer = Color(scheme.secondaryContainer),
+            onSecondaryContainer = Color(scheme.onSecondaryContainer),
+            tertiary = Color(scheme.tertiary),
+            onTertiary = Color(scheme.onTertiary),
+            tertiaryContainer = Color(scheme.tertiaryContainer),
+            onTertiaryContainer = Color(scheme.onTertiaryContainer),
+            error = Color(scheme.error),
+            onError = Color(scheme.onError),
+            errorContainer = Color(scheme.errorContainer),
+            onErrorContainer = Color(scheme.onErrorContainer),
+            background = Color(scheme.background),
+            onBackground = Color(scheme.onBackground),
+            surface = Color(scheme.surface),
+            onSurface = Color(scheme.onSurface),
+            surfaceVariant = Color(scheme.surfaceVariant),
+            onSurfaceVariant = Color(scheme.onSurfaceVariant),
+            outline = Color(scheme.outline),
+            outlineVariant = Color(scheme.outlineVariant),
+            scrim = Color(scheme.scrim),
+            inverseSurface = Color(scheme.inverseSurface),
+            inverseOnSurface = Color(scheme.inverseOnSurface),
+            inversePrimary = Color(scheme.inversePrimary),
+            surfaceDim = Color(scheme.surfaceDim),
+            surfaceBright = Color(scheme.surfaceBright),
+            surfaceContainerLowest = Color(scheme.surfaceContainerLowest),
+            surfaceContainerLow = Color(scheme.surfaceContainerLow),
+            surfaceContainer = Color(scheme.surfaceContainer),
+            surfaceContainerHigh = Color(scheme.surfaceContainerHigh),
+            surfaceContainerHighest = Color(scheme.surfaceContainerHighest)
+        )
+    }
+}
 
 @Composable
 fun YAReaderTheme(
     themeMode: SettingsManager.Theme = SettingsManager.Theme.DAYNIGHT,
-    dynamicColor: Boolean = false,
+    themeColorCode: String = SettingsManager.ThemeColor.DYNAMIC.code,
+    customSeedHex: String = "FF000000",
     content: @Composable () -> Unit
 ) {
     val isDarkTheme = when (themeMode) {
-        SettingsManager.Theme.WHITE, SettingsManager.Theme.LIGHT -> false
-        SettingsManager.Theme.BLACK, SettingsManager.Theme.DARK -> true
+        SettingsManager.Theme.LIGHT -> false
+        SettingsManager.Theme.DARK -> true
         SettingsManager.Theme.DAYNIGHT -> isSystemInDarkTheme()
     }
 
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val log = SRLog.create("theme")
+
+    log.debug("YAReaderTheme: themeMode=$themeMode, themeColorCode=$themeColorCode, customSeedHex=$customSeedHex, isDarkTheme=$isDarkTheme, code=${SettingsManager.ThemeColor.DYNAMIC.code}")
+
+    val colorScheme = when (themeColorCode) {
+        SettingsManager.ThemeColor.DYNAMIC.code -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val context = LocalContext.current
+                log.debug("Using dynamic color scheme from system")
+                if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            } else {
+                if (isDarkTheme) DarkColorScheme else LightColorScheme
+            }
+
         }
-        themeMode == SettingsManager.Theme.WHITE -> WhiteColorScheme
-        themeMode == SettingsManager.Theme.BLACK -> BlackColorScheme
-        themeMode == SettingsManager.Theme.LIGHT -> LightColorScheme
-        themeMode == SettingsManager.Theme.DARK -> DarkColorScheme
-        themeMode == SettingsManager.Theme.DAYNIGHT -> {
+        SettingsManager.ThemeColor.CUSTOM.code -> {
+            val seedInt = try {
+                "#$customSeedHex".toColorInt()
+            } catch (e: Exception) {
+                android.graphics.Color.BLACK
+            }
+            dynamicColorSchemeFromSeed(Color(seedInt), isDarkTheme)
+        }
+        else -> {
             if (isDarkTheme) DarkColorScheme else LightColorScheme
         }
-        else -> LightColorScheme
     }
 
     val view = LocalView.current
@@ -78,13 +157,9 @@ fun YAReaderTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                // Keep for now or use WindowInsetsController for background color if available.
-                // statusBarColor is deprecated but there is no direct replacement for just setting the color
-                // without using insets which might be overkill here.
                 @Suppress("DEPRECATION")
                 window.statusBarColor = colorScheme.surface.toArgb()
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = 
-                    themeMode == SettingsManager.Theme.WHITE || (themeMode == SettingsManager.Theme.DAYNIGHT && !isDarkTheme)
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDarkTheme
             }
         }
     }

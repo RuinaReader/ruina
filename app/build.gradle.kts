@@ -12,7 +12,7 @@ val gitCommitCount = providers.exec {
     commandLine("git", "rev-list", "--count", "HEAD")
 }.standardOutput.asText.map { output ->
     output.trim().toIntOrNull() ?: 0
-}
+}!!
 
 android {
     namespace = "org.eu.nl.syu.yareader"
