@@ -134,15 +134,15 @@ object AudioMetadataParser {
                     try {
                         afd = context.contentResolver.openAssetFileDescriptor(uri, "r")
                         if (afd != null) {
-                            if (afd!!.length > 0L) {
-                                retriever.setDataSource(afd!!.fileDescriptor, afd!!.startOffset, afd!!.length)
+                            if (afd.length > 0L) {
+                                retriever.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                             } else {
-                                retriever.setDataSource(afd!!.fileDescriptor)
+                                retriever.setDataSource(afd.fileDescriptor)
                             }
                         } else {
                             pfd = context.contentResolver.openFileDescriptor(uri, "r")
                             if (pfd != null) {
-                                retriever.setDataSource(pfd!!.fileDescriptor)
+                                retriever.setDataSource(pfd.fileDescriptor)
                             } else {
                                 retriever.setDataSource(context, uri)
                             }

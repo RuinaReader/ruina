@@ -56,7 +56,7 @@ fun AudiobookChaptersScreen(
                     onChapterClick(index)
                 }
             )
-            Divider()
+            HorizontalDivider()
         }
     }
 }

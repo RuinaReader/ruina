@@ -134,13 +134,13 @@ fun DebugBookInfoScreen(
         accessor.runWithService(object : DBServiceAccessor.Callback {
             override fun run(binder: DBServiceBinder) {
                 binder.getCurrentBook(object : DBService.StringResultCallback {
-                    override fun onResult(resultPath: String) {
-                        pathQuery = resultPath
-                        if (resultPath.isBlank()) {
+                    override fun onResult(result: String) {
+                        pathQuery = result
+                        if (result.isBlank()) {
                             statusText = "No current book stored."
                             dumpText = ""
                         } else {
-                            loadByPath(resultPath)
+                            loadByPath(result)
                         }
                     }
                 })

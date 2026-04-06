@@ -340,7 +340,7 @@ class FolderBrowseViewModel : androidx.lifecycle.ViewModel() {
                     FileSortType.SortByType -> java.io.File(it.displayName).extension.lowercase()
                     FileSortType.SortBySize -> it.size.toString()
                     FileSortType.SortByDate -> it.modified.toString()
-                } }) ?: emptyList()
+                } })
 
             val items = if (sortDescending) children.asReversed() else children
             _state.value = BrowseState(
