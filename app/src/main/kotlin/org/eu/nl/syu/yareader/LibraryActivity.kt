@@ -488,7 +488,17 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
 
-            LaunchedEffect(startDestination, initialBookPathRaw, initialBookIdRaw, mStartupMode) {
+            LaunchedEffect(
+                startupState.isReady,
+                startDestination,
+                initialRouteRaw,
+                initialBookPathRaw,
+                initialBookIdRaw,
+                restoredReaderPathRaw,
+                mStartupMode
+            ) {
+                if (!startupState.isReady) return@LaunchedEffect
+
                 val shouldOpenReader = mStartupMode == ReaderStartupMode.LAST_BOOK ||
                     !restoredReaderPathRaw.isNullOrEmpty() ||
                     (!initialBookPathRaw.isNullOrEmpty() &&
