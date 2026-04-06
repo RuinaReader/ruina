@@ -1,5 +1,4 @@
 package org.eu.nl.syu.yareader.ui.screens.library
-
 import android.graphics.Color
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,11 +47,15 @@ internal fun bookCoverFallbackForegroundArgb(backgroundArgb: Int): Int {
 @Composable
 internal fun BookCoverFallback(
     bookInfo: BookInfo,
+    // If provided, use this glyph instead of computing one locally. This allows
+    // callers (for example BookCoverManager) to provide a canonical glyph so
+    // UI and generated fallback bitmaps match.
+    fallbackGlyphOverride: String? = null,
     modifier: Modifier = Modifier
 ) {
     val background = ComposeColor(bookCoverFallbackBackgroundArgb(bookInfo))
     val foreground = ComposeColor(bookCoverFallbackForegroundArgb(background.toArgb()))
-    val glyph = bookCoverFallbackGlyph(bookInfo)
+    val glyph = fallbackGlyphOverride ?: bookCoverFallbackGlyph(bookInfo)
 
     Surface(
         modifier = modifier,

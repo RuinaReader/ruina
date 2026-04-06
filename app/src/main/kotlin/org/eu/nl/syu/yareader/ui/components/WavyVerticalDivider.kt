@@ -11,20 +11,20 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun WavyDivider(
+fun WavyVerticalDivider(
     modifier: Modifier = Modifier,
     waveColor: Color = MaterialTheme.colorScheme.outlineVariant,
-    waveLength: Float = 40f,
-    waveHeight: Float = 10f
+    waveLength: Float = 24f,
+    waveHeight: Float = 8f
 ) {
     Canvas(modifier = modifier) {
         val path = Path().apply {
-            moveTo(0f, size.height / 2)
-            var x = 0f
-            while (x < size.width) {
-                relativeQuadraticTo(waveLength / 4, -waveHeight, waveLength / 2, 0f)
-                relativeQuadraticTo(waveLength / 4, waveHeight, waveLength / 2, 0f)
-                x += waveLength
+            moveTo(size.width / 2, 0f)
+            var y = 0f
+            while (y < size.height) {
+                relativeQuadraticTo(-waveHeight, waveLength / 4, 0f, waveLength / 2)
+                relativeQuadraticTo(waveHeight, waveLength / 4, 0f, waveLength / 2)
+                y += waveLength
             }
         }
         drawPath(

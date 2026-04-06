@@ -92,6 +92,9 @@ import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.incognitoTopAppBarWindowInsets
 import java.util.*
 
 sealed class SettingsSubScreen {
@@ -113,6 +116,7 @@ sealed class SettingsSubScreen {
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    showIncognitoStrip: Boolean = false,
     onBack: () -> Unit
 ) {
     var currentScreen by remember { mutableStateOf<SettingsSubScreen>(SettingsSubScreen.Main) }
@@ -147,8 +151,10 @@ fun SettingsScreen(
     }
 
     Scaffold(
+        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
+                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
                 title = {
                     Text(
                         when (val screen = currentScreen) {
@@ -183,7 +189,7 @@ fun SettingsScreen(
             )
         }
     ) { padding ->
-        Box(modifier = Modifier.padding(padding)) {
+        Box(modifier = Modifier.padding(padding).incognitoStatusBarsPadding(showIncognitoStrip)) {
             when (val screen = currentScreen) {
                 is SettingsSubScreen.Main -> MainSettings(viewModel, ::navigateTo)
                 is SettingsSubScreen.General -> GeneralSettings(viewModel)

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">YAReader</string>
+    <string name="incognito_mode">Режим инкогнито</string>
     <string name="action_none">(Нет действия)</string>
     <string name="action_repeat">(автоповтор)</string>
     <string name="action_pagedown">На следующую страницу</string>

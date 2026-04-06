@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,12 +60,14 @@ import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.audio.audioBaseName
 import org.eu.nl.syu.yareader.audio.parseAudioName
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
 import org.eu.nl.syu.yareader.viewmodel.AudiobookDetailsViewModel
 import java.util.Locale
 
 @Composable
 fun AudiobookChaptersScreen(
     bookId: Long,
+    showIncognitoStrip: Boolean = false,
     onBack: () -> Unit,
     onOpenChapter: (Int) -> Unit,
     viewModel: AudiobookDetailsViewModel = viewModel()
@@ -86,7 +87,7 @@ fun AudiobookChaptersScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
+                    .incognitoStatusBarsPadding(showIncognitoStrip)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)

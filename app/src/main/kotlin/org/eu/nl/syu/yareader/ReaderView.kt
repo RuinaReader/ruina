@@ -1720,12 +1720,14 @@ class ReaderView : SurfaceView, Recyclable {
             val infoToSave = BookInfo(mBookInfo!!)
             dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                 override fun run(binder: DBServiceBinder) {
-                    binder.saveBookInfo(infoToSave)
-                    infoToSave.fileInfo.pathNameWA?.let {
-                        binder.setCurrentBook(
-                            it,
-                            Utils.timeStamp()
-                        )
+                    if (!isIncognitoMode()) {
+                        binder.saveBookInfo(infoToSave)
+                        infoToSave.fileInfo.pathNameWA?.let {
+                            binder.setCurrentBook(
+                                it,
+                                Utils.timeStamp()
+                            )
+                        }
                     }
                 }
             })
@@ -2924,7 +2926,9 @@ class ReaderView : SurfaceView, Recyclable {
                             // Save it right away if it's new to get an ID
                             dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                                 override fun run(binder: DBServiceBinder) {
-                                    binder.saveBookInfo(bi)
+                                    if (!isIncognitoMode()) {
+                                        binder.saveBookInfo(bi)
+                                    }
                                 }
                             })
                         }
@@ -3036,7 +3040,7 @@ class ReaderView : SurfaceView, Recyclable {
      * not just the last debounced checkpoint.
      */
     private fun saveCurrentBookInfo() {
-        if (mBookOpened) {
+        if (mBookOpened && !isIncognitoMode()) {
             updateReadingTimeInBookInfo()
             // Capture current position from engine before saving.
             // getCurrentPositionBookmark() must run on background thread.
@@ -3056,7 +3060,9 @@ class ReaderView : SurfaceView, Recyclable {
                     bi.updateAccess()
                     dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                         override fun run(binder: DBServiceBinder) {
-                            binder.saveBookInfo(bi)
+                            if (!isIncognitoMode()) {
+                                binder.saveBookInfo(bi)
+                            }
                         }
                     })
                 }
@@ -4630,7 +4636,7 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun savePositionBookmark(bmk: Bookmark?) {
-        if (null != bmk && mBookOpened) {
+        if (null != bmk && mBookOpened && !isIncognitoMode()) {
             mBookInfo?.let {
                 if (mLastSavedBookmark?.startPos != bmk.startPos) {
                     it.setLastPosition(bmk)
@@ -5091,6 +5097,7 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun startBookReadingStats() {
+        if (isIncognitoMode()) return
         if (!shouldTrackReadingTime()) return
         if (mBookReadingStartTime == 0L) {
             mBookReadingStartTime = mReaderReadingStatsHelper.startReading(mBookReadingStartTime)
@@ -5099,6 +5106,10 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun stopBookReadingStats() {
+        if (isIncognitoMode()) {
+            mBookReadingStartTime = 0L
+            return
+        }
         if (mBookReadingStartTime > 0L) {
             val (newStartTime, newDuration) = mReaderReadingStatsHelper.stopReading(
                 currentStartTime = mBookReadingStartTime,
@@ -5112,6 +5123,7 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun updateBookReadingStats() {
+        if (isIncognitoMode()) return
         if (mBookReadingStartTime > 0L) {
             val oldDuration = bookReadingDuration
             val (newStartTime, newDuration) = mReaderReadingStatsHelper.updateReading(
@@ -5134,6 +5146,7 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun saveReadingSessionToDb(startUptime: Long, duration: Long) {
+        if (isIncognitoMode()) return
         if (duration < 1000) return // Ignore very short sessions
         val bookId = mBookInfo?.id ?: 0
         if (bookId <= 0) {
@@ -5184,6 +5197,10 @@ class ReaderView : SurfaceView, Recyclable {
                 })
             }
         }
+    }
+
+    private fun isIncognitoMode(): Boolean {
+        return activityControl?.isIncognitoMode() == true
     }
 
 

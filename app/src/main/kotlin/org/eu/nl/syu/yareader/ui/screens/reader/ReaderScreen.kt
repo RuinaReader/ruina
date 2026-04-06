@@ -177,6 +177,7 @@ fun ReaderScreen(
     searchDbServiceAccessor: DBServiceAccessor? = null,
     searchDocView: LVDocViewWrapper? = null,
     searchBookInfo: BookInfo? = null,
+    incognitoMode: Boolean = false,
     onSearchResultClick: (SearchResultItem) -> Unit = {},
     onBookmarkOpen: (Bookmark) -> Unit = {},
     onBookmarkEdit: (Bookmark) -> Unit = {},
@@ -374,7 +375,7 @@ fun ReaderScreen(
     val tapZoneVisible = readerViewModel.tapZoneOverlayState.value.visible
     val shouldPauseTimer = showReaderMenu || showExitConfirm || showReaderToc || showReaderGo ||
             showReaderStyle || showReaderSelection || showReaderSearch ||
-            showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible
+            showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible || incognitoMode
     LaunchedEffect(shouldPauseTimer) {
         if (shouldPauseTimer) {
             onPauseReadingTimer()

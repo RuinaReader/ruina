@@ -43,6 +43,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 
 class BookCoverManager(
     private val context: Context,
@@ -310,6 +312,8 @@ class BookCoverManager(
     companion object {
         private val log = SRLog.create("bcover")
         private val bitmapCacheLocker = Any()
+        private val fallbackGlyphLocker = Any()
+        private val fallbackGlyphMap = HashMap<String, String>()
         private val pendingRequestsLocker = Any()
         private val pendingCoverRequests = HashMap<String, MutableList<BookCoverDrawableResultCallback>>()
         private val NO_OP_DRAWABLE_RESULT = object : BookCoverDrawableResultCallback {
@@ -336,6 +340,24 @@ class BookCoverManager(
         }
     }
 
+    /**
+     * Return a canonical fallback glyph for the given book. If a glyph was
+     * previously used to generate a fallback bitmap for this book, that glyph is
+     * returned so UI fallback rendering matches generated images.
+     */
+    fun getFallbackGlyph(bookInfo: BookInfo): String {
+        val key = warmUpCacheKey(bookInfo)
+        synchronized(fallbackGlyphLocker) {
+            val existing = fallbackGlyphMap[key]
+            if (existing != null) return existing
+        }
+        val computed = bookCoverFallbackGlyph(bookInfo)
+        synchronized(fallbackGlyphLocker) {
+            fallbackGlyphMap[key] = computed
+        }
+        return computed
+    }
+
     private fun warmUpCacheKey(bookInfo: BookInfo): String {
         val fileInfo = bookInfo.fileInfo
         return fileInfo.pathNameWA
@@ -346,7 +368,7 @@ class BookCoverManager(
     }
 
     private fun makeCoverDrawable(bitmap: Bitmap, bookInfo: BookInfo): Drawable {
-        var drawable: Drawable = BitmapDrawable(context.resources, bitmap)
+        var drawable: Drawable = bitmap.toDrawable(context.resources)
         if (!isBookProbablyReadableFast(bookInfo.fileInfo)) {
             drawable = UnavailableDrawable(
                 context,
@@ -362,7 +384,7 @@ class BookCoverManager(
             return null
         }
 
-        val bitmap = Bitmap.createBitmap(maxWidth, maxHeight, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(maxWidth, maxHeight)
         val canvas = Canvas(bitmap)
 
         val backgroundArgb = bookCoverFallbackBackgroundArgb(bookInfo)
@@ -380,7 +402,10 @@ class BookCoverManager(
             paint
         )
 
-        val glyph = bookCoverFallbackGlyph(bookInfo)
+        // Use the canonical glyph so the bitmap renderer and UI agree.
+        val glyph = getFallbackGlyph(bookInfo)
+        // Log the glyph used to create the fallback bitmap so we can trace mismatches
+        log.debug("createFallbackCoverBitmap: glyph='${glyph}', id=${bookInfo.id}, title='${bookInfo.title}', file='${bookInfo.fileInfo.fileName}'")
         paint.color = bookCoverFallbackForegroundArgb(backgroundArgb)
         paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         paint.textAlign = Paint.Align.CENTER

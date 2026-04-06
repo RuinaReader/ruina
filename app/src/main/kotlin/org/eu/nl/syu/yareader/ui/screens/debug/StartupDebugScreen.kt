@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -20,10 +19,12 @@ import org.eu.nl.syu.yareader.viewmodel.StartupPhase
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.viewmodel.StartupViewModel
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
 
 @Composable
 fun StartupDebugScreen(
     startupViewModel: StartupViewModel,
+    showIncognitoStrip: Boolean = false,
     onNavigateBack: () -> Unit
 ) {
     val seqTrigger = remember { mutableStateOf(0) }
@@ -62,7 +63,7 @@ fun StartupDebugScreen(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+    Surface(modifier = Modifier.fillMaxSize().incognitoStatusBarsPadding(showIncognitoStrip)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

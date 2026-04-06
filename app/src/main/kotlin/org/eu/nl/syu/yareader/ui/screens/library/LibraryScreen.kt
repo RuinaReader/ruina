@@ -1,7 +1,9 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import android.annotation.SuppressLint
-import android.graphics.Color
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,43 +15,39 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TabRowDefaults.SecondaryIndicator
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,8 +59,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,7 +71,8 @@ import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.components.WavyDivider
+import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
 
@@ -89,6 +88,9 @@ fun LibraryScreen(
     onShowHistory: () -> Unit,
     onShowBookmarks: () -> Unit,
     onShowDebug: () -> Unit,
+    incognitoMode: Boolean,
+    showIncognitoStrip: Boolean = false,
+    onToggleIncognito: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenBrowse: () -> Unit,
     onOpenAudiobookPlayer: (Long) -> Unit,
@@ -103,6 +105,7 @@ fun LibraryScreen(
     onDeleteBooks: (Collection<BookInfo>) -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, 3)) }
+    var isLibrarySelectionMode by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
     val destinations = listOf(
@@ -134,6 +137,7 @@ fun LibraryScreen(
     }
 
     Scaffold(
+        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
         bottomBar = {
             NavigationBar {
                 destinations.forEachIndexed { index, destination ->
@@ -169,11 +173,15 @@ fun LibraryScreen(
                     onOpenBookInfo = onOpenBookInfo,
                     onRemoveBookFromRecent = onRemoveBookFromRecent,
                     onDeleteBooks = onDeleteBooks,
+                    isSelectionMode = isLibrarySelectionMode,
+                    onSelectionModeChanged = { isLibrarySelectionMode = it },
                     onOpenImport = onOpenImport,
                     onOpenBrowse = onOpenBrowse
                 )
                 2 -> AudiobooksScreen(onOpenAudiobook = onOpenAudiobookPlayer)
                 3 -> MoreScreen(
+                    incognitoMode = incognitoMode,
+                    onToggleIncognito = onToggleIncognito,
                     onShowBookmarks = onShowBookmarks,
                     onShowHistory = onShowHistory,
                     onShowSettings = onShowSettings,
@@ -316,7 +324,6 @@ private fun HistoryFeedCard(
     }
 }
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 private fun LibraryTabScreen(
     activity: FragmentActivity,
@@ -327,57 +334,140 @@ private fun LibraryTabScreen(
     onOpenBookInfo: (BookInfo) -> Unit,
     onRemoveBookFromRecent: (BookInfo) -> Unit,
     onDeleteBooks: (Collection<BookInfo>) -> Unit,
+    isSelectionMode: Boolean,
+    onSelectionModeChanged: (Boolean) -> Unit,
     onOpenImport: () -> Unit,
     onOpenBrowse: () -> Unit
 ) {
-    var showImportChoice by rememberSaveable { mutableStateOf(false) }
+    var isFabExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(isSelectionMode) {
+        if (isSelectionMode) {
+            isFabExpanded = false
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        LibraryCatalogScreen(
+            activity = activity,
+            viewModel = viewModel,
+            bookCoverManager = bookCoverManager,
+            tapAction = tapAction,
+            onOpenBook = onOpenBook,
+            onOpenBookInfo = onOpenBookInfo,
+            onDeleteBooks = onDeleteBooks,
+            onSelectionModeChanged = onSelectionModeChanged
+        )
 
-    Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showImportChoice = true }) {
-                Icon(Icons.Outlined.FileUpload, contentDescription = stringResource(R.string.action_import))
+        if (isFabExpanded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.28f))
+            )
+        }
+
+        ExpandableLibraryFabMenu(
+            modifier = Modifier.align(Alignment.BottomEnd),
+            visible = !isSelectionMode,
+            expanded = isFabExpanded,
+            onExpandedChanged = { isFabExpanded = it },
+            onOpenImport = onOpenImport,
+            onOpenBrowse = onOpenBrowse
+        )
+    }
+}
+
+@Composable
+private fun ExpandableLibraryFabMenu(
+    modifier: Modifier = Modifier,
+    visible: Boolean,
+    expanded: Boolean,
+    onExpandedChanged: (Boolean) -> Unit,
+    onOpenImport: () -> Unit,
+    onOpenBrowse: () -> Unit
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (visible && expanded) 45f else 0f,
+        label = "library_fab_rotation"
+    )
+
+    Column(
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.padding(16.dp)
+    ) {
+        AnimatedVisibility(
+            visible = visible && expanded,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(bottom = 4.dp)
+            ) {
+                SmallFloatingActionButton(
+                    onClick = {
+                        onExpandedChanged(false)
+                        onOpenBrowse()
+                    },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FolderOpen,
+                            contentDescription = stringResource(R.string.tab_browse)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = stringResource(R.string.tab_browse))
+                    }
+                }
+
+                SmallFloatingActionButton(
+                    onClick = {
+                        onExpandedChanged(false)
+                        onOpenImport()
+                    },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FileUpload,
+                            contentDescription = stringResource(R.string.action_import)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = stringResource(R.string.action_import))
+                    }
+                }
             }
         }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-        ) {
-            LibraryCatalogScreen(
-                activity = activity,
-                viewModel = viewModel,
-                bookCoverManager = bookCoverManager,
-                tapAction = tapAction,
-                onOpenBook = onOpenBook,
-                onOpenBookInfo = onOpenBookInfo,
-                onDeleteBooks = onDeleteBooks
-            )
-        }
 
-            if (showImportChoice) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showImportChoice = false },
-                title = { Text(stringResource(R.string.import_or_browse)) },
-                text = { Text(stringResource(R.string.import_or_browse_message)) },
-                confirmButton = {
-                    androidx.compose.material3.TextButton(onClick = {
-                        showImportChoice = false
-                        onOpenImport()
-                    }) { Text(stringResource(R.string.action_import)) }
-                },
-                dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = {
-                        showImportChoice = false
-                        onOpenBrowse()
-                    }) { Text(stringResource(R.string.tab_browse)) }
-                }
-            )
+        if (visible) {
+            FloatingActionButton(
+                onClick = { onExpandedChanged(!expanded) },
+                containerColor = MaterialTheme.colorScheme.primary
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.import_or_browse),
+                    modifier = Modifier.rotate(rotation)
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun MoreScreen(
+    incognitoMode: Boolean,
+    onToggleIncognito: () -> Unit,
     onShowBookmarks: () -> Unit,
     onShowHistory: () -> Unit,
     onShowSettings: () -> Unit,
@@ -385,6 +475,7 @@ private fun MoreScreen(
     onShowDebug: () -> Unit
 ) {
     val items = listOfNotNull(
+        MoreItem(stringResource(R.string.incognito_mode), Icons.Outlined.VisibilityOff, onToggleIncognito, trailingSwitch = true, switchChecked = incognitoMode),
         MoreItem(stringResource(R.string.action_bookmarks), Icons.Outlined.Bookmark, onShowBookmarks),
         MoreItem(stringResource(R.string.reading_history), Icons.Outlined.History, onShowHistory),
         MoreItem(stringResource(R.string.action_settings), Icons.Outlined.Settings, onShowSettings),
@@ -414,7 +505,7 @@ private fun MoreScreen(
             }
         }
 
-        WavyDivider(
+        WavyHorizontalDivider(
             modifier = Modifier.fillMaxWidth().height(10.dp)
         )
 
@@ -431,6 +522,14 @@ private fun MoreScreen(
                         headlineContent = { Text(item.label) },
                         leadingContent = {
                             Icon(imageVector = item.icon, contentDescription = item.label, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            if (item.trailingSwitch) {
+                                Switch(
+                                    checked = item.switchChecked,
+                                    onCheckedChange = { item.onClick() }
+                                )
+                            }
                         }
                     )
                 }
@@ -442,7 +541,9 @@ private fun MoreScreen(
 private data class MoreItem(
     val label: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
+    val trailingSwitch: Boolean = false,
+    val switchChecked: Boolean = false
 )
 
 private fun formatDuration(millis: Long): String {

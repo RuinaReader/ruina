@@ -34,20 +34,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.components.WavyDivider
+import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.incognitoTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
     version: String,
+    showIncognitoStrip: Boolean = false,
     onNavigateBack: () -> Unit
-) {
+    ) {
     val context = LocalContext.current
 
     Scaffold(
+        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.title_activity_about)) },
+                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -60,6 +66,7 @@ fun AboutScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .incognitoStatusBarsPadding(showIncognitoStrip)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -88,7 +95,7 @@ fun AboutScreen(
 
             Text(stringResource(R.string.app_name), fontSize = 28.sp, fontWeight = FontWeight.Bold)
 
-            WavyDivider(
+            WavyHorizontalDivider(
                 modifier = Modifier.fillMaxWidth().height(10.dp)
             )
 
@@ -97,7 +104,7 @@ fun AboutScreen(
                 Text(stringResource(R.string.build_type_s, BuildConfig.BUILD_TYPE), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            WavyDivider(
+            WavyHorizontalDivider(
                 modifier = Modifier.fillMaxWidth().height(10.dp)
             )
 

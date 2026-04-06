@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
 import org.eu.nl.syu.yareader.BackgroundThread
 import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.R
@@ -92,6 +93,7 @@ import java.io.File
 fun FolderViewScreen(
     activity: FragmentActivity,
     bookCoverManager: BookCoverManager?,
+    showIncognitoStrip: Boolean = false,
 ) {
     val context = LocalContext.current
     val lazyListState = rememberLazyListState()
@@ -292,6 +294,7 @@ fun FolderViewScreen(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
                 }
             }
+            , modifier = Modifier.incognitoStatusBarsPadding(showIncognitoStrip)
         )
     }
 }

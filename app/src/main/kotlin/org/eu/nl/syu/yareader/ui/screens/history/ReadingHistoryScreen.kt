@@ -36,6 +36,8 @@ import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitBookReadingHistory
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
+import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.incognitoTopAppBarWindowInsets
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.max
@@ -105,6 +107,7 @@ private fun getDayBoundaries(timestamp: Long): Pair<Long, Long> {
 fun ReadingHistoryScreen(
     dbServiceAccessor: DBServiceAccessor?,
     bookId: Long? = null,
+    showIncognitoStrip: Boolean = false,
     onNavigateBack: () -> Unit
 ) {
     var readingSessions by remember { mutableStateOf<List<ReadingSession>>(emptyList()) }
@@ -129,9 +132,11 @@ fun ReadingHistoryScreen(
     }
 
     Scaffold(
+        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
                 title = { Text(if (bookId != null) "${stringResource(R.string.reading_history)} (Book)" else stringResource(R.string.reading_history)) },
+                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")

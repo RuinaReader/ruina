@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,12 +33,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +81,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -93,6 +96,10 @@ import org.eu.nl.syu.yareader.ImageExporter
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.incognitoTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.WavyVerticalDivider
 import java.math.BigDecimal
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -108,7 +115,8 @@ private val bookInfoLog = SRLog.create("BookInfoScreen")
 private enum class PendingExitAction {
     Close,
     OpenBook,
-    ShowHistory
+    ShowHistory,
+    Delete
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,10 +124,12 @@ private enum class PendingExitAction {
 fun BookInfoScreen(
     initialBookInfo: BookInfo,
     bookCoverManager: BookCoverManager?,
+    showIncognitoStrip: Boolean = false,
     ignoreReadingTimeWhenFinished: Boolean = true,
     isCurrentScreen: Boolean = true,
     onClose: () -> Unit,
     onOpenBook: (BookInfo) -> Unit,
+    onDeleteBook: (BookInfo) -> Unit,
     onInfoChanged: (BookInfo) -> Unit,
     onShowReadingHistory: (BookInfo) -> Unit,
     onShowBookmarks: (BookInfo) -> Unit
@@ -135,6 +145,7 @@ fun BookInfoScreen(
     var statusOrdinal by remember { mutableIntStateOf(initialBookInfo.readingStatus.ordinal) }
     var statusMenuExpanded by remember { mutableStateOf(false) }
     var showUnsavedChangesDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showCoverPreview by remember { mutableStateOf(false) }
     var pendingExitAction by remember { mutableStateOf<PendingExitAction?>(null) }
     var lastAppliedBookInfo by remember {
@@ -293,6 +304,7 @@ fun BookInfoScreen(
                 PendingExitAction.Close -> onClose()
                 PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
                 PendingExitAction.ShowHistory -> onShowReadingHistory(BookInfo(lastAppliedBookInfo))
+                PendingExitAction.Delete -> showDeleteConfirmDialog = true
             }
         }
     }
@@ -337,6 +349,7 @@ fun BookInfoScreen(
                         PendingExitAction.Close -> onClose()
                         PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
                         PendingExitAction.ShowHistory -> onShowReadingHistory(BookInfo(lastAppliedBookInfo))
+                        PendingExitAction.Delete -> showDeleteConfirmDialog = true
                         null -> {}
                     }
                 }) {
@@ -353,6 +366,7 @@ fun BookInfoScreen(
                             PendingExitAction.Close -> onClose()
                             PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
                             PendingExitAction.ShowHistory -> onShowReadingHistory(BookInfo(lastAppliedBookInfo))
+                            PendingExitAction.Delete -> showDeleteConfirmDialog = true
                             null -> {}
                         }
                     }) {
@@ -369,7 +383,29 @@ fun BookInfoScreen(
         )
     }
 
+    if (showDeleteConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmDialog = false },
+            title = { Text(stringResource(R.string.confirmation)) },
+            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_this_book_)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirmDialog = false
+                    onDeleteBook(BookInfo(lastAppliedBookInfo))
+                }) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
     Scaffold(
+        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState)
         },
@@ -385,6 +421,7 @@ fun BookInfoScreen(
         },
         topBar = {
             TopAppBar(
+                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
                 title = { Text(stringResource(R.string.title_dialog_bookinfo)) },
                 navigationIcon = {
                     IconButton(onClick = { requestExit(PendingExitAction.Close) }) {
@@ -395,22 +432,10 @@ fun BookInfoScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { requestExit(PendingExitAction.ShowHistory) }) {
-                        Icon(
-                            imageVector = Icons.Filled.History,
-                            contentDescription = stringResource(R.string.reading_history)
-                        )
-                    }
                     IconButton(onClick = { onShowBookmarks(BookInfo(lastAppliedBookInfo)) }) {
                         Icon(
                             imageVector = Icons.Filled.Bookmark,
                             contentDescription = stringResource(R.string.action_bookmarks)
-                        )
-                    }
-                    IconButton(onClick = { requestExit(PendingExitAction.OpenBook) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_action_go),
-                            contentDescription = stringResource(R.string.open)
                         )
                     }
                 }
@@ -430,7 +455,7 @@ fun BookInfoScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp),
-                    verticalAlignment = Alignment.Top
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     BookInfoCover(
                         book = initialBookInfo,
@@ -441,7 +466,7 @@ fun BookInfoScreen(
                             .height(LibraryUiDefaults.BOOK_INFO_COVER_HEIGHT)
                             .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
                     )
-                    Spacer(modifier = Modifier.size(12.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         val progressHundredths = currentReadingPercentHundredths()
                         val progressLabel = "${readingPositionPercent(progressHundredths)}%"
@@ -499,6 +524,70 @@ fun BookInfoScreen(
                 }
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = { requestExit(PendingExitAction.OpenBook) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.action_read),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+
+                WavyVerticalDivider(modifier = Modifier.height(40.dp))
+
+                TextButton(
+                    onClick = { requestExit(PendingExitAction.ShowHistory) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Filled.History,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.action_history),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+
+                WavyVerticalDivider(modifier = Modifier.height(40.dp))
+
+                TextButton(
+                    onClick = { requestExit(PendingExitAction.Delete) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.delete),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
             Text(text = stringResource(R.string.reading_status), style = MaterialTheme.typography.titleSmall)
             ExposedDropdownMenuBox(
                 expanded = statusMenuExpanded,
@@ -678,6 +767,7 @@ fun BookInfoScreen(
         BookCoverPreviewDialog(
             book = initialBookInfo,
             bookCoverManager = bookCoverManager,
+            showIncognitoStrip = showIncognitoStrip,
             onDismiss = { showCoverPreview = false }
         )
     }
@@ -814,7 +904,8 @@ private fun BookInfoCover(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            BookCoverFallback(bookInfo = book, modifier = Modifier.fillMaxSize())
+            val glyph = bookCoverManager?.getFallbackGlyph(book)
+            BookCoverFallback(bookInfo = book, fallbackGlyphOverride = glyph, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -823,6 +914,7 @@ private fun BookInfoCover(
 private fun BookCoverPreviewDialog(
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
+    showIncognitoStrip: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val isDarkTheme = isSystemInDarkTheme()
@@ -855,10 +947,10 @@ private fun BookCoverPreviewDialog(
             // Close button
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(12.dp)
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                    .incognitoStatusBarsPadding(showIncognitoStrip)
+                        .padding(12.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
@@ -907,7 +999,7 @@ private fun BookCoverPreviewDialog(
                 },
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .statusBarsPadding()
+                    .incognitoStatusBarsPadding(showIncognitoStrip)
                     .padding(12.dp)
             ) {
                 Icon(
@@ -964,6 +1056,32 @@ private fun readingPositionPercent(percentHundredths: Int): String {
         (normalized / 100).toString()
     } else {
         String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+    }
+}
+
+@Composable
+private fun ActionBarButton(
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(imageVector = icon, contentDescription = null)
+            Text(text = label, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 

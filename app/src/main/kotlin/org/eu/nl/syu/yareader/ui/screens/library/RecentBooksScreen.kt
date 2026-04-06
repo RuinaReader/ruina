@@ -79,7 +79,6 @@ fun RecentBookItem(
     onRemoveBookFromRecent: () -> Unit,
     onDeleteBook: () -> Unit
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     var showRemoveDialog by remember { mutableStateOf(false) }
 
     if (showRemoveDialog) {
@@ -106,47 +105,18 @@ fun RecentBookItem(
         )
     }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-        LibraryBookItem(
-            book = book,
-            bookCoverManager = bookCoverManager,
-            coverHeight = LibraryUiDefaults.RECENT_COVER_HEIGHT,
-            isSelectionMode = false,
-            selected = false,
-            onClick = {
-                when (tapAction) {
-                    LibraryBookTapAction.OpenBook -> onOpenBook()
-                    LibraryBookTapAction.OpenBookInfo -> onOpenBookInfo()
-                }
-            },
-            onLongClick = { menuExpanded = true }
-        )
-
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false }
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_open_book)) },
-                onClick = {
-                    menuExpanded = false
-                    onOpenBook()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.book_info)) },
-                onClick = {
-                    menuExpanded = false
-                    onOpenBookInfo()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.remove_book)) },
-                onClick = {
-                    menuExpanded = false
-                    showRemoveDialog = true
-                }
-            )
-        }
-    }
+    LibraryBookItem(
+        book = book,
+        bookCoverManager = bookCoverManager,
+        coverHeight = LibraryUiDefaults.RECENT_COVER_HEIGHT,
+        isSelectionMode = false,
+        selected = false,
+        onClick = {
+            when (tapAction) {
+                LibraryBookTapAction.OpenBook -> onOpenBook()
+                LibraryBookTapAction.OpenBookInfo -> onOpenBookInfo()
+            }
+        },
+        onLongClick = { }
+    )
 }

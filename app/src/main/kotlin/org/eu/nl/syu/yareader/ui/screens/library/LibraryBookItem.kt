@@ -142,24 +142,22 @@ internal fun LibraryBookCover(
     }
 
     LaunchedEffect(book.id, bookCoverManager, coverWidthPx, coverHeightPx) {
-        if (bookCoverManager != null) {
-            bookCoverManager.getBookCoverDrawable(
-                book,
-                coverWidthPx,
-                coverHeightPx,
-                object : BookCoverManager.BookCoverDrawableResultCallback {
-                    override fun onResult(drawable: android.graphics.drawable.Drawable?) {
-                        val loadedBitmap = if (drawable is BitmapDrawable) {
-                            drawable.bitmap
-                        } else {
-                            null
-                        }
-                        bitmap = loadedBitmap
-                        onBitmapLoaded?.invoke(loadedBitmap)
+        bookCoverManager?.getBookCoverDrawable(
+            book,
+            coverWidthPx,
+            coverHeightPx,
+            object : BookCoverManager.BookCoverDrawableResultCallback {
+                override fun onResult(drawable: android.graphics.drawable.Drawable?) {
+                    val loadedBitmap = if (drawable is BitmapDrawable) {
+                        drawable.bitmap
+                    } else {
+                        null
                     }
+                    bitmap = loadedBitmap
+                    onBitmapLoaded?.invoke(loadedBitmap)
                 }
-            )
-        }
+            }
+        )
     }
 
     Surface(
@@ -179,7 +177,10 @@ internal fun LibraryBookCover(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            BookCoverFallback(bookInfo = book, modifier = Modifier.fillMaxSize())
+            // Prefer glyph computed by BookCoverManager when available to keep
+            // generated fallback bitmaps and UI fallback glyphs consistent.
+            val fallbackGlyph = bookCoverManager?.getFallbackGlyph(book)
+            BookCoverFallback(bookInfo = book, fallbackGlyphOverride = fallbackGlyph, modifier = Modifier.fillMaxSize())
         }
     }
 }

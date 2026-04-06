@@ -19,6 +19,16 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -29,6 +39,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
@@ -38,7 +54,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
@@ -152,6 +172,10 @@ open class LibraryActivity : AppCompatActivity() {
 
         override fun setSettings(props: SRProperties, notify: Boolean) {
             mSettingsManager?.setSettings(props, notify)
+        }
+
+        override fun isIncognitoMode(): Boolean {
+            return mSettingsManager?.properties?.getBool(PropNames.App.INCOGNITO_MODE, false) ?: false
         }
 
         override fun getScreenBacklightLevel(): Int = -1
@@ -478,9 +502,11 @@ open class LibraryActivity : AppCompatActivity() {
 
             val resolvingLastBook by readerViewModel.resolvingLastBook
             val selectedBookId by viewModel.selectedBookId.collectAsState()
+            val incognitoMode by viewModel.incognitoMode.collectAsState()
             val libraryRefreshRequestToken by readerViewModel.libraryRefreshRequestToken
             var initialSearchDispatched by remember { mutableStateOf(false) }
             val currentBackStackEntry by navController.currentBackStackEntryAsState()
+            val showIncognitoStrip = incognitoMode && currentBackStackEntry?.destination?.route?.startsWith("reader") != true
 
             LaunchedEffect(libraryRefreshRequestToken) {
                 if (libraryRefreshRequestToken > 0) {
@@ -624,25 +650,38 @@ open class LibraryActivity : AppCompatActivity() {
             YAReaderTheme(themeMode = theme, dynamicColor = useDynamicColor) {
                 val missingBook by libraryViewModel.missingBook.collectAsState()
                 val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (missingBook != null) {
-                        MissingBookDialog(
-                            book = missingBook!!,
-                            candidateBooks = catalogBooks,
-                            onDismiss = { libraryViewModel.dismissMissingBook() },
-                            onPortBookData = { target ->
-                                libraryViewModel.portMissingBookData(missingBook!!, target) {
-                                    libraryViewModel.dismissMissingBook()
-                                }
-                            }
-                        )
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    topBar = {
+                        if (showIncognitoStrip) {
+                            IncognitoModeStrip(modifier = Modifier.fillMaxWidth())
+                        }
                     }
-
-                    NavHost(
-                        navController = navController,
-                        startDestination = startDestination,
-                        modifier = Modifier.fillMaxSize()
+                ) { paddingValues ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(paddingValues)
                     ) {
+                        if (missingBook != null) {
+                            MissingBookDialog(
+                                book = missingBook!!,
+                                candidateBooks = catalogBooks,
+                                onDismiss = { libraryViewModel.dismissMissingBook() },
+                                onPortBookData = { target ->
+                                    libraryViewModel.portMissingBookData(missingBook!!, target) {
+                                        libraryViewModel.dismissMissingBook()
+                                    }
+                                }
+                            )
+                        }
+
+                        NavHost(
+                            navController = navController,
+                            startDestination = startDestination,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
                         composable(LibraryRoutes.Library) {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 LibraryScreen(
@@ -678,6 +717,9 @@ open class LibraryActivity : AppCompatActivity() {
                                             navController.navigate(LibraryRoutes.Debug)
                                         }
                                     },
+                                    incognitoMode = incognitoMode,
+                                    showIncognitoStrip = showIncognitoStrip,
+                                    onToggleIncognito = { viewModel.toggleIncognitoMode() },
                                     initialPage = navContextViewModel.initialPage,
                                     activity = this@LibraryActivity,
                                     libraryViewModel = libraryViewModel,
@@ -710,10 +752,10 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     onDeleteBooks = { books ->
                                         libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
-                                            if (result.deleteFailed.isNotEmpty()) {
+                                            if (result.infoDeleteFailed.isNotEmpty()) {
                                                 val dialog = MessageDialog(
                                                     R.string.error,
-                                                    R.string.following_files_could_not_be_deleted_
+                                                    R.string.failed_to_delete_info_about_following_files_
                                                 )
                                                 dialog.setButton(MessageDialog.StandardButtons.Ok)
                                                 dialog.showDialog(this@LibraryActivity)
@@ -783,6 +825,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     BookInfoScreen(
                                         initialBookInfo = loadedBookInfo!!,
                                         bookCoverManager = mBookCoverManager,
+                                        showIncognitoStrip = showIncognitoStrip,
                                         ignoreReadingTimeWhenFinished = mSettingsManager?.properties?.getBool(
                                             PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true
                                         ) ?: true,
@@ -791,10 +834,26 @@ open class LibraryActivity : AppCompatActivity() {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}")
                                             navController.popBackStack()
                                         },
-                                    onOpenBook = { bookToOpen ->
+                                        onOpenBook = { bookToOpen ->
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookInfo")
                                             readerViewModel.pendingJumpToPage.value = resolvePageFromBookInfo(bookToOpen)
                                             openBookInReaderRoute(bookToOpen, navController)
+                                        },
+                                        onDeleteBook = { bookToDelete ->
+                                            libraryViewModel.deleteBooks(listOf(bookToDelete), saveBookInfo = false) { result ->
+                                                if (result.infoDeleteFailed.isNotEmpty()) {
+                                                    val dialog = MessageDialog(
+                                                        R.string.error,
+                                                        R.string.failed_to_delete_info_about_following_files_
+                                                    )
+                                                    dialog.setButton(MessageDialog.StandardButtons.Ok)
+                                                    dialog.showDialog(this@LibraryActivity)
+                                                }
+                                                if (result.deletedCount > 0) {
+                                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}:afterDelete")
+                                                    navController.popBackStack()
+                                                }
+                                            }
                                         },
                                         onInfoChanged = { updated ->
                                             val targetPage = resolvePageFromBookInfo(updated)
@@ -859,6 +918,7 @@ open class LibraryActivity : AppCompatActivity() {
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 AudiobookChaptersScreen(
                                     bookId = route.bookId,
+                                    showIncognitoStrip = showIncognitoStrip,
                                     onBack = { navController.popBackStack() },
                                     onOpenChapter = { chapterIndex -> navController.navigate(AudioPlayerRoute(route.bookId, chapterIndex)) }
                                 )
@@ -871,6 +931,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 AudioPlayerScreen(
                                     bookId = route.bookId,
                                     chapterIndex = route.chapterIndex,
+                                    showIncognitoStrip = showIncognitoStrip,
                                     onClose = { navController.popBackStack() }
                                 )
                             }
@@ -880,6 +941,7 @@ open class LibraryActivity : AppCompatActivity() {
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 BookmarksScreen(
                                     viewModel = libraryViewModel,
+                                    showIncognitoStrip = showIncognitoStrip,
                                     onBack = { navController.popBackStack() },
                                     onOpenBookmark = { entry ->
                                         openBookInReaderRoute(entry.bookInfo, navController, entry.bookmark)
@@ -894,6 +956,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 BookmarksScreen(
                                     viewModel = libraryViewModel,
                                     bookId = bookId,
+                                    showIncognitoStrip = showIncognitoStrip,
                                     onBack = { navController.popBackStack() },
                                     onOpenBookmark = { entry ->
                                         openBookInReaderRoute(entry.bookInfo, navController, entry.bookmark)
@@ -906,6 +969,7 @@ open class LibraryActivity : AppCompatActivity() {
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 SettingsScreen(
                                     viewModel = settingsViewModel,
+                                    showIncognitoStrip = showIncognitoStrip,
                                     onBack = {
                                         log.debug("settings.onBack(): reloading settings and popping route")
                                         mSettingsManager?.reloadSettings(true)
@@ -926,6 +990,7 @@ open class LibraryActivity : AppCompatActivity() {
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 AboutScreen(
                                     version = BuildConfig.VERSION_NAME,
+                                    showIncognitoStrip = showIncognitoStrip,
                                     onNavigateBack = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.About}")
                                         if (!navController.popBackStack()) {
@@ -940,7 +1005,11 @@ open class LibraryActivity : AppCompatActivity() {
                         }
 
                         composable(ROUTE_IMPORT) {
-                            Surface(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                            Surface(
+                                modifier = Modifier.fillMaxSize().padding(
+                                    top = if (showIncognitoStrip) 0.dp else 0.dp
+                                )
+                            ) {
                                 ImportScreen(
                                     activity = this@LibraryActivity,
                                     onLibraryRefresh = { libraryViewModel.requestLibraryRefresh() }
@@ -949,10 +1018,15 @@ open class LibraryActivity : AppCompatActivity() {
                         }
 
                         composable(ROUTE_BROWSE) {
-                            Surface(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                            Surface(
+                                modifier = Modifier.fillMaxSize().padding(
+                                    top = if (showIncognitoStrip) 0.dp else 0.dp
+                                )
+                            ) {
                                 FolderViewScreen(
                                     activity = this@LibraryActivity,
-                                    bookCoverManager = mBookCoverManager
+                                    bookCoverManager = mBookCoverManager,
+                                    showIncognitoStrip = showIncognitoStrip
                                 )
                             }
                         }
@@ -994,6 +1068,7 @@ open class LibraryActivity : AppCompatActivity() {
                         composable(LibraryRoutes.Debug) {
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 DebugHomeScreen(
+                                    showIncognitoStrip = showIncognitoStrip,
                                     onNavigateToNavigation = {
                                         navController.navigate(LibraryRoutes.DebugNavigation)
                                     },
@@ -1018,12 +1093,14 @@ open class LibraryActivity : AppCompatActivity() {
                                 launchSource = navContextViewModel.launchSource.name,
                                 returnTarget = navContextViewModel.returnTarget.name,
                                 readerSessionId = navContextViewModel.readerSessionId,
+                                showIncognitoStrip = showIncognitoStrip,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }
 
                         composable(LibraryRoutes.DebugProgress) {
                             ProgressDebugScreen(
+                                showIncognitoStrip = showIncognitoStrip,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }
@@ -1031,12 +1108,14 @@ open class LibraryActivity : AppCompatActivity() {
                         composable(ROUTE_DEBUG_STARTUP) {
                             StartupDebugScreen(
                                 startupViewModel = startupViewModel,
+                                showIncognitoStrip = showIncognitoStrip,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }
 
                         composable(LibraryRoutes.DebugBook) {
                             DebugBookInfoScreen(
+                                showIncognitoStrip = showIncognitoStrip,
                                 onNavigateBack = { navController.popBackStack() }
                             )
                         }
@@ -1078,6 +1157,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         searchDbServiceAccessor = mDBServiceAccessor,
                                         searchDocView = mRouteReaderView?.lvDocViewWrapper,
                                         searchBookInfo = readerViewModel.searchBookInfo.value,
+                                        incognitoMode = incognitoMode,
                                         onSearchResultClick = { item ->
                                             mRouteReaderView?.selectSearchResult(item)
                                         },
@@ -1209,7 +1289,9 @@ open class LibraryActivity : AppCompatActivity() {
                                             mRouteReaderView?.pauseReadingTimer()
                                         },
                                         onResumeReadingTimer = {
-                                            mRouteReaderView?.resumeReadingTimer()
+                                            if (!incognitoMode) {
+                                                mRouteReaderView?.resumeReadingTimer()
+                                            }
                                         },
                                         onSelectTocPage = { page ->
                                             mRouteReaderView?.jumpToPage(page)
@@ -1402,12 +1484,14 @@ open class LibraryActivity : AppCompatActivity() {
                                 }
                             }
                         }
-                    }
-                    MessageDialogHost()
+                        }
+                        MessageDialogHost()
 
-                    if (showStartupOverlay) {
-                        StartupLoadingScreen(startupState)
+                        if (showStartupOverlay) {
+                            StartupLoadingScreen(startupState)
+                        }
                     }
+
                 }
             }
         }
@@ -2200,6 +2284,34 @@ open class LibraryActivity : AppCompatActivity() {
         }
     }
 
+    @Composable
+    private fun IncognitoModeStrip(modifier: Modifier = Modifier) {
+        Surface(
+            modifier = modifier.statusBarsPadding(),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.VisibilityOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.incognito_mode),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
     companion object {
         const val EXTRA_LAUNCH_SOURCE = "launchSource"
         const val EXTRA_RETURN_TARGET = "returnTarget"
@@ -2262,11 +2374,18 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun setCurrentBook(path: String) {
+        if (mSettingsManager?.properties?.getBool(PropNames.App.INCOGNITO_MODE, false) == true) {
+            return
+        }
         mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
             override fun run(binder: DBServiceBinder) {
                 binder.setCurrentBook(path, Utils.timeStamp())
             }
         })
+    }
+
+    private fun isIncognitoMode(): Boolean {
+        return mSettingsManager?.properties?.getBool(PropNames.App.INCOGNITO_MODE, false) ?: false
     }
 }
 

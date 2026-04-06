@@ -33,12 +33,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ProgressDebugScreen(onNavigateBack: () -> Unit) {
+fun ProgressDebugScreen(showIncognitoStrip: Boolean = false, onNavigateBack: () -> Unit) {
     var showOverlay by remember { mutableStateOf(false) }
     var taskName by remember { mutableStateOf("Loading book…") }
     var progress by remember { mutableStateOf(0f) }
@@ -58,7 +59,7 @@ fun ProgressDebugScreen(onNavigateBack: () -> Unit) {
         format = format
     )
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(modifier = Modifier.fillMaxSize().incognitoStatusBarsPadding(showIncognitoStrip)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

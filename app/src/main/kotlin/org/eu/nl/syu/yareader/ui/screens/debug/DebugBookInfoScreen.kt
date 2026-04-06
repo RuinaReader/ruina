@@ -33,11 +33,13 @@ import org.eu.nl.syu.yareader.ReadingSession
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
 
 @Composable
 fun DebugBookInfoScreen(
     initialPath: String? = null,
     initialFingerprint: String? = null,
+    showIncognitoStrip: Boolean = false,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current as ContextWrapper
@@ -155,7 +157,7 @@ fun DebugBookInfoScreen(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(modifier = Modifier.fillMaxSize().incognitoStatusBarsPadding(showIncognitoStrip)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

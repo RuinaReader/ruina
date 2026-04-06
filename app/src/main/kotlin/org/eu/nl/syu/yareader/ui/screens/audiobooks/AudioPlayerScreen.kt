@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -97,6 +96,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.audioBaseName
 import org.eu.nl.syu.yareader.audio.parseAudioName
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
 import org.eu.nl.syu.yareader.viewmodel.AudioPlayerViewModel
 import java.util.Locale
 
@@ -106,6 +106,7 @@ import java.util.Locale
 fun AudioPlayerScreen(
     bookId: Long,
     chapterIndex: Int? = null,
+    showIncognitoStrip: Boolean = false,
     onClose: () -> Unit,
     viewModel: AudioPlayerViewModel = viewModel()
 ) {
@@ -157,7 +158,7 @@ fun AudioPlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .incognitoStatusBarsPadding(showIncognitoStrip)
                 .navigationBarsPadding()
         ) {
             // ── Top bar ──────────────────────────────────────────────────

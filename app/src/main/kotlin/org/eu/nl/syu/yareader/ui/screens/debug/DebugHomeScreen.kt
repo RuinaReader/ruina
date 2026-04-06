@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -14,16 +13,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
 
 @Composable
 fun DebugHomeScreen(
+    showIncognitoStrip: Boolean = false,
     onNavigateToNavigation: () -> Unit,
     onNavigateToProgress: () -> Unit,
     onNavigateToStartup: () -> Unit,
     onNavigateToOnboarding: () -> Unit,
     onNavigateToBook: () -> Unit
 ) {
-    Surface(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+    Surface(modifier = Modifier.fillMaxSize().incognitoStatusBarsPadding(showIncognitoStrip)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

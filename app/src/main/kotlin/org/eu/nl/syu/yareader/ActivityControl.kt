@@ -24,6 +24,7 @@ interface ActivityControl {
     fun setFullscreen(value: Boolean)
     fun setSetting(name: String, value: Any, notify: Boolean)
     fun setSettings(props: SRProperties, notify: Boolean)
+    fun isIncognitoMode(): Boolean
     fun getScreenBacklightLevel(): Int
     fun setScreenBacklightLevel(backlight: Int)
     fun showToast(message: String)

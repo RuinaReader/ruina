@@ -145,6 +145,9 @@ object PropNames {
         // Interface Theme, possible values in SettingsManager.Theme (use Enum.name property)
         const val THEME = "app.ui.theme"
 
+        // Incognito mode, disables reading history tracking
+        const val INCOGNITO_MODE = "app.incognito.mode"
+
         // Interface language, possible values in SettingsManager.Lang (use Enum.name property)
         const val LOCALE = "app.locale.name"
 

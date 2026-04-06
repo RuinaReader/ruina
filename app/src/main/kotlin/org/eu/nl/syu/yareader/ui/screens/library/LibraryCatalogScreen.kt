@@ -84,7 +84,8 @@ fun LibraryCatalogScreen(
     tapAction: LibraryBookTapAction,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
-    onDeleteBooks: (Collection<BookInfo>) -> Unit
+    onDeleteBooks: (Collection<BookInfo>) -> Unit,
+    onSelectionModeChanged: (Boolean) -> Unit
 ) {
     val books by viewModel.catalogBooks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -141,6 +142,12 @@ fun LibraryCatalogScreen(
         isSelectionMode = false
     }
 
+    fun selectBook(book: BookInfo) {
+        val key = bookStableKey(book)
+        isSelectionMode = true
+        selectedBookKeys = selectedBookKeys + key
+    }
+
     fun toggleSelected(book: BookInfo) {
         val key = bookStableKey(book)
         selectedBookKeys = if (selectedBookKeys.contains(key)) {
@@ -162,6 +169,10 @@ fun LibraryCatalogScreen(
     }
 
     val selectedBooks = books.filter { selectedBookKeys.contains(bookStableKey(it)) }
+
+    LaunchedEffect(isSelectionMode) {
+        onSelectionModeChanged(isSelectionMode)
+    }
 
     if (showDeleteSelectionDialog) {
         AlertDialog(
@@ -360,13 +371,7 @@ fun LibraryCatalogScreen(
                             isSelectionMode = isSelectionMode,
                             selected = selectedBookKeys.contains(bookStableKey(book)),
                             onClick = { executeItemTap(book) },
-                            onOpenBook = { onOpenBook(book) },
-                            onOpenBookInfo = { onOpenBookInfo(book) },
-                            onSelectBook = {
-                                isSelectionMode = true
-                                selectedBookKeys = selectedBookKeys + bookStableKey(book)
-                            },
-                            onRemoveBook = { onDeleteBooks(listOf(book)) }
+                            onLongClick = { selectBook(book) }
                         )
                     }
                 }
@@ -416,77 +421,17 @@ private fun CatalogBookItem(
     isSelectionMode: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
-    onOpenBook: () -> Unit,
-    onOpenBookInfo: () -> Unit,
-    onSelectBook: () -> Unit,
-    onRemoveBook: () -> Unit
+    onLongClick: () -> Unit
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.confirmation)) },
-            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_this_book_)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteDialog = false
-                    onRemoveBook()
-                }) {
-                    Text(stringResource(R.string.delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
-    }
-
-    Box(modifier = Modifier.fillMaxWidth()) {
-        LibraryBookItem(
-            book = book,
-            bookCoverManager = bookCoverManager,
-            coverHeight = LibraryUiDefaults.CATALOG_COVER_HEIGHT,
-            isSelectionMode = isSelectionMode,
-            selected = selected,
-            onClick = onClick,
-            onLongClick = { menuExpanded = true }
-        )
-
-        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_open_book)) },
-                onClick = {
-                    menuExpanded = false
-                    onOpenBook()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.book_info)) },
-                onClick = {
-                    menuExpanded = false
-                    onOpenBookInfo()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.select_book)) },
-                onClick = {
-                    menuExpanded = false
-                    onSelectBook()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.remove_book)) },
-                onClick = {
-                    menuExpanded = false
-                    showDeleteDialog = true
-                }
-            )
-        }
-    }
+    LibraryBookItem(
+        book = book,
+        bookCoverManager = bookCoverManager,
+        coverHeight = LibraryUiDefaults.CATALOG_COVER_HEIGHT,
+        isSelectionMode = isSelectionMode,
+        selected = selected,
+        onClick = onClick,
+        onLongClick = onLongClick
+    )
 }
 
 private fun bookStableKey(book: BookInfo): String {
