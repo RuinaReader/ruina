@@ -14,5 +14,6 @@
             "path": "/home/syu/.sdkman/candidates/java/21.0.9-tem",
             "default": true
         }
-    ]
+    ],
+    "search.useIgnoreFiles": false
 }

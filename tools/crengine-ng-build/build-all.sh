@@ -383,6 +383,20 @@ do_install()
 		cmake_verbose_opts="--verbose"
 	fi
 	cmake --build . ${MAKE_OPTS} --target=install ${cmake_verbose_opts} 2>&1 | tee install.log
+	local installed_include_dir="${prefix}/include/crengine-ng"
+	local crimageinfo_src=
+	if [ -f "${cre_source_dir}/include/crimageinfo.h" ]
+	then
+		crimageinfo_src="${cre_source_dir}/include/crimageinfo.h"
+	elif [ -f "${cre_source_dir}/crengine/include/crimageinfo.h" ]
+	then
+		crimageinfo_src="${cre_source_dir}/crengine/include/crimageinfo.h"
+	fi
+	if [ -n "${crimageinfo_src}" ]
+	then
+		mkdir -p "${installed_include_dir}" || return 1
+		cp -f "${crimageinfo_src}" "${installed_include_dir}/crimageinfo.h" || return 1
+	fi
 	return ${PIPESTATUS[0]}
 }
 
