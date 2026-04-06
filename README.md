@@ -40,3 +40,14 @@ A list of authors and contributors can be found in the AUTHORS file.
 
 ## License
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+## Local CI
+Run the GitLab CI workflow locally with Podman or Docker:
+
+```bash
+./tools/local-ci.sh
+./tools/local-ci.sh --engine docker
+```
+
+The runner uses the same Ubuntu 22.04 toolchain packages, installs the Android SDK/NDK, builds third-party native libs, builds crengine-ng, and then runs `./gradlew assembleDefaultDebug`.
+It keeps the Android SDK and Gradle cache in `~/.cache/lxreader-local-ci` by default so the repository tree stays clean.

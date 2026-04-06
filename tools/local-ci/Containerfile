@@ -1,0 +1,28 @@
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bash \
+    build-essential \
+    ca-certificates \
+    cmake \
+    curl \
+    git \
+    libfontconfig1-dev \
+    libfreetype6-dev \
+    libfribidi-dev \
+    libharfbuzz-dev \
+    libjpeg-dev \
+    libpng-dev \
+    libunibreak-dev \
+    libutf8proc-dev \
+    libzstd-dev \
+    openjdk-17-jdk \
+    perl \
+    pkg-config \
+    unzip \
+    zlib1g-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace

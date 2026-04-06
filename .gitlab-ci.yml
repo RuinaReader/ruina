@@ -1,11 +1,11 @@
 image: ubuntu:22.04
 
 variables:
-  ANDROID_COMPILE_SDK: "34"
-  ANDROID_BUILD_TOOLS: "34.0.0"
+  ANDROID_COMPILE_SDK: "36"
+  ANDROID_BUILD_TOOLS: "36.0.0"
   ANDROID_CMAKE_VERSION: "3.22.1"
   ANDROID_NDK_VERSION: "29.0.14206865"
-  ANDROID_SDK_VERSION: "10406996"
+  ANDROID_CMDLINE_TOOLS_VERSION: "14742923"
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   ANDROID_HOME: "$CI_PROJECT_DIR/android-sdk"
   ANDROID_SDK_ROOT: "$CI_PROJECT_DIR/android-sdk"
@@ -23,7 +23,7 @@ before_script:
   # Android SDK/NDK Setup
   - mkdir -p $ANDROID_SDK_ROOT ~/.android
   - touch ~/.android/repositories.cfg
-  - curl -fsSL -o sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip
+  - curl -fsSL -o sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip
   - rm -rf $ANDROID_SDK_ROOT/cmdline-tools/latest
   - unzip -q -o sdk.zip -d $ANDROID_SDK_ROOT/cmdline-tools
   - mv $ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools $ANDROID_SDK_ROOT/cmdline-tools/latest
@@ -54,7 +54,7 @@ build-crengine:
       artifacts: true
   script:
     - cd $CI_PROJECT_DIR/tools/crengine-ng-build
-    - echo -e "ANDROID_HOME=${CI_PROJECT_DIR}/android-sdk\nANDROID_NDK_ROOT=${CI_PROJECT_DIR}/android-sdk/ndk/${ANDROID_NDK_VERSION}\nANDROID_CMAKE=${CI_PROJECT_DIR}/android-sdk/cmake/${ANDROID_CMAKE_VERSION}\nANDROID_NDK_HOST_TAG=linux-x86_64\nMAKE_OPTS=\"-j10\"\nANDROID_PAGE_SIZE_16K=OFF\nCRENGINE_CMAKE_EXTRA_ARGS=\"-DWITH_POPPLER=OFF\"\nCRENGINE_NG_GIT_URL=https://gitlab.com/syulze/crengine-ng.git\nCRENGINE_NG_GIT_REMOTE=origin\nCRENGINE_NG_GIT_REF=main\nCRENGINE_NG_GIT_CLONE_DIR=./git-src/crengine-ng\nCRENGINE_NG_GIT_CLONE_UPDATE=yes" > make.conf
+    - echo -e "ANDROID_HOME=${CI_PROJECT_DIR}/android-sdk\nANDROID_NDK_ROOT=${CI_PROJECT_DIR}/android-sdk/ndk/${ANDROID_NDK_VERSION}\nANDROID_CMAKE=${CI_PROJECT_DIR}/android-sdk/cmake/${ANDROID_CMAKE_VERSION}\nANDROID_NDK_HOST_TAG=linux-x86_64\nMAKE_OPTS=\"-j10\"\nANDROID_PAGE_SIZE_16K=OFF\nCRENGINE_CMAKE_EXTRA_ARGS=\"-DWITH_POPPLER=OFF\"\nCRENGINE_NG_GIT_URL=https://gitlab.com/syulze/crengine-ng.git\nCRENGINE_NG_GIT_REMOTE=origin\nCRENGINE_NG_GIT_REF=0.9.13\nCRENGINE_NG_GIT_CLONE_DIR=./git-src/crengine-ng\nCRENGINE_NG_GIT_CLONE_UPDATE=no" > make.conf
     - ARCH_LIST="arm64-v8a" ./build-all.sh debug --clean --verbose
   artifacts:
     paths:
