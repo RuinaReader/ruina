@@ -213,6 +213,7 @@
     <string name="title_debug">Отладка</string>
     <string name="enable_program_logging">Включить логирование работы программы</string>
     <string name="interface_theme">Тема интерфейса</string>
+    <string name="theme_seed_color">Цвет основы темы</string>
     <string name="interface_language">Язык интерфейса</string>
     <string name="mode_by_page">Постраничный</string>
     <string name="mode_by_page_vertically">Постраничный вертикально</string>

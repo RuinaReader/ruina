@@ -18,11 +18,16 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings
 
+import android.annotation.SuppressLint
+import android.graphics.Color
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.ViewConfiguration
@@ -30,9 +35,13 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Book
@@ -74,8 +83,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -92,10 +103,10 @@ import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
-import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
 import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.incognitoTopAppBarWindowInsets
 import java.util.*
+import kotlin.math.roundToInt
 
 sealed class SettingsSubScreen {
     object Main : SettingsSubScreen()
@@ -112,6 +123,7 @@ sealed class SettingsSubScreen {
     object TTS : SettingsSubScreen()
 }
 
+@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -154,7 +166,7 @@ fun SettingsScreen(
         contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
-                //windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
+                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
                 title = {
                     Text(
                         when (val screen = currentScreen) {
@@ -188,8 +200,8 @@ fun SettingsScreen(
                 }
             )
         }
-    ) { padding ->
-        Box(modifier = Modifier.padding(padding).incognitoStatusBarsPadding(showIncognitoStrip)) {
+    ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             when (val screen = currentScreen) {
                 is SettingsSubScreen.Main -> MainSettings(viewModel, ::navigateTo)
                 is SettingsSubScreen.General -> GeneralSettings(viewModel)
@@ -546,26 +558,9 @@ fun AppearanceSettings(viewModel: SettingsViewModel) {
             )
 
             if (themeColor == SettingsManager.ThemeColor.CUSTOM.code) {
-                var tempSeed by remember(properties.getProperty(PropNames.App.CUSTOM_SEED_COLOR)) {
-                    mutableStateOf(
-                        properties.getProperty(PropNames.App.CUSTOM_SEED_COLOR) ?: "FF000000"
-                    )
-                }
-                OutlinedTextField(
-                    value = tempSeed,
-                    onValueChange = {
-                        tempSeed = it
-                        if (it.length == 8) {
-                            try {
-                                android.graphics.Color.parseColor("#$it") // Validate color logic
-                                viewModel.setSetting(PropNames.App.CUSTOM_SEED_COLOR, it)
-                            } catch (e: Exception) {
-                                // Ignore invalid colors
-                            }
-                        }
-                    },
-                    label = { Text("Seed Hex (AARRGGBB)") },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                ThemeSeedColorPicker(
+                    seedHex = properties.getProperty(PropNames.App.CUSTOM_SEED_COLOR) ?: "FF000000",
+                    onSeedHexChange = { viewModel.setSetting(PropNames.App.CUSTOM_SEED_COLOR, it) }
                 )
             }
 
@@ -889,6 +884,226 @@ fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScre
         }
     }
 }
+
+@Composable
+private fun ThemeSeedColorPicker(
+    seedHex: String,
+    onSeedHexChange: (String) -> Unit
+) {
+    var showColorPicker by remember { mutableStateOf(false) }
+    val selectedColor = remember(seedHex) { seedHex.toThemeSeedColorInt() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.theme_seed_color),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(ComposeColor(selectedColor), CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    .clickable { showColorPicker = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.theme_seed_color),
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            THEME_COLOR_PALETTE.forEach { color ->
+                val selected = color == selectedColor
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(ComposeColor(color), CircleShape)
+                        .border(
+                            width = if (selected) 2.dp else 1.dp,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            shape = CircleShape
+                        )
+                        .clickable {
+                            onSeedHexChange(color.toThemeSeedHex())
+                        }
+                )
+            }
+        }
+    }
+
+    if (showColorPicker) {
+        CustomThemeSeedColorDialog(
+            initialColor = selectedColor,
+            onDismiss = { showColorPicker = false },
+            onColorSelected = {
+                onSeedHexChange(it.toThemeSeedHex())
+                showColorPicker = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun CustomThemeSeedColorDialog(
+    initialColor: Int,
+    onDismiss: () -> Unit,
+    onColorSelected: (Int) -> Unit
+) {
+    var r by remember { mutableIntStateOf((initialColor shr 16) and 0xFF) }
+    var g by remember { mutableIntStateOf((initialColor shr 8) and 0xFF) }
+    var b by remember { mutableIntStateOf(initialColor and 0xFF) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.theme_seed_color),
+                    style = MaterialTheme.typography.titleLarge
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(80.dp)
+                        .background(ComposeColor(red = r, green = g, blue = b), RoundedCornerShape(8.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                )
+
+                ColorSlider(label = "R", value = r, onValueChange = { r = it })
+                ColorSlider(label = "G", value = g, onValueChange = { g = it })
+                ColorSlider(label = "B", value = b, onValueChange = { b = it })
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(android.R.string.cancel),
+                        modifier = Modifier
+                            .clickable(onClick = onDismiss)
+                            .padding(12.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(android.R.string.ok),
+                        modifier = Modifier
+                            .clickable { onColorSelected(Color.rgb(r, g, b)) }
+                            .padding(12.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorSlider(
+    label: String,
+    value: Int,
+    onValueChange: (Int) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(text = label, modifier = Modifier.width(16.dp), style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.roundToInt()) },
+            valueRange = 0f..255f,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value.toString(),
+            modifier = Modifier.width(32.dp),
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.End
+        )
+    }
+}
+
+private fun String.toThemeSeedColorInt(): Int {
+    val normalized = trim().removePrefix("#").uppercase(Locale.US)
+    return try {
+        val hex = when (normalized.length) {
+            6 -> "FF$normalized"
+            8 -> normalized
+            else -> throw IllegalArgumentException("Invalid seed color")
+        }
+        android.graphics.Color.parseColor("#$hex")
+    } catch (_: Exception) {
+        android.graphics.Color.BLACK
+    }
+}
+
+private fun Int.toThemeSeedHex(): String {
+    return String.format(Locale.US, "%08X", this)
+}
+
+private val THEME_COLOR_PALETTE = listOf(
+    "#000000".toThemeSeedColorInt(),
+    "#424242".toThemeSeedColorInt(),
+    "#797979".toThemeSeedColorInt(),
+    "#A9A9A9".toThemeSeedColorInt(),
+    "#D6D6D6".toThemeSeedColorInt(),
+    "#FFFFFF".toThemeSeedColorInt(),
+    "#941100".toThemeSeedColorInt(),
+    "#945200".toThemeSeedColorInt(),
+    "#929000".toThemeSeedColorInt(),
+    "#008F00".toThemeSeedColorInt(),
+    "#009193".toThemeSeedColorInt(),
+    "#005493".toThemeSeedColorInt(),
+    "#011993".toThemeSeedColorInt(),
+    "#531B93".toThemeSeedColorInt(),
+    "#942193".toThemeSeedColorInt(),
+    "#941751".toThemeSeedColorInt(),
+    "#FF2600".toThemeSeedColorInt(),
+    "#FF9300".toThemeSeedColorInt(),
+    "#FFFB00".toThemeSeedColorInt(),
+    "#8EFA00".toThemeSeedColorInt(),
+    "#00F900".toThemeSeedColorInt(),
+    "#0096FF".toThemeSeedColorInt(),
+    "#0433FF".toThemeSeedColorInt(),
+    "#9433FF".toThemeSeedColorInt(),
+    "#FF40FF".toThemeSeedColorInt(),
+    "#FF2F92".toThemeSeedColorInt(),
+    "#FFD479".toThemeSeedColorInt(),
+    "#FFFC79".toThemeSeedColorInt(),
+    "#D4FB79".toThemeSeedColorInt(),
+    "#73FCD6".toThemeSeedColorInt(),
+    "#76D6FF".toThemeSeedColorInt(),
+    "#7A81FF".toThemeSeedColorInt(),
+    "#D783FF".toThemeSeedColorInt(),
+    "#FF85FF".toThemeSeedColorInt(),
+    "#FF8AD8".toThemeSeedColorInt(),
+    "#B8BBA7".toThemeSeedColorInt(),
+    "#003F53".toThemeSeedColorInt()
+)
 
 @Composable
 fun TapActionsSettings(viewModel: SettingsViewModel, type: SettingsManager.PressOrTapType) {

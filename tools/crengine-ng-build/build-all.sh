@@ -38,6 +38,17 @@ SHA512="5289d045dd226b34747c70ca109eeee1d54d69309213d15bd788db554f76a1eefe7eb47f
 source ./make.conf
 
 ANDROID_TOOLCHAIN_PATH_BIN="${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/${ANDROID_NDK_HOST_TAG}/bin"
+
+dump_log_tail()
+{
+	local log_file="$1"
+	if [ -f "${log_file}" ]
+	then
+		echo "--- ${log_file} (last 200 lines) ---"
+		tail -n 200 "${log_file}" || true
+		echo "--- end ${log_file} ---"
+	fi
+}
 ANDROID_TOOLS_PATH_BIN="${ANDROID_NDK_ROOT}/prebuilt/${ANDROID_NDK_HOST_TAG}/bin:${ANDROID_CMAKE}/bin"
 export PATH="${ANDROID_TOOLCHAIN_PATH_BIN}:${ANDROID_TOOLS_PATH_BIN}:${PATH}"
 
@@ -361,7 +372,12 @@ do_configure()
 		-DENABLE_LTO=OFF \
 		${cmake_user_args} \
 		"${cre_source_dir}" 2>&1 | tee conf.log
-	return ${PIPESTATUS[0]}
+	local configure_status=${PIPESTATUS[0]}
+	if [ ${configure_status} -ne 0 ]
+	then
+		dump_log_tail conf.log
+	fi
+	return ${configure_status}
 }
 
 do_make()
@@ -372,7 +388,12 @@ do_make()
 		cmake_verbose_opts="--verbose"
 	fi
 	cmake --build . ${MAKE_OPTS} ${cmake_verbose_opts} 2>&1 | tee make.log
-	return ${PIPESTATUS[0]}
+	local make_status=${PIPESTATUS[0]}
+	if [ ${make_status} -ne 0 ]
+	then
+		dump_log_tail make.log
+	fi
+	return ${make_status}
 }
 
 do_install()
@@ -383,6 +404,13 @@ do_install()
 		cmake_verbose_opts="--verbose"
 	fi
 	cmake --build . ${MAKE_OPTS} --target=install ${cmake_verbose_opts} 2>&1 | tee install.log
+	local install_status=${PIPESTATUS[0]}
+	if [ ${install_status} -ne 0 ]
+	then
+		echo "install failed in $(pwd)/install.log"
+		dump_log_tail install.log
+		return ${install_status}
+	fi
 	local installed_include_dir="${prefix}/include/crengine-ng"
 	local crimageinfo_src=
 	if [ -f "${cre_source_dir}/include/crimageinfo.h" ]
@@ -397,7 +425,7 @@ do_install()
 		mkdir -p "${installed_include_dir}" || return 1
 		cp -f "${crimageinfo_src}" "${installed_include_dir}/crimageinfo.h" || return 1
 	fi
-	return ${PIPESTATUS[0]}
+	return 0
 }
 
 do_strip()
