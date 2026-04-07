@@ -35,6 +35,8 @@ public:
 
 protected:
     virtual void log(log_level lvl, const char *msg, va_list args);
+public:
+    void setLevel(int level);
 };
 
 #endif // CRLOG_JNIBRIDGE_H

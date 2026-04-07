@@ -26,6 +26,7 @@ package org.eu.nl.syu.yareader
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Build
+import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.RequiresApi
 import java.util.Locale
@@ -160,6 +161,22 @@ class SettingsManager(var context: Context) {
         DYNAMIC("dynamic", R.string.dynamic_colors),
         DEFAULT("default", R.string.default_colors),
         CUSTOM("custom", R.string.custom_colors)
+    }
+
+    enum class LoggingLevel(val code: Int, val nameResId: Int, val androidPriority: Int, val engineLevel: Int) {
+        OFF(0, R.string.logging_level_off, Log.ASSERT, 0),
+        ERROR(1, R.string.logging_level_error, Log.ERROR, 1),
+        WARN(2, R.string.logging_level_warn, Log.WARN, 2),
+        INFO(3, R.string.logging_level_info, Log.INFO, 3),
+        DEBUG(4, R.string.logging_level_debug, Log.DEBUG, 4),
+        VERBOSE(5, R.string.logging_level_verbose, Log.VERBOSE, 5);
+
+        companion object {
+            fun fromCode(code: String?): LoggingLevel? {
+                val parsed = code?.toIntOrNull() ?: return null
+                return values().firstOrNull { it.code == parsed }
+            }
+        }
     }
 
     enum class ScreenOrientation(val code: Int, val nameResId: Int) {
@@ -386,6 +403,8 @@ class SettingsManager(var context: Context) {
             PropNames.App.SCREEN_BACKLIGHT to "-1",
             PropNames.App.FLICK_BACKLIGHT_CONTROL to "${ReaderView.BrightnessControlType.None.ordinal}",
             PropNames.App.LOGGING_ALWAYS to "0",
+            PropNames.App.LOGGING_LEVEL to "5",
+            PropNames.App.LOGGING_FILE_ENABLED to "0",
             PropNames.App.NIGHT_MODE to "0",
             PropNames.App.INCOGNITO_MODE to "0",
             PropNames.App.DICTIONARY to ExtDictionaryRegistry.DEFAULT.id,

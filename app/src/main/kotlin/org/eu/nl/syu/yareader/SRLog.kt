@@ -64,7 +64,15 @@ class SRLog private constructor(tag: String) {
     }
 
     companion object {
+        @Volatile
+        private var minimumPriority = Log.VERBOSE
+
+        fun setMinimumPriority(priority: Int) {
+            minimumPriority = priority
+        }
+
         private fun println(priority: Int, tag: String, msg: String): Int {
+            if (priority < minimumPriority) return 0
             return Log.println(priority, tag, msg)
         }
 

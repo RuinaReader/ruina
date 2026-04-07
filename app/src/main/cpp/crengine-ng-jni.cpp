@@ -52,6 +52,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_CREngineNGBinding_engineInit_1native)},
             {"engineCleanup_native",               "()V",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_CREngineNGBinding_engineCleanup_1native)},
+            {"setLogLevel_native",                 "(I)V",
+                    reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_CREngineNGBinding_setLogLevel_1native)},
             {"setCacheDir_native",                 "(Ljava/lang/String;J)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_CREngineNGBinding_setCacheDir_1native)},
             {"setupHyphenations_native",           "([L" PACKAGE_SIG "/HyphenationDict;)Z",

@@ -93,6 +93,12 @@ Java_org_eu_nl_syu_yareader_CREngineNGBinding_engineInit_1native(
   HyphMan::activateDictionary(lString32(HYPH_DICT_ID_NONE));
 }
 
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_setLogLevel_1native(
+    JNIEnv *, jobject, jint level) {
+  CRLog::setLogLevel(static_cast<CRLog::log_level>(level));
+}
+
 /*
  * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
  * Method:    engineCleanup_native

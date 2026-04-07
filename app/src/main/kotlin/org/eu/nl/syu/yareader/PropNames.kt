@@ -197,6 +197,15 @@ object PropNames {
         // Continuous program logging
         const val LOGGING_ALWAYS = "app.logging.always"
 
+        // App logging level, Android Log priority value as string
+        const val LOGGING_LEVEL = "app.logging.level"
+
+        // Save program logging to file
+        const val LOGGING_FILE_ENABLED = "app.logging.file.enabled"
+
+        // Log session start timestamp (ms since epoch)
+        const val LOGGING_FILE_STARTED_AT = "app.logging.file.started.at"
+
         // Last log write date
         const val LOGGING_LAST_WRITE_TIME = "app.logging.last.write.time"
 

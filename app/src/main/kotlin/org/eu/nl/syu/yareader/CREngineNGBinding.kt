@@ -234,8 +234,13 @@ class CREngineNGBinding {
         engineCleanup_native()
     }
 
+    fun setLogLevel(level: Int) {
+        setLogLevel_native(level)
+    }
+
     private external fun engineInit_native(sdk_int: Int)
     private external fun engineCleanup_native()
+    private external fun setLogLevel_native(level: Int)
     private external fun setCacheDir_native(path: String, size: Long): Boolean
     private external fun setupHyphenations_native(values: Array<HyphenationDict>): Boolean
     private external fun getFontFaceList_native(): Array<String>

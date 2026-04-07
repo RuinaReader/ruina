@@ -975,10 +975,17 @@ fun DebugSettings(viewModel: SettingsViewModel) {
 
     LazyColumn {
         item {
+            ListPreference(
+                title = stringResource(R.string.program_logging_level),
+                currentValue = properties.getProperty(PropNames.App.LOGGING_LEVEL),
+                entries = SettingsManager.LoggingLevel.values().associate { it.code.toString() to stringResource(it.nameResId) },
+                onValueChange = { viewModel.setSetting(PropNames.App.LOGGING_LEVEL, it) }
+            )
             SwitchPreference(
                 title = stringResource(R.string.enable_program_logging),
-                checked = properties.getBool(PropNames.App.LOGGING_ALWAYS, false),
-                onCheckedChange = { viewModel.setSetting(PropNames.App.LOGGING_ALWAYS, if (it) "1" else "0") }
+                summary = stringResource(R.string.enable_program_logging_summary),
+                checked = properties.getBool(PropNames.App.LOGGING_FILE_ENABLED, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.LOGGING_FILE_ENABLED, if (it) "1" else "0") }
             )
             ClickablePreference(
                 title = stringResource(R.string.pref_clear_cover_cache_title),

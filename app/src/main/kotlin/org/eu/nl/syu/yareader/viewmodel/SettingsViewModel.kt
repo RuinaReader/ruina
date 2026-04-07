@@ -140,6 +140,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     init {
         loadSettings()
+        ProgramLogging.syncFromProperties(getApplication(), _properties.value)
         dbServiceAccessor.bind()
         ttsControlServiceAccessor.bind(object : TTSControlServiceAccessor.Callback {
             override fun run(ttsbinder: TTSControlBinder) {
@@ -169,6 +170,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshSettings() {
         loadSettings()
+        ProgramLogging.syncFromProperties(getApplication(), _properties.value)
     }
 
     fun setSetting(name: String, value: String) {
@@ -195,6 +197,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (name == PropNames.App.SYNC_DIR) {
             restartSyncMonitoring()
             requestSync(true)
+        }
+
+        if (name == PropNames.App.LOGGING_LEVEL || name == PropNames.App.LOGGING_FILE_ENABLED || name == PropNames.App.LOGGING_ALWAYS) {
+            ProgramLogging.syncFromProperties(getApplication(), newProps)
         }
     }
 
@@ -1415,6 +1421,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
         if (files != null && removed != null && backup != null && autoBackup != null && images != null && audio != null) {
             setSetting(PropNames.App.SYNC_DIR, uri.toString())
+            root.findFile("logs") ?: root.createDirectory("logs")
             BackgroundThread.postGUI {
                 Toast.makeText(getApplication(), R.string.sync_folder_setup_successful, Toast.LENGTH_SHORT).show()
             }

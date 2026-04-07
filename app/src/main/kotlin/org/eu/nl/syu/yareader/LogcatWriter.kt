@@ -245,6 +245,21 @@ class LogcatWriter {
         return start(since, File(outputFileName))
     }
 
+    fun start(since: Date, outputStream: OutputStream): Boolean {
+        if (mWriteThread?.isAlive == true) {
+            log.error("Another logcat writer already running.")
+            return false
+        }
+        try {
+            mWriteThread = PipeWriterThread(true, since, 4096, outputStream)
+            mWriteThread!!.start()
+            return true
+        } catch (e: Exception) {
+            log.error("Failed to start logcat writer", e)
+        }
+        return false
+    }
+
     fun start(since: Date, outputFile: File): Boolean {
         if (null != mWriteThread && mWriteThread?.isAlive == false)
             mWriteThread = null

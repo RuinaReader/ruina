@@ -243,6 +243,15 @@
     <string name="fallback_fonts">Fallback fonts</string>
     <string name="title_debug">Debug</string>
     <string name="enable_program_logging">Enable program logging</string>
+    <string name="enable_program_logging_summary">Write logs to a file in the sync folder logs directory.</string>
+    <string name="program_logging_level">Program logging level</string>
+    <string name="logging_level_off">Off</string>
+    <string name="logging_level_error">Error</string>
+    <string name="logging_level_warn">Warning</string>
+    <string name="logging_level_info">Info</string>
+    <string name="logging_level_debug">Debug</string>
+    <string name="logging_level_verbose">Verbose</string>
+    <string name="logging_enabled">Logging enabled</string>
     <string name="interface_theme">Interface theme</string>
     <string name="interface_language">Interface language</string>
     <string name="mode_by_page">Page by page</string>

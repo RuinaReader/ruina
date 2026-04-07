@@ -2,7 +2,6 @@ package org.eu.nl.syu.yareader.ui.screens.onboarding
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
@@ -33,7 +31,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +39,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -104,12 +100,12 @@ private enum class OnboardingPage(val index: Int) {
     Backups(3);
 }
 
+@Suppress("AssignedValueIsNeverRead")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(
     viewModel: SettingsViewModel,
     onComplete: () -> Unit,
-    onBack: () -> Unit,
     onRequestAllFilesAccess: () -> Unit
 ) {
     val properties by viewModel.properties.collectAsState()
@@ -134,7 +130,7 @@ fun OnboardingScreen(
         legacyPromptStateSetter: (LegacyPromptState) -> Unit,
     ) {
         scope.launch {
-            val syncUri = runCatching { Uri.parse(selectedSyncDir) }.getOrNull() ?: return@launch
+            val syncUri = runCatching { selectedSyncDir.toUri() }.getOrNull() ?: return@launch
             viewModel.setupSyncFolder(syncUri)
             val legacyRoot = resolveLegacyRoot(context)
             if (legacyRoot == null || !legacyRoot.exists() || !legacyRoot.isDirectory) {
@@ -177,7 +173,7 @@ fun OnboardingScreen(
                 allFilesAccessLauncher.launch(
                     Intent(
                         android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        android.net.Uri.parse("package:${context.packageName}")
+                        "package:${context.packageName}".toUri()
                     )
                 )
             } catch (_: ActivityNotFoundException) {
@@ -202,32 +198,6 @@ fun OnboardingScreen(
     }
 
     Scaffold(
-//        topBar = {
-//            TopAppBar(
-//                title = { Text(stringResource(R.string.onboarding_setup)) },
-//                navigationIcon = {
-//                    if (!isFirstPage) {
-//                        IconButton(onClick = {
-//                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-//                        }) {
-//                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.onboarding_back))
-//                        }
-//                    }
-//                },
-//                /*
-//                actions = {
-//                    if (!isPermissionPage) {
-//                        TextButton(onClick = {
-//                            viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
-//                            onComplete()
-//                        }) {
-//                            Text(stringResource(R.string.onboarding_skip))
-//                        }
-//                    }
-//                }
-//                */
-//            )
-//        },
         bottomBar = {
             Row(
                 modifier = Modifier
@@ -563,7 +533,7 @@ private fun SyncPage(
 private fun BackupPage(
     viewModel: SettingsViewModel,
     properties: org.eu.nl.syu.yareader.SRProperties,
-    batteryIntent: android.content.Intent?,
+    batteryIntent: Intent?,
     batteryOptimizationLauncher: androidx.activity.result.ActivityResultLauncher<Intent>
 ) {
     Column(

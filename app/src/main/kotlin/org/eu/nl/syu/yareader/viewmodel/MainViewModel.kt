@@ -9,11 +9,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.eu.nl.syu.yareader.SRProperties
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.SettingsManager
+import org.eu.nl.syu.yareader.AppStatusBarCoordinator
 import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application), SettingsManager.OnSettingsChangeListener {
 
     private val settingsManager = SettingsManager(application, this)
+    init {
+        AppStatusBarCoordinator.setIncognito(settingsManager.properties.getBool(PropNames.App.INCOGNITO_MODE, false))
+    }
 
     private val _settings = MutableStateFlow(settingsManager.properties)
     val settings: StateFlow<SRProperties> = _settings.asStateFlow()
@@ -46,6 +50,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), S
         viewModelScope.launch {
             _settings.value = SRProperties(props)
             _incognitoMode.value = props.getBool(PropNames.App.INCOGNITO_MODE, false)
+            AppStatusBarCoordinator.setIncognito(_incognitoMode.value)
         }
     }
 

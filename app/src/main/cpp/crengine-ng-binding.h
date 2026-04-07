@@ -46,6 +46,15 @@ Java_org_eu_nl_syu_yareader_CREngineNGBinding_engineCleanup_1native(
 
 /*
  * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Method:    setLogLevel_native
+ * Signature: (I)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_CREngineNGBinding_setLogLevel_1native(
+    JNIEnv *, jobject, jint);
+
+/*
+ * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
  * Method:    setCacheDir_native
  * Signature: (Ljava/lang/String;J)Z
  */
