@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.CREngineNGBinding
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.Handbook
+import org.eu.nl.syu.yareader.ui.screens.library.GenreSectionCard
+import org.eu.nl.syu.yareader.ui.screens.library.buildGenreBrowserSections
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel.SelectionMode
 
@@ -31,7 +34,10 @@ fun LibraryFilterScreen(
     val filters by viewModel.filters.collectAsState()
     val selectionMode by viewModel.selectionMode.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val referencedGenreIds by viewModel.referencedGenreIds.collectAsState()
+    val unsupportedGenreItems by viewModel.unsupportedGenreItems.collectAsState()
     val context = LocalContext.current
+    var genreSearch by remember(selectionMode) { mutableStateOf("") }
     val titleRes = when (selectionMode) {
         SelectionMode.Author -> R.string.author
         SelectionMode.Series -> R.string.series
@@ -97,14 +103,22 @@ fun LibraryFilterScreen(
                         onToggleFilter = { mode, checked -> viewModel.toggleFilter(mode, checked) }
                     )
                 } else {
-                    val items by viewModel.handbookItems.collectAsState()
                     val onlyReferenced by viewModel.onlyReferencedGenres.collectAsState()
 
                     Column {
                         if (selectionMode == SelectionMode.Genre) {
+                            OutlinedTextField(
+                                value = genreSearch,
+                                onValueChange = { genreSearch = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.action_search)) }
+                            )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                             ) {
                                 Checkbox(
                                     checked = onlyReferenced,
@@ -120,24 +134,50 @@ fun LibraryFilterScreen(
                                 CircularProgressIndicator()
                             }
                         } else {
-                            LazyColumn {
-                                items(items) { item ->
-                                    val displayName = if (selectionMode == SelectionMode.Language) {
-                                        CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
-                                    } else item.name
-                                    val isChecked = isItemSelectedForMode(filters, selectionMode, item)
+                            if (selectionMode == SelectionMode.Genre) {
+                                val sections = buildGenreBrowserSections(
+                                    context = context,
+                                    searchQuery = genreSearch,
+                                    referencedGenreIds = referencedGenreIds.map { it.toLong() }.toSet(),
+                                    onlyReferencedGenres = onlyReferenced,
+                                    unsupportedGenres = unsupportedGenreItems
+                                )
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    items(sections) { section ->
+                                        GenreSectionCard(
+                                            section = section,
+                                            selectedGenreIds = filters
+                                                ?.filter { it.filterField == DBService.BookFilterType.FilterGenreId }
+                                                ?.mapNotNull { it.filterValue.toLongOrNull() }
+                                                ?.toSet()
+                                                .orEmpty(),
+                                            onGenreClick = { chip ->
+                                                viewModel.selectItem(Handbook.HandbookItem(chip.id, chip.label))
+                                            }
+                                        )
+                                    }
+                                }
+                            } else {
+                                val items by viewModel.handbookItems.collectAsState()
+                                LazyColumn {
+                                    items(items) { item ->
+                                        val displayName = if (selectionMode == SelectionMode.Language) {
+                                            CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
+                                        } else item.name
+                                        val isChecked = isItemSelectedForMode(filters, selectionMode, item)
 
-                                    ListItem(
-                                        headlineContent = { Text(displayName) },
-                                        leadingContent = {
-                                            Checkbox(
-                                                checked = isChecked,
-                                                onCheckedChange = null
-                                            )
-                                        },
-                                        modifier = Modifier.clickable { viewModel.selectItem(item) }
-                                    )
-                                    HorizontalDivider()
+                                        ListItem(
+                                            headlineContent = { Text(displayName) },
+                                            leadingContent = {
+                                                Checkbox(
+                                                    checked = isChecked,
+                                                    onCheckedChange = null
+                                                )
+                                            },
+                                            modifier = Modifier.clickable { viewModel.selectItem(item) }
+                                        )
+                                        HorizontalDivider()
+                                    }
                                 }
                             }
                         }
@@ -183,9 +223,9 @@ fun FilterCategoriesList(
                     selectedCount,
                     selectedCount
                 )
-                context.getString(valueRes, selectedLabel)
+                stringResource(valueRes, selectedLabel)
             } else {
-                context.getString(titleRes)
+                stringResource(titleRes)
             }
 
             ListItem(

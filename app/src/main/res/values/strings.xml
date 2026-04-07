@@ -346,6 +346,12 @@
     <string name="subjects">Subjects</string>
     <string name="genre">Genre</string>
     <string name="genres">Genres</string>
+    <string name="unsupported_genres">Custom genres</string>
+    <string name="add_genre">Add genre</string>
+    <string name="search_genres">Search genres</string>
+    <string name="custom_genre">Custom genre</string>
+    <string name="add_custom_genre">Add custom genre</string>
+    <string name="no_genres_found">No genres found</string>
     <string name="keyword">Keyword</string>
     <string name="back">Back</string>
     <string name="failed_to_save_info_">Failed to save information!</string>

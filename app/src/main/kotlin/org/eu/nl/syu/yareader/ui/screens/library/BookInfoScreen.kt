@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -59,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +98,11 @@ import org.eu.nl.syu.yareader.ImageExporter
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.genrescollection.GenresCollection
+import org.eu.nl.syu.yareader.ui.screens.library.AddGenreChip
+import org.eu.nl.syu.yareader.ui.screens.library.GenreChip
+import org.eu.nl.syu.yareader.ui.screens.library.GenrePickerDialog
+import org.eu.nl.syu.yareader.ui.screens.library.buildGenreBrowserSections
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
@@ -148,6 +155,13 @@ fun BookInfoScreen(
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showCoverPreview by remember { mutableStateOf(false) }
     var pendingExitAction by remember { mutableStateOf<PendingExitAction?>(null) }
+    var showGenrePicker by remember { mutableStateOf(false) }
+    var selectedGenreIds by remember(initialBookInfo.id) {
+        mutableStateOf(initialBookInfo.genresIds.orEmpty().map(Int::toLong).toMutableSet())
+    }
+    var customGenres by remember(initialBookInfo.id) {
+        mutableStateOf(initialBookInfo.unsupportedGenres.orEmpty().toMutableSet())
+    }
     var lastAppliedBookInfo by remember {
         mutableStateOf(BookInfo(initialBookInfo).also {
             // Round to whole seconds to avoid fractional-millis mismatch
@@ -181,6 +195,8 @@ fun BookInfoScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val genresCollection = remember(context) { GenresCollection.getInstance(context) }
+    val genreSections = remember(context) { buildGenreBrowserSections(context = context) }
 
     LaunchedEffect(initialBookInfo.id) {
         val lp = initialBookInfo.lastPosition
@@ -245,6 +261,8 @@ fun BookInfoScreen(
             updated.series = series.trim().ifEmpty { null }
             updated.seriesNumber = seriesNumber.trim().toIntOrNull()
             updated.keywords = parseSet(keywords)
+            updated.genresIds = if (selectedGenreIds.isEmpty()) null else selectedGenreIds.map { it.toInt() }.toSet()
+            updated.unsupportedGenres = if (customGenres.isEmpty()) null else customGenres.toSet()
             updated.language = language.trim().ifEmpty { null }
             updated.description = description.trim().ifEmpty { null }
             // Storage currently persists integer ratings, so we round quarter-step UI input here.
@@ -285,6 +303,8 @@ fun BookInfoScreen(
                 baseline.series.orEmpty() != series.trim() ||
                 (baseline.seriesNumber?.toString().orEmpty()) != seriesNumber.trim() ||
                 baseline.keywords != parseSet(keywords) ||
+                baseline.genresIds != (if (selectedGenreIds.isEmpty()) null else selectedGenreIds.map { it.toInt() }.toSet()) ||
+                baseline.unsupportedGenres != (if (customGenres.isEmpty()) null else customGenres.toSet()) ||
                 baseline.language.orEmpty() != language.trim() ||
                 baseline.description.orEmpty() != description.trim() ||
                 baseline.rating != rating.roundToInt().coerceIn(0, 5) ||
@@ -321,6 +341,18 @@ fun BookInfoScreen(
             }
         }
         return updated
+    }
+
+    fun toggleGenre(genreId: Long) {
+        selectedGenreIds = if (selectedGenreIds.contains(genreId)) {
+            selectedGenreIds.filterNot { it == genreId }.toMutableSet()
+        } else {
+            selectedGenreIds.toMutableSet().apply { add(genreId) }
+        }
+    }
+
+    fun addCustomGenre(name: String) {
+        customGenres = customGenres.toMutableSet().apply { add(name) }
     }
 
     BackHandler(enabled = isCurrentScreen) {
@@ -380,6 +412,18 @@ fun BookInfoScreen(
                     }
                 }
             }
+        )
+    }
+
+    if (showGenrePicker) {
+        GenrePickerDialog(
+            sections = genreSections,
+            selectedGenreIds = selectedGenreIds,
+            onGenrePicked = { chip -> toggleGenre(chip.id) },
+            onCustomGenreAdded = { genreName -> addCustomGenre(genreName) },
+            onDismiss = { showGenrePicker = false },
+            title = stringResource(R.string.genres),
+            edgeToEdge = true
         )
     }
 
@@ -750,6 +794,45 @@ fun BookInfoScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.keyword)) }
             )
+
+            Text(text = stringResource(R.string.genres), style = MaterialTheme.typography.titleSmall)
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        selectedGenreIds
+                            .mapNotNull { id -> genresCollection.byId(id.toInt())?.let { id to it.name } }
+                            .sortedBy { it.second.lowercase(Locale.getDefault()) }
+                            .forEach { (id, label) ->
+                                GenreChip(
+                                    label = label,
+                                    selected = true,
+                                    onClick = { toggleGenre(id) }
+                                )
+                            }
+
+                        customGenres
+                            .sortedBy { it.lowercase(Locale.getDefault()) }
+                            .forEach { genre ->
+                                GenreChip(
+                                    label = genre,
+                                    selected = true,
+                                    onClick = {
+                                        customGenres = customGenres.toMutableSet().apply { remove(genre) }
+                                    }
+                                )
+                            }
+
+                        AddGenreChip(onClick = { showGenrePicker = true })
+                    }
+                }
+            }
+
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },

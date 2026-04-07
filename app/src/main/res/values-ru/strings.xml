@@ -331,6 +331,12 @@
     <string name="author_arg">Автор: %s</string>
     <string name="series_arg">Серия: %s</string>
     <string name="genre_arg">Жанр: %s</string>
+    <string name="unsupported_genres">Пользовательские жанры</string>
+    <string name="add_genre">Добавить жанр</string>
+    <string name="search_genres">Поиск жанров</string>
+    <string name="custom_genre">Пользовательский жанр</string>
+    <string name="add_custom_genre">Добавить пользовательский жанр</string>
+    <string name="no_genres_found">Жанры не найдены</string>
     <string name="keyword_arg">Тема: %s</string>
     <string name="language_arg">Язык: %s</string>
     <string name="status_arg">Статус: %s</string>

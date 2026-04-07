@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.animation.ExperimentalAnimationApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class
+)
 
 package org.eu.nl.syu.yareader
 
@@ -19,6 +22,12 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
@@ -67,6 +76,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavController
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -504,6 +514,30 @@ open class LibraryActivity : AppCompatActivity() {
                     ?: "FF000000"
             log.debug("setContent: theme=$theme, themeColorCode=$themeColorCode, composeFullscreen=$composeFullscreen")
             val navController = rememberNavController()
+            val screenEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+                slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth },
+                    animationSpec = tween(durationMillis = 220)
+                )
+            }
+            val screenExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+                slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth },
+                    animationSpec = tween(durationMillis = 220)
+                )
+            }
+            val screenPopEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+                slideInHorizontally(
+                    initialOffsetX = { fullWidth -> -fullWidth },
+                    animationSpec = tween(durationMillis = 220)
+                )
+            }
+            val screenPopExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+                slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> fullWidth },
+                    animationSpec = tween(durationMillis = 220)
+                )
+            }
             DisposableEffect(navController) {
                 mReaderNavController = navController
                 onDispose {
@@ -697,7 +731,12 @@ open class LibraryActivity : AppCompatActivity() {
                         NavHost(
                             navController = navController,
                             startDestination = startDestination,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            enterTransition = screenEnterTransition,
+                            exitTransition = screenExitTransition,
+                            popEnterTransition = screenPopEnterTransition,
+                            popExitTransition = screenPopExitTransition,
+                            sizeTransform = { null }
                         ) {
                         composable(LibraryRoutes.Library) {
                             Box(modifier = Modifier.fillMaxSize()) {

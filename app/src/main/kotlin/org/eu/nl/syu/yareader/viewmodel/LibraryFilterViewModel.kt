@@ -2,19 +2,16 @@ package org.eu.nl.syu.yareader.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.genrescollection.GenresCollection
-import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.CREngineNGBinding
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.Handbook
 import org.eu.nl.syu.yareader.db.awaitHandbook
-import android.content.Context
 
 class LibraryFilterViewModel : ViewModel() {
 
@@ -37,6 +34,12 @@ class LibraryFilterViewModel : ViewModel() {
     private val _onlyReferencedGenres = MutableStateFlow(false)
     val onlyReferencedGenres = _onlyReferencedGenres.asStateFlow()
 
+    private val _referencedGenreIds = MutableStateFlow<Set<Int>>(emptySet())
+    val referencedGenreIds = _referencedGenreIds.asStateFlow()
+
+    private val _unsupportedGenreItems = MutableStateFlow<List<Handbook.HandbookItem>>(emptyList())
+    val unsupportedGenreItems = _unsupportedGenreItems.asStateFlow()
+
     private val handbooks = mutableMapOf<SelectionMode, Handbook>()
     private var dbServiceAccessor: DBServiceAccessor? = null
 
@@ -54,14 +57,15 @@ class LibraryFilterViewModel : ViewModel() {
 
     fun setOnlyReferencedGenres(only: Boolean) {
         _onlyReferencedGenres.value = only
-        if (_selectionMode.value == SelectionMode.Genre) {
-            loadHandbook(SelectionMode.Genre, forceRefresh = true)
-        }
     }
 
     private fun loadHandbook(mode: SelectionMode, forceRefresh: Boolean = false) {
         if (!forceRefresh && handbooks.containsKey(mode) && mode != SelectionMode.Genre) {
             _handbookItems.value = handbooks[mode]!!.toList()
+            return
+        }
+
+        if (mode == SelectionMode.Genre) {
             return
         }
 
@@ -98,39 +102,29 @@ class LibraryFilterViewModel : ViewModel() {
     }
 
     private fun loadGenreHandbook() {
-        // Genres have complex loading logic in Fragment
-        // We'll need access to GenresCollection.
-        // For now, emit a placeholder or simple logic if we can.
-        // Needs Context for GenresCollection.getInstance.
+        // Loaded from the screen with a Context.
     }
 
     fun loadGenreHandbookWithContext(context: Context) {
         _isLoading.value = true
         viewModelScope.launch {
             try {
-                val h = Handbook(allowDuplicateIds = true)
-
-                fun enumGenreFunc(genre: GenreRecord, level: Int) {
-                    val prefix = "  ".repeat(level)
-                    h.addEntry(genre.id.toLong(), "${prefix}${genre.name}")
-                    if (genre.hasChilds()) {
-                        for (child in genre.childs) {
-                            enumGenreFunc(child, level + 1)
-                        }
-                    }
-                }
-
                 val genresCollection = GenresCollection.getInstance(context)
-                for ((_, genre) in genresCollection.collection) {
-                    enumGenreFunc(genre, 0)
-                }
+                val referenced = dbServiceAccessor
+                    ?.awaitHandbook(DBService.HandbookType.HandbookReferencedGenre)
+                    ?.map { it.id.toInt() }
+                    ?.toSet()
+                    ?: emptySet()
+                val unsupported = dbServiceAccessor
+                    ?.awaitHandbook(DBService.HandbookType.HandbookUnsupportedGenres)
+                    ?.toList()
+                    .orEmpty()
 
-                val handbook = dbServiceAccessor?.awaitHandbook(DBService.HandbookType.HandbookUnsupportedGenres)
-                handbook?.forEach {
-                    h.addEntry(it.id + DBService.UnsupportedGenreIdBase, it.name)
-                }
-                handbooks[SelectionMode.Genre] = h
-                _handbookItems.value = h.toList()
+                _referencedGenreIds.value = referenced
+                _unsupportedGenreItems.value = unsupported
+                _handbookItems.value = genresCollection.collection.values
+                    .flatMap { group -> group.childs }
+                    .map { genre -> Handbook.HandbookItem(genre.id.toLong(), genre.name) }
             } finally {
                 _isLoading.value = false
             }
