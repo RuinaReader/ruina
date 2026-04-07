@@ -1214,11 +1214,34 @@ class ReaderView : SurfaceView, Recyclable {
                         mmmLink?.let { link ->
                             if (link.startsWith("#")) {
                                 log.debug("go to $link")
-                                BackgroundThread.postBackground {
-                                    mDoc.goLink(link)
-                                    mCanGoBack = mDoc.canGoBack()
-                                    asyncDrawPage()
-                                }
+                                BackgroundThread.postEngineTask(object : EngineTask() {
+                                    private var navigated = false
+                                    private var returnBookmark: Bookmark? = null
+
+                                    override fun work() {
+                                        returnBookmark = if (mBookOpened) {
+                                            getCurrentPositionBookmark()
+                                        } else {
+                                            null
+                                        }
+                                        navigated = mDoc.goLink(link)
+                                    }
+
+                                    override fun done() {
+                                        if (navigated) {
+                                            mCanGoBack = mDoc.canGoBack()
+                                            asyncDrawPage()
+                                            scheduleSaveCurrentPositionBookmark(DEF_SAVE_POSITION_INTERVAL)
+                                            returnBookmark?.let { bm ->
+                                                readerViewModel?.focusBookmark(bm, returnToPage = true)
+                                            }
+                                        }
+                                    }
+
+                                    override fun fail(e: Exception) {
+                                        log.error("goLink failed: $e")
+                                    }
+                                })
                                 completed = true
                             } else {
                                 // Follow external link

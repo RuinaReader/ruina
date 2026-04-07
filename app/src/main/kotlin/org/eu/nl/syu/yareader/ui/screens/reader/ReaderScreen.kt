@@ -96,6 +96,7 @@ private val log = SRLog.create("ReaderScreen")
 @Composable
 private fun BookmarkOverlay(
     bookmark: Bookmark,
+    returnToPage: Boolean,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
     onClose: () -> Unit,
@@ -147,7 +148,13 @@ private fun BookmarkOverlay(
                     Text(text = bookmark.snippetText ?: bookmark.commentText ?: bookmark.posText ?: "", maxLines = 4, overflow = TextOverflow.Ellipsis)
                     Spacer(modifier = Modifier.height(8.dp))
                     TextButton(onClick = onGoBack) {
-                        Text(stringResource(R.string.action_go_back))
+                        Text(
+                            if (returnToPage) {
+                                stringResource(R.string.return_to_page)
+                            } else {
+                                stringResource(R.string.action_go_back)
+                            }
+                        )
                     }
                 }
             }
@@ -388,6 +395,10 @@ fun ReaderScreen(
     BackHandler(enabled = isBackHandlerEnabled) {
         when {
             showExitConfirm -> showExitConfirm = false
+            readerViewModel.focusedBookmark.value != null -> {
+                bookmarkOverlayExpanded = true
+                readerViewModel.clearFocusedBookmark()
+            }
             showReaderBookmarkEdit -> {
                 showReaderBookmarkEdit = false
                 activeBookmarkEditItem = null
@@ -830,17 +841,23 @@ fun ReaderScreen(
                 }
             }
 
-            val focusedBookmark = readerViewModel.focusedBookmark.value
-            if (focusedBookmark != null) {
+            val focusedBookmarkState = readerViewModel.focusedBookmark.value
+            if (focusedBookmarkState != null) {
                 BookmarkOverlay(
-                    bookmark = focusedBookmark,
+                    bookmark = focusedBookmarkState.bookmark,
+                    returnToPage = focusedBookmarkState.returnToPage,
                     expanded = bookmarkOverlayExpanded,
                     onToggleExpanded = { bookmarkOverlayExpanded = !bookmarkOverlayExpanded },
                     onClose = {
                         bookmarkOverlayExpanded = true
                         readerViewModel.clearFocusedBookmark()
                     },
-                    onGoBack = onBookmarkGoBack,
+                    onGoBack = {
+                        onBookmarkGoBack()
+                        if (focusedBookmarkState.returnToPage) {
+                            readerViewModel.clearFocusedBookmark()
+                        }
+                    },
                     offset = bookmarkOverlayOffset,
                     onOffsetChange = { bookmarkOverlayOffset = it }
                 )

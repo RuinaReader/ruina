@@ -44,6 +44,7 @@
     <string name="action_toggle_selection_mode">Переключить режим выделения</string>
     <string name="action_select_text">Выделить текст</string>
     <string name="action_go_back">Назад</string>
+    <string name="return_to_page">Вернуться на страницу</string>
     <string name="action_go_forward">Вперед</string>
     <string name="action_recent_books_list">Последние книги</string>
     <string name="action_open_library">Библиотека</string>

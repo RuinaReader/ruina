@@ -168,11 +168,16 @@ class ReaderViewModel(
 
     val readerBookmarks = mutableStateOf<List<Bookmark>>(emptyList())
 
-    val focusedBookmark = mutableStateOf<Bookmark?>(null)
+    data class FocusedBookmarkState(
+        val bookmark: Bookmark,
+        val returnToPage: Boolean = false
+    )
+
+    val focusedBookmark = mutableStateOf<FocusedBookmarkState?>(null)
     val bookmarkFocusRequestToken = mutableStateOf(0)
 
-    fun focusBookmark(bookmark: Bookmark?) {
-        focusedBookmark.value = bookmark?.let { Bookmark(it) }
+    fun focusBookmark(bookmark: Bookmark?, returnToPage: Boolean = false) {
+        focusedBookmark.value = bookmark?.let { FocusedBookmarkState(Bookmark(it), returnToPage) }
         bookmarkFocusRequestToken.value += 1
     }
 

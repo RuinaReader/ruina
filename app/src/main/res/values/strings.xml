@@ -45,6 +45,7 @@
     <string name="action_toggle_selection_mode">Toggle selection mode</string>
     <string name="action_select_text">Select text</string>
     <string name="action_go_back">Back</string>
+    <string name="return_to_page">Return to page</string>
     <string name="action_go_forward">Forward</string>
     <string name="action_recent_books_list">Recent books</string>
     <string name="action_open_library">Library</string>
