@@ -33,7 +33,7 @@ import org.eu.nl.syu.yareader.ReadingSession
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
-import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 
 @Composable
 fun DebugBookInfoScreen(
@@ -157,7 +157,7 @@ fun DebugBookInfoScreen(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize().incognitoStatusBarsPadding(showIncognitoStrip)) {
+    Surface(modifier = Modifier.fillMaxSize().statusBarPaddingIfHidden(showIncognitoStrip)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

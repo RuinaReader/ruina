@@ -72,7 +72,7 @@ import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
@@ -138,7 +138,7 @@ fun LibraryScreen(
     }
 
     Scaffold(
-        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
+        contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         bottomBar = {
             NavigationBar {
                 destinations.forEachIndexed { index, destination ->

@@ -20,7 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.NavigationCoordinator
-import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 
 @Composable
 fun NavigationDebugScreen(
@@ -32,7 +32,7 @@ fun NavigationDebugScreen(
 ) {
     val entriesState = remember { mutableStateOf(NavigationCoordinator.getRecentTraceEntries().asReversed()) }
 
-    Surface(modifier = Modifier.fillMaxSize().incognitoStatusBarsPadding(showIncognitoStrip)) {
+    Surface(modifier = Modifier.fillMaxSize().statusBarPaddingIfHidden(showIncognitoStrip)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

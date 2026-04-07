@@ -106,8 +106,8 @@ import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
-import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.incognitoTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
 import java.util.*
 import kotlin.math.roundToInt
 
@@ -176,10 +176,10 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
+        contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
-                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
+                windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
                 title = {
                     Text(
                         when (val screen = currentScreen) {

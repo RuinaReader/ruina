@@ -23,13 +23,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
 
+fun Modifier.statusBarPaddingIfHidden(showStatusBar: Boolean): Modifier =
+    if (showStatusBar) this else this.statusBarsPadding()
+
+@Deprecated("Use statusBarPaddingIfHidden")
 fun Modifier.incognitoStatusBarsPadding(showIncognitoStrip: Boolean): Modifier =
     if (showIncognitoStrip) this else this.statusBarsPadding()
 
 @Composable
+fun statusBarScaffoldContentWindowInsets(showStatusBar: Boolean): WindowInsets =
+    if (showStatusBar) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets
+
+@Deprecated("Use statusBarScaffoldContentWindowInsets")
+@Composable
 fun incognitoScaffoldContentWindowInsets(showIncognitoStrip: Boolean): WindowInsets =
     if (showIncognitoStrip) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets
 
+@Composable
+fun statusBarTopAppBarWindowInsets(showStatusBar: Boolean): WindowInsets =
+    if (showStatusBar) WindowInsets(0, 0, 0, 0) else TopAppBarDefaults.windowInsets
+
+@Deprecated("Use statusBarTopAppBarWindowInsets")
 @Composable
 fun incognitoTopAppBarWindowInsets(showIncognitoStrip: Boolean): WindowInsets =
     if (showIncognitoStrip) WindowInsets(0, 0, 0, 0) else TopAppBarDefaults.windowInsets

@@ -33,8 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.incognitoTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,11 +52,11 @@ fun BookmarksScreen(
     BackHandler { onBack() }
 
     Scaffold(
-        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
+        contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
                 title = { Text(if (bookId == null) stringResource(R.string.action_bookmarks) else stringResource(R.string.action_bookmarks)) },
-                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
+                windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))

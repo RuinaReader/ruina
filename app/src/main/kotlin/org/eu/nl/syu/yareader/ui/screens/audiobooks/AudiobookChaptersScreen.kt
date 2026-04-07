@@ -60,7 +60,7 @@ import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.audio.audioBaseName
 import org.eu.nl.syu.yareader.audio.parseAudioName
-import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.viewmodel.AudiobookDetailsViewModel
 import java.util.Locale
 
@@ -87,7 +87,7 @@ fun AudiobookChaptersScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .incognitoStatusBarsPadding(showIncognitoStrip)
+                    .statusBarPaddingIfHidden(showIncognitoStrip)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)

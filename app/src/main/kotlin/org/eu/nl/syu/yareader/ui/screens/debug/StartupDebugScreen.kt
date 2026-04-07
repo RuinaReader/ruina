@@ -19,7 +19,7 @@ import org.eu.nl.syu.yareader.viewmodel.StartupPhase
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.viewmodel.StartupViewModel
-import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 
 @Composable
 fun StartupDebugScreen(
@@ -63,7 +63,7 @@ fun StartupDebugScreen(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize().incognitoStatusBarsPadding(showIncognitoStrip)) {
+    Surface(modifier = Modifier.fillMaxSize().statusBarPaddingIfHidden(showIncognitoStrip)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

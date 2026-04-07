@@ -131,6 +131,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private var syncPollJob: Job? = null
     private var syncObserver: FileObserver? = null
     private var syncDirectorySignature: String? = null
+    private var programLoggingJob: Job? = null
     private var ttsBinder: TTSControlBinder? = null
     private var pendingImportBooks: List<BookInfo> = emptyList()
     private var pendingImportLocalByFingerprint: Map<String, BookInfo> = emptyMap()
@@ -140,7 +141,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     init {
         loadSettings()
-        ProgramLogging.syncFromProperties(getApplication(), _properties.value)
+        syncProgramLogging(_properties.value)
         dbServiceAccessor.bind()
         ttsControlServiceAccessor.bind(object : TTSControlServiceAccessor.Callback {
             override fun run(ttsbinder: TTSControlBinder) {
@@ -170,7 +171,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshSettings() {
         loadSettings()
-        ProgramLogging.syncFromProperties(getApplication(), _properties.value)
+        syncProgramLogging(_properties.value)
     }
 
     fun setSetting(name: String, value: String) {
@@ -197,10 +198,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (name == PropNames.App.SYNC_DIR) {
             restartSyncMonitoring()
             requestSync(true)
+            syncProgramLogging(newProps)
         }
 
         if (name == PropNames.App.LOGGING_LEVEL || name == PropNames.App.LOGGING_FILE_ENABLED || name == PropNames.App.LOGGING_ALWAYS) {
-            ProgramLogging.syncFromProperties(getApplication(), newProps)
+            syncProgramLogging(newProps)
+        }
+    }
+
+    private fun syncProgramLogging(props: SRProperties) {
+        programLoggingJob?.cancel()
+        programLoggingJob = viewModelScope.launch(Dispatchers.IO) {
+            ProgramLogging.syncFromProperties(getApplication(), props)
         }
     }
 

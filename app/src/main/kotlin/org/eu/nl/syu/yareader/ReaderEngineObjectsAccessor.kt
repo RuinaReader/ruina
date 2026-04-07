@@ -21,7 +21,6 @@ package org.eu.nl.syu.yareader
 class ReaderEngineObjectsAccessor {
 
     class EngineObjects {
-        var logcatWriter: LogcatWriter? = null
         var isBackgroundThreadInitialized: Boolean = false
         var crEngineNGBinding: CREngineNGBinding? = null
         var recyclableList: ArrayList<Recyclable>? = null
@@ -46,8 +45,6 @@ class ReaderEngineObjectsAccessor {
                 else
                     log.error("BackgroundThread bootstrap failed!")
             }
-            if (null == data.logcatWriter)
-                data.logcatWriter = LogcatWriter()
             if (null == data.crEngineNGBinding)
                 data.crEngineNGBinding = CREngineNGBinding()
             if (null == data.recyclableList)
@@ -80,8 +77,6 @@ class ReaderEngineObjectsAccessor {
                 BackgroundThread.gentlyQuit()
                 data.isBackgroundThreadInitialized = false
             }
-            data.logcatWriter?.stop()
-            data.logcatWriter = null
             log.verbose("Recycle main application objects: leave.")
         }
 

@@ -34,9 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
-import org.eu.nl.syu.yareader.ui.components.incognitoTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,11 +49,11 @@ fun AboutScreen(
     val context = LocalContext.current
 
     Scaffold(
-        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
+        contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.title_activity_about)) },
-                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
+                windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -66,7 +66,7 @@ fun AboutScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .incognitoStatusBarsPadding(showIncognitoStrip)
+                .statusBarPaddingIfHidden(showIncognitoStrip)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

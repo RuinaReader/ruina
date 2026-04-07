@@ -96,9 +96,9 @@ import org.eu.nl.syu.yareader.ImageExporter
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SRLog
-import org.eu.nl.syu.yareader.ui.components.incognitoScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.incognitoTopAppBarWindowInsets
-import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.components.WavyVerticalDivider
 import java.math.BigDecimal
 import java.util.Locale
@@ -405,7 +405,7 @@ fun BookInfoScreen(
     }
 
     Scaffold(
-        contentWindowInsets = incognitoScaffoldContentWindowInsets(showIncognitoStrip),
+        contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState)
         },
@@ -421,7 +421,7 @@ fun BookInfoScreen(
         },
         topBar = {
             TopAppBar(
-                windowInsets = incognitoTopAppBarWindowInsets(showIncognitoStrip),
+                windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
                 title = { Text(stringResource(R.string.title_dialog_bookinfo)) },
                 navigationIcon = {
                     IconButton(onClick = { requestExit(PendingExitAction.Close) }) {
@@ -949,7 +949,7 @@ private fun BookCoverPreviewDialog(
                 onClick = onDismiss,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                    .incognitoStatusBarsPadding(showIncognitoStrip)
+                    .statusBarPaddingIfHidden(showIncognitoStrip)
                         .padding(12.dp)
             ) {
                 Icon(
@@ -999,7 +999,7 @@ private fun BookCoverPreviewDialog(
                 },
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .incognitoStatusBarsPadding(showIncognitoStrip)
+                    .statusBarPaddingIfHidden(showIncognitoStrip)
                     .padding(12.dp)
             ) {
                 Icon(

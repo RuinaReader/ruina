@@ -29,8 +29,6 @@ import java.util.Locale
 object ProgramLogging {
     private val log = SRLog.create("proglog")
     private val lock = Any()
-    private var writer: LogcatWriter? = null
-    private var startedAt: Long = 0L
 
     fun syncFromProperties(context: Context, properties: SRProperties) {
         val level = SettingsManager.LoggingLevel.fromCode(
@@ -58,10 +56,6 @@ object ProgramLogging {
     }
 
     fun startFileLogging(context: Context, properties: SRProperties): Boolean {
-        synchronized(lock) {
-            if (writer != null) return true
-        }
-
         val syncDirUriString = properties.getProperty(PropNames.App.SYNC_DIR, "")
         if (syncDirUriString.isEmpty()) return false
 
@@ -70,31 +64,20 @@ object ProgramLogging {
         if (!root.isDirectory) return false
 
         val logsDir = root.findFile("logs") ?: root.createDirectory("logs") ?: return false
-        val now = Date()
-        val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss_SSS", Locale.US).format(now)
+        if (!logsDir.isDirectory) {
+            return false
+        }
+        val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss_SSS", Locale.US).format(Date())
         val logFile = logsDir.createFile("text/plain", "log_$timestamp.log") ?: return false
         val output = context.contentResolver.openOutputStream(logFile.uri) ?: return false
 
-        val started = LogcatWriter()
-        if (!started.start(now, output)) {
-            runCatching { output.close() }
-            return false
-        }
-
-        synchronized(lock) {
-            writer = started
-            startedAt = now.time
-        }
+        SRLog.setFileSink(output)
         AppStatusBarCoordinator.setLogging(true)
         return true
     }
 
     fun stopFileLogging() {
-        synchronized(lock) {
-            writer?.stop()
-            writer = null
-            startedAt = 0L
-        }
+        SRLog.setFileSink(null)
         AppStatusBarCoordinator.setLogging(false)
     }
 

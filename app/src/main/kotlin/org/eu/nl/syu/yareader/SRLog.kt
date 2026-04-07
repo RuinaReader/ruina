@@ -19,6 +19,12 @@
 package org.eu.nl.syu.yareader
 
 import android.util.Log
+import java.io.BufferedWriter
+import java.io.OutputStream
+import java.io.OutputStreamWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class SRLog private constructor(tag: String) {
     private var mTag: String = tag
@@ -66,14 +72,62 @@ class SRLog private constructor(tag: String) {
     companion object {
         @Volatile
         private var minimumPriority = Log.VERBOSE
+        private val fileSinkLock = Any()
+        private var fileSink: BufferedWriter? = null
 
         fun setMinimumPriority(priority: Int) {
             minimumPriority = priority
         }
 
+        fun setFileSink(outputStream: OutputStream?) {
+            synchronized(fileSinkLock) {
+                fileSink?.runCatching {
+                    flush()
+                    close()
+                }
+                fileSink = outputStream?.let {
+                    BufferedWriter(OutputStreamWriter(it, Charsets.UTF_8))
+                }
+            }
+        }
+
         private fun println(priority: Int, tag: String, msg: String): Int {
             if (priority < minimumPriority) return 0
+            writeToFile(priority, tag, msg)
             return Log.println(priority, tag, msg)
+        }
+
+        private fun writeToFile(priority: Int, tag: String, msg: String) {
+            synchronized(fileSinkLock) {
+                val sink = fileSink ?: return
+                try {
+                    sink.write(formatLine(priority, tag, msg))
+                    sink.newLine()
+                    sink.flush()
+                } catch (_: Exception) {
+                    runCatching {
+                        sink.close()
+                    }
+                    fileSink = null
+                }
+            }
+        }
+
+        private fun formatLine(priority: Int, tag: String, msg: String): String {
+            val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+            return "$timestamp ${priorityToName(priority)}/$tag: $msg"
+        }
+
+        private fun priorityToName(priority: Int): String {
+            return when (priority) {
+                Log.VERBOSE -> "V"
+                Log.DEBUG -> "D"
+                Log.INFO -> "I"
+                Log.WARN -> "W"
+                Log.ERROR -> "E"
+                Log.ASSERT -> "A"
+                else -> priority.toString()
+            }
         }
 
         fun create(tag: String): SRLog {

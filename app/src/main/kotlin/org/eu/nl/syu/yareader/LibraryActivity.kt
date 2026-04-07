@@ -105,7 +105,6 @@ import org.eu.nl.syu.yareader.ui.screens.startup.StartupLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.AppStatusBar
-import org.eu.nl.syu.yareader.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.AppStatusBar
 import org.eu.nl.syu.yareader.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
@@ -517,6 +516,7 @@ open class LibraryActivity : AppCompatActivity() {
 
             val resolvingLastBook by readerViewModel.resolvingLastBook
             val selectedBookId by viewModel.selectedBookId.collectAsState()
+            val incognitoMode by viewModel.incognitoMode.collectAsState()
             val libraryRefreshRequestToken by readerViewModel.libraryRefreshRequestToken
             var initialSearchDispatched by remember { mutableStateOf(false) }
             val currentBackStackEntry by navController.currentBackStackEntryAsState()
@@ -1056,12 +1056,12 @@ open class LibraryActivity : AppCompatActivity() {
                                         viewModel.getSettingsManager().reloadSettings(true)
                                         navController.popBackStack()
                                     },
-                                    onBack = {
-                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.Onboarding}")
-                                        mSettingsManager?.reloadSettings(true)
-                                        viewModel.getSettingsManager().reloadSettings(true)
-                                        navController.popBackStack()
-                                    },
+//                                    onBack = {
+//                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.Onboarding}")
+//                                        mSettingsManager?.reloadSettings(true)
+//                                        viewModel.getSettingsManager().reloadSettings(true)
+//                                        navController.popBackStack()
+//                                    },
                                     onRequestAllFilesAccess = {
                                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                             try {

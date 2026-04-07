@@ -13,7 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 
 @Composable
 fun DebugHomeScreen(
@@ -24,7 +24,7 @@ fun DebugHomeScreen(
     onNavigateToOnboarding: () -> Unit,
     onNavigateToBook: () -> Unit
 ) {
-    Surface(modifier = Modifier.fillMaxSize().incognitoStatusBarsPadding(showIncognitoStrip)) {
+    Surface(modifier = Modifier.fillMaxSize().statusBarPaddingIfHidden(showIncognitoStrip)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

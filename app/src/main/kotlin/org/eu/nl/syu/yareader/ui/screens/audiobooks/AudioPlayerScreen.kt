@@ -96,7 +96,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.audioBaseName
 import org.eu.nl.syu.yareader.audio.parseAudioName
-import org.eu.nl.syu.yareader.ui.components.incognitoStatusBarsPadding
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.viewmodel.AudioPlayerViewModel
 import java.util.Locale
 
@@ -158,7 +158,7 @@ fun AudioPlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .incognitoStatusBarsPadding(showIncognitoStrip)
+                .statusBarPaddingIfHidden(showIncognitoStrip)
                 .navigationBarsPadding()
         ) {
             // ── Top bar ──────────────────────────────────────────────────
