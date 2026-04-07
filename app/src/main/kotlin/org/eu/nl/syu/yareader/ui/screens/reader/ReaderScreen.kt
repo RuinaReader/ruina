@@ -86,6 +86,7 @@ import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.ReaderView
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderLoadingScreen
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -267,6 +268,7 @@ fun ReaderScreen(
     var showExitConfirm by remember { mutableStateOf(false) }
     val definitionHistoryViewModel: SearchViewModel = viewModel()
     val imageViewerControlsState = readerViewModel.imageViewerControlsState.value
+    val bookLoadingState = readerViewModel.bookLoadingState.value
 
     log.debug("ReaderScreen: entered with route=${route.filePath}")
 
@@ -502,36 +504,36 @@ fun ReaderScreen(
         }
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
-        Surface(
+            Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .background(MaterialTheme.colorScheme.background),
             color = MaterialTheme.colorScheme.background
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
             ) {
-                if (onCreateEngineView != null) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { context ->
-                            onCreateEngineView(context)
-                        }
-                    )
-                } else {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { context ->
-                            FrameLayout(context)
-                        },
-                        update = { host ->
-                            onAttachNativeHost(host)
-                        }
-                    )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (onCreateEngineView != null) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { context ->
+                                onCreateEngineView(context)
+                            }
+                        )
+                    } else {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { context ->
+                                FrameLayout(context)
+                            },
+                            update = { host ->
+                                onAttachNativeHost(host)
+                            }
+                        )
+                    }
                 }
-            }
 
                 // Brightness indicator overlay
                 val brightness = readerViewModel.brightnessState.value
@@ -966,7 +968,7 @@ fun ReaderScreen(
 
             // Progress overlay - outside Surface to extend edge-to-edge
             val currentProgressState = readerViewModel.progressState.value
-            if (readerViewModel.progressVisible.value && currentProgressState.taskName.isNotEmpty()) {
+            if (!bookLoadingState.visible && readerViewModel.progressVisible.value && currentProgressState.taskName.isNotEmpty()) {
                 Dialog(
                     onDismissRequest = {},
                     properties = DialogProperties(
@@ -977,6 +979,16 @@ fun ReaderScreen(
                     )
                 ) {
                     ReaderProgressOverlay(state = currentProgressState)
+                }
+            }
+
+            if (bookLoadingState.visible) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                ) {
+                    ReaderLoadingScreen(state = bookLoadingState)
                 }
             }
         }

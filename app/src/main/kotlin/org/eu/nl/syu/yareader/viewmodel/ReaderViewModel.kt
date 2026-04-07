@@ -45,6 +45,120 @@ class ReaderViewModel(
         (readerRoute as androidx.compose.runtime.MutableState).value = route
     }
 
+    enum class ReaderLoadingPhase {
+        Idle,
+        ResolvingSource,
+        CheckingAccess,
+        LoadingMetadata,
+        PreparingEngine,
+        ApplyingSettings,
+        RenderingFirstPage,
+        Ready,
+        Failed
+    }
+
+    data class ReaderLoadingUiState(
+        val visible: Boolean = false,
+        val phase: ReaderLoadingPhase = ReaderLoadingPhase.Idle,
+        val message: String = "",
+        val progress: Int = 0,
+        val indeterminate: Boolean = true,
+        val filePath: String = "",
+        val title: String? = null,
+        val authors: String? = null,
+        val format: String? = null,
+        val errorMessage: String? = null
+    )
+
+    private val _bookLoadingState = mutableStateOf(ReaderLoadingUiState())
+    val bookLoadingState: State<ReaderLoadingUiState> = _bookLoadingState
+
+    private var hideBookLoadingJob: Job? = null
+
+    fun beginBookLoading(
+        phase: ReaderLoadingPhase = ReaderLoadingPhase.ResolvingSource,
+        message: String = "Opening book",
+        progress: Int = 0,
+        indeterminate: Boolean = true,
+        filePath: String = "",
+        title: String? = null,
+        authors: String? = null,
+        format: String? = null
+    ) {
+        hideBookLoadingJob?.cancel()
+        _bookLoadingState.value = ReaderLoadingUiState(
+            visible = true,
+            phase = phase,
+            message = message,
+            progress = progress.coerceIn(0, 100),
+            indeterminate = indeterminate,
+            filePath = filePath,
+            title = title,
+            authors = authors,
+            format = format,
+            errorMessage = null
+        )
+    }
+
+    fun updateBookLoading(
+        phase: ReaderLoadingPhase,
+        message: String,
+        progress: Int,
+        indeterminate: Boolean = progress < 100,
+        filePath: String = "",
+        title: String? = null,
+        authors: String? = null,
+        format: String? = null
+    ) {
+        beginBookLoading(
+            phase = phase,
+            message = message,
+            progress = progress,
+            indeterminate = indeterminate,
+            filePath = filePath,
+            title = title,
+            authors = authors,
+            format = format
+        )
+    }
+
+    fun completeBookLoading() {
+        hideBookLoadingJob?.cancel()
+        val current = _bookLoadingState.value
+        _bookLoadingState.value = current.copy(
+            visible = true,
+            phase = ReaderLoadingPhase.Ready,
+            message = if (current.message.isBlank()) "Ready" else current.message,
+            progress = 100,
+            indeterminate = false,
+            errorMessage = null
+        )
+        hideBookLoadingJob = viewModelScope.launch {
+            delay(220)
+            _bookLoadingState.value = ReaderLoadingUiState()
+            hideBookLoadingJob = null
+        }
+    }
+
+    fun failBookLoading(message: String) {
+        hideBookLoadingJob?.cancel()
+        val current = _bookLoadingState.value
+        _bookLoadingState.value = current.copy(
+            visible = true,
+            phase = ReaderLoadingPhase.Failed,
+            message = "Unable to open book",
+            progress = 0,
+            indeterminate = false,
+            errorMessage = message
+        )
+    }
+
+    fun clearBookLoading() {
+        hideBookLoadingJob?.cancel()
+        hideBookLoadingJob = null
+        _bookLoadingState.value = ReaderLoadingUiState()
+    }
+
     fun getOrGenerateSessionId(): String {
         val route = readerRoute.value ?: return UUID.randomUUID().toString()
         return if (route.readerSessionId.isEmpty()) {
@@ -101,6 +215,22 @@ class ReaderViewModel(
 
     fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean, filePath: String = "", title: String? = null, authors: String? = null, format: String? = null) {
         hideAnimationJob?.cancel()
+        val loadingState = _bookLoadingState.value
+        val loadingActive = loadingState.visible && loadingState.phase != ReaderLoadingPhase.Ready && loadingState.phase != ReaderLoadingPhase.Failed
+        if (loadingActive) {
+            _bookLoadingState.value = loadingState.copy(
+                phase = mapLoadingPhase(taskName, progress, isIndeterminate),
+                message = taskName.ifBlank { loadingState.message },
+                progress = progress.coerceIn(0, 100),
+                indeterminate = isIndeterminate,
+                filePath = filePath.ifBlank { loadingState.filePath },
+                title = title ?: loadingState.title,
+                authors = authors ?: loadingState.authors,
+                format = format ?: loadingState.format
+            )
+            return
+        }
+
         progressState.value = ProgressState(
             taskName = taskName,
             progress = progress,
@@ -135,6 +265,20 @@ class ReaderViewModel(
         } else {
             // Already at 100, hide immediately
             progressVisible.value = false
+        }
+    }
+
+    private fun mapLoadingPhase(taskName: String, progress: Int, isIndeterminate: Boolean): ReaderLoadingPhase {
+        val normalized = taskName.lowercase()
+        return when {
+            normalized.contains("format") -> ReaderLoadingPhase.ApplyingSettings
+            normalized.contains("render") -> ReaderLoadingPhase.RenderingFirstPage
+            normalized.contains("load") && progress < 35 -> ReaderLoadingPhase.LoadingMetadata
+            normalized.contains("load") -> ReaderLoadingPhase.PreparingEngine
+            isIndeterminate && progress <= 0 -> ReaderLoadingPhase.LoadingMetadata
+            progress < 30 -> ReaderLoadingPhase.LoadingMetadata
+            progress < 70 -> ReaderLoadingPhase.PreparingEngine
+            else -> ReaderLoadingPhase.RenderingFirstPage
         }
     }
 
@@ -277,6 +421,7 @@ class ReaderViewModel(
 
     fun resetPanelTokens() {
         hideAnimationJob?.cancel()
+        clearBookLoading()
         menuOpenRequestToken.value = 0
         tocOpenRequestToken.value = 0
         goOpenRequestToken.value = 0
@@ -303,6 +448,7 @@ class ReaderViewModel(
     override fun onCleared() {
         super.onCleared()
         hideAnimationJob?.cancel()
+        hideBookLoadingJob?.cancel()
         readerView = null
     }
 }

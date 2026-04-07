@@ -20,6 +20,7 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -99,6 +100,7 @@ import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
 import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocItemUi
 import org.eu.nl.syu.yareader.ui.screens.startup.StartupLoadingScreen
@@ -1148,10 +1150,25 @@ open class LibraryActivity : AppCompatActivity() {
                             val currentRoute = readerRouteState
                             if (currentRoute == null) {
                                 if (resolvingLastBook) {
-                                    Surface(modifier = Modifier.fillMaxSize()) {
-                                        Box(modifier = Modifier.fillMaxSize()) {
-                                            Text(text = "Loading...")
-                                        }
+                                    val loadingState = readerViewModel.bookLoadingState.value
+                                    val resolvedLoadingState = if (loadingState.visible) {
+                                        loadingState
+                                    } else {
+                                        ReaderViewModel.ReaderLoadingUiState(
+                                            visible = true,
+                                            phase = ReaderViewModel.ReaderLoadingPhase.ResolvingSource,
+                                            message = getString(R.string.loading),
+                                            progress = 0,
+                                            indeterminate = true,
+                                            filePath = restoredReaderPathRaw.orEmpty()
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(MaterialTheme.colorScheme.surface)
+                                    ) {
+                                        ReaderLoadingScreen(state = resolvedLoadingState)
                                     }
                                 } else {
                                     LaunchedEffect(Unit) {
@@ -1858,6 +1875,13 @@ open class LibraryActivity : AppCompatActivity() {
         val restoreStartPos = mRouteReaderRestoreStartPos
         mRouteReaderRestoreStartPos = null
         val routeUri = route.filePath.toUri()
+        readerViewModel.updateBookLoading(
+            phase = ReaderViewModel.ReaderLoadingPhase.LoadingMetadata,
+            message = getString(R.string.loading),
+            progress = 50,
+            indeterminate = true,
+            filePath = route.filePath
+        )
         if (routeUri.scheme == "content") {
             val streamName = routeUri.lastPathSegment?.substringAfterLast('/') ?: "route_document"
             try {
@@ -1871,14 +1895,19 @@ open class LibraryActivity : AppCompatActivity() {
                             readerView.restorePosition(restoreStartPos)
                             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:content")
                             maybeShowTapZoneOverlay(readerView)
+                            readerViewModel.completeBookLoading()
                         },
                         errorRunnable = {
                             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:content")
+                            readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
                         }
                     )
+                } else {
+                    readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
                 }
             } catch (_: Exception) {
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadException:content")
+                readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
             }
             return
         }
@@ -1887,7 +1916,10 @@ open class LibraryActivity : AppCompatActivity() {
             "file" -> routeUri.path
             else -> route.filePath
         }
-        if (docPath.isNullOrEmpty()) return
+        if (docPath.isNullOrEmpty()) {
+            readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
+            return
+        }
 
         readerView.loadDocument(
             docPath,
@@ -1896,9 +1928,18 @@ open class LibraryActivity : AppCompatActivity() {
                 readerView.restorePosition(restoreStartPos)
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:file")
                 maybeShowTapZoneOverlay(readerView)
+                readerViewModel.updateBookLoading(
+                    phase = ReaderViewModel.ReaderLoadingPhase.RenderingFirstPage,
+                    message = getString(R.string.loading),
+                    progress = 100,
+                    indeterminate = false,
+                    filePath = route.filePath
+                )
+                readerViewModel.completeBookLoading()
             },
             errorRunnable = {
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:file")
+                readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
             }
         )
     }
@@ -2222,47 +2263,108 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun openBookInReaderRoute(bookInfo: BookInfo, navController: NavController, bookmark: Bookmark?) {
-        val openUri = bookInfo.fileInfo.getReadableUri(this)
-        if (!bookInfo.isBookFileExists(this) || openUri == null) {
-            libraryViewModel.showMissingBook(bookInfo)
-        } else if (!bookInfo.isBookFileAvailable(this)) {
-            val dialog = MessageDialog(
-                R.string.error,
-                R.string.no_read_permissions
-            )
-            dialog.setButton(MessageDialog.StandardButtons.Ok)
-            dialog.showDialog(this)
-        } else if (
-            bookInfo.fileInfo.fileName?.lowercase()?.endsWith(".pdf") == true &&
-            !(mEngineObjects?.crEngineNGBinding?.isPdfSupportEnabled() ?: false)
-        ) {
-            val dialog = MessageDialog(
-                R.string.error,
-                R.string.unfortunately_this_file_type_is_not_supported
-            )
-            dialog.setButton(MessageDialog.StandardButtons.Ok)
-            dialog.showDialog(this)
-        } else {
-            log.debug(
-                "openBookInReaderRoute(): returnTarget=${navContextViewModel.returnTarget}, " +
-                    "readerSessionId=${navContextViewModel.readerSessionId}"
-            )
-            val targetPage = if (bookmark == null) resolvePageFromBookInfo(bookInfo) else 0
-            readerViewModel.pendingJumpToPage.value = targetPage
-            bookmark?.let { readerViewModel.focusBookmark(it) }
-            val readerRoute = ReaderRoute(
-                filePath = openUri.toString(),
-                pageNo = 0,
-                readerSessionId = currentReaderSessionId(),
-                returnTarget = navContextViewModel.returnTarget.name,
-                startPos = bookmark?.startPos
-            )
-            mReaderRouteState.value = readerRoute
-            mRouteReaderRestoreStartPos = bookmark?.startPos
-            applyWindowInsets()
-            setCurrentBook(openUri.toString())
-            NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")
-            navController.navigate(readerRoute)
+        val requestPath = bookInfo.fileInfo.pathNameWA ?: bookInfo.fileInfo.pathName ?: ""
+        val pdfSupportEnabled = mEngineObjects?.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+        readerViewModel.beginBookLoading(
+            phase = ReaderViewModel.ReaderLoadingPhase.ResolvingSource,
+            message = getString(R.string.loading),
+            progress = 0,
+            indeterminate = true,
+            filePath = requestPath,
+            title = bookInfo.title,
+            authors = bookInfo.authors?.joinToString(", "),
+            format = bookInfo.format?.name ?: ""
+        )
+
+        lifecycleScope.launch {
+            val preflight = withContext(Dispatchers.IO) {
+                val openUri = bookInfo.fileInfo.getReadableUri(this@LibraryActivity)
+                if (!bookInfo.isBookFileExists(this@LibraryActivity) || openUri == null) {
+                    return@withContext BookOpenPreflightResult.Missing
+                }
+                if (!bookInfo.isBookFileAvailable(this@LibraryActivity)) {
+                    return@withContext BookOpenPreflightResult.NoPermission
+                }
+                if (
+                    bookInfo.fileInfo.fileName?.lowercase()?.endsWith(".pdf") == true &&
+                    !pdfSupportEnabled
+                ) {
+                    return@withContext BookOpenPreflightResult.Unsupported
+                }
+                BookOpenPreflightResult.Ready(openUri)
+            }
+
+            when (preflight) {
+                BookOpenPreflightResult.Missing -> {
+                    readerViewModel.clearBookLoading()
+                    libraryViewModel.showMissingBook(bookInfo)
+                }
+
+                BookOpenPreflightResult.NoPermission -> {
+                    readerViewModel.clearBookLoading()
+                    val dialog = MessageDialog(R.string.error, R.string.no_read_permissions)
+                    dialog.setButton(MessageDialog.StandardButtons.Ok)
+                    dialog.showDialog(this@LibraryActivity)
+                }
+
+                BookOpenPreflightResult.Unsupported -> {
+                    readerViewModel.clearBookLoading()
+                    val dialog = MessageDialog(
+                        R.string.error,
+                        R.string.unfortunately_this_file_type_is_not_supported
+                    )
+                    dialog.setButton(MessageDialog.StandardButtons.Ok)
+                    dialog.showDialog(this@LibraryActivity)
+                }
+
+                is BookOpenPreflightResult.Ready -> {
+                    val openUri = preflight.openUri
+                    log.debug(
+                        "openBookInReaderRoute(): returnTarget=${navContextViewModel.returnTarget}, " +
+                            "readerSessionId=${navContextViewModel.readerSessionId}"
+                    )
+                    readerViewModel.updateBookLoading(
+                        phase = ReaderViewModel.ReaderLoadingPhase.CheckingAccess,
+                        message = getString(R.string.loading),
+                        progress = 10,
+                        indeterminate = true,
+                        filePath = openUri.toString(),
+                        title = bookInfo.title,
+                        authors = bookInfo.authors?.joinToString(", "),
+                        format = bookInfo.format?.name ?: ""
+                    )
+
+                    val targetPage = if (bookmark == null) resolvePageFromBookInfo(bookInfo) else 0
+                    readerViewModel.pendingJumpToPage.value = targetPage
+                    bookmark?.let { readerViewModel.focusBookmark(it) }
+
+                    val readerRoute = ReaderRoute(
+                        filePath = openUri.toString(),
+                        pageNo = 0,
+                        readerSessionId = currentReaderSessionId(),
+                        returnTarget = navContextViewModel.returnTarget.name,
+                        startPos = bookmark?.startPos
+                    )
+
+                    readerViewModel.updateBookLoading(
+                        phase = ReaderViewModel.ReaderLoadingPhase.PreparingEngine,
+                        message = getString(R.string.loading),
+                        progress = 35,
+                        indeterminate = true,
+                        filePath = openUri.toString(),
+                        title = bookInfo.title,
+                        authors = bookInfo.authors?.joinToString(", "),
+                        format = bookInfo.format?.name ?: ""
+                    )
+
+                    mReaderRouteState.value = readerRoute
+                    mRouteReaderRestoreStartPos = bookmark?.startPos
+                    applyWindowInsets()
+                    setCurrentBook(openUri.toString())
+                    NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")
+                    navController.navigate(readerRoute)
+                }
+            }
         }
     }
 
@@ -2401,6 +2503,13 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun isIncognitoMode(): Boolean {
         return mSettingsManager?.properties?.getBool(PropNames.App.INCOGNITO_MODE, false) ?: false
+    }
+
+    private sealed class BookOpenPreflightResult {
+        data object Missing : BookOpenPreflightResult()
+        data object NoPermission : BookOpenPreflightResult()
+        data object Unsupported : BookOpenPreflightResult()
+        data class Ready(val openUri: Uri) : BookOpenPreflightResult()
     }
 }
 

@@ -202,6 +202,7 @@ class ReaderView : SurfaceView, Recyclable {
     private val mPageImageLocker = Any()
     private val mGestureListener = GestureListener()
     private lateinit var mAnimationThread: AnimationThread
+    @Volatile
     private var mCurrentAnimation: AbstractAnimation? = null
     private val mAnimationLocker = Any()
     private var mAnimAvgFrameTime: Long = 17 // animation frame generation time
@@ -340,14 +341,7 @@ class ReaderView : SurfaceView, Recyclable {
 
     /// The animation is ready, it can be either running or not
     private val isAnimationUsed: Boolean
-        get() {
-            synchronized(mAnimationLocker) {
-                if (null != mCurrentAnimation) {
-                    return true
-                }
-            }
-            return false
-        }
+        get() = mCurrentAnimation != null
 
     /// Animation is in progress
     private val isAnimationInProgress: Boolean
@@ -1595,7 +1589,7 @@ class ReaderView : SurfaceView, Recyclable {
             val bookInfo = mBookInfo as BookInfo
             log.info("Loading document $mmPathNameWA")
             mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK.nativeId, 0)
-            showProgress(0, R.string.progress_task_loading)
+                showProgress(0, R.string.progress_task_loading)
             var success = false
             var isFromStream = false
             if (null != mmInputStream) {
@@ -1761,7 +1755,6 @@ class ReaderView : SurfaceView, Recyclable {
                 }
             })
             // TODO: set book cover as screensaver on e-ink
-            hideProgress()
             asyncDrawPage()
             //mActivity.showReader()
             mmDoneRunnable?.run()
@@ -1786,7 +1779,6 @@ class ReaderView : SurfaceView, Recyclable {
                 mDoc.requestRender()
                 asyncDrawPage()
             }
-            hideProgress()
             activityControl?.showToast(R.string.error_while_opening, e.toString())
             mmErrorRunnable?.let {
                 log.error("LoadDocumentTask: Calling error handler")
@@ -2371,6 +2363,13 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     fun restorePosition(startPos: String?) {
+        if (startPos.isNullOrEmpty()) return
+        BackgroundThread.postBackground {
+            restorePositionBackground(startPos)
+        }
+    }
+
+    fun restorePositionFromOpen(startPos: String?) {
         if (startPos.isNullOrEmpty()) return
         BackgroundThread.postBackground {
             restorePositionBackground(startPos)
