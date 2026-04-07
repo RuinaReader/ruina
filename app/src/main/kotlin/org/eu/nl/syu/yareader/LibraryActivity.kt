@@ -2378,7 +2378,7 @@ open class LibraryActivity : AppCompatActivity() {
     private fun applyWindowInsets() {
         val ctrl = WindowCompat.getInsetsController(window, window.decorView)
         val types = WindowInsetsCompat.Type.systemBars()
-        val shouldHideSystemBars = mFullscreen && (mRouteReaderView != null || mReaderRouteState.value != null)
+        val shouldHideSystemBars = mRouteReaderView != null || mReaderRouteState.value != null
         if (shouldHideSystemBars) {
             ctrl.hide(types)
             ctrl.systemBarsBehavior =

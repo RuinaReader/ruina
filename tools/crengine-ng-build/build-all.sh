@@ -31,7 +31,7 @@
 VERSION="0.9.13"
 SRCFILE="crengine-ng-${VERSION}.tar.bz2"
 SRCDIR="crengine-ng-${VERSION}"
-SRCURL="https://gitlab.com/coolreader-ng/crengine-ng/-/archive/${VERSION}/${SRCFILE}"
+SRCURL="https://gitlab.com/syulze/crengine-ng/-/archive/${VERSION}/${SRCFILE}"
 SHA512="5289d045dd226b34747c70ca109eeee1d54d69309213d15bd788db554f76a1eefe7eb47f02bb91ea4a96a418e07b6c3df199ed26ff40800e6cdfdb93862f6a15"
 
 
@@ -413,13 +413,19 @@ do_install()
 	fi
 	local installed_include_dir="${prefix}/include/crengine-ng"
 	local crimageinfo_src=
-	if [ -f "${cre_source_dir}/include/crimageinfo.h" ]
-	then
-		crimageinfo_src="${cre_source_dir}/include/crimageinfo.h"
-	elif [ -f "${cre_source_dir}/crengine/include/crimageinfo.h" ]
-	then
-		crimageinfo_src="${cre_source_dir}/crengine/include/crimageinfo.h"
-	fi
+	local candidate
+	for candidate in \
+		"${cre_source_dir}/include/crimageinfo.h" \
+		"${cre_source_dir}/crengine/include/crimageinfo.h" \
+		"${cre_source_dir}/crengine-ng/include/crimageinfo.h" \
+		"${cre_source_dir}/crengine/crimageinfo.h"
+	do
+		if [ -f "${candidate}" ]
+		then
+			crimageinfo_src="${candidate}"
+			break
+		fi
+	done
 	if [ -n "${crimageinfo_src}" ]
 	then
 		mkdir -p "${installed_include_dir}" || return 1
