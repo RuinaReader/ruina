@@ -24,24 +24,30 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.eu.nl.syu.yareader.ui.components.WavyVerticalDivider
 
 data class AppStatusBarItem(
     val key: String,
@@ -95,58 +102,68 @@ fun statusBarScaffoldContentWindowInsets(showStatusBar: Boolean): WindowInsets =
 fun statusBarTopAppBarWindowInsets(showStatusBar: Boolean): WindowInsets =
     if (showStatusBar) WindowInsets(0, 0, 0, 0) else TopAppBarDefaults.windowInsets
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppStatusBar(items: List<AppStatusBarItem>, modifier: Modifier = Modifier) {
+    val log = SRLog.create("AppStatusBar")
     Surface(
         modifier = modifier.statusBarsPadding(),
         color = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            items.forEachIndexed { index, item ->
-                if (index > 0) Spacer(modifier = Modifier.width(8.dp))
-                if (item.actionResId == null) {
-                    AssistChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = stringResource(item.textResId),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(imageVector = item.icon, contentDescription = null)
-                        },
-                        shape = RoundedCornerShape(999.dp)
-                    )
-                } else {
-                    FilterChip(
-                        selected = true,
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = stringResource(item.textResId),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(imageVector = item.icon, contentDescription = null)
-                        },
-                        shape = RoundedCornerShape(999.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.surface,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                items.forEachIndexed { index, item ->
+                    log.debug("Rendering status bar item: ${item.key} with index ${index}")
+                    if (index > 0) {
+                        WavyVerticalDivider(modifier = Modifier.padding(horizontal = 8.dp))
+                    }
+
+                    if (item.actionResId == null) {
+                        AssistChip(
+                            onClick = {},
+                            label = {
+                                Text(
+                                    text = stringResource(item.textResId),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(imageVector = item.icon, contentDescription = null)
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            border = null
                         )
-                    )
+                    } else {
+                        FilterChip(
+                            selected = true,
+                            onClick = {},
+                            label = {
+                                Text(
+                                    text = stringResource(item.textResId),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(imageVector = item.icon, contentDescription = null)
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            border = null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.surface,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                    }
                 }
             }
         }

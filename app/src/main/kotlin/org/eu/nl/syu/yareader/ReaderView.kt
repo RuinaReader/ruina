@@ -1216,6 +1216,7 @@ class ReaderView : SurfaceView, Recyclable {
                                 log.debug("go to $link")
                                 BackgroundThread.postEngineTask(object : EngineTask() {
                                     private var navigated = false
+                                    private var canGoBackAfterNavigation = false
                                     private var returnBookmark: Bookmark? = null
 
                                     override fun work() {
@@ -1225,11 +1226,16 @@ class ReaderView : SurfaceView, Recyclable {
                                             null
                                         }
                                         navigated = mDoc.goLink(link)
+                                        canGoBackAfterNavigation = if (navigated) {
+                                            mDoc.canGoBack()
+                                        } else {
+                                            false
+                                        }
                                     }
 
                                     override fun done() {
                                         if (navigated) {
-                                            mCanGoBack = mDoc.canGoBack()
+                                            mCanGoBack = canGoBackAfterNavigation
                                             asyncDrawPage()
                                             scheduleSaveCurrentPositionBookmark(DEF_SAVE_POSITION_INTERVAL)
                                             returnBookmark?.let { bm ->

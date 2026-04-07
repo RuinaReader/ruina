@@ -717,7 +717,7 @@ class BookInfo() : Parcelable {
     }
 
     private fun doApplyExtraData() {
-        if (!format.canParseProperties && null != extraData) {
+        if (null != extraData) {
             try {
                 val byteStream = ByteArrayInputStream(extraData)
                 val objectStream = ObjectInputStream(byteStream)
@@ -725,8 +725,8 @@ class BookInfo() : Parcelable {
                 if (map is HashMap<*, *>) {
                     val originalFileName = map[EXTRA_ORIGINAL_FILENAME]
                     if (originalFileName is String) {
-                        if (originalFileName.isNotEmpty()) {
-                            // Set original file name as title
+                        if (originalFileName.isNotEmpty() && title.isNullOrBlank()) {
+                            // Use the original file name only when metadata did not provide a title.
                             title = originalFileName
                         }
                     }

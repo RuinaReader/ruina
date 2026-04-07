@@ -804,6 +804,12 @@ object Utils {
                 // Set maximum supported DOM version & block rendering flags
                 newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
                 newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+                if (newBookInfo.fileInfo.fingerprint.isNullOrBlank()) {
+                    val fingerprint = calcSHA256(file)
+                    if (fingerprint.isNotBlank()) {
+                        newBookInfo.fileInfo.fingerprint = fingerprint
+                    }
+                }
                 // TODO: calc sha256 for new file (if omitted in source book info)
                 return newBookInfo
             }
@@ -905,6 +911,12 @@ object Utils {
                 // Set maximum supported DOM version & block rendering flags
                 newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
                 newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+                if (newBookInfo.fileInfo.fingerprint.isNullOrBlank()) {
+                    val fingerprint = calcSHA256(file)
+                    if (fingerprint.isNotBlank()) {
+                        newBookInfo.fileInfo.fingerprint = fingerprint
+                    }
+                }
                 // TODO: calc sha256 for new file (if omitted in source book info)
                 return BookInfo(newBookInfo)
             }
