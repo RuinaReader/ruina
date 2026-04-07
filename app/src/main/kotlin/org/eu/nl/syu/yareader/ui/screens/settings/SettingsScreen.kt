@@ -42,6 +42,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Book
@@ -81,6 +83,7 @@ import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
@@ -123,6 +126,13 @@ sealed class SettingsSubScreen {
     object TTS : SettingsSubScreen()
 }
 
+private data class SettingsSearchEntry(
+    val title: String,
+    val summary: String?,
+    val path: List<String>,
+    val target: SettingsSubScreen
+)
+
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,6 +142,7 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     var currentScreen by remember { mutableStateOf<SettingsSubScreen>(SettingsSubScreen.Main) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     val navStack = remember { mutableListOf<SettingsSubScreen>() }
     val properties by viewModel.properties.collectAsState()
     val importInfoDialogMessage by viewModel.importInfoDialogMessage.collectAsState()
@@ -153,7 +164,9 @@ fun SettingsScreen(
     }
 
     BackHandler {
-        if (currentScreen is SettingsSubScreen.BackupRestore && (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null)) {
+        if (currentScreen is SettingsSubScreen.Main && searchQuery.isNotEmpty()) {
+            searchQuery = ""
+        } else if (currentScreen is SettingsSubScreen.BackupRestore && (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null)) {
             viewModel.cancelReadingInfoImport()
         } else if (currentScreen is SettingsSubScreen.ExportReadingInfo && exportState.inProgress) {
             return@BackHandler
@@ -193,7 +206,11 @@ fun SettingsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = {
-                        if (!goBack()) onBack()
+                        if (currentScreen is SettingsSubScreen.Main && searchQuery.isNotEmpty()) {
+                            searchQuery = ""
+                        } else if (!goBack()) {
+                            onBack()
+                        }
                     }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
@@ -203,7 +220,12 @@ fun SettingsScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             when (val screen = currentScreen) {
-                is SettingsSubScreen.Main -> MainSettings(viewModel, ::navigateTo)
+                is SettingsSubScreen.Main -> MainSettings(
+                    viewModel = viewModel,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
+                    onNavigate = ::navigateTo
+                )
                 is SettingsSubScreen.General -> GeneralSettings(viewModel)
                 is SettingsSubScreen.Appearance -> AppearanceSettings(viewModel)
                 is SettingsSubScreen.Controls -> ControlsSettings(viewModel, ::navigateTo)
@@ -312,74 +334,302 @@ fun CategoryTile(
 @Composable
 fun MainSettings(
     viewModel: SettingsViewModel,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     onNavigate: (SettingsSubScreen) -> Unit
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 8.dp)
-    ) {
-        item {
-            CategoryTile(
-                icon = Icons.Outlined.Settings,
-                title = stringResource(R.string.general),
-                onClick = { onNavigate(SettingsSubScreen.General) }
-            )
-        }
-        item {
-            CategoryTile(
-                icon = Icons.Outlined.Palette,
-                title = stringResource(R.string.appearance),
-                onClick = { onNavigate(SettingsSubScreen.Appearance) }
-            )
-        }
-        item {
-            CategoryTile(
-                icon = Icons.Outlined.AutoFixHigh,
-                title = stringResource(R.string.rendering),
-                onClick = { onNavigate(SettingsSubScreen.Rendering) }
-            )
-        }
-        item {
-            CategoryTile(
-                icon = Icons.Outlined.TouchApp,
-                title = stringResource(R.string.control),
-                onClick = { onNavigate(SettingsSubScreen.Controls) }
-            )
-        }
-        item {
-            CategoryTile(
-                icon = Icons.Outlined.Headphones,
-                title = stringResource(R.string.read_aloud),
-                onClick = { onNavigate(SettingsSubScreen.TTS) }
-            )
-        }
-        item {
-            CategoryTile(
-                icon = Icons.Outlined.Sync,
-                title = stringResource(R.string.category_backup_restore),
-                onClick = { onNavigate(SettingsSubScreen.BackupRestore) }
-            )
-        }
-        item {
-            CategoryTile(
-                icon = Icons.Outlined.BugReport,
-                title = stringResource(R.string.title_debug),
-                onClick = { onNavigate(SettingsSubScreen.Debug) }
-            )
-        }
-        item {
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.version_s, BuildConfig.VERSION_NAME),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+    val searchEntries = rememberSettingsSearchEntries()
+    val normalizedQuery = searchQuery.trim().lowercase(Locale.ROOT)
+    val queryTokens = remember(normalizedQuery) {
+        normalizedQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
+    }
+    val filteredEntries = remember(searchEntries, queryTokens) {
+        if (queryTokens.isEmpty()) {
+            emptyList()
+        } else {
+            searchEntries.filter { entry ->
+                val haystack = listOf(
+                    entry.title,
+                    entry.summary,
+                    entry.path.drop(1).joinToString(" ")
+                ).filterNotNull().joinToString(" ").lowercase(Locale.ROOT)
+                queryTokens.all { haystack.contains(it) }
+            }
         }
     }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { onSearchQueryChange("") }) {
+                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.cancel))
+                    }
+                }
+            },
+            placeholder = { Text(stringResource(R.string.action_settings)) }
+        )
+
+        if (queryTokens.isEmpty()) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 8.dp)
+            ) {
+                item {
+                    CategoryTile(
+                        icon = Icons.Outlined.Settings,
+                        title = stringResource(R.string.general),
+                        onClick = { onNavigate(SettingsSubScreen.General) }
+                    )
+                }
+                item {
+                    CategoryTile(
+                        icon = Icons.Outlined.Palette,
+                        title = stringResource(R.string.appearance),
+                        onClick = { onNavigate(SettingsSubScreen.Appearance) }
+                    )
+                }
+                item {
+                    CategoryTile(
+                        icon = Icons.Outlined.AutoFixHigh,
+                        title = stringResource(R.string.rendering),
+                        onClick = { onNavigate(SettingsSubScreen.Rendering) }
+                    )
+                }
+                item {
+                    CategoryTile(
+                        icon = Icons.Outlined.TouchApp,
+                        title = stringResource(R.string.control),
+                        onClick = { onNavigate(SettingsSubScreen.Controls) }
+                    )
+                }
+                item {
+                    CategoryTile(
+                        icon = Icons.Outlined.Headphones,
+                        title = stringResource(R.string.read_aloud),
+                        onClick = { onNavigate(SettingsSubScreen.TTS) }
+                    )
+                }
+                item {
+                    CategoryTile(
+                        icon = Icons.Outlined.Sync,
+                        title = stringResource(R.string.category_backup_restore),
+                        onClick = { onNavigate(SettingsSubScreen.BackupRestore) }
+                    )
+                }
+                item {
+                    CategoryTile(
+                        icon = Icons.Outlined.BugReport,
+                        title = stringResource(R.string.title_debug),
+                        onClick = { onNavigate(SettingsSubScreen.Debug) }
+                    )
+                }
+                item {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.version_s, BuildConfig.VERSION_NAME),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 8.dp)
+            ) {
+                item {
+                    Text(
+                        text = stringResource(R.string.settings_search_results, filteredEntries.size),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (filteredEntries.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.no_matching_settings),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    items(filteredEntries, key = { it.path.joinToString("/") + "/" + it.title }) { entry ->
+                        SearchResultPreference(
+                            title = entry.title,
+                            summary = entry.summary,
+                            path = entry.path.joinToString(" > "),
+                            onClick = { onNavigate(entry.target) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
+    val app = stringResource(R.string.action_settings)
+    val general = stringResource(R.string.general)
+    val appearance = stringResource(R.string.appearance)
+    val rendering = stringResource(R.string.rendering)
+    val control = stringResource(R.string.control)
+    val readAloud = stringResource(R.string.read_aloud)
+    val backupRestore = stringResource(R.string.category_backup_restore)
+    val debug = stringResource(R.string.title_debug)
+    val keysActions = stringResource(R.string.keys_actions)
+    val keysActionsLongPress = stringResource(R.string.keys_actions_long_press)
+    val renderingOptions = stringResource(R.string.rendering_options)
+    val bookmarks = stringResource(R.string.bookmarks_title)
+    val dictionaries = stringResource(R.string.dictionaries)
+
+    fun path(vararg parts: String) = listOf(app, *parts)
+    fun entry(title: String, target: SettingsSubScreen, vararg parts: String) =
+        SettingsSearchEntry(title = title, summary = null, path = path(*parts), target = target)
+    fun entry(title: String, summary: String, target: SettingsSubScreen, vararg parts: String) =
+        SettingsSearchEntry(title = title, summary = summary, path = path(*parts), target = target)
+
+    return listOf(
+        entry(general, SettingsSubScreen.General, general),
+        entry(appearance, SettingsSubScreen.Appearance, appearance),
+        entry(rendering, SettingsSubScreen.Rendering, rendering),
+        entry(control, SettingsSubScreen.Controls, control),
+        entry(readAloud, SettingsSubScreen.TTS, readAloud),
+        entry(backupRestore, SettingsSubScreen.BackupRestore, backupRestore),
+        entry(debug, SettingsSubScreen.Debug, debug),
+
+        entry(stringResource(R.string.fullscreen_mode), SettingsSubScreen.General, general),
+        entry(stringResource(R.string.remember_library_filter), stringResource(R.string.remember_library_filter_summary), SettingsSubScreen.General, general),
+        entry(stringResource(R.string.reader_fullscreen_allow_cutout_overlap), stringResource(R.string.reader_fullscreen_allow_cutout_overlap_summary), SettingsSubScreen.General, general),
+        entry(stringResource(R.string.screen_orientation), SettingsSubScreen.General, general),
+        entry(stringResource(R.string.pages_in_landscape), SettingsSubScreen.General, general),
+        entry(stringResource(R.string.leave_screen_on_for_up_to), SettingsSubScreen.General, general),
+        entry(stringResource(R.string.action_on_startup), SettingsSubScreen.General, general),
+        entry(stringResource(R.string.ignore_reading_time_when_finished), stringResource(R.string.ignore_reading_time_when_finished_summary), SettingsSubScreen.General, general),
+
+        entry(stringResource(R.string.interface_theme), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(R.string.theme_color_palette), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(R.string.theme_seed_color), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(R.string.interface_language), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(R.string.night_mode), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(R.string.toolbar_position), SettingsSubScreen.Appearance, appearance),
+
+        entry(stringResource(R.string.generic_font_families), stringResource(R.string.tap_to_customize), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.view_mode), SettingsSubScreen.Rendering, rendering),
+        entry(stringResource(R.string.page_flip_animation), SettingsSubScreen.Rendering, rendering),
+        entry(stringResource(R.string.show_footnotes_at_bottom_of_page), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.allow_embedded_document_styles), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.allow_embedded_document_fonts), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.allow_hyphenations), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.hanging_punctuation), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.kerning), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.font_hinting), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.text_shaping), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.font_antialiasing), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(R.string.show_bookmarks), SettingsSubScreen.Rendering, rendering, bookmarks),
+
+        entry(stringResource(R.string.serif_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
+        entry(stringResource(R.string.sans_serif_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
+        entry(stringResource(R.string.cursive_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
+        entry(stringResource(R.string.fantasy_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
+        entry(stringResource(R.string.monospace_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
+
+        entry(stringResource(R.string.double_tap_mode), SettingsSubScreen.Controls, control),
+        entry(stringResource(R.string.long_tap_mode), SettingsSubScreen.Controls, control),
+        entry(stringResource(R.string.library_item_single_tap_action), SettingsSubScreen.Controls, control),
+        entry(stringResource(R.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen), SettingsSubScreen.Controls, control),
+        entry(stringResource(R.string.selection_action), SettingsSubScreen.Controls, control),
+        entry(stringResource(R.string.dictionary), SettingsSubScreen.Controls, control),
+        entry(stringResource(R.string.touch_screen_actions_double_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE), control, stringResource(R.string.touch_screen_actions_double_tap)),
+        entry(stringResource(R.string.touch_screen_actions_single_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL), control, stringResource(R.string.touch_screen_actions_single_tap)),
+        entry(stringResource(R.string.touch_screen_actions_long_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG), control, stringResource(R.string.touch_screen_actions_long_tap)),
+        entry(stringResource(R.string.show_tap_zones_on_open), SettingsSubScreen.Controls, control),
+        entry(stringResource(R.string.tap_zones_keep_until_tapped), stringResource(R.string.tap_zones_keep_until_tapped_summary), SettingsSubScreen.Controls, control),
+        entry(stringResource(R.string.reader_menu_buttons_per_line), stringResource(R.string.reader_menu_buttons_per_line_summary), SettingsSubScreen.Controls, control),
+        entry(stringResource(R.string.keys_actions), SettingsSubScreen.KeyActions, control, keysActions),
+
+        entry(stringResource(R.string.enable_program_logging), SettingsSubScreen.Debug, debug),
+        entry(stringResource(R.string.pref_clear_cover_cache_title), stringResource(R.string.pref_clear_cover_cache_summary), SettingsSubScreen.Debug, debug),
+        entry(stringResource(R.string.debug_rescan_audiobooks), stringResource(R.string.debug_rescan_audiobooks_summary), SettingsSubScreen.Debug, debug),
+
+        entry(stringResource(R.string.sync_dir), stringResource(R.string.sync_dir_summary), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(R.string.backup_frequency), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(R.string.backup_count), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(R.string.export_reading_info), stringResource(R.string.tap_to_export_reading_info), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(R.string.import_reading_info), stringResource(R.string.tap_to_import_reading_info), SettingsSubScreen.BackupRestore, backupRestore),
+
+        entry(stringResource(R.string.options_tts_engine), SettingsSubScreen.TTS, readAloud),
+        entry(stringResource(R.string.options_tts_autoset_language), SettingsSubScreen.TTS, readAloud),
+        entry(stringResource(R.string.options_tts_language), SettingsSubScreen.TTS, readAloud),
+        entry(stringResource(R.string.options_tts_voice), SettingsSubScreen.TTS, readAloud),
+        entry(stringResource(R.string.options_tts_use_dictionary), SettingsSubScreen.TTS, readAloud, dictionaries),
+        entry(stringResource(R.string.import_dictionary), stringResource(R.string.tap_to_import_dictionary), SettingsSubScreen.TTS, readAloud, dictionaries),
+
+        entry(stringResource(R.string.allow_volume_keys), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.handle_long_key_press), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_menu), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_left), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_right), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_up), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_down), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_search), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_page_up), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_page_down), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_volume_up), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_volume_down), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(R.string.key_camera), SettingsSubScreen.KeyActions, control, keysActions),
+
+        entry(stringResource(R.string.keys_actions_long_press), SettingsSubScreen.KeyActions, control, keysActionsLongPress)
+    )
+}
+
+@Composable
+private fun SearchResultPreference(
+    title: String,
+    summary: String?,
+    path: String,
+    onClick: () -> Unit
+) {
+    val leadingIcon = settingIconFor(title)
+    ListItem(
+        leadingContent = {
+            Icon(imageVector = leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        headlineContent = {
+            Text(text = title, color = MaterialTheme.colorScheme.onSurface)
+        },
+        supportingContent = {
+            Column {
+                summary?.let {
+                    Text(text = it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(
+                    text = path,
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        },
+        trailingContent = {
+            Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        modifier = Modifier.clickable { onClick() }
+    )
 }
 
 @Composable
