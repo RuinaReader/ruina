@@ -741,6 +741,11 @@
     <string name="onboarding_sync_subtitle">Select a folder to sync your books and backups across devices.</string>
     <string name="onboarding_sync_select_dir">Select sync directory</string>
     <string name="onboarding_sync_selected">Sync directory: %s</string>
+    <string name="onboarding_restore_legacy_title">Restore old data?</string>
+    <string name="onboarding_restore_legacy_message">An older YAReader folder was found. Restore a backup from it now?</string>
+    <string name="onboarding_import_books_title">Import existing books?</string>
+    <string name="onboarding_import_books_message">A legacy books folder was found. Import any existing book files now?</string>
+    <string name="legacy_books_imported">Imported %d legacy book files</string>
     <string name="onboarding_backup_title">Configure backups</string>
     <string name="onboarding_backup_subtitle">Choose how often the app backs up your reading progress and settings.</string>
     <string name="onboarding_battery_title">Allow background backups</string>

@@ -329,10 +329,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setSyncDirectory(uri: Uri) {
         val context = getApplication<Application>()
-        if (!Utils.checkStoragePermissions(context)) {
-            Toast.makeText(context, R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage, Toast.LENGTH_LONG).show()
-            return
-        }
         try {
             // Take persistable URI permission
             val takeFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -640,7 +636,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun restoreReadingInfoFromJson(parsed: ReadingInfoBackup.ReadingBackup, mergeMode: Boolean) {
+    private fun restoreReadingInfoFromJson(
+        parsed: ReadingInfoBackup.ReadingBackup,
+        mergeMode: Boolean,
+        onFinished: (() -> Unit)? = null,
+    ) {
         val application = getApplication<Application>()
         val importedBooks = ArrayList<BookInfo>(parsed.books)
         val importWarnings = ArrayList<String>()
@@ -675,11 +675,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                             }
 
                             val bestExisting = existingCandidates.maxWithOrNull(
-                                compareBy<BookInfo> {
-                                    it.lastPosition?.readingTime ?: 0L
-                                }.thenBy {
-                                    it.lastPosition?.percent ?: 0
-                                }
+                                compareBy<BookInfo> { it.lastPosition?.readingTime ?: 0L }
+                                    .thenBy { it.lastPosition?.percent ?: 0 }
                             ) ?: existingCandidates.first()
 
                             val importedLast = imported.lastPosition
@@ -695,9 +692,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     imported.setLastPosition(Bookmark(bestExisting.lastPosition!!))
                                 }
                                 imported.lastPosition?.let { bm ->
-                                    if (bm.startPos.isNullOrEmpty()) {
-                                        bm.startPos = ""
-                                    }
+                                    if (bm.startPos.isNullOrEmpty()) bm.startPos = ""
                                     if (bm.readingTime < existingTime) {
                                         bm.readingTime = existingTime
                                         reasons.add("reading time kept local")
@@ -746,6 +741,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     }
                                     _importInfoDialogMessage.value = summary
                                     importInProgress.set(false)
+                                    onFinished?.invoke()
                                 }
                             }
                         })
@@ -765,6 +761,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun importReadingInfo(uri: Uri, mergeMode: Boolean) {
         importReadingInfo(uri, if (mergeMode) ReadingInfoImportMode.Merge else ReadingInfoImportMode.Overwrite)
+    }
+
+    fun restoreReadingInfoBackup(uri: Uri, onFinished: (() -> Unit)? = null) {
+        runImportedReadingInfoImport(uri, mergeMode = false, onFinished = onFinished)
+    }
+
+    fun restoreReadingInfoFromBackup(uri: Uri) {
+        runImportedReadingInfoImport(uri, mergeMode = false)
     }
 
     fun setReadingInfoImportChoice(fingerprint: String, choice: ReadingInfoImportChoice) {
@@ -1079,7 +1083,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun runImportedReadingInfoImport(uri: Uri, mergeMode: Boolean) {
+    private fun runImportedReadingInfoImport(
+        uri: Uri,
+        mergeMode: Boolean,
+        onFinished: (() -> Unit)? = null,
+    ) {
         if (!importInProgress.compareAndSet(false, true)) {
             Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
             return
@@ -1104,7 +1112,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 parsed.settings?.let { importSettingsJson(it) }
-                restoreReadingInfoFromJson(parsed, mergeMode)
+                restoreReadingInfoFromJson(parsed, mergeMode, onFinished)
             } catch (e: Exception) {
                 log.error("runImportedReadingInfoImport() failed", e)
                 importInProgress.set(false)
@@ -1388,10 +1396,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setupSyncFolder(uri: Uri) {
         val context = getApplication<Application>()
-        if (!Utils.checkStoragePermissions(context)) {
-            Toast.makeText(context, R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage, Toast.LENGTH_LONG).show()
-            return
-        }
         try {
             val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             context.contentResolver.takePersistableUriPermission(uri, takeFlags)
@@ -1417,6 +1421,46 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         } else {
             BackgroundThread.postGUI {
                 Toast.makeText(getApplication(), R.string.failed_to_setup_sync_folder, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    suspend fun importLegacyBooksIntoSyncFolder(sourceRoot: File, files: Collection<File>): Int {
+        if (files.isEmpty()) return 0
+
+        val context = getApplication<Application>()
+        val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
+        if (syncDirUriString.isEmpty()) return 0
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val syncDirUri = Uri.parse(syncDirUriString)
+                val root = DocumentFile.fromTreeUri(context, syncDirUri) ?: return@withContext 0
+                val filesDir = root.findFile("files") ?: root.createDirectory("files") ?: return@withContext 0
+                var copiedCount = 0
+
+                for (source in files) {
+                    if (!source.exists() || !source.isFile) continue
+                    val fileName = source.name.takeIf { it.isNotBlank() } ?: continue
+                    val relativePath = runCatching { source.relativeTo(sourceRoot).path }.getOrNull().orEmpty()
+                    val relativeParts = relativePath.split(File.separatorChar).filter { it.isNotBlank() }
+                    var destinationDir = filesDir
+                    for (part in relativeParts.dropLast(1)) {
+                        destinationDir = destinationDir.findFile(part) ?: destinationDir.createDirectory(part) ?: destinationDir
+                    }
+                    val destination = destinationDir.createFile("application/octet-stream", fileName) ?: continue
+                    source.inputStream().use { input ->
+                        context.contentResolver.openOutputStream(destination.uri)?.use { output ->
+                            Utils.copyStreamData(input, output)
+                            copiedCount++
+                        }
+                    }
+                }
+
+                copiedCount
+            } catch (e: Exception) {
+                log.error("importLegacyBooksIntoSyncFolder() failed", e)
+                0
             }
         }
     }

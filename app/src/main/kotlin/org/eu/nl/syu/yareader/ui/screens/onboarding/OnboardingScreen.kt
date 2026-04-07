@@ -1,10 +1,11 @@
 package org.eu.nl.syu.yareader.ui.screens.onboarding
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import android.content.Intent
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,10 +29,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,16 +54,48 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SettingsManager
+import org.eu.nl.syu.yareader.StorageEnumerator
 import org.eu.nl.syu.yareader.Utils
+import org.eu.nl.syu.yareader.DocumentFormat
+import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+
+private data class LegacyBackupItem(
+    val file: File,
+    val label: String,
+    val modifiedAt: Long,
+    val isAuto: Boolean,
+)
+
+private data class LegacyBookItem(
+    val file: File,
+    val displayName: String,
+)
+
+private sealed interface LegacyPromptState {
+    data object Hidden : LegacyPromptState
+    data object AskRestoreBackup : LegacyPromptState
+    data class ChooseBackup(val backups: List<LegacyBackupItem>) : LegacyPromptState
+    data object AskImportBooks : LegacyPromptState
+    data class ChooseBooks(val books: List<LegacyBookItem>) : LegacyPromptState
+}
 
 private enum class OnboardingPage(val index: Int) {
     Theme(0),
@@ -82,8 +118,33 @@ fun OnboardingScreen(
     val isLastPage = pagerState.currentPage == OnboardingPage.Backups.index
     val isFirstPage = pagerState.currentPage == 0
     val isPermissionPage = pagerState.currentPage == OnboardingPage.Permissions.index
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     var allFilesGranted by remember { mutableStateOf(Utils.checkStoragePermissions(context)) }
+    var selectedSyncDir by remember { mutableStateOf(properties.getProperty(PropNames.App.SYNC_DIR, "")) }
+    var legacyPromptState by remember { mutableStateOf<LegacyPromptState>(LegacyPromptState.Hidden) }
+    var selectedLegacyBookPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingLegacyBooks by remember { mutableStateOf<List<LegacyBookItem>>(emptyList()) }
+    var pendingSyncFinalize by remember { mutableStateOf(false) }
+    LaunchedEffect(properties) {
+        selectedSyncDir = properties.getProperty(PropNames.App.SYNC_DIR, selectedSyncDir)
+    }
+    fun finalizeOnboardingSyncStep(
+        context: android.content.Context,
+        viewModel: SettingsViewModel,
+        legacyPromptStateSetter: (LegacyPromptState) -> Unit,
+    ) {
+        scope.launch {
+            val syncUri = runCatching { Uri.parse(selectedSyncDir) }.getOrNull() ?: return@launch
+            viewModel.setupSyncFolder(syncUri)
+            val legacyRoot = resolveLegacyRoot(context)
+            if (legacyRoot == null || !legacyRoot.exists() || !legacyRoot.isDirectory) {
+                viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+                onComplete()
+                return@launch
+            }
+            legacyPromptStateSetter(LegacyPromptState.AskRestoreBackup)
+        }
+    }
     val canSwipe = !isPermissionPage
     val batteryIntent = remember(context) { BatteryOptimizationHelper.createRequestIntent(context) }
     val batteryOptimizationLauncher = rememberLauncherForActivityResult(
@@ -95,6 +156,18 @@ fun OnboardingScreen(
         allFilesGranted = Utils.checkStoragePermissions(context)
         if (allFilesGranted && pagerState.currentPage == OnboardingPage.Permissions.index) {
             scope.launch { pagerState.animateScrollToPage(OnboardingPage.Sync.index) }
+        }
+    }
+
+    val syncDirLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        uri?.let {
+            selectedSyncDir = it.toString()
+            if (pendingSyncFinalize) {
+                pendingSyncFinalize = false
+                finalizeOnboardingSyncStep(context, viewModel) { state -> legacyPromptState = state }
+            }
         }
     }
 
@@ -118,33 +191,43 @@ fun OnboardingScreen(
         }
     }
 
+    fun startSyncFinalize() {
+        val syncDir = selectedSyncDir
+        if (syncDir.isBlank()) {
+            pendingSyncFinalize = true
+            syncDirLauncher.launch(null)
+            return
+        }
+        finalizeOnboardingSyncStep(context, viewModel) { state -> legacyPromptState = state }
+    }
+
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.onboarding_setup)) },
-                navigationIcon = {
-                    if (!isFirstPage) {
-                        IconButton(onClick = {
-                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-                        }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.onboarding_back))
-                        }
-                    }
-                },
-                /*
-                actions = {
-                    if (!isPermissionPage) {
-                        TextButton(onClick = {
-                            viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
-                            onComplete()
-                        }) {
-                            Text(stringResource(R.string.onboarding_skip))
-                        }
-                    }
-                }
-                */
-            )
-        },
+//        topBar = {
+//            TopAppBar(
+//                title = { Text(stringResource(R.string.onboarding_setup)) },
+//                navigationIcon = {
+//                    if (!isFirstPage) {
+//                        IconButton(onClick = {
+//                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+//                        }) {
+//                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.onboarding_back))
+//                        }
+//                    }
+//                },
+//                /*
+//                actions = {
+//                    if (!isPermissionPage) {
+//                        TextButton(onClick = {
+//                            viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+//                            onComplete()
+//                        }) {
+//                            Text(stringResource(R.string.onboarding_skip))
+//                        }
+//                    }
+//                }
+//                */
+//            )
+//        },
         bottomBar = {
             Row(
                 modifier = Modifier
@@ -184,12 +267,14 @@ fun OnboardingScreen(
                         if (isLastPage) {
                             viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
                             onComplete()
+                        } else if (pagerState.currentPage == OnboardingPage.Sync.index) {
+                            startSyncFinalize()
                         } else if (pagerState.currentPage == 1 && !allFilesGranted) {
                             onRequestAllFilesAccess()
                         } else {
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                         }
-                    }, enabled = !isPermissionPage) {
+                    }, enabled = !isPermissionPage || allFilesGranted) {
                         Text(
                             when {
                                 isLastPage -> stringResource(R.string.onboarding_finish)
@@ -223,16 +308,96 @@ fun OnboardingScreen(
                     onRequestAllFilesAccess = { requestAllFilesAccess() }
                 )
                 2 -> SyncPage(
+                    syncDir = selectedSyncDir,
                     viewModel = viewModel,
                     properties = properties,
                     hasAllFilesAccess = allFilesGranted,
-                    onRequestAllFilesAccess = {
-                        requestAllFilesAccess()
+                    onRequestAllFilesAccess = { requestAllFilesAccess() },
+                    onChangeLocation = {
+                        pendingSyncFinalize = true
+                        syncDirLauncher.launch(null)
                     }
                 )
                 3 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
             }
         }
+    }
+
+    when (val prompt = legacyPromptState) {
+        LegacyPromptState.Hidden -> Unit
+        LegacyPromptState.AskRestoreBackup -> AlertDialog(
+            onDismissRequest = { legacyPromptState = LegacyPromptState.Hidden },
+            title = { Text(stringResource(R.string.onboarding_restore_legacy_title)) },
+            text = { Text(stringResource(R.string.onboarding_restore_legacy_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val root = resolveLegacyRoot(context)
+                    val backups = collectLegacyBackups(root)
+                    legacyPromptState = if (backups.isEmpty()) LegacyPromptState.AskImportBooks else LegacyPromptState.ChooseBackup(backups)
+                }) { Text(stringResource(R.string.yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { legacyPromptState = LegacyPromptState.AskImportBooks }) { Text(stringResource(R.string.no)) }
+            }
+        )
+        is LegacyPromptState.ChooseBackup -> LegacyBackupPickerDialog(
+            prompt = prompt,
+            onDismiss = { legacyPromptState = LegacyPromptState.Hidden },
+            onConfirm = { item ->
+                viewModel.restoreReadingInfoBackup(item.file.toUri()) {
+                    legacyPromptState = LegacyPromptState.AskImportBooks
+                }
+            }
+        )
+        LegacyPromptState.AskImportBooks -> AlertDialog(
+            onDismissRequest = { legacyPromptState = LegacyPromptState.Hidden },
+            title = { Text(stringResource(R.string.onboarding_import_books_title)) },
+            text = { Text(stringResource(R.string.onboarding_import_books_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val root = resolveLegacyRoot(context)
+                    if (root == null) {
+                        legacyPromptState = LegacyPromptState.Hidden
+                        viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+                        onComplete()
+            } else {
+                scope.launch {
+                            val books = collectLegacyBooks(root)
+                            pendingLegacyBooks = books
+                            selectedLegacyBookPaths = books.map { it.file.absolutePath }.toSet()
+                            legacyPromptState = LegacyPromptState.ChooseBooks(books)
+                        }
+                    }
+                }) { Text(stringResource(R.string.yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    legacyPromptState = LegacyPromptState.Hidden
+                    viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+                    onComplete()
+                }) { Text(stringResource(R.string.no)) }
+            }
+        )
+        is LegacyPromptState.ChooseBooks -> LegacyBooksPickerDialog(
+            prompt = prompt,
+            selectedPaths = selectedLegacyBookPaths,
+            onToggle = { path ->
+                selectedLegacyBookPaths = if (path in selectedLegacyBookPaths) selectedLegacyBookPaths - path else selectedLegacyBookPaths + path
+            },
+            onDismiss = { legacyPromptState = LegacyPromptState.Hidden },
+            onConfirm = {
+                val root = resolveLegacyRoot(context)
+                if (root != null) {
+                    scope.launch {
+                        val files = pendingLegacyBooks.map { it.file }.filter { it.absolutePath in selectedLegacyBookPaths }
+                        withContext(Dispatchers.IO) { viewModel.importLegacyBooksIntoSyncFolder(root, files) }
+                        legacyPromptState = LegacyPromptState.Hidden
+                        viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+                        onComplete()
+                    }
+                }
+            }
+        )
     }
 }
 
@@ -329,19 +494,13 @@ private fun ThemePage(
 
 @Composable
 private fun SyncPage(
+    syncDir: String,
     viewModel: SettingsViewModel,
     properties: org.eu.nl.syu.yareader.SRProperties,
     hasAllFilesAccess: Boolean,
-    onRequestAllFilesAccess: () -> Unit
+    onRequestAllFilesAccess: () -> Unit,
+    onChangeLocation: () -> Unit,
 ) {
-    val syncDir = properties.getProperty(PropNames.App.SYNC_DIR, "")
-
-    val syncDirLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let { viewModel.setSyncDirectory(it) }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -375,7 +534,7 @@ private fun SyncPage(
                 }
             },
             modifier = Modifier.clickable(enabled = hasAllFilesAccess) {
-                if (hasAllFilesAccess) syncDirLauncher.launch(null) else onRequestAllFilesAccess()
+                if (hasAllFilesAccess) onChangeLocation() else onRequestAllFilesAccess()
             }
         )
 
@@ -391,10 +550,12 @@ private fun SyncPage(
             title = stringResource(R.string.auto_import_on_start),
             summary = stringResource(R.string.auto_import_on_start_summary),
             checked = properties.getBool(PropNames.App.SYNC_AUTO_IMPORT, false),
-            onCheckedChange = {
-                viewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, if (it) "1" else "0")
-            }
+            onCheckedChange = { viewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, if (it) "1" else "0") }
         )
+
+        OutlinedButton(onClick = onChangeLocation) {
+            Text(stringResource(R.string.change_location))
+        }
     }
 }
 
@@ -479,5 +640,102 @@ private fun SwitchPreferenceSimple(
             )
         },
         modifier = Modifier.clickable { onCheckedChange(!checked) }
+    )
+}
+
+private fun resolveLegacyRoot(context: android.content.Context): File? {
+    StorageEnumerator.scan(context)
+    for (entry in StorageEnumerator.storageEntries) {
+        val root = File(entry.path, "YAReader")
+        if (root.exists() && root.isDirectory) return root
+    }
+    return null
+}
+
+private fun collectLegacyBackups(root: File?): List<LegacyBackupItem> {
+    if (root == null || !root.exists()) return emptyList()
+    val directories = listOf(File(root, BackupFileNames.BACKUP_DIR_NAME), File(root, BackupFileNames.AUTO_BACKUP_DIR_NAME))
+    return directories.flatMap { dir ->
+        dir.listFiles().orEmpty()
+            .filter { it.isFile && (it.name.endsWith(".json") || it.name.endsWith(".json.gz")) }
+            .map { file ->
+                LegacyBackupItem(
+                    file = file,
+                    label = file.name,
+                    modifiedAt = file.lastModified(),
+                    isAuto = file.parentFile?.name == BackupFileNames.AUTO_BACKUP_DIR_NAME || BackupFileNames.isAutoBackupFileName(file.name)
+                )
+            }
+    }.sortedByDescending { it.modifiedAt }
+}
+
+private fun collectLegacyBooks(root: File?): List<LegacyBookItem> {
+    if (root == null || !root.exists()) return emptyList()
+    val filesDir = File(root, "files")
+    if (!filesDir.exists()) return emptyList()
+    return filesDir.walkTopDown()
+        .filter { it.isFile }
+        .mapNotNull { file ->
+            val name = file.name
+            if (DocumentFormat.byExtension(name) != null) LegacyBookItem(file = file, displayName = name) else null
+        }
+        .sortedBy { it.displayName.lowercase(Locale.getDefault()) }
+        .toList()
+}
+
+@Composable
+private fun LegacyBackupPickerDialog(
+    prompt: LegacyPromptState.ChooseBackup,
+    onDismiss: () -> Unit,
+    onConfirm: (LegacyBackupItem) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.onboarding_restore_legacy_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                prompt.backups.forEach { backup ->
+                    ListItem(
+                        headlineContent = { Text(backup.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(DateFormat.getDateTimeInstance().format(Date(backup.modifiedAt))) },
+                        modifier = Modifier.clickable { onConfirm(backup) }
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
+    )
+}
+
+@Composable
+private fun LegacyBooksPickerDialog(
+    prompt: LegacyPromptState.ChooseBooks,
+    selectedPaths: Set<String>,
+    onToggle: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.onboarding_import_books_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                prompt.books.forEach { book ->
+                    ListItem(
+                        headlineContent = { Text(book.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingContent = {
+                            Checkbox(
+                                checked = book.file.absolutePath in selectedPaths,
+                                onCheckedChange = { onToggle(book.file.absolutePath) }
+                            )
+                        },
+                        modifier = Modifier.clickable { onToggle(book.file.absolutePath) }
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.apply)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
     )
 }
