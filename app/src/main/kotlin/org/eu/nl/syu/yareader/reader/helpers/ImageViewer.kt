@@ -21,7 +21,7 @@
  * Copyright (C) 2010-2021 by Vadim Lopatin <coolreader.org@gmail.com>
  */
 
-package org.eu.nl.syu.yareader
+package org.eu.nl.syu.yareader.reader.helpers
 
 import android.graphics.Canvas
 import android.graphics.Color
@@ -35,6 +35,8 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.widget.Toast
 import org.eu.nl.syu.mygesturedetector.MyGestureDetector
+import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.helpers.OnCloseListener
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.image.ImageExporter

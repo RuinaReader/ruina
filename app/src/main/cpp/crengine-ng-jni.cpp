@@ -38,11 +38,11 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     // See https://developer.android.com/training/articles/perf-jni#native-libraries
 
     // Find CREngineNGBinding class. JNI_OnLoad is called from the correct class loader context for this to work.
-    jclass clazz1 = env->FindClass(PACKAGE_SIG "/CREngineNGBinding");
+        jclass clazz1 = env->FindClass(ENGINE_PACKAGE_SIG "/CREngineNGBinding");
     if (clazz1 == nullptr)
         return JNI_ERR;
     // Find LVDocViewWrapper class. JNI_OnLoad is called from the correct class loader context for this to work.
-    jclass clazz2 = env->FindClass(PACKAGE_SIG "/LVDocViewWrapper");
+        jclass clazz2 = env->FindClass(ENGINE_PACKAGE_SIG "/LVDocViewWrapper");
     if (clazz2 == nullptr)
         return JNI_ERR;
 
@@ -56,21 +56,21 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setLogLevel_1native)},
             {"setCacheDir_native",                 "(Ljava/lang/String;J)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setCacheDir_1native)},
-            {"setupHyphenations_native",           "([L" PACKAGE_SIG "/HyphenationDict;)Z",
+            {"setupHyphenations_native",           "([L" DICTIONARY_PACKAGE_SIG "/HyphenationDict;)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setupHyphenations_1native)},
             {"initFontsFromDir_native",            "(Ljava/lang/String;)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_initFontsFromDir_1native)},
-            {"getBookInfo_native",                 "(Ljava/lang/String;)L" PACKAGE_SIG "/BookInfo;",
+            {"getBookInfo_native",                 "(Ljava/lang/String;)L" MODELS_PACKAGE_SIG "/BookInfo;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getBookInfo_1native)},
             {"getBookCoverData_native",            "(Ljava/lang/String;)[B",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getBookCoverData_1native)},
             {"drawBookCover_native",               "([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Landroid/graphics/Bitmap;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawBookCover_1native)},
-            {"getArchiveItems_native",             "(Ljava/lang/String;)[L" PACKAGE_SIG "/Triplet;",
+            {"getArchiveItems_native",             "(Ljava/lang/String;)[L" CORE_PACKAGE_SIG "/Triplet;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getArchiveItems_1native)},
             {"getFontFaceList_native",             "()[Ljava/lang/String;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getFontFaceList_1native)},
-            {"getFontFaceListFiltered_native",     "(L" PACKAGE_SIG "/CREngineNGBinding$FontFamily;Ljava/lang/String;)[Ljava/lang/String;",
+            {"getFontFaceListFiltered_native",     "(L" ENGINE_PACKAGE_SIG "/CREngineNGBinding$FontFamily;Ljava/lang/String;)[Ljava/lang/String;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getFontFaceListFiltered_1native)},
             {"getDOMVersionCurrent_native",        "()I",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getDOMVersionCurrent_1native)},
@@ -101,17 +101,17 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_resize_1native)},
             {"processCommand_native",             "(JII)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_processCommand_1native)},
-            {"getCurrentPageBookmark_native",     "(J)L" PACKAGE_SIG "/Bookmark;",
+            {"getCurrentPageBookmark_native",     "(J)L" READER_PACKAGE_SIG "/Bookmark;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getCurrentPageBookmark_1native)},
-            {"getPositionProps_native",           "(JLjava/lang/String;Z)L" PACKAGE_SIG "/PositionProperties;",
+            {"getPositionProps_native",           "(JLjava/lang/String;Z)L" MODELS_PACKAGE_SIG "/PositionProperties;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getPositionProps_1native)},
             {"getAvgTextLineHeight_native",       "(J)I",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getAvgTextLineHeight_1native)},
             {"checkLink_native",                  "(JIII)Ljava/lang/String;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_checkLink_1native)},
-            {"checkBookmark_native",              "(JIIL" PACKAGE_SIG "/Bookmark;)Z",
+            {"checkBookmark_native",              "(JIIL" READER_PACKAGE_SIG "/Bookmark;)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_checkBookmark_1native)},
-            {"getEmbeddedImage_native",           "(JIIL" PACKAGE_SIG "/PageImageCache;B)Z",
+            {"getEmbeddedImage_native",           "(JIIL" IMAGE_PACKAGE_SIG "/PageImageCache;B)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getEmbeddedImage_1native)},
             {"goLink_native",                     "(JLjava/lang/String;)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_goLink_1native)},
@@ -129,19 +129,19 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_updateCache_1native)},
             {"cancelLongCachingOperation_native", "(J)V",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_cancelLongCachingOperation_1native)},
-            {"updateBookInfo_native",             "(JL" PACKAGE_SIG "/BookInfo;Z)V",
+            {"updateBookInfo_native",             "(JL" MODELS_PACKAGE_SIG "/BookInfo;Z)V",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_updateBookInfo_1native)},
             {"createDefaultDocument_native",      "(JLjava/lang/String;Ljava/lang/String;)V",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_createDefaultDocument_1native)},
             {"setPageBackgroundTexture_native",   "(J[BZ)V",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setPageBackgroundTexture_1native)},
-            {"getTOC_native",                     "(J)L" PACKAGE_SIG "/DocumentTOCItem;",
+            {"getTOC_native",                     "(J)L" MODELS_PACKAGE_SIG "/DocumentTOCItem;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getTOC_1native)},
             {"canGoBack_native",                  "(J)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_canGoBack_1native)},
             {"getBookCoverData_native",           "(J)[B",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getBookCoverData_1native)},
-            {"getSelection_native",               "(JL" PACKAGE_SIG "/Selection;)Z",
+            {"getSelection_native",               "(JL" READER_PACKAGE_SIG "/Selection;)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelection_1native)},
             {"selectText_native",                 "(JIIIIZ)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_selectText_1native)},

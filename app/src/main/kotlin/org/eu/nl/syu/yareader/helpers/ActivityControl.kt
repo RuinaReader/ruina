@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.eu.nl.syu.yareader
+package org.eu.nl.syu.yareader.helpers
 
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark

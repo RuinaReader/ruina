@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.eu.nl.syu.yareader
+package org.eu.nl.syu.yareader.ui.components
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.eu.nl.syu.yareader.R
 
 private data class DialogState(
     val title: String? = null,

@@ -268,7 +268,7 @@ bool CRJNIEnv::updateBookInfo(jobject jbookinfo, LVDocView *docview,
     return false;
   }
   jclass jbookinfo_class = env->GetObjectClass(jbookinfo);
-  jclass pjc_BookInfo = env->FindClass(PACKAGE_SIG "/BookInfo");
+  jclass pjc_BookInfo = env->FindClass(MODELS_PACKAGE_SIG "/BookInfo");
   if (!env->IsAssignableFrom(jbookinfo_class, pjc_BookInfo)) {
     CRLog::error("CRJNIEnv::updateBookInfo(): invalid object type!");
     return false;
@@ -338,15 +338,15 @@ bool CRJNIEnv::updateBookInfo(jobject jbookinfo, LVDocView *docview,
   CRStringField descriptionField(bookinfo, "description");
   descriptionField.set(docview->getDescription());
   CRObjectField formatField(bookinfo, "format",
-                            "L" PACKAGE_SIG "/DocumentFormat;");
+                            "L" MODELS_PACKAGE_SIG "/DocumentFormat;");
   jclass format_clazz = env->GetObjectClass(formatField.getObject());
   jmethodID methodId_byId = env->GetStaticMethodID(
-      format_clazz, "byId", "(I)L" PACKAGE_SIG "/DocumentFormat;");
+      format_clazz, "byId", "(I)L" MODELS_PACKAGE_SIG "/DocumentFormat;");
   jobject jformat = env->CallStaticObjectMethod(format_clazz, methodId_byId,
                                                 docview->getDocFormat());
   formatField.set(jformat);
   CRObjectAccessor fileinfo(
-      env, CRFieldAccessor(bookinfo, "fileInfo", "L" PACKAGE_SIG "/FileInfo;")
+      env, CRFieldAccessor(bookinfo, "fileInfo", "L" MODELS_PACKAGE_SIG "/FileInfo;")
                .getObject());
   CRStringField fingerPrintField(fileinfo, "fingerprint");
 #if (USE_SHASUM == 1)

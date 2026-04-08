@@ -86,19 +86,19 @@ static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
   CRStringField(bookinfo, "description").setObject(nullptr);
 
   CRObjectField formatField(bookinfo, "format",
-                            "L" PACKAGE_SIG "/DocumentFormat;");
+                            "L" MODELS_PACKAGE_SIG "/DocumentFormat;");
   jobject currentFormat = formatField.getObject();
   if (currentFormat != nullptr) {
     jclass formatClazz = env_->GetObjectClass(currentFormat);
     jmethodID byId = env_->GetStaticMethodID(
-        formatClazz, "byId", "(I)L" PACKAGE_SIG "/DocumentFormat;");
+        formatClazz, "byId", "(I)L" MODELS_PACKAGE_SIG "/DocumentFormat;");
     jobject jformat =
         env_->CallStaticObjectMethod(formatClazz, byId, doc_format_pdf);
     formatField.set(jformat);
   }
 
   CRObjectAccessor fileinfo(
-      env_, CRFieldAccessor(bookinfo, "fileInfo", "L" PACKAGE_SIG "/FileInfo;")
+      env_, CRFieldAccessor(bookinfo, "fileInfo", "L" MODELS_PACKAGE_SIG "/FileInfo;")
                 .getObject());
   CRStringField(fileinfo, "fingerprint").set(lString32::empty_str);
   CRStringField(fileinfo, "pathName").set(filePath);
@@ -354,7 +354,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getCurrentPageBookmark_1nati
 #ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
     auto *pdfView = wrapper->getPdfView();
-    jclass cls = _env->FindClass(PACKAGE_SIG "/Bookmark");
+    jclass cls = _env->FindClass(READER_PACKAGE_SIG "/Bookmark");
     jmethodID mid = _env->GetMethodID(cls, "<init>", "()V");
     jobject obj = _env->NewObject(cls, mid);
     CRObjectAccessor acc(_env, obj);
@@ -402,7 +402,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getCurrentPageBookmark_1nati
   bm.setPercent(percent);
   bm.setCommentText(comment);
   // TODO: add security checks: verify return values...
-  jclass cls = _env->FindClass(PACKAGE_SIG "/Bookmark");
+  jclass cls = _env->FindClass(READER_PACKAGE_SIG "/Bookmark");
   jmethodID mid = _env->GetMethodID(cls, "<init>", "()V");
   jobject obj = _env->NewObject(cls, mid);
   CRObjectAccessor acc(_env, obj);
@@ -432,7 +432,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getPositionProps_1native(
 #ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
     auto *pdfView = wrapper->getPdfView();
-    jclass cls = _env->FindClass(PACKAGE_SIG "/PositionProperties");
+    jclass cls = _env->FindClass(MODELS_PACKAGE_SIG "/PositionProperties");
     jmethodID mid = _env->GetMethodID(cls, "<init>", "()V");
     jobject obj = _env->NewObject(cls, mid);
     CRObjectAccessor v(_env, obj);
@@ -456,7 +456,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getPositionProps_1native(
   if (!doc->isDocumentOpened())
     CRLog::warn("getPositionProps_native: document is not opened");
 
-  jclass cls = _env->FindClass(PACKAGE_SIG "/PositionProperties");
+  jclass cls = _env->FindClass(MODELS_PACKAGE_SIG "/PositionProperties");
   jmethodID mid = _env->GetMethodID(cls, "<init>", "()V");
   jobject obj = _env->NewObject(cls, mid);
 
@@ -1225,7 +1225,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_findTextAll_1native(
                            maxCount, 0);
   if (res) {
     jclass pjcSearchResultItem =
-        env->FindClass(PACKAGE_SIG "/SearchResultItem");
+        env->FindClass(READER_PACKAGE_SIG "/SearchResultItem");
     if (nullptr == pjcSearchResultItem)
       return nullptr;
     jmethodID pjmSearchResultItem_Ctor =
@@ -1382,7 +1382,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getDocumentImages_1native(
   docView->enumerateImages(collectImageCallback, &ctx);
 
   // Find DocumentImage class and constructor
-  jclass jc_DocumentImage = env_->FindClass(PACKAGE_SIG "/DocumentImage");
+  jclass jc_DocumentImage = env_->FindClass(MODELS_PACKAGE_SIG "/DocumentImage");
   if (nullptr == jc_DocumentImage)
     return nullptr;
   jmethodID jm_DocImg_Ctor = env_->GetMethodID(jc_DocumentImage, "<init>", "()V");

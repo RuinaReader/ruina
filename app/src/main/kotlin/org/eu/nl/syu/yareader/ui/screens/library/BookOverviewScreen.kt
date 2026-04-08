@@ -83,7 +83,7 @@ import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.DBService
-import org.eu.nl.syu.yareader.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
 

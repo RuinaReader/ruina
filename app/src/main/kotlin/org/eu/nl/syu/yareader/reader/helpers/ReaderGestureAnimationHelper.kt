@@ -1,4 +1,4 @@
-package org.eu.nl.syu.yareader
+package org.eu.nl.syu.yareader.reader.helpers
 
 import kotlin.math.abs
 

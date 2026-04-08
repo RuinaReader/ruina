@@ -134,10 +134,10 @@ JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setupHyphenations_1native(
     JNIEnv *env_, jobject creEnv, jobjectArray dictArray) {
   CRJNIEnv env(env_);
-  jclass pjcHyphDict = env->FindClass(PACKAGE_SIG "/HyphenationDict");
+  jclass pjcHyphDict = env->FindClass(DICTIONARY_PACKAGE_SIG "/HyphenationDict");
   if (nullptr == pjcHyphDict)
     return JNI_FALSE;
-  jclass pjcLanguageItem = env->FindClass(PACKAGE_SIG "/LanguageItem");
+  jclass pjcLanguageItem = env->FindClass(DICTIONARY_PACKAGE_SIG "/LanguageItem");
   if (nullptr == pjcLanguageItem)
     return JNI_FALSE;
   jfieldID pjfHyphDict_code =
@@ -148,7 +148,7 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setupHyphenations_1native(
   if (nullptr == pjfHyphDict_type)
     return JNI_FALSE;
   jfieldID pjfHyphDict_languages = env->GetFieldID(
-      pjcHyphDict, "languages", "[L" PACKAGE_SIG "/LanguageItem;");
+      pjcHyphDict, "languages", "[L" DICTIONARY_PACKAGE_SIG "/LanguageItem;");
   if (nullptr == pjfHyphDict_languages)
     return JNI_FALSE;
   jfieldID pjfLanguageItem_langTag =
@@ -233,7 +233,7 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getBookInfo_1native(
   jobject jbookinfo = nullptr;
   if (res) {
     // Create BookInfo instance
-    jclass pjc_BookInfo = env->FindClass(PACKAGE_SIG "/BookInfo");
+    jclass pjc_BookInfo = env->FindClass(MODELS_PACKAGE_SIG "/BookInfo");
     jmethodID pjm_BookInfo_Ctor =
         env->GetMethodID(pjc_BookInfo, "<init>", "(Ljava/lang/String;)V");
     jbookinfo = env->NewObject(pjc_BookInfo, pjm_BookInfo_Ctor, jpath);
@@ -476,7 +476,7 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getArchiveItems_1native(
   lString32 arcName = env.fromJavaString(jarcName);
   jobjectArray jarray = nullptr;
 
-  jclass pjcTriplet = env->FindClass(PACKAGE_SIG "/Triplet");
+  jclass pjcTriplet = env->FindClass(CORE_PACKAGE_SIG "/Triplet");
   if (nullptr == pjcTriplet)
     return nullptr;
   // Getting Triplet<String, Long, Long>(String, Long, Long) constructor method

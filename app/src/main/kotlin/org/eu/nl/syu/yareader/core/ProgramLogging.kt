@@ -25,7 +25,7 @@ import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import org.eu.nl.syu.yareader.AppStatusBarCoordinator
+import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties

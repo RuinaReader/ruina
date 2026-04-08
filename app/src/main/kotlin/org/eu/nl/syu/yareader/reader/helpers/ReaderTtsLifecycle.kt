@@ -1,4 +1,4 @@
-package org.eu.nl.syu.yareader
+package org.eu.nl.syu.yareader.reader.helpers
 
 import android.content.Context
 import android.content.Intent

@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
-import org.eu.nl.syu.yareader.AppStatusBarCoordinator
+import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application), SettingsManager.OnSettingsChangeListener {

@@ -29,10 +29,10 @@
 
 LVTocItemBinding::LVTocItemBinding(CRJNIEnv &env)
         : m_env(env) {
-    m_clazz = env->FindClass(PACKAGE_SIG "/DocumentTOCItem");
+    m_clazz = env->FindClass(MODELS_PACKAGE_SIG "/DocumentTOCItem");
     m_methodID_ctor = m_env->GetMethodID(m_clazz, "<init>", "()V");
     m_methodID_addEmptyChild = m_env->GetMethodID(m_clazz, "addEmptyChild",
-                                                  "()L" PACKAGE_SIG "/DocumentTOCItem;");
+                                                  "()L" MODELS_PACKAGE_SIG "/DocumentTOCItem;");
     m_fieldID_level = m_env->GetFieldID(m_clazz, "level", "I");
     m_fieldID_page = m_env->GetFieldID(m_clazz, "page", "I");
     m_fieldID_percent = m_env->GetFieldID(m_clazz, "percent", "I");

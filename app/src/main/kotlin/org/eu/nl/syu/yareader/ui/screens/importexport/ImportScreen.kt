@@ -32,11 +32,11 @@ import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.BuildConfig
-import org.eu.nl.syu.yareader.MessageDialog
+import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.StorageEnumerator
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.ui.components.MessageDialog
 import org.eu.nl.syu.yareader.ui.screens.library.ImportProgressScreen
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder

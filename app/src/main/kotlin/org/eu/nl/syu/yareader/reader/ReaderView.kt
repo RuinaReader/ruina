@@ -54,9 +54,8 @@ import androidx.core.graphics.Insets
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.minus
 import androidx.core.view.ViewCompat
-import org.eu.nl.syu.yareader.ActivityControl
-import org.eu.nl.syu.yareader.ImageViewer
-import org.eu.nl.syu.yareader.OnCloseListener
+import org.eu.nl.syu.yareader.helpers.ActivityControl
+import org.eu.nl.syu.yareader.helpers.OnCloseListener
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.mygesturedetector.MyGestureDetector
@@ -66,12 +65,6 @@ import org.eu.nl.syu.yareader.animation.NaturalPageFlipAnimation
 import org.eu.nl.syu.yareader.animation.PageFlipAnimation
 import org.eu.nl.syu.yareader.animation.PageVertFlipAnimation
 import org.eu.nl.syu.yareader.animation.ScrollAnimation
-import org.eu.nl.syu.yareader.ReaderAnimationMathHelper
-import org.eu.nl.syu.yareader.ReaderAnimationStateHelper
-import org.eu.nl.syu.yareader.ReaderGestureAnimationHelper
-import org.eu.nl.syu.yareader.ReaderReadingStatsHelper
-import org.eu.nl.syu.yareader.ReaderTtsBridge
-import org.eu.nl.syu.yareader.ReaderTtsLifecycle
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Recyclable
@@ -92,6 +85,13 @@ import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.reader.helpers.ImageViewer
+import org.eu.nl.syu.yareader.reader.helpers.ReaderAnimationMathHelper
+import org.eu.nl.syu.yareader.reader.helpers.ReaderAnimationStateHelper
+import org.eu.nl.syu.yareader.reader.helpers.ReaderGestureAnimationHelper
+import org.eu.nl.syu.yareader.reader.helpers.ReaderReadingStatsHelper
+import org.eu.nl.syu.yareader.reader.helpers.ReaderTtsBridge
+import org.eu.nl.syu.yareader.reader.helpers.ReaderTtsLifecycle
 import org.eu.nl.syu.yareader.tts.OnTTSCreatedListener
 import org.eu.nl.syu.yareader.tts.OnTTSStatusListener
 import org.eu.nl.syu.yareader.tts.TTSControlBinder
@@ -1868,7 +1868,7 @@ class ReaderView : SurfaceView, Recyclable {
                         }
                         val bi: BookInfo = if (null != existsBook) {
                             log.info("existing book found: $existsBook")
-                            val existingBookInfo = requireNotNull(existsBook) as BookInfo
+                            val existingBookInfo = requireNotNull(existsBook)
                             val existingBook = BookInfo(existingBookInfo)
                             moreRecentBook?.let {
                                 existingBook.setBookmarks(it.allBookmarks)

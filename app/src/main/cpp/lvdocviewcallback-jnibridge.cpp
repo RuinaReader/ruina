@@ -32,7 +32,7 @@ LVDocViewCallbackJNIBridge::LVDocViewCallbackJNIBridge(JNIEnv *env, LVDocView *d
         : m_env(env), m_docview(docview) {
     jclass objclass = m_env->GetObjectClass(jdocview);  // LVDocViewWrapper
     jfieldID fid = m_env->GetFieldID(objclass, "jni_docviewCallback",
-                                     "L" PACKAGE_SIG "/DocViewCallback;");
+                                     "L" ENGINE_PACKAGE_SIG "/DocViewCallback;");
     m_callbackObj = m_env->GetObjectField(jdocview, fid);
     if (nullptr != m_callbackObj) {
         jclass callback_class = m_env->GetObjectClass(m_callbackObj);
@@ -40,7 +40,7 @@ LVDocViewCallbackJNIBridge::LVDocViewCallbackJNIBridge(JNIEnv *env, LVDocView *d
                                                         "(Ljava/lang/String;)V");
         m_methodID_onLoadFileFormatDetected = m_env->GetMethodID(callback_class,
                                                                  "onLoadFileFormatDetected",
-                                                                 "(L" PACKAGE_SIG "/DocumentFormat;)Ljava/lang/String;");
+                                                                 "(L" MODELS_PACKAGE_SIG "/DocumentFormat;)Ljava/lang/String;");
         m_methodID_onLoadFileEnd = m_env->GetMethodID(callback_class, "onLoadFileEnd", "()V");
         m_methodID_onLoadFileFirstPagesReady = m_env->GetMethodID(callback_class,
                                                                   "onLoadFileFirstPagesReady",
@@ -97,10 +97,10 @@ void LVDocViewCallbackJNIBridge::OnLoadFileFormatDetected(doc_format_t fileForma
     CRLog::info("DocViewCallback::OnLoadFileFormatDetected() called");
     if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileFormatDetected) {
         jobject jFormat = nullptr;
-        jclass cl = m_env->FindClass(PACKAGE_SIG "/DocumentFormat");
+        jclass cl = m_env->FindClass(MODELS_PACKAGE_SIG "/DocumentFormat");
         if (cl) {
             jmethodID method = m_env->GetStaticMethodID(cl, "byId",
-                                                        "(I)L" PACKAGE_SIG "/DocumentFormat;");
+                                                        "(I)L" MODELS_PACKAGE_SIG "/DocumentFormat;");
             if (method) {
                 jFormat = m_env->CallStaticObjectMethod(cl, method, (jint) fileFormat);
             }

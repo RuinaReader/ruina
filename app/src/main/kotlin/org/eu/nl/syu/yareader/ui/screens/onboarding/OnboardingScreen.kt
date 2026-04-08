@@ -65,7 +65,7 @@ import java.util.Locale
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.SettingsManager
-import org.eu.nl.syu.yareader.StorageEnumerator
+import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.backup.BackupFileNames

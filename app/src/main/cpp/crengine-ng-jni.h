@@ -19,7 +19,14 @@
 #ifndef CRENGINE_NG_JNI_H
 #define CRENGINE_NG_JNI_H
 
-#define PACKAGE_NAM "org.eu.nl.syu.yareader"
-#define PACKAGE_SIG "org/eu/nl/syu/yareader"
+#define BASE_PACKAGE_NAM "org.eu.nl.syu.yareader"
+#define BASE_PACKAGE_SIG "org/eu/nl/syu/yareader"
+#define ENGINE_PACKAGE_NAM BASE_PACKAGE_NAM ".engine"
+#define ENGINE_PACKAGE_SIG BASE_PACKAGE_SIG "/engine"
+#define CORE_PACKAGE_SIG BASE_PACKAGE_SIG "/core"
+#define DICTIONARY_PACKAGE_SIG BASE_PACKAGE_SIG "/dictionary"
+#define IMAGE_PACKAGE_SIG BASE_PACKAGE_SIG "/image"
+#define MODELS_PACKAGE_SIG BASE_PACKAGE_SIG "/models"
+#define READER_PACKAGE_SIG BASE_PACKAGE_SIG "/reader"
 
 #endif  // CRENGINE_NG_JNI_H

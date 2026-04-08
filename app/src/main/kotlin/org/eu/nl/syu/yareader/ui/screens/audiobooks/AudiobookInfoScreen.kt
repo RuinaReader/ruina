@@ -79,7 +79,7 @@ import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.audio.resumeChapterIndex
-import org.eu.nl.syu.yareader.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryUiDefaults
 import org.eu.nl.syu.yareader.viewmodel.AudiobookDetailsViewModel
 
