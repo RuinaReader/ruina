@@ -95,6 +95,7 @@ import org.eu.nl.syu.yareader.dictionary.normalizeDefinitionQuery
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.core.Utils
@@ -1695,10 +1696,12 @@ open class LibraryActivity : AppCompatActivity() {
         lifecycleScope.launch {
             log.info("startup sequence begin")
             try {
-                startupViewModel.update(StartupPhase.BindingDatabase, "Binding database service", 40)
-                log.debug("startup: binding database service")
+                startupViewModel.update(StartupPhase.BindingDatabase, "Waiting for database service", 40)
+                log.debug("startup: waiting for database service")
                 withContext(Dispatchers.IO) {
-                    mDBServiceAccessor.bind()
+                    if (!mDBServiceAccessor.awaitDatabaseReady()) {
+                        throw IllegalStateException("Database service failed to become ready")
+                    }
                 }
 
                 startupViewModel.update(StartupPhase.ScanningStorage, "Scanning storage", 60)

@@ -205,6 +205,12 @@ class DBService : AbstractService("db") {
         postRunnable(runnable)
     }
 
+    internal fun isDatabaseOpened(): Boolean {
+        synchronized(mLocker) {
+            return mOpened
+        }
+    }
+
     // ======================================
     // this service implementation functions
 

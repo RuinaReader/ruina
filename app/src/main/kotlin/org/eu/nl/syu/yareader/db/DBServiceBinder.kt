@@ -44,6 +44,10 @@ class DBServiceBinder(val service: DBService) : Binder() {
     // thread has no Looper (e.g. WorkManager worker thread).
     private fun callerHandler(): Handler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
 
+    fun isDatabaseReady(): Boolean {
+        return service.isDatabaseOpened()
+    }
+
     fun loadBookInfo(fileInfo: FileInfo, callback: DBService.BookInfoLoadingCallback) {
         service.loadBookInfo(FileInfo(fileInfo), callback, callerHandler())
     }

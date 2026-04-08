@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.ViewModule
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,7 +73,7 @@ fun StartupLoadingScreen(state: StartupUiState) {
             Text(
                 text = state.message.ifBlank { "Starting up" },
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (state.isFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
 
@@ -85,6 +86,10 @@ fun StartupLoadingScreen(state: StartupUiState) {
                     val stepState = rememberStepState(state, step)
                     StepIcon(fill = stepState.fill, icon = step.icon, label = step.label)
                 }
+            }
+
+            if (!state.isFailed) {
+                CircularProgressIndicator()
             }
 
             if (state.errorMessage != null) {
@@ -119,9 +124,15 @@ private fun rememberStepState(state: StartupUiState, step: StartupStep): StepSta
 private fun StepIcon(fill: Float, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
     Box(
         modifier = Modifier
-            .size(48.dp),
+            .size(48.dp)
+            .clip(CircleShape),
         contentAlignment = Alignment.Center
     ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f + (0.10f * fill)))
+        )
         Icon(
             imageVector = icon,
             contentDescription = label,

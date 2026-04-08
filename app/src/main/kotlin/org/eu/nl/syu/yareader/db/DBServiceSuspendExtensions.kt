@@ -1,7 +1,9 @@
 package org.eu.nl.syu.yareader.db
 
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
@@ -44,6 +46,22 @@ suspend fun DBServiceAccessor.awaitLoadBookInfo(fileInfo: FileInfo): BookInfo? =
             }
         })
     }
+
+suspend fun DBServiceAccessor.awaitDatabaseReady(
+    timeoutMs: Long = 15_000L,
+    pollDelayMs: Long = 50L
+): Boolean {
+    if (!bind()) {
+        return false
+    }
+
+    return withTimeoutOrNull(timeoutMs) {
+        while (!isDatabaseReady()) {
+            delay(pollDelayMs)
+        }
+        true
+    } ?: false
+}
 
 suspend fun DBServiceAccessor.awaitFindBooks(bookInfo: BookInfo): List<BookInfo> =
     awaitResult { binder, continuation ->

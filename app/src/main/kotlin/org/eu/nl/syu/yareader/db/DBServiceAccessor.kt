@@ -51,6 +51,12 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
         bind(callback)
     }
 
+    fun isDatabaseReady(): Boolean {
+        synchronized(mLocker) {
+            return mBinder?.isDatabaseReady() ?: false
+        }
+    }
+
     /**
      * Post runnable to run in a background DB service thread.
      * @param runnable runnable to post
@@ -66,12 +72,12 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
     /**
      * Bind service to using initial contextWrapper
      */
-    fun bind(boundCallback: Callback? = null) {
+    fun bind(boundCallback: Callback? = null): Boolean {
         synchronized(mLocker) {
             mBinder?.let {
                 log.verbose("DBService is already bound")
                 boundCallback?.run(it)
-                return
+                return true
             }
             //log.verbose("binding DBService");
             if (boundCallback != null) {
@@ -89,10 +95,17 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
                 ) {
                     mServiceBound = true
                     log.verbose("binding DBService in progress...")
+                    return true
                 } else {
                     log.error("cannot bind DBService")
+                    bindIsCalled = false
+                    synchronized(onConnectCallbacks) {
+                        onConnectCallbacks.clear()
+                    }
+                    return false
                 }
             }
+            return true
         }
     }
 
