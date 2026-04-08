@@ -15,11 +15,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.FileInfo
-import org.eu.nl.syu.yareader.Bookmark
-import org.eu.nl.syu.yareader.ReadingSession
-import org.eu.nl.syu.yareader.SettingsPrefs
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.reader.ReadingSession
+import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList

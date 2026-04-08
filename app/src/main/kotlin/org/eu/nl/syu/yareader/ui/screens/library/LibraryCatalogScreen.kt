@@ -68,8 +68,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalDensity
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
-import org.eu.nl.syu.yareader.BookCoverManager
-import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor

@@ -19,7 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
-import org.eu.nl.syu.yareader.PropNames
+import org.eu.nl.syu.yareader.settings.PropNames
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,13 +30,13 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
-import org.eu.nl.syu.yareader.BackgroundThread
+import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.MessageDialog
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.StorageEnumerator
-import org.eu.nl.syu.yareader.Utils
+import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.ui.screens.library.ImportProgressScreen
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder

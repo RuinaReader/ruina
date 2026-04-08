@@ -21,35 +21,35 @@
 #-renamesourcefileattribute SourceFile
 
 # Keep classes and members marked @UsedInJNI
--keep,allowobfuscation @interface org.eu.nl.syu.yareader.UsedInJNI
+-keep,allowobfuscation @interface org.eu.nl.syu.yareader.engine.UsedInJNI
 
--keep @org.eu.nl.syu.yareader.UsedInJNI class * {*;}
+-keep @org.eu.nl.syu.yareader.engine.UsedInJNI class * {*;}
 
 -keepclasseswithmembers class * {
-    @org.eu.nl.syu.yareader.UsedInJNI <methods>;
+    @org.eu.nl.syu.yareader.engine.UsedInJNI <methods>;
 }
 
 -keepclasseswithmembers class * {
-    @org.eu.nl.syu.yareader.UsedInJNI <fields>;
+    @org.eu.nl.syu.yareader.engine.UsedInJNI <fields>;
 }
 
 -keepclasseswithmembers class * {
-    @org.eu.nl.syu.yareader.UsedInJNI <init>(...);
+    @org.eu.nl.syu.yareader.engine.UsedInJNI <init>(...);
 }
 
 # below are the classes and fields used on the JNI side.
--keep public class org.eu.nl.syu.yareader.CREngineNGBinding {
+-keep public class org.eu.nl.syu.yareader.engine.CREngineNGBinding {
     native <methods>;
 }
 
--keep public class org.eu.nl.syu.yareader.LVDocViewWrapper {
+-keep public class org.eu.nl.syu.yareader.engine.LVDocViewWrapper {
     native <methods>;
-    private org.eu.nl.syu.yareader.DocViewCallback jni_docviewCallback;
+    private org.eu.nl.syu.yareader.engine.DocViewCallback jni_docviewCallback;
 }
 
--keepclassmembers class * implements org.eu.nl.syu.yareader.DocViewCallback {
+-keepclassmembers class * implements org.eu.nl.syu.yareader.engine.DocViewCallback {
     void onLoadFileStart(java.lang.String);
-    java.lang.String onLoadFileFormatDetected(org.eu.nl.syu.yareader.DocumentFormat);
+    java.lang.String onLoadFileFormatDetected(org.eu.nl.syu.yareader.models.DocumentFormat);
     void onLoadFileEnd();
     void onLoadFileFirstPagesReady();
     boolean onLoadFileProgress(int);
@@ -64,6 +64,6 @@
 }
 
 # For some reasons @UsedInJNI not work here...
--keepclassmembers public class org.eu.nl.syu.yareader.CREngineNGBinding$FontFamily {
+-keepclassmembers public class org.eu.nl.syu.yareader.engine.CREngineNGBinding$FontFamily {
     int code;
 }

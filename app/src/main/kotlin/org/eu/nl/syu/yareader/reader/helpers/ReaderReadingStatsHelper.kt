@@ -1,5 +1,7 @@
 package org.eu.nl.syu.yareader
 
+import org.eu.nl.syu.yareader.core.Utils
+
 internal class ReaderReadingStatsHelper {
     fun startReading(currentStartTime: Long): Long {
         return if (currentStartTime == 0L) Utils.uptime() else currentStartTime

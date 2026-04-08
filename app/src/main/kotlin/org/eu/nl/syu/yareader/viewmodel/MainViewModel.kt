@@ -6,9 +6,9 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.eu.nl.syu.yareader.SRProperties
-import org.eu.nl.syu.yareader.PropNames
-import org.eu.nl.syu.yareader.SettingsManager
+import org.eu.nl.syu.yareader.settings.SRProperties
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.AppStatusBarCoordinator
 import kotlinx.coroutines.launch
 

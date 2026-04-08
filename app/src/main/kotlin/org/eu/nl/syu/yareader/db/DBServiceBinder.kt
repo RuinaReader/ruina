@@ -21,9 +21,9 @@ package org.eu.nl.syu.yareader.db
 import android.os.Binder
 import android.os.Handler
 import android.os.Looper
-import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.FileInfo
-import org.eu.nl.syu.yareader.ReadingSession
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.audio.AudioSeries
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.AudiobookProgress

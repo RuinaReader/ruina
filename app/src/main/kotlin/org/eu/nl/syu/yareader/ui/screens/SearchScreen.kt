@@ -23,10 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collect
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.SearchResultItem
-import org.eu.nl.syu.yareader.SettingsManager
-import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.LVDocViewWrapper
+import org.eu.nl.syu.yareader.reader.SearchResultItem
+import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel

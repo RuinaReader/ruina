@@ -60,15 +60,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import org.eu.nl.syu.yareader.CREngineNGBinding
-import org.eu.nl.syu.yareader.LanguagesRegistry
-import org.eu.nl.syu.yareader.PropNames
+import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ReaderEngineObjectsAccessor
-import org.eu.nl.syu.yareader.ReaderStyleLimits
-import org.eu.nl.syu.yareader.SRProperties
-import org.eu.nl.syu.yareader.SettingsManager
-import org.eu.nl.syu.yareader.Utils
+import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.reader.ReaderStyleLimits
+import org.eu.nl.syu.yareader.settings.SRProperties
+import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.core.Utils
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color as ComposeColor

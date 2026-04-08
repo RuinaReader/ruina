@@ -28,9 +28,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ReadingSession
+import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
 import org.eu.nl.syu.yareader.db.awaitFindBooks

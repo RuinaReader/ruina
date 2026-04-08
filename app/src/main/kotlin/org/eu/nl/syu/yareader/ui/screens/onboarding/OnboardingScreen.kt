@@ -62,12 +62,12 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import org.eu.nl.syu.yareader.PropNames
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.SettingsManager
+import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.StorageEnumerator
-import org.eu.nl.syu.yareader.Utils
-import org.eu.nl.syu.yareader.DocumentFormat
+import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
@@ -418,7 +418,7 @@ private fun PermissionsPage(
 @Composable
 private fun ThemePage(
     viewModel: SettingsViewModel,
-    properties: org.eu.nl.syu.yareader.SRProperties
+    properties: org.eu.nl.syu.yareader.settings.SRProperties
 ) {
     val currentTheme = properties.getProperty(PropNames.App.THEME, SettingsManager.Theme.DAYNIGHT.name)
 
@@ -466,7 +466,7 @@ private fun ThemePage(
 private fun SyncPage(
     syncDir: String,
     viewModel: SettingsViewModel,
-    properties: org.eu.nl.syu.yareader.SRProperties,
+    properties: org.eu.nl.syu.yareader.settings.SRProperties,
     hasAllFilesAccess: Boolean,
     onRequestAllFilesAccess: () -> Unit,
     onChangeLocation: () -> Unit,
@@ -532,7 +532,7 @@ private fun SyncPage(
 @Composable
 private fun BackupPage(
     viewModel: SettingsViewModel,
-    properties: org.eu.nl.syu.yareader.SRProperties,
+    properties: org.eu.nl.syu.yareader.settings.SRProperties,
     batteryIntent: Intent?,
     batteryOptimizationLauncher: androidx.activity.result.ActivityResultLauncher<Intent>
 ) {

@@ -11,7 +11,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.audio.AudioMediaIdCodec
 import org.eu.nl.syu.yareader.audio.AudiobookProgress
 import org.eu.nl.syu.yareader.db.DBServiceAccessor

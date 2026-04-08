@@ -2,9 +2,9 @@ package org.eu.nl.syu.yareader.db
 
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.FileInfo
-import org.eu.nl.syu.yareader.ReadingSession
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.audio.AudioSeries
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.AudiobookProgress

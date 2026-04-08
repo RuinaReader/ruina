@@ -32,7 +32,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.ui.res.stringResource
-import org.eu.nl.syu.yareader.PropNames
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference

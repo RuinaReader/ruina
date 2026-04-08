@@ -27,186 +27,186 @@
 extern "C" {
 #endif
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    engineInit_native
  * Signature: (I)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_engineInit_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineInit_1native(
     JNIEnv *, jobject, jint);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    engineCleanup_native
  * Signature: ()V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_engineCleanup_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineCleanup_1native(
     JNIEnv *, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    setLogLevel_native
  * Signature: (I)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_setLogLevel_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setLogLevel_1native(
     JNIEnv *, jobject, jint);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    setCacheDir_native
  * Signature: (Ljava/lang/String;J)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_setCacheDir_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setCacheDir_1native(
     JNIEnv *, jobject, jstring, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    setupHyphenations_native
  * Signature: ([Lorg.eu.nl.syu.yareader/HyphenationDict;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_setupHyphenations_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setupHyphenations_1native(
     JNIEnv *, jobject, jobjectArray);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    initFontsFromDir_native
  * Signature: (Ljava/lang/String;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_initFontsFromDir_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_initFontsFromDir_1native(
     JNIEnv *, jobject, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getBookInfo_native
  * Signature: (Ljava/lang/String;)Lorg.eu.nl.syu.yareader/BookInfo;
  */
 JNIEXPORT jobject JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getBookInfo_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getBookInfo_1native(
     JNIEnv *, jobject, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getBookCoverData_native
  * Signature: (Ljava/lang/String;)[B
  */
 JNIEXPORT jbyteArray JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getBookCoverData_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getBookCoverData_1native(
     JNIEnv *, jobject, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getPdfCoverBitmap_native
  * Signature: (Ljava/lang/String;II)Landroid/graphics/Bitmap;
  */
 JNIEXPORT jobject JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getPdfCoverBitmap_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getPdfCoverBitmap_1native(
     JNIEnv *, jobject, jstring, jint, jint);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    isPdfSupportEnabled_native
  * Signature: ()Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_isPdfSupportEnabled_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_isPdfSupportEnabled_1native(
     JNIEnv *, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    drawBookCover_native
  * Signature:
  * ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Landroid/graphics/Bitmap;
  */
 JNIEXPORT jobject JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_drawBookCover_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawBookCover_1native(
     JNIEnv *, jobject, jbyteArray, jint, jint, jboolean, jstring, jstring,
     jstring, jstring, jint, jint);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getArchiveItems_native
  * Signature: (Ljava/lang/String;)[Lorg.eu.nl.syu.yareader/Triplet;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getArchiveItems_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getArchiveItems_1native(
     JNIEnv *, jclass, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getFontFaceList_native
  * Signature: ()[Ljava/lang/String;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getFontFaceList_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getFontFaceList_1native(
     JNIEnv *, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getFontFaceListFiltered_native
  * Signature:
  * (Lorg.eu.nl.syu.yareader/CREngineNGBinding$FontFamily;Ljava/lang/String;)Ljava/lang/String;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getFontFaceListFiltered_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getFontFaceListFiltered_1native(
     JNIEnv *, jobject, jobject, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getDOMVersionCurrent_native
  * Signature: ()I
  */
 JNIEXPORT jint JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getDOMVersionCurrent_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getDOMVersionCurrent_1native(
     JNIEnv *, jclass);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    hyphenateWord_native
  * Signature: (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
  */
 JNIEXPORT jstring JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_hyphenateWord_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_hyphenateWord_1native(
     JNIEnv *, jclass, jstring, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getAvailableFontWeight_native
  * Signature: (Ljava/lang/String;)[I
  */
 JNIEXPORT jintArray JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getAvailableFontWeight_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getAvailableFontWeight_1native(
     JNIEnv *, jclass, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getAvailableSynthFontWeight_native
  * Signature: ()[I
  */
 JNIEXPORT jintArray JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getAvailableSynthFontWeight_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getAvailableSynthFontWeight_1native(
     JNIEnv *, jclass);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    getHumanReadableLocaleName_native
  * Signature: (Ljava/lang/String;)Ljava/lang/String;
  */
 JNIEXPORT jstring JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_getHumanReadableLocaleName_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getHumanReadableLocaleName_1native(
     JNIEnv *, jclass, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_CREngineNGBinding
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    listFiles_native
  * Signature: (Ljava/io/File;)[Ljava/io/File;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_org_eu_nl_syu_yareader_CREngineNGBinding_listFiles_1native(
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_listFiles_1native(
     JNIEnv *, jobject, jobject);
 
 #ifdef __cplusplus

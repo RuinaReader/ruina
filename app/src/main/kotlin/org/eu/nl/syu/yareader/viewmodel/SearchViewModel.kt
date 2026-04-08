@@ -2,7 +2,6 @@ package org.eu.nl.syu.yareader.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitClearDefinitionHistory
@@ -12,6 +11,10 @@ import org.eu.nl.syu.yareader.db.awaitRemoveDefinitionHistoryItem
 import org.eu.nl.syu.yareader.db.awaitSaveDefinitionHistoryItem
 import org.eu.nl.syu.yareader.db.awaitSaveTextSearchHistoryItem
 import org.eu.nl.syu.yareader.db.awaitTextSearchHistory
+import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.reader.SearchResultItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch

@@ -2,6 +2,15 @@ package org.eu.nl.syu.yareader
 
 import android.content.Intent
 import android.os.Bundle
+import org.eu.nl.syu.yareader.navigation.AppNavigationEvent
+import org.eu.nl.syu.yareader.navigation.LibraryLaunchSource
+import org.eu.nl.syu.yareader.navigation.LibraryReturnTarget
+import org.eu.nl.syu.yareader.navigation.NavigationCoordinator
+import org.eu.nl.syu.yareader.navigation.ReaderStartupMode
+import org.eu.nl.syu.yareader.navigation.StartupDecision
+import org.eu.nl.syu.yareader.navigation.StartupRouteResolver
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.SettingsManager
 
 class StartupActivity : LibraryActivity() {
 

@@ -68,8 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
-import org.eu.nl.syu.yareader.BookCoverManager
-import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets

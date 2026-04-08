@@ -6,10 +6,10 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.ReadingSession
-import org.eu.nl.syu.yareader.PropNames
-import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.ReadingSession
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder

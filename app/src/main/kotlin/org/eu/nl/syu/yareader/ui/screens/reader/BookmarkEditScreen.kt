@@ -33,7 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.Bookmark
+import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.R
 
 @OptIn(ExperimentalMaterial3Api::class)

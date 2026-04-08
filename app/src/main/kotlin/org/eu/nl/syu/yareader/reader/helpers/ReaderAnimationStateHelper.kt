@@ -1,5 +1,7 @@
 package org.eu.nl.syu.yareader
 
+import org.eu.nl.syu.yareader.animation.AbstractAnimation
+
 internal class ReaderAnimationStateHelper {
     fun stopActiveAnimation(
         lock: Any,

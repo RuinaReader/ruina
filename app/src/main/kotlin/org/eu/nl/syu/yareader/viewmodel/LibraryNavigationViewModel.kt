@@ -5,8 +5,8 @@ import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import org.eu.nl.syu.yareader.LibraryActivity
-import org.eu.nl.syu.yareader.LibraryLaunchSource
-import org.eu.nl.syu.yareader.LibraryReturnTarget
+import org.eu.nl.syu.yareader.navigation.LibraryLaunchSource
+import org.eu.nl.syu.yareader.navigation.LibraryReturnTarget
 
 class LibraryNavigationViewModel(
     private val savedStateHandle: SavedStateHandle

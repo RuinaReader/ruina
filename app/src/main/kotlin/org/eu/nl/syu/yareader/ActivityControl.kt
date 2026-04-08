@@ -18,6 +18,11 @@
 
 package org.eu.nl.syu.yareader
 
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
+import org.eu.nl.syu.yareader.settings.SRProperties
+
 interface ActivityControl {
     fun onUserActivity()
     fun isFullScreen(): Boolean

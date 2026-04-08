@@ -35,6 +35,13 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.widget.Toast
 import org.eu.nl.syu.mygesturedetector.MyGestureDetector
+import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.image.ImageExporter
+import org.eu.nl.syu.yareader.image.PageImageCache
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.ReaderView
+import org.eu.nl.syu.yareader.settings.PropNames
 
 internal class ImageViewer(
     private val mReaderView: ReaderView,

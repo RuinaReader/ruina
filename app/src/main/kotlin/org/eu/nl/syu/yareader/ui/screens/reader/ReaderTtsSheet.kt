@@ -16,7 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ReaderTtsUiState
+import org.eu.nl.syu.yareader.reader.ReaderTtsUiState
 
 @Composable
 fun ReaderTtsSheet(

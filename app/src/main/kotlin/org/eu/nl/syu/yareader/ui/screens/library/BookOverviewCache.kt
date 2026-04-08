@@ -12,7 +12,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.graphics.Bitmap
 import java.util.concurrent.ConcurrentHashMap
-import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.models.BookInfo
 
 internal data class BookOverviewSnapshot(
     val coverColorArgb: Int,

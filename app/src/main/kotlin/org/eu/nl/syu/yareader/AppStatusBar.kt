@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.ui.components.WavyVerticalDivider
 
 data class AppStatusBarItem(

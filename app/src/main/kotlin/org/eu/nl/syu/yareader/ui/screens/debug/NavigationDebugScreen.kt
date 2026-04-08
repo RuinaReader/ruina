@@ -19,7 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.NavigationCoordinator
+import org.eu.nl.syu.yareader.navigation.NavigationCoordinator
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 
 @Composable

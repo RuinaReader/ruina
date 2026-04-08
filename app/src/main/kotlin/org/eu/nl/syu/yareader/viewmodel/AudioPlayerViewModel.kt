@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.audio.AudioMediaIdCodec
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudiobookInfo

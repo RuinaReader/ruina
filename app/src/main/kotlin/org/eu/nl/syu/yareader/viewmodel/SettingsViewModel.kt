@@ -43,8 +43,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.eu.nl.syu.yareader.*
-import org.eu.nl.syu.yareader.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.ReadingInfoExportOptions
@@ -60,6 +59,14 @@ import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.core.ProgramLogging
+import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.tts.OnTTSCreatedListener
 import org.eu.nl.syu.yareader.tts.TTSControlBinder
 import org.eu.nl.syu.yareader.tts.TTSControlService
@@ -73,13 +80,16 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ReadingSession
+import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.audio.AudiobooksRepository
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
 import org.eu.nl.syu.yareader.db.awaitSaveReadingSession
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.SRProperties
+import org.eu.nl.syu.yareader.settings.SettingsPrefs
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val log = SRLog.create("settings.viewmodel")

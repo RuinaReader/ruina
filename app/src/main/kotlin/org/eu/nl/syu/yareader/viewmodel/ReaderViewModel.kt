@@ -4,9 +4,9 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import org.eu.nl.syu.yareader.Bookmark
-import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.ReaderView
+import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
@@ -332,7 +332,7 @@ class ReaderViewModel(
     data class BookmarkEditRequest(
         val bookmark: Bookmark,
         val isNew: Boolean,
-        val actionsListener: org.eu.nl.syu.yareader.BookmarkEditActionsListener
+        val actionsListener: org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
     )
 
     val bookmarkEditRequest = mutableStateOf<BookmarkEditRequest?>(null)

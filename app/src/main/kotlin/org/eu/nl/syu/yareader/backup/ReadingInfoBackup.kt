@@ -32,9 +32,9 @@ import java.io.OutputStreamWriter
 import java.util.LinkedHashSet
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
-import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.Bookmark
-import org.eu.nl.syu.yareader.DocumentFormat
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.json.JSONArray
 import org.json.JSONObject
 

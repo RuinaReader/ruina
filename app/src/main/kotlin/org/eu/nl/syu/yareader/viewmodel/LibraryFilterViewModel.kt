@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.genrescollection.GenresCollection
-import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.Handbook

@@ -9,7 +9,7 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
-import org.eu.nl.syu.yareader.PropNames
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitLoadAudiobooks
 import org.eu.nl.syu.yareader.db.awaitLoadAudiobookProgress

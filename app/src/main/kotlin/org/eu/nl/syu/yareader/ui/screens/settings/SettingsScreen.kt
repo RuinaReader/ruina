@@ -100,8 +100,13 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.BuildConfig
-import org.eu.nl.syu.yareader.*
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
+import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
+import org.eu.nl.syu.yareader.settings.SettingsPrefs
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.SRProperties
+import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen

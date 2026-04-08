@@ -123,7 +123,7 @@ object AudioMetadataParser {
         uri: Uri,
         fallbackName: String? = null
     ): AudioTrackMetadata {
-        val log = org.eu.nl.syu.yareader.SRLog.create("AudioMetadataParser")
+        val log = org.eu.nl.syu.yareader.core.SRLog.create("AudioMetadataParser")
         log.info("Reading metadata for: $fallbackName uri=$uri")
         val retriever = MediaMetadataRetriever()
         var afd: android.content.res.AssetFileDescriptor? = null

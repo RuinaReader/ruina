@@ -27,9 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.BookInfo
-import org.eu.nl.syu.yareader.Bookmark
-import org.eu.nl.syu.yareader.ReadingSession
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder

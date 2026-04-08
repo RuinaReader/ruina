@@ -1,5 +1,7 @@
 package org.eu.nl.syu.yareader
 
+import org.eu.nl.syu.yareader.reader.ReaderTtsUiState
+
 internal class ReaderTtsBridge(
     private val snapshotProvider: () -> ReaderTtsUiState,
     private val playPauseAction: () -> Unit,

@@ -48,8 +48,8 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
-import org.eu.nl.syu.yareader.BookCoverManager
-import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.R
 
 @Composable

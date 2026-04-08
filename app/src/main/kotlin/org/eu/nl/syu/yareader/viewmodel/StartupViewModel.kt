@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.core.SRLog
 
 class StartupViewModel(application: Application) : AndroidViewModel(application) {
     private val log = SRLog.create("startup.viewmodel")

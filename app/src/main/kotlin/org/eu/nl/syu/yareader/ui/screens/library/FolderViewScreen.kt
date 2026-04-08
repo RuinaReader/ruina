@@ -78,11 +78,11 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
-import org.eu.nl.syu.yareader.BackgroundThread
-import org.eu.nl.syu.yareader.BookCoverManager
+import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.StorageEnumerator
-import org.eu.nl.syu.yareader.Utils
+import org.eu.nl.syu.yareader.core.Utils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

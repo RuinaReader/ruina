@@ -29,7 +29,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.core.SRLog
 
 
 class DBServiceAccessor(private var contextWrapper: ContextWrapper) {

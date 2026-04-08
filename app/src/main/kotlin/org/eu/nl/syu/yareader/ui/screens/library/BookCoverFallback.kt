@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.models.BookInfo
 
 internal fun bookCoverFallbackGlyph(bookInfo: BookInfo): String {
     return listOfNotNull(

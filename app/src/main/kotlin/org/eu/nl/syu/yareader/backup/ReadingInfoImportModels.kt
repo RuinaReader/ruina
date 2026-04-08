@@ -18,7 +18,7 @@
 
 package org.eu.nl.syu.yareader.backup
 
-import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.models.BookInfo
 
 enum class ReadingInfoImportMode {
     Review,

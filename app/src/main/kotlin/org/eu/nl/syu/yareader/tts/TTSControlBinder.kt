@@ -29,7 +29,7 @@ import android.os.Binder
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.Voice
-import org.eu.nl.syu.yareader.BookInfo
+import org.eu.nl.syu.yareader.models.BookInfo
 import java.util.Locale
 
 /**

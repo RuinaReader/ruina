@@ -13,9 +13,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.google.android.material.color.utilities.Hct
 import com.google.android.material.color.utilities.SchemeTonalSpot
-import org.eu.nl.syu.yareader.SettingsManager
+import org.eu.nl.syu.yareader.settings.SettingsManager
 import androidx.core.graphics.toColorInt
-import org.eu.nl.syu.yareader.SRLog
+import org.eu.nl.syu.yareader.core.SRLog
 
 private val LightColorScheme = lightColorScheme(
     primary = Purple40,

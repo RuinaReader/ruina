@@ -28,345 +28,345 @@ extern "C" {
 #endif
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    newLVDocView_native
  * Signature: ()J
  */
 JNIEXPORT jlong JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_newLVDocView_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_newLVDocView_1native
         (JNIEnv *, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    deleteLVDocView_native
  * Signature: (J)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_deleteLVDocView_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_deleteLVDocView_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    loadDocument_native
  * Signature: (JLjava/lang/String;Z)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_loadDocument_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native
         (JNIEnv *, jobject, jlong, jstring, jboolean);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    loadDocumentBuff_native
  * Signature: (J[BLjava/lang/String;Z)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_loadDocumentBuff_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native
         (JNIEnv *, jobject, jlong, jbyteArray, jstring, jboolean);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    renderPageBitmap_native
  * Signature: (JLandroid/graphics/Bitmap;B)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_renderPageBitmap_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPageBitmap_1native
         (JNIEnv *, jobject, jlong, jobject, jbyte);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    resize_native
  * Signature: (JII)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_resize_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_resize_1native
         (JNIEnv *, jobject, jlong, jint, jint);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    processCommand_native
  * Signature: (JII)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_processCommand_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_processCommand_1native
         (JNIEnv *, jobject, jlong, jint, jint);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getCurrentPageBookmark_native
  * Signature: (J)Lorg.eu.nl.syu.yareader/Bookmark;
  */
 JNIEXPORT jobject JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getCurrentPageBookmark_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getCurrentPageBookmark_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getPositionProps_native
  * Signature: (Ljava/lang/String;Z)Lorg.eu.nl.syu.yareader/PositionProperties;
  */
 JNIEXPORT jobject JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getPositionProps_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getPositionProps_1native
         (JNIEnv *, jobject, jlong, jstring, jboolean);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getAvgTextLineHeight_native
  * Signature: (J)I
  */
 JNIEXPORT jint JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getAvgTextLineHeight_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getAvgTextLineHeight_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    checkLink_native
  * Signature: (JIII)Ljava/lang/String;
  */
 JNIEXPORT jstring JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_checkLink_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_checkLink_1native
         (JNIEnv *, jobject, jlong, jint, jint, jint);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    checkBookmark_native
  * Signature: (JIILorg.eu.nl.syu.yareader/Bookmark;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_checkBookmark_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_checkBookmark_1native
         (JNIEnv *, jobject, jlong, jint, jint, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getEmbeddedImage_native
  * Signature: (JIILorg.eu.nl.syu.yareader/PageImageCache;B)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getEmbeddedImage_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getEmbeddedImage_1native
         (JNIEnv *, jobject, jlong, jint, jint, jobject, jbyte);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    goLink_native
  * Signature: (JLjava/lang/String;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_goLink_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_goLink_1native
         (JNIEnv *, jobject, jlong, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    goToPosition_native
  * Signature: (JLjava/lang/String;Z)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_goToPosition_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_goToPosition_1native
         (JNIEnv *, jobject, jlong, jstring, jboolean);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getSettings_native
  * Signature: (JLjava/util/Properties;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getSettings_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSettings_1native
         (JNIEnv *, jobject, jlong, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    applySettings_native
  * Signature: (JLjava/util/Properties;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_applySettings_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_applySettings_1native
         (JNIEnv *, jobject, jlong, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    setBatteryState_native
  * Signature: (JIII)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setBatteryState_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setBatteryState_1native
         (JNIEnv *, jobject, jlong, jint, jint, jint);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    isTimeChanged_native
  * Signature: (J)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_isTimeChanged_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_isTimeChanged_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    updateCache_native
  * Signature: (JJ)I
  */
 JNIEXPORT jint JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_updateCache_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_updateCache_1native
         (JNIEnv *, jobject, jlong, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    cancelLongCachingOperation_native
  * Signature: (J)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_cancelLongCachingOperation_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_cancelLongCachingOperation_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    updateBookInfo_native
  * Signature: (JLorg.eu.nl.syu.yareader/BookInfo;Z)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_updateBookInfo_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_updateBookInfo_1native
         (JNIEnv *, jobject, jlong, jobject, jboolean);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    createDefaultDocument_native
  * Signature: (JLjava/lang/String;Ljava/lang/String;)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_createDefaultDocument_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_createDefaultDocument_1native
         (JNIEnv *, jobject, jlong, jstring, jstring);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    setPageBackgroundTexture_native
  * Signature: (J[BZ)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setPageBackgroundTexture_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setPageBackgroundTexture_1native
         (JNIEnv *, jobject, jlong, jbyteArray, jboolean);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getTOC_native
  * Signature: (J)Lorg.eu.nl.syu.yareader/DocumentTOCItem;
  */
 JNIEXPORT jobject JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getTOC_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getTOC_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    canGoBack_native
  * Signature: (J)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_canGoBack_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_canGoBack_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getBookCoverData_native
  * Signature: (J)[B
  */
 JNIEXPORT jbyteArray JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getBookCoverData_1native(
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getBookCoverData_1native(
         JNIEnv *, jobject, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getSelection_native
  * Signature: (JLorg.eu.nl.syu.yareader/Selection;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getSelection_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelection_1native
         (JNIEnv *, jobject, jlong, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    selectText_native
  * Signature: (JIIIIZ)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_selectText_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_selectText_1native
         (JNIEnv *, jobject, jlong, jint, jint, jint, jint, jboolean);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    clearSelection_native
  * Signature: (J)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_clearSelection_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_clearSelection_1native
         (JNIEnv *, jobject, jlong);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    docToWindowPoint_native
  * Signature: (JLandroid/graphics/Point;Landroid/graphics/Point;)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_docToWindowPoint_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_docToWindowPoint_1native
         (JNIEnv *, jobject, jlong, jobject, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    setBookmarks_native
  * Signature: (J[Lorg.eu.nl.syu.yareader/Bookmark;)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setBookmarks_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setBookmarks_1native
         (JNIEnv *, jobject, jlong, jobjectArray);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    setForceScrollViewMode_native
  * Signature: (JZ)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setForceScrollViewMode_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setForceScrollViewMode_1native
         (JNIEnv *, jobject, jlong, jboolean);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    setDecimalPointChar_native
  * Signature: (JC)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_setDecimalPointChar_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setDecimalPointChar_1native
         (JNIEnv *, jobject, jlong, jchar);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    applyPageInsets_native
  * Signature: (JIIIIZ)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_applyPageInsets_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_applyPageInsets_1native
         (JNIEnv *env, jobject, jlong, jint, jint, jint, jint, jboolean);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    findTextAll_native
  * Signature: (JLjava/lang/String;ZI)[Lorg.eu.nl.syu.yareader/SearchResultItem;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_findTextAll_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_findTextAll_1native
         (JNIEnv *, jobject, jlong, jstring, jboolean, jint);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    selectSearchResult_native
  * Signature: (JLorg.eu.nl.syu.yareader/SearchResultItem;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_selectSearchResult_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_selectSearchResult_1native
         (JNIEnv *, jobject, jlong, jobject);
 
 /*
- * Class:     org.eu.nl.syu.yareader_LVDocViewWrapper
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getDocumentImages_native
  * Signature: (J)[Lorg.eu.nl.syu.yareader/DocumentImage;
  */
 JNIEXPORT jobjectArray JNICALL
-Java_org_eu_nl_syu_yareader_LVDocViewWrapper_getDocumentImages_1native
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getDocumentImages_1native
         (JNIEnv *, jobject, jlong);
 
 #ifdef __cplusplus
