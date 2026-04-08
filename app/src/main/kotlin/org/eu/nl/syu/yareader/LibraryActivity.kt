@@ -109,10 +109,12 @@ import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookDialog
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerScreen
-import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookChaptersRoute
-import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookChaptersScreen
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookInfoRoute
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookOverviewRoute
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookOverviewScreen
 import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderLoadingScreen
@@ -762,7 +764,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_BROWSE")
                                         navController.navigate(ROUTE_BROWSE)
                                     },
-                                    onOpenAudiobookPlayer = { bookId -> navController.navigate(AudiobookChaptersRoute(bookId)) },
+                                    onOpenAudiobookOverview = { bookId -> navController.navigate(AudiobookOverviewRoute(bookId)) },
                                     onShowHistory = {
                                         viewModel.showReadingHistory()
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}")
@@ -994,18 +996,32 @@ open class LibraryActivity : AppCompatActivity() {
 
                         composable<AudiobooksRoute> {
                             AudiobooksScreen(
-                                onOpenAudiobook = { bookId -> navController.navigate(AudiobookChaptersRoute(bookId)) }
+                                onOpenAudiobook = { bookId -> navController.navigate(AudiobookOverviewRoute(bookId)) }
                             )
                         }
 
-                        composable<AudiobookChaptersRoute> { backStackEntry ->
-                            val route = backStackEntry.toRoute<AudiobookChaptersRoute>()
+                        composable<AudiobookOverviewRoute> { backStackEntry ->
+                            val route = backStackEntry.toRoute<AudiobookOverviewRoute>()
                             Surface(modifier = Modifier.fillMaxSize()) {
-                                AudiobookChaptersScreen(
+                                AudiobookOverviewScreen(
                                     bookId = route.bookId,
                                     showIncognitoStrip = showIncognitoStrip,
+                                    isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
                                     onBack = { navController.popBackStack() },
-                                    onOpenChapter = { chapterIndex -> navController.navigate(AudioPlayerRoute(route.bookId, chapterIndex)) }
+                                    onOpenChapter = { chapterIndex -> navController.navigate(AudioPlayerRoute(route.bookId, chapterIndex)) },
+                                    onEditInfo = { navController.navigate(AudiobookInfoRoute(route.bookId)) }
+                                )
+                            }
+                        }
+
+                        composable<AudiobookInfoRoute> { backStackEntry ->
+                            val route = backStackEntry.toRoute<AudiobookInfoRoute>()
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                AudiobookInfoScreen(
+                                    bookId = route.bookId,
+                                    showIncognitoStrip = showIncognitoStrip,
+                                    isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
+                                    onBack = { navController.popBackStack() }
                                 )
                             }
                         }

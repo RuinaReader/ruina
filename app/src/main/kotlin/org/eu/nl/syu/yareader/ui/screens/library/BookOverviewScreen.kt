@@ -33,7 +33,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -376,7 +376,7 @@ private fun ActionRow(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OverviewActionButton(label = stringResource(R.string.action_read), icon = Icons.Filled.MenuBook, onClick = onRead, modifier = Modifier.weight(1f))
+            OverviewActionButton(label = stringResource(R.string.action_read), icon = Icons.AutoMirrored.Filled.MenuBook, onClick = onRead, modifier = Modifier.weight(1f))
             OverviewActionButton(label = stringResource(R.string.action_history), icon = Icons.Filled.History, onClick = onHistory, modifier = Modifier.weight(1f))
             OverviewActionButton(label = stringResource(R.string.delete), icon = Icons.Filled.Delete, onClick = onDelete, modifier = Modifier.weight(1f), error = true)
         }

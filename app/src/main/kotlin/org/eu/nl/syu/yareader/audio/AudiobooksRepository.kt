@@ -30,8 +30,13 @@ class AudiobooksRepository(private val application: Application) {
     suspend fun refreshLibrary(): List<AudiobookInfo> {
         val syncDir = prefs.getString(PropNames.App.SYNC_DIR, "").orEmpty()
         if (syncDir.isBlank()) return emptyList()
+        val existing = loadAll()
+        val existingByPath = existing.associateBy { it.folderPath }
         val result = scanner.scan(syncDir)
-        dbAccessor.awaitSaveAudiobooks(result.audiobooks)
+        val merged = result.audiobooks.map { scanned ->
+            existingByPath[scanned.folderPath]?.mergeWithScannedAudiobook(scanned) ?: scanned
+        }
+        dbAccessor.awaitSaveAudiobooks(merged)
         return reloadCache()
     }
 

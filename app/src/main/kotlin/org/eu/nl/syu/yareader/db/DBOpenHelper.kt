@@ -31,7 +31,7 @@ class DBOpenHelper(context: Context) :
 
         // If you change the database schema, you must increment the database version
         //  and update onUpgrade() method
-        const val DATABASE_VERSION = 16
+        const val DATABASE_VERSION = 17
 
         private val log = SRLog.create("dbhelper")
     }
@@ -242,6 +242,16 @@ class DBOpenHelper(context: Context) :
                     if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudioChapterTable.TABLE_NAME} ADD COLUMN ${DBContract.AudioChapterTable.COLUMN_NAME_TRACK_NUMBER} INTEGER")) okCount++
                     if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudioChapterTable.TABLE_NAME} ADD COLUMN ${DBContract.AudioChapterTable.COLUMN_NAME_ARTIST} VARCHAR")) okCount++
                     if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudioChapterTable.TABLE_NAME} ADD COLUMN ${DBContract.AudioChapterTable.COLUMN_NAME_ALBUM} VARCHAR")) okCount++
+                }
+                if (oldVersion < 17) {
+                    totalCount += 7
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudioSeriesTable.TABLE_NAME} ADD COLUMN ${DBContract.AudioSeriesTable.COLUMN_NAME_SCANNER_DISPLAY_NAME} VARCHAR")) okCount++
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_DESCRIPTION} TEXT")) okCount++
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_TITLE} VARCHAR")) okCount++
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_DESCRIPTION} TEXT")) okCount++
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_COVER_URI} VARCHAR")) okCount++
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ARTIST} VARCHAR")) okCount++
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ALBUM} VARCHAR")) okCount++
                 }
                 // Add here other database version variants
                 log.info("Successfully performed $okCount upgrade queries from $totalCount")

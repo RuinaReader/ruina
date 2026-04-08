@@ -6,6 +6,13 @@ import kotlinx.serialization.Serializable
 data object AudiobooksRoute
 
 @Serializable
+data class AudiobookOverviewRoute(val bookId: Long)
+
+@Serializable
+data class AudiobookInfoRoute(val bookId: Long)
+
+@Deprecated("Use AudiobookOverviewRoute")
+@Serializable
 data class AudiobookChaptersRoute(val bookId: Long)
 
 @Serializable

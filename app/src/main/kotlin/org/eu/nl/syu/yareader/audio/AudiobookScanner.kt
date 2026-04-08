@@ -62,6 +62,7 @@ class AudiobookScanner(private val context: Context) {
         val fileName = chapter.fileName
         val parsedName = parseAudioName(fileName)
         val parsedFolderName = parseAudiobookFolderName(file.parentFile?.name.orEmpty())
+        val coverUri = findCoverUri(file.parentFile ?: file) ?: scannedChapter.coverUri
         val title = firstNonBlank(
             chapter.album,
             parsedFolderName.title,
@@ -74,9 +75,15 @@ class AudiobookScanner(private val context: Context) {
             folderPath = file.uri.toString(),
             folderName = file.parentFile?.name.orEmpty().ifBlank { fileName },
             title = title,
-            coverUri = findCoverUri(file.parentFile ?: file) ?: scannedChapter.coverUri,
+            scannerTitle = title,
+            description = null,
+            scannerDescription = null,
+            coverUri = coverUri,
+            scannerCoverUri = coverUri,
             artist = chapter.artist,
+            scannerArtist = chapter.artist,
             album = chapter.album,
+            scannerAlbum = chapter.album,
             totalDurationMs = chapter.durationMs,
             lastScanTime = System.currentTimeMillis(),
             chapters = listOf(chapter)
@@ -103,9 +110,15 @@ class AudiobookScanner(private val context: Context) {
             folderPath = folder.uri.toString(),
             folderName = name,
             title = title,
+            scannerTitle = title,
+            description = null,
+            scannerDescription = null,
             coverUri = coverUri,
+            scannerCoverUri = coverUri,
             artist = artist,
+            scannerArtist = artist,
             album = album,
+            scannerAlbum = album,
             totalDurationMs = chapterItems.sumOf { it.durationMs },
             lastScanTime = System.currentTimeMillis(),
             chapters = chapterItems
@@ -131,15 +144,29 @@ class AudiobookScanner(private val context: Context) {
             folderPath = bookFolder.uri.toString(),
             folderName = title,
             title = title,
+            scannerTitle = title,
+            description = null,
+            scannerDescription = null,
             coverUri = coverUri,
+            scannerCoverUri = coverUri,
             artist = artist,
+            scannerArtist = artist,
             album = album,
+            scannerAlbum = album,
             totalDurationMs = chapterItems.sumOf { it.durationMs },
             lastScanTime = System.currentTimeMillis(),
             series = AudioSeries(
                 rootPath = seriesFolder.uri.toString(),
                 name = seriesName,
                 displayName = seriesName,
+                scannerDisplayName = seriesName,
+                lastScanTime = System.currentTimeMillis()
+            ),
+            scannerSeries = AudioSeries(
+                rootPath = seriesFolder.uri.toString(),
+                name = seriesName,
+                displayName = seriesName,
+                scannerDisplayName = seriesName,
                 lastScanTime = System.currentTimeMillis()
             ),
             chapters = chapterItems

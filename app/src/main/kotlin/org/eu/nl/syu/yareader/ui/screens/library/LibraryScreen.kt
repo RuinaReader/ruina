@@ -94,7 +94,7 @@ fun LibraryScreen(
     onToggleIncognito: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenBrowse: () -> Unit,
-    onOpenAudiobookPlayer: (Long) -> Unit,
+    onOpenAudiobookOverview: (Long) -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
@@ -179,7 +179,7 @@ fun LibraryScreen(
                     onOpenImport = onOpenImport,
                     onOpenBrowse = onOpenBrowse
                 )
-                2 -> AudiobooksScreen(onOpenAudiobook = onOpenAudiobookPlayer)
+                2 -> AudiobooksScreen(onOpenAudiobook = onOpenAudiobookOverview)
                 3 -> MoreScreen(
                     incognitoMode = incognitoMode,
                     onToggleIncognito = onToggleIncognito,

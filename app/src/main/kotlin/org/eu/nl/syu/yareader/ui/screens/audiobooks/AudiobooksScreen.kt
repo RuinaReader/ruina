@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,8 +69,10 @@ import coil.compose.AsyncImage
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
+import org.eu.nl.syu.yareader.audio.effectiveDisplayName
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.audio.resumeChapterIndex
+import org.eu.nl.syu.yareader.ui.screens.library.LibraryUiDefaults
 import org.eu.nl.syu.yareader.viewmodel.AudiobooksViewModel
 
 @Composable
@@ -103,9 +106,7 @@ fun AudiobooksScreen(
                     items(seriesItems, key = { it.id ?: it.folderPath }) { audiobook ->
                         AudiobookCard(
                             audiobook = audiobook,
-                            onOpenAudiobook = onOpenAudiobook,
-                            onRenameSeries = { displayName -> viewModel.renameSeries(audiobook, displayName) },
-                            onReorderChapters = { orderedUris -> viewModel.updateChapterOrder(audiobook, orderedUris) }
+                            onOpenAudiobook = onOpenAudiobook
                         )
                     }
                 }
@@ -117,9 +118,7 @@ fun AudiobooksScreen(
                     items(standaloneItems, key = { it.id ?: it.folderPath }) { audiobook ->
                         AudiobookCard(
                             audiobook = audiobook,
-                            onOpenAudiobook = onOpenAudiobook,
-                            onRenameSeries = { },
-                            onReorderChapters = { orderedUris -> viewModel.updateChapterOrder(audiobook, orderedUris) }
+                            onOpenAudiobook = onOpenAudiobook
                         )
                     }
                 }
@@ -156,11 +155,8 @@ private fun EmptyAudiobooksState() {
 @Composable
 private fun AudiobookCard(
     audiobook: AudiobookInfo,
-    onOpenAudiobook: (Long) -> Unit,
-    onRenameSeries: (String) -> Unit,
-    onReorderChapters: (List<String>) -> Unit
+    onOpenAudiobook: (Long) -> Unit
 ) {
-    var showEdit by remember { mutableStateOf(false) }
     val orderedChapters = audiobook.orderedChapters()
     val progressIndex = audiobook.progress?.chapterIndex?.coerceIn(0, orderedChapters.lastIndex.coerceAtLeast(0)) ?: audiobook.resumeChapterIndex()
     val progressFraction = if (orderedChapters.isEmpty()) 0f else (progressIndex + 1).toFloat() / orderedChapters.size.toFloat()
@@ -169,41 +165,38 @@ private fun AudiobookCard(
         modifier = Modifier.fillMaxWidth().clickable(enabled = audiobook.id != null) { audiobook.id?.let(onOpenAudiobook) },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            AudiobookCover(audiobook = audiobook)
+        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            AudiobookCover(
+                audiobook = audiobook,
+                modifier = Modifier
+                    .height(LibraryUiDefaults.CATALOG_COVER_HEIGHT)
+                    .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+            )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(audiobook.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    text = audiobook.series?.displayName ?: stringResource(R.string.audiobooks_standalone_label),
+                    text = audiobook.artist ?: audiobook.series?.effectiveDisplayName() ?: stringResource(R.string.audiobooks_standalone_label),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 LinearProgressIndicator(progress = { progressFraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = { }, label = { Text(stringResource(R.string.audiobooks_chapters_chip, orderedChapters.size)) })
-                    AssistChip(onClick = { }, label = { Text(stringResource(R.string.audiobooks_resume_chip, progressIndex + 1)) })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.audiobooks_chapters_chip, orderedChapters.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (audiobook.totalDurationMs > 0L) {
+                        Text(
+                            text = audiobookFormatTime(audiobook.totalDurationMs),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
-            IconButton(onClick = { showEdit = true }) {
-                Icon(Icons.Outlined.Edit, contentDescription = null)
-            }
         }
-    }
-
-    if (showEdit) {
-        AudiobookEditDialog(
-            audiobook = audiobook,
-            onDismiss = { showEdit = false },
-            onRenameSeries = {
-                if (it.isNotBlank()) onRenameSeries(it)
-                showEdit = false
-            },
-            onReorderChapters = {
-                onReorderChapters(it)
-                showEdit = false
-            }
-        )
     }
 }
 

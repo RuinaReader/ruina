@@ -2866,13 +2866,14 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         val seriesMap = mutableMapOf<Long, AudioSeries>()
         try {
             db.rawQuery(
-                "SELECT ${BaseColumns._ID}, ${DBContract.AudioSeriesTable.COLUMN_NAME_ROOT_PATH}, ${DBContract.AudioSeriesTable.COLUMN_NAME_NAME}, ${DBContract.AudioSeriesTable.COLUMN_NAME_DISPLAY_NAME}, ${DBContract.AudioSeriesTable.COLUMN_NAME_LAST_SCAN_TIME} FROM ${DBContract.AudioSeriesTable.TABLE_NAME}",
+                "SELECT ${BaseColumns._ID}, ${DBContract.AudioSeriesTable.COLUMN_NAME_ROOT_PATH}, ${DBContract.AudioSeriesTable.COLUMN_NAME_NAME}, ${DBContract.AudioSeriesTable.COLUMN_NAME_DISPLAY_NAME}, ${DBContract.AudioSeriesTable.COLUMN_NAME_SCANNER_DISPLAY_NAME}, ${DBContract.AudioSeriesTable.COLUMN_NAME_LAST_SCAN_TIME} FROM ${DBContract.AudioSeriesTable.TABLE_NAME}",
                 null
             ).use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(BaseColumns._ID)
                 val rootPathCol = cursor.getColumnIndexOrThrow(DBContract.AudioSeriesTable.COLUMN_NAME_ROOT_PATH)
                 val nameCol = cursor.getColumnIndexOrThrow(DBContract.AudioSeriesTable.COLUMN_NAME_NAME)
                 val displayNameCol = cursor.getColumnIndexOrThrow(DBContract.AudioSeriesTable.COLUMN_NAME_DISPLAY_NAME)
+                val scannerDisplayNameCol = cursor.getColumnIndexOrThrow(DBContract.AudioSeriesTable.COLUMN_NAME_SCANNER_DISPLAY_NAME)
                 val lastScanCol = cursor.getColumnIndexOrThrow(DBContract.AudioSeriesTable.COLUMN_NAME_LAST_SCAN_TIME)
                 while (cursor.moveToNext()) {
                     val series = AudioSeries(
@@ -2880,6 +2881,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         rootPath = cursor.getString(rootPathCol),
                         name = cursor.getString(nameCol),
                         displayName = cursor.getString(displayNameCol),
+                        scannerDisplayName = cursor.getStringWithNull(scannerDisplayNameCol),
                         lastScanTime = cursor.getLong(lastScanCol)
                     )
                     seriesMap[series.id!!] = series
@@ -2887,31 +2889,45 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             }
 
             db.rawQuery(
-                "SELECT ${BaseColumns._ID}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_NAME}, ${DBContract.AudiobookTable.COLUMN_NAME_TITLE}, ${DBContract.AudiobookTable.COLUMN_NAME_COVER_URI}, ${DBContract.AudiobookTable.COLUMN_NAME_SERIES}, ${DBContract.AudiobookTable.COLUMN_NAME_ARTIST}, ${DBContract.AudiobookTable.COLUMN_NAME_ALBUM}, ${DBContract.AudiobookTable.COLUMN_NAME_TOTAL_DURATION_MS}, ${DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME} FROM ${DBContract.AudiobookTable.TABLE_NAME} ORDER BY ${DBContract.AudiobookTable.COLUMN_NAME_TITLE} COLLATE NOCASE",
+                "SELECT ${BaseColumns._ID}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH}, ${DBContract.AudiobookTable.COLUMN_NAME_FOLDER_NAME}, ${DBContract.AudiobookTable.COLUMN_NAME_TITLE}, ${DBContract.AudiobookTable.COLUMN_NAME_DESCRIPTION}, ${DBContract.AudiobookTable.COLUMN_NAME_COVER_URI}, ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_TITLE}, ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_DESCRIPTION}, ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_COVER_URI}, ${DBContract.AudiobookTable.COLUMN_NAME_SERIES}, ${DBContract.AudiobookTable.COLUMN_NAME_ARTIST}, ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ARTIST}, ${DBContract.AudiobookTable.COLUMN_NAME_ALBUM}, ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ALBUM}, ${DBContract.AudiobookTable.COLUMN_NAME_TOTAL_DURATION_MS}, ${DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME} FROM ${DBContract.AudiobookTable.TABLE_NAME} ORDER BY ${DBContract.AudiobookTable.COLUMN_NAME_TITLE} COLLATE NOCASE",
                 null
             ).use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(BaseColumns._ID)
                 val folderPathCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH)
                 val folderNameCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_FOLDER_NAME)
                 val titleCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_TITLE)
+                val descriptionCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_DESCRIPTION)
                 val coverUriCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_COVER_URI)
+                val scannerTitleCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_TITLE)
+                val scannerDescriptionCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_DESCRIPTION)
+                val scannerCoverUriCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_COVER_URI)
                 val seriesCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_SERIES)
                 val artistCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_ARTIST)
+                val scannerArtistCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ARTIST)
                 val albumCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_ALBUM)
+                val scannerAlbumCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ALBUM)
                 val totalDurationCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_TOTAL_DURATION_MS)
                 val lastScanCol = cursor.getColumnIndexOrThrow(DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME)
                 while (cursor.moveToNext()) {
                     val audiobookId = cursor.getLong(idCol)
                     val seriesId = if (cursor.isNull(seriesCol)) null else cursor.getLong(seriesCol)
+                    val audiobookSeries = seriesId?.let { seriesMap[it] }
                     val audiobook = AudiobookInfo(
                         id = audiobookId,
                         folderPath = cursor.getString(folderPathCol),
                         folderName = cursor.getString(folderNameCol),
                         title = cursor.getString(titleCol),
+                        scannerTitle = cursor.getStringWithNull(scannerTitleCol),
+                        description = cursor.getStringWithNull(descriptionCol),
+                        scannerDescription = cursor.getStringWithNull(scannerDescriptionCol),
                         coverUri = cursor.getString(coverUriCol),
-                        series = seriesId?.let { seriesMap[it] },
+                        scannerCoverUri = cursor.getStringWithNull(scannerCoverUriCol),
+                        series = audiobookSeries,
+                        scannerSeries = audiobookSeries?.copy(displayName = audiobookSeries.scannerDisplayName),
                         artist = cursor.getString(artistCol),
+                        scannerArtist = cursor.getStringWithNull(scannerArtistCol),
                         album = cursor.getString(albumCol),
+                        scannerAlbum = cursor.getStringWithNull(scannerAlbumCol),
                         totalDurationMs = cursor.getLong(totalDurationCol),
                         chapters = loadAudioChapters(audiobookId),
                         progress = loadAudiobookProgress(audiobookId),
@@ -2996,6 +3012,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             cv.put(DBContract.AudioSeriesTable.COLUMN_NAME_ROOT_PATH, series.rootPath)
             cv.put(DBContract.AudioSeriesTable.COLUMN_NAME_NAME, series.name)
             cv.put(DBContract.AudioSeriesTable.COLUMN_NAME_DISPLAY_NAME, series.displayName)
+            cv.put(DBContract.AudioSeriesTable.COLUMN_NAME_SCANNER_DISPLAY_NAME, series.scannerDisplayName)
             cv.put(DBContract.AudioSeriesTable.COLUMN_NAME_LAST_SCAN_TIME, series.lastScanTime)
             return if (existing == null) {
                 db.insertOrThrow(DBContract.AudioSeriesTable.TABLE_NAME, null, cv)
@@ -3016,10 +3033,16 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_FOLDER_PATH, audiobook.folderPath)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_FOLDER_NAME, audiobook.folderName)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_TITLE, audiobook.title)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_DESCRIPTION, audiobook.description)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_COVER_URI, audiobook.coverUri)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_TITLE, audiobook.scannerTitle)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_DESCRIPTION, audiobook.scannerDescription)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_COVER_URI, audiobook.scannerCoverUri)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_SERIES, seriesId)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_ARTIST, audiobook.artist)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ARTIST, audiobook.scannerArtist)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_ALBUM, audiobook.album)
+            cv.put(DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ALBUM, audiobook.scannerAlbum)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_TOTAL_DURATION_MS, audiobook.totalDurationMs)
             cv.put(DBContract.AudiobookTable.COLUMN_NAME_LAST_SCAN_TIME, audiobook.lastScanTime)
             return if (existing == null) {

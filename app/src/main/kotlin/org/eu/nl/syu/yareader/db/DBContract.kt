@@ -654,6 +654,7 @@ object DBContract {
         const val COLUMN_NAME_ROOT_PATH = "root_path"
         const val COLUMN_NAME_NAME = "name"
         const val COLUMN_NAME_DISPLAY_NAME = "display_name"
+        const val COLUMN_NAME_SCANNER_DISPLAY_NAME = "scanner_display_name"
         const val COLUMN_NAME_LAST_SCAN_TIME = "last_scan_time"
 
         private const val SQL_CREATE_TABLE =
@@ -662,6 +663,7 @@ object DBContract {
                     "$COLUMN_NAME_ROOT_PATH VARCHAR NOT NULL UNIQUE, " +
                     "$COLUMN_NAME_NAME VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_DISPLAY_NAME VARCHAR, " +
+                    "$COLUMN_NAME_SCANNER_DISPLAY_NAME VARCHAR, " +
                     "$COLUMN_NAME_LAST_SCAN_TIME INTEGER NOT NULL DEFAULT 0" +
                     ")"
         private const val SQL_CREATE_ROOT_INDEX =
@@ -675,10 +677,16 @@ object DBContract {
         const val COLUMN_NAME_FOLDER_PATH = "folder_path"
         const val COLUMN_NAME_FOLDER_NAME = "folder_name"
         const val COLUMN_NAME_TITLE = "title"
+        const val COLUMN_NAME_DESCRIPTION = "description"
         const val COLUMN_NAME_COVER_URI = "cover_uri"
+        const val COLUMN_NAME_SCANNER_TITLE = "scanner_title"
+        const val COLUMN_NAME_SCANNER_DESCRIPTION = "scanner_description"
+        const val COLUMN_NAME_SCANNER_COVER_URI = "scanner_cover_uri"
         const val COLUMN_NAME_SERIES = "series"
         const val COLUMN_NAME_ARTIST = "artist"
+        const val COLUMN_NAME_SCANNER_ARTIST = "scanner_artist"
         const val COLUMN_NAME_ALBUM = "album"
+        const val COLUMN_NAME_SCANNER_ALBUM = "scanner_album"
         const val COLUMN_NAME_TOTAL_DURATION_MS = "total_duration_ms"
         const val COLUMN_NAME_LAST_SCAN_TIME = "last_scan_time"
 
@@ -688,10 +696,16 @@ object DBContract {
                     "$COLUMN_NAME_FOLDER_PATH VARCHAR NOT NULL UNIQUE, " +
                     "$COLUMN_NAME_FOLDER_NAME VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_TITLE VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_DESCRIPTION TEXT, " +
                     "$COLUMN_NAME_COVER_URI VARCHAR, " +
+                    "$COLUMN_NAME_SCANNER_TITLE VARCHAR, " +
+                    "$COLUMN_NAME_SCANNER_DESCRIPTION TEXT, " +
+                    "$COLUMN_NAME_SCANNER_COVER_URI VARCHAR, " +
                     "$COLUMN_NAME_SERIES INTEGER REFERENCES ${AudioSeriesTable.TABLE_NAME}(${BaseColumns._ID}), " +
                     "$COLUMN_NAME_ARTIST VARCHAR, " +
+                    "$COLUMN_NAME_SCANNER_ARTIST VARCHAR, " +
                     "$COLUMN_NAME_ALBUM VARCHAR, " +
+                    "$COLUMN_NAME_SCANNER_ALBUM VARCHAR, " +
                     "$COLUMN_NAME_TOTAL_DURATION_MS INTEGER NOT NULL DEFAULT 0, " +
                     "$COLUMN_NAME_LAST_SCAN_TIME INTEGER NOT NULL DEFAULT 0" +
                     ")"

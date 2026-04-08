@@ -44,6 +44,38 @@ class AudiobookDetailsViewModel(application: Application) : AndroidViewModel(app
         }
     }
 
+    fun saveAudiobook(audiobook: AudiobookInfo, onDone: ((Boolean) -> Unit)? = null) {
+        viewModelScope.launch {
+            val saved = repository.saveAudiobook(audiobook)
+            if (saved && audiobook.id != null) {
+                _audiobook.value = repository.loadById(audiobook.id)
+            }
+            onDone?.invoke(saved)
+        }
+    }
+
+    fun updateChapterOrder(audiobook: AudiobookInfo, orderedChapterUris: List<String>, onDone: ((Boolean) -> Unit)? = null) {
+        viewModelScope.launch {
+            val audiobookId = audiobook.id ?: return@launch
+            val saved = repository.updateChapterOrder(audiobookId, orderedChapterUris)
+            if (saved) {
+                _audiobook.value = repository.loadById(audiobookId)
+            }
+            onDone?.invoke(saved)
+        }
+    }
+
+    fun renameSeries(audiobook: AudiobookInfo, displayName: String, onDone: ((Boolean) -> Unit)? = null) {
+        val series = audiobook.series ?: return
+        viewModelScope.launch {
+            val saved = repository.saveSeries(series.copy(displayName = displayName)) != null
+            if (saved && audiobook.id != null) {
+                _audiobook.value = repository.loadById(audiobook.id)
+            }
+            onDone?.invoke(saved)
+        }
+    }
+
     override fun onCleared() {
         repository.close()
         super.onCleared()
