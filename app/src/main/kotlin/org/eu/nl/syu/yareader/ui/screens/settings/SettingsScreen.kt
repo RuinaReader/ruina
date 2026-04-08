@@ -163,7 +163,10 @@ fun SettingsScreen(
         return false
     }
 
-    BackHandler {
+    BackHandler(enabled = navStack.isNotEmpty() || searchQuery.isNotEmpty() ||
+        (currentScreen is SettingsSubScreen.BackupRestore && (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null)) ||
+        (currentScreen is SettingsSubScreen.ExportReadingInfo && exportState.inProgress)
+    ) {
         if (currentScreen is SettingsSubScreen.Main && searchQuery.isNotEmpty()) {
             searchQuery = ""
         } else if (currentScreen is SettingsSubScreen.BackupRestore && (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null)) {

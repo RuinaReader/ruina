@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collect
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 
@@ -48,8 +49,6 @@ fun DefinitionHistoryScreen(
 ) {
     var clearAllConfirm by remember { mutableStateOf(false) }
     var deleteItem by remember { mutableStateOf<DBService.SearchHistoryItem?>(null) }
-
-    BackHandler { onBack() }
 
     Scaffold(
         topBar = {

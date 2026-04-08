@@ -71,6 +71,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.flow.collect
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.ReadingInfoExportOptions
@@ -105,9 +106,7 @@ fun ReadingInfoExportScreen(
     }
 
     BackHandler(enabled = exportState.inProgress) { }
-    BackHandler(enabled = !exportState.inProgress) {
-        if (!exportState.success) onCancel() else onFinish()
-    }
+    BackHandler(enabled = !exportState.inProgress) { if (!exportState.success) onCancel() else onFinish() }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),

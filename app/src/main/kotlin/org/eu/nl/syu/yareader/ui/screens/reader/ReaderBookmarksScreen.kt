@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collect
 import org.eu.nl.syu.yareader.Bookmark
 import org.eu.nl.syu.yareader.R
 
@@ -46,10 +47,6 @@ fun ReaderBookmarksScreen(
     onEditBookmark: (Bookmark) -> Unit,
     onDeleteBookmark: (Bookmark) -> Unit
 ) {
-    BackHandler {
-        onBack()
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(

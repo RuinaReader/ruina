@@ -2,6 +2,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -91,6 +92,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collect
 import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
@@ -355,7 +358,8 @@ fun BookInfoScreen(
         customGenres = customGenres.toMutableSet().apply { add(name) }
     }
 
-    BackHandler(enabled = isCurrentScreen) {
+    PredictiveBackHandler(enabled = isCurrentScreen) { progress ->
+        progress.collect { }
         requestExit(PendingExitAction.Close)
     }
 

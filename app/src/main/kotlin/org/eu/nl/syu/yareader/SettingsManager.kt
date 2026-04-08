@@ -375,11 +375,7 @@ class SettingsManager(var context: Context) {
 
     object Defaults {
         val MAIN = mapOf(
-            PropNames.App.THEME to
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-                        Theme.DAYNIGHT.name
-                    else
-                        Theme.LIGHT.name,
+            PropNames.App.THEME to Theme.DAYNIGHT.name,
             PropNames.App.THEME_COLOR to ThemeColor.DYNAMIC.code,
             PropNames.App.CUSTOM_SEED_COLOR to "FF000000",
             PropNames.App.LOCALE to Lang.SYSTEM.name,

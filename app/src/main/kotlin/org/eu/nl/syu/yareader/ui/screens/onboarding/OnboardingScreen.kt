@@ -420,7 +420,7 @@ private fun ThemePage(
     viewModel: SettingsViewModel,
     properties: org.eu.nl.syu.yareader.SRProperties
 ) {
-    val currentTheme = properties.getProperty(PropNames.App.THEME, SettingsManager.Theme.LIGHT.name)
+    val currentTheme = properties.getProperty(PropNames.App.THEME, SettingsManager.Theme.DAYNIGHT.name)
 
     Column(
         modifier = Modifier

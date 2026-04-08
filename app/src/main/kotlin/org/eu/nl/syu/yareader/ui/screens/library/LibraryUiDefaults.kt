@@ -12,6 +12,7 @@ object LibraryUiDefaults {
     val RECENT_COVER_HEIGHT: Dp = 90.dp
     val CATALOG_COVER_HEIGHT: Dp = 96.dp
     val BOOK_INFO_COVER_HEIGHT: Dp = 140.dp
+    val BOOK_OVERVIEW_COVER_HEIGHT: Dp = 280.dp
 
     fun coverRequestSizePx(density: Density, coverHeight: Dp): Pair<Int, Int> {
         val heightPx = with(density) { coverHeight.roundToPx() }

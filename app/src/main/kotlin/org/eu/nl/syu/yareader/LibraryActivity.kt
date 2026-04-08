@@ -62,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,6 +87,8 @@ import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.awaitFindBooks
+import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.Utils
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.DebugHomeScreen
@@ -97,6 +100,8 @@ import org.eu.nl.syu.yareader.ui.screens.history.ReadingHistoryScreen
 import org.eu.nl.syu.yareader.ui.screens.importexport.ImportScreen
 import org.eu.nl.syu.yareader.ui.screens.library.FolderViewScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookmarksScreen
+import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewRoute
+import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
@@ -795,9 +800,9 @@ open class LibraryActivity : AppCompatActivity() {
                                                 ?: bookInfo.fileInfo.pathName
                                                 ?: ""
                                         )
-                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}")
+                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookOverview}")
                                         navController.navigate(
-                                            BookInfoRoute(
+                                            BookOverviewRoute(
                                                 filePath = filePath,
                                                 bookId = bookInfo.id
                                             )
@@ -823,53 +828,20 @@ open class LibraryActivity : AppCompatActivity() {
                             }
                         }
 
-                        composable<BookInfoRoute> { backStackEntry ->
-                            val route = backStackEntry.toRoute<BookInfoRoute>()
-                            var loadedBookInfo by remember { mutableStateOf<BookInfo?>(null) }
-                            var isLoading by remember { mutableStateOf(true) }
-
-                            LaunchedEffect(route.filePath, route.bookId) {
-                                val lookupPath = resolveBookInfoLookupPath(route.filePath)
-                                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                                    override fun run(binder: DBServiceBinder) {
-                                        log.info("BookInfo lookup: bookId=${route.bookId}, lookupPath=$lookupPath")
-                                        fun finish(bookInfo: BookInfo?) {
-                                            loadedBookInfo = BookInfo(bookInfo ?: BookInfo(lookupPath))
-                                            isLoading = false
-                                        }
-
-                                        fun loadByPath() {
-                                            binder.findBooksByPathName(
-                                                lookupPath,
-                                                object : DBService.BookSearchCallback {
-                                                    override fun onBooksFound(books: Collection<BookInfo>?) {
-                                                        finish(books?.firstOrNull())
-                                                    }
-                                                }
-                                            )
-                                        }
-
-                                        val routeBookId = route.bookId
-                                        if (routeBookId != null && routeBookId > 0L) {
-                                            val query = BookInfo().apply { id = routeBookId }
-                                            binder.findBooks(query, object : DBService.BookSearchCallback {
-                                                override fun onBooksFound(books: Collection<BookInfo>?) {
-                                                    val bookInfo = books?.firstOrNull()
-                                                    if (bookInfo != null) {
-                                                        finish(bookInfo)
-                                                    } else {
-                                                        loadByPath()
-                                                    }
-                                                }
-                                            })
-                                        } else {
-                                            loadByPath()
-                                        }
+                        composable<BookOverviewRoute> { backStackEntry ->
+                            val route = backStackEntry.toRoute<BookOverviewRoute>()
+                            val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId) {
+                                value = withContext(Dispatchers.IO) {
+                                    val lookupPath = resolveBookInfoLookupPath(route.filePath)
+                                    log.info("BookOverview lookup: bookId=${route.bookId}, lookupPath=$lookupPath")
+                                    val exact = route.bookId?.takeIf { it > 0L }?.let { bookId ->
+                                        mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()
                                     }
-                                })
+                                    exact ?: mDBServiceAccessor.awaitFindBooksByPathName(lookupPath).firstOrNull() ?: BookInfo(lookupPath)
+                                }
                             }
 
-                            if (isLoading || loadedBookInfo == null) {
+                            if (loadedBookInfo == null) {
                                 Surface(modifier = Modifier.fillMaxSize()) {
                                     Box(modifier = Modifier.fillMaxSize()) {
                                         Text(text = "Loading...")
@@ -877,15 +849,89 @@ open class LibraryActivity : AppCompatActivity() {
                                 }
                             } else {
                                 Surface(modifier = Modifier.fillMaxSize()) {
-                                    val isCurrentScreen = currentBackStackEntry?.destination?.route?.startsWith("bookInfo") == true
+                                BookOverviewScreen(
+                                    initialBookInfo = loadedBookInfo!!,
+                                    bookCoverManager = mBookCoverManager,
+                                    showIncognitoStrip = showIncognitoStrip,
+                                    isCurrentScreen = currentBackStackEntry?.destination?.route == backStackEntry.destination.route,
+                                        onClose = {
+                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookOverview}")
+                                            navController.popBackStack()
+                                        },
+                                        onOpenBook = { bookToOpen ->
+                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookOverview")
+                                            readerViewModel.pendingJumpToPage.value = resolvePageFromBookInfo(bookToOpen)
+                                            openBookInReaderRoute(bookToOpen, navController)
+                                        },
+                                        onEditBookInfo = { updated ->
+                                            val filePath = resolveBookInfoLookupPath(updated.fileInfo.pathNameWA ?: updated.fileInfo.pathName ?: "")
+                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.BookInfo}:fromOverview")
+                                            navController.navigate(
+                                                BookInfoRoute(
+                                                    filePath = filePath,
+                                                    fromReader = false,
+                                                    bookId = updated.id
+                                                )
+                                            )
+                                        },
+                                        onShowReadingHistory = { book ->
+                                            val bookId = book.id ?: return@BookOverviewScreen
+                                            viewModel.showReadingHistory(bookId)
+                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}:fromBookOverview")
+                                            navController.navigate(LibraryRoutes.History)
+                                        },
+                                        onShowBookmarks = { book ->
+                                            val bookId = book.id ?: return@BookOverviewScreen
+                                            libraryViewModel.requestLibraryRefresh()
+                                            navController.navigate("bookmarks/$bookId")
+                                        },
+                                        onDeleteBook = { bookToDelete ->
+                                            libraryViewModel.deleteBooks(listOf(bookToDelete), saveBookInfo = false) { result ->
+                                                if (result.infoDeleteFailed.isNotEmpty()) {
+                                                    val dialog = MessageDialog(
+                                                        R.string.error,
+                                                        R.string.failed_to_delete_info_about_following_files_
+                                                    )
+                                                    dialog.setButton(MessageDialog.StandardButtons.Ok)
+                                                    dialog.showDialog(this@LibraryActivity)
+                                                }
+                                                if (result.deletedCount > 0) {
+                                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookOverview}:afterDelete")
+                                                    navController.popBackStack()
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        composable<BookInfoRoute> { backStackEntry ->
+                            val route = backStackEntry.toRoute<BookInfoRoute>()
+                            val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId) {
+                                value = withContext(Dispatchers.IO) {
+                                    val lookupPath = resolveBookInfoLookupPath(route.filePath)
+                                    log.info("BookInfo lookup: bookId=${route.bookId}, lookupPath=$lookupPath")
+                                    val exact = route.bookId?.takeIf { it > 0L }?.let { bookId ->
+                                        mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()
+                                    }
+                                    exact ?: mDBServiceAccessor.awaitFindBooksByPathName(lookupPath).firstOrNull() ?: BookInfo(lookupPath)
+                                }
+                            }
+
+                            if (loadedBookInfo == null) {
+                                Surface(modifier = Modifier.fillMaxSize()) {
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        Text(text = "Loading...")
+                                    }
+                                }
+                            } else {
+                                Surface(modifier = Modifier.fillMaxSize()) {
                                     BookInfoScreen(
                                         initialBookInfo = loadedBookInfo!!,
                                         bookCoverManager = mBookCoverManager,
                                         showIncognitoStrip = showIncognitoStrip,
-                                        ignoreReadingTimeWhenFinished = mSettingsManager?.properties?.getBool(
-                                            PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true
-                                        ) ?: true,
-                                        isCurrentScreen = isCurrentScreen,
+                                        isCurrentScreen = currentBackStackEntry?.destination?.route == backStackEntry.destination.route,
                                         onClose = {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}")
                                             navController.popBackStack()
@@ -906,37 +952,20 @@ open class LibraryActivity : AppCompatActivity() {
                                                     dialog.showDialog(this@LibraryActivity)
                                                 }
                                                 if (result.deletedCount > 0) {
-                                                    NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}:afterDelete")
                                                     navController.popBackStack()
                                                 }
                                             }
                                         },
                                         onInfoChanged = { updated ->
-                                            val targetPage = resolvePageFromBookInfo(updated)
-                                            mRouteReaderView?.applyEditedBookInfo(updated)
                                             mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                                                 override fun run(binder: DBServiceBinder) {
-                                                    binder.saveBookInfo(
-                                                        updated,
-                                                        object : DBService.BooleanResultCallback {
-                                                            override fun onResult(result: Boolean) {
-                                                                if (result) {
-                                                                    libraryViewModel.requestLibraryRefresh()
-                                                                    loadedBookInfo = BookInfo(updated)
-                                                                    if (targetPage > 0) {
-                                                                        mRouteReaderView?.jumpToPage(targetPage)
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    )
+                                                    binder.saveBookInfo(updated)
                                                 }
                                             })
                                         },
                                         onShowReadingHistory = { book ->
                                             val bookId = book.id ?: return@BookInfoScreen
                                             viewModel.showReadingHistory(bookId)
-                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}:fromBookInfo")
                                             navController.navigate(LibraryRoutes.History)
                                         },
                                         onShowBookmarks = { book ->
@@ -2312,7 +2341,7 @@ open class LibraryActivity : AppCompatActivity() {
             filePath = requestPath,
             title = bookInfo.title,
             authors = bookInfo.authors?.joinToString(", "),
-            format = bookInfo.format?.name ?: ""
+            format = bookInfo.format.name ?: ""
         )
 
         lifecycleScope.launch {
@@ -2370,7 +2399,7 @@ open class LibraryActivity : AppCompatActivity() {
                         filePath = openUri.toString(),
                         title = bookInfo.title,
                         authors = bookInfo.authors?.joinToString(", "),
-                        format = bookInfo.format?.name ?: ""
+                        format = bookInfo.format.name ?: ""
                     )
 
                     val targetPage = if (bookmark == null) resolvePageFromBookInfo(bookInfo) else 0
@@ -2393,7 +2422,7 @@ open class LibraryActivity : AppCompatActivity() {
                         filePath = openUri.toString(),
                         title = bookInfo.title,
                         authors = bookInfo.authors?.joinToString(", "),
-                        format = bookInfo.format?.name ?: ""
+                        format = bookInfo.format.name ?: ""
                     )
 
                     mReaderRouteState.value = readerRoute
@@ -2554,6 +2583,7 @@ open class LibraryActivity : AppCompatActivity() {
 
 private object LibraryRoutes {
     const val Library = "library"
+    const val BookOverview = "bookOverview"
     const val BookInfo = "bookInfo"
     const val History = "history"
     const val Settings = "settings"

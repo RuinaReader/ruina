@@ -1,7 +1,7 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
 import android.widget.FrameLayout
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -57,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -393,8 +394,22 @@ fun ReaderScreen(
         }
     }
 
-    // Back navigation: close top-most reader overlay first, then close route.
-    BackHandler(enabled = isBackHandlerEnabled) {
+    // Back navigation: close top-most reader overlay first; route pop is handled by NavHost.
+    BackHandler(enabled = isBackHandlerEnabled && (
+        showExitConfirm ||
+            readerViewModel.focusedBookmark.value != null ||
+            showReaderBookmarkEdit ||
+            showReaderSearch ||
+            showReaderBookmarks ||
+            showDefinitionHistory ||
+            showReaderMenu ||
+            showReaderToc ||
+            showReaderGo ||
+            showReaderTts ||
+            showReaderStyle ||
+            showReaderSelection ||
+            tapZoneVisible
+    )) {
         when {
             showExitConfirm -> showExitConfirm = false
             readerViewModel.focusedBookmark.value != null -> {
@@ -425,10 +440,7 @@ fun ReaderScreen(
                     selectionPanelHidden = true
                 }
             }
-            else -> {
-                log.debug("ReaderScreen: back pressed, closing reader")
-                onClose()
-            }
+            else -> Unit
         }
     }
 

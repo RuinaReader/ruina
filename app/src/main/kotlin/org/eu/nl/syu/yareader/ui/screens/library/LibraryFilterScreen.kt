@@ -49,10 +49,6 @@ fun LibraryFilterScreen(
         null -> R.string.filters
     }
 
-    BackHandler(enabled = selectionMode != null) {
-        viewModel.setSelectionMode(null)
-    }
-
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface

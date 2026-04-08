@@ -53,6 +53,10 @@
     <string name="action_read">Read</string>
     <string name="action_history">History</string>
     <string name="action_read_aloud">Read aloud</string>
+    <string name="more">More</string>
+    <string name="less">Less</string>
+    <string name="book_overview_chapters_empty_title">No chapters detected yet</string>
+    <string name="book_overview_chapters_empty_message">Open this book once to let the app detect and save its chapter list.</string>
     <string name="zoom_in_image">Zoom in image</string>
     <string name="zoom_image_100">Zoom image to 100%</string>
     <string name="zoom_out_image">Zoom out image</string>

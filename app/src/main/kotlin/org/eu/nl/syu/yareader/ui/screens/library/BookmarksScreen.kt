@@ -49,8 +49,6 @@ fun BookmarksScreen(
     val entries = viewModel.bookmarkEntries.collectAsState().value.filter { entry ->
         bookId == null || entry.bookInfo.id == bookId
     }
-    BackHandler { onBack() }
-
     Scaffold(
         contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {

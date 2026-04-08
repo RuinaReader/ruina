@@ -210,4 +210,5 @@ dependencies {
     // Local project modules stay exactly like this!
     implementation(project(":genrescollection"))
     implementation(project(":mygesturedetector"))
+    implementation(libs.androidx.compose.foundation)
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.collect
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SearchResultItem
 import org.eu.nl.syu.yareader.SettingsManager
@@ -49,10 +50,6 @@ fun SearchScreen(
     val notFound by searchViewModel.searchNotFound.collectAsState()
     
     val focusManager = LocalFocusManager.current
-
-    BackHandler {
-        onNavigateBack()
-    }
 
     LaunchedEffect(Unit) {
         searchViewModel.init(dbServiceAccessor, docView)
