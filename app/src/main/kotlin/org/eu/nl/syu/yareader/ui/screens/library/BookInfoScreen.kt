@@ -93,7 +93,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.collect
 import org.eu.nl.syu.yareader.BookCoverManager
 import org.eu.nl.syu.yareader.BookInfo
 import org.eu.nl.syu.yareader.Bookmark
@@ -101,11 +100,9 @@ import org.eu.nl.syu.yareader.ImageExporter
 import org.eu.nl.syu.yareader.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.SRLog
-import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.ui.screens.library.AddGenreChip
 import org.eu.nl.syu.yareader.ui.screens.library.GenreChip
 import org.eu.nl.syu.yareader.ui.screens.library.GenrePickerDialog
-import org.eu.nl.syu.yareader.ui.screens.library.buildGenreBrowserSections
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
@@ -198,8 +195,13 @@ fun BookInfoScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
-    val genresCollection = remember(context) { GenresCollection.getInstance(context) }
-    val genreSections = remember(context) { buildGenreBrowserSections(context = context) }
+    val genreSections by rememberGenreBrowserSectionsAsync(context)
+    val genreLabelById = remember(genreSections) {
+        genreSections.orEmpty()
+            .asSequence()
+            .flatMap { section -> section.chips.asSequence() }
+            .associate { chip -> chip.id to chip.label }
+    }
 
     LaunchedEffect(initialBookInfo.id) {
         val lp = initialBookInfo.lastPosition
@@ -420,15 +422,34 @@ fun BookInfoScreen(
     }
 
     if (showGenrePicker) {
-        GenrePickerDialog(
-            sections = genreSections,
-            selectedGenreIds = selectedGenreIds,
-            onGenrePicked = { chip -> toggleGenre(chip.id) },
-            onCustomGenreAdded = { genreName -> addCustomGenre(genreName) },
-            onDismiss = { showGenrePicker = false },
-            title = stringResource(R.string.genres),
-            edgeToEdge = true
-        )
+        val loadedGenreSections = genreSections
+        if (loadedGenreSections == null) {
+            Dialog(
+                onDismissRequest = { showGenrePicker = false },
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnBackPress = true,
+                    dismissOnClickOutside = true,
+                    decorFitsSystemWindows = false
+                )
+            ) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+            }
+        } else {
+            GenrePickerDialog(
+                sections = loadedGenreSections,
+                selectedGenreIds = selectedGenreIds,
+                onGenrePicked = { chip -> toggleGenre(chip.id) },
+                onCustomGenreAdded = { genreName -> addCustomGenre(genreName) },
+                onDismiss = { showGenrePicker = false },
+                title = stringResource(R.string.genres),
+                edgeToEdge = true
+            )
+        }
     }
 
     if (showDeleteConfirmDialog) {
@@ -810,7 +831,7 @@ fun BookInfoScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         selectedGenreIds
-                            .mapNotNull { id -> genresCollection.byId(id.toInt())?.let { id to it.name } }
+                            .mapNotNull { id -> genreLabelById[id]?.let { id to it } }
                             .sortedBy { it.second.lowercase(Locale.getDefault()) }
                             .forEach { (id, label) ->
                                 GenreChip(

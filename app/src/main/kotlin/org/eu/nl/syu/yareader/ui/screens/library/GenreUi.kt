@@ -26,15 +26,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.yareader.R
@@ -101,6 +105,43 @@ fun buildGenreBrowserSections(
     }
 
     return sections
+}
+
+@Composable
+fun rememberGenresCollectionAsync(context: Context): State<GenresCollection?> {
+    return produceState<GenresCollection?>(initialValue = null, context) {
+        value = withContext(Dispatchers.IO) {
+            GenresCollection.getInstance(context)
+        }
+    }
+}
+
+@Composable
+fun rememberGenreBrowserSectionsAsync(
+    context: Context,
+    searchQuery: String = "",
+    referencedGenreIds: Set<Long> = emptySet(),
+    onlyReferencedGenres: Boolean = false,
+    unsupportedGenres: List<Handbook.HandbookItem> = emptyList()
+): State<List<GenreBrowserSectionUi>?> {
+    return produceState<List<GenreBrowserSectionUi>?>(
+        initialValue = null,
+        context,
+        searchQuery,
+        referencedGenreIds,
+        onlyReferencedGenres,
+        unsupportedGenres
+    ) {
+        value = withContext(Dispatchers.IO) {
+            buildGenreBrowserSections(
+                context = context,
+                searchQuery = searchQuery,
+                referencedGenreIds = referencedGenreIds,
+                onlyReferencedGenres = onlyReferencedGenres,
+                unsupportedGenres = unsupportedGenres
+            )
+        }
+    }
 }
 
 private fun flattenGenres(root: GenreRecord): List<GenreRecord> {

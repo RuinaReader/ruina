@@ -123,7 +123,7 @@ fun BookOverviewScreen(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val genresCollection = remember(context) { GenresCollection.getInstance(context) }
+    val genresCollection by rememberGenresCollectionAsync(context)
     var uiState by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
         mutableStateOf(
             OverviewUiState(
@@ -259,8 +259,6 @@ private fun CoverBlock(book: BookInfo, coverBitmap: Bitmap?, coverColor: Color) 
                     .fillMaxWidth(0.72f)
                     .aspectRatio(coverRatio)
             ) {
-                val log = SRLog.create("BookOverview.CoverBlock")
-                log.debug("Rendering cover block for book ${book.id} with ratio $coverRatio (wdith ${coverBitmap?.width}, height ${coverBitmap?.height})")
                 if (coverBitmap != null) {
                     Image(
                         bitmap = coverBitmap.asImageBitmap(),
@@ -297,7 +295,7 @@ private fun CoverBlock(book: BookInfo, coverBitmap: Bitmap?, coverColor: Color) 
 @Composable
 private fun MetadataBlock(
     book: BookInfo,
-    genresCollection: GenresCollection,
+    genresCollection: GenresCollection?,
     genresExpanded: Boolean,
     onToggleGenres: () -> Unit
 ) {
@@ -320,7 +318,7 @@ private fun MetadataBlock(
             )
         }
 
-        val genres = buildGenreLabels(book, genresCollection)
+        val genres = genresCollection?.let { buildGenreLabels(book, it) }.orEmpty()
         if (genres.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val visibleGenres = if (genresExpanded || genres.size <= 5) genres else genres.take(5)

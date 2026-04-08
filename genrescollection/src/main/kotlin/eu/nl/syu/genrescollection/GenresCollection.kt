@@ -311,6 +311,7 @@ class GenresCollection private constructor() {
         // instance
         private var mInstance: GenresCollection? = null
 
+        @Synchronized
         fun getInstance(context: Context): GenresCollection {
             if (null == mInstance) {
                 mInstance = GenresCollection()
@@ -319,6 +320,7 @@ class GenresCollection private constructor() {
             return mInstance!!
         }
 
+        @Synchronized
         fun reloadGenresFromResource(context: Context): Boolean {
             if (null == mInstance) {
                 mInstance = GenresCollection()

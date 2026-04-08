@@ -853,7 +853,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     initialBookInfo = loadedBookInfo!!,
                                     bookCoverManager = mBookCoverManager,
                                     showIncognitoStrip = showIncognitoStrip,
-                                    isCurrentScreen = currentBackStackEntry?.destination?.route == backStackEntry.destination.route,
+                                    isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
                                         onClose = {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookOverview}")
                                             navController.popBackStack()
@@ -931,7 +931,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         initialBookInfo = loadedBookInfo!!,
                                         bookCoverManager = mBookCoverManager,
                                         showIncognitoStrip = showIncognitoStrip,
-                                        isCurrentScreen = currentBackStackEntry?.destination?.route == backStackEntry.destination.route,
+                                        isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
                                         onClose = {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}")
                                             navController.popBackStack()
@@ -2341,7 +2341,7 @@ open class LibraryActivity : AppCompatActivity() {
             filePath = requestPath,
             title = bookInfo.title,
             authors = bookInfo.authors?.joinToString(", "),
-            format = bookInfo.format.name ?: ""
+            format = bookInfo.format.name
         )
 
         lifecycleScope.launch {
@@ -2399,7 +2399,7 @@ open class LibraryActivity : AppCompatActivity() {
                         filePath = openUri.toString(),
                         title = bookInfo.title,
                         authors = bookInfo.authors?.joinToString(", "),
-                        format = bookInfo.format.name ?: ""
+                        format = bookInfo.format.name
                     )
 
                     val targetPage = if (bookmark == null) resolvePageFromBookInfo(bookInfo) else 0
@@ -2422,7 +2422,7 @@ open class LibraryActivity : AppCompatActivity() {
                         filePath = openUri.toString(),
                         title = bookInfo.title,
                         authors = bookInfo.authors?.joinToString(", "),
-                        format = bookInfo.format.name ?: ""
+                        format = bookInfo.format.name
                     )
 
                     mReaderRouteState.value = readerRoute

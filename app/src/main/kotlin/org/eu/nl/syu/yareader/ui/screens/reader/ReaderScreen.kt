@@ -1,6 +1,7 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
 import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
