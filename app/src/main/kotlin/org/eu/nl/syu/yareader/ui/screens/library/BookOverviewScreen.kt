@@ -7,6 +7,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.core.net.toUri
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -79,6 +80,7 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
+import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
@@ -86,6 +88,7 @@ import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
+import androidx.core.graphics.get
 
 private val overviewLog = SRLog.create("BookOverview")
 
@@ -152,7 +155,7 @@ fun BookOverviewScreen(
         }
 
         val snapshot = withContext(Dispatchers.IO) {
-            loadOverviewSnapshot(initialBookInfo, bookCoverManager, density)
+            loadOverviewSnapshot(context, initialBookInfo, bookCoverManager, density)
         }
         BookOverviewCache.put(
             initialBookInfo,
@@ -471,12 +474,13 @@ private fun buildGenreLabels(book: BookInfo, genresCollection: GenresCollection)
 }
 
 private suspend fun loadOverviewSnapshot(
+    context: android.content.Context,
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
     density: androidx.compose.ui.unit.Density
 ): OverviewSnapshot {
     val coverBitmap = loadCoverBitmap(book, bookCoverManager, density)
-    val chapters = loadChapters(book)
+    val chapters = loadChapters(context, book)
     val coverColorArgb = coverBitmap?.let { deriveAverageColor(it) } ?: bookCoverFallbackBackgroundArgb(book)
     return OverviewSnapshot(coverColorArgb, coverBitmap, chapters)
 }
@@ -509,15 +513,20 @@ private suspend fun loadCoverBitmap(
     bitmap?.copy(Bitmap.Config.ARGB_8888, false) ?: bitmap
 }
 
-private suspend fun loadChapters(book: BookInfo): List<BookOverviewChapterUi> {
-    val path = book.fileInfo.pathNameWA ?: return emptyList()
+private suspend fun loadChapters(context: android.content.Context, book: BookInfo): List<BookOverviewChapterUi> {
     val deferred = CompletableDeferred<List<BookOverviewChapterUi>>()
     BackgroundThread.postBackground(Runnable {
         try {
             val wrapper = LVDocViewWrapper()
             wrapper.createDocView()
             try {
-                if (!wrapper.loadDocument(path, metadataOnly = true)) {
+                val path = book.fileInfo.pathNameWA ?: run {
+                    deferred.complete(emptyList())
+                    return@Runnable
+                }
+                overviewLog.info("loadChapters path=$path")
+                val loaded = loadOverviewMetadata(wrapper, context, book.fileInfo, path)
+                if (!loaded) {
                     deferred.complete(emptyList())
                     return@Runnable
                 }
@@ -532,6 +541,24 @@ private suspend fun loadChapters(book: BookInfo): List<BookOverviewChapterUi> {
         }
     })
     return deferred.await()
+}
+
+private fun loadOverviewMetadata(
+    wrapper: LVDocViewWrapper,
+    context: android.content.Context,
+    fileInfo: FileInfo,
+    path: String
+): Boolean {
+    val uri = fileInfo.getReadableUri(context) ?: path.toUri()
+    return when (uri.scheme) {
+        "content" -> {
+            val stream = context.contentResolver.openInputStream(uri) ?: return false
+            stream.use {
+                wrapper.loadDocument(it.readBytes(), uri.lastPathSegment ?: "book_overview", metadataOnly = true)
+            }
+        }
+        else -> wrapper.loadDocument(path, metadataOnly = true)
+    }
 }
 
 private fun flattenToc(root: DocumentTOCItem): List<BookOverviewChapterUi> {
@@ -558,7 +585,7 @@ private fun deriveAverageColor(bitmap: Bitmap): Int {
     var count = 0L
     for (y in 0 until sampleH) {
         for (x in 0 until sampleW) {
-            val pixel = bitmap.getPixel((x * width) / sampleW, (y * height) / sampleH)
+            val pixel = bitmap[(x * width) / sampleW, (y * height) / sampleH]
             red += android.graphics.Color.red(pixel)
             green += android.graphics.Color.green(pixel)
             blue += android.graphics.Color.blue(pixel)
