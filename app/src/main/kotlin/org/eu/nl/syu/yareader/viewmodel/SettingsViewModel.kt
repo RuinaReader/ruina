@@ -89,6 +89,7 @@ import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
 import org.eu.nl.syu.yareader.db.awaitSaveReadingSession
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
+import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -151,6 +152,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     init {
         loadSettings()
+        applyMissingDefaults(SettingsManager.Defaults.ALL_PREFS)
         syncProgramLogging(_properties.value)
         dbServiceAccessor.bind()
         ttsControlServiceAccessor.bind(object : TTSControlServiceAccessor.Callback {
@@ -391,6 +393,24 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
         _properties.value = newProps
         saveSettings(newProps)
+    }
+
+    fun applyMissingDefaults(defaults: Map<String, String>) {
+        val current = _properties.value
+        val updated = SRProperties(current)
+        var changed = false
+
+        for ((key, value) in defaults) {
+            if (current.getProperty(key) == null) {
+                updated.setProperty(key, value)
+                changed = true
+            }
+        }
+
+        if (changed) {
+            _properties.value = updated
+            saveSettings(updated)
+        }
     }
 
     // --- TTS Logic ---

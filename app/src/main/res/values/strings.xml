@@ -768,6 +768,8 @@
     <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
     <string name="onboarding_theme_title">Choose your theme</string>
     <string name="onboarding_theme_subtitle">Select the look and feel of the app. You can change this later in Settings.</string>
+    <string name="onboarding_touch_actions_title">Configure tap actions</string>
+    <string name="onboarding_touch_actions_subtitle">Set how single and double taps behave before you start reading.</string>
     <string name="onboarding_sync_title">Set up sync</string>
     <string name="onboarding_sync_subtitle">Select a folder to sync your books and backups across devices.</string>
     <string name="onboarding_sync_select_dir">Select sync directory</string>

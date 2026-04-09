@@ -65,12 +65,14 @@ import java.util.Locale
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
+import org.eu.nl.syu.yareader.ui.screens.settings.TapActionsEditor
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 private data class LegacyBackupItem(
@@ -96,8 +98,9 @@ private sealed interface LegacyPromptState {
 private enum class OnboardingPage(val index: Int) {
     Theme(0),
     Permissions(1),
-    Sync(2),
-    Backups(3);
+    TouchActions(2),
+    Sync(3),
+    Backups(4);
 }
 
 @Suppress("AssignedValueIsNeverRead")
@@ -109,7 +112,7 @@ fun OnboardingScreen(
     onRequestAllFilesAccess: () -> Unit
 ) {
     val properties by viewModel.properties.collectAsState()
-    val pagerState = rememberPagerState(pageCount = { 4 })
+    val pagerState = rememberPagerState(pageCount = { 5 })
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == OnboardingPage.Backups.index
     val isFirstPage = pagerState.currentPage == 0
@@ -150,7 +153,7 @@ fun OnboardingScreen(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
         allFilesGranted = Utils.checkStoragePermissions(context)
-        if (allFilesGranted && pagerState.currentPage == OnboardingPage.Permissions.index) {
+                if (allFilesGranted && pagerState.currentPage == OnboardingPage.Permissions.index) {
             scope.launch { pagerState.animateScrollToPage(OnboardingPage.Sync.index) }
         }
     }
@@ -239,7 +242,7 @@ fun OnboardingScreen(
                             onComplete()
                         } else if (pagerState.currentPage == OnboardingPage.Sync.index) {
                             startSyncFinalize()
-                        } else if (pagerState.currentPage == 1 && !allFilesGranted) {
+                        } else if (pagerState.currentPage == OnboardingPage.Permissions.index && !allFilesGranted) {
                             onRequestAllFilesAccess()
                         } else {
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
@@ -277,7 +280,8 @@ fun OnboardingScreen(
                     hasAllFilesAccess = allFilesGranted,
                     onRequestAllFilesAccess = { requestAllFilesAccess() }
                 )
-                2 -> SyncPage(
+                2 -> TouchActionsPage(viewModel)
+                3 -> SyncPage(
                     syncDir = selectedSyncDir,
                     viewModel = viewModel,
                     properties = properties,
@@ -288,7 +292,7 @@ fun OnboardingScreen(
                         syncDirLauncher.launch(null)
                     }
                 )
-                3 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
+                4 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
             }
         }
     }
@@ -459,6 +463,47 @@ private fun ThemePage(
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun TouchActionsPage(
+    viewModel: SettingsViewModel
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.onboarding_touch_actions_title),
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Text(
+            text = stringResource(R.string.onboarding_touch_actions_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.touch_screen_actions_single_tap),
+            style = MaterialTheme.typography.titleMedium
+        )
+        TapActionsEditor(viewModel = viewModel, type = SettingsManager.PressOrTapType.NORMAL)
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = stringResource(R.string.touch_screen_actions_double_tap),
+            style = MaterialTheme.typography.titleMedium
+        )
+        TapActionsEditor(viewModel = viewModel, type = SettingsManager.PressOrTapType.DOUBLE)
     }
 }
 

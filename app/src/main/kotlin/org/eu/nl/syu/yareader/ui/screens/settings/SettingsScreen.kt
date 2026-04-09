@@ -1372,14 +1372,21 @@ private val THEME_COLOR_PALETTE = listOf(
 
 @Composable
 fun TapActionsSettings(viewModel: SettingsViewModel, type: SettingsManager.PressOrTapType) {
+    TapActionsEditor(viewModel = viewModel, type = type, modifier = Modifier.fillMaxSize())
+}
+
+@Composable
+fun TapActionsEditor(
+    viewModel: SettingsViewModel,
+    type: SettingsManager.PressOrTapType,
+    modifier: Modifier = Modifier
+) {
     val properties by viewModel.properties.collectAsState()
     val actionOptions = ReaderActionRegistry.AVAILABLE_ACTIONS.associate { it.id to stringResource(it.nameResId) }
     var selectedZone by remember { mutableStateOf(-1) }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+        modifier = modifier.padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
