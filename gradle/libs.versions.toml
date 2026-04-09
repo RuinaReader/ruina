@@ -10,11 +10,12 @@ work = "2.11.2"
 documentfile = "1.1.0"
 material = "1.13.0"
 composeBom = "2026.03.01"
-composeMaterial3 = "1.5.0-alpha16"
+composeMaterial3 = "1.5.0-alpha17"
 navigationCompose = "2.9.7"
 coil = "2.7.0"
 kotlinxSerialization = "1.10.0"
 foundation = "1.10.6"
+palette = "1.0.0"
 
 [libraries]
 # Core AndroidX
@@ -55,3 +56,4 @@ androidx-media3-session = { group = "androidx.media3", name = "media3-session", 
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "foundation" }
+androidx-palette = { group = "androidx.palette", name = "palette", version.ref = "palette" }

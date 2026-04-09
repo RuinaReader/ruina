@@ -812,4 +812,13 @@
     <string name="default_colors">Default Theme</string>
     <string name="custom_colors">Custom Colors</string>
     <string name="theme_seed_color">Theme seed color</string>
+    <string name="overview_palette_swatch">Overview palette swatch</string>
+    <string name="overview_palette_brightness">Overview palette brightness</string>
+    <string name="overview_palette_swatch_muted">Muted</string>
+    <string name="overview_palette_swatch_vibrant">Vibrant</string>
+    <string name="overview_palette_swatch_dominant">Dominant</string>
+    <string name="overview_palette_brightness_dark">Dark</string>
+    <string name="overview_palette_brightness_normal">Normal</string>
+    <string name="overview_palette_brightness_light">Light</string>
+    <string name="overview_palette_brightness_auto">Auto</string>
 </resources>

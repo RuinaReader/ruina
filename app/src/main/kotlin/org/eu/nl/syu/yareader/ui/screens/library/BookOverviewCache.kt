@@ -16,6 +16,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 
 internal data class BookOverviewSnapshot(
     val coverColorArgb: Int,
+    val textColorArgb: Int,
     val coverBitmap: Bitmap?,
     val chapters: List<BookOverviewChapterUi>
 )
@@ -23,17 +24,19 @@ internal data class BookOverviewSnapshot(
 internal object BookOverviewCache {
     private val cache = ConcurrentHashMap<String, BookOverviewSnapshot>()
 
-    fun get(bookInfo: BookInfo): BookOverviewSnapshot? {
-        return cache[bookKey(bookInfo)]
+    fun get(bookInfo: BookInfo, isDarkTheme: Boolean): BookOverviewSnapshot? {
+        return cache[bookKey(bookInfo, isDarkTheme)]
     }
 
-    fun put(bookInfo: BookInfo, snapshot: BookOverviewSnapshot) {
-        cache[bookKey(bookInfo)] = snapshot
+    fun put(bookInfo: BookInfo, isDarkTheme: Boolean, snapshot: BookOverviewSnapshot) {
+        cache[bookKey(bookInfo, isDarkTheme)] = snapshot
     }
 
-    private fun bookKey(bookInfo: BookInfo): String {
+    private fun bookKey(bookInfo: BookInfo, isDarkTheme: Boolean): String {
         val fileInfo = bookInfo.fileInfo
         return buildString {
+            append(if (isDarkTheme) "dark" else "light")
+            append('|')
             append(bookInfo.id?.toString() ?: "no-id")
             append('|')
             append(fileInfo.pathNameWA ?: fileInfo.pathName ?: fileInfo.fileName ?: "unknown")

@@ -1,9 +1,5 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,16 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Add
@@ -37,18 +30,19 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,7 +54,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -378,6 +371,7 @@ private fun LibraryTabScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ExpandableLibraryFabMenu(
     modifier: Modifier = Modifier,
@@ -387,86 +381,36 @@ private fun ExpandableLibraryFabMenu(
     onOpenImport: () -> Unit,
     onOpenBrowse: () -> Unit
 ) {
-    val rotation by animateFloatAsState(
-        targetValue = if (visible && expanded) 45f else 0f,
-        label = "library_fab_rotation"
-    )
+    if (!visible) return
 
-    Column(
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.padding(16.dp)
+    FloatingActionButtonMenu(
+        expanded = expanded,
+        modifier = modifier.padding(16.dp),
+        button = {
+            ToggleFloatingActionButton(
+                checked = expanded,
+                onCheckedChange = onExpandedChanged,
+            ) {
+                Icon(imageVector = Icons.Filled.Add, contentDescription = stringResource(R.string.import_or_browse))
+            }
+        }
     ) {
-        AnimatedVisibility(
-            visible = visible && expanded,
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(bottom = 4.dp)
-            ) {
-                TextButton(
-                    onClick = {
-                        onExpandedChanged(false)
-                        onOpenBrowse()
-                    },
-                    modifier = Modifier.background(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(32.dp)
-                    )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.FolderOpen,
-                            contentDescription = stringResource(R.string.tab_browse)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = stringResource(R.string.tab_browse))
-                    }
-                }
-
-                TextButton(
-                    onClick = {
-                        onExpandedChanged(false)
-                        onOpenImport()
-                    },
-                    modifier = Modifier.background(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(32.dp)
-                    )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.FileUpload,
-                            contentDescription = stringResource(R.string.action_import)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = stringResource(R.string.action_import))
-                    }
-                }
-            }
-        }
-
-        if (visible) {
-            FloatingActionButton(
-                onClick = { onExpandedChanged(!expanded) },
-                containerColor = MaterialTheme.colorScheme.primary
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.import_or_browse),
-                    modifier = Modifier.rotate(rotation)
-                )
-            }
-        }
+        FloatingActionButtonMenuItem(
+            onClick = {
+                onExpandedChanged(false)
+                onOpenImport()
+            },
+            text = { Text(text = stringResource(R.string.action_import)) },
+            icon = { Icon(imageVector = Icons.Outlined.FileUpload, contentDescription = null) }
+        )
+        FloatingActionButtonMenuItem(
+            onClick = {
+                onExpandedChanged(false)
+                onOpenBrowse()
+            },
+            text = { Text(text = stringResource(R.string.tab_browse)) },
+            icon = { Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null) }
+        )
     }
 }
 

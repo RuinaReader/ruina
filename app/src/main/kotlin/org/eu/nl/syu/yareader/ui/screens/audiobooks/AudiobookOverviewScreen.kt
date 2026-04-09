@@ -14,29 +14,21 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -45,12 +37,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,22 +46,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.asImageBitmap
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.R
@@ -81,7 +65,15 @@ import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.effectiveDisplayName
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.audio.resumeChapterIndex
-import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.components.overview.OverviewActionSpec
+import org.eu.nl.syu.yareader.ui.components.overview.OverviewCoverFrame
+import org.eu.nl.syu.yareader.ui.components.overview.OverviewDescriptionCard
+import org.eu.nl.syu.yareader.ui.components.overview.OverviewEmptyState
+import org.eu.nl.syu.yareader.ui.components.overview.OverviewScreen
+import org.eu.nl.syu.yareader.ui.components.overview.OverviewSectionTitle
+import org.eu.nl.syu.yareader.ui.components.overview.deriveThemeColors
+import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryUiDefaults
 import org.eu.nl.syu.yareader.viewmodel.AudiobookDetailsViewModel
 
@@ -98,7 +90,10 @@ fun AudiobookOverviewScreen(
     val audiobook by viewModel.audiobook.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val context = LocalContext.current
-    val density = LocalDensity.current
+    val isDarkTheme = isSystemInDarkTheme()
+    val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+    val swatchCode = appPrefs.getString(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, SettingsManager.OverviewPaletteSwatch.MUTED.code)
+    val brightnessCode = appPrefs.getString(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS, SettingsManager.OverviewPaletteBrightness.AUTO.code)
     var coverBitmap by remember(audiobook?.coverUri) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(bookId) {
@@ -119,99 +114,94 @@ fun AudiobookOverviewScreen(
         val height = bitmap.height.coerceAtLeast(1)
         width.toFloat() / height.toFloat()
     } ?: LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO
-    val coverColor = coverBitmap?.let { bitmap -> Color(deriveAverageColor(bitmap)) }
-        ?: MaterialTheme.colorScheme.surfaceVariant
+    val themeColors = coverBitmap?.let { deriveThemeColors(bitmap = it, swatchCode = swatchCode, brightnessCode = brightnessCode, isDarkTheme = isDarkTheme) }
+    val coverColor = themeColors?.backgroundColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceVariant
+    val contentColor = themeColors?.textColor?.let { Color(it) } ?: MaterialTheme.colorScheme.onSurface
     var descriptionExpanded by rememberSaveable(bookId) { mutableStateOf(false) }
+    val isLoadingContent = loadedAudiobook == null
 
-    PredictiveBackHandler(enabled = isCurrentScreen) { progress ->
-        progress.collect { }
-        onBack()
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(coverColor, MaterialTheme.colorScheme.surface),
-                    startY = 0f,
-                    endY = with(density) { 760.dp.toPx() }
-                )
-            )
-    ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, top = 72.dp, end = 16.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+    OverviewScreen(
+        coverColor = coverColor,
+        contentColor = contentColor,
+        showIncognitoStrip = showIncognitoStrip,
+        isCurrentScreen = isCurrentScreen,
+        onBack = onBack,
+        loading = isLoadingContent,
+        topContent = {
             if (loadedAudiobook == null) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(240.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator()
-                        }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(240.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator()
                     }
                 }
             } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OverviewCoverFrame(
+                        bitmap = coverBitmap,
+                        coverColor = coverColor,
+                        aspectRatio = coverAspectRatio,
+                        contentDescription = stringResource(R.string.book_cover)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LibraryMusic,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
+                    MetadataBlock(audiobook = loadedAudiobook)
+                }
+            }
+        },
+        actionRows = if (loadedAudiobook == null) emptyList() else listOf(
+            listOf(
+                OverviewActionSpec(
+                    label = if (chapters.isNotEmpty() && resumeIndex != null) stringResource(R.string.audiobooks_resume_action) else stringResource(R.string.audiobooks_play_action),
+                    icon = Icons.Outlined.PlayArrow,
+                    onClick = { if (chapters.isNotEmpty()) onOpenChapter(resumeIndex ?: 0) }
+                ),
+                OverviewActionSpec(
+                    label = stringResource(R.string.audiobooks_edit_info_action),
+                    icon = Icons.Filled.Edit,
+                    onClick = onEditInfo
+                )
+            )
+        ),
+        body = {
+            if (loadedAudiobook != null) {
+                item { StatsBlock(chapterCount = chapters.size, totalDurationMs = totalDuration) }
                 item {
-                    CoverBlock(
-                        audiobook = loadedAudiobook,
-                        coverBitmap = coverBitmap,
-                        coverAspectRatio = coverAspectRatio,
+                    OverviewDescriptionCard(
+                        title = stringResource(R.string.audiobooks_description),
+                        description = loadedAudiobook.description.orEmpty(),
+                        expanded = descriptionExpanded,
+                        emptyText = stringResource(R.string.unknown),
+                        onToggle = { descriptionExpanded = !descriptionExpanded },
+                        contentColor = contentColor,
                         coverColor = coverColor
                     )
                 }
                 item {
-                    MetadataBlock(audiobook = loadedAudiobook)
-                }
-                item {
-                    StatsBlock(
-                        chapterCount = chapters.size,
-                        totalDurationMs = totalDuration
+                    OverviewSectionTitle(
+                        title = stringResource(R.string.audiobooks_chapters_title),
+                        subtitle = stringResource(R.string.audiobooks_chapters_hint),
+                        contentColor = contentColor
                     )
-                }
-                item {
-                    DescriptionBlock(
-                        description = loadedAudiobook.description.orEmpty(),
-                        expanded = descriptionExpanded,
-                        onToggle = { descriptionExpanded = !descriptionExpanded }
-                    )
-                }
-                item {
-                    OverviewActionRow(
-                        hasResumePosition = chapters.isNotEmpty(),
-                        resumeIndex = resumeIndex,
-                        onPlay = {
-                            if (chapters.isNotEmpty()) {
-                                onOpenChapter(resumeIndex ?: 0)
-                            }
-                        },
-                        onEditInfo = onEditInfo
-                    )
-                }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.audiobooks_chapters_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = stringResource(R.string.audiobooks_chapters_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
                 if (chapters.isEmpty() && !isLoading) {
-                    item { EmptyChaptersState() }
+                    item {
+                        OverviewEmptyState(
+                            icon = Icons.Outlined.LibraryMusic,
+                            title = stringResource(R.string.audiobooks_chapters_empty_title),
+                            message = stringResource(R.string.audiobooks_chapters_empty_message),
+                            contentColor = contentColor
+                        )
+                    }
                 } else {
                     itemsIndexed(chapters, key = { _, chapter -> chapter.uri }) { index, chapter ->
                         ChapterRow(
@@ -224,60 +214,7 @@ fun AudiobookOverviewScreen(
                 }
             }
         }
-
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarPaddingIfHidden(showIncognitoStrip)
-                .padding(8.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-        }
-    }
-}
-
-@Composable
-private fun CoverBlock(
-    audiobook: AudiobookInfo,
-    coverBitmap: Bitmap?,
-    coverAspectRatio: Float,
-    coverColor: Color
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                tonalElevation = 2.dp,
-                modifier = Modifier
-                    .fillMaxWidth(0.72f)
-                    .aspectRatio(coverAspectRatio)
-            ) {
-                if (coverBitmap != null) {
-                    Image(
-                        bitmap = coverBitmap.asImageBitmap(),
-                        contentDescription = stringResource(R.string.book_cover),
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(coverColor),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LibraryMusic,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(44.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
+    )
 }
 
 @Composable
@@ -331,78 +268,6 @@ private fun StatsBlock(
         AssistChip(onClick = { }, label = { Text(stringResource(R.string.audiobooks_chapters_chip, chapterCount)) })
         if (totalDurationMs > 0L) {
             AssistChip(onClick = { }, label = { Text(audiobookFormatTime(totalDurationMs)) })
-        }
-    }
-}
-
-@Composable
-private fun DescriptionBlock(
-    description: String,
-    expanded: Boolean,
-    onToggle: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = stringResource(R.string.audiobooks_description), style = MaterialTheme.typography.titleMedium)
-        OutlinedCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onToggle)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = description.ifBlank { stringResource(R.string.unknown) },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (expanded) Int.MAX_VALUE else 4,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = if (expanded) stringResource(R.string.less) else stringResource(R.string.more),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun OverviewActionRow(
-    hasResumePosition: Boolean,
-    resumeIndex: Int?,
-    onPlay: () -> Unit,
-    onEditInfo: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OverviewActionButton(
-                label = if (hasResumePosition && resumeIndex != null) stringResource(R.string.audiobooks_resume_action) else stringResource(R.string.audiobooks_play_action),
-                icon = Icons.Outlined.PlayArrow,
-                onClick = onPlay,
-                modifier = Modifier.weight(1f)
-            )
-            OverviewActionButton(
-                label = stringResource(R.string.audiobooks_edit_info_action),
-                icon = Icons.Filled.Edit,
-                onClick = onEditInfo,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun OverviewActionButton(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    TextButton(onClick = onClick, modifier = modifier) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(imageVector = icon, contentDescription = null)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -526,26 +391,4 @@ private suspend fun loadCoverBitmap(context: Context, coverUri: String?): Bitmap
     } catch (_: Exception) {
         null
     }
-}
-
-private fun deriveAverageColor(bitmap: Bitmap): Int {
-    val width = bitmap.width.coerceAtLeast(1)
-    val height = bitmap.height.coerceAtLeast(1)
-    val sampleWidth = minOf(width, 24)
-    val sampleHeight = minOf(height, 24)
-    var red = 0L
-    var green = 0L
-    var blue = 0L
-    var count = 0L
-    for (y in 0 until sampleHeight) {
-        for (x in 0 until sampleWidth) {
-            val pixel = bitmap.getPixel((x * width) / sampleWidth, (y * height) / sampleHeight)
-            red += android.graphics.Color.red(pixel)
-            green += android.graphics.Color.green(pixel)
-            blue += android.graphics.Color.blue(pixel)
-            count++
-        }
-    }
-    if (count == 0L) return android.graphics.Color.rgb(0, 0, 0)
-    return android.graphics.Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
 }

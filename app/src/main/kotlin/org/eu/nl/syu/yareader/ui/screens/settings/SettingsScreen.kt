@@ -815,6 +815,16 @@ fun AppearanceSettings(viewModel: SettingsViewModel) {
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME_COLOR, it) }
             )
 
+            OverviewPaletteSwatchPreference(
+                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, SettingsManager.OverviewPaletteSwatch.MUTED.code),
+                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, it) }
+            )
+
+            OverviewPaletteBrightnessPreference(
+                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS, SettingsManager.OverviewPaletteBrightness.AUTO.code),
+                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS, it) }
+            )
+
             if (themeColor == SettingsManager.ThemeColor.CUSTOM.code) {
                 ThemeSeedColorPicker(
                     seedHex = properties.getProperty(PropNames.App.CUSTOM_SEED_COLOR) ?: "FF000000",
@@ -2015,5 +2025,75 @@ fun ListPreference(
                 }
             }
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OverviewPaletteSwatchPreference(
+    currentValue: String?,
+    onValueChange: (String) -> Unit
+) {
+    val options = SettingsManager.SUPPORTED_OVERVIEW_PALETTE_SWATCHES.toList()
+    val current = currentValue ?: SettingsManager.OverviewPaletteSwatch.MUTED.code
+    PreferenceCategory(title = stringResource(R.string.overview_palette_swatch))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
+        options.forEachIndexed { index, option ->
+            val isStart = index == 0
+            val isEnd = index == options.lastIndex
+            val shape = when {
+                isStart && isEnd -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                isStart -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                isEnd -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }
+            val selected = current == option.code
+            ToggleButton(
+                checked = selected,
+                onCheckedChange = { if (it) onValueChange(option.code) },
+                modifier = Modifier.weight(1f),
+                shapes = shape
+            ) {
+                Text(stringResource(option.nameResId), maxLines = 1)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OverviewPaletteBrightnessPreference(
+    currentValue: String?,
+    onValueChange: (String) -> Unit
+) {
+    val options = SettingsManager.SUPPORTED_OVERVIEW_PALETTE_BRIGHTNESSES.toList()
+    val current = currentValue ?: SettingsManager.OverviewPaletteBrightness.AUTO.code
+    PreferenceCategory(title = stringResource(R.string.overview_palette_brightness))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
+        options.forEachIndexed { index, option ->
+            val isStart = index == 0
+            val isEnd = index == options.lastIndex
+            val shape = when {
+                isStart && isEnd -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                isStart -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                isEnd -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }
+            val selected = current == option.code
+            ToggleButton(
+                checked = selected,
+                onCheckedChange = { if (it) onValueChange(option.code) },
+                modifier = Modifier.weight(1f),
+                shapes = shape
+            ) {
+                Text(text = stringResource(option.nameResId), maxLines = 1)
+            }
+        }
     }
 }
