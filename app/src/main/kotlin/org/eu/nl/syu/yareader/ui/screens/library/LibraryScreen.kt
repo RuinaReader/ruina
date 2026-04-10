@@ -85,11 +85,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -124,7 +126,17 @@ fun LibraryScreen(
     onRemoveBookFromRecent: (BookInfo) -> Unit,
     onDeleteBooks: (Collection<BookInfo>) -> Unit
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, 3)) }
+    val appPrefs = activity.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+    val rememberLastTab = appPrefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, "0") == "1"
+    var selectedTab by rememberSaveable {
+        mutableIntStateOf(
+            (if (rememberLastTab) {
+                appPrefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB, initialPage.toString())?.toIntOrNull()
+            } else {
+                initialPage
+            })?.coerceIn(0, 3) ?: initialPage.coerceIn(0, 3)
+        )
+    }
     var isLibrarySelectionMode by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
@@ -137,6 +149,9 @@ fun LibraryScreen(
     )
 
     LaunchedEffect(selectedTab) {
+        if (rememberLastTab) {
+            appPrefs.edit().putString(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB, selectedTab.toString()).apply()
+        }
         if (selectedTab == 0) {
             libraryViewModel.loadHomeDashboard()
         }

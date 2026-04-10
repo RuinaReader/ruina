@@ -127,7 +127,6 @@ private fun LibrarySeriesBookItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val clickHandler = if (isSelectionMode) onClick else onClick
     Surface(
         modifier = Modifier
             .fillMaxWidth()

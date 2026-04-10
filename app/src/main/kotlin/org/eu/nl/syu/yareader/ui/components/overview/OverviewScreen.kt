@@ -113,43 +113,45 @@ fun OverviewScreen(
         onBack()
     }
 
-    CompositionLocalProvider(LocalContentColor provides contentColor) {
+    if (loading) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(coverColor)
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center
         ) {
-            LazyColumn(
+            CircularWavyProgressIndicator()
+        }
+    } else {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .navigationBarsPadding(),
-                contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .background(coverColor)
             ) {
-                item { topContent() }
-                if (actionRows.isNotEmpty()) {
-                    item { OverviewActionRows(actionRows, contentColor) }
-                }
-                body()
-            }
-
-            if (loading) {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(coverColor.copy(alpha = 0.6f)),
-                    contentAlignment = Alignment.Center
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding(),
+                    contentPadding = contentPadding,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    CircularWavyProgressIndicator()
+                    item { topContent() }
+                    if (actionRows.isNotEmpty()) {
+                        item { OverviewActionRows(actionRows, contentColor) }
+                    }
+                    body()
                 }
-            }
 
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarPaddingIfHidden(showIncognitoStrip)
-                    .padding(8.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarPaddingIfHidden(showIncognitoStrip)
+                        .padding(8.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                }
             }
         }
     }

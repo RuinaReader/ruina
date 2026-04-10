@@ -79,6 +79,8 @@ import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.genrescollection.GenresCollection
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.image.BookCoverManager
@@ -118,11 +120,10 @@ private data class OverviewSnapshot(
     val chapters: List<BookOverviewChapterUi>
 )
 
-private data class OverviewUiState(
+private data class OverviewCoverSnapshot(
     val coverColor: Color,
     val textColor: Int,
     val coverBitmap: Bitmap?,
-    val chapters: List<BookOverviewChapterUi>,
     val loaded: Boolean
 )
 
@@ -149,21 +150,26 @@ fun BookOverviewScreen(
     val brightnessCode = appPrefs.getString(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS, SettingsManager.OverviewPaletteBrightness.AUTO.code)
         ?: SettingsManager.OverviewPaletteBrightness.AUTO.code
     val genresCollection by rememberGenresCollectionAsync(context)
-    var uiState by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
+    var coverState by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
         mutableStateOf(
-            OverviewUiState(
+            OverviewCoverSnapshot(
                 coverColor = Color(bookCoverFallbackBackgroundArgb(initialBookInfo)),
                 textColor = android.graphics.Color.WHITE,
                 coverBitmap = null,
-                chapters = emptyList(),
                 loaded = false
             )
         )
     }
+    var chapters by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
+        mutableStateOf(emptyList<BookOverviewChapterUi>())
+    }
+    var chaptersLoaded by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
+        mutableStateOf(false)
+    }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
     var genresExpanded by rememberSaveable { mutableStateOf(false) }
-    val isLoading = !uiState.loaded
+    val isLoading = !coverState.loaded
 
     LaunchedEffect(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName, bookCoverManager, swatchCode, brightnessCode, isDarkTheme) {
         val cached = BookOverviewCache.getOrLoad(
@@ -174,34 +180,58 @@ fun BookOverviewScreen(
             brightnessCode
         )
         if (cached != null) {
-            uiState = OverviewUiState(
+            coverState = OverviewCoverSnapshot(
                 coverColor = Color(cached.coverColorArgb),
                 textColor = cached.textColorArgb,
                 coverBitmap = cached.coverBitmap,
-                chapters = cached.chapters,
                 loaded = true
             )
+            chapters = cached.chapters
+            chaptersLoaded = true
             return@LaunchedEffect
         }
 
-        val snapshot = withContext(Dispatchers.IO) {
-            loadOverviewSnapshot(context, initialBookInfo, bookCoverManager, density, swatchCode, brightnessCode, isDarkTheme)
+        coverState = coverState.copy(loaded = false)
+        chaptersLoaded = false
+
+        val coverDeferred = async(Dispatchers.Default) {
+            loadOverviewCoverSnapshot(context, initialBookInfo, bookCoverManager, density, swatchCode, brightnessCode, isDarkTheme)
         }
-        BookOverviewCache.put(
-            dbServiceAccessor,
-            initialBookInfo,
-            isDarkTheme,
-            swatchCode,
-            brightnessCode,
-            BookOverviewSnapshot(snapshot.coverColorArgb, snapshot.textColorArgb, snapshot.coverBitmap, snapshot.chapters)
-        )
-        uiState = OverviewUiState(
-            coverColor = Color(snapshot.coverColorArgb),
-            textColor = snapshot.textColorArgb,
-            coverBitmap = snapshot.coverBitmap,
-            chapters = snapshot.chapters,
-            loaded = true
-        )
+        val chaptersDeferred = async(Dispatchers.Default) {
+            loadChapters(context, initialBookInfo)
+        }
+
+        val snapshot = coverDeferred.await()
+        val loadedChapters = chaptersDeferred.await()
+
+        withContext(Dispatchers.Main) {
+            coverState = OverviewCoverSnapshot(
+                coverColor = Color(snapshot.coverColorArgb),
+                textColor = snapshot.textColorArgb,
+                coverBitmap = snapshot.coverBitmap,
+                loaded = true
+            )
+            chapters = loadedChapters
+            chaptersLoaded = true
+        }
+
+        if (dbServiceAccessor != null) {
+            launch(Dispatchers.IO) {
+                BookOverviewCache.put(
+                    dbServiceAccessor,
+                    initialBookInfo,
+                    isDarkTheme,
+                    swatchCode,
+                    brightnessCode,
+                    BookOverviewSnapshot(
+                        coverColorArgb = snapshot.coverColorArgb,
+                        textColorArgb = snapshot.textColorArgb,
+                        coverBitmap = snapshot.coverBitmap,
+                        chapters = loadedChapters
+                    )
+                )
+            }
+        }
     }
 
     if (showDeleteConfirm) {
@@ -224,29 +254,29 @@ fun BookOverviewScreen(
     }
 
     OverviewScreen(
-        coverColor = uiState.coverColor,
-        contentColor = Color(uiState.textColor),
+        coverColor = coverState.coverColor,
+        contentColor = Color(coverState.textColor),
         showIncognitoStrip = showIncognitoStrip,
         isCurrentScreen = isCurrentScreen,
         onBack = onClose,
         loading = isLoading,
         topContent = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CoverBlock(book = initialBookInfo, coverBitmap = uiState.coverBitmap, coverColor = uiState.coverColor)
+                CoverBlock(book = initialBookInfo, coverBitmap = coverState.coverBitmap, coverColor = coverState.coverColor)
                 MetadataBlock(
                     book = initialBookInfo,
                     genresCollection = genresCollection,
                     genresExpanded = genresExpanded,
                     onToggleGenres = { genresExpanded = !genresExpanded },
-                    contentColor = Color(uiState.textColor)
+                    contentColor = Color(coverState.textColor)
                 )
                 OverviewDescriptionCard(
                     title = stringResource(R.string.annotation),
                     description = initialBookInfo.description.orEmpty(),
                     expanded = descriptionExpanded,
                     onToggle = { descriptionExpanded = !descriptionExpanded },
-                    contentColor = Color(uiState.textColor),
-                    coverColor = uiState.coverColor
+                    contentColor = Color(coverState.textColor),
+                    coverColor = coverState.coverColor
                 )
             }
         },
@@ -262,7 +292,7 @@ fun BookOverviewScreen(
             )
         ),
         body = {
-            item { ChaptersBlock(chapters = uiState.chapters, loaded = uiState.loaded, contentColor = Color(uiState.textColor)) }
+            item { ChaptersBlock(chapters = chapters, loaded = chaptersLoaded, contentColor = Color(coverState.textColor)) }
         }
     )
 }
@@ -460,7 +490,7 @@ private fun buildGenreLabels(book: BookInfo, genresCollection: GenresCollection)
     return labels.distinct()
 }
 
-private suspend fun loadOverviewSnapshot(
+private suspend fun loadOverviewCoverSnapshot(
     context: android.content.Context,
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
@@ -470,10 +500,9 @@ private suspend fun loadOverviewSnapshot(
     isDarkTheme: Boolean
 ): OverviewSnapshot {
     val coverBitmap = loadCoverBitmap(book, bookCoverManager, density)
-    val chapters = loadChapters(context, book)
     val themeColors: OverviewThemeColors = coverBitmap?.let { deriveThemeColors(it, swatchCode, brightnessCode, isDarkTheme) }
         ?: OverviewThemeColors(bookCoverFallbackBackgroundArgb(book), android.graphics.Color.WHITE)
-    return OverviewSnapshot(themeColors.backgroundColor, themeColors.textColor, coverBitmap, chapters)
+    return OverviewSnapshot(themeColors.backgroundColor, themeColors.textColor, coverBitmap, emptyList())
 }
 
 private suspend fun loadCoverBitmap(

@@ -742,6 +742,22 @@ fun GeneralSettings(viewModel: SettingsViewModel) {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, if (it) "1" else "0")
                 }
             )
+            SwitchPreference(
+                title = stringResource(R.string.remember_library_search_query),
+                summary = stringResource(R.string.remember_library_search_query_summary),
+                checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, false),
+                onCheckedChange = {
+                    viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, if (it) "1" else "0")
+                }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.remember_library_last_tab),
+                summary = stringResource(R.string.remember_library_last_tab_summary),
+                checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, false),
+                onCheckedChange = {
+                    viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, if (it) "1" else "0")
+                }
+            )
             if (properties.getBool(PropNames.App.FULLSCREEN, false)) {
                 SwitchPreference(
                     title = stringResource(R.string.reader_fullscreen_allow_cutout_overlap),

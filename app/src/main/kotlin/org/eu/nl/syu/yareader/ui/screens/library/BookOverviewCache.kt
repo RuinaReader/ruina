@@ -67,7 +67,9 @@ internal object BookOverviewCache {
         memoryCache[cacheKey]?.let { return it }
         if (accessor == null) return null
         val record = accessor.awaitLoadOverviewCacheRecord(cacheKey) ?: return null
-        return decode(record)?.also { memoryCache[cacheKey] = it }
+        return withContext(Dispatchers.Default) {
+            decode(record)
+        }?.also { memoryCache[cacheKey] = it }
     }
 
     suspend fun put(
@@ -81,7 +83,9 @@ internal object BookOverviewCache {
         val cacheKey = key(bookInfo, isDarkTheme, swatchCode, brightnessCode)
         memoryCache[cacheKey] = snapshot
         accessor ?: return
-        val record = encode(bookInfo, isDarkTheme, swatchCode, brightnessCode, snapshot)
+        val record = withContext(Dispatchers.Default) {
+            encode(bookInfo, isDarkTheme, swatchCode, brightnessCode, snapshot)
+        }
         withContext(Dispatchers.IO) {
             accessor.runWithService(object : DBServiceAccessor.Callback {
                 override fun run(binder: DBServiceBinder) {
@@ -94,9 +98,11 @@ internal object BookOverviewCache {
     suspend fun preload(accessor: DBServiceAccessor?, maxCount: Int = 24) {
         if (accessor == null) return
         val records = accessor.awaitLoadRecentOverviewCacheRecords(maxCount)
-        for (record in records) {
-            if (record.cacheType != CACHE_TYPE) continue
-            decode(record)?.let { memoryCache[record.cacheKey] = it }
+        withContext(Dispatchers.Default) {
+            for (record in records) {
+                if (record.cacheType != CACHE_TYPE) continue
+                decode(record)?.let { memoryCache[record.cacheKey] = it }
+            }
         }
     }
 

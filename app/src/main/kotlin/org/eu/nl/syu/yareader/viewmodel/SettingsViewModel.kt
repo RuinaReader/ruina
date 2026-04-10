@@ -223,6 +223,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 .apply()
         }
 
+        if (name == SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY && value != "1") {
+            getApplication<Application>()
+                .getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit()
+                .remove(SettingsPrefs.PREF_KEY_LIBRARY_SEARCH_QUERY)
+                .apply()
+        }
+
+        if (name == SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB && value != "1") {
+            getApplication<Application>()
+                .getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit()
+                .remove(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB)
+                .apply()
+        }
+
         if (name == PropNames.App.SYNC_BACKUP_FREQUENCY) {
             scheduleAutoBackup()
         }

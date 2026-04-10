@@ -134,6 +134,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         dbServiceAccessor.bind()
+        loadPersistedSearchQuery()
         viewModelScope.launch {
             libraryRefreshRequests.collectLatest {
                 refreshLibraryData()
@@ -164,7 +165,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private fun loadPersistedFilters() {
         val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
-        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, "0") != "1") return
+        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, "0") != "1") {
+            _filters.value = DBService.BookFilters()
+            return
+        }
 
         val rawFilters = prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS, null) ?: return
         val parsedFilters = decodeFilters(rawFilters)
@@ -182,6 +186,28 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         } else {
             prefs.edit()
                 .remove(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS)
+                .apply()
+        }
+    }
+
+    private fun loadPersistedSearchQuery() {
+        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, "0") == "1") {
+            _searchQuery.value = prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_SEARCH_QUERY, "").orEmpty()
+        } else {
+            _searchQuery.value = ""
+        }
+    }
+
+    private fun persistSearchQuery(query: String) {
+        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
+        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, "0") == "1") {
+            prefs.edit()
+                .putString(SettingsPrefs.PREF_KEY_LIBRARY_SEARCH_QUERY, query)
+                .apply()
+        } else {
+            prefs.edit()
+                .remove(SettingsPrefs.PREF_KEY_LIBRARY_SEARCH_QUERY)
                 .apply()
         }
     }
@@ -400,6 +426,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
+        persistSearchQuery(query)
         loadCatalogBooks()
     }
 

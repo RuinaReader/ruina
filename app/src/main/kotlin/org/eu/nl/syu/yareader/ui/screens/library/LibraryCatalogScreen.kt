@@ -401,7 +401,7 @@ fun LibraryCatalogScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(catalogEntries, key = { bookItemStableKey(it.book) }) { entry ->
+                    items(catalogEntries, key = { it.selectionKey }) { entry ->
                         CatalogBookItem(
                             book = entry.book,
                             bookCoverManager = bookCoverManager,
@@ -437,7 +437,7 @@ fun LibraryCatalogScreen(
                     }
                     Spacer(Modifier.weight(1f))
                     Text(
-                        text = stringResource(R.string.library_selected_count, selectedBookKeys.size),
+                        text = stringResource(R.string.library_selected_count, selectedBooks.size),
                         style = MaterialTheme.typography.titleSmall
                     )
                     Spacer(Modifier.weight(1f))

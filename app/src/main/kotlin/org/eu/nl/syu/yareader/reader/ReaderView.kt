@@ -1774,26 +1774,28 @@ class ReaderView : SurfaceView, Recyclable {
         override fun done() {
             BackgroundThread.ensureGUI()
             log.debug("LoadDocumentTask, book download completed successfully")
-            mBookInfo!!.updateAccess()
-            val infoToSave = BookInfo(mBookInfo!!)
-            dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                override fun run(binder: DBServiceBinder) {
-                    if (!isIncognitoMode()) {
-                        binder.saveBookInfo(infoToSave)
-                        infoToSave.fileInfo.pathNameWA?.let {
-                            binder.setCurrentBook(
-                                it,
-                                Utils.timeStamp()
-                            )
-                        }
-                    }
-                }
-            })
+            mBookOpened = true
             // TODO: set book cover as screensaver on e-ink
             asyncDrawPage()
             //mActivity.showReader()
             mmDoneRunnable?.run()
-            mBookOpened = true
+            BackgroundThread.postBackground {
+                val infoToSave = mBookInfo?.let { BookInfo(it) } ?: return@postBackground
+                infoToSave.updateAccess()
+                dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        if (!isIncognitoMode()) {
+                            binder.saveBookInfo(infoToSave)
+                            infoToSave.fileInfo.pathNameWA?.let {
+                                binder.setCurrentBook(
+                                    it,
+                                    Utils.timeStamp()
+                                )
+                            }
+                        }
+                    }
+                })
+            }
         }
 
         override fun fail(e: Exception) {
@@ -2958,54 +2960,49 @@ class ReaderView : SurfaceView, Recyclable {
             override fun run(binder: DBServiceBinder) {
                 binder.loadBookInfo(fileInfo, object : DBService.BookInfoLoadingCallback {
                     override fun onBooksInfoLoaded(bookInfo: BookInfo?) {
-                        val bi: BookInfo = if (bookInfo?.isBookFileExists == true) {
-                            // file found in DB & exists
-                            val loadedBookInfo = BookInfo(requireNotNull(bookInfo))
-                            if (loadedBookInfo.notReadingYet) {
-                                log.debug("Book found, but not reading yet, applying embedded styles flags if required...")
+                        BackgroundThread.postBackground {
+                            val bi: BookInfo = if (bookInfo?.isBookFileExists == true) {
+                                // file found in DB & exists
+                                val loadedBookInfo = BookInfo(requireNotNull(bookInfo))
+                                if (loadedBookInfo.notReadingYet) {
+                                    log.debug("Book found, but not reading yet, applying embedded styles flags if required...")
+                                    val allowEmbeddedStylesDef = mSettings.getInt(
+                                        PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF,
+                                        -1
+                                    )
+                                    loadedBookInfo.flags = if (0 == allowEmbeddedStylesDef)
+                                        loadedBookInfo.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
+                                    else
+                                        loadedBookInfo.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
+                                }
+                                loadedBookInfo
+                            } else {
+                                // file omitted in DB or not exists
+                                val newBookInfo = BookInfo(fileInfo)
                                 val allowEmbeddedStylesDef = mSettings.getInt(
                                     PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF,
                                     -1
                                 )
-                                loadedBookInfo.flags = if (0 == allowEmbeddedStylesDef)
-                                    loadedBookInfo.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
+                                newBookInfo.flags = if (0 == allowEmbeddedStylesDef)
+                                    newBookInfo.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
                                 else
-                                    loadedBookInfo.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
-                            }
-                            loadedBookInfo
-                        } else {
-                            // file omitted in DB or not exists
-                            val newBookInfo = BookInfo(fileInfo)
-                            val allowEmbeddedStylesDef = mSettings.getInt(
-                                PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF,
-                                -1
-                            )
-                            newBookInfo.flags = if (0 == allowEmbeddedStylesDef)
-                                newBookInfo.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
-                            else
-                                newBookInfo.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
-                            // Set maximum supported DOM version & block rendering flags
-                            newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
-                            newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+                                    newBookInfo.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
+                                // Set maximum supported DOM version & block rendering flags
+                                newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
+                                newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
 
-                            // Save it right away if it's new to get an ID
-                            dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                                override fun run(binder: DBServiceBinder) {
-                                    if (!isIncognitoMode()) {
-                                        binder.saveBookInfo(newBookInfo)
-                                    }
+                                // Save it right away if it's new to get an ID
+                                if (!isIncognitoMode()) {
+                                    dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
+                                        override fun run(binder: DBServiceBinder) {
+                                            binder.saveBookInfo(newBookInfo)
+                                        }
+                                    })
                                 }
-                            })
-                            newBookInfo
+                                newBookInfo
+                            }
+                            BackgroundThread.postEngineTask(LoadDocumentTask(bi, null, doneRunnable, errorRunnable))
                         }
-                        BackgroundThread.postEngineTask(
-                            LoadDocumentTask(
-                                bi,
-                                null,
-                                doneRunnable,
-                                errorRunnable
-                            )
-                        )
                     }
                 })
             }
@@ -3038,7 +3035,9 @@ class ReaderView : SurfaceView, Recyclable {
         // Set maximum supported DOM version & block rendering flags
         bi.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
         bi.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
-        BackgroundThread.postEngineTask(LoadDocumentTask(bi, stream, doneRunnable, errorRunnable))
+        BackgroundThread.postBackground {
+            BackgroundThread.postEngineTask(LoadDocumentTask(bi, stream, doneRunnable, errorRunnable))
+        }
         return true
     }
 
@@ -3106,32 +3105,31 @@ class ReaderView : SurfaceView, Recyclable {
      * not just the last debounced checkpoint.
      */
     private fun saveCurrentBookInfo() {
-        if (mBookOpened && !isIncognitoMode()) {
-            updateReadingTimeInBookInfo()
-            // Capture current position from engine before saving.
-            // getCurrentPositionBookmark() must run on background thread.
-            BackgroundThread.postBackground {
-                mBookInfo?.let { bi ->
-                    // Update lastPosition to reflect the actual current page
-                    val bmk = getCurrentPositionBookmark()
-                    if (bmk != null) {
-                        bi.setLastPosition(bmk)
-                        mLastSavedBookmark = bmk
-                    }
-                    log.debug(
-                        "saveCurrentBookInfo: posText='${bi.lastPosition?.posText}', " +
+        if (!mBookOpened || isIncognitoMode()) return
+        updateReadingTimeInBookInfo()
+        // Capture current position from engine before saving.
+        // getCurrentPositionBookmark() must run on background thread.
+        BackgroundThread.postBackground {
+            mBookInfo?.let { bi ->
+                // Update lastPosition to reflect the actual current page
+                val bmk = getCurrentPositionBookmark()
+                if (bmk != null) {
+                    bi.setLastPosition(bmk)
+                    mLastSavedBookmark = bmk
+                }
+                log.debug(
+                    "saveCurrentBookInfo: posText='${bi.lastPosition?.posText}', " +
                         "percent=${bi.lastPosition?.percent}, " +
                         "readingTime=${bi.lastPosition?.readingTime}"
-                    )
-                    bi.updateAccess()
-                    dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                        override fun run(binder: DBServiceBinder) {
-                            if (!isIncognitoMode()) {
-                                binder.saveBookInfo(bi)
-                            }
+                )
+                bi.updateAccess()
+                dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        if (!isIncognitoMode()) {
+                            binder.saveBookInfo(bi)
                         }
-                    })
-                }
+                    }
+                })
             }
         }
     }
