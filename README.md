@@ -1,53 +1,30 @@
-# LxReader
-A program for reading e-books for the Android system.
+# YAReader
 
-## Description
-Open source e-book reader for Android.
+YAReader is an open-source Android e-book reader built with Kotlin, Jetpack Compose, and Material3.
+It uses [crengine-ng](https://gitlab.com/coolreader-ng/crengine-ng) for document rendering and is a modified fork of lxreader, which traces back to CoolReader.
 
-To work with e-book formats, the [crengine-ng](https://gitlab.com/coolreader-ng/crengine-ng) library is used.
+## Highlights
 
-Supported e-book formats through the use of the crengine-ng library: fb2, fb3 (incomplete), epub (non-DRM), doc, docx, odt, rtf, pdb, mobi (non-DRM), txt, html, Markdown, chm, tcr.
+- Broad format support: fb2, fb3, epub, doc, docx, odt, rtf, pdb, mobi, txt, html, Markdown, chm, and tcr
+- Reader features for fonts, hyphenation, bookmarks, contents navigation, page animations, and text selection
+- Library, recent books, search, filtering, and audiobook-related screens
+- Optional built-in file manager in the default and F-Droid variants
 
-Main features:
-* Most complete support for FB2 - styles, tables, footnotes at the bottom of the page
-* Extensive font rendering capabilities: use of ligatures, kerning, hinting option selection, floating punctuation, simultaneous use of several fonts, including fallback fonts
-* Word hyphenation using hyphenation dictionaries
-* Ability to display 2 pages at the same time
-* Displaying and Navigating Book Contents
-* Ability to use bookmarks
-* Reading books directly from a ZIP archive
-* TXT auto reformat, automatic encoding recognition
-* Flexible styling with CSS files
-* Background pictures, textures, or solid background
-* Animation of turning pages - like in a paper book or simple shift
-* Customizable actions for touch screen zones
-* View illustrations with scrolling and zooming - by long pressing on the illustration
-* Select text and send it either to the clipboard or to another application, etc.
-* Reading aloud with the possibility of using accent dictionary
-* Built-in book library with search and/or filtering
-* Simple built-in file manager for viewing the list of files on the device (not available in Google Play version)
+## Downloads
 
-## Installation
-The program can be installed from various sources:
-1. GitLab Releases: [link](https://gitlab.com/coolreader-ng/lxreader/-/releases)
-2. Google Play: [link](https://play.google.com/store/apps/details?id=org.eu.nl.syu.lxreader.gplay)
-3. F-Droid: [link](https://f-droid.org/packages/org.eu.nl.syu.lxreader.fdroid/)
+Note: CI curently builds a debug apk variant. Optimized release builds will be made available when the application is considered stable.
 
-All of these variants use different package names, so they can be installed simultaneously on the same device without interfering with each other.
+- GitLab Releases: Access in the sidebar, or [tap here](https://gitlab.com/syulze/yareader/-/releases).
 
-## Authors and acknowledgment
-A list of authors and contributors can be found in the AUTHORS file.
+## Building
+
+Build, test, and local CI instructions are in [`BUILDING.md`](BUILDING.md).
+
+## Credits
+
+- `AUTHORS` lists contributors and maintainers
+- `BUILDING.md` covers the local build workflow
 
 ## License
-This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
-## Local CI
-Run the GitLab CI workflow locally with Podman or Docker:
-
-```bash
-./tools/local-ci.sh
-./tools/local-ci.sh --engine docker
-```
-
-The runner uses the same Ubuntu 22.04 toolchain packages, installs the Android SDK/NDK, builds third-party native libs, builds crengine-ng, and then runs `./gradlew assembleDefaultDebug`.
-It keeps the Android SDK and Gradle cache in `~/.cache/lxreader-local-ci` by default so the repository tree stays clean.
+GNU General Public License v3 or later. See the license text for details.

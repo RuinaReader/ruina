@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 ###########################################################################
-#   LxReader, local CI runner                                             #
-#   Copyright (C) 2026 Aleksey Chernov <valexlin@gmail.com>               #
+#   YAReader, local CI runner                                             #
+#   Copyright (C) 2026 YAReader Contributors                              #
 #                                                                         #
 #   This program is free software: you can redistribute it and/or modify  #
 #   it under the terms of the GNU General Public License as published by  #
@@ -26,7 +26,7 @@ readonly ANDROID_BUILD_TOOLS="${ANDROID_BUILD_TOOLS:-34.0.0}"
 readonly ANDROID_CMAKE_VERSION="${ANDROID_CMAKE_VERSION:-3.22.1}"
 readonly ANDROID_NDK_VERSION="${ANDROID_NDK_VERSION:-29.0.14206865}"
 readonly ANDROID_CMDLINE_TOOLS_VERSION="${ANDROID_CMDLINE_TOOLS_VERSION:-14742923}"
-readonly LOCAL_CI_CACHE_DIR="${LOCAL_CI_CACHE_DIR:-/cache/lxreader-local-ci}"
+readonly LOCAL_CI_CACHE_DIR="${LOCAL_CI_CACHE_DIR:-/cache/yareader-local-ci}"
 
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-${LOCAL_CI_CACHE_DIR}/gradle}"
 export ANDROID_HOME="${ANDROID_HOME:-${LOCAL_CI_CACHE_DIR}/android-sdk}"
