@@ -98,6 +98,7 @@ import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
+import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.image.ImageExporter
@@ -140,6 +141,8 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookDialog
+import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewRoute
+import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookInfoRoute
@@ -841,6 +844,17 @@ open class LibraryActivity : AppCompatActivity() {
                                             )
                                         )
                                     },
+                                    onOpenSeries = { firstBook ->
+                                        val seriesName = firstBook.series?.trim().orEmpty()
+                                        if (seriesName.isNotEmpty()) {
+                                            navController.navigate(
+                                                SeriesOverviewRoute(
+                                                    seriesName = seriesName,
+                                                    firstBookId = firstBook.id
+                                                )
+                                            )
+                                        }
+                                    },
                                     onRemoveBookFromRecent = { bookInfo ->
                                         libraryViewModel.removeBooksFromRecent(listOf(bookInfo))
                                     },
@@ -937,6 +951,43 @@ open class LibraryActivity : AppCompatActivity() {
                                     )
                                 }
                             }
+                        }
+
+                        composable<SeriesOverviewRoute> { backStackEntry ->
+                            val route = backStackEntry.toRoute<SeriesOverviewRoute>()
+                            val loadedSeriesBooks by produceState<List<BookInfo>>(initialValue = emptyList(), route.seriesName, route.firstBookId) {
+                                value = withContext(Dispatchers.IO) {
+                                    val firstBook = route.firstBookId?.takeIf { it > 0L }?.let { bookId ->
+                                        mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()
+                                    }
+                                    val seriesName = route.seriesName.trim().ifEmpty { firstBook?.series.orEmpty() }
+                                    if (seriesName.isEmpty()) {
+                                        emptyList()
+                                    } else {
+                                        val allBooks = mDBServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+                                        allBooks.filter { it.series == seriesName }.sortedWith(compareBy({ it.seriesNumber }, { it.title }))
+                                    }
+                                }
+                            }
+                            val firstBook = loadedSeriesBooks.firstOrNull()
+                            SeriesOverviewScreen(
+                                seriesName = route.seriesName,
+                                firstBook = firstBook,
+                                seriesBooks = loadedSeriesBooks,
+                                bookCoverManager = mBookCoverManager,
+                                onBack = { navController.popBackStack() },
+                                onOpenBook = { book ->
+                                    if (book.isGhostBook(this@LibraryActivity)) {
+                                        libraryViewModel.showMissingBook(book)
+                                    } else {
+                                        openBookInReaderRoute(book, navController)
+                                    }
+                                },
+                                onOpenBookInfo = { book ->
+                                    val filePath = resolveBookInfoLookupPath(book.fileInfo.pathNameWA ?: book.fileInfo.pathName ?: "")
+                                    navController.navigate(BookOverviewRoute(filePath = filePath, bookId = book.id))
+                                }
+                            )
                         }
 
                         composable<BookInfoRoute> { backStackEntry ->

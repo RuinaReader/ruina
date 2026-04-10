@@ -23,6 +23,12 @@ package org.eu.nl.syu.yareader.ui.screens.library
  */
 
 import org.eu.nl.syu.yareader.models.BookInfo
+import kotlin.math.roundToInt
+
+internal data class SeriesProgress(
+    val percentHundredths: Int,
+    val isPageBased: Boolean
+)
 
 /**
  * Groups books by series name and returns them sorted by series number
@@ -49,6 +55,36 @@ fun getSeriesBooks(book: BookInfo, allBooks: List<BookInfo>): List<BookInfo>? {
 }
 
 /**
+ * Calculates a series progress value in hundredths of a percent.
+ *
+ * If page counters are available for every book, progress is based on the
+ * total pages read across the whole series.
+ * Otherwise, progress is the average of the per-book reading percentages,
+ * with unopened books contributing 0%.
+ */
+internal fun calculateSeriesProgress(seriesBooks: List<BookInfo>): SeriesProgress {
+    if (seriesBooks.isEmpty()) {
+        return SeriesProgress(0, false)
+    }
+
+    val totalBooks = seriesBooks.size
+    val pageCounters = seriesBooks.mapNotNull { parsePageCounter(it.lastPosition?.posText) }
+    if (pageCounters.size == totalBooks) {
+        val totalReadPages = pageCounters.sumOf { it.first }
+        val totalPages = pageCounters.sumOf { it.second }.coerceAtLeast(1)
+        val percentHundredths = ((totalReadPages.toFloat() / totalPages.toFloat()) * 10000f)
+            .roundToInt()
+            .coerceIn(0, 10000)
+        return SeriesProgress(percentHundredths, true)
+    }
+
+    val fallbackPercentHundredths = (seriesBooks.sumOf { it.lastPosition?.percent ?: 0 }.toFloat() / totalBooks.toFloat())
+        .roundToInt()
+        .coerceIn(0, 10000)
+    return SeriesProgress(fallbackPercentHundredths, false)
+}
+
+/**
  * Gets all unique series names from a list of books
  */
 fun getAllSeriesNames(books: List<BookInfo>): Set<String> {
@@ -56,4 +92,18 @@ fun getAllSeriesNames(books: List<BookInfo>): Set<String> {
         .mapNotNull { it.series }
         .filter { it.isNotEmpty() }
         .toSet()
+}
+
+private fun parsePageCounter(posText: String?): Pair<Int, Int>? {
+    val text = posText?.trim().orEmpty()
+    if (text.isEmpty()) {
+        return null
+    }
+    val match = Regex("(\\d+)\\s*/\\s*(\\d+)").find(text) ?: return null
+    val current = match.groupValues[1].toIntOrNull() ?: return null
+    val total = match.groupValues[2].toIntOrNull() ?: return null
+    if (total <= 0) {
+        return null
+    }
+    return Pair(current.coerceIn(1, total), total)
 }

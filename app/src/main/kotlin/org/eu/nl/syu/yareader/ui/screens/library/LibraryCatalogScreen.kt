@@ -85,6 +85,7 @@ fun LibraryCatalogScreen(
     tapAction: LibraryBookTapAction,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
+    onOpenSeries: (BookInfo) -> Unit,
     onDeleteBooks: (Collection<BookInfo>) -> Unit,
     onSelectionModeChanged: (Boolean) -> Unit
 ) {
@@ -145,13 +146,13 @@ fun LibraryCatalogScreen(
     }
 
     fun selectBook(book: BookInfo) {
-        val key = bookStableKey(book)
+        val key = bookItemStableKey(book)
         isSelectionMode = true
         selectedBookKeys = selectedBookKeys + key
     }
 
     fun toggleSelected(book: BookInfo) {
-        val key = bookStableKey(book)
+        val key = bookItemStableKey(book)
         selectedBookKeys = if (selectedBookKeys.contains(key)) {
             selectedBookKeys - key
         } else {
@@ -170,7 +171,7 @@ fun LibraryCatalogScreen(
         }
     }
 
-    val selectedBooks = books.filter { selectedBookKeys.contains(bookStableKey(it)) }
+    val selectedBooks = books.filter { selectedBookKeys.contains(bookItemStableKey(it)) }
 
     LaunchedEffect(isSelectionMode) {
         onSelectionModeChanged(isSelectionMode)
@@ -372,15 +373,16 @@ fun LibraryCatalogScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(books, key = { bookStableKey(it) }) { book ->
+                    items(books, key = { bookItemStableKey(it) }) { book ->
                         CatalogBookItem(
                             book = book,
                             bookCoverManager = bookCoverManager,
                             allBooks = allBooks,
                             isSelectionMode = isSelectionMode,
-                            selected = selectedBookKeys.contains(bookStableKey(book)),
+                            selected = selectedBookKeys.contains(bookItemStableKey(book)),
                             onClick = { executeItemTap(book) },
-                            onLongClick = { selectBook(book) }
+                            onLongClick = { selectBook(book) },
+                            onSeriesClick = { onOpenSeries(book) }
                         )
                     }
                 }
@@ -431,7 +433,8 @@ private fun CatalogBookItem(
     isSelectionMode: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    onSeriesClick: () -> Unit
 )
 {
     LibraryBookItem(
@@ -442,13 +445,11 @@ private fun CatalogBookItem(
         selected = selected,
         onClick = onClick,
         onLongClick = onLongClick,
+        onSeriesClick = onSeriesClick,
         seriesBooks = getSeriesBooks(book, allBooks)
     )
 }
 
-private fun bookStableKey(book: BookInfo): String {
-    return book.id?.toString() ?: (book.fileInfo.pathNameWA ?: book.fileInfo.fileName ?: "")
-}
 
 @Composable
 private fun LibraryFiltersDialog(

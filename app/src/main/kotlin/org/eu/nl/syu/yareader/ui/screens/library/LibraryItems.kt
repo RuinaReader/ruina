@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
@@ -63,16 +62,19 @@ internal fun LibraryBookItem(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onSeriesClick: (() -> Unit)? = null,
     seriesBooks: List<BookInfo>? = null
 ) {
     val isGhost = book.isGhostBook
     val inSeries = !book.series.isNullOrEmpty()
+    val seriesItem = inSeries && seriesBooks != null && seriesBooks.size > 1
+    val clickHandler = if (seriesItem && !isSelectionMode) (onSeriesClick ?: onClick) else onClick
     
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isGhost) 0.58f else 1f)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(onClick = clickHandler, onLongClick = onLongClick),
         shape = MaterialTheme.shapes.medium,
         tonalElevation = 1.dp
     ) {
@@ -83,8 +85,7 @@ internal fun LibraryBookItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.size(width = coverHeight * LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO, height = coverHeight)) {
-                if (inSeries && seriesBooks != null && seriesBooks.size > 1) {
-                    // Show stacked covers for series
+                if (seriesItem) {
                     LibrarySeriesStackedCovers(
                         books = seriesBooks.take(2),
                         bookCoverManager = bookCoverManager,
@@ -92,16 +93,6 @@ internal fun LibraryBookItem(
                         modifier = Modifier
                             .height(coverHeight)
                             .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
-                    )
-                    // Arrow icon on right side
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 8.dp)
-                            .size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
                     )
                 } else {
                     LibraryBookCover(
@@ -122,20 +113,24 @@ internal fun LibraryBookItem(
             ) {
                 val authorsText = book.authorsToString(", ").trim()
 
-                Text(
-                    text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2
-                )
-                if (authorsText.isNotEmpty()) {
+                if (seriesItem) {
+                    LibrarySeriesMetaInfo(seriesBooks = seriesBooks)
+                } else {
                     Text(
-                        text = authorsText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2
                     )
+                    if (authorsText.isNotEmpty()) {
+                        Text(
+                            text = authorsText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    LibraryBookMetaInfo(book = book)
                 }
-                LibraryBookMetaInfo(book = book)
                 if (isGhost) {
                     AssistChip(
                         onClick = onClick,
@@ -149,7 +144,7 @@ internal fun LibraryBookItem(
                     )
                 }
             }
-            if (isSelectionMode) {
+            if (isSelectionMode && !seriesItem) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Checkbox(checked = selected, onCheckedChange = { onClick() })
             }
@@ -176,7 +171,7 @@ internal fun LibrarySeriesStackedCovers(
                 modifier = Modifier
                     .height(coverHeight * 0.7f)
                     .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
-                    .offset(x = 8.dp, y = 8.dp)
+                    .offset(x = 8.dp)
                     .align(Alignment.BottomEnd)
             )
         }
@@ -189,7 +184,7 @@ internal fun LibrarySeriesStackedCovers(
             modifier = Modifier
                 .height(coverHeight * 0.85f)
                 .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
-                .align(Alignment.CenterStart)
+                .align(Alignment.TopStart)
         )
     }
 }
@@ -263,6 +258,53 @@ private fun LibraryBookMetaInfo(book: BookInfo) {
             LibraryBookRating(rating = book.rating.toFloat())
         }
     }
+}
+
+@Composable
+private fun LibrarySeriesMetaInfo(seriesBooks: List<BookInfo>) {
+    val seriesProgress = calculateSeriesProgress(seriesBooks)
+    val totalBooks = seriesBooks.size
+    val seriesName = seriesBooks.firstOrNull()?.series.orEmpty()
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = seriesName.ifEmpty { stringResource(R.string.series) },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LinearProgressIndicator(
+                progress = { (seriesProgress.percentHundredths / 10000f).coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(6.dp),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "${formatProgressPercent(seriesProgress.percentHundredths)}%",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(64.dp)
+            )
+        }
+        Text(
+            text = "$totalBooks books",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+internal fun bookItemStableKey(book: BookInfo): String {
+    return book.id?.toString() ?: (book.fileInfo.pathNameWA ?: book.fileInfo.fileName ?: "")
+}
+
+internal fun findSeriesCoverBook(seriesBooks: List<BookInfo>): BookInfo? {
+    return seriesBooks.firstOrNull { !it.isGhostBook } ?: seriesBooks.firstOrNull()
 }
 
 @Composable

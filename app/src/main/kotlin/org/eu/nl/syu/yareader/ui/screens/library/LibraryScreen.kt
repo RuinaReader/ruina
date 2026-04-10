@@ -102,6 +102,7 @@ fun LibraryScreen(
     bookTapAction: LibraryBookTapAction,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
+    onOpenSeries: (BookInfo) -> Unit,
     onRemoveBookFromRecent: (BookInfo) -> Unit,
     onDeleteBooks: (Collection<BookInfo>) -> Unit
 ) {
@@ -173,6 +174,7 @@ fun LibraryScreen(
                     tapAction = bookTapAction,
                     onOpenBook = onOpenBook,
                     onOpenBookInfo = onOpenBookInfo,
+                    onOpenSeries = onOpenSeries,
                     onRemoveBookFromRecent = onRemoveBookFromRecent,
                     onDeleteBooks = onDeleteBooks,
                     isSelectionMode = isLibrarySelectionMode,
@@ -335,6 +337,7 @@ private fun LibraryTabScreen(
     tapAction: LibraryBookTapAction,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
+    onOpenSeries: (BookInfo) -> Unit,
     onRemoveBookFromRecent: (BookInfo) -> Unit,
     onDeleteBooks: (Collection<BookInfo>) -> Unit,
     isSelectionMode: Boolean,
@@ -358,6 +361,7 @@ private fun LibraryTabScreen(
             tapAction = tapAction,
             onOpenBook = onOpenBook,
             onOpenBookInfo = onOpenBookInfo,
+            onOpenSeries = onOpenSeries,
             onDeleteBooks = onDeleteBooks,
             onSelectionModeChanged = onSelectionModeChanged
         )

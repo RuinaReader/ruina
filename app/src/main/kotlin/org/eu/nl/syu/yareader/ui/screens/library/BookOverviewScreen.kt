@@ -281,7 +281,9 @@ private fun MetadataBlock(
             Text(
                 text = seriesText,
                 style = MaterialTheme.typography.titleMedium,
-                color = contentColor
+                color = contentColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
@@ -290,7 +292,9 @@ private fun MetadataBlock(
             Text(
                 text = authors,
                 style = MaterialTheme.typography.bodyMedium,
-                color = contentColor
+                color = contentColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 

@@ -343,6 +343,10 @@
     <string name="authors">Author(s)</string>
     <string name="author">Author</string>
     <string name="series">Series</string>
+    <string name="series_books">Books</string>
+    <string name="series_books_count">%1$d books</string>
+    <string name="series_overview_empty_title">No books detected yet</string>
+    <string name="series_overview_empty_message">This series does not have any books to show.</string>
     <string name="number_sign">#</string>
     <string name="language">Language</string>
     <string name="annotation">Annotation</string>
