@@ -18,18 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -38,132 +26,44 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.screens.loading.LoadingProgressPresentation
+import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreen
+import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreenDefaults
+import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreenStep
 import org.eu.nl.syu.yareader.viewmodel.StartupPhase
 import org.eu.nl.syu.yareader.viewmodel.StartupUiState
 
 @Composable
 fun StartupLoadingScreen(state: StartupUiState) {
     val steps = listOf(
-        StartupStep("Launch", Icons.Outlined.PlayArrow, StartupPhase.ResolvingIntent),
-        StartupStep("Settings", Icons.Outlined.Settings, StartupPhase.LoadingSettings),
-        StartupStep("DB", Icons.Outlined.Storage, StartupPhase.BindingDatabase),
-        StartupStep("Engine", Icons.Outlined.AutoFixHigh, StartupPhase.InitializingEngine),
-        StartupStep("Storage", Icons.Outlined.FolderOpen, StartupPhase.ScanningStorage),
-        StartupStep("UI", Icons.Outlined.ViewModule, StartupPhase.PreparingUi),
+        LoadingScreenStep("Launch", Icons.Outlined.PlayArrow, StartupPhase.ResolvingIntent),
+        LoadingScreenStep("Settings", Icons.Outlined.Settings, StartupPhase.LoadingSettings),
+        LoadingScreenStep("DB", Icons.Outlined.Storage, StartupPhase.BindingDatabase),
+        LoadingScreenStep("Engine", Icons.Outlined.AutoFixHigh, StartupPhase.InitializingEngine),
+        LoadingScreenStep("Storage", Icons.Outlined.FolderOpen, StartupPhase.ScanningStorage),
+        LoadingScreenStep("UI", Icons.Outlined.ViewModule, StartupPhase.PreparingUi),
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                MaterialTheme.colorScheme.surface
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-
-            Text(
-                text = state.message.ifBlank { "Starting up" },
-                style = MaterialTheme.typography.titleMedium,
-                color = if (state.isFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                steps.forEach { step ->
-                    val stepState = rememberStepState(state, step)
-                    StepIcon(fill = stepState.fill, icon = step.icon, label = step.label)
-                }
-            }
-
-            if (!state.isFailed) {
-                CircularProgressIndicator()
-            }
-
-            if (state.errorMessage != null) {
-                Text(
-                    text = state.errorMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun rememberStepState(state: StartupUiState, step: StartupStep): StepState {
-    val target = when {
-        state.phase == StartupPhase.Failed -> if (step.phase.ordinal <= state.phase.ordinal) 1f else 0.12f
-        state.phase.ordinal > step.phase.ordinal -> 1f
-        state.phase == step.phase -> (state.progress / 100f).coerceIn(0f, 1f)
-        else -> 0.12f
-    }
-    val fill by animateFloatAsState(
-        targetValue = target,
-        animationSpec = tween(durationMillis = 420),
-        label = "startup_step_fill_${step.label}"
+    LoadingScreen(
+        title = stringResource(R.string.app_name),
+        message = state.message.ifBlank { "Starting up" },
+        steps = steps,
+        currentPhase = state.phase,
+        progress = state.progress,
+        indeterminate = state.indeterminate,
+        errorMessage = state.errorMessage,
+        backgroundColor = MaterialTheme.colorScheme.surface,
+        contentPadding = LoadingScreenDefaults.StartupContentPadding,
+        progressPresentation = LoadingProgressPresentation.IndicatorOnly,
+        progressIndicator = { CircularProgressIndicator() },
+        isFailedPhase = { it == StartupPhase.Failed },
+        isCompletePhase = { it == StartupPhase.Ready },
+        showStepBackground = true,
+        stepContainerSize = LoadingScreenDefaults.StepContainerSize,
+        stepIconSize = LoadingScreenDefaults.StartupStepIconSize
     )
-    return StepState(fill)
 }
-
-@Composable
-private fun StepIcon(fill: Float, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f + (0.10f * fill)))
-        )
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f + (0.70f * fill)),
-            modifier = Modifier.size(32.dp)
-        )
-    }
-}
-
-private data class StartupStep(
-    val label: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val phase: StartupPhase
-)
-
-private data class StepState(val fill: Float)
