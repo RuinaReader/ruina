@@ -1,6 +1,6 @@
 /*
- * book reader based on crengine-ng
- * Copyright (C) 2025 by Aleksey Chernov <valexlin@gmail.com>
+ * YAReader - An open-source ebook reader
+ * Copyright (C) 2024-2026 YAReader Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

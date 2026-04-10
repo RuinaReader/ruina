@@ -1,6 +1,13 @@
 /*
- * LxReader - book reader based on crengine-ng
+ * YAReader - An open-source ebook reader
+ * Copyright (C) 2024-2026 YAReader Contributors
+ * Modified by YAReader Contributors.
+ *
+ * book reader based on crengine-ng
  * Copyright (C) 2024 by Aleksey Chernov <valexlin@gmail.com>
+ *
+ * Based on CoolReader project code at https://github.com/buggins/coolreader
+ * Copyright (C) 2010-2021 by Vadim Lopatin <coolreader.org@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -14,12 +21,6 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
-/*
- * Based on CoolReader TTS module at https://github.com/buggins/coolreader
- * Copyright (C) 2010-2015 by Vadim Lopatin <coolreader.org@gmail.com>
- * Copyright (C) 2020,2021 by Aleksey Chernov <valexlin@gmail.com>
  */
 
 package org.eu.nl.syu.yareader.tts

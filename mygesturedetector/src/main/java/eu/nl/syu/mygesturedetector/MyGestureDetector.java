@@ -1,25 +1,26 @@
 /*
- * Copyright (C) 2008 The Android Open Source Project
+ * YAReader - An open-source ebook reader
+ * Copyright (C) 2024-2026 YAReader Contributors
+ * Modified by YAReader Contributors.
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * book reader based on crengine-ng
+ * Copyright (C) 2024 by Aleksey Chernov <valexlin@gmail.com>
  *
- *      http://www.apache.org/licenses/LICENSE-2.0
+ * Based on CoolReader project code at https://github.com/buggins/coolreader
+ * Copyright (C) 2010-2021 by Vadim Lopatin <coolreader.org@gmail.com>
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
-/*
- * This file is modified copy of the android.view.GestureDetector for API 16
- * Modified to fix NullPointerException.
- * Also added MyOnGestureListener interface as union of the GestureDetector.OnGestureListener and
- * GestureDetector.OnDoubleTapListener with new function onUp(MotionEvent e)
- * Copyright (C) 2024 Aleksey Chernov <valexlin@gmail.com>
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package org.eu.nl.syu.mygesturedetector;
