@@ -167,6 +167,8 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookDialog
+import org.eu.nl.syu.yareader.ui.screens.library.groupBooksBySeries
+import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewRoute
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewScreen
@@ -990,12 +992,12 @@ open class LibraryActivity : AppCompatActivity() {
                                     val firstBook = route.firstBookId?.takeIf { it > 0L }?.let { bookId ->
                                         mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()
                                     }
-                                    val seriesName = route.seriesName.trim().ifEmpty { firstBook?.series.orEmpty() }
+                                    val seriesName = normalizeSeriesName(route.seriesName.ifEmpty { firstBook?.series.orEmpty() })
                                     if (seriesName.isEmpty()) {
                                         emptyList()
                                     } else {
                                         val allBooks = mDBServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
-                                        allBooks.filter { it.series == seriesName }.sortedWith(compareBy({ it.seriesNumber }, { it.title }))
+                                        groupBooksBySeries(allBooks)[seriesName].orEmpty()
                                     }
                                 }
                             }

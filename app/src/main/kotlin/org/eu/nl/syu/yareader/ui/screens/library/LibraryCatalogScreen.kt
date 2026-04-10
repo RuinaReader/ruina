@@ -95,6 +95,15 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 
+private data class CatalogListEntry(
+    val selectionKey: String,
+    val book: BookInfo,
+    val seriesBooks: List<BookInfo>? = null
+) {
+    val selectedBooks: List<BookInfo>
+        get() = seriesBooks ?: listOf(book)
+}
+
 @Composable
 fun LibraryCatalogScreen(
     activity: FragmentActivity,
@@ -116,6 +125,7 @@ fun LibraryCatalogScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val density = LocalDensity.current
     val activeFilterCount = filters.size
+    val catalogEntries = remember(books, allBooks) { buildCatalogEntries(books, allBooks) }
 
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
@@ -163,33 +173,33 @@ fun LibraryCatalogScreen(
         isSelectionMode = false
     }
 
-    fun selectBook(book: BookInfo) {
-        val key = bookItemStableKey(book)
+    fun selectEntry(entry: CatalogListEntry) {
         isSelectionMode = true
-        selectedBookKeys = selectedBookKeys + key
+        selectedBookKeys = selectedBookKeys + entry.selectionKey
     }
 
-    fun toggleSelected(book: BookInfo) {
-        val key = bookItemStableKey(book)
-        selectedBookKeys = if (selectedBookKeys.contains(key)) {
-            selectedBookKeys - key
+    fun toggleSelected(entry: CatalogListEntry) {
+        selectedBookKeys = if (selectedBookKeys.contains(entry.selectionKey)) {
+            selectedBookKeys - entry.selectionKey
         } else {
-            selectedBookKeys + key
+            selectedBookKeys + entry.selectionKey
         }
     }
 
-    fun executeItemTap(book: BookInfo) {
+    fun executeItemTap(entry: CatalogListEntry) {
         if (isSelectionMode) {
-            toggleSelected(book)
+            toggleSelected(entry)
             return
         }
         when (tapAction) {
-            LibraryBookTapAction.OpenBook -> onOpenBook(book)
-            LibraryBookTapAction.OpenBookInfo -> onOpenBookInfo(book)
+            LibraryBookTapAction.OpenBook -> onOpenBook(entry.book)
+            LibraryBookTapAction.OpenBookInfo -> onOpenBookInfo(entry.book)
         }
     }
 
-    val selectedBooks = books.filter { selectedBookKeys.contains(bookItemStableKey(it)) }
+    val selectedBooks = catalogEntries
+        .filter { selectedBookKeys.contains(it.selectionKey) }
+        .flatMap { it.selectedBooks }
 
     LaunchedEffect(isSelectionMode) {
         onSelectionModeChanged(isSelectionMode)
@@ -391,16 +401,16 @@ fun LibraryCatalogScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(books, key = { bookItemStableKey(it) }) { book ->
+                    items(catalogEntries, key = { bookItemStableKey(it.book) }) { entry ->
                         CatalogBookItem(
-                            book = book,
+                            book = entry.book,
                             bookCoverManager = bookCoverManager,
-                            allBooks = allBooks,
+                            seriesBooks = entry.seriesBooks,
                             isSelectionMode = isSelectionMode,
-                            selected = selectedBookKeys.contains(bookItemStableKey(book)),
-                            onClick = { executeItemTap(book) },
-                            onLongClick = { selectBook(book) },
-                            onSeriesClick = { onOpenSeries(book) }
+                            selected = selectedBookKeys.contains(entry.selectionKey),
+                            onClick = { executeItemTap(entry) },
+                            onLongClick = { selectEntry(entry) },
+                            onSeriesClick = { onOpenSeries(entry.book) }
                         )
                     }
                 }
@@ -447,7 +457,7 @@ fun LibraryCatalogScreen(
 private fun CatalogBookItem(
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
-    allBooks: List<BookInfo>,
+    seriesBooks: List<BookInfo>?,
     isSelectionMode: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
@@ -464,8 +474,33 @@ private fun CatalogBookItem(
         onClick = onClick,
         onLongClick = onLongClick,
         onSeriesClick = onSeriesClick,
-        seriesBooks = getSeriesBooks(book, allBooks)
+        seriesBooks = seriesBooks
     )
+}
+
+private fun buildCatalogEntries(
+    books: List<BookInfo>,
+    allBooks: List<BookInfo>
+): List<CatalogListEntry> {
+    val booksBySeries = groupBooksBySeries(allBooks)
+    val entries = ArrayList<CatalogListEntry>(books.size)
+    val visibleGroups = books.groupBy { normalizeSeriesName(it.series) }
+
+    for (book in books) {
+        val seriesName = normalizeSeriesName(book.series)
+        val visibleSeriesBooks = if (seriesName.isEmpty()) null else visibleGroups[seriesName].orEmpty()
+        if (visibleSeriesBooks != null && visibleSeriesBooks.size > 1) {
+            val seriesBooks = booksBySeries[seriesName].orEmpty()
+            val representative = seriesBooks.firstOrNull { !it.isGhostBook } ?: seriesBooks.firstOrNull() ?: book
+            if (entries.none { it.selectionKey == "series:$seriesName" }) {
+                entries.add(CatalogListEntry("series:$seriesName", representative, seriesBooks))
+            }
+        } else {
+            entries.add(CatalogListEntry(bookItemStableKey(book), book))
+        }
+    }
+
+    return entries
 }
 
 

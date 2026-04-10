@@ -87,15 +87,52 @@ internal fun LibraryBookItem(
     seriesBooks: List<BookInfo>? = null
 ) {
     val isGhost = book.isGhostBook
-    val inSeries = !book.series.isNullOrEmpty()
-    val seriesItem = inSeries && seriesBooks != null && seriesBooks.size > 1
+    val seriesItem = seriesBooks != null && seriesBooks.size > 1
     val clickHandler = if (seriesItem && !isSelectionMode) (onSeriesClick ?: onClick) else onClick
-    
+    if (seriesItem) {
+        LibrarySeriesBookItem(
+            book = book,
+            seriesBooks = seriesBooks,
+            bookCoverManager = bookCoverManager,
+            coverHeight = coverHeight,
+            isSelectionMode = isSelectionMode,
+            selected = selected,
+            isGhost = isGhost,
+            onClick = clickHandler,
+            onLongClick = onLongClick
+        )
+    } else {
+        LibraryStandaloneBookItem(
+            book = book,
+            bookCoverManager = bookCoverManager,
+            coverHeight = coverHeight,
+            isSelectionMode = isSelectionMode,
+            selected = selected,
+            isGhost = isGhost,
+            onClick = clickHandler,
+            onLongClick = onLongClick
+        )
+    }
+}
+
+@Composable
+private fun LibrarySeriesBookItem(
+    book: BookInfo,
+    seriesBooks: List<BookInfo>,
+    bookCoverManager: BookCoverManager?,
+    coverHeight: Dp,
+    isSelectionMode: Boolean,
+    selected: Boolean,
+    isGhost: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val clickHandler = if (isSelectionMode) onClick else onClick
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isGhost) 0.58f else 1f)
-            .combinedClickable(onClick = clickHandler, onLongClick = onLongClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = MaterialTheme.shapes.medium,
         tonalElevation = 1.dp
     ) {
@@ -106,53 +143,99 @@ internal fun LibraryBookItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.size(width = coverHeight * LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO, height = coverHeight)) {
-                if (seriesItem) {
-                    LibrarySeriesStackedCovers(
-                        books = seriesBooks.take(2),
-                        bookCoverManager = bookCoverManager,
-                        coverHeight = coverHeight,
-                        modifier = Modifier
-                            .height(coverHeight)
-                            .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
-                    )
-                } else {
-                    LibraryBookCover(
-                        book = book,
-                        bookCoverManager = bookCoverManager,
-                        coverHeight = coverHeight,
-                        modifier = Modifier
-                            .height(coverHeight)
-                            .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+                LibrarySeriesStackedCovers(
+                    books = seriesBooks.take(2),
+                    bookCoverManager = bookCoverManager,
+                    coverHeight = coverHeight,
+                    modifier = Modifier
+                        .height(coverHeight)
+                        .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                LibrarySeriesMetaInfo(seriesBooks = seriesBooks)
+                if (isGhost) {
+                    AssistChip(
+                        onClick = onClick,
+                        label = { Text(text = stringResource(R.string.file_is_missing_it_may_have_been_deleted)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.WarningAmber,
+                                contentDescription = null
+                            )
+                        }
                     )
                 }
+                if (isSelectionMode) {
+                    Checkbox(checked = selected, onCheckedChange = { onClick() })
+                }
             }
-            
+        }
+    }
+}
+
+@Composable
+private fun LibraryStandaloneBookItem(
+    book: BookInfo,
+    bookCoverManager: BookCoverManager?,
+    coverHeight: Dp,
+    isSelectionMode: Boolean,
+    selected: Boolean,
+    isGhost: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (isGhost) 0.58f else 1f)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        shape = MaterialTheme.shapes.medium,
+        tonalElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(0.dp, 0.dp, 8.dp, 0.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.size(width = coverHeight * LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO, height = coverHeight)) {
+                LibraryBookCover(
+                    book = book,
+                    bookCoverManager = bookCoverManager,
+                    coverHeight = coverHeight,
+                    modifier = Modifier
+                        .height(coverHeight)
+                        .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+                )
+            }
+
             Spacer(modifier = Modifier.width(12.dp))
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 val authorsText = book.authorsToString(", ").trim()
-
-                if (seriesItem) {
-                    LibrarySeriesMetaInfo(seriesBooks = seriesBooks)
-                } else {
+                Text(
+                    text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (authorsText.isNotEmpty()) {
                     Text(
-                        text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = authorsText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
-                    if (authorsText.isNotEmpty()) {
-                        Text(
-                            text = authorsText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                    LibraryBookMetaInfo(book = book)
                 }
+                LibraryBookMetaInfo(book = book)
                 if (isGhost) {
                     AssistChip(
                         onClick = onClick,
@@ -166,7 +249,7 @@ internal fun LibraryBookItem(
                     )
                 }
             }
-            if (isSelectionMode && !seriesItem) {
+            if (isSelectionMode) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Checkbox(checked = selected, onCheckedChange = { onClick() })
             }

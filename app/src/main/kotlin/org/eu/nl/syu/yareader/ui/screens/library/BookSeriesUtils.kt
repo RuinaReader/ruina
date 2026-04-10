@@ -37,13 +37,24 @@ internal data class SeriesProgress(
     val isPageBased: Boolean
 )
 
+internal fun normalizeSeriesName(series: String?): String {
+    return series?.trim().orEmpty()
+}
+
 /**
  * Groups books by series name and returns them sorted by series number
  */
 fun groupBooksBySeries(books: List<BookInfo>): Map<String, List<BookInfo>> {
     return books
-        .filter { !it.series.isNullOrEmpty() }
-        .groupBy { it.series!! }
+        .mapNotNull { book ->
+            val seriesName = normalizeSeriesName(book.series)
+            if (seriesName.isEmpty()) {
+                null
+            } else {
+                seriesName to book
+            }
+        }
+        .groupBy({ it.first }, { it.second })
         .mapValues { (_, booksInSeries) ->
             booksInSeries.sortedWith(compareBy({ it.seriesNumber }, { it.title }))
         }
@@ -54,10 +65,11 @@ fun groupBooksBySeries(books: List<BookInfo>): Map<String, List<BookInfo>> {
  * Returns null if the book is not in a series.
  */
 fun getSeriesBooks(book: BookInfo, allBooks: List<BookInfo>): List<BookInfo>? {
-    if (book.series.isNullOrEmpty()) return null
+    val seriesName = normalizeSeriesName(book.series)
+    if (seriesName.isEmpty()) return null
     
     return allBooks
-        .filter { it.series == book.series }
+        .filter { normalizeSeriesName(it.series) == seriesName }
         .sortedWith(compareBy({ it.seriesNumber }, { it.title }))
 }
 
@@ -96,7 +108,7 @@ internal fun calculateSeriesProgress(seriesBooks: List<BookInfo>): SeriesProgres
  */
 fun getAllSeriesNames(books: List<BookInfo>): Set<String> {
     return books
-        .mapNotNull { it.series }
+        .map { normalizeSeriesName(it.series) }
         .filter { it.isNotEmpty() }
         .toSet()
 }
