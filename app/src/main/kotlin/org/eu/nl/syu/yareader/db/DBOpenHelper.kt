@@ -38,7 +38,7 @@ class DBOpenHelper(context: Context) :
 
         // If you change the database schema, you must increment the database version
         //  and update onUpgrade() method
-        const val DATABASE_VERSION = 17
+        const val DATABASE_VERSION = 18
 
         private val log = SRLog.create("dbhelper")
     }
@@ -83,6 +83,8 @@ class DBOpenHelper(context: Context) :
             for (sql in DBContract.BookmarkTable.SQL_CREATE)
                 db?.execSQL(sql)
             for (sql in DBContract.BookCoverTable.SQL_CREATE)
+                db?.execSQL(sql)
+            for (sql in DBContract.OverviewCacheTable.SQL_CREATE)
                 db?.execSQL(sql)
             for (sql in DBContract.BookSearchHistoryTable.SQL_CREATE)
                 db?.execSQL(sql)
@@ -259,6 +261,12 @@ class DBOpenHelper(context: Context) :
                     if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_COVER_URI} VARCHAR")) okCount++
                     if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ARTIST} VARCHAR")) okCount++
                     if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.AudiobookTable.TABLE_NAME} ADD COLUMN ${DBContract.AudiobookTable.COLUMN_NAME_SCANNER_ALBUM} VARCHAR")) okCount++
+                }
+                if (oldVersion < 18) {
+                    totalCount += DBContract.OverviewCacheTable.SQL_CREATE.size
+                    for (sql in DBContract.OverviewCacheTable.SQL_CREATE) {
+                        if (execSQLIgnoringErrors(db, sql)) okCount++
+                    }
                 }
                 // Add here other database version variants
                 log.info("Successfully performed $okCount upgrade queries from $totalCount")

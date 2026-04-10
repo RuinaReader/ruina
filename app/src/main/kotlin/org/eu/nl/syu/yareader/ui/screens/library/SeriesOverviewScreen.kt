@@ -50,6 +50,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewEmptyState
@@ -64,6 +65,7 @@ fun SeriesOverviewScreen(
     firstBook: BookInfo?,
     seriesBooks: List<BookInfo>,
     bookCoverManager: BookCoverManager?,
+    dbServiceAccessor: DBServiceAccessor? = null,
     onBack: () -> Unit,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit
@@ -96,7 +98,7 @@ fun SeriesOverviewScreen(
     LaunchedEffect(seriesAnchorBook?.id, seriesAnchorBook?.fileInfo?.pathNameWA, bookCoverManager, coverWidthPx, coverHeightPx, isDarkTheme, swatchCode, brightnessCode) {
         val book = seriesAnchorBook ?: return@LaunchedEffect
         val manager = bookCoverManager ?: return@LaunchedEffect
-        val cached = SeriesOverviewCache.get(book, isDarkTheme, swatchCode, brightnessCode)
+        val cached = SeriesOverviewCache.getOrLoad(dbServiceAccessor, book, isDarkTheme, swatchCode, brightnessCode)
         if (cached != null) {
             cachedSnapshot = cached
             return@LaunchedEffect
@@ -108,7 +110,7 @@ fun SeriesOverviewScreen(
             textColorArgb = themeColors?.textColor ?: android.graphics.Color.WHITE,
             coverBitmap = coverBitmap
         )
-        SeriesOverviewCache.put(book, isDarkTheme, swatchCode, brightnessCode, snapshot)
+        SeriesOverviewCache.put(dbServiceAccessor, book, isDarkTheme, swatchCode, brightnessCode, snapshot)
         cachedSnapshot = snapshot
     }
 

@@ -100,6 +100,7 @@ import org.eu.nl.syu.yareader.ui.components.overview.deriveThemeColors
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewThemeColors
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import androidx.core.graphics.get
 
 private val overviewLog = SRLog.create("BookOverview")
@@ -136,14 +137,17 @@ fun BookOverviewScreen(
     onEditBookInfo: (BookInfo) -> Unit,
     onShowReadingHistory: (BookInfo) -> Unit,
     onShowBookmarks: (BookInfo) -> Unit,
-    onDeleteBook: (BookInfo) -> Unit
+    onDeleteBook: (BookInfo) -> Unit,
+    dbServiceAccessor: DBServiceAccessor? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val isDarkTheme = isSystemInDarkTheme()
     val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     val swatchCode = appPrefs.getString(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, SettingsManager.OverviewPaletteSwatch.MUTED.code)
+        ?: SettingsManager.OverviewPaletteSwatch.MUTED.code
     val brightnessCode = appPrefs.getString(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS, SettingsManager.OverviewPaletteBrightness.AUTO.code)
+        ?: SettingsManager.OverviewPaletteBrightness.AUTO.code
     val genresCollection by rememberGenresCollectionAsync(context)
     var uiState by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
         mutableStateOf(
@@ -161,8 +165,14 @@ fun BookOverviewScreen(
     var genresExpanded by rememberSaveable { mutableStateOf(false) }
     val isLoading = !uiState.loaded
 
-    LaunchedEffect(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName, bookCoverManager) {
-        val cached = BookOverviewCache.get(initialBookInfo, isDarkTheme)
+    LaunchedEffect(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName, bookCoverManager, swatchCode, brightnessCode, isDarkTheme) {
+        val cached = BookOverviewCache.getOrLoad(
+            dbServiceAccessor,
+            initialBookInfo,
+            isDarkTheme,
+            swatchCode,
+            brightnessCode
+        )
         if (cached != null) {
             uiState = OverviewUiState(
                 coverColor = Color(cached.coverColorArgb),
@@ -178,8 +188,11 @@ fun BookOverviewScreen(
             loadOverviewSnapshot(context, initialBookInfo, bookCoverManager, density, swatchCode, brightnessCode, isDarkTheme)
         }
         BookOverviewCache.put(
+            dbServiceAccessor,
             initialBookInfo,
             isDarkTheme,
+            swatchCode,
+            brightnessCode,
             BookOverviewSnapshot(snapshot.coverColorArgb, snapshot.textColorArgb, snapshot.coverBitmap, snapshot.chapters)
         )
         uiState = OverviewUiState(

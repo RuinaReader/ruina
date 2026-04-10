@@ -561,6 +561,10 @@
     <string name="clear_cover_cache_confirm">All cached book covers will be deleted and re-extracted in the background. Would you like to restart the app now to apply changes?</string>
     <string name="cover_cache_cleared">Book cover cache cleared</string>
     <string name="cover_cache_clear_failed">Failed to clear book cover cache</string>
+    <string name="pref_clear_overview_cache_title">Clear overview cache</string>
+    <string name="pref_clear_overview_cache_summary">Delete cached book and series overview snapshots</string>
+    <string name="overview_cache_cleared">Overview cache cleared</string>
+    <string name="overview_cache_clear_failed">Failed to clear overview cache</string>
     <string name="export_program_log">Export program log</string>
     <string name="the_archive_with_log_files_was_saved_to_file__s">The archive with log files was saved to file \"%s\"</string>
     <string name="failed_to_save_archive_with_log_files_">Failed to save archive with log files!</string>

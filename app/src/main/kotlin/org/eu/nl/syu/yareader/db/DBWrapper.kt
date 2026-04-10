@@ -202,6 +202,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 if (added + changed + removed > 0)
                     log.info("bookmarks: added:$added, updated: $changed, removed:$removed, failed:$failed")
             }
+            if (res) {
+                bookInfo.id?.let { clearOverviewCacheByBookId(it) }
+            }
         } catch (e: Exception) {
             log.error("saveBookInfo() failed", e)
         }
@@ -265,6 +268,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 log.error("deleteBookInfo() failed", e)
             } finally {
                 db.endTransaction()
+            }
+            if (res) {
+                clearOverviewCacheByBookId(id)
             }
         }
         return if (res) bookId else null
@@ -447,6 +453,143 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         }
     }
 
+    fun loadOverviewCacheRecord(cacheKey: String): OverviewCacheRecord? {
+        return try {
+            db.rawQuery(
+                "${DBContract.OverviewCacheTable.SQL_QUERY_ALL} WHERE ${DBContract.OverviewCacheTable.COLUMN_NAME_CACHE_KEY}=? LIMIT 1",
+                arrayOf(cacheKey)
+            ).use { cursor ->
+                if (!cursor.moveToFirst()) return null
+                OverviewCacheRecord(
+                    cacheKey = cursor.getStringWithNull(0) ?: return null,
+                    cacheType = cursor.getStringWithNull(1) ?: return null,
+                    bookId = cursor.getLongWithNull(2),
+                    pathKey = cursor.getStringWithNull(3) ?: return null,
+                    modificationTime = cursor.getLong(4),
+                    isDarkTheme = cursor.getInt(5) != 0,
+                    swatchCode = cursor.getStringWithNull(6).orEmpty(),
+                    brightnessCode = cursor.getStringWithNull(7).orEmpty(),
+                    schemaVersion = cursor.getInt(8),
+                    payload = cursor.getStringWithNull(9).orEmpty(),
+                    bitmapData = cursor.getBlobWithNull(10),
+                    updatedAt = cursor.getLong(11)
+                )
+            }
+        } catch (e: SQLException) {
+            log.error("loadOverviewCacheRecord() error", e)
+            null
+        }
+    }
+
+    fun loadRecentOverviewCacheRecords(maxCount: Int): Collection<OverviewCacheRecord>? {
+        val resList = ArrayList<OverviewCacheRecord>()
+        val query = "${DBContract.OverviewCacheTable.SQL_QUERY_ALL} ORDER BY ${DBContract.OverviewCacheTable.COLUMN_NAME_UPDATED_AT} DESC LIMIT $maxCount"
+        try {
+            db.rawQuery(query, null).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    do {
+                        resList.add(
+                            OverviewCacheRecord(
+                                cacheKey = cursor.getStringWithNull(0).orEmpty(),
+                                cacheType = cursor.getStringWithNull(1).orEmpty(),
+                                bookId = cursor.getLongWithNull(2),
+                                pathKey = cursor.getStringWithNull(3).orEmpty(),
+                                modificationTime = cursor.getLong(4),
+                                isDarkTheme = cursor.getInt(5) != 0,
+                                swatchCode = cursor.getStringWithNull(6).orEmpty(),
+                                brightnessCode = cursor.getStringWithNull(7).orEmpty(),
+                                schemaVersion = cursor.getInt(8),
+                                payload = cursor.getStringWithNull(9).orEmpty(),
+                                bitmapData = cursor.getBlobWithNull(10),
+                                updatedAt = cursor.getLong(11)
+                            )
+                        )
+                    } while (cursor.moveToNext())
+                }
+            }
+        } catch (e: SQLException) {
+            log.error("loadRecentOverviewCacheRecords() error", e)
+        }
+        return resList
+    }
+
+    fun saveOverviewCacheRecord(record: OverviewCacheRecord): Boolean {
+        return try {
+            val values = ContentValues().apply {
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_CACHE_KEY, record.cacheKey)
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_CACHE_TYPE, record.cacheType)
+                record.bookId?.let { put(DBContract.OverviewCacheTable.COLUMN_NAME_BOOK_ID, it) } ?: putNull(DBContract.OverviewCacheTable.COLUMN_NAME_BOOK_ID)
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_PATH_KEY, record.pathKey)
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_MODIFICATION_TIME, record.modificationTime)
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_IS_DARK_THEME, if (record.isDarkTheme) 1 else 0)
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_SWATCH_CODE, record.swatchCode)
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_BRIGHTNESS_CODE, record.brightnessCode)
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_SCHEMA_VERSION, record.schemaVersion)
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_PAYLOAD, record.payload)
+                record.bitmapData?.let { put(DBContract.OverviewCacheTable.COLUMN_NAME_BITMAP_DATA, it) } ?: putNull(DBContract.OverviewCacheTable.COLUMN_NAME_BITMAP_DATA)
+                put(DBContract.OverviewCacheTable.COLUMN_NAME_UPDATED_AT, record.updatedAt)
+            }
+            db.insertWithOnConflict(
+                DBContract.OverviewCacheTable.TABLE_NAME,
+                null,
+                values,
+                SQLiteDatabase.CONFLICT_REPLACE
+            ) != -1L
+        } catch (e: SQLException) {
+            log.error("saveOverviewCacheRecord() failed", e)
+            false
+        }
+    }
+
+    fun clearOverviewCache(): Boolean {
+        return try {
+            db.execSQL("DELETE FROM ${DBContract.OverviewCacheTable.TABLE_NAME}")
+            true
+        } catch (e: SQLException) {
+            log.error("clearOverviewCache(): $e")
+            false
+        }
+    }
+
+    fun clearOverviewCacheByBookId(bookId: Long): Boolean {
+        return try {
+            db.delete(
+                DBContract.OverviewCacheTable.TABLE_NAME,
+                "${DBContract.OverviewCacheTable.COLUMN_NAME_BOOK_ID}=?",
+                arrayOf(bookId.toString())
+            ) >= 0
+        } catch (e: SQLException) {
+            log.error("clearOverviewCacheByBookId(): $e")
+            false
+        }
+    }
+
+    fun clearOverviewCacheByPathKey(pathKey: String): Boolean {
+        return try {
+            db.delete(
+                DBContract.OverviewCacheTable.TABLE_NAME,
+                "${DBContract.OverviewCacheTable.COLUMN_NAME_PATH_KEY}=?",
+                arrayOf(pathKey)
+            ) >= 0
+        } catch (e: SQLException) {
+            log.error("clearOverviewCacheByPathKey(): $e")
+            false
+        }
+    }
+
+    fun clearOverviewCacheByType(cacheType: String): Boolean {
+        return try {
+            db.delete(
+                DBContract.OverviewCacheTable.TABLE_NAME,
+                "${DBContract.OverviewCacheTable.COLUMN_NAME_CACHE_TYPE}=?",
+                arrayOf(cacheType)
+            ) >= 0
+        } catch (e: SQLException) {
+            log.error("clearOverviewCacheByType(): $e")
+            false
+        }
+    }
+
     /**
      * Load recent books list (with bookmarks)
      * @param maxCount is max number of recent books to get
@@ -508,6 +651,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     fun updateBookPathByFingerprint(fingerprint: String, newPath: String, newDirPath: String?, newFileName: String?): Boolean {
         if (fingerprint.isEmpty() || newPath.isEmpty()) return false
         return try {
+            val bookId = findBooksBy("${DBContract.BookTable.TABLE_NAME}.${DBContract.BookTable.COLUMN_NAME_FINGERPRINT}", fingerprint)?.firstOrNull()?.id
             val cv = ContentValues().apply {
                 put(DBContract.BookTable.COLUMN_NAME_FILEPATH, newPath)
                 put(DBContract.BookTable.COLUMN_NAME_DIRECTORY, getDirectoryId(newDirPath))
@@ -519,7 +663,11 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 cv,
                 "${DBContract.BookTable.COLUMN_NAME_FINGERPRINT}=?",
                 arrayOf(fingerprint)
-            ) > 0
+            ).also { updated ->
+                if (updated > 0 && bookId != null) {
+                    clearOverviewCacheByBookId(bookId)
+                }
+            } > 0
         } catch (e: Exception) {
             log.error("updateBookPathByFingerprint() failed", e)
             false

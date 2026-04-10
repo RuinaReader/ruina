@@ -26,16 +26,24 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.OverviewCacheRecord
+import org.eu.nl.syu.yareader.db.OverviewCacheTypes
+import org.eu.nl.syu.yareader.db.awaitLoadOverviewCacheRecord
+import org.eu.nl.syu.yareader.db.awaitLoadRecentOverviewCacheRecords
 import org.eu.nl.syu.yareader.models.BookInfo
-
-internal data class SeriesOverviewSnapshot(
-    val coverColorArgb: Int,
-    val textColorArgb: Int,
-    val coverBitmap: Bitmap?
-)
+import org.json.JSONObject
 
 internal object SeriesOverviewCache {
+    private const val SCHEMA_VERSION = 1
+    private const val CACHE_TYPE = OverviewCacheTypes.SERIES
+
     private val cache = ConcurrentHashMap<String, SeriesOverviewSnapshot>()
 
     fun get(
@@ -47,14 +55,116 @@ internal object SeriesOverviewCache {
         return cache[seriesKey(bookInfo, isDarkTheme, swatchCode, brightnessCode)]
     }
 
-    fun put(
+    suspend fun getOrLoad(
+        accessor: DBServiceAccessor?,
+        bookInfo: BookInfo,
+        isDarkTheme: Boolean,
+        swatchCode: String,
+        brightnessCode: String
+    ): SeriesOverviewSnapshot? {
+        val cacheKey = seriesKey(bookInfo, isDarkTheme, swatchCode, brightnessCode)
+        cache[cacheKey]?.let { return it }
+        if (accessor == null) return null
+        val record = accessor.awaitLoadOverviewCacheRecord(cacheKey) ?: return null
+        return decode(record)?.also { cache[cacheKey] = it }
+    }
+
+    suspend fun put(
+        accessor: DBServiceAccessor?,
         bookInfo: BookInfo,
         isDarkTheme: Boolean,
         swatchCode: String,
         brightnessCode: String,
         snapshot: SeriesOverviewSnapshot
     ) {
-        cache[seriesKey(bookInfo, isDarkTheme, swatchCode, brightnessCode)] = snapshot
+        val cacheKey = seriesKey(bookInfo, isDarkTheme, swatchCode, brightnessCode)
+        cache[cacheKey] = snapshot
+        accessor ?: return
+        val record = encode(bookInfo, isDarkTheme, swatchCode, brightnessCode, snapshot)
+        withContext(Dispatchers.IO) {
+            accessor.runWithService(object : DBServiceAccessor.Callback {
+                override fun run(binder: DBServiceBinder) {
+                    binder.saveOverviewCacheRecord(record, null)
+                }
+            })
+        }
+    }
+
+    suspend fun preload(accessor: DBServiceAccessor?, maxCount: Int = 24) {
+        if (accessor == null) return
+        val records = accessor.awaitLoadRecentOverviewCacheRecords(maxCount)
+        for (record in records) {
+            if (record.cacheType != CACHE_TYPE) continue
+            decode(record)?.let { cache[record.cacheKey] = it }
+        }
+    }
+
+    fun clearMemoryCache() {
+        cache.clear()
+    }
+
+    fun clearMemoryCache(bookId: Long) {
+        cache.keys.removeIf { it.contains("|$bookId|") }
+    }
+
+    fun warmFromRecords(records: Collection<OverviewCacheRecord>) {
+        for (record in records) {
+            if (record.cacheType != CACHE_TYPE) continue
+            decode(record)?.let { cache[record.cacheKey] = it }
+        }
+    }
+
+    private fun encode(
+        bookInfo: BookInfo,
+        isDarkTheme: Boolean,
+        swatchCode: String,
+        brightnessCode: String,
+        snapshot: SeriesOverviewSnapshot
+    ): OverviewCacheRecord {
+        val payload = JSONObject().apply {
+            put("coverColorArgb", snapshot.coverColorArgb)
+            put("textColorArgb", snapshot.textColorArgb)
+        }.toString()
+        return OverviewCacheRecord(
+            cacheKey = seriesKey(bookInfo, isDarkTheme, swatchCode, brightnessCode),
+            cacheType = CACHE_TYPE,
+            bookId = bookInfo.id,
+            pathKey = pathKey(bookInfo),
+            modificationTime = bookInfo.fileInfo.modificationTime,
+            isDarkTheme = isDarkTheme,
+            swatchCode = swatchCode,
+            brightnessCode = brightnessCode,
+            schemaVersion = SCHEMA_VERSION,
+            payload = payload,
+            bitmapData = bitmapToPng(snapshot.coverBitmap),
+            updatedAt = System.currentTimeMillis()
+        )
+    }
+
+    private fun decode(record: OverviewCacheRecord): SeriesOverviewSnapshot? {
+        if (record.cacheType != CACHE_TYPE || record.schemaVersion != SCHEMA_VERSION) return null
+        return try {
+            val payload = JSONObject(record.payload)
+            SeriesOverviewSnapshot(
+                coverColorArgb = payload.getInt("coverColorArgb"),
+                textColorArgb = payload.getInt("textColorArgb"),
+                coverBitmap = record.bitmapData?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun bitmapToPng(bitmap: Bitmap?): ByteArray? {
+        if (bitmap == null) return null
+        return try {
+            ByteArrayOutputStream().use { stream ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                stream.toByteArray()
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun seriesKey(
@@ -65,6 +175,10 @@ internal object SeriesOverviewCache {
     ): String {
         val fileInfo = bookInfo.fileInfo
         return buildString {
+            append(CACHE_TYPE)
+            append('|')
+            append(SCHEMA_VERSION)
+            append('|')
             append(if (isDarkTheme) "dark" else "light")
             append('|')
             append(swatchCode)
@@ -78,4 +192,13 @@ internal object SeriesOverviewCache {
             append(fileInfo.modificationTime)
         }
     }
+
+    private fun pathKey(bookInfo: BookInfo): String {
+        val fileInfo = bookInfo.fileInfo
+        return fileInfo.pathNameWA ?: fileInfo.pathName ?: fileInfo.fileName ?: "unknown"
+    }
+}
+
+fun clearSeriesOverviewMemoryCache() {
+    SeriesOverviewCache.clearMemoryCache()
 }

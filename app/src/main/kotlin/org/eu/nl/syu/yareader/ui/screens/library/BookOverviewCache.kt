@@ -26,37 +26,196 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.OverviewCacheRecord
+import org.eu.nl.syu.yareader.db.OverviewCacheTypes
+import org.eu.nl.syu.yareader.db.awaitLoadOverviewCacheRecord
+import org.eu.nl.syu.yareader.db.awaitLoadRecentOverviewCacheRecords
 import org.eu.nl.syu.yareader.models.BookInfo
-
-internal data class BookOverviewSnapshot(
-    val coverColorArgb: Int,
-    val textColorArgb: Int,
-    val coverBitmap: Bitmap?,
-    val chapters: List<BookOverviewChapterUi>
-)
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal object BookOverviewCache {
-    private val cache = ConcurrentHashMap<String, BookOverviewSnapshot>()
+    private const val SCHEMA_VERSION = 1
+    private const val CACHE_TYPE = OverviewCacheTypes.BOOK
 
-    fun get(bookInfo: BookInfo, isDarkTheme: Boolean): BookOverviewSnapshot? {
-        return cache[bookKey(bookInfo, isDarkTheme)]
+    private val memoryCache = ConcurrentHashMap<String, BookOverviewSnapshot>()
+
+    fun get(
+        bookInfo: BookInfo,
+        isDarkTheme: Boolean,
+        swatchCode: String,
+        brightnessCode: String
+    ): BookOverviewSnapshot? {
+        return memoryCache[key(bookInfo, isDarkTheme, swatchCode, brightnessCode)]
     }
 
-    fun put(bookInfo: BookInfo, isDarkTheme: Boolean, snapshot: BookOverviewSnapshot) {
-        cache[bookKey(bookInfo, isDarkTheme)] = snapshot
+    suspend fun getOrLoad(
+        accessor: DBServiceAccessor?,
+        bookInfo: BookInfo,
+        isDarkTheme: Boolean,
+        swatchCode: String,
+        brightnessCode: String
+    ): BookOverviewSnapshot? {
+        val cacheKey = key(bookInfo, isDarkTheme, swatchCode, brightnessCode)
+        memoryCache[cacheKey]?.let { return it }
+        if (accessor == null) return null
+        val record = accessor.awaitLoadOverviewCacheRecord(cacheKey) ?: return null
+        return decode(record)?.also { memoryCache[cacheKey] = it }
     }
 
-    private fun bookKey(bookInfo: BookInfo, isDarkTheme: Boolean): String {
-        val fileInfo = bookInfo.fileInfo
+    suspend fun put(
+        accessor: DBServiceAccessor?,
+        bookInfo: BookInfo,
+        isDarkTheme: Boolean,
+        swatchCode: String,
+        brightnessCode: String,
+        snapshot: BookOverviewSnapshot
+    ) {
+        val cacheKey = key(bookInfo, isDarkTheme, swatchCode, brightnessCode)
+        memoryCache[cacheKey] = snapshot
+        accessor ?: return
+        val record = encode(bookInfo, isDarkTheme, swatchCode, brightnessCode, snapshot)
+        withContext(Dispatchers.IO) {
+            accessor.runWithService(object : DBServiceAccessor.Callback {
+                override fun run(binder: DBServiceBinder) {
+                    binder.saveOverviewCacheRecord(record, null)
+                }
+            })
+        }
+    }
+
+    suspend fun preload(accessor: DBServiceAccessor?, maxCount: Int = 24) {
+        if (accessor == null) return
+        val records = accessor.awaitLoadRecentOverviewCacheRecords(maxCount)
+        for (record in records) {
+            if (record.cacheType != CACHE_TYPE) continue
+            decode(record)?.let { memoryCache[record.cacheKey] = it }
+        }
+    }
+
+    fun clearMemoryCache() {
+        memoryCache.clear()
+    }
+
+    fun clearMemoryCache(bookId: Long) {
+        memoryCache.keys.removeIf { it.contains("|$bookId|") }
+    }
+
+    private fun encode(
+        bookInfo: BookInfo,
+        isDarkTheme: Boolean,
+        swatchCode: String,
+        brightnessCode: String,
+        snapshot: BookOverviewSnapshot
+    ): OverviewCacheRecord {
+        val payload = JSONObject().apply {
+            put("coverColorArgb", snapshot.coverColorArgb)
+            put("textColorArgb", snapshot.textColorArgb)
+            put("chapters", JSONArray().apply {
+                snapshot.chapters.forEach { chapter ->
+                    put(JSONObject().apply {
+                        put("page", chapter.page)
+                        put("title", chapter.title)
+                        put("level", chapter.level)
+                    })
+                }
+            })
+        }.toString()
+        return OverviewCacheRecord(
+            cacheKey = key(bookInfo, isDarkTheme, swatchCode, brightnessCode),
+            cacheType = CACHE_TYPE,
+            bookId = bookInfo.id,
+            pathKey = pathKey(bookInfo),
+            modificationTime = bookInfo.fileInfo.modificationTime,
+            isDarkTheme = isDarkTheme,
+            swatchCode = swatchCode,
+            brightnessCode = brightnessCode,
+            schemaVersion = SCHEMA_VERSION,
+            payload = payload,
+            bitmapData = bitmapToPng(snapshot.coverBitmap),
+            updatedAt = System.currentTimeMillis()
+        )
+    }
+
+    private fun decode(record: OverviewCacheRecord): BookOverviewSnapshot? {
+        if (record.cacheType != CACHE_TYPE || record.schemaVersion != SCHEMA_VERSION) return null
+        return try {
+            val payload = JSONObject(record.payload)
+            val chapters = payload.optJSONArray("chapters")?.let { array ->
+                buildList {
+                    for (i in 0 until array.length()) {
+                        val item = array.optJSONObject(i) ?: continue
+                        add(
+                            BookOverviewChapterUi(
+                                page = item.optInt("page", 0),
+                                title = item.optString("title"),
+                                level = item.optInt("level", 0)
+                            )
+                        )
+                    }
+                }
+            }.orEmpty()
+            BookOverviewSnapshot(
+                coverColorArgb = payload.getInt("coverColorArgb"),
+                textColorArgb = payload.getInt("textColorArgb"),
+                coverBitmap = record.bitmapData?.let { BitmapFactory.decodeByteArray(it, 0, it.size) },
+                chapters = chapters
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun bitmapToPng(bitmap: Bitmap?): ByteArray? {
+        if (bitmap == null) return null
+        return try {
+            ByteArrayOutputStream().use { stream ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                stream.toByteArray()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun key(
+        bookInfo: BookInfo,
+        isDarkTheme: Boolean,
+        swatchCode: String,
+        brightnessCode: String
+    ): String {
         return buildString {
+            append(CACHE_TYPE)
+            append('|')
+            append(SCHEMA_VERSION)
+            append('|')
             append(if (isDarkTheme) "dark" else "light")
             append('|')
             append(bookInfo.id?.toString() ?: "no-id")
             append('|')
-            append(fileInfo.pathNameWA ?: fileInfo.pathName ?: fileInfo.fileName ?: "unknown")
+            append(pathKey(bookInfo))
             append('|')
-            append(fileInfo.modificationTime)
+            append(bookInfo.fileInfo.modificationTime)
+            append('|')
+            append(swatchCode)
+            append('|')
+            append(brightnessCode)
         }
     }
+
+    private fun pathKey(bookInfo: BookInfo): String {
+        val fileInfo = bookInfo.fileInfo
+        return fileInfo.pathNameWA ?: fileInfo.pathName ?: fileInfo.fileName ?: "unknown"
+    }
+}
+
+fun clearBookOverviewMemoryCache() {
+    BookOverviewCache.clearMemoryCache()
 }

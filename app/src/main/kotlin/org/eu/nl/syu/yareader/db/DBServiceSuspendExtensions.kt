@@ -28,6 +28,7 @@ import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.audio.AudioSeries
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.AudiobookProgress
+import org.eu.nl.syu.yareader.db.OverviewCacheRecord
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -61,6 +62,33 @@ suspend fun DBServiceAccessor.awaitLoadBookInfo(fileInfo: FileInfo): BookInfo? =
         binder.loadBookInfo(FileInfo(fileInfo), object : DBService.BookInfoLoadingCallback {
             override fun onBooksInfoLoaded(bookInfo: BookInfo?) {
                 resumeIfActive(continuation, bookInfo)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitLoadOverviewCacheRecord(cacheKey: String): OverviewCacheRecord? =
+    awaitResult { binder, continuation ->
+        binder.loadOverviewCacheRecord(cacheKey, object : DBService.OverviewCacheRecordLoadingCallback {
+            override fun onRecordLoaded(record: OverviewCacheRecord?) {
+                resumeIfActive(continuation, record)
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitLoadRecentOverviewCacheRecords(maxCount: Int): List<OverviewCacheRecord> =
+    awaitResult { binder, continuation ->
+        binder.loadRecentOverviewCacheRecords(maxCount, object : DBService.OverviewCacheRecordsLoadingCallback {
+            override fun onRecordsLoaded(records: Collection<OverviewCacheRecord>?) {
+                resumeIfActive(continuation, records?.toList().orEmpty())
+            }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitClearOverviewCacheByType(cacheType: String): Boolean =
+    awaitResult { binder, continuation ->
+        binder.clearOverviewCacheByType(cacheType, object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                resumeIfActive(continuation, result)
             }
         })
     }

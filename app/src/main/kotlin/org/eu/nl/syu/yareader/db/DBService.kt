@@ -65,6 +65,18 @@ class DBService : AbstractService("db") {
         fun onResult(data: ByteArray?)
     }
 
+    interface OverviewCacheRecordLoadingCallback {
+        fun onRecordLoaded(record: OverviewCacheRecord?)
+    }
+
+    interface OverviewCacheRecordsLoadingCallback {
+        fun onRecordsLoaded(records: Collection<OverviewCacheRecord>?)
+    }
+
+    interface IntResultCallback {
+        fun onResult(result: Int)
+    }
+
     interface BooksLoadingCallback {
         fun onBooksListLoaded(books: Collection<BookInfo>?)
     }
@@ -531,6 +543,162 @@ class DBService : AbstractService("db") {
         })
         callback?.let {
             postTask(object : AbstractTask("clearAllBookCovers.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    internal fun loadOverviewCacheRecord(
+        cacheKey: String,
+        callback: OverviewCacheRecordLoadingCallback,
+        callerHandler: Handler
+    ) {
+        var record: OverviewCacheRecord? = null
+        postTask(object : AbstractTask("loadOverviewCacheRecord") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { record = it.loadOverviewCacheRecord(cacheKey) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadOverviewCacheRecord.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onRecordLoaded(record) }
+            }
+        })
+    }
+
+    internal fun loadRecentOverviewCacheRecords(
+        maxCount: Int,
+        callback: OverviewCacheRecordsLoadingCallback,
+        callerHandler: Handler
+    ) {
+        var records: Collection<OverviewCacheRecord>? = null
+        postTask(object : AbstractTask("loadRecentOverviewCacheRecords") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { records = it.loadRecentOverviewCacheRecords(maxCount) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadRecentOverviewCacheRecords.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onRecordsLoaded(records) }
+            }
+        })
+    }
+
+    internal fun saveOverviewCacheRecord(
+        record: OverviewCacheRecord,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var result = false
+        postTask(object : AbstractTask("saveOverviewCacheRecord") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { result = it.saveOverviewCacheRecord(record) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("saveOverviewCacheRecord.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(result) }
+                }
+            })
+        }
+    }
+
+    internal fun clearOverviewCache(
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("clearOverviewCache") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.clearOverviewCache() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("clearOverviewCache.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    internal fun clearOverviewCacheByBookId(
+        bookId: Long,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("clearOverviewCacheByBookId") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.clearOverviewCacheByBookId(bookId) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("clearOverviewCacheByBookId.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    internal fun clearOverviewCacheByPathKey(
+        pathKey: String,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("clearOverviewCacheByPathKey") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.clearOverviewCacheByPathKey(pathKey) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("clearOverviewCacheByPathKey.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(res) }
+                }
+            })
+        }
+    }
+
+    internal fun clearOverviewCacheByType(
+        cacheType: String,
+        callback: BooleanResultCallback?,
+        callerHandler: Handler
+    ) {
+        var res = false
+        postTask(object : AbstractTask("clearOverviewCacheByType") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { res = it.clearOverviewCacheByType(cacheType) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("clearOverviewCacheByType.result") {
                 override fun work() {
                     sendTask(callerHandler) { it.onResult(res) }
                 }

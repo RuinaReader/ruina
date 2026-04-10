@@ -77,6 +77,8 @@ import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
+import org.eu.nl.syu.yareader.ui.screens.library.clearSeriesOverviewMemoryCache
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 import org.eu.nl.syu.yareader.core.ProgramLogging
@@ -1423,6 +1425,27 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                 onSuccess()
                             } else {
                                 Toast.makeText(getApplication(), R.string.cover_cache_clear_failed, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                })
+            }
+        })
+    }
+
+    fun clearOverviewCache(onSuccess: () -> Unit) {
+        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.clearOverviewCache(object : DBService.BooleanResultCallback {
+                    override fun onResult(result: Boolean) {
+                        BackgroundThread.postGUI {
+                            if (result) {
+                                clearBookOverviewMemoryCache()
+                                clearSeriesOverviewMemoryCache()
+                                Toast.makeText(getApplication(), R.string.overview_cache_cleared, Toast.LENGTH_SHORT).show()
+                                onSuccess()
+                            } else {
+                                Toast.makeText(getApplication(), R.string.overview_cache_clear_failed, Toast.LENGTH_LONG).show()
                             }
                         }
                     }

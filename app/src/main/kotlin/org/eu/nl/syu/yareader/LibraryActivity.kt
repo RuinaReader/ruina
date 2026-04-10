@@ -160,6 +160,7 @@ import org.eu.nl.syu.yareader.ui.screens.importexport.ImportScreen
 import org.eu.nl.syu.yareader.ui.screens.library.FolderViewScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookmarksScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewRoute
+import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
@@ -167,7 +168,10 @@ import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookDialog
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewRoute
+import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewScreen
+import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
+import org.eu.nl.syu.yareader.ui.screens.library.clearSeriesOverviewMemoryCache
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookInfoRoute
@@ -924,6 +928,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 BookOverviewScreen(
                                     initialBookInfo = loadedBookInfo!!,
                                     bookCoverManager = mBookCoverManager,
+                                    dbServiceAccessor = mDBServiceAccessor,
                                     showIncognitoStrip = showIncognitoStrip,
                                     isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
                                         onClose = {
@@ -1000,6 +1005,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 firstBook = firstBook,
                                 seriesBooks = loadedSeriesBooks,
                                 bookCoverManager = mBookCoverManager,
+                                dbServiceAccessor = mDBServiceAccessor,
                                 onBack = { navController.popBackStack() },
                                 onOpenBook = { book ->
                                     if (book.isGhostBook(this@LibraryActivity)) {
@@ -1788,6 +1794,11 @@ open class LibraryActivity : AppCompatActivity() {
                     if (!mDBServiceAccessor.awaitDatabaseReady()) {
                         throw IllegalStateException("Database service failed to become ready")
                     }
+                }
+
+                lifecycleScope.launch(Dispatchers.IO) {
+                    runCatching { BookOverviewCache.preload(mDBServiceAccessor) }
+                    runCatching { SeriesOverviewCache.preload(mDBServiceAccessor) }
                 }
 
                 startupViewModel.update(StartupPhase.ScanningStorage, "Scanning storage", 60)

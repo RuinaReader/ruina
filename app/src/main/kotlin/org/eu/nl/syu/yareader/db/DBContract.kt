@@ -506,6 +506,69 @@ object DBContract {
     }
 
     /**
+     * Overview cache snapshots
+     */
+    object OverviewCacheTable {
+        const val TABLE_NAME = "overview_cache"
+
+        const val COLUMN_NAME_CACHE_KEY = "cache_key"
+        const val COLUMN_NAME_CACHE_TYPE = "cache_type"
+        const val COLUMN_NAME_BOOK_ID = "book_id"
+        const val COLUMN_NAME_PATH_KEY = "path_key"
+        const val COLUMN_NAME_MODIFICATION_TIME = "modification_time"
+        const val COLUMN_NAME_IS_DARK_THEME = "is_dark_theme"
+        const val COLUMN_NAME_SWATCH_CODE = "swatch_code"
+        const val COLUMN_NAME_BRIGHTNESS_CODE = "brightness_code"
+        const val COLUMN_NAME_SCHEMA_VERSION = "schema_version"
+        const val COLUMN_NAME_PAYLOAD = "payload"
+        const val COLUMN_NAME_BITMAP_DATA = "bitmap_data"
+        const val COLUMN_NAME_UPDATED_AT = "updated_at"
+
+        private const val SQL_CREATE_TABLE =
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "$COLUMN_NAME_CACHE_KEY VARCHAR PRIMARY KEY NOT NULL, " +
+                    "$COLUMN_NAME_CACHE_TYPE VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_BOOK_ID INTEGER, " +
+                    "$COLUMN_NAME_PATH_KEY VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_MODIFICATION_TIME INTEGER NOT NULL, " +
+                    "$COLUMN_NAME_IS_DARK_THEME INTEGER NOT NULL DEFAULT 0, " +
+                    "$COLUMN_NAME_SWATCH_CODE VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_BRIGHTNESS_CODE VARCHAR NOT NULL, " +
+                    "$COLUMN_NAME_SCHEMA_VERSION INTEGER NOT NULL, " +
+                    "$COLUMN_NAME_PAYLOAD TEXT NOT NULL, " +
+                    "$COLUMN_NAME_BITMAP_DATA BLOB, " +
+                    "$COLUMN_NAME_UPDATED_AT INTEGER NOT NULL" +
+                    ")"
+        private const val SQL_CREATE_TYPE_UPDATED_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_CACHE_TYPE}_${COLUMN_NAME_UPDATED_AT}_idx ON $TABLE_NAME($COLUMN_NAME_CACHE_TYPE, $COLUMN_NAME_UPDATED_AT DESC)"
+        private const val SQL_CREATE_BOOK_ID_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_BOOK_ID}_idx ON $TABLE_NAME($COLUMN_NAME_BOOK_ID)"
+        private const val SQL_CREATE_PATH_KEY_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_PATH_KEY}_idx ON $TABLE_NAME($COLUMN_NAME_PATH_KEY)"
+        val SQL_CREATE = arrayOf(
+            SQL_CREATE_TABLE,
+            SQL_CREATE_TYPE_UPDATED_INDEX,
+            SQL_CREATE_BOOK_ID_INDEX,
+            SQL_CREATE_PATH_KEY_INDEX
+        )
+
+        const val SQL_QUERY_ALL = "SELECT " +
+                "  $COLUMN_NAME_CACHE_KEY" +
+                ", $COLUMN_NAME_CACHE_TYPE" +
+                ", $COLUMN_NAME_BOOK_ID" +
+                ", $COLUMN_NAME_PATH_KEY" +
+                ", $COLUMN_NAME_MODIFICATION_TIME" +
+                ", $COLUMN_NAME_IS_DARK_THEME" +
+                ", $COLUMN_NAME_SWATCH_CODE" +
+                ", $COLUMN_NAME_BRIGHTNESS_CODE" +
+                ", $COLUMN_NAME_SCHEMA_VERSION" +
+                ", $COLUMN_NAME_PAYLOAD" +
+                ", $COLUMN_NAME_BITMAP_DATA" +
+                ", $COLUMN_NAME_UPDATED_AT" +
+                " FROM $TABLE_NAME"
+    }
+
+    /**
      * Book search history table
      */
     object BookSearchHistoryTable : BaseColumns {

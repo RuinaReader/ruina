@@ -167,6 +167,20 @@ class DBServiceBinder(val service: DBService) : Binder() {
         service.getBookCoverData(bookInfo, callback, callerHandler())
     }
 
+    fun loadOverviewCacheRecord(
+        cacheKey: String,
+        callback: DBService.OverviewCacheRecordLoadingCallback
+    ) {
+        service.loadOverviewCacheRecord(cacheKey, callback, callerHandler())
+    }
+
+    fun loadRecentOverviewCacheRecords(
+        maxCount: Int,
+        callback: DBService.OverviewCacheRecordsLoadingCallback
+    ) {
+        service.loadRecentOverviewCacheRecords(maxCount, callback, callerHandler())
+    }
+
     /**
      * Save book cover image data
      * @param bookInfo book information for which to get the book cover image
@@ -179,6 +193,13 @@ class DBServiceBinder(val service: DBService) : Binder() {
         callback: DBService.BooleanResultCallback? = null
     ) {
         service.saveBookCoverData(bookInfo, data, callback, callerHandler())
+    }
+
+    fun saveOverviewCacheRecord(
+        record: OverviewCacheRecord,
+        callback: DBService.BooleanResultCallback? = null
+    ) {
+        service.saveOverviewCacheRecord(record, callback, callerHandler())
     }
 
     /**
@@ -201,6 +222,22 @@ class DBServiceBinder(val service: DBService) : Binder() {
      */
     fun clearAllBookCovers(callback: DBService.BooleanResultCallback? = null) {
         service.clearAllBookCovers(callback, callerHandler())
+    }
+
+    fun clearOverviewCache(callback: DBService.BooleanResultCallback? = null) {
+        service.clearOverviewCache(callback, callerHandler())
+    }
+
+    fun clearOverviewCacheByBookId(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
+        service.clearOverviewCacheByBookId(bookId, callback, callerHandler())
+    }
+
+    fun clearOverviewCacheByPathKey(pathKey: String, callback: DBService.BooleanResultCallback? = null) {
+        service.clearOverviewCacheByPathKey(pathKey, callback, callerHandler())
+    }
+
+    fun clearOverviewCacheByType(cacheType: String, callback: DBService.BooleanResultCallback? = null) {
+        service.clearOverviewCacheByType(cacheType, callback, callerHandler())
     }
 
     /**

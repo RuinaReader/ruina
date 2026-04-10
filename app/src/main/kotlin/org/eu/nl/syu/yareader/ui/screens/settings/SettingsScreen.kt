@@ -1015,6 +1015,15 @@ fun DebugSettings(viewModel: SettingsViewModel) {
                 }
             )
             ClickablePreference(
+                title = stringResource(R.string.pref_clear_overview_cache_title),
+                summary = stringResource(R.string.pref_clear_overview_cache_summary),
+                onClick = {
+                    viewModel.clearOverviewCache {
+                        // Success handling already shows toast in VM
+                    }
+                }
+            )
+            ClickablePreference(
                 title = stringResource(R.string.debug_rescan_audiobooks),
                 summary = stringResource(R.string.debug_rescan_audiobooks_summary),
                 onClick = { viewModel.rescanAudiobooks() }
