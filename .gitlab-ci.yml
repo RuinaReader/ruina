@@ -115,6 +115,6 @@ release-beta:
         --ref "$CI_COMMIT_SHA" \
         --tag-message "$(cat release_notes.txt)" \
         --description "$(cat release_notes.txt)" \
-        --assets-link "{\"name\":\"${APK_NAME}\",\"url\":\"${PACKAGE_URL}\"}"
+        --assets-link "{\"name\":\"${APK_NAME}\",\"url\":\"${PACKAGE_URL}\",\"filepath\":\"/app-debug.apk\"}"
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
