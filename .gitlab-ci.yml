@@ -86,20 +86,35 @@ build-app:
 release-beta:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
-  before_script: []
+  before_script:
+    - apk add --no-cache curl
   needs:
     - job: build-app
       artifacts: true
   script:
     - export BETA_TAG="$(cat beta-tag.txt)"
+    
+    # Locate the APK and define the Package Registry URL
+    - export APK_PATH=$(find app/build/outputs/apk/default/debug -name "*.apk" | head -n 1)
+    - export APK_NAME=$(basename "$APK_PATH")
+    - export PACKAGE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${BETA_TAG}/${APK_NAME}"
+    
+    # Upload the APK to the GitLab Package Registry
+    - |
+      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+           --upload-file "$APK_PATH" \
+           "$PACKAGE_URL"
+           
     - echo -e "Prerelease beta build. These builds may contain bugs, and features and functions may change, be added, or removed at any point in time.\n\nApplication is built in debug mode with debugging information." > release_notes.txt
     
+    # Create the release and link the uploaded APK
     - |
       release-cli create \
         --name "$BETA_TAG" \
         --tag-name "$BETA_TAG" \
         --ref "$CI_COMMIT_SHA" \
         --tag-message "$(cat release_notes.txt)" \
-        --description "$(cat release_notes.txt)"
+        --description "$(cat release_notes.txt)" \
+        --assets-link "{\"name\":\"${APK_NAME}\",\"url\":\"${PACKAGE_URL}\"}"
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
