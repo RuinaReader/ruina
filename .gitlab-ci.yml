@@ -91,13 +91,15 @@ release-beta:
     - job: build-app
       artifacts: true
   script:
-    - export BETA_TAG="$(cat beta-tag.txt)"The application is built in debug mode with debugging information
+    - export BETA_TAG="$(cat beta-tag.txt)"
+    - echo -e "Prerelease beta build. These builds may contain bugs, and features and functions may change, be added, or removed at any point in time.\n\nApplication is built in debug mode with debugging information." > release_notes.txt
+    
     - |
       release-cli create \
         --name "$BETA_TAG" \
         --tag-name "$BETA_TAG" \
         --ref "$CI_COMMIT_SHA" \
-        --tag-message "Prerelease beta build. These builds may contain bugs, and features and functions may change, be added, or removed at any point in time.\n\n Application is built in debug mode with debugging information." \
-        --description "Prerelease beta build. These builds may contain bugs, and features and functions may change, be added, or removed at any point in time.\n\n Application is built in debug mode with debugging information."
+        --tag-message "$(cat release_notes.txt)" \
+        --description "$(cat release_notes.txt)"
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
