@@ -819,6 +819,9 @@
     <string name="overview_palette_swatch_dominant">Dominant</string>
     <string name="overview_palette_brightness_dark">Dark</string>
     <string name="overview_palette_brightness_normal">Normal</string>
-    <string name="overview_palette_brightness_light">Light</string>
-    <string name="overview_palette_brightness_auto">Auto</string>
+     <string name="overview_palette_brightness_light">Light</string>
+     <string name="overview_palette_brightness_auto">Auto</string>
+    <string name="add_author">Add author</string>
+    <string name="suggested_authors">Suggested authors</string>
+    <string name="show_less">Show less</string>
 </resources>

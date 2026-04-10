@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -92,6 +93,7 @@ fun LibraryCatalogScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sorting by viewModel.sorting.collectAsState()
     val filters by viewModel.filters.collectAsState()
+    val allBooks by viewModel.allBooks.collectAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
     val density = LocalDensity.current
     val activeFilterCount = filters.size
@@ -235,6 +237,12 @@ fun LibraryCatalogScreen(
                 },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { viewModel.requestLibraryRefresh() }) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = stringResource(R.string.refresh)
+                            )
+                        }
                         if (searchDraft.isNotEmpty()) {
                             IconButton(onClick = {
                                 submitSearch()
@@ -368,6 +376,7 @@ fun LibraryCatalogScreen(
                         CatalogBookItem(
                             book = book,
                             bookCoverManager = bookCoverManager,
+                            allBooks = allBooks,
                             isSelectionMode = isSelectionMode,
                             selected = selectedBookKeys.contains(bookStableKey(book)),
                             onClick = { executeItemTap(book) },
@@ -418,11 +427,13 @@ fun LibraryCatalogScreen(
 private fun CatalogBookItem(
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
+    allBooks: List<BookInfo>,
     isSelectionMode: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
-) {
+)
+{
     LibraryBookItem(
         book = book,
         bookCoverManager = bookCoverManager,
@@ -430,7 +441,8 @@ private fun CatalogBookItem(
         isSelectionMode = isSelectionMode,
         selected = selected,
         onClick = onClick,
-        onLongClick = onLongClick
+        onLongClick = onLongClick,
+        seriesBooks = getSeriesBooks(book, allBooks)
     )
 }
 

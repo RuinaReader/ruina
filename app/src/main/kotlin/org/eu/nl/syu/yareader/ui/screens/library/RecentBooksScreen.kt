@@ -117,6 +117,7 @@ fun RecentBookItem(
                 LibraryBookTapAction.OpenBookInfo -> onOpenBookInfo()
             }
         },
-        onLongClick = { }
+        onLongClick = { },
+        seriesBooks = null
     )
 }

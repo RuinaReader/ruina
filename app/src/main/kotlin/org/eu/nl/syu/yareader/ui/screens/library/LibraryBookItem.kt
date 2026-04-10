@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
@@ -60,9 +62,12 @@ internal fun LibraryBookItem(
     isSelectionMode: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    seriesBooks: List<BookInfo>? = null
 ) {
     val isGhost = book.isGhostBook
+    val inSeries = !book.series.isNullOrEmpty()
+    
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -77,14 +82,39 @@ internal fun LibraryBookItem(
                 .padding(0.dp, 0.dp, 8.dp, 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LibraryBookCover(
-                book = book,
-                bookCoverManager = bookCoverManager,
-                coverHeight = coverHeight,
-                modifier = Modifier
-                    .height(coverHeight)
-                    .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
-            )
+            Box(modifier = Modifier.size(width = coverHeight * LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO, height = coverHeight)) {
+                if (inSeries && seriesBooks != null && seriesBooks.size > 1) {
+                    // Show stacked covers for series
+                    LibrarySeriesStackedCovers(
+                        books = seriesBooks.take(2),
+                        bookCoverManager = bookCoverManager,
+                        coverHeight = coverHeight,
+                        modifier = Modifier
+                            .height(coverHeight)
+                            .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+                    )
+                    // Arrow icon on right side
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 8.dp)
+                            .size(24.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    LibraryBookCover(
+                        book = book,
+                        bookCoverManager = bookCoverManager,
+                        coverHeight = coverHeight,
+                        modifier = Modifier
+                            .height(coverHeight)
+                            .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+                    )
+                }
+            }
+            
             Spacer(modifier = Modifier.width(12.dp))
             Column(
                 modifier = Modifier.weight(1f),
@@ -124,6 +154,43 @@ internal fun LibraryBookItem(
                 Checkbox(checked = selected, onCheckedChange = { onClick() })
             }
         }
+    }
+}
+
+@Composable
+internal fun LibrarySeriesStackedCovers(
+    books: List<BookInfo>,
+    bookCoverManager: BookCoverManager?,
+    coverHeight: Dp,
+    modifier: Modifier = Modifier
+) {
+    if (books.isEmpty()) return
+
+    Box(modifier = modifier) {
+        // First book cover (smaller, in back)
+        if (books.size > 1) {
+            LibraryBookCover(
+                book = books[1],
+                bookCoverManager = bookCoverManager,
+                coverHeight = coverHeight * 0.7f,
+                modifier = Modifier
+                    .height(coverHeight * 0.7f)
+                    .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+                    .offset(x = 8.dp, y = 8.dp)
+                    .align(Alignment.BottomEnd)
+            )
+        }
+        
+        // Second book cover (larger, in front)
+        LibraryBookCover(
+            book = books[0],
+            bookCoverManager = bookCoverManager,
+            coverHeight = coverHeight * 0.85f,
+            modifier = Modifier
+                .height(coverHeight * 0.85f)
+                .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
+                .align(Alignment.CenterStart)
+        )
     }
 }
 

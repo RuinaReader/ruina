@@ -131,6 +131,7 @@ private enum class PendingExitAction {
 fun BookInfoScreen(
     initialBookInfo: BookInfo,
     bookCoverManager: BookCoverManager?,
+    availableAuthors: Set<String> = emptySet(),
     showIncognitoStrip: Boolean = false,
     ignoreReadingTimeWhenFinished: Boolean = true,
     isCurrentScreen: Boolean = true,
@@ -142,7 +143,7 @@ fun BookInfoScreen(
     onShowBookmarks: (BookInfo) -> Unit
 ) {
     var title by remember { mutableStateOf(initialBookInfo.title ?: "") }
-    var authors by remember { mutableStateOf(initialBookInfo.authorsToString(", ")) }
+    var authorSet by remember { mutableStateOf(initialBookInfo.authors ?: emptySet()) }
     var series by remember { mutableStateOf(initialBookInfo.series ?: "") }
     var seriesNumber by remember { mutableStateOf(initialBookInfo.seriesNumber?.toString() ?: "") }
     var keywords by remember { mutableStateOf(initialBookInfo.keywords?.joinToString(", ") ?: "") }
@@ -262,7 +263,7 @@ fun BookInfoScreen(
     fun buildBookInfo(): BookInfo {
         return BookInfo(lastAppliedBookInfo).also { updated ->
             updated.title = title.trim().ifEmpty { null }
-            updated.authors = parseSet(authors)
+            updated.authors = if (authorSet.isEmpty()) null else authorSet
             updated.series = series.trim().ifEmpty { null }
             updated.seriesNumber = seriesNumber.trim().toIntOrNull()
             updated.keywords = parseSet(keywords)
@@ -304,7 +305,7 @@ fun BookInfoScreen(
     fun hasUnsavedChanges(): Boolean {
         val baseline = lastAppliedBookInfo
         return baseline.title.orEmpty() != title.trim() ||
-                baseline.authors != parseSet(authors) ||
+                baseline.authors != (if (authorSet.isEmpty()) null else authorSet) ||
                 baseline.series.orEmpty() != series.trim() ||
                 (baseline.seriesNumber?.toString().orEmpty()) != seriesNumber.trim() ||
                 baseline.keywords != parseSet(keywords) ||
@@ -789,11 +790,11 @@ fun BookInfoScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.title)) }
             )
-            OutlinedTextField(
-                value = authors,
-                onValueChange = { authors = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.authors)) }
+            Text(text = stringResource(R.string.authors), style = MaterialTheme.typography.titleSmall)
+            AuthorEditorCard(
+                authors = authorSet,
+                availableAuthors = availableAuthors,
+                onAuthorsChanged = { authorSet = it }
             )
             OutlinedTextField(
                 value = series,

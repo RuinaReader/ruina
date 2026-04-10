@@ -80,6 +80,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _catalogBooks = MutableStateFlow<List<BookInfo>>(emptyList())
     val catalogBooks: StateFlow<List<BookInfo>> = _catalogBooks.asStateFlow()
 
+    private val _allBooks = MutableStateFlow<List<BookInfo>>(emptyList())
+    val allBooks: StateFlow<List<BookInfo>> = _allBooks.asStateFlow()
+
+    private val _allAuthors = MutableStateFlow<Set<String>>(emptySet())
+    val allAuthors: StateFlow<Set<String>> = _allAuthors.asStateFlow()
+
     private val _bookmarkBooks = MutableStateFlow<List<BookInfo>>(emptyList())
     val bookmarkBooks: StateFlow<List<BookInfo>> = _bookmarkBooks.asStateFlow()
 
@@ -274,6 +280,17 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         libraryRefreshRequests.tryEmit(Unit)
     }
 
+    fun refreshLibrary() {
+        requestLibraryRefresh()
+    }
+
+    fun reloadBook(bookId: Long, onResult: (BookInfo?) -> Unit = {}) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val book = dbServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()
+            onResult(book)
+        }
+    }
+
     fun refreshLibraryMissingState() {
         viewModelScope.launch {
             dbServiceAccessor.awaitRefreshBookFileAvailability()
@@ -294,11 +311,28 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     dbServiceAccessor.awaitBookList(sort, filter)
                 }
                 val allBooks = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+                val currentPath = dbServiceAccessor.awaitCurrentBook().trim()
+                val homeCurrentBook = if (currentPath.isNotEmpty()) {
+                    val lookupPath = resolveLookupPath(currentPath)
+                    dbServiceAccessor.awaitFindBooksByPathName(lookupPath).firstOrNull()
+                        ?: BookInfo(lookupPath)
+                } else {
+                    null
+                }
+                val homeHistoryEntries = buildHomeHistoryEntries(dbServiceAccessor.awaitGlobalReadingHistory())
 
                 _recentBooks.value = recentBooks
                 _catalogBooks.value = catalogBooks
+                _allBooks.value = allBooks
+                _allAuthors.value = allBooks.asSequence()
+                    .flatMap { it.authors.orEmpty().asSequence() }
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toSortedSet()
                 _bookmarkBooks.value = allBooks.filter { it.bookmarkCount > 0 }
                 _bookmarkEntries.value = buildBookmarkEntries(allBooks)
+                _currentBook.value = homeCurrentBook
+                _homeHistoryEntries.value = homeHistoryEntries
             } finally {
                 _isLoading.value = false
             }

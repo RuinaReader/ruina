@@ -737,6 +737,7 @@ open class LibraryActivity : AppCompatActivity() {
             YAReaderTheme(themeMode = theme, themeColorCode = themeColorCode, customSeedHex = customSeedHex) {
                 val missingBook by libraryViewModel.missingBook.collectAsState()
                 val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
+                val allAuthors by libraryViewModel.allAuthors.collectAsState()
                 val statusBarItems by AppStatusBarCoordinator.items.collectAsState()
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -962,6 +963,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     BookInfoScreen(
                                         initialBookInfo = loadedBookInfo!!,
                                         bookCoverManager = mBookCoverManager,
+                                        availableAuthors = allAuthors,
                                         showIncognitoStrip = showIncognitoStrip,
                                         isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
                                         onClose = {
@@ -991,7 +993,15 @@ open class LibraryActivity : AppCompatActivity() {
                                         onInfoChanged = { updated ->
                                             mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                                                 override fun run(binder: DBServiceBinder) {
-                                                    binder.saveBookInfo(updated)
+                                                    binder.saveBookInfo(updated, object : DBService.BooleanResultCallback {
+                                                        override fun onResult(result: Boolean) {
+                                                            if (result) {
+                                                                libraryViewModel.requestLibraryRefresh()
+                                                                libraryViewModel.loadHomeDashboard()
+                                                                libraryViewModel.loadCurrentBook()
+                                                            }
+                                                        }
+                                                    })
                                                 }
                                             })
                                         },

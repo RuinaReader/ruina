@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material.ExperimentalMaterialApi::class)
+
 package org.eu.nl.syu.yareader.ui.screens.library
 
 import androidx.compose.foundation.background
@@ -12,11 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -43,6 +47,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material.pullrefresh.PullRefreshIndicator
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -102,6 +109,7 @@ fun LibraryScreen(
     var isLibrarySelectionMode by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
+    val isLoading by libraryViewModel.isLoading.collectAsState()
     val destinations = listOf(
         BottomDestination(stringResource(R.string.tab_home), Icons.Outlined.Home),
         BottomDestination(stringResource(R.string.tab_ebooks), Icons.AutoMirrored.Outlined.MenuBook),
@@ -232,16 +240,17 @@ private fun HomeDashboardScreen(
             )
         }
         item {
-                if (currentBook != null) {
-                    currentBook?.let { book ->
-                        LibraryBookItem(
-                            book = book,
-                            bookCoverManager = bookCoverManager,
+            if (currentBook != null) {
+                currentBook?.let { book ->
+                    LibraryBookItem(
+                        book = book,
+                        bookCoverManager = bookCoverManager,
                         coverHeight = 132.dp,
                         isSelectionMode = false,
                         selected = false,
                         onClick = { onOpenBook(book) },
-                        onLongClick = { onOpenBookInfo(book) }
+                        onLongClick = { onOpenBookInfo(book) },
+                        seriesBooks = null
                     )
                 }
             } else {
@@ -334,12 +343,14 @@ private fun LibraryTabScreen(
     onOpenBrowse: () -> Unit
 ) {
     var isFabExpanded by remember { mutableStateOf(false) }
+    val isLoading by viewModel.isLoading.collectAsState()
+    val refreshState = rememberPullRefreshState(isLoading, onRefresh = { viewModel.requestLibraryRefresh() })
     LaunchedEffect(isSelectionMode) {
         if (isSelectionMode) {
             isFabExpanded = false
         }
     }
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().pullRefresh(refreshState)) {
         LibraryCatalogScreen(
             activity = activity,
             viewModel = viewModel,
@@ -349,6 +360,12 @@ private fun LibraryTabScreen(
             onOpenBookInfo = onOpenBookInfo,
             onDeleteBooks = onDeleteBooks,
             onSelectionModeChanged = onSelectionModeChanged
+        )
+
+        PullRefreshIndicator(
+            refreshing = isLoading,
+            state = refreshState,
+            modifier = Modifier.align(Alignment.TopCenter)
         )
 
         if (isFabExpanded) {
