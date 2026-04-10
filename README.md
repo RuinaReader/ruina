@@ -5,7 +5,7 @@ It uses [crengine-ng](https://gitlab.com/coolreader-ng/crengine-ng) for document
 
 ## Highlights
 
-- Broad format support: fb2, fb3, epub, doc, docx, odt, rtf, pdb, mobi, txt, html, Markdown, chm, and tcr
+- Broad format support: fb2, fb3, epub, doc, docx, odt, rtf, pdb, mobi, txt, html, Markdown, chm, tcr and pdf (experimental)
 - Reader features for fonts, hyphenation, bookmarks, contents navigation, page animations, and text selection
 - Library, recent books, search, filtering, and audiobook-related screens
 - Optional built-in file manager in the default and F-Droid variants
