@@ -9,12 +9,14 @@ variables:
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   ANDROID_HOME: "$CI_PROJECT_DIR/android-sdk"
   ANDROID_SDK_ROOT: "$CI_PROJECT_DIR/android-sdk"
+  GIT_DEPTH: "0"
 
 stages:
   - prepare
   - build-thirdparty
   - build-crengine
   - build-app
+  - release
 
 before_script:
   - export DEBIAN_FRONTEND=noninteractive
@@ -71,8 +73,31 @@ build-app:
     - export ANDROID_HOME=$CI_PROJECT_DIR/android-sdk
     - export ANDROID_SDK_ROOT=$CI_PROJECT_DIR/android-sdk
     - chmod +x ./gradlew
+    - export COMMIT_COUNT="$(git rev-list --count HEAD)"
+    - export BETA_TAG="${COMMIT_COUNT}-beta"
+    - printf '%s' "$BETA_TAG" > beta-tag.txt
     - ./gradlew --no-daemon -Pandroid.injected.abiFilters=arm64-v8a assembleDefaultDebug
   artifacts:
     paths:
-      - $CI_PROJECT_DIR/app/build/outputs/apk/default/debug/app-default-debug.apk
+      - app/build/outputs/apk/default/debug/*.apk
+      - beta-tag.txt
     expire_in: 7 days
+  
+release-beta:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  before_script: []
+  needs:
+    - job: build-app
+      artifacts: true
+  script:
+    - export BETA_TAG="$(cat beta-tag.txt)"The application is built in debug mode with debugging information
+    - |
+      release-cli create \
+        --name "$BETA_TAG" \
+        --tag-name "$BETA_TAG" \
+        --ref "$CI_COMMIT_SHA" \
+        --tag-message "Prerelease beta build. These builds may contain bugs, and features and functions may change, be added, or removed at any point in time.\n\n Application is built in debug mode with debugging information." \
+        --description "Prerelease beta build. These builds may contain bugs, and features and functions may change, be added, or removed at any point in time.\n\n Application is built in debug mode with debugging information."
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,9 +43,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -119,7 +122,8 @@ internal fun LibraryBookItem(
                     Text(
                         text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (authorsText.isNotEmpty()) {
                         Text(
@@ -271,26 +275,13 @@ private fun LibrarySeriesMetaInfo(seriesBooks: List<BookInfo>) {
             text = seriesName.ifEmpty { stringResource(R.string.series) },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LinearProgressIndicator(
-                progress = { (seriesProgress.percentHundredths / 10000f).coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(6.dp),
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "${formatProgressPercent(seriesProgress.percentHundredths)}%",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(64.dp)
-            )
-        }
+        ProgressBarWithPercentage(
+            percentHundredths = seriesProgress.percentHundredths,
+            modifier = Modifier.fillMaxWidth()
+        )
         Text(
             text = "$totalBooks books",
             style = MaterialTheme.typography.bodySmall,
@@ -309,30 +300,76 @@ internal fun findSeriesCoverBook(seriesBooks: List<BookInfo>): BookInfo? {
 
 @Composable
 private fun LibraryBookProgress(percentHundredths: Int) {
+    ProgressBarWithPercentage(
+        percentHundredths = percentHundredths,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun ProgressBarWithPercentage(
+    percentHundredths: Int,
+    modifier: Modifier = Modifier
+) {
     val progress = (percentHundredths.toFloat() / 10000f).coerceIn(0f, 1f)
     val progressLabel = "${formatProgressPercent(percentHundredths)}%"
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+    val fillColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val fillTextColor = MaterialTheme.colorScheme.onPrimary
+    val trackTextColor = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+    BoxWithConstraints(
+        modifier = modifier.height(18.dp),
+        contentAlignment = Alignment.CenterStart
     ) {
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .weight(1f)
-                .height(6.dp),
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "($progressLabel)",
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.End,
-            modifier = Modifier.width(64.dp)
-        )
+        val density = LocalDensity.current
+        val barWidthPx = with(density) { maxWidth.toPx() }
+        val fillWidthPx = barWidthPx * progress
+
+        androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
+            val cornerRadius = size.height / 2f
+            drawRoundRect(color = trackColor, cornerRadius = CornerRadius(cornerRadius, cornerRadius))
+            val fillWidth = size.width * progress
+            if (fillWidth > 0f) {
+                drawRoundRect(
+                    color = fillColor,
+                    size = androidx.compose.ui.geometry.Size(fillWidth, size.height),
+                    cornerRadius = CornerRadius(cornerRadius, cornerRadius)
+                )
+            }
+        }
+
+        Box(modifier = Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = progressLabel,
+                style = labelStyle,
+                color = fillTextColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawWithContent {
+                        clipRect(left = 0f, top = 0f, right = fillWidthPx, bottom = size.height) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+            )
+            Text(
+                text = progressLabel,
+                style = labelStyle,
+                color = trackTextColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawWithContent {
+                        clipRect(left = fillWidthPx, top = 0f, right = size.width, bottom = size.height) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+            )
+        }
     }
 }
 
