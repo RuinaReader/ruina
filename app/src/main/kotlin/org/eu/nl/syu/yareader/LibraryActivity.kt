@@ -1358,26 +1358,16 @@ open class LibraryActivity : AppCompatActivity() {
                             val currentRoute = readerRouteState
                             if (currentRoute == null) {
                                 if (resolvingLastBook) {
-                                    val loadingState = readerViewModel.bookLoadingState.value
-                                    val resolvedLoadingState = if (loadingState.visible) {
-                                        loadingState
-                                    } else {
-                                        ReaderViewModel.ReaderLoadingUiState(
-                                            visible = true,
-                                            phase = ReaderViewModel.ReaderLoadingPhase.ResolvingSource,
-                                            message = getString(R.string.loading),
-                                            progress = 0,
-                                            indeterminate = true,
-                                            filePath = restoredReaderPathRaw.orEmpty()
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(MaterialTheme.colorScheme.surface)
-                                    ) {
-                                        ReaderLoadingScreen(state = resolvedLoadingState)
-                                    }
+                                    ReaderLoadingScreen(
+                                        state = readerViewModel.bookLoadingState.value.takeIf { it.visible }
+                                            ?: ReaderViewModel.ReaderLoadingUiState(
+                                                visible = true,
+                                                phase = ReaderViewModel.ReaderLoadingPhase.ResolvingSource,
+                                                progress = 0,
+                                                indeterminate = true,
+                                                filePath = restoredReaderPathRaw.orEmpty()
+                                            )
+                                    )
                                 } else {
                                     LaunchedEffect(Unit) {
                                         navController.navigate(LibraryRoutes.Library) {

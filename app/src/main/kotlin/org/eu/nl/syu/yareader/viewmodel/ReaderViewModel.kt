@@ -28,6 +28,7 @@ import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
+import org.eu.nl.syu.yareader.ui.screens.loading.LoadingUiState
 import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -77,16 +78,24 @@ class ReaderViewModel(
 
     data class ReaderLoadingUiState(
         val visible: Boolean = false,
-        val phase: ReaderLoadingPhase = ReaderLoadingPhase.Idle,
-        val message: String = "",
-        val progress: Int = 0,
-        val indeterminate: Boolean = true,
+        override val phase: ReaderLoadingPhase = ReaderLoadingPhase.Idle,
+        override val message: String = "",
+        override val defaultMessage: String = "Opening book",
+        override val progress: Int = 0,
+        override val indeterminate: Boolean = true,
         val filePath: String = "",
         val title: String? = null,
         val authors: String? = null,
         val format: String? = null,
-        val errorMessage: String? = null
-    )
+        override val errorMessage: String? = null
+    ) : LoadingUiState<ReaderLoadingPhase>
+    {
+        override val isComplete: Boolean
+            get() = phase == ReaderLoadingPhase.Ready
+
+        override val isFailed: Boolean
+            get() = phase == ReaderLoadingPhase.Failed
+    }
 
     private val _bookLoadingState = mutableStateOf(ReaderLoadingUiState())
     val bookLoadingState: State<ReaderLoadingUiState> = _bookLoadingState

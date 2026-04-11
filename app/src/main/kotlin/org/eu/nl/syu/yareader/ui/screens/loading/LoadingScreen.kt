@@ -84,20 +84,16 @@ data class LoadingScreenStep<T : Any>(
 @Composable
 fun <T : Any> LoadingScreen(
     title: String,
-    message: String,
+    state: LoadingUiState<T>,
     steps: List<LoadingScreenStep<T>> = emptyList(),
-    currentPhase: T? = null,
-    progress: Int = 0,
-    indeterminate: Boolean = true,
-    errorMessage: String? = null,
     modifier: Modifier = Modifier,
     backgroundColor: Color = MaterialTheme.colorScheme.surface,
     contentPadding: PaddingValues = LoadingScreenDefaults.ContentPadding,
     stepRowSpacing: Dp = LoadingScreenDefaults.StepRowSpacing,
     progressPresentation: LoadingProgressPresentation = LoadingProgressPresentation.Default,
     progressIndicator: @Composable (() -> Unit)? = null,
-    isCompletePhase: (T) -> Boolean = { false },
-    isFailedPhase: (T) -> Boolean = { false },
+    isCompletePhase: (T) -> Boolean = { state.isComplete },
+    isFailedPhase: (T) -> Boolean = { state.isFailed },
     showStepBackground: Boolean = false,
     stepContainerSize: Dp = LoadingScreenDefaults.StepContainerSize,
     stepIconSize: Dp = LoadingScreenDefaults.StepIconSize,
@@ -109,7 +105,7 @@ fun <T : Any> LoadingScreen(
     titleStyle: TextStyle = MaterialTheme.typography.headlineMedium,
     messageStyle: TextStyle = MaterialTheme.typography.titleMedium,
     content: @Composable ColumnScope.() -> Unit = {}
-) {
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -122,7 +118,7 @@ fun <T : Any> LoadingScreen(
                 .padding(contentPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(stepRowSpacing)
-        ) {
+            ) {
             Text(
                 text = title,
                 style = titleStyle,
@@ -132,9 +128,9 @@ fun <T : Any> LoadingScreen(
             )
 
             Text(
-                text = message.ifBlank { "Loading" },
+                text = state.message.ifBlank { state.defaultMessage.ifBlank { "Loading" } },
                 style = messageStyle,
-                color = if (errorMessage != null) {
+                color = if (state.errorMessage != null) {
                     MaterialTheme.colorScheme.error
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -147,8 +143,8 @@ fun <T : Any> LoadingScreen(
             if (steps.isNotEmpty()) {
                 LoadingStepRow(
                     steps = steps,
-                    currentPhase = currentPhase,
-                    progress = progress,
+                    currentPhase = state.phase,
+                    progress = state.progress,
                     isCompletePhase = isCompletePhase,
                     isFailedPhase = isFailedPhase,
                     showStepBackground = showStepBackground,
@@ -163,13 +159,13 @@ fun <T : Any> LoadingScreen(
             }
 
             LoadingProgressArea(
-                progress = progress,
-                indeterminate = indeterminate,
+                progress = state.progress,
+                indeterminate = state.indeterminate,
                 presentation = progressPresentation,
                 progressIndicator = progressIndicator
             )
 
-            errorMessage?.let {
+            state.errorMessage?.let {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodyMedium,

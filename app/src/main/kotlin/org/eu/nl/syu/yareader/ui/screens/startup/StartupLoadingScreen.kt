@@ -18,52 +18,27 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoFixHigh
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.ViewModule
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingProgressPresentation
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreenDefaults
-import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreenStep
+import org.eu.nl.syu.yareader.ui.screens.loading.startupLoadingSteps
 import org.eu.nl.syu.yareader.viewmodel.StartupPhase
 import org.eu.nl.syu.yareader.viewmodel.StartupUiState
 
 @Composable
 fun StartupLoadingScreen(state: StartupUiState) {
-    val steps = listOf(
-        LoadingScreenStep("Launch", Icons.Outlined.PlayArrow, StartupPhase.ResolvingIntent),
-        LoadingScreenStep("Settings", Icons.Outlined.Settings, StartupPhase.LoadingSettings),
-        LoadingScreenStep("DB", Icons.Outlined.Storage, StartupPhase.BindingDatabase),
-        LoadingScreenStep("Engine", Icons.Outlined.AutoFixHigh, StartupPhase.InitializingEngine),
-        LoadingScreenStep("Storage", Icons.Outlined.FolderOpen, StartupPhase.ScanningStorage),
-        LoadingScreenStep("UI", Icons.Outlined.ViewModule, StartupPhase.PreparingUi),
-    )
-
     LoadingScreen(
         title = stringResource(R.string.app_name),
-        message = state.message.ifBlank { "Starting up" },
-        steps = steps,
-        currentPhase = state.phase,
-        progress = state.progress,
-        indeterminate = state.indeterminate,
-        errorMessage = state.errorMessage,
-        backgroundColor = MaterialTheme.colorScheme.surface,
-        contentPadding = LoadingScreenDefaults.StartupContentPadding,
+        state = state,
+        steps = startupLoadingSteps(),
         progressPresentation = LoadingProgressPresentation.IndicatorOnly,
-        progressIndicator = { CircularProgressIndicator() },
-        isFailedPhase = { it == StartupPhase.Failed },
         isCompletePhase = { it == StartupPhase.Ready },
+        isFailedPhase = { it == StartupPhase.Failed },
         showStepBackground = true,
-        stepContainerSize = LoadingScreenDefaults.StepContainerSize,
-        stepIconSize = LoadingScreenDefaults.StartupStepIconSize
+        stepIconSize = LoadingScreenDefaults.StartupStepIconSize,
+        contentPadding = LoadingScreenDefaults.StartupContentPadding
     )
 }

@@ -18,6 +18,8 @@
 
 package org.eu.nl.syu.yareader.viewmodel
 
+import org.eu.nl.syu.yareader.ui.screens.loading.LoadingUiState
+
 enum class StartupPhase {
     Idle,
     ResolvingIntent,
@@ -31,15 +33,19 @@ enum class StartupPhase {
 }
 
 data class StartupUiState(
-    val phase: StartupPhase = StartupPhase.Idle,
-    val message: String = "",
-    val progress: Int = 0,
-    val indeterminate: Boolean = true,
-    val errorMessage: String? = null,
-) {
-    val isReady: Boolean
+    override val phase: StartupPhase = StartupPhase.Idle,
+    override val message: String = "",
+    override val defaultMessage: String = "Starting up",
+    override val progress: Int = 0,
+    override val indeterminate: Boolean = true,
+    override val errorMessage: String? = null,
+) : LoadingUiState<StartupPhase> {
+    override val isComplete: Boolean
         get() = phase == StartupPhase.Ready
 
-    val isFailed: Boolean
+    override val isFailed: Boolean
         get() = phase == StartupPhase.Failed
+
+    val isReady: Boolean
+        get() = isComplete
 }
