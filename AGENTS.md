@@ -183,3 +183,8 @@ dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
     }
 })
 ```
+
+## The engine
+
+The engine is cloned under `tools/crengine-ng-build/git-src/crengine-ng`, and should be verified to be up to date
+before usage or edits.

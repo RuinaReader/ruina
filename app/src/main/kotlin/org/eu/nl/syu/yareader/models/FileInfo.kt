@@ -334,7 +334,7 @@ class FileInfo : Parcelable {
             return false
         if (isDirectory)
             return false
-        val fullPath = pathNameWA ?: return false
+        val fullPath = normalizeStreamPath(pathNameWA ?: return false)
         if (!fullPath.startsWith(STREAM_PATH_PREFIX))
             return isFileExists
         val docFile = findStreamDocFile(context, fullPath)
@@ -346,7 +346,7 @@ class FileInfo : Parcelable {
             return false
         if (isDirectory)
             return false
-        val fullPath = pathNameWA ?: return false
+        val fullPath = normalizeStreamPath(pathNameWA ?: return false)
         if (!fullPath.startsWith(STREAM_PATH_PREFIX))
             return isFileReadable
         val docFile = findStreamDocFile(context, fullPath) ?: return false
@@ -362,12 +362,17 @@ class FileInfo : Parcelable {
     fun getReadableUri(context: Context): Uri? {
         if (isRestoredPlaceholder)
             return null
-        val fullPath = pathNameWA ?: return null
+        val fullPath = normalizeStreamPath(pathNameWA ?: return null)
         if (fullPath.startsWith("restored://"))
             return null
         if (!fullPath.startsWith(STREAM_PATH_PREFIX))
             return Uri.Builder().scheme("file").path(fullPath).build()
-        return findStreamDocFile(context, fullPath)?.uri
+        val docFile = findStreamDocFile(context, fullPath)
+        if (docFile == null) {
+            log.warn("getReadableUri(): stream path could not be resolved: $fullPath")
+            return null
+        }
+        return docFile.uri
     }
 
     /**
@@ -501,6 +506,10 @@ class FileInfo : Parcelable {
         private val streamCacheLock = Any()
         private val streamRootCache = HashMap<String, DocumentFile?>()
 
+        private fun normalizeStreamPath(path: String): String {
+            return if (path.startsWith("/stream:/")) path.removePrefix("/") else path
+        }
+
         @JvmField
         val CREATOR: Parcelable.Creator<FileInfo?> = object : Parcelable.Creator<FileInfo?> {
             override fun createFromParcel(parcel: Parcel): FileInfo {
@@ -546,7 +555,8 @@ class FileInfo : Parcelable {
         }
 
         private fun findStreamDocFile(context: Context, streamPath: String): DocumentFile? {
-            val relPath = streamPath.removePrefix(STREAM_PATH_PREFIX).trimStart('/')
+            val normalizedPath = normalizeStreamPath(streamPath)
+            val relPath = normalizedPath.removePrefix(STREAM_PATH_PREFIX).trimStart('/')
             if (relPath.isEmpty())
                 return null
             val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -564,15 +574,28 @@ class FileInfo : Parcelable {
             } catch (_: Exception) {
                 null
             } ?: return null
-            var current: DocumentFile? = root
-            for (segment in relPath.split('/')) {
-                if (segment.isEmpty())
-                    continue
-                current = current?.findFile(segment)
-                if (current == null)
-                    return null
+            fun resolve(relativePath: String): DocumentFile? {
+                var current: DocumentFile? = root
+                for (segment in relativePath.split('/')) {
+                    if (segment.isEmpty())
+                        continue
+                    current = current?.findFile(segment)
+                    if (current == null)
+                        return null
+                }
+                return current
             }
-            return current
+
+            resolve(relPath)?.let { return it }
+            if (relPath.startsWith("files/")) {
+                val trimmed = relPath.removePrefix("files/")
+                resolve(trimmed)?.let {
+                    log.verbose("findStreamDocFile(): resolved fallback path for $normalizedPath via $trimmed")
+                    return it
+                }
+            }
+            log.warn("findStreamDocFile(): could not resolve stream path $normalizedPath using syncDir=$syncDirUriString")
+            return null
         }
     }
 }

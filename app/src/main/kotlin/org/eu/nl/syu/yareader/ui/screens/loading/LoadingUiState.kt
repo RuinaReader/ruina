@@ -25,6 +25,7 @@ interface LoadingUiState<P : Any> {
     val progress: Int
     val indeterminate: Boolean
     val errorMessage: String?
+    val errorDetails: String?
     val isComplete: Boolean
     val isFailed: Boolean
 }

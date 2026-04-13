@@ -1613,7 +1613,7 @@ class ReaderView : SurfaceView, Recyclable {
         bookInfo: BookInfo,
         private val mmInputStream: InputStream?,
         private val mmDoneRunnable: Runnable?,
-        private val mmErrorRunnable: Runnable?
+        private val mmErrorRunnable: ((Exception) -> Unit)?
     ) : EngineTask() {
         private val mmPathNameWA: String
         private var mmDocBinaryData: ByteArray? = null
@@ -1819,7 +1819,7 @@ class ReaderView : SurfaceView, Recyclable {
             activityControl?.showToast(R.string.error_while_opening, e.toString())
             mmErrorRunnable?.let {
                 log.error("LoadDocumentTask: Calling error handler")
-                it.run()
+                it.invoke(e)
             }
         }
 
@@ -2923,7 +2923,7 @@ class ReaderView : SurfaceView, Recyclable {
     fun loadDocument(
         fileName: String,
         doneRunnable: Runnable? = null,
-        errorRunnable: Runnable? = null
+        errorRunnable: ((Exception) -> Unit)? = null
     ): Boolean {
         BackgroundThread.ensureGUI()
         log.info("loadDocument($fileName)")
@@ -2934,7 +2934,7 @@ class ReaderView : SurfaceView, Recyclable {
         stream: InputStream,
         streamName: String,
         doneRunnable: Runnable? = null,
-        errorRunnable: Runnable? = null
+        errorRunnable: ((Exception) -> Unit)? = null
     ): Boolean {
         BackgroundThread.ensureGUI()
         log.info("loadDocument($streamName)")
@@ -2944,7 +2944,7 @@ class ReaderView : SurfaceView, Recyclable {
     fun loadDocument(
         fileInfo: FileInfo,
         doneRunnable: Runnable?,
-        errorRunnable: Runnable?
+        errorRunnable: ((Exception) -> Unit)?
     ): Boolean {
         log.verbose("loadDocument(file: ${fileInfo.pathNameWA})")
         saveCurrentBookInfo()
@@ -3014,7 +3014,7 @@ class ReaderView : SurfaceView, Recyclable {
         stream: InputStream,
         fileInfo: FileInfo,
         doneRunnable: Runnable? = null,
-        errorRunnable: Runnable? = null
+        errorRunnable: ((Exception) -> Unit)? = null
     ): Boolean {
         log.verbose("loadDocument(stream: ${fileInfo.pathNameWA})")
         saveCurrentBookInfo()

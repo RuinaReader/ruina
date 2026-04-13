@@ -35,6 +35,7 @@ import java.util.zip.GZIPOutputStream
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.models.DocumentFormat
+import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -366,12 +367,13 @@ object ReadingInfoBackup {
     fun settingsToJson(sharedPreferences: SharedPreferences): JSONObject {
         val settingsJson = JSONObject()
         for ((key, value) in sharedPreferences.all) {
+            val normalizedKey = SettingsPrefs.normalizeKey(key)
             if (value is Set<*>) {
                 val array = JSONArray()
                 value.filterIsInstance<String>().forEach { array.put(it) }
-                settingsJson.put(key, array)
+                settingsJson.put(normalizedKey, array)
             } else {
-                settingsJson.put(key, value)
+                settingsJson.put(normalizedKey, value)
             }
         }
         return settingsJson
@@ -379,21 +381,22 @@ object ReadingInfoBackup {
 
     fun applySettings(editor: SharedPreferences.Editor, settingsJson: JSONObject) {
         for (key in settingsJson.keys()) {
+            val normalizedKey = SettingsPrefs.normalizeKey(key)
             val value = settingsJson.get(key)
             when (value) {
-                JSONObject.NULL -> editor.remove(key)
-                is Boolean -> editor.putString(key, value.toString())
-                is Byte, is Short, is Int, is Long, is Float, is Double, is Number -> editor.putString(key, value.toString())
+                JSONObject.NULL -> editor.remove(normalizedKey)
+                is Boolean -> editor.putString(normalizedKey, value.toString())
+                is Byte, is Short, is Int, is Long, is Float, is Double, is Number -> editor.putString(normalizedKey, value.toString())
                 is JSONArray -> {
                     val values = LinkedHashSet<String>(value.length())
                     for (i in 0 until value.length()) {
                         val item = value.optString(i).trim()
                         if (item.isNotEmpty()) values.add(item)
                     }
-                    editor.putStringSet(key, values)
+                    editor.putStringSet(normalizedKey, values)
                 }
-                is String -> editor.putString(key, value)
-                else -> editor.putString(key, value.toString())
+                is String -> editor.putString(normalizedKey, value)
+                else -> editor.putString(normalizedKey, value.toString())
             }
         }
     }

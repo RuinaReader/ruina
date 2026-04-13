@@ -687,6 +687,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private fun importSettingsJson(settingsJson: JSONObject) {
         val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
         val editor = appPrefs.edit()
+        log.info("importSettingsJson(): keys=${settingsJson.keys().asSequence().toList()}")
         ReadingInfoBackup.applySettings(editor, settingsJson)
         editor.apply()
         loadSettings()

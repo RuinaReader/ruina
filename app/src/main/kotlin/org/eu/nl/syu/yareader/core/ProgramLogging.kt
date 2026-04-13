@@ -32,8 +32,8 @@ import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -41,11 +41,14 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
 object ProgramLogging {
     private val log = SRLog.create("proglog")
     private val lock = Any()
+    @Volatile
+    private var currentEngineLevelValue = SettingsManager.LoggingLevel.VERBOSE
 
     fun syncFromProperties(context: Context, properties: SRProperties) {
         val level = SettingsManager.LoggingLevel.fromCode(
             properties.getProperty(PropNames.App.LOGGING_LEVEL)
         ) ?: SettingsManager.LoggingLevel.VERBOSE
+        currentEngineLevelValue = level
         SRLog.setMinimumPriority(level.androidPriority)
         applyEngineLevel(level)
 
@@ -53,18 +56,18 @@ object ProgramLogging {
     }
 
     fun applyEngineLevel(level: SettingsManager.LoggingLevel) {
+        currentEngineLevelValue = level
         synchronized(lock) {
             runCatching {
-                val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-                try {
-                    engineObjects.crEngineNGBinding?.setLogLevel(level.engineLevel)
-                } finally {
-                    ReaderEngineObjectsAccessor.releaseEngineObject(engineObjects)
-                }
+                ReaderEngineObjectsAccessor.peekEngineObjects()?.crEngineNGBinding?.setLogLevel(level.engineLevel)
             }.onFailure {
                 log.warn("Unable to apply engine log level", it)
             }
         }
+    }
+
+    fun currentEngineLevel(): SettingsManager.LoggingLevel {
+        return currentEngineLevelValue
     }
 
     fun startFileLogging(context: Context, properties: SRProperties): Boolean {

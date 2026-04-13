@@ -87,7 +87,8 @@ class ReaderViewModel(
         val title: String? = null,
         val authors: String? = null,
         val format: String? = null,
-        override val errorMessage: String? = null
+        override val errorMessage: String? = null,
+        override val errorDetails: String? = null
     ) : LoadingUiState<ReaderLoadingPhase>
     {
         override val isComplete: Boolean
@@ -123,7 +124,8 @@ class ReaderViewModel(
             title = title,
             authors = authors,
             format = format,
-            errorMessage = null
+            errorMessage = null,
+            errorDetails = null
         )
     }
 
@@ -158,7 +160,8 @@ class ReaderViewModel(
             message = if (current.message.isBlank()) "Ready" else current.message,
             progress = 100,
             indeterminate = false,
-            errorMessage = null
+            errorMessage = null,
+            errorDetails = null
         )
         hideBookLoadingJob = viewModelScope.launch {
             delay(220)
@@ -167,7 +170,7 @@ class ReaderViewModel(
         }
     }
 
-    fun failBookLoading(message: String) {
+    fun failBookLoading(message: String, errorDetails: String? = null) {
         hideBookLoadingJob?.cancel()
         val current = _bookLoadingState.value
         _bookLoadingState.value = current.copy(
@@ -176,7 +179,8 @@ class ReaderViewModel(
             message = "Unable to open book",
             progress = 0,
             indeterminate = false,
-            errorMessage = message
+            errorMessage = message,
+            errorDetails = errorDetails
         )
     }
 

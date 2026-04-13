@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader.navigation
 
 import org.eu.nl.syu.yareader.LibraryActivity
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.settings.PropNames
 
 sealed interface StartupDecision {
@@ -30,9 +31,11 @@ sealed interface StartupDecision {
 
 object StartupRouteResolver {
 
+    private val log = SRLog.create("startup.route")
+
     fun resolve(startupAction: Int): StartupDecision {
         val normalizedAction = normalize(startupAction)
-        return when (normalizedAction) {
+        val decision = when (normalizedAction) {
             PropNames.App.STARTUP_ACTION_LIBRARY -> StartupDecision.Navigate(
                 event = AppNavigationEvent.OpenLibrary(
                     pageNo = 1,
@@ -62,6 +65,8 @@ object StartupRouteResolver {
                 closeCurrentAfterNavigate = true
             )
         }
+        log.info("resolve(): startupAction=$startupAction normalized=$normalizedAction decision=$decision")
+        return decision
     }
 
     private fun normalize(startupAction: Int): Int {

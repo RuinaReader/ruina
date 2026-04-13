@@ -39,6 +39,7 @@ data class StartupUiState(
     override val progress: Int = 0,
     override val indeterminate: Boolean = true,
     override val errorMessage: String? = null,
+    override val errorDetails: String? = null,
 ) : LoadingUiState<StartupPhase> {
     override val isComplete: Boolean
         get() = phase == StartupPhase.Ready

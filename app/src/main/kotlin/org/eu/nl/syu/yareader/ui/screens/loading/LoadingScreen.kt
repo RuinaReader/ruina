@@ -204,6 +204,17 @@ fun <T : Any> LoadingScreen(
                     textAlign = TextAlign.Center
                 )
             }
+
+            state.errorDetails?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

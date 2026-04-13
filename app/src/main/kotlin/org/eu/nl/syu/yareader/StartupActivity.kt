@@ -29,8 +29,11 @@ import org.eu.nl.syu.yareader.navigation.StartupDecision
 import org.eu.nl.syu.yareader.navigation.StartupRouteResolver
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.core.SRLog
 
 class StartupActivity : LibraryActivity() {
+
+    private val log = SRLog.create("startup.activity")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (savedInstanceState == null && intent?.action == Intent.ACTION_VIEW && !hasLibraryNavigationExtras(intent)) {
@@ -57,12 +60,21 @@ class StartupActivity : LibraryActivity() {
 
         val settingsManager = SettingsManager(this)
         val startupAction = settingsManager.properties.getInt(PropNames.App.STARTUP_ACTION, 0)
+        log.info(
+            "onCreate(): startupAction=$startupAction, intentAction=${intent?.action}, " +
+                "hasExtras=${hasLibraryNavigationExtras(intent)}, savedState=${savedInstanceState != null}"
+        )
         val startupDecision = StartupRouteResolver.resolve(startupAction)
+        log.info("onCreate(): startupDecision=$startupDecision")
 
         when (startupDecision) {
             is StartupDecision.Navigate -> {
                 when (val event = startupDecision.event) {
                     is AppNavigationEvent.OpenLibrary -> {
+                        log.info(
+                            "onCreate(): open library pageNo=${event.pageNo}, launchSource=${event.launchSource}, " +
+                                "returnTarget=${event.returnTarget}, initialRoute=${event.initialRoute}, " +
+                                "startupMode=${event.readerStartupMode}, initialBookPath=${event.initialBookPath.isNullOrBlank()}")
                         setIntent(Intent(intent).apply {
                             putExtra(LibraryActivity.EXTRA_PAGE_NO, event.pageNo)
                             putExtra(LibraryActivity.EXTRA_LAUNCH_SOURCE, event.launchSource.name)
@@ -79,6 +91,7 @@ class StartupActivity : LibraryActivity() {
                     }
 
                     else -> {
+                        log.info("onCreate(): direct navigation event=$event")
                         NavigationCoordinator.navigate(this, event)
                         if (startupDecision.closeCurrentAfterNavigate) {
                             NavigationCoordinator.navigate(this, AppNavigationEvent.CloseCurrent)

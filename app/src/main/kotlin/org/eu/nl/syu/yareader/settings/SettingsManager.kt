@@ -275,6 +275,7 @@ class SettingsManager(var context: Context) {
 
     private fun loadSettings() {
         val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        SettingsPrefs.migrateSharedPreferences(appPrefs)
         for ((key, value) in appPrefs.all) {
             properties.setProperty(key, value?.toString() ?: "")
         }
@@ -360,10 +361,11 @@ class SettingsManager(var context: Context) {
     }
 
     fun setSetting(name: String, value: String, notify: Boolean) {
-        if (value == properties.getProperty(name))
+        val normalizedName = SettingsPrefs.normalizeKey(name)
+        if (value == properties.getProperty(normalizedName))
             return
         val props = SRProperties(properties)
-        props.setProperty(name, value)
+        props.setProperty(normalizedName, value)
         setSettings(props, notify)
     }
 
@@ -380,11 +382,11 @@ class SettingsManager(var context: Context) {
     }
 
     fun getSetting(name: String): String? {
-        return properties.getProperty(name)
+        return properties.getProperty(SettingsPrefs.normalizeKey(name))
     }
 
     fun getSetting(name: String, defaultValue: String): String {
-        return properties.getProperty(name, defaultValue)
+        return properties.getProperty(SettingsPrefs.normalizeKey(name), defaultValue)
     }
 
     fun notifySettingsChanged() {
