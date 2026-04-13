@@ -67,11 +67,11 @@ extern "C" {
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    engineInit_native
- * Signature: ()V
+ * Signature: (II)V
  */
 JNIEXPORT void JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineInit_1native(
-    JNIEnv *, jobject, jint sdk_int) {
+    JNIEnv *, jobject, jint sdk_int, jint log_level) {
   CRJNIEnv::sdk_int = sdk_int;
   // to catch crashes and remove current cache file on crash (SIGSEGV, etc.)
   crSetSignalHandler();
@@ -79,7 +79,7 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineInit_1native(
   crSetFatalErrorHandler(&myFatalErrorHandler);
   // set logger to logcat
   CRLog::setLogger(new CRLogJNIBridge);
-  CRLog::setLogLevel(CRLog::LL_TRACE);
+  CRLog::setLogLevel(static_cast<CRLog::log_level>(log_level));
   // init engine: font manager, etc
   // Don't enumerate installed system fonts.
   InitFontManager(lString8::empty_str, false);

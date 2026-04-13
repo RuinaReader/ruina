@@ -102,6 +102,12 @@ class ReaderEngineObjectsAccessor {
             }
         }
 
+        fun peekEngineObjects(): EngineObjects? {
+            synchronized(mLocker) {
+                return if (mInstanceCount > 0) mData else null
+            }
+        }
+
         fun releaseEngineObject(data: EngineObjects?) {
             synchronized(mLocker) {
                 if (data === mData) {

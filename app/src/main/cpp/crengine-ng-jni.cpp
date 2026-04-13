@@ -55,7 +55,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
 
     // CREngineNGBinding class' native methods.
     static const JNINativeMethod methods1[] = {
-            {"engineInit_native",                  "(I)V",
+            {"engineInit_native",                  "(II)V",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineInit_1native)},
             {"engineCleanup_native",               "()V",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineCleanup_1native)},

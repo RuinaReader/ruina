@@ -35,6 +35,7 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Triplet
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.dictionary.HyphenationDict
 import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -247,7 +248,7 @@ class CREngineNGBinding {
         setLogLevel_native(level)
     }
 
-    private external fun engineInit_native(sdk_int: Int)
+    private external fun engineInit_native(sdk_int: Int, logLevel: Int)
     private external fun engineCleanup_native()
     private external fun setLogLevel_native(level: Int)
     private external fun setCacheDir_native(path: String, size: Long): Boolean
@@ -424,6 +425,6 @@ class CREngineNGBinding {
     }
 
     init {
-        engineInit_native(Build.VERSION.SDK_INT)
+        engineInit_native(Build.VERSION.SDK_INT, ProgramLogging.currentEngineLevel().engineLevel)
     }
 }
