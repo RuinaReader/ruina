@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,17 +30,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -53,9 +55,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -69,7 +72,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -122,19 +128,20 @@ fun LibraryCatalogScreen(
     val sorting by viewModel.sorting.collectAsState()
     val filters by viewModel.filters.collectAsState()
     val allBooks by viewModel.allBooks.collectAsState()
-    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
     val activeFilterCount = filters.size
     val catalogEntries = remember(books, allBooks) { buildCatalogEntries(books, allBooks) }
-
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var filterSessionId by rememberSaveable { mutableStateOf(0) }
     var searchDraft by rememberSaveable(searchQuery) { mutableStateOf(searchQuery) }
+    var searchFocused by remember { mutableStateOf(false) }
     var isSelectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedBookKeys by rememberSaveable { mutableStateOf(setOf<String>()) }
     var showDeleteSelectionDialog by rememberSaveable { mutableStateOf(false) }
     val moveFailures by viewModel.moveFailures.collectAsState()
+    val isSearchExpanded = searchFocused
 
     if (moveFailures.isNotEmpty()) {
         AlertDialog(
@@ -249,73 +256,22 @@ fun LibraryCatalogScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            OutlinedTextField(
-                value = searchDraft,
-                onValueChange = { searchDraft = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = {
-                    MarqueeText(
-                        text = stringResource(R.string.library_searchbar_hint),
-                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = TextUnit.Unspecified),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { viewModel.requestLibraryRefresh() }) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = stringResource(R.string.refresh)
-                            )
-                        }
-                        if (searchDraft.isNotEmpty()) {
-                            IconButton(onClick = {
-                                submitSearch()
-                                keyboardController?.hide()
-                            }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Search,
-                                    contentDescription = stringResource(R.string.action_search)
-                                )
-                            }
-                            IconButton(onClick = {
-                                searchDraft = ""
-                                if (searchQuery.isNotEmpty()) {
-                                    viewModel.updateSearchQuery("")
-                                }
-                            }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Clear,
-                                    contentDescription = stringResource(R.string.clear)
-                                )
-                            }
-                        }
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    submitSearch()
-                    keyboardController?.hide()
-                })
-            )
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .height(56.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box {
-                    TextButton(onClick = { sortMenuExpanded = true }) {
-                        Icon(painterResource(R.drawable.ic_action_sort_desc), contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !isSearchExpanded,
+                    enter = androidx.compose.animation.expandHorizontally() + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.shrinkHorizontally() + androidx.compose.animation.fadeOut()
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ToolbarCircleButton(
+                            onClick = { sortMenuExpanded = true },
+                            contentDescription = stringResource(
                                 when (sorting.sortType) {
                                     DBService.BookSortType.SortByAuthor -> if (sorting.sortDesc) R.string.by_author_descending else R.string.by_author_ascending
                                     DBService.BookSortType.SortByTitle -> if (sorting.sortDesc) R.string.by_title_descending else R.string.by_title_ascending
@@ -323,64 +279,127 @@ fun LibraryCatalogScreen(
                                     DBService.BookSortType.SortByLastReadTime -> if (sorting.sortDesc) R.string.by_reading_date_descending else R.string.by_reading_date_ascending
                                     else -> R.string.by_author_ascending
                                 }
-                            )
+                            ),
+                            painter = painterResource(R.drawable.ic_action_sort_desc)
                         )
-                    }
-                    DropdownMenu(
-                        expanded = sortMenuExpanded,
-                        onDismissRequest = { sortMenuExpanded = false }
-                    ) {
-                        val sortOptions = listOf(
-                            Triple(DBService.BookSortType.SortByAuthor, false, R.string.by_author_ascending),
-                            Triple(DBService.BookSortType.SortByAuthor, true, R.string.by_author_descending),
-                            Triple(DBService.BookSortType.SortByTitle, false, R.string.by_title_ascending),
-                            Triple(DBService.BookSortType.SortByTitle, true, R.string.by_title_descending),
-                            Triple(DBService.BookSortType.SortBySeries, false, R.string.by_series_ascending),
-                            Triple(DBService.BookSortType.SortBySeries, true, R.string.by_series_descending),
-                            Triple(DBService.BookSortType.SortByLastReadTime, false, R.string.by_reading_date_ascending),
-                            Triple(DBService.BookSortType.SortByLastReadTime, true, R.string.by_reading_date_descending)
-                        )
-                        sortOptions.forEach { (type, desc, resId) ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(resId)) },
-                                onClick = {
-                                    viewModel.updateSorting(DBService.BooksSorting(type, desc))
-                                    sortMenuExpanded = false
-                                }
-                            )
-                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
                     }
                 }
 
-                Spacer(Modifier.weight(1f))
+                TextField(
+                    value = searchDraft,
+                        onValueChange = { searchDraft = it },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .onFocusChanged { state ->
+                                searchFocused = state.isFocused
+                                if (!state.isFocused) {
+                                    submitSearch()
+                                }
+                            },
+                        placeholder = {
+                            MarqueeText(
+                                text = stringResource(R.string.library_searchbar_hint),
+                                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = TextUnit.Unspecified),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchDraft.isNotEmpty()) {
+                                IconButton(onClick = {
+                                    searchDraft = ""
+                                    if (searchQuery.isNotEmpty()) {
+                                        viewModel.updateSearchQuery("")
+                                    }
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Clear,
+                                        contentDescription = stringResource(R.string.clear)
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(28.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            submitSearch()
+                            focusManager.clearFocus()
+                        })
+                    )
 
-                if (searchQuery.isEmpty()) {
-                    TextButton(onClick = {
-                        filterSessionId += 1
-                        showFilters = true
-                    }) {
-                        Text(stringResource(R.string.filters))
-                        Spacer(Modifier.width(8.dp))
-                        if (activeFilterCount > 0) {
-                            BadgedBox(
-                                badge = {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !isSearchExpanded,
+                        enter = androidx.compose.animation.expandHorizontally() + androidx.compose.animation.fadeIn(),
+                        exit = androidx.compose.animation.shrinkHorizontally() + androidx.compose.animation.fadeOut()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                        BadgedBox(
+                            badge = {
+                                if (activeFilterCount > 0) {
                                     Badge {
                                         Text(text = if (activeFilterCount > 9) "9+" else activeFilterCount.toString())
                                     }
                                 }
-                            ) {
-                                Icon(painterResource(R.drawable.ic_action_filter), contentDescription = null)
                             }
-                        } else {
-                            Icon(painterResource(R.drawable.ic_action_filter), contentDescription = null)
+                        ) {
+                            ToolbarCircleButton(
+                                onClick = {
+                                    filterSessionId += 1
+                                    showFilters = true
+                                },
+                                contentDescription = stringResource(R.string.filters),
+                                painter = painterResource(R.drawable.ic_action_filter)
+                            )
+                        }
                         }
                     }
-                } else {
-                    Text(
-                        text = stringResource(R.string.searching_results),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
+            Box {
+                DropdownMenu(
+                    expanded = sortMenuExpanded,
+                    onDismissRequest = { sortMenuExpanded = false }
+                ) {
+                    val sortOptions = listOf(
+                        Triple(DBService.BookSortType.SortByAuthor, false, R.string.by_author_ascending),
+                        Triple(DBService.BookSortType.SortByAuthor, true, R.string.by_author_descending),
+                        Triple(DBService.BookSortType.SortByTitle, false, R.string.by_title_ascending),
+                        Triple(DBService.BookSortType.SortByTitle, true, R.string.by_title_descending),
+                        Triple(DBService.BookSortType.SortBySeries, false, R.string.by_series_ascending),
+                        Triple(DBService.BookSortType.SortBySeries, true, R.string.by_series_descending),
+                        Triple(DBService.BookSortType.SortByLastReadTime, false, R.string.by_reading_date_ascending),
+                        Triple(DBService.BookSortType.SortByLastReadTime, true, R.string.by_reading_date_descending)
                     )
+                    sortOptions.forEach { (type, desc, resId) ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(resId)) },
+                            onClick = {
+                                viewModel.updateSorting(DBService.BooksSorting(type, desc))
+                                sortMenuExpanded = false
+                            }
+                        )
+                    }
                 }
             }
 
@@ -476,6 +495,26 @@ private fun CatalogBookItem(
         onSeriesClick = onSeriesClick,
         seriesBooks = seriesBooks
     )
+}
+
+@Composable
+private fun ToolbarCircleButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    painter: Painter
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
+        shadowElevation = 0.dp,
+        modifier = Modifier.size(56.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(painter = painter, contentDescription = contentDescription)
+        }
+    }
 }
 
 private fun buildCatalogEntries(

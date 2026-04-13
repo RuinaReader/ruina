@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Bookmark
@@ -437,6 +438,11 @@ private fun ExpandableLibraryFabMenu(
 ) {
     if (!visible) return
 
+    val fabCollapsedContainerColor = MaterialTheme.colorScheme.primaryContainer
+    val fabExpandedContainerColor = MaterialTheme.colorScheme.primary
+    val fabCollapsedContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val fabExpandedContentColor = MaterialTheme.colorScheme.onPrimary
+
     FloatingActionButtonMenu(
         expanded = expanded,
         modifier = modifier.padding(16.dp),
@@ -444,8 +450,15 @@ private fun ExpandableLibraryFabMenu(
             ToggleFloatingActionButton(
                 checked = expanded,
                 onCheckedChange = onExpandedChanged,
+                containerColor = { progress ->
+                    if (progress < 0.5f) fabCollapsedContainerColor else fabExpandedContainerColor
+                }
             ) {
-                Icon(imageVector = Icons.Filled.Add, contentDescription = stringResource(R.string.import_or_browse))
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.Close else Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.import_or_browse),
+                    tint = if (expanded) fabExpandedContentColor else fabCollapsedContentColor
+                )
             }
         }
     ) {
