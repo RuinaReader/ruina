@@ -7,7 +7,7 @@ ENV PATH="${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platf
 
 # 1. Install Linux Dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    openjdk-17-jdk git cmake curl unzip build-essential \
+    openjdk-25-jdk git cmake curl unzip build-essential \
     pkg-config zlib1g-dev libpng-dev libjpeg-dev libfreetype6-dev \
     libfontconfig1-dev libharfbuzz-dev libfribidi-dev libunibreak-dev \
     libutf8proc-dev libzstd-dev \

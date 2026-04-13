@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libunibreak-dev \
     libutf8proc-dev \
     libzstd-dev \
-    openjdk-17-jdk \
+    openjdk-25-jdk \
     perl \
     pkg-config \
     unzip \

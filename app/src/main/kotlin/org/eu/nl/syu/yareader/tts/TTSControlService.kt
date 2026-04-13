@@ -580,7 +580,7 @@ class TTSControlService : AbstractService("tts") {
                         or PlaybackState.ACTION_SKIP_TO_NEXT
                         or PlaybackState.ACTION_SKIP_TO_PREVIOUS
             )
-        mMediaSession = MediaSession(this, "LxReader TTS").apply {
+        mMediaSession = MediaSession(this, "YAReader TTS").apply {
             setFlags(0)
             setCallback(mMediaSessionCallback)
             setPlaybackState(
@@ -1502,7 +1502,7 @@ class TTSControlService : AbstractService("tts") {
             }
         }
         if (title.isEmpty())
-            title = "LxReader"
+            title = "YAReader"
         val notification: Notification
         val notificationIntent = Intent(this, StartupActivity::class.java).apply {
             putExtra(LibraryActivity.EXTRA_PAGE_NO, 0)
@@ -1521,10 +1521,10 @@ class TTSControlService : AbstractService("tts") {
             if (!mChannelCreated) {
                 val channel = NotificationChannel(
                     NOTIFICATION_CHANNEL_ID,
-                    "LxReader TTS",
+                    "YAReader TTS",
                     NotificationManager.IMPORTANCE_DEFAULT
                 )
-                channel.description = "LxReader TTS control"
+                channel.description = "YAReader TTS control"
                 channel.enableLights(false)
                 channel.enableVibration(false)
                 channel.setSound(null, null)
@@ -2234,7 +2234,7 @@ class TTSControlService : AbstractService("tts") {
         private const val MAX_CONTINUOUS_ERRORS = 3
         private const val INIT_TTS_TIMEOUT = 10000L // 10 sec.
         private const val NOTIFICATION_ID = 1
-        private const val NOTIFICATION_CHANNEL_ID = "LxReader TTS C1"
+        private const val NOTIFICATION_CHANNEL_ID = "YAReader TTS C1"
 
         const val TTS_CONTROL_ACTION_PREPARE = "org.eu.nl.syu.yareader.tts.prepare"
         const val TTS_CONTROL_ACTION_PLAY_PAUSE =

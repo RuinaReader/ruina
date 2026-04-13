@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-LXReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and Material3. It uses crengine-ng as the native rendering engine.
+YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and Material3. It uses crengine-ng as the native rendering engine.
 
 ## Build Commands
 
@@ -22,19 +22,6 @@ LXReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and
 
 # Build all modules
 ./gradlew build
-```
-
-## Testing
-
-```bash
-# Run all unit tests
-./gradlew test
-
-# Run tests for specific flavor
-./gradlew :app:defaultDebugUnitTest
-
-# Run Android instrumentation tests
-./gradlew connectedAndroidTest
 ```
 
 ## Book Info Navigation
@@ -57,7 +44,7 @@ Call sites that create `BookInfoRoute` must pass `bookId = bookInfo.id` whenever
 ### Kotlin Conventions
 
 - Use **Kotlin official code style** (`kotlin.code.style=official` in gradle.properties)
-- Target JVM 21 (`compileSdk = 36`, `minSdk = 23`)
+- Target JVM 25 (`compileSdk = 36`, `minSdk = 23`)
 
 ### Imports
 
