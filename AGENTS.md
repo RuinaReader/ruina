@@ -7,11 +7,14 @@ YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and
 ## Build Commands
 
 ```bash
-# Build debug APK (default flavor)
-./gradlew :app:assembleDefaultDebug
+# Build full debug APK (default flavor)
+./gradlew assembleDefaultDebug
+
+# Compile only kotlin-useful if only kotlin code has been modified
+./gradelw compileDefaultDebugKotlin
 
 # Build release APK (should not be used unless explicitly specified)
-./gradlew :app:assembleDefaultRelease
+./gradlew assembleDefaultRelease
 
 # Build other flavors (should not be used unless explicitly specified)
 ./gradlew :app:assembleGplayDebug
@@ -23,6 +26,42 @@ YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and
 # Build all modules
 ./gradlew build
 ```
+
+## Build Configuration
+
+- **SDK versions**: `compileSdk = 36`, `targetSdk = 35`, `minSdk = 23`
+- **JVM Target**: Java 25
+- **Build flavors**: `default`, `gplay`, `fdroid`
+  - `default` and `fdroid` include internal file manager (`ENABLE_INT_FM = true`)
+  - `gplay` disables internal file manager (`ENABLE_INT_FM = false`)
+- **Crengine-NG**: Uses CREngine-NG native library for book rendering (stable binary builds)
+- **Key dependencies**: Jetpack Compose, Material3, Navigation Compose, Media3 (ExoPlayer)
+
+## Major Features & Services
+
+### Text-to-Speech (TTS)
+
+- Full-featured TTS system with sentence-by-sentence navigation
+- Foreground MediaSession-aware playback service
+- Volume and speech rate control
+- Integrated into reader screens for real-time paragraph highlighting
+
+### Audiobook Playback
+
+- Complete audiobook browser and player
+- Audio metadata and chapter handling
+- Media3/ExoPlayer-based playback service
+- Dedicated screens and ViewModels for audiobook management
+
+### Page Animation
+
+- Realistic page flip animations in reader view
+- Custom animation system for e-reader experience
+
+### Dictionary & Language Support
+
+- Hyphenation support for multiple languages
+- Multilingual text processing
 
 ## Book Info Navigation
 
@@ -90,18 +129,33 @@ Call sites that create `BookInfoRoute` must pass `bookId = bookInfo.id` whenever
 
 ```txt
 org.eu.nl.syu.yareader/
+├── animation/             # Page flip and UI animations
+├── audio/                 # Audiobook infrastructure and models
+├── backup/                # Backup/restore functionality
 ├── db/                    # Database services and contracts
-├── viewmodel/             # ViewModel classes
-├── ui/screens/            # Composable screen functions
-│   ├── library/           # Library/book management screens
-│   ├── reader/            # Reader view screens
-│   ├── settings/          # Settings screen
-│   ├── debug/             # Debug screens
-│   └── onboarding/        # First-run screens
-├── reader/helpers/        # Reader helper classes
-└── backup/                # Backup/restore functionality
+├── dictionary/            # Hyphenation and language support
+├── playback/              # Audio playback service (Media3/ExoPlayer)
+├── reader/
+│   ├── helpers/           # Reader helper classes
+│   └── jni/               # JNI bindings to CREngine-NG
+├── tts/                   # Text-to-Speech service and UI
+├── ui/
+│   ├── screens/
+│   │   ├── audiobooks/    # Audiobook browsing and playback screens
+│   │   ├── debug/         # Debug screens
+│   │   ├── history/       # Reading history screen
+│   │   ├── importexport/  # Import/export functionality UI
+│   │   ├── library/       # Library/book management screens
+│   │   ├── loading/       # Loading screen
+│   │   ├── onboarding/    # First-run screens
+│   │   ├── reader/        # Reader view screens (with TTS/audiobook integration)
+│   │   ├── settings/      # Settings screen
+│   │   └── startup/       # Startup flow screens
+│   └── components/        # Shared UI components
+└── viewmodel/             # ViewModel classes
 
 eu.nl.syu.genrescollection/  # Genre data module
+mygesturedetector/           # Custom gesture detection library
 ```
 
 ## Key Patterns
