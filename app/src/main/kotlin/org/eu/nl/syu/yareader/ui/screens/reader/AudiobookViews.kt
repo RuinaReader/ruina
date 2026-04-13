@@ -21,6 +21,8 @@ package org.eu.nl.syu.yareader.ui.screens.reader
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,8 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -163,12 +163,19 @@ fun AudioPlayerScreen(
                 Icon(Icons.Rounded.Replay10, contentDescription = "Rewind 10 seconds")
             }
 
-            CompositionLocalProvider(LocalIndication provides null) {
-                FloatingActionButton(
-                    onClick = { if (isPlaying) viewModel.pause() else viewModel.play() },
-                    modifier = Modifier.size(72.dp),
-                    containerColor = MaterialTheme.colorScheme.primary
-                ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) {
+                        if (isPlaying) viewModel.pause() else viewModel.play()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
                 if (isBuffering) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary)
                 } else {
@@ -177,7 +184,6 @@ fun AudioPlayerScreen(
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         modifier = Modifier.size(36.dp)
                     )
-                }
                 }
             }
 
