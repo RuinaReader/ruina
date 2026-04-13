@@ -305,37 +305,28 @@ fun SettingsScreen(
 fun CategoryTile(
     icon: ImageVector,
     title: String,
+    iconTint: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit
 ) {
-    Card(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clickable { onClick() },
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-        )
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(16.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(28.dp),
+            tint = iconTint
+        )
+        Spacer(Modifier.width(16.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -394,6 +385,7 @@ fun MainSettings(
                     CategoryTile(
                         icon = Icons.Outlined.Settings,
                         title = stringResource(R.string.general),
+                        iconTint = MaterialTheme.colorScheme.primary,
                         onClick = { onNavigate(SettingsSubScreen.General) }
                     )
                 }
@@ -401,6 +393,7 @@ fun MainSettings(
                     CategoryTile(
                         icon = Icons.Outlined.Palette,
                         title = stringResource(R.string.appearance),
+                        iconTint = MaterialTheme.colorScheme.secondary,
                         onClick = { onNavigate(SettingsSubScreen.Appearance) }
                     )
                 }
@@ -408,6 +401,7 @@ fun MainSettings(
                     CategoryTile(
                         icon = Icons.Outlined.AutoFixHigh,
                         title = stringResource(R.string.rendering),
+                        iconTint = MaterialTheme.colorScheme.tertiary,
                         onClick = { onNavigate(SettingsSubScreen.Rendering) }
                     )
                 }
@@ -415,6 +409,7 @@ fun MainSettings(
                     CategoryTile(
                         icon = Icons.Outlined.TouchApp,
                         title = stringResource(R.string.control),
+                        iconTint = MaterialTheme.colorScheme.error,
                         onClick = { onNavigate(SettingsSubScreen.Controls) }
                     )
                 }
@@ -422,6 +417,7 @@ fun MainSettings(
                     CategoryTile(
                         icon = Icons.Outlined.Headphones,
                         title = stringResource(R.string.read_aloud),
+                        iconTint = MaterialTheme.colorScheme.primary,
                         onClick = { onNavigate(SettingsSubScreen.TTS) }
                     )
                 }
@@ -429,6 +425,7 @@ fun MainSettings(
                     CategoryTile(
                         icon = Icons.Outlined.Sync,
                         title = stringResource(R.string.category_backup_restore),
+                        iconTint = MaterialTheme.colorScheme.secondary,
                         onClick = { onNavigate(SettingsSubScreen.BackupRestore) }
                     )
                 }
@@ -436,6 +433,7 @@ fun MainSettings(
                     CategoryTile(
                         icon = Icons.Outlined.BugReport,
                         title = stringResource(R.string.title_debug),
+                        iconTint = MaterialTheme.colorScheme.tertiary,
                         onClick = { onNavigate(SettingsSubScreen.Debug) }
                     )
                 }
