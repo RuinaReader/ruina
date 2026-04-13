@@ -81,7 +81,8 @@ release-beta:
       curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
            --upload-file "$APK_PATH" \
            "$PACKAGE_URL"
-    - release-cli create \
+    - |
+      release-cli create \
         --name "$BETA_TAG" \
         --tag-name "$BETA_TAG" \
         --description "Prerelease beta build ${BETA_TAG}" \
