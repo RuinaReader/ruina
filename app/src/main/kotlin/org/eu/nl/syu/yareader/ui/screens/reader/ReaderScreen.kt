@@ -1014,13 +1014,7 @@ fun ReaderScreen(
             }
 
             if (bookLoadingState.visible) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
-                ) {
-                    ReaderLoadingScreen(state = bookLoadingState)
-                }
+                ReaderLoadingScreen(state = bookLoadingState)
             }
         }
     }
