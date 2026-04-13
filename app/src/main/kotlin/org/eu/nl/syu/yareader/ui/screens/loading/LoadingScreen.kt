@@ -36,7 +36,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 object LoadingScreenDefaults {
     val ContentPadding = PaddingValues(horizontal = 28.dp, vertical = 32.dp)
@@ -106,6 +111,31 @@ fun <T : Any> LoadingScreen(
     messageStyle: TextStyle = MaterialTheme.typography.titleMedium,
     content: @Composable ColumnScope.() -> Unit = {}
     ) {
+    var completedStepIndex by remember(steps) { mutableIntStateOf(-1) }
+
+    val currentIndex = state.phase.let { phase -> steps.indexOfFirst { it.phase == phase }.takeIf { it >= 0 } }
+    val terminalPhase = isCompletePhase(state.phase) || isFailedPhase(state.phase)
+
+    LaunchedEffect(currentIndex, state.progress, terminalPhase) {
+        val nextCompletedIndex = when {
+            terminalPhase -> steps.lastIndex
+            currentIndex == null -> completedStepIndex
+            state.progress >= 100 -> currentIndex
+            else -> (currentIndex - 1).coerceAtLeast(completedStepIndex)
+        }
+        if (nextCompletedIndex > completedStepIndex) {
+            completedStepIndex = nextCompletedIndex
+        }
+    }
+
+    val displayProgress = calculateOverallProgress(
+        totalSteps = steps.size,
+        completedStepIndex = completedStepIndex,
+        currentIndex = currentIndex,
+        progress = state.progress,
+        terminalPhase = terminalPhase
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -144,6 +174,7 @@ fun <T : Any> LoadingScreen(
                 LoadingStepRow(
                     steps = steps,
                     currentPhase = state.phase,
+                    completedStepIndex = completedStepIndex,
                     progress = state.progress,
                     isCompletePhase = isCompletePhase,
                     isFailedPhase = isFailedPhase,
@@ -159,7 +190,7 @@ fun <T : Any> LoadingScreen(
             }
 
             LoadingProgressArea(
-                progress = state.progress,
+                progress = displayProgress,
                 indeterminate = state.indeterminate,
                 presentation = progressPresentation,
                 progressIndicator = progressIndicator
@@ -210,6 +241,29 @@ private fun LoadingProgressArea(
     }
 }
 
+private fun calculateOverallProgress(
+    totalSteps: Int,
+    completedStepIndex: Int,
+    currentIndex: Int?,
+    progress: Int,
+    terminalPhase: Boolean
+): Int {
+    if (terminalPhase) return 100
+    if (totalSteps <= 0) return progress.coerceIn(0, 100)
+
+    val clampedProgress = progress.coerceIn(0, 100)
+    val completedSteps = (completedStepIndex + 1).coerceIn(0, totalSteps)
+    val currentStepFraction = if (currentIndex != null && currentIndex > completedStepIndex) {
+        clampedProgress / 100f
+    } else {
+        0f
+    }
+
+    return (((completedSteps + currentStepFraction) / totalSteps) * 100f)
+        .roundToInt()
+        .coerceIn(0, 100)
+}
+
 @Composable
 private fun DeterminateProgressText(progress: Int) {
     val animatedProgress by animateFloatAsState(
@@ -229,6 +283,7 @@ private fun DeterminateProgressText(progress: Int) {
 private fun <T : Any> LoadingStepRow(
     steps: List<LoadingScreenStep<T>>,
     currentPhase: T?,
+    completedStepIndex: Int,
     progress: Int,
     isCompletePhase: (T) -> Boolean,
     isFailedPhase: (T) -> Boolean,
@@ -253,8 +308,8 @@ private fun <T : Any> LoadingStepRow(
             val target = when {
                 currentPhase == null -> stepInactiveAlpha
                 terminalPhase -> 1f
+                index <= completedStepIndex -> 1f
                 currentIndex == null || currentIndex < 0 -> stepInactiveAlpha
-                index < currentIndex -> 1f
                 index == currentIndex -> (progress / 100f).coerceIn(0f, 1f)
                 else -> stepInactiveAlpha
             }

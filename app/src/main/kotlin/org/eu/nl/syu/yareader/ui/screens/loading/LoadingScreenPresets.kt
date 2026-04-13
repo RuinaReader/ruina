@@ -35,8 +35,8 @@ fun startupLoadingSteps(): List<LoadingScreenStep<StartupPhase>> = listOf(
     LoadingScreenStep("Launch", Icons.Outlined.PlayArrow, StartupPhase.ResolvingIntent),
     LoadingScreenStep("Settings", Icons.Outlined.Settings, StartupPhase.LoadingSettings),
     LoadingScreenStep("DB", Icons.Outlined.Storage, StartupPhase.BindingDatabase),
-    LoadingScreenStep("Engine", Icons.Outlined.AutoFixHigh, StartupPhase.InitializingEngine),
     LoadingScreenStep("Storage", Icons.Outlined.FolderOpen, StartupPhase.ScanningStorage),
+    LoadingScreenStep("Engine", Icons.Outlined.AutoFixHigh, StartupPhase.InitializingEngine),
     LoadingScreenStep("UI", Icons.Outlined.ViewModule, StartupPhase.PreparingUi),
 )
 
