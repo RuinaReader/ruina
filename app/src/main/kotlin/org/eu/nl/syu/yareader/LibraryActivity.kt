@@ -120,6 +120,7 @@ import org.eu.nl.syu.yareader.dictionary.normalizeDefinitionQuery
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.DatabaseStartupResult
 import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
@@ -207,6 +208,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import org.eu.nl.syu.yareader.viewmodel.StartupPhase
 
@@ -635,106 +637,125 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
 
+            LaunchedEffect(startupState.isReady, mStartupMode) {
+                if (!startupState.isReady || mStartupMode != ReaderStartupMode.LAST_BOOK) return@LaunchedEffect
+                if (mReaderRouteState.value != null) return@LaunchedEffect
+
+                log.info("startup-last-book: resolving current book; fullscreen=$mFullscreen")
+                readerViewModel.resolvingLastBook.value = true
+
+                fun isReadableRoutePath(path: String): Boolean {
+                    if (path.isEmpty()) return false
+                    if (path.startsWith("stream:/")) return true
+                    val uri = path.toUri()
+                    return when (uri.scheme) {
+                        "content" -> {
+                            try {
+                                contentResolver.openInputStream(uri)?.use { true } ?: false
+                            } catch (_: Exception) {
+                                false
+                            }
+                        }
+
+                        "file" -> {
+                            val p = uri.path
+                            !p.isNullOrEmpty() && File(p).canRead()
+                        }
+
+                        else -> File(path).canRead()
+                    }
+                }
+
+                fun openReaderRoute(path: String) {
+                    val readerRoute = ReaderRoute(
+                        filePath = path,
+                        pageNo = 0,
+                        readerSessionId = currentReaderSessionId(),
+                        returnTarget = navContextViewModel.returnTarget.name
+                    )
+                    log.info("startup-last-book: opening readerRoute for path='${path.take(120)}'")
+                    if (path.startsWith("stream:/")) {
+                        log.info("startup-last-book: converting stream path via FileInfo.getReadableUri() before navigation")
+                    }
+                    mReaderRouteState.value = readerRoute
+                    applyWindowInsets()
+                    setCurrentBook(path)
+                    navController.navigate(readerRoute)
+                }
+
+                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        binder.getCurrentBook(object : DBService.StringResultCallback {
+                            override fun onResult(result: String) {
+                                log.info("startup-last-book: currentBook result='${result.take(120)}'")
+                                if (isReadableRoutePath(result)) {
+                                    if (result.startsWith("stream:/")) {
+                                        log.info("startup-last-book: treating stream path as readable last book")
+                                    }
+                                    openReaderRoute(result)
+                                    readerViewModel.resolvingLastBook.value = false
+                                } else {
+                                    log.info("startup-last-book: current book unreadable; loading recent books")
+                                    binder.loadRecentBooks(1, object : DBService.BooksLoadingCallback {
+                                        override fun onBooksListLoaded(books: Collection<BookInfo>?) {
+                                            val recentPath = books?.firstOrNull()?.fileInfo?.pathName ?: ""
+                                            log.info("startup-last-book: recentPath='${recentPath.take(120)}' books=${books?.size ?: 0}")
+                                            if (isReadableRoutePath(recentPath)) {
+                                                if (recentPath.startsWith("stream:/")) {
+                                                    log.info("startup-last-book: treating stream path as readable fallback")
+                                                }
+                                                openReaderRoute(recentPath)
+                                            } else {
+                                                log.warn("startup-last-book: no readable path found for last-book startup")
+                                            }
+                                            readerViewModel.resolvingLastBook.value = false
+                                        }
+                                    })
+                                }
+                            }
+                        })
+                    }
+                })
+            }
+
             LaunchedEffect(
                 startupState.isReady,
                 startDestination,
                 initialRouteRaw,
                 initialBookPathRaw,
                 initialBookIdRaw,
-                restoredReaderPathRaw,
-                mStartupMode
+                restoredReaderPathRaw
             ) {
-                if (!startupState.isReady) return@LaunchedEffect
+                if (!startupState.isReady || mStartupMode == ReaderStartupMode.LAST_BOOK) return@LaunchedEffect
 
-                val shouldOpenReader = mStartupMode == ReaderStartupMode.LAST_BOOK ||
-                    !restoredReaderPathRaw.isNullOrEmpty() ||
+                val shouldOpenReader = !restoredReaderPathRaw.isNullOrEmpty() ||
                     (!initialBookPathRaw.isNullOrEmpty() &&
                         (initialRouteRaw == LibraryRoutes.Reader || initialRouteRaw == LibraryRoutes.Search))
 
                 if (shouldOpenReader && mReaderRouteState.value == null) {
-                    if (mStartupMode == ReaderStartupMode.LAST_BOOK) {
-                        readerViewModel.resolvingLastBook.value = true
-                        fun isReadableRoutePath(path: String): Boolean {
-                            if (path.isEmpty()) return false
-                            val uri = path.toUri()
-                            return when (uri.scheme) {
-                                "content" -> {
-                                    try {
-                                        contentResolver.openInputStream(uri)?.use { true } ?: false
-                                    } catch (_: Exception) {
-                                        false
-                                    }
-                                }
-
-                                "file" -> {
-                                    val p = uri.path
-                                    !p.isNullOrEmpty() && File(p).canRead()
-                                }
-
-                                else -> File(path).canRead()
-                            }
+                    readerViewModel.resolvingLastBook.value = false
+                    val routePath = when {
+                        !restoredReaderPathRaw.isNullOrEmpty() -> restoredReaderPathRaw
+                        !initialBookPathRaw.isNullOrEmpty() -> initialBookPathRaw
+                        else -> null
+                    }
+                    if (!routePath.isNullOrEmpty()) {
+                        val readerRoute = ReaderRoute(
+                            filePath = routePath,
+                            pageNo = 0,
+                            readerSessionId = currentReaderSessionId(),
+                            returnTarget = navContextViewModel.returnTarget.name
+                        )
+                        mReaderRouteState.value = readerRoute
+                        applyWindowInsets()
+                        setCurrentBook(routePath)
+                        if (!restoredReaderStartPosRaw.isNullOrEmpty() && routePath == restoredReaderPathRaw) {
+                            mRouteReaderRestoreStartPos = restoredReaderStartPosRaw
                         }
-
-                        fun openReaderRoute(path: String) {
-                            val readerRoute = ReaderRoute(
-                                filePath = path,
-                                pageNo = 0,
-                                readerSessionId = currentReaderSessionId(),
-                                returnTarget = navContextViewModel.returnTarget.name
-                            )
-                            mReaderRouteState.value = readerRoute
-                            applyWindowInsets()
-                            setCurrentBook(path)
-                            navController.navigate(readerRoute)
+                        if (initialRouteRaw == LibraryRoutes.Search) {
+                            readerViewModel.searchBookInfo.value = BookInfo(routePath)
                         }
-
-                        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                            override fun run(binder: DBServiceBinder) {
-                                binder.getCurrentBook(object : DBService.StringResultCallback {
-                                    override fun onResult(result: String) {
-                                        if (isReadableRoutePath(result)) {
-                                            openReaderRoute(result)
-                                            readerViewModel.resolvingLastBook.value = false
-                                        } else {
-                                            binder.loadRecentBooks(1, object : DBService.BooksLoadingCallback {
-                                                override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                                                    val recentPath = books?.firstOrNull()?.fileInfo?.pathName ?: ""
-                                                    if (isReadableRoutePath(recentPath)) {
-                                                        openReaderRoute(recentPath)
-                                                    }
-                                                    readerViewModel.resolvingLastBook.value = false
-                                                }
-                                            })
-                                        }
-                                    }
-                                })
-                            }
-                        })
-                    } else {
-                        readerViewModel.resolvingLastBook.value = false
-                        val routePath = when {
-                            !restoredReaderPathRaw.isNullOrEmpty() -> restoredReaderPathRaw
-                            !initialBookPathRaw.isNullOrEmpty() -> initialBookPathRaw
-                            else -> null
-                        }
-                        if (!routePath.isNullOrEmpty()) {
-                            val readerRoute = ReaderRoute(
-                                filePath = routePath,
-                                pageNo = 0,
-                                readerSessionId = currentReaderSessionId(),
-                                returnTarget = navContextViewModel.returnTarget.name
-                            )
-                            mReaderRouteState.value = readerRoute
-                            applyWindowInsets()
-                            setCurrentBook(routePath)
-                            if (!restoredReaderStartPosRaw.isNullOrEmpty() && routePath == restoredReaderPathRaw) {
-                                mRouteReaderRestoreStartPos = restoredReaderStartPosRaw
-                            }
-                            if (initialRouteRaw == LibraryRoutes.Search) {
-                                readerViewModel.searchBookInfo.value = BookInfo(routePath)
-                            }
-                            navController.navigate(readerRoute)
-                        }
+                        navController.navigate(readerRoute)
                     }
                 }
 
@@ -1718,7 +1739,15 @@ open class LibraryActivity : AppCompatActivity() {
                         MessageDialogHost()
 
                         if (showStartupOverlay) {
-                            StartupLoadingScreen(startupState)
+                            StartupLoadingScreen(
+                                state = startupState,
+                                onExitRequested = {
+                                    NavigationCoordinator.navigate(
+                                        this@LibraryActivity,
+                                        AppNavigationEvent.ExitApp
+                                    )
+                                }
+                            )
                         }
                     }
 
@@ -1779,16 +1808,36 @@ open class LibraryActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             log.info("startup sequence begin")
+            var cachePreloadJob: Job? = null
             try {
                 startupViewModel.update(StartupPhase.BindingDatabase, "Waiting for database service", 40)
                 log.debug("startup: waiting for database service")
-                withContext(Dispatchers.IO) {
-                    if (!mDBServiceAccessor.awaitDatabaseReady()) {
-                        throw IllegalStateException("Database service failed to become ready")
+                val dbStartupResult = withContext(Dispatchers.IO) {
+                    mDBServiceAccessor.awaitDatabaseReady(DB_STARTUP_TIMEOUT_MS)
+                }
+
+                when (dbStartupResult) {
+                    DatabaseStartupResult.Ready -> Unit
+                    DatabaseStartupResult.BindFailed -> {
+                        startupViewModel.markFailed(
+                            getString(R.string.startup_database_bind_failed),
+                            getString(R.string.startup_database_bind_failed_details)
+                        )
+                        return@launch
+                    }
+                    is DatabaseStartupResult.TimedOut -> {
+                        startupViewModel.markFailed(
+                            getString(R.string.startup_database_timeout),
+                            getString(
+                                R.string.startup_database_timeout_details,
+                                dbStartupResult.timeoutMs / 1000
+                            )
+                        )
+                        return@launch
                     }
                 }
 
-                lifecycleScope.launch(Dispatchers.IO) {
+                cachePreloadJob = launch(Dispatchers.IO) {
                     runCatching { BookOverviewCache.preload(mDBServiceAccessor) }
                     runCatching { SeriesOverviewCache.preload(mDBServiceAccessor) }
                 }
@@ -1823,9 +1872,11 @@ open class LibraryActivity : AppCompatActivity() {
                 log.info("startup sequence completed")
             } catch (e: CancellationException) {
                 log.warn("startup sequence cancelled")
+                cachePreloadJob?.cancel()
                 throw e
             } catch (e: Exception) {
                 log.error("startup sequence failed", e)
+                cachePreloadJob?.cancel()
                 startupViewModel.markFailed(e.message ?: "Unknown startup error")
             }
         }
@@ -1886,7 +1937,8 @@ open class LibraryActivity : AppCompatActivity() {
         val existing = mRouteReaderView
         if (existing != null) {
             (existing.parent as? ViewGroup)?.removeView(existing)
-            if (mRouteReaderLoadedPath != route.filePath) {
+            val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
+            if (mRouteReaderLoadedPath != route.filePath && mRouteReaderLoadedPath != normalizedRoutePath) {
                 loadReaderRouteDocument(existing, route)
             } else if (!mRouteReaderRestoreStartPos.isNullOrEmpty()) {
                 existing.restorePosition(mRouteReaderRestoreStartPos)
@@ -1973,7 +2025,8 @@ open class LibraryActivity : AppCompatActivity() {
             } else {
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostReuse")
             }
-            if (mRouteReaderLoadedPath != route.filePath) {
+            val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
+            if (mRouteReaderLoadedPath != route.filePath && mRouteReaderLoadedPath != normalizedRoutePath) {
                 loadReaderRouteDocument(existingReaderView, route)
             } else if (!mRouteReaderRestoreStartPos.isNullOrEmpty()) {
                 existingReaderView.restorePosition(mRouteReaderRestoreStartPos)
@@ -2079,18 +2132,30 @@ open class LibraryActivity : AppCompatActivity() {
     private fun loadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
         val restoreStartPos = mRouteReaderRestoreStartPos
         mRouteReaderRestoreStartPos = null
-        val routeUri = route.filePath.toUri()
+        val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
+        val routeUri = normalizedRoutePath.toUri()
         readerViewModel.updateBookLoading(
             phase = ReaderViewModel.ReaderLoadingPhase.LoadingMetadata,
             message = getString(R.string.loading),
             progress = 50,
             indeterminate = true,
-            filePath = route.filePath
+            filePath = normalizedRoutePath
         )
-        if (routeUri.scheme == "content") {
-            val streamName = routeUri.lastPathSegment?.substringAfterLast('/') ?: "route_document"
+        val streamRouteUri = if (normalizedRoutePath.startsWith("stream:/")) {
+            org.eu.nl.syu.yareader.models.FileInfo(normalizedRoutePath).getReadableUri(this)
+        } else {
+            null
+        }
+        log.info(
+            "loadReaderRouteDocument(): routePath='$normalizedRoutePath', routeUri=$routeUri, streamRouteUri=$streamRouteUri"
+        )
+        if (routeUri.scheme == "content" || streamRouteUri != null) {
+            val contentUri = if (routeUri.scheme == "content") routeUri else streamRouteUri!!
+            val streamName = contentUri.lastPathSegment?.substringAfterLast('/')
+                ?: routeUri.lastPathSegment?.substringAfterLast('/')
+                ?: "route_document"
             try {
-                val stream = contentResolver.openInputStream(routeUri)
+                val stream = contentResolver.openInputStream(contentUri)
                 if (stream != null) {
                     readerView.loadDocument(
                         stream,
@@ -2102,34 +2167,47 @@ open class LibraryActivity : AppCompatActivity() {
                             maybeShowTapZoneOverlay(readerView)
                             readerViewModel.completeBookLoading()
                         },
-                        errorRunnable = {
+                        errorRunnable = { exception ->
                             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:content")
-                            readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
+                            readerViewModel.failBookLoading(
+                                getString(R.string.error_while_opening, normalizedRoutePath),
+                                buildReaderLoadErrorDetails(exception)
+                            )
                         }
                     )
                 } else {
-                    readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
+                    readerViewModel.failBookLoading(
+                        getString(R.string.error_while_opening, normalizedRoutePath),
+                        "No readable stream was available for the selected content URI."
+                    )
                 }
             } catch (_: Exception) {
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadException:content")
-                readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
+                log.error("loadReaderRouteDocument(): failed to open content URI for path='${normalizedRoutePath.take(120)}' uri=$streamRouteUri")
+                readerViewModel.failBookLoading(
+                    getString(R.string.error_while_opening, normalizedRoutePath),
+                    "Failed to open the selected content URI."
+                )
             }
             return
         }
 
         val docPath = when (routeUri.scheme) {
             "file" -> routeUri.path
-            else -> route.filePath
+            else -> normalizedRoutePath
         }
         if (docPath.isNullOrEmpty()) {
-            readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
+            readerViewModel.failBookLoading(
+                getString(R.string.error_while_opening, normalizedRoutePath),
+                "Resolved document path was empty."
+            )
             return
         }
 
         readerView.loadDocument(
             docPath,
             doneRunnable = {
-                mRouteReaderLoadedPath = route.filePath
+                mRouteReaderLoadedPath = normalizedRoutePath
                 readerView.restorePosition(restoreStartPos)
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:file")
                 maybeShowTapZoneOverlay(readerView)
@@ -2138,15 +2216,27 @@ open class LibraryActivity : AppCompatActivity() {
                     message = getString(R.string.loading),
                     progress = 100,
                     indeterminate = false,
-                    filePath = route.filePath
+                    filePath = normalizedRoutePath
                 )
                 readerViewModel.completeBookLoading()
             },
-            errorRunnable = {
+            errorRunnable = { exception ->
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:file")
-                readerViewModel.failBookLoading(getString(R.string.error_while_opening, route.filePath))
+                readerViewModel.failBookLoading(
+                    getString(R.string.error_while_opening, normalizedRoutePath),
+                    buildReaderLoadErrorDetails(exception)
+                )
             }
         )
+    }
+
+    private fun buildReaderLoadErrorDetails(exception: Exception): String {
+        val reason = exception.message?.takeIf { it.isNotBlank() } ?: "No additional details"
+        return "${exception::class.java.simpleName}: $reason"
+    }
+
+    private fun normalizeReaderRoutePath(path: String): String {
+        return if (path.startsWith("/stream:/")) path.removePrefix("/") else path
     }
 
     private fun maybeShowTapZoneOverlay(readerView: ReaderView) {
@@ -2325,8 +2415,12 @@ open class LibraryActivity : AppCompatActivity() {
                 doneRunnable = {
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:filePickerPdf")
                 },
-                errorRunnable = {
+                errorRunnable = { exception ->
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:filePickerPdf")
+                    readerViewModel.failBookLoading(
+                        getString(R.string.error_while_opening, absPath),
+                        buildReaderLoadErrorDetails(exception)
+                    )
                 }
             )
             return
@@ -2346,12 +2440,20 @@ open class LibraryActivity : AppCompatActivity() {
                 doneRunnable = {
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:filePickerContent")
                 },
-                errorRunnable = {
+                errorRunnable = { exception ->
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:filePickerContent")
+                    readerViewModel.failBookLoading(
+                        getString(R.string.error_while_opening, uri.toString()),
+                        buildReaderLoadErrorDetails(exception)
+                    )
                 }
             )
         } catch (_: Exception) {
             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadException:filePicker")
+            readerViewModel.failBookLoading(
+                getString(R.string.error_while_opening, uri.toString()),
+                "Failed to open the selected file URI."
+            )
         }
     }
 
@@ -2599,6 +2701,9 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun resolveBookInfoLookupPath(rawPath: String): String {
+        if (rawPath.startsWith("stream:/")) {
+            return org.eu.nl.syu.yareader.models.FileInfo(rawPath).getReadableUri(this)?.toString() ?: rawPath
+        }
         val uri = rawPath.toUri()
         return when (uri.scheme) {
             "file" -> uri.path ?: rawPath
@@ -2653,6 +2758,7 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_SEARCH = "search"
         const val ROUTE_READER = "reader"
         const val ROUTE_DEBUG_STARTUP = "debug/startup"
+        private const val DB_STARTUP_TIMEOUT_MS = 15_000L
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
         const val TABS_COUNT = 4
@@ -2685,13 +2791,18 @@ open class LibraryActivity : AppCompatActivity() {
     private fun applyWindowInsets() {
         val ctrl = WindowCompat.getInsetsController(window, window.decorView)
         val types = WindowInsetsCompat.Type.systemBars()
-        val shouldHideSystemBars = mRouteReaderView != null || mReaderRouteState.value != null
+        val shouldHideSystemBars = mFullscreen && (mRouteReaderView != null || mReaderRouteState.value != null)
+        log.verbose(
+            "applyWindowInsets(): fullscreen=$mFullscreen routeReaderView=${mRouteReaderView != null} " +
+                "readerRouteState=${mReaderRouteState.value != null} hide=$shouldHideSystemBars"
+        )
         if (shouldHideSystemBars) {
             ctrl.hide(types)
             ctrl.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else {
             ctrl.show(types)
+            ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
         }
     }
 

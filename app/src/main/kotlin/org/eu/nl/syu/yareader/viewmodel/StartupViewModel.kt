@@ -78,15 +78,15 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
         log.info("startup marked ready (from ${previous.phase}); completion emitted=$emitted")
     }
 
-    fun markFailed(message: String) {
+    fun markFailed(message: String, details: String? = null) {
         val previous = _uiState.value
         log.error("startup flow failed at ${previous.phase}: $message")
         _uiState.value = StartupUiState(
             phase = StartupPhase.Failed,
-            message = "Startup failed",
+            message = message,
             progress = 0,
             indeterminate = false,
-            errorMessage = message
+            errorMessage = details ?: message
         )
     }
 

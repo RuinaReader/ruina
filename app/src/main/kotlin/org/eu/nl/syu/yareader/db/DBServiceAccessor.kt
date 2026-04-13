@@ -117,9 +117,12 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
             if (mServiceBound) {
                 // Detach our existing connection.
                 contextWrapper.unbindService(mServiceConnection)
-                mServiceBound = false
-                bindIsCalled = false
-                mBinder = null
+            }
+            mServiceBound = false
+            bindIsCalled = false
+            mBinder = null
+            synchronized(onConnectCallbacks) {
+                onConnectCallbacks.clear()
             }
         }
     }
@@ -127,6 +130,13 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
     private val mServiceConnection: ServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(className: ComponentName, service: IBinder) {
             synchronized(mLocker) {
+                if (!bindIsCalled) {
+                    log.warn("ignoring late DBService connection after unbind")
+                    synchronized(onConnectCallbacks) {
+                        onConnectCallbacks.clear()
+                    }
+                    return
+                }
                 mBinder = service as DBServiceBinder
                 log.info("connected to DBService")
                 synchronized(onConnectCallbacks) {

@@ -32,6 +32,12 @@ import org.eu.nl.syu.yareader.db.OverviewCacheRecord
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+sealed class DatabaseStartupResult {
+    data object Ready : DatabaseStartupResult()
+    data object BindFailed : DatabaseStartupResult()
+    data class TimedOut(val timeoutMs: Long) : DatabaseStartupResult()
+}
+
 private fun <T> resumeIfActive(
     continuation: CancellableContinuation<T>,
     value: T
@@ -96,17 +102,20 @@ suspend fun DBServiceAccessor.awaitClearOverviewCacheByType(cacheType: String): 
 suspend fun DBServiceAccessor.awaitDatabaseReady(
     timeoutMs: Long = 15_000L,
     pollDelayMs: Long = 50L
-): Boolean {
+): DatabaseStartupResult {
     if (!bind()) {
-        return false
+        return DatabaseStartupResult.BindFailed
     }
 
     return withTimeoutOrNull(timeoutMs) {
         while (!isDatabaseReady()) {
             delay(pollDelayMs)
         }
-        true
-    } ?: false
+        DatabaseStartupResult.Ready
+    } ?: run {
+        unbind()
+        DatabaseStartupResult.TimedOut(timeoutMs)
+    }
 }
 
 suspend fun DBServiceAccessor.awaitFindBooks(bookInfo: BookInfo): List<BookInfo> =
