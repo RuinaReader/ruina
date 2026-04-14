@@ -33,6 +33,8 @@
 #include <lvstreamutils.h>
 #include <lvtocitem.h>
 
+#include <limits>
+
 uint8_t CRJNIEnv::sdk_int = 0;
 
 lString32 CRJNIEnv::fromJavaString(jstring str) {
@@ -117,20 +119,21 @@ LVStreamRef CRJNIEnv::jbyteArrayToStream(jbyteArray array) {
 jbyteArray CRJNIEnv::streamToJByteArray(LVStreamRef stream) {
   if (stream.isNull())
     return NULL;
-  const lvsize_t maxSize = 2000000;
   lvsize_t sz = stream->GetSize();
-
-  // Some archive-backed streams may report unknown/invalid size even when
-  // readable. Prefer direct fixed-size read only when the reported size looks
-  // sane.
-  if (sz >= 10 && sz <= maxSize) {
+  if (sz > 0 && sz <= (lvsize_t)std::numeric_limits<jsize>::max()) {
     jbyteArray array = env->NewByteArray((jsize)sz);
-    lUInt8 *array_data = (lUInt8 *)env->GetByteArrayElements(array, 0);
-    lvsize_t bytesRead = 0;
-    stream->Read(array_data, sz, &bytesRead);
-    env->ReleaseByteArrayElements(array, (jbyte *)array_data, 0);
-    if (bytesRead == sz)
-      return array;
+    if (array != nullptr) {
+      lUInt8 *array_data = (lUInt8 *)env->GetByteArrayElements(array, 0);
+      if (array_data != nullptr) {
+        lvsize_t bytesRead = 0;
+        stream->SetPos(0);
+        if (stream->Read(array_data, sz, &bytesRead) == LVERR_OK && bytesRead == sz) {
+          env->ReleaseByteArrayElements(array, (jbyte *)array_data, 0);
+          return array;
+        }
+        env->ReleaseByteArrayElements(array, (jbyte *)array_data, JNI_ABORT);
+      }
+    }
   }
 
   // Fallback path for streams with unknown size or partial-size reads.
@@ -140,12 +143,9 @@ jbyteArray CRJNIEnv::streamToJByteArray(LVStreamRef stream) {
   const lvsize_t chunkSize = 8192;
   lUInt8 chunk[chunkSize];
   lvsize_t total = 0;
-  while (total < maxSize) {
-    lvsize_t toRead = chunkSize;
-    if (toRead > maxSize - total)
-      toRead = maxSize - total;
+  while (true) {
     lvsize_t bytesRead = 0;
-    if (stream->Read(chunk, toRead, &bytesRead) != LVERR_OK)
+    if (stream->Read(chunk, chunkSize, &bytesRead) != LVERR_OK)
       break;
     if (bytesRead == 0)
       break;
@@ -154,14 +154,20 @@ jbyteArray CRJNIEnv::streamToJByteArray(LVStreamRef stream) {
     total += bytesRead;
   }
 
-  if (total < 10 || total > maxSize) {
+  if (total == 0 || total > (lvsize_t)std::numeric_limits<jsize>::max()) {
     CRLog::error("CRJNIEnv::streamToJByteArray(): stream size is invalid: %d",
                  (int)total);
     return NULL;
   }
 
   jbyteArray array = env->NewByteArray((jsize)total);
+  if (array == nullptr)
+    return NULL;
   lUInt8 *array_data = (lUInt8 *)env->GetByteArrayElements(array, 0);
+  if (array_data == nullptr) {
+    env->DeleteLocalRef(array);
+    return NULL;
+  }
   memcpy(array_data, data.get(), total);
   env->ReleaseByteArrayElements(array, (jbyte *)array_data, 0);
   return array;

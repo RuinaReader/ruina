@@ -62,7 +62,7 @@ class StartupActivity : LibraryActivity() {
         val startupAction = settingsManager.properties.getInt(PropNames.App.STARTUP_ACTION, 0)
         log.info(
             "onCreate(): startupAction=$startupAction, intentAction=${intent?.action}, " +
-                "hasExtras=${hasLibraryNavigationExtras(intent)}, savedState=${savedInstanceState != null}"
+                "hasExtras=${hasLibraryNavigationExtras(intent)}, savedState=${savedInstanceState}"
         )
         val startupDecision = StartupRouteResolver.resolve(startupAction)
         log.info("onCreate(): startupDecision=$startupDecision")
