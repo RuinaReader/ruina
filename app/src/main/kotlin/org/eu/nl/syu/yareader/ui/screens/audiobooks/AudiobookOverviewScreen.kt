@@ -74,6 +74,7 @@ import org.eu.nl.syu.yareader.audio.effectiveDisplayName
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.audio.resumeChapterIndex
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewActionSpec
+import org.eu.nl.syu.yareader.ui.components.overview.CoverPreviewDialog
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewCoverFrame
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewDescriptionCard
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewEmptyState
@@ -126,7 +127,25 @@ fun AudiobookOverviewScreen(
     val coverColor = themeColors?.backgroundColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceVariant
     val contentColor = themeColors?.textColor?.let { Color(it) } ?: MaterialTheme.colorScheme.onSurface
     var descriptionExpanded by rememberSaveable(bookId) { mutableStateOf(false) }
+    var showCoverPreview by rememberSaveable(bookId) { mutableStateOf(false) }
     val isLoadingContent = loadedAudiobook == null
+
+    if (showCoverPreview && loadedAudiobook != null) {
+        CoverPreviewDialog(
+            bitmap = coverBitmap,
+            contentDescription = stringResource(R.string.book_cover),
+            onDismiss = { showCoverPreview = false },
+            showIncognitoStrip = showIncognitoStrip,
+            aspectRatio = coverAspectRatio
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.LibraryMusic,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(44.dp)
+            )
+        }
+    }
 
     OverviewScreen(
         coverColor = coverColor,
@@ -153,7 +172,9 @@ fun AudiobookOverviewScreen(
                         bitmap = coverBitmap,
                         coverColor = coverColor,
                         aspectRatio = coverAspectRatio,
-                        contentDescription = stringResource(R.string.book_cover)
+                        contentDescription = stringResource(R.string.book_cover),
+                        onClick = { showCoverPreview = true },
+                        onClickLabel = stringResource(R.string.expand_book_cover)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.LibraryMusic,

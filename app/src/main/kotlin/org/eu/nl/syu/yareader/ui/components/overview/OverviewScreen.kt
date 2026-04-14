@@ -26,6 +26,7 @@ package org.eu.nl.syu.yareader.ui.components.overview
 import android.graphics.Bitmap
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -165,15 +166,26 @@ fun OverviewCoverFrame(
     contentDescription: String,
     modifier: Modifier = Modifier,
     widthFraction: Float = 0.72f,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
     fallbackContent: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val frameModifier = modifier
+            .fillMaxWidth(widthFraction)
+            .aspectRatio(aspectRatio)
+            .let { baseModifier ->
+                if (onClick != null) {
+                    baseModifier.clickable(onClickLabel = onClickLabel, onClick = onClick)
+                } else {
+                    baseModifier
+                }
+            }
+
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 2.dp,
-            modifier = modifier
-                .fillMaxWidth(widthFraction)
-                .aspectRatio(aspectRatio)
+            modifier = frameModifier
         ) {
             if (bitmap != null) {
                 Image(

@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -59,7 +60,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Alignment
@@ -92,6 +92,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewActionSpec
+import org.eu.nl.syu.yareader.ui.components.overview.CoverPreviewDialog
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewCoverFrame
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewDescriptionCard
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewEmptyState
@@ -166,6 +167,7 @@ fun BookOverviewScreen(
     var chaptersLoaded by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
         mutableStateOf(false)
     }
+    var showCoverPreview by rememberSaveable(initialBookInfo.id) { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
     var genresExpanded by rememberSaveable { mutableStateOf(false) }
@@ -253,6 +255,27 @@ fun BookOverviewScreen(
         )
     }
 
+    if (showCoverPreview) {
+        CoverPreviewDialog(
+            bitmap = coverState.coverBitmap,
+            contentDescription = stringResource(R.string.book_cover),
+            onDismiss = { showCoverPreview = false },
+            showIncognitoStrip = showIncognitoStrip,
+            aspectRatio = coverState.coverBitmap?.let {
+                val width = it.width.coerceAtLeast(1).toFloat()
+                val height = it.height.coerceAtLeast(1).toFloat()
+                width / height
+            } ?: LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO
+        ) {
+            Text(
+                text = bookCoverFallbackGlyph(initialBookInfo),
+                style = MaterialTheme.typography.displayLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(bookCoverFallbackForegroundArgb(coverState.coverColor.toArgb()))
+            )
+        }
+    }
+
     OverviewScreen(
         coverColor = coverState.coverColor,
         contentColor = Color(coverState.textColor),
@@ -262,7 +285,12 @@ fun BookOverviewScreen(
         loading = isLoading,
         topContent = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CoverBlock(book = initialBookInfo, coverBitmap = coverState.coverBitmap, coverColor = coverState.coverColor)
+                CoverBlock(
+                    book = initialBookInfo,
+                    coverBitmap = coverState.coverBitmap,
+                    coverColor = coverState.coverColor,
+                    onCoverClick = { showCoverPreview = true }
+                )
                 MetadataBlock(
                     book = initialBookInfo,
                     genresCollection = genresCollection,
@@ -298,7 +326,7 @@ fun BookOverviewScreen(
 }
 
 @Composable
-private fun CoverBlock(book: BookInfo, coverBitmap: Bitmap?, coverColor: Color) {
+private fun CoverBlock(book: BookInfo, coverBitmap: Bitmap?, coverColor: Color, onCoverClick: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val coverRatio = coverBitmap?.let {
             val width = it.width.coerceAtLeast(1).toFloat()
@@ -309,7 +337,9 @@ private fun CoverBlock(book: BookInfo, coverBitmap: Bitmap?, coverColor: Color) 
             bitmap = coverBitmap,
             coverColor = coverColor,
             aspectRatio = coverRatio,
-            contentDescription = stringResource(R.string.book_cover)
+            contentDescription = stringResource(R.string.book_cover),
+            onClick = onCoverClick,
+            onClickLabel = stringResource(R.string.expand_book_cover)
         ) {
             Text(
                 text = bookCoverFallbackGlyph(book),
