@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ###########################################################################
-#   LxReader, local CI wrapper                                            #
+#   yareader, local CI wrapper                                            #
 #   Copyright (C) 2026 Aleksey Chernov <valexlin@gmail.com>               #
 #                                                                         #
 #   This program is free software: you can redistribute it and/or modify  #
@@ -22,7 +22,7 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: tools/local-ci.sh [--engine podman|docker] [--image NAME] [--rebuild-image]
+Usage: tools/local-ci.sh [--engine podman|docker] [--image NAME] [--rebuild-image] [--reset]
 
 Run the GitLab CI workflow locally inside a container.
 EOF
@@ -32,12 +32,14 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/.." && pwd)"
 containerfile="${script_dir}/local-ci/Containerfile"
 runner="${script_dir}/local-ci/run-ci.sh"
-runner_container_path="/src/tools/local-ci/run-ci.sh"
-cache_root="${XDG_CACHE_HOME:-${HOME}/.cache}/lxreader-local-ci"
+runner_container_path="/workspace/tools/local-ci/run-ci.sh"
+cache_root="${XDG_CACHE_HOME:-${HOME}/.cache}/yareader-local-ci"
+local_properties="${repo_root}/local.properties"
 
 engine=""
-image="lxreader-local-ci:ubuntu22.04"
+image="yareader-local-ci:ubuntu22.04"
 rebuild_image=0
+reset=0
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -59,6 +61,10 @@ while [ "$#" -gt 0 ]; do
             ;;
         --rebuild-image)
             rebuild_image=1
+            shift
+            ;;
+        --reset)
+            reset=1
             shift
             ;;
         -h|--help)
@@ -86,6 +92,18 @@ fi
 
 mkdir -p "${cache_root}" "${cache_root}/android-sdk" "${cache_root}/gradle" "${cache_root}/home"
 
+if [ "${reset}" -eq 1 ]; then
+    rm -rf "${cache_root}"
+    rm -rf "${repo_root}/build" "${repo_root}/app/build" "${repo_root}/app/.cxx"
+    if [ -f "${local_properties}" ]; then
+        sed -i -e 's|^sdk\.dir=.*$|sdk.dir=/cache/yareader-local-ci/android-sdk|' "${local_properties}"
+    else
+        printf 'sdk.dir=/cache/yareader-local-ci/android-sdk\n' > "${local_properties}"
+    fi
+    mkdir -p "${cache_root}" "${cache_root}/android-sdk" "${cache_root}/gradle" "${cache_root}/home"
+    rebuild_image=1
+fi
+
 if ! command -v "${engine}" >/dev/null 2>&1; then
     echo "Container engine not found: ${engine}" >&2
     exit 1
@@ -95,7 +113,7 @@ if [ "${rebuild_image}" -eq 1 ] || ! "${engine}" image inspect "${image}" >/dev/
     "${engine}" build -t "${image}" -f "${containerfile}" "${script_dir}/local-ci"
 fi
 
-mount_spec="${repo_root}:/src"
+mount_spec="${repo_root}:/workspace"
 volume_opt=""
 if [ "${engine}" = "podman" ]; then
     mount_spec="${mount_spec}:Z"
@@ -117,15 +135,16 @@ fi
 "${engine}" run \
     "${run_args[@]}" \
     "${user_args[@]}" \
-    -e "CI_PROJECT_DIR=/src" \
-    -e "LOCAL_CI_CACHE_DIR=/cache/lxreader-local-ci" \
-    -e "HOME=/cache/lxreader-local-ci/home" \
-    -e "GRADLE_USER_HOME=/cache/lxreader-local-ci/gradle" \
-    -e "ANDROID_HOME=/cache/lxreader-local-ci/android-sdk" \
-    -e "ANDROID_SDK_ROOT=/cache/lxreader-local-ci/android-sdk" \
-    -v "${cache_root}/android-sdk:/cache/lxreader-local-ci/android-sdk${volume_opt}" \
-    -v "${cache_root}/gradle:/cache/lxreader-local-ci/gradle${volume_opt}" \
-    -v "${cache_root}/home:/cache/lxreader-local-ci/home${volume_opt}" \
-    -w /src \
+    -v "${mount_spec}" \
+    -e "CI_PROJECT_DIR=/workspace" \
+    -e "LOCAL_CI_CACHE_DIR=/cache/yareader-local-ci" \
+    -e "HOME=/cache/yareader-local-ci/home" \
+    -e "GRADLE_USER_HOME=/cache/yareader-local-ci/gradle" \
+    -e "ANDROID_HOME=/cache/yareader-local-ci/android-sdk" \
+    -e "ANDROID_SDK_ROOT=/cache/yareader-local-ci/android-sdk" \
+    -v "${cache_root}/android-sdk:/cache/yareader-local-ci/android-sdk${volume_opt}" \
+    -v "${cache_root}/gradle:/cache/yareader-local-ci/gradle${volume_opt}" \
+    -v "${cache_root}/home:/cache/yareader-local-ci/home${volume_opt}" \
+    -w /workspace \
     "${image}" \
     bash "${runner_container_path}"

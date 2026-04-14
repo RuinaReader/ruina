@@ -63,11 +63,12 @@ set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -flto")
 
 # Detect poppler availability
 set(POPPLER_CORE_LIB "${THIRDPARTY_PREFIX}/lib/libpoppler.a")
+set(POPPLER_CPP_LIB "${THIRDPARTY_PREFIX}/lib/libpoppler-cpp.a")
 set(ICONV_LIB "${THIRDPARTY_PREFIX}/lib/libiconv.a")
 set(CHARSET_LIB "${THIRDPARTY_PREFIX}/lib/libcharset.a")
 
 set(HAVE_POPPLER OFF)
-if (EXISTS "${POPPLER_CORE_LIB}" AND EXISTS "${ICONV_LIB}" AND EXISTS "${CHARSET_LIB}")
+if (EXISTS "${POPPLER_CORE_LIB}" AND EXISTS "${POPPLER_CPP_LIB}" AND EXISTS "${ICONV_LIB}" AND EXISTS "${CHARSET_LIB}")
     set(HAVE_POPPLER ON)
 endif ()
 
@@ -103,6 +104,7 @@ target_link_libraries(crengine_ng_jni
 
 if (HAVE_POPPLER)
     target_link_libraries(crengine_ng_jni
+            ${POPPLER_CPP_LIB}
             ${POPPLER_CORE_LIB}
             ${ICONV_LIB}
             ${CHARSET_LIB}

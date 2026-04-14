@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-readonly REPO_ROOT="${CI_PROJECT_DIR:-/src}"
+readonly REPO_ROOT="${CI_PROJECT_DIR:-/workspace}"
 readonly ANDROID_COMPILE_SDK="${ANDROID_COMPILE_SDK:-34}"
 readonly ANDROID_BUILD_TOOLS="${ANDROID_BUILD_TOOLS:-34.0.0}"
 readonly ANDROID_CMAKE_VERSION="${ANDROID_CMAKE_VERSION:-3.22.1}"
