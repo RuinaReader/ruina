@@ -1,10 +1,11 @@
-image: registry.gitlab.com/syulze/yareader/android-ci:latest
+image: "$CI_REGISTRY_IMAGE/android-ci:latest"
 
 variables:
   ANDROID_COMPILE_SDK: "36"
   ANDROID_BUILD_TOOLS: "36.0.0"
   ANDROID_CMAKE_VERSION: "3.22.1"
   ANDROID_NDK_VERSION: "29.0.14206865"
+  LOCAL_CI_FEATURES: ""
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   GIT_DEPTH: "0"
   GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.workers.max=4"
@@ -23,6 +24,7 @@ stages:
   - build-deps
   - build-app
   - release
+  - image
 
 before_script:
   - export COMMIT_COUNT="$(git rev-list --count HEAD)"
@@ -66,24 +68,35 @@ build-app:
 
 release-beta:
   stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  image: registry.gitlab.com/gitlab-org/cli:latest
   needs: ["build-app"]
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   before_script:
-    - apk add --no-cache curl
+    - glab auth login --job-token "$CI_JOB_TOKEN" --hostname "$CI_SERVER_HOST" --api-protocol "$CI_SERVER_PROTOCOL"
   script:
     - export BETA_TAG="$(cat beta-tag.txt)"
-    - export APK_PATH=$(find app/build/outputs/apk/default/debug -name "*.apk" | head -n 1)
-    - export APK_NAME=$(basename "$APK_PATH")
-    - export PACKAGE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${BETA_TAG}/${APK_NAME}"
+    - export APK_PATH="$(find app/build/outputs/apk/default/debug -name "*.apk" | head -n 1)"
+    - export APK_NAME="$(basename "$APK_PATH")"
     - |
-      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-           --upload-file "$APK_PATH" \
-           "$PACKAGE_URL"
-    - |
-      release-cli create \
+      glab release create "$BETA_TAG" \
         --name "$BETA_TAG" \
-        --tag-name "$BETA_TAG" \
-        --description "Prerelease beta build ${BETA_TAG}" \
-        --assets-link "{\"name\":\"${APK_NAME}\",\"url\":\"${PACKAGE_URL}\"}"
+        --notes "Prerelease beta build ${BETA_TAG}" \
+        --ref "$CI_COMMIT_SHA" \
+        --use-package-registry \
+        "$APK_PATH#$APK_NAME#package"
+
+build-ci-image:
+  stage: image
+  image: docker:27.5.1
+  services:
+    - name: docker:27.5.1-dind
+      command: ["--tls=false"]
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+  script:
+    - chmod +x tools/build-and-push-ci-image.sh
+    - tools/build-and-push-ci-image.sh --engine docker --registry "${CI_REGISTRY_IMAGE}/android-ci" --tag latest --push

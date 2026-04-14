@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+
+###########################################################################
+#   YAReader, Poppler builder                                             #
+#                                                                         #
+#   This program is free software: you can redistribute it and/or modify  #
+#   it under the terms of the GNU General Public License as published by  #
+#   the Free Software Foundation, either version 3 of the License, or     #
+#   (at your option) any later version.                                   #
+#                                                                         #
+#   This program is distributed in the hope that it will be useful,       #
+#   but WITHOUT ANY WARRANTY; without even the implied warranty of        #
+#   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the         #
+#   GNU General Public License for more details.                          #
+#                                                                         #
+#   You should have received a copy of the GNU General Public License     #
+#   along with this program.  If not, see <https://www.gnu.org/licenses/>.#
+###########################################################################
+
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${script_dir}/../.." && pwd)"
+cache_root="${LOCAL_CI_CACHE_DIR:-${HOME:-${repo_root}/.cache}/yareader-local-ci}"
+repo_root="${LOCAL_CI_REPO_ROOT:-${repo_root}}"
+poppler_version="${LOCAL_CI_POPPLER_VERSION:-26.04.0}"
+poppler_url="${LOCAL_CI_POPPLER_URL:-https://poppler.freedesktop.org/poppler-${poppler_version}.tar.xz}"
+source_dir="${cache_root}/sources/poppler-${poppler_version}"
+build_dir="${cache_root}/build/poppler-${poppler_version}"
+triplet="${LOCAL_CI_POPPLER_TRIPLET:-aarch64-linux-android}"
+abi="${LOCAL_CI_POPPLER_ABI:-arm64-v8a}"
+android_home="${ANDROID_HOME:-/opt/android-sdk}"
+android_ndk_root="${ANDROID_NDK_ROOT:-${android_home}/ndk/${ANDROID_NDK_VERSION:-29.0.14206865}}"
+android_cmake="${ANDROID_CMAKE:-${android_home}/cmake/${ANDROID_CMAKE_VERSION:-3.22.1}}"
+prefix="${repo_root}/native-libs/prefix/${triplet}"
+sdk_toolchain_file="${android_ndk_root}/build/cmake/android.toolchain.cmake"
+
+log() {
+    printf '[build-poppler] %s\n' "$*"
+}
+
+if [ -f "${prefix}/lib/libpoppler.a" ] && [ -f "${prefix}/lib/libpoppler-cpp.a" ]; then
+    log "Poppler already present in ${prefix}. Skipping."
+    exit 0
+fi
+
+if [ ! -f "${sdk_toolchain_file}" ]; then
+    log "Android toolchain file not found: ${sdk_toolchain_file}"
+    exit 1
+fi
+
+mkdir -p "${cache_root}/sources" "${cache_root}/build" "${prefix}"
+
+if [ ! -d "${source_dir}" ]; then
+    tmp_dir="$(mktemp -d)"
+    archive_path="${tmp_dir}/poppler.tar.xz"
+    log "Downloading ${poppler_url}"
+    curl -fsSL -o "${archive_path}" "${poppler_url}"
+    tar -xJf "${archive_path}" -C "${cache_root}/sources"
+    rm -rf "${tmp_dir}"
+fi
+
+export PKG_CONFIG_PATH="${prefix}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
+export CMAKE_PREFIX_PATH="${prefix}${CMAKE_PREFIX_PATH:+:${CMAKE_PREFIX_PATH}}"
+
+cmake -S "${source_dir}" -B "${build_dir}" -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="${sdk_toolchain_file}" \
+    -DANDROID_ABI="${abi}" \
+    -DANDROID_PLATFORM=android-21 \
+    -DANDROID_STL=c++_static \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="${prefix}" \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_CPP_TESTS=OFF \
+    -DBUILD_GTK_TESTS=OFF \
+    -DBUILD_MANUAL_TESTS=OFF \
+    -DBUILD_QT5_TESTS=OFF \
+    -DBUILD_QT6_TESTS=OFF \
+    -DENABLE_BOOST=OFF \
+    -DENABLE_CPP=ON \
+    -DENABLE_GLIB=OFF \
+    -DENABLE_GOBJECT_INTROSPECTION=OFF \
+    -DENABLE_GPGME=OFF \
+    -DENABLE_GTK_DOC=OFF \
+    -DENABLE_LCMS=OFF \
+    -DENABLE_LIBCURL=OFF \
+    -DENABLE_LIBOPENJPEG=none \
+    -DENABLE_LIBTIFF=OFF \
+    -DENABLE_NSS3=OFF \
+    -DENABLE_PGP_SIGNATURES=OFF \
+    -DENABLE_QT5=OFF \
+    -DENABLE_QT6=OFF \
+    -DENABLE_UNSTABLE_API_ABI_HEADERS=OFF \
+    -DENABLE_UTILS=OFF \
+    -DENABLE_ZLIB_UNCOMPRESS=OFF \
+    -DWITH_Cairo=OFF \
+    -DWITH_JPEG=ON \
+    -DWITH_PNG=ON
+
+cmake --build "${build_dir}" --parallel "$(nproc)"
+cmake --install "${build_dir}"
+
+log "Installed Poppler ${poppler_version} to ${prefix}"
