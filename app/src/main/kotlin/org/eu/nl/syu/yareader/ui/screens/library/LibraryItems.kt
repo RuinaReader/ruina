@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,9 +39,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
@@ -67,6 +69,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -89,6 +96,7 @@ internal fun LibraryBookItem(
     val isGhost = book.isGhostBook
     val seriesItem = seriesBooks != null && seriesBooks.size > 1
     val clickHandler = if (seriesItem && !isSelectionMode) (onSeriesClick ?: onClick) else onClick
+    val isSelected = isSelectionMode && selected
     if (seriesItem) {
         LibrarySeriesBookItem(
             book = book,
@@ -96,7 +104,7 @@ internal fun LibraryBookItem(
             bookCoverManager = bookCoverManager,
             coverHeight = coverHeight,
             isSelectionMode = isSelectionMode,
-            selected = selected,
+            selected = isSelected,
             isGhost = isGhost,
             onClick = clickHandler,
             onLongClick = onLongClick
@@ -107,7 +115,7 @@ internal fun LibraryBookItem(
             bookCoverManager = bookCoverManager,
             coverHeight = coverHeight,
             isSelectionMode = isSelectionMode,
-            selected = selected,
+            selected = isSelected,
             isGhost = isGhost,
             onClick = clickHandler,
             onLongClick = onLongClick
@@ -127,11 +135,13 @@ private fun LibrarySeriesBookItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val isSelected = isSelectionMode && selected
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isGhost) 0.58f else 1f)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics { this.selected = isSelected },
         shape = MaterialTheme.shapes.medium,
         tonalElevation = 1.dp
     ) {
@@ -146,6 +156,7 @@ private fun LibrarySeriesBookItem(
                     books = seriesBooks.take(2),
                     bookCoverManager = bookCoverManager,
                     coverHeight = coverHeight,
+                    selected = isSelected,
                     modifier = Modifier
                         .height(coverHeight)
                         .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
@@ -170,9 +181,6 @@ private fun LibrarySeriesBookItem(
                         }
                     )
                 }
-                if (isSelectionMode) {
-                    Checkbox(checked = selected, onCheckedChange = { onClick() })
-                }
             }
         }
     }
@@ -189,13 +197,15 @@ private fun LibraryStandaloneBookItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val isSelected = isSelectionMode && selected
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isGhost) 0.58f else 1f)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics { this.selected = isSelected },
         shape = MaterialTheme.shapes.medium,
-        tonalElevation = 1.dp
+        tonalElevation = 1.dp,
     ) {
         Row(
             modifier = Modifier
@@ -203,11 +213,14 @@ private fun LibraryStandaloneBookItem(
                 .padding(0.dp, 0.dp, 8.dp, 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.size(width = coverHeight * LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO, height = coverHeight)) {
+            Box(modifier = Modifier
+                .size(width = coverHeight * LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO, height = coverHeight)
+            ) {
                 LibraryBookCover(
                     book = book,
                     bookCoverManager = bookCoverManager,
                     coverHeight = coverHeight,
+                    selected = isSelected,
                     modifier = Modifier
                         .height(coverHeight)
                         .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
@@ -248,20 +261,17 @@ private fun LibraryStandaloneBookItem(
                     )
                 }
             }
-            if (isSelectionMode) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Checkbox(checked = selected, onCheckedChange = { onClick() })
-            }
         }
     }
 }
 
 @Composable
 internal fun LibrarySeriesStackedCovers(
+    modifier: Modifier = Modifier,
     books: List<BookInfo>,
     bookCoverManager: BookCoverManager?,
     coverHeight: Dp,
-    modifier: Modifier = Modifier
+    selected: Boolean = false
 ) {
     if (books.isEmpty()) return
 
@@ -272,6 +282,7 @@ internal fun LibrarySeriesStackedCovers(
                 book = books[1],
                 bookCoverManager = bookCoverManager,
                 coverHeight = coverHeight * 0.7f,
+                selected = selected,
                 modifier = Modifier
                     .height(coverHeight * 0.7f)
                     .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
@@ -285,6 +296,7 @@ internal fun LibrarySeriesStackedCovers(
             book = books[0],
             bookCoverManager = bookCoverManager,
             coverHeight = coverHeight * 0.85f,
+            selected = selected,
             modifier = Modifier
                 .height(coverHeight * 0.85f)
                 .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
@@ -295,10 +307,11 @@ internal fun LibrarySeriesStackedCovers(
 
 @Composable
 internal fun LibraryBookCover(
+    modifier: Modifier = Modifier,
     book: BookInfo,
     bookCoverManager: BookCoverManager?,
     coverHeight: Dp,
-    modifier: Modifier = Modifier,
+    selected: Boolean = false,
     onBitmapLoaded: ((Bitmap?) -> Unit)? = null
 ) {
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -332,21 +345,39 @@ internal fun LibraryBookCover(
         color = MaterialTheme.colorScheme.surfaceVariant,
         tonalElevation = 1.dp
     ) {
-        bitmap?.let {
-            Image(
-                bitmap = it.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } ?: Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            // Prefer glyph computed by BookCoverManager when available to keep
-            // generated fallback bitmaps and UI fallback glyphs consistent.
-            val fallbackGlyph = bookCoverManager?.getFallbackGlyph(book)
-            BookCoverFallback(bookInfo = book, fallbackGlyphOverride = fallbackGlyph, modifier = Modifier.fillMaxSize())
+        Box(modifier = Modifier.fillMaxSize()) {
+            bitmap?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } ?: Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                // Prefer glyph computed by BookCoverManager when available to keep
+                // generated fallback bitmaps and UI fallback glyphs consistent.
+                val fallbackGlyph = bookCoverManager?.getFallbackGlyph(book)
+                BookCoverFallback(bookInfo = book, fallbackGlyphOverride = fallbackGlyph, modifier = Modifier.fillMaxSize())
+            }
+
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f))
+                )
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondary,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(56.dp)
+                )
+            }
         }
     }
 }
