@@ -17,15 +17,19 @@
  */
 
 @file:OptIn(
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
     androidx.compose.material3.ExperimentalMaterial3Api::class
 )
 
 package org.eu.nl.syu.yareader.ui.components.overview
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Bitmap
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +68,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +80,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -218,12 +227,26 @@ fun OverviewDescriptionCard(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     coverColor: Color = MaterialTheme.colorScheme.surfaceContainer
 ) {
+    if (description.isBlank()) return
+
+    val context = LocalContext.current
+    var isTruncated by remember(description) { mutableStateOf(false) }
+    val canToggle = expanded || isTruncated
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text = title, style = MaterialTheme.typography.titleMedium, color = contentColor)
         OutlinedCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium),
+                .clip(MaterialTheme.shapes.medium)
+                .combinedClickable(
+                    enabled = canToggle || description.isNotBlank(),
+                    onClick = { if (canToggle) onToggle() },
+                    onLongClick = {
+                        val clipboardManager = context.getSystemService(ClipboardManager::class.java)
+                        clipboardManager?.setPrimaryClip(ClipData.newPlainText(title, description))
+                    }
+                ),
             colors = CardDefaults.outlinedCardColors(
                 containerColor = deriveOverviewCardColor(coverColor),
                 contentColor = contentColor
@@ -235,13 +258,20 @@ fun OverviewDescriptionCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = contentColor,
                     maxLines = if (expanded) Int.MAX_VALUE else 4,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { layoutResult ->
+                        if (!expanded) {
+                            isTruncated = layoutResult.hasVisualOverflow
+                        }
+                    }
                 )
-                Text(
-                    text = if (expanded) stringResource(R.string.less) else stringResource(R.string.more),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = contentColor
-                )
+                if (canToggle) {
+                    Text(
+                        text = if (expanded) stringResource(R.string.less) else stringResource(R.string.more),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = contentColor
+                    )
+                }
             }
         }
     }
