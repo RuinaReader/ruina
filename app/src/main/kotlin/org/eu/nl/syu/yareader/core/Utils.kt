@@ -37,6 +37,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.text.Html
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -98,6 +99,7 @@ object Utils {
     private var mFontFaceList: Array<String>? = null
 
     private const val READ_BUF_SZ = 4096
+    private val HTML_MARKUP_REGEX = Regex("(<[^>]+>|&(?:#\\d+|#x[0-9a-fA-F]+|[A-Za-z]+);)")
 
     fun parseInt(str: String?, defValue: Int): Int {
         return parseInt(str, defValue, Int.MIN_VALUE, Int.MAX_VALUE)
@@ -159,6 +161,33 @@ object Utils {
 
             else -> defValue
         }
+    }
+
+    fun sanitizeHtmlText(value: String?): String? {
+        val candidate = value?.trim().orEmpty()
+        if (candidate.isBlank()) return null
+
+        val normalizedSeparators = candidate
+            .replace('\u2028', '\n')
+            .replace('\u2029', '\n')
+
+        val decoded = if (HTML_MARKUP_REGEX.containsMatchIn(normalizedSeparators)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                Html.fromHtml(normalizedSeparators, Html.FROM_HTML_MODE_LEGACY).toString()
+            } else {
+                @Suppress("DEPRECATION") // deprecated in api 24 but minapi is 23 so...
+                Html.fromHtml(normalizedSeparators).toString()
+            }
+        } else {
+            normalizedSeparators
+        }
+
+        return decoded
+            .replace('\u00A0', ' ')
+            .replace('\r', '\n')
+            .replace(Regex("\\n{3,}"), "\n\n")
+            .trim()
+            .ifBlank { null }
     }
 
     fun retrieveAndUseDPI(activity: Activity) {

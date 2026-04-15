@@ -2804,7 +2804,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         fileInfo.modificationTime = rs.getLong(16)
         bookInfo.flags = rs.getInt(17)
         bookInfo.language = rs.getStringWithNull(18)
-        bookInfo.description = rs.getStringWithNull(19)
+        bookInfo.description = Utils.sanitizeHtmlText(rs.getStringWithNull(19))
         fileInfo.fingerprint = rs.getStringWithNull(20)
         bookInfo.isFileMissing = rs.getIntAllowNull(21, 0) != 0
         bookInfo.domVersion = rs.getIntAllowNull(22, CREngineNGBinding.DOM_VERSION_CURRENT)
@@ -3068,8 +3068,8 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         folderName = cursor.getString(folderNameCol),
                         title = cursor.getString(titleCol),
                         scannerTitle = cursor.getStringWithNull(scannerTitleCol),
-                        description = cursor.getStringWithNull(descriptionCol),
-                        scannerDescription = cursor.getStringWithNull(scannerDescriptionCol),
+                        description = Utils.sanitizeHtmlText(cursor.getStringWithNull(descriptionCol)),
+                        scannerDescription = Utils.sanitizeHtmlText(cursor.getStringWithNull(scannerDescriptionCol)),
                         coverUri = cursor.getString(coverUriCol),
                         scannerCoverUri = cursor.getStringWithNull(scannerCoverUriCol),
                         series = audiobookSeries,
