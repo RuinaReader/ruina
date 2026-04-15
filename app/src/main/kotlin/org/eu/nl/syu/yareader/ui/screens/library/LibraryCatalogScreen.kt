@@ -98,6 +98,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 
@@ -402,9 +403,7 @@ fun LibraryCatalogScreen(
                     }
                 }
             }
-
-            HorizontalDivider()
-
+            
             if (isLoading && books.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()

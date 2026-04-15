@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Reorder
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.AssistChip
@@ -94,6 +95,7 @@ fun AudiobookOverviewScreen(
     onBack: () -> Unit,
     onOpenChapter: (Int) -> Unit,
     onEditInfo: () -> Unit,
+    onReorderChapters: () -> Unit,
     viewModel: AudiobookDetailsViewModel = viewModel()
 ) {
     val audiobook by viewModel.audiobook.collectAsState()
@@ -198,6 +200,11 @@ fun AudiobookOverviewScreen(
                     label = stringResource(R.string.audiobooks_edit_info_action),
                     icon = Icons.Filled.Edit,
                     onClick = onEditInfo
+                ),
+                OverviewActionSpec(
+                    label = stringResource(R.string.audiobooks_reorder_chapters_action),
+                    icon = Icons.Outlined.Reorder,
+                    onClick = onReorderChapters
                 )
             )
         ),

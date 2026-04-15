@@ -43,12 +43,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -172,7 +170,6 @@ fun BookOverviewScreen(
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
     var genresExpanded by rememberSaveable { mutableStateOf(false) }
-    var showEditControls by rememberSaveable { mutableStateOf(false) }
     val isLoading = !coverState.loaded
 
     LaunchedEffect(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName, bookCoverManager, swatchCode, brightnessCode, isDarkTheme) {
@@ -298,8 +295,6 @@ fun BookOverviewScreen(
                     genresCollection = genresCollection,
                     genresExpanded = genresExpanded,
                     onToggleGenres = { genresExpanded = !genresExpanded },
-                    showEditControls = showEditControls,
-                    onToggleEditControls = { showEditControls = !showEditControls },
                     contentColor = Color(coverState.textColor)
                 )
                 OverviewDescriptionCard(
@@ -307,13 +302,6 @@ fun BookOverviewScreen(
                     description = initialBookInfo.description.orEmpty(),
                     expanded = descriptionExpanded,
                     onToggle = { descriptionExpanded = !descriptionExpanded },
-                    trailingContent = {
-                        TextButton(onClick = { showEditControls = !showEditControls }) {
-                            Icon(imageVector = Icons.Filled.Edit, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (showEditControls) stringResource(R.string.done) else "Edit")
-                        }
-                    },
                     contentColor = Color(coverState.textColor),
                     coverColor = coverState.coverColor
                 )
@@ -326,7 +314,6 @@ fun BookOverviewScreen(
                 OverviewActionSpec(stringResource(R.string.delete), Icons.Filled.Delete, onClick = { showDeleteConfirm = true }, error = true)
             ),
             listOf(
-                OverviewActionSpec(stringResource(R.string.book_info), Icons.Filled.Edit, onClick = { onEditBookInfo(initialBookInfo) }),
                 OverviewActionSpec(stringResource(R.string.action_bookmarks), Icons.Filled.Bookmark, onClick = { onShowBookmarks(initialBookInfo) })
             )
         ),
@@ -375,8 +362,6 @@ private fun MetadataBlock(
     genresCollection: GenresCollection?,
     genresExpanded: Boolean,
     onToggleGenres: () -> Unit,
-    showEditControls: Boolean,
-    onToggleEditControls: () -> Unit,
     contentColor: Color
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -390,13 +375,6 @@ private fun MetadataBlock(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
-                if (showEditControls) {
-                    TextButton(onClick = onToggleEditControls) {
-                        Icon(imageVector = Icons.Filled.Edit, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Edit")
-                    }
-                }
             }
         }
 
@@ -410,13 +388,6 @@ private fun MetadataBlock(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
-                if (showEditControls) {
-                    TextButton(onClick = onToggleEditControls) {
-                        Icon(imageVector = Icons.Filled.Edit, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Edit")
-                    }
-                }
             }
         }
 
@@ -459,7 +430,6 @@ private fun ActionRow(
     onRead: () -> Unit,
     onHistory: () -> Unit,
     onDelete: () -> Unit,
-    onEdit: () -> Unit,
     onBookmarks: () -> Unit
 ) {
     OverviewActionRows(
@@ -470,36 +440,10 @@ private fun ActionRow(
                 OverviewActionSpec(stringResource(R.string.delete), Icons.Filled.Delete, onDelete, error = true)
             ),
             listOf(
-                OverviewActionSpec(stringResource(R.string.book_info), Icons.Filled.Edit, onEdit),
-                OverviewActionSpec(stringResource(R.string.action_bookmarks), Icons.Filled.Bookmark, onBookmarks)
+                OverviewActionSpec(stringResource(R.string.book_info), Icons.Filled.Bookmark, onBookmarks)
             )
         )
     )
-}
-
-@Composable
-private fun OverviewActionButton(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    error: Boolean = false
-) {
-    TextButton(
-        onClick = onClick,
-        modifier = modifier,
-        colors = if (error) {
-            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-        } else {
-            ButtonDefaults.textButtonColors()
-        }
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(imageVector = icon, contentDescription = null)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
 }
 
 @Composable

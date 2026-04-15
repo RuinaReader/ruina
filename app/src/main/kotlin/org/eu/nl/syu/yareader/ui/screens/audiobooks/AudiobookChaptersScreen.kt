@@ -72,6 +72,7 @@ import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.viewmodel.AudiobookDetailsViewModel
 import java.util.Locale
 
+@Deprecated("Use AudiobookChapterOrderScreen for chapter reordering or AudiobookOverviewScreen for browsing")
 @Composable
 fun AudiobookChaptersScreen(
     bookId: Long,

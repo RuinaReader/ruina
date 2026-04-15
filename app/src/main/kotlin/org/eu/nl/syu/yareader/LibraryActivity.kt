@@ -179,6 +179,8 @@ import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookInfoRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookInfoScreen
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookChapterOrderRoute
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookChapterOrderScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookOverviewRoute
@@ -1170,7 +1172,8 @@ open class LibraryActivity : AppCompatActivity() {
                                     isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
                                     onBack = { navController.popBackStack() },
                                     onOpenChapter = { chapterIndex -> navController.navigate(AudioPlayerRoute(route.bookId, chapterIndex)) },
-                                    onEditInfo = { navController.navigate(AudiobookInfoRoute(route.bookId)) }
+                                    onEditInfo = { navController.navigate(AudiobookInfoRoute(route.bookId)) },
+                                    onReorderChapters = { navController.navigate(AudiobookChapterOrderRoute(route.bookId)) }
                                 )
                             }
                         }
@@ -1183,6 +1186,22 @@ open class LibraryActivity : AppCompatActivity() {
                             val route = backStackEntry.toRoute<AudiobookInfoRoute>()
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 AudiobookInfoScreen(
+                                    bookId = route.bookId,
+                                    showIncognitoStrip = showIncognitoStrip,
+                                    isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                        }
+
+                        composable<AudiobookChapterOrderRoute> { backStackEntry ->
+                            if (audiobooksEnabled == "0") {
+                                navController.popBackStack()
+                                return@composable
+                            }
+                            val route = backStackEntry.toRoute<AudiobookChapterOrderRoute>()
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                AudiobookChapterOrderScreen(
                                     bookId = route.bookId,
                                     showIncognitoStrip = showIncognitoStrip,
                                     isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,

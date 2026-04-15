@@ -34,4 +34,7 @@ data class AudiobookInfoRoute(val bookId: Long)
 data class AudiobookChaptersRoute(val bookId: Long)
 
 @Serializable
+data class AudiobookChapterOrderRoute(val bookId: Long)
+
+@Serializable
 data class AudioPlayerRoute(val bookId: Long, val chapterIndex: Int? = null)

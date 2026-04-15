@@ -638,6 +638,7 @@
     <string name="audiobooks_play_action">Play</string>
     <string name="audiobooks_resume_action">Resume</string>
     <string name="audiobooks_edit_info_action">Edit info</string>
+    <string name="audiobooks_reorder_chapters_action">Reorder chapters</string>
     <string name="audiobooks_chapters_empty_title">No chapters detected</string>
     <string name="audiobooks_chapters_empty_message">This audiobook does not have any detected chapters.</string>
     <string name="audiobooks_series_name">Series name</string>

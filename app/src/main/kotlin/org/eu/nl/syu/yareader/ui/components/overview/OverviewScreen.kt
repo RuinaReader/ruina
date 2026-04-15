@@ -225,7 +225,6 @@ fun OverviewDescriptionCard(
     expanded: Boolean,
     emptyText: String = stringResource(R.string.unknown),
     onToggle: () -> Unit,
-    trailingContent: (@Composable (() -> Unit))? = null,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     coverColor: Color = MaterialTheme.colorScheme.surfaceContainer
 ) {
@@ -236,10 +235,7 @@ fun OverviewDescriptionCard(
     val canToggle = expanded || isTruncated
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium, color = contentColor)
-            trailingContent?.invoke()
-        }
+        Text(text = title, style = MaterialTheme.typography.titleMedium, color = contentColor)
         OutlinedCard(
             modifier = Modifier
                 .fillMaxWidth()

@@ -22,7 +22,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,14 +35,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.outlined.DragIndicator
-import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -53,7 +49,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -72,7 +67,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -115,7 +109,6 @@ fun AudiobookInfoScreen(
     var seriesDisplayName by remember { mutableStateOf("") }
     var artist by remember { mutableStateOf("") }
     var album by remember { mutableStateOf("") }
-    var chapters by remember { mutableStateOf(emptyList<AudioChapter>()) }
     var loadedBookId by remember { mutableStateOf<Long?>(null) }
     var lastAppliedAudiobook by remember { mutableStateOf<AudiobookInfo?>(null) }
 
@@ -127,7 +120,6 @@ fun AudiobookInfoScreen(
         seriesDisplayName = loaded.series?.displayName.orEmpty()
         artist = loaded.artist.orEmpty()
         album = loaded.album.orEmpty()
-        chapters = loaded.orderedChapters()
     }
 
     fun resetTitle() {
@@ -156,44 +148,13 @@ fun AudiobookInfoScreen(
         album = baseline.scannerAlbum.orEmpty()
     }
 
-    fun resetChapters() {
-        val baseline = lastAppliedAudiobook ?: return
-        chapters = baseline.orderedChapters()
-    }
-
-    fun moveChapter(chapters: List<AudioChapter>, draggedUri: String?, deltaY: Float): Triple<String?, Float, List<AudioChapter>> {
-        val uri = draggedUri ?: return Triple(null, deltaY, chapters)
-        var remaining = deltaY
-        var currentUri = uri
-        val thresholdPx = 72f
-        var currentChapters = chapters.toMutableList()
-        while (remaining > thresholdPx) {
-            val currentIndex = currentChapters.indexOfFirst { it.uri == currentUri }
-            if (currentIndex < 0 || currentIndex >= currentChapters.lastIndex) break
-            currentChapters[currentIndex] = currentChapters[currentIndex + 1].also { currentChapters[currentIndex + 1] = currentChapters[currentIndex] }
-            currentUri = currentChapters[currentIndex + 1].uri
-            remaining -= thresholdPx
-        }
-        while (remaining < -thresholdPx) {
-            val currentIndex = currentChapters.indexOfFirst { it.uri == currentUri }
-            if (currentIndex <= 0) break
-            currentChapters[currentIndex] = currentChapters[currentIndex - 1].also { currentChapters[currentIndex - 1] = currentChapters[currentIndex] }
-            currentUri = currentChapters[currentIndex - 1].uri
-            remaining += thresholdPx
-        }
-        return Triple(currentUri, remaining, currentChapters)
-    }
-
     fun hasUnsavedChanges(): Boolean {
         val baseline = lastAppliedAudiobook ?: return false
-        val baselineChapterUris = baseline.orderedChapters().map { it.uri }
-        val currentChapterUris = chapters.map { it.uri }
         return title.trim() != baseline.title.trim() ||
             description.trim() != baseline.description.orEmpty().trim() ||
             (baseline.series != null && seriesDisplayName.trim() != baseline.series.displayName.orEmpty().trim()) ||
             artist.trim() != baseline.artist.orEmpty().trim() ||
-            album.trim() != baseline.album.orEmpty().trim() ||
-            currentChapterUris != baselineChapterUris
+            album.trim() != baseline.album.orEmpty().trim()
     }
 
     fun buildUpdatedAudiobook(): AudiobookInfo? {
@@ -211,7 +172,7 @@ fun AudiobookInfoScreen(
             series = normalizedSeries,
             artist = normalizedArtist,
             album = normalizedAlbum,
-            chapters = chapters.mapIndexed { index, chapter -> chapter.copy(sortOrder = index) }
+            chapters = baseline.orderedChapters()
         )
     }
 
@@ -376,7 +337,7 @@ fun AudiobookInfoScreen(
                         HeaderCard(
                             audiobook = baseline,
                             title = title,
-                            chapterCount = chapters.size,
+                            chapterCount = baseline.orderedChapters().size,
                             onCoverClick = { showCoverPreview = true }
                         )
 
@@ -418,11 +379,6 @@ fun AudiobookInfoScreen(
                             value = album,
                             onValueChange = { album = it },
                             onReset = { resetAlbum() }
-                        )
-
-                        ChapterOrderSection(
-                            chapters = chapters,
-                            onReset = { resetChapters() }
                         )
 
                         Spacer(modifier = Modifier.height(72.dp))
@@ -533,191 +489,4 @@ private fun EditableFieldSection(
             maxLines = maxLines
         )
     }
-}
-
-@Composable
-private fun ChapterOrderSection(
-    chapters: List<AudioChapter>,
-    onReset: () -> Unit
-) {
-    var draggedUri by remember { mutableStateOf<String?>(null) }
-    var dragDistance by remember { mutableStateOf(0f) }
-    var workingChapters by remember(chapters) { mutableStateOf(chapters) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = stringResource(R.string.audiobooks_chapter_order), style = MaterialTheme.typography.titleSmall)
-                Text(
-                    text = stringResource(R.string.audiobooks_chapter_order_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            TextButton(onClick = onReset) {
-                Text(stringResource(R.string.reset_to_default))
-            }
-        }
-
-        if (chapters.isEmpty()) {
-            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.LibraryMusic,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.audiobooks_chapters_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = stringResource(R.string.audiobooks_chapters_empty_message),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                workingChapters.forEachIndexed { index, chapter ->
-                    ChapterOrderRow(
-                        chapter = chapter,
-                        index = index,
-                        isDragging = draggedUri == chapter.uri,
-                        onDragStart = {
-                            draggedUri = chapter.uri
-                            dragDistance = 0f
-                        },
-                        onDragDelta = { delta ->
-                            val result = moveChapter(workingChapters, draggedUri, dragDistance + delta)
-                            draggedUri = result.first
-                            dragDistance = result.second
-                            workingChapters = result.third
-                        },
-                        onDragEnd = {
-                            draggedUri = null
-                            dragDistance = 0f
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChapterOrderRow(
-    chapter: AudioChapter,
-    index: Int,
-    isDragging: Boolean,
-    onDragStart: () -> Unit,
-    onDragDelta: (Float) -> Unit,
-    onDragEnd: () -> Unit
-) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = String.format(java.util.Locale.getDefault(), "%02d", index + 1),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = audiobookChapterDisplayTitle(chapter),
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                val subtitle = audiobookChapterDisplaySubtitle(chapter)
-                if (subtitle.isNotBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            if (chapter.durationMs > 0L) {
-                Text(
-                    text = audiobookFormatTime(chapter.durationMs),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Icon(
-                imageVector = Icons.Outlined.DragIndicator,
-                contentDescription = null,
-                tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(24.dp)
-                    .pointerInput(chapter.uri) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { onDragStart() },
-                            onDragEnd = { onDragEnd() },
-                            onDragCancel = { onDragEnd() },
-                            onDrag = { _, dragAmount -> onDragDelta(dragAmount.y) }
-                        )
-                    }
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-        }
-    }
-}
-
-private fun moveChapter(
-    chapters: List<AudioChapter>,
-    draggedUri: String?,
-    deltaY: Float
-): Triple<String?, Float, List<AudioChapter>> {
-    val uri = draggedUri ?: return Triple(null, deltaY, chapters)
-    var remaining = deltaY
-    var currentUri = uri
-    var currentChapters = chapters.toMutableList()
-    val thresholdPx = 72f
-    while (remaining > thresholdPx) {
-        val currentIndex = currentChapters.indexOfFirst { it.uri == currentUri }
-        if (currentIndex < 0 || currentIndex >= currentChapters.lastIndex) break
-        currentChapters[currentIndex] = currentChapters[currentIndex + 1].also { currentChapters[currentIndex + 1] = currentChapters[currentIndex] }
-        currentUri = currentChapters[currentIndex + 1].uri
-        remaining -= thresholdPx
-    }
-    while (remaining < -thresholdPx) {
-        val currentIndex = currentChapters.indexOfFirst { it.uri == currentUri }
-        if (currentIndex <= 0) break
-        currentChapters[currentIndex] = currentChapters[currentIndex - 1].also { currentChapters[currentIndex - 1] = currentChapters[currentIndex] }
-        currentUri = currentChapters[currentIndex - 1].uri
-        remaining += thresholdPx
-    }
-    return Triple(currentUri, remaining, currentChapters)
 }

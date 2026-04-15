@@ -30,6 +30,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
  */
 
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.audio.naturalCompare
 import kotlin.math.roundToInt
 
 internal data class SeriesProgress(
@@ -56,7 +57,19 @@ fun groupBooksBySeries(books: List<BookInfo>): Map<String, List<BookInfo>> {
         }
         .groupBy({ it.first }, { it.second })
         .mapValues { (_, booksInSeries) ->
-            booksInSeries.sortedWith(compareBy({ it.seriesNumber }, { it.title }))
+            booksInSeries.sortedWith { a, b ->
+                val sn1 = a.seriesNumber
+                val sn2 = b.seriesNumber
+                if (sn1 != null && sn2 != null) {
+                    val res = sn1.compareTo(sn2)
+                    if (res != 0) return@sortedWith res
+                } else if (sn1 != null) {
+                    return@sortedWith -1
+                } else if (sn2 != null) {
+                    return@sortedWith 1
+                }
+                naturalCompare(a.title ?: "", b.title ?: "")
+            }
         }
 }
 
@@ -70,7 +83,19 @@ fun getSeriesBooks(book: BookInfo, allBooks: List<BookInfo>): List<BookInfo>? {
     
     return allBooks
         .filter { normalizeSeriesName(it.series) == seriesName }
-        .sortedWith(compareBy({ it.seriesNumber }, { it.title }))
+        .sortedWith { a, b ->
+            val sn1 = a.seriesNumber
+            val sn2 = b.seriesNumber
+            if (sn1 != null && sn2 != null) {
+                val res = sn1.compareTo(sn2)
+                if (res != 0) return@sortedWith res
+            } else if (sn1 != null) {
+                return@sortedWith -1
+            } else if (sn2 != null) {
+                return@sortedWith 1
+            }
+            naturalCompare(a.title ?: "", b.title ?: "")
+        }
 }
 
 /**
