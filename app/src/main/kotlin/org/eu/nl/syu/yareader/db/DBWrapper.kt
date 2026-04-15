@@ -483,7 +483,20 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
 
     fun loadRecentOverviewCacheRecords(maxCount: Int): Collection<OverviewCacheRecord>? {
         val resList = ArrayList<OverviewCacheRecord>()
-        val query = "${DBContract.OverviewCacheTable.SQL_QUERY_ALL} ORDER BY ${DBContract.OverviewCacheTable.COLUMN_NAME_UPDATED_AT} DESC LIMIT $maxCount"
+        val query = "SELECT " +
+            "  ${DBContract.OverviewCacheTable.COLUMN_NAME_CACHE_KEY}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_CACHE_TYPE}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_BOOK_ID}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_PATH_KEY}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_MODIFICATION_TIME}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_IS_DARK_THEME}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_SWATCH_CODE}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_BRIGHTNESS_CODE}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_SCHEMA_VERSION}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_PAYLOAD}" +
+            ", ${DBContract.OverviewCacheTable.COLUMN_NAME_UPDATED_AT}" +
+            " FROM ${DBContract.OverviewCacheTable.TABLE_NAME}" +
+            " ORDER BY ${DBContract.OverviewCacheTable.COLUMN_NAME_UPDATED_AT} DESC LIMIT $maxCount"
         try {
             db.rawQuery(query, null).use { cursor ->
                 if (cursor.moveToFirst()) {
@@ -500,8 +513,8 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                                 brightnessCode = cursor.getStringWithNull(7).orEmpty(),
                                 schemaVersion = cursor.getInt(8),
                                 payload = cursor.getStringWithNull(9).orEmpty(),
-                                bitmapData = cursor.getBlobWithNull(10),
-                                updatedAt = cursor.getLong(11)
+                                bitmapData = null,
+                                updatedAt = cursor.getLong(10)
                             )
                         )
                     } while (cursor.moveToNext())

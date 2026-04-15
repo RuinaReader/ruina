@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material3.AlertDialog
@@ -97,7 +98,6 @@ import org.eu.nl.syu.yareader.ui.components.overview.OverviewDescriptionCard
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewEmptyState
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewScreen
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewSectionTitle
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewActionRows
 import org.eu.nl.syu.yareader.ui.components.overview.deriveThemeColors
 import org.eu.nl.syu.yareader.ui.components.overview.OverviewThemeColors
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -314,6 +314,7 @@ fun BookOverviewScreen(
                 OverviewActionSpec(stringResource(R.string.delete), Icons.Filled.Delete, onClick = { showDeleteConfirm = true }, error = true)
             ),
             listOf(
+                OverviewActionSpec(stringResource(R.string.book_info), Icons.Filled.Info, onClick = { onEditBookInfo(initialBookInfo) }),
                 OverviewActionSpec(stringResource(R.string.action_bookmarks), Icons.Filled.Bookmark, onClick = { onShowBookmarks(initialBookInfo) })
             )
         ),
@@ -422,27 +423,6 @@ private fun DescriptionBlock(
         emptyText = stringResource(R.string.unknown),
         onToggle = onToggle,
         coverColor = coverColor
-    )
-}
-
-@Composable
-private fun ActionRow(
-    onRead: () -> Unit,
-    onHistory: () -> Unit,
-    onDelete: () -> Unit,
-    onBookmarks: () -> Unit
-) {
-    OverviewActionRows(
-        rows = listOf(
-            listOf(
-                OverviewActionSpec(stringResource(R.string.action_read), Icons.AutoMirrored.Filled.MenuBook, onRead),
-                OverviewActionSpec(stringResource(R.string.action_history), Icons.Filled.History, onHistory),
-                OverviewActionSpec(stringResource(R.string.delete), Icons.Filled.Delete, onDelete, error = true)
-            ),
-            listOf(
-                OverviewActionSpec(stringResource(R.string.book_info), Icons.Filled.Bookmark, onBookmarks)
-            )
-        )
     )
 }
 

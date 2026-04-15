@@ -79,6 +79,7 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
 import org.eu.nl.syu.yareader.ui.screens.library.clearSeriesOverviewMemoryCache
+import org.eu.nl.syu.yareader.ui.components.overview.clearOverviewPaletteCache
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 import org.eu.nl.syu.yareader.core.ProgramLogging
@@ -1469,6 +1470,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 })
             }
         })
+    }
+
+    fun clearOverviewPaletteCache(onSuccess: () -> Unit) {
+        clearOverviewPaletteCache()
+        Toast.makeText(getApplication(), R.string.overview_palette_cache_cleared, Toast.LENGTH_SHORT).show()
+        onSuccess()
     }
 
     fun syncNow(forceImport: Boolean = false) {

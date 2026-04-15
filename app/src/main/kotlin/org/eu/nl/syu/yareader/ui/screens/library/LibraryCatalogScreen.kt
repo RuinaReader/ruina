@@ -403,7 +403,7 @@ fun LibraryCatalogScreen(
                     }
                 }
             }
-            
+
             if (isLoading && books.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()

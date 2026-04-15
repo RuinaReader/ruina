@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,7 +85,8 @@ enum class LoadingProgressPresentation {
 data class LoadingScreenStep<T : Any>(
     val label: String,
     val icon: ImageVector,
-    val phase: T
+    val phase: T,
+    val enabled: Boolean = true
 )
 
 @Composable
@@ -110,18 +113,24 @@ fun <T : Any> LoadingScreen(
     titleStyle: TextStyle = MaterialTheme.typography.headlineMedium,
     messageStyle: TextStyle = MaterialTheme.typography.titleMedium,
     content: @Composable ColumnScope.() -> Unit = {}
-    ) {
+) {
     var completedStepIndex by remember(steps) { mutableIntStateOf(-1) }
 
     val currentIndex = state.phase.let { phase -> steps.indexOfFirst { it.phase == phase }.takeIf { it >= 0 } }
     val terminalPhase = isCompletePhase(state.phase) || isFailedPhase(state.phase)
+    val lastEnabledStepIndex = steps.indexOfLast { it.enabled }
+    val completedEnabledStepCount = if (completedStepIndex >= 0) {
+        steps.take(completedStepIndex + 1).count { it.enabled }
+    } else {
+        0
+    }
 
     LaunchedEffect(currentIndex, state.progress, terminalPhase) {
         val nextCompletedIndex = when {
-            terminalPhase -> steps.lastIndex
+            terminalPhase -> lastEnabledStepIndex
             currentIndex == null -> completedStepIndex
             state.progress >= 100 -> currentIndex
-            else -> (currentIndex - 1).coerceAtLeast(completedStepIndex)
+            else -> findLastEnabledStepBefore(steps, currentIndex)
         }
         if (nextCompletedIndex > completedStepIndex) {
             completedStepIndex = nextCompletedIndex
@@ -129,7 +138,8 @@ fun <T : Any> LoadingScreen(
     }
 
     val displayProgress = calculateOverallProgress(
-        totalSteps = steps.size,
+        totalSteps = steps.count { it.enabled },
+        completedStepCount = completedEnabledStepCount,
         completedStepIndex = completedStepIndex,
         currentIndex = currentIndex,
         progress = state.progress,
@@ -254,6 +264,7 @@ private fun LoadingProgressArea(
 
 private fun calculateOverallProgress(
     totalSteps: Int,
+    completedStepCount: Int,
     completedStepIndex: Int,
     currentIndex: Int?,
     progress: Int,
@@ -263,8 +274,12 @@ private fun calculateOverallProgress(
     if (totalSteps <= 0) return progress.coerceIn(0, 100)
 
     val clampedProgress = progress.coerceIn(0, 100)
-    val completedSteps = (completedStepIndex + 1).coerceIn(0, totalSteps)
-    val currentStepFraction = if (currentIndex != null && currentIndex > completedStepIndex) {
+    val completedSteps = completedStepCount.coerceIn(0, totalSteps)
+    val currentStepFraction = if (
+        currentIndex != null &&
+        currentIndex > completedStepIndex &&
+        currentIndex >= 0
+    ) {
         clampedProgress / 100f
     } else {
         0f
@@ -317,6 +332,7 @@ private fun <T : Any> LoadingStepRow(
     ) {
         steps.forEachIndexed { index, step ->
             val target = when {
+                !step.enabled -> 0f
                 currentPhase == null -> stepInactiveAlpha
                 terminalPhase -> 1f
                 index <= completedStepIndex -> 1f
@@ -333,6 +349,7 @@ private fun <T : Any> LoadingStepRow(
                 fill = fill,
                 icon = step.icon,
                 label = step.label,
+                disabled = !step.enabled,
                 showBackground = showStepBackground,
                 stepContainerSize = stepContainerSize,
                 stepIconSize = stepIconSize,
@@ -350,6 +367,7 @@ private fun StepIcon(
     fill: Float,
     icon: ImageVector,
     label: String,
+    disabled: Boolean,
     showBackground: Boolean,
     stepContainerSize: Dp,
     stepIconSize: Dp,
@@ -374,8 +392,30 @@ private fun StepIcon(
         androidx.compose.material3.Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = stepIconBaseAlpha + (stepIconFillAlpha * fill)),
+            tint = if (disabled) {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = stepIconBaseAlpha + (stepIconFillAlpha * fill))
+            },
             modifier = Modifier.size(stepIconSize)
         )
+        if (disabled) {
+            androidx.compose.material3.Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                modifier = Modifier.size(stepIconSize)
+            )
+        }
     }
+}
+
+private fun <T : Any> findLastEnabledStepBefore(
+    steps: List<LoadingScreenStep<T>>,
+    currentIndex: Int
+): Int {
+    for (index in (currentIndex - 1).coerceAtLeast(-1) downTo 0) {
+        if (steps.getOrNull(index)?.enabled == true) return index
+    }
+    return -1
 }

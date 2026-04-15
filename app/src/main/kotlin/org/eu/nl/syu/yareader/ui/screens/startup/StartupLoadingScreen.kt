@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingProgressPresentation
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreen
@@ -41,7 +42,7 @@ fun StartupLoadingScreen(
     LoadingScreen(
         title = stringResource(R.string.app_name),
         state = state,
-        steps = if (state.isFailed) emptyList() else startupLoadingSteps(),
+        steps = if (state.isFailed) emptyList() else startupLoadingSteps(storageEnabled = BuildConfig.ENABLE_INT_FM),
         progressPresentation = if (state.isFailed) {
             LoadingProgressPresentation.Hidden
         } else {

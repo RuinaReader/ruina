@@ -88,7 +88,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collect
 import androidx.palette.graphics.Palette
+import java.util.concurrent.ConcurrentHashMap
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import androidx.core.graphics.get
@@ -104,6 +106,15 @@ data class OverviewThemeColors(
     val backgroundColor: Int,
     val textColor: Int
 )
+
+private data class PaletteCacheKey(
+    val bitmapHash: Int,
+    val swatchCode: String,
+    val brightnessCode: String,
+    val isDarkTheme: Boolean
+)
+
+private val overviewPaletteCache = ConcurrentHashMap<PaletteCacheKey, OverviewThemeColors>()
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -228,10 +239,11 @@ fun OverviewDescriptionCard(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     coverColor: Color = MaterialTheme.colorScheme.surfaceContainer
 ) {
-    if (description.isBlank()) return
+    val parsedDescription = remember(description) { Utils.sanitizeHtmlText(description).orEmpty() }
+    if (parsedDescription.isBlank()) return
 
     val context = LocalContext.current
-    var isTruncated by remember(description) { mutableStateOf(false) }
+    var isTruncated by remember(parsedDescription) { mutableStateOf(false) }
     val canToggle = expanded || isTruncated
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -241,11 +253,11 @@ fun OverviewDescriptionCard(
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
                 .combinedClickable(
-                    enabled = canToggle || description.isNotBlank(),
+                    enabled = canToggle || parsedDescription.isNotBlank(),
                     onClick = { if (canToggle) onToggle() },
                     onLongClick = {
                         val clipboardManager = context.getSystemService(ClipboardManager::class.java)
-                        clipboardManager?.setPrimaryClip(ClipData.newPlainText(title, description))
+                        clipboardManager?.setPrimaryClip(ClipData.newPlainText(title, parsedDescription))
                     }
                 ),
             colors = CardDefaults.outlinedCardColors(
@@ -255,7 +267,7 @@ fun OverviewDescriptionCard(
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = description.ifBlank { emptyText },
+                    text = parsedDescription.ifBlank { emptyText },
                     style = MaterialTheme.typography.bodyMedium,
                     color = contentColor,
                     maxLines = if (expanded) Int.MAX_VALUE else 4,
@@ -338,6 +350,13 @@ fun deriveThemeColors(
     isDarkTheme: Boolean = false
 ): OverviewThemeColors {
     return try {
+        val key = PaletteCacheKey(
+            bitmapHash = bitmap.hashCode(),
+            swatchCode = swatchCode.orEmpty(),
+            brightnessCode = brightnessCode.orEmpty(),
+            isDarkTheme = isDarkTheme
+        )
+        overviewPaletteCache[key]?.let { return it }
         val palette = Palette.from(bitmap).generate()
 
         val isDark = when (brightnessCode ?: SettingsManager.OverviewPaletteBrightness.AUTO.code) {
@@ -359,14 +378,20 @@ fun deriveThemeColors(
             }
         } ?: palette.dominantSwatch ?: palette.vibrantSwatch ?: palette.mutedSwatch
 
-        if (swatch != null) {
+        val colors = if (swatch != null) {
             OverviewThemeColors(swatch.rgb, swatch.bodyTextColor)
         } else {
             deriveAverageThemeColors(bitmap)
         }
+        overviewPaletteCache[key] = colors
+        colors
     } catch (_: Exception) {
         deriveAverageThemeColors(bitmap)
     }
+}
+
+fun clearOverviewPaletteCache() {
+    overviewPaletteCache.clear()
 }
 
 private fun deriveAverageThemeColors(bitmap: Bitmap): OverviewThemeColors {

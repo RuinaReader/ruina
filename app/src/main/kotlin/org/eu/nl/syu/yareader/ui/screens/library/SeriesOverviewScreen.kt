@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
@@ -94,15 +95,21 @@ fun SeriesOverviewScreen(
     ) {
         mutableStateOf<SeriesOverviewSnapshot?>(null)
     }
+    var loadingReady by remember(seriesAnchorBook?.id, seriesAnchorBook?.fileInfo?.pathNameWA, seriesAnchorBook?.fileInfo?.modificationTime, bookCoverManager, isDarkTheme, swatchCode, brightnessCode) {
+        mutableStateOf(false)
+    }
 
     LaunchedEffect(seriesAnchorBook?.id, seriesAnchorBook?.fileInfo?.pathNameWA, bookCoverManager, coverWidthPx, coverHeightPx, isDarkTheme, swatchCode, brightnessCode) {
         val book = seriesAnchorBook ?: return@LaunchedEffect
-        val manager = bookCoverManager ?: return@LaunchedEffect
+        loadingReady = false
         val cached = SeriesOverviewCache.getOrLoad(dbServiceAccessor, book, isDarkTheme, swatchCode, brightnessCode)
         if (cached != null) {
             cachedSnapshot = cached
+            delay(80)
+            loadingReady = true
             return@LaunchedEffect
         }
+        val manager = bookCoverManager ?: return@LaunchedEffect
         val coverBitmap = loadSeriesCoverBitmap(book, manager, coverWidthPx, coverHeightPx)
         val themeColors = coverBitmap?.let { deriveThemeColors(it, swatchCode, brightnessCode, isDarkTheme) }
         val snapshot = SeriesOverviewSnapshot(
@@ -112,7 +119,11 @@ fun SeriesOverviewScreen(
         )
         SeriesOverviewCache.put(dbServiceAccessor, book, isDarkTheme, swatchCode, brightnessCode, snapshot)
         cachedSnapshot = snapshot
+        delay(80)
+        loadingReady = true
     }
+
+    val isLoading = seriesAnchorBook != null && (!loadingReady || cachedSnapshot == null)
 
     val coverColor = cachedSnapshot?.coverColorArgb?.let { Color(it) }
         ?: Color(bookCoverFallbackBackgroundArgb(seriesAnchorBook ?: BookInfo()))
@@ -129,6 +140,7 @@ fun SeriesOverviewScreen(
         coverColor = coverColor,
         contentColor = contentColor,
         onBack = onBack,
+        loading = isLoading,
         topContent = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

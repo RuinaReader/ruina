@@ -108,6 +108,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.helpers.ActivityControl
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
@@ -958,12 +959,12 @@ open class LibraryActivity : AppCompatActivity() {
                                 }
                             } else {
                                 Surface(modifier = Modifier.fillMaxSize()) {
-                                BookOverviewScreen(
-                                    initialBookInfo = loadedBookInfo!!,
-                                    bookCoverManager = mBookCoverManager,
-                                    dbServiceAccessor = mDBServiceAccessor,
-                                    showIncognitoStrip = showIncognitoStrip,
-                                    isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
+                                    BookOverviewScreen(
+                                        initialBookInfo = loadedBookInfo!!,
+                                        bookCoverManager = mBookCoverManager,
+                                        dbServiceAccessor = mDBServiceAccessor,
+                                        showIncognitoStrip = showIncognitoStrip,
+                                        isCurrentScreen = currentBackStackEntry?.destination?.id == backStackEntry.destination.id,
                                         onClose = {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookOverview}")
                                             navController.popBackStack()
@@ -1881,12 +1882,17 @@ open class LibraryActivity : AppCompatActivity() {
                     runCatching { SeriesOverviewCache.preload(mDBServiceAccessor) }
                 }
 
-                startupViewModel.update(StartupPhase.ScanningStorage, "Scanning storage", 60)
-                delay(350)
-                log.debug("startup: scanning storage")
-                StorageEnumerator.scan(this@LibraryActivity)
-                for (entry in StorageEnumerator.storageEntries) {
-                    log.verbose("storage entry: $entry")
+                if (BuildConfig.ENABLE_INT_FM) {
+                    startupViewModel.update(StartupPhase.ScanningStorage, "Scanning storage", 60)
+                    delay(350)
+                    log.debug("startup: scanning storage")
+                    StorageEnumerator.scan(this@LibraryActivity)
+                    for (entry in StorageEnumerator.storageEntries) {
+                        log.verbose("storage entry: $entry")
+                    }
+                } else {
+                    log.debug("startup: skipping storage scan (internal file manager disabled)")
+                    StorageEnumerator.clear()
                 }
 
                 delay(350)

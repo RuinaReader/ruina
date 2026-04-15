@@ -95,7 +95,8 @@ internal object SeriesOverviewCache {
         val records = accessor.awaitLoadRecentOverviewCacheRecords(maxCount)
         for (record in records) {
             if (record.cacheType != CACHE_TYPE) continue
-            decode(record)?.let { cache[record.cacheKey] = it }
+            val fullRecord = accessor.awaitLoadOverviewCacheRecord(record.cacheKey) ?: record
+            decode(fullRecord)?.let { cache[record.cacheKey] = it }
         }
     }
 

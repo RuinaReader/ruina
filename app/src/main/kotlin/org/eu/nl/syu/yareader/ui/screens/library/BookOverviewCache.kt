@@ -101,7 +101,8 @@ internal object BookOverviewCache {
         withContext(Dispatchers.Default) {
             for (record in records) {
                 if (record.cacheType != CACHE_TYPE) continue
-                decode(record)?.let { memoryCache[record.cacheKey] = it }
+                val fullRecord = accessor.awaitLoadOverviewCacheRecord(record.cacheKey) ?: record
+                decode(fullRecord)?.let { memoryCache[record.cacheKey] = it }
             }
         }
     }

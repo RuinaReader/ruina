@@ -41,8 +41,12 @@ object StorageEnumerator {
 
     private var mStorageEntries: ArrayList<StorageEntry> = ArrayList()
 
-    fun scan(context: Context) {
+    fun clear() {
         mStorageEntries.clear()
+    }
+
+    fun scan(context: Context) {
+        clear()
         val externalDirs = context.getExternalFilesDirs(Environment.DIRECTORY_DOWNLOADS)
         var index = 0
         for (dir in externalDirs) {
