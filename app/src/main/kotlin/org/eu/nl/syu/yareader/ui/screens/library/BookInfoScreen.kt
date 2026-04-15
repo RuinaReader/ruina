@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -175,6 +176,7 @@ fun BookInfoScreen(
     var showCoverPreview by remember { mutableStateOf(false) }
     var pendingExitAction by remember { mutableStateOf<PendingExitAction?>(null) }
     var showGenrePicker by remember { mutableStateOf(false) }
+    var showInlineEditControls by remember { mutableStateOf(true) }
     var selectedGenreIds by remember(initialBookInfo.id) {
         mutableStateOf(initialBookInfo.genresIds.orEmpty().map(Int::toLong).toMutableSet())
     }
@@ -338,6 +340,16 @@ fun BookInfoScreen(
                 ((maxPageCount != null && maxPageCount > 0) &&
                     (baseline.lastPosition?.posText) != pageCounterTextOrNull())
     }
+
+    fun titleResetAvailable(): Boolean = lastAppliedBookInfo.title != title.trim()
+    fun resetTitle() {
+        title = lastAppliedBookInfo.title.orEmpty()
+    }
+    fun seriesResetAvailable(): Boolean = lastAppliedBookInfo.series.orEmpty() != series.trim()
+    fun seriesNumberResetAvailable(): Boolean = (lastAppliedBookInfo.seriesNumber?.toString().orEmpty()) != seriesNumber.trim()
+    fun languageResetAvailable(): Boolean = lastAppliedBookInfo.language.orEmpty() != language.trim()
+    fun keywordsResetAvailable(): Boolean = lastAppliedBookInfo.keywords != parseSet(keywords)
+    fun descriptionResetAvailable(): Boolean = lastAppliedBookInfo.description.orEmpty() != description.trim()
 
     fun requestExit(action: PendingExitAction) {
         if (hasUnsavedChanges()) {
@@ -802,11 +814,13 @@ fun BookInfoScreen(
 
             HorizontalDivider()
 
-            OutlinedTextField(
+            LabeledEditableField(
+                label = stringResource(R.string.title),
                 value = title,
                 onValueChange = { title = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.title)) }
+                showControls = showInlineEditControls,
+                canReset = titleResetAvailable(),
+                onReset = { resetTitle() }
             )
             Text(text = stringResource(R.string.authors), style = MaterialTheme.typography.titleSmall)
             AuthorEditorCard(
@@ -814,29 +828,37 @@ fun BookInfoScreen(
                 availableAuthors = availableAuthors,
                 onAuthorsChanged = { authorSet = it }
             )
-            OutlinedTextField(
+            LabeledEditableField(
+                label = stringResource(R.string.series),
                 value = series,
                 onValueChange = { series = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.series)) }
+                showControls = showInlineEditControls,
+                canReset = seriesResetAvailable(),
+                onReset = { series = lastAppliedBookInfo.series.orEmpty() }
             )
-            OutlinedTextField(
+            LabeledEditableField(
+                label = stringResource(R.string.number_sign),
                 value = seriesNumber,
                 onValueChange = { seriesNumber = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.number_sign)) }
+                showControls = showInlineEditControls,
+                canReset = seriesNumberResetAvailable(),
+                onReset = { seriesNumber = lastAppliedBookInfo.seriesNumber?.toString().orEmpty() }
             )
-            OutlinedTextField(
+            LabeledEditableField(
+                label = stringResource(R.string.language),
                 value = language,
                 onValueChange = { language = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.language)) }
+                showControls = showInlineEditControls,
+                canReset = languageResetAvailable(),
+                onReset = { language = lastAppliedBookInfo.language.orEmpty() }
             )
-            OutlinedTextField(
+            LabeledEditableField(
+                label = stringResource(R.string.keyword),
                 value = keywords,
                 onValueChange = { keywords = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.keyword)) }
+                showControls = showInlineEditControls,
+                canReset = keywordsResetAvailable(),
+                onReset = { keywords = lastAppliedBookInfo.keywords?.joinToString(", ").orEmpty() }
             )
 
             Text(text = stringResource(R.string.genres), style = MaterialTheme.typography.titleSmall)
@@ -877,13 +899,17 @@ fun BookInfoScreen(
                 }
             }
 
-            OutlinedTextField(
+            LabeledEditableField(
+                label = stringResource(R.string.annotation),
                 value = description,
                 onValueChange = { description = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp),
-                label = { Text(stringResource(R.string.annotation)) }
+                showControls = showInlineEditControls,
+                canReset = descriptionResetAvailable(),
+                onReset = { description = lastAppliedBookInfo.description.orEmpty() },
+                singleLine = false,
+                minLines = 4,
+                maxLines = 8,
+                fieldHeight = 140.dp
             )
 
             Spacer(modifier = Modifier.height(80.dp))
@@ -975,6 +1001,39 @@ private fun readingStatusLabelRes(statusOrdinal: Int): Int {
         BookInfo.ReadingStatus.IN_READING -> R.string.in_reading
         BookInfo.ReadingStatus.DONE -> R.string.finished_reading
         BookInfo.ReadingStatus.PLANNED -> R.string.planned
+    }
+}
+
+@Composable
+private fun LabeledEditableField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    showControls: Boolean,
+    canReset: Boolean,
+    onReset: () -> Unit,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = 1,
+    fieldHeight: androidx.compose.ui.unit.Dp? = null
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(text = label, style = MaterialTheme.typography.titleSmall)
+            if (showControls && canReset) {
+                TextButton(onClick = onReset) {
+                    Text(stringResource(R.string.reset))
+                }
+            }
+        }
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = if (fieldHeight != null) Modifier.fillMaxWidth().height(fieldHeight) else Modifier.fillMaxWidth(),
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines
+        )
     }
 }
 

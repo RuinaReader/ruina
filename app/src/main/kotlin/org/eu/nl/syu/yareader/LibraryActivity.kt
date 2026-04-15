@@ -579,6 +579,10 @@ open class LibraryActivity : AppCompatActivity() {
                 settingsEditorState.getProperty(PropNames.App.THEME_COLOR)
                     ?: settingsState.getProperty(PropNames.App.THEME_COLOR)
                     ?: SettingsManager.ThemeColor.DYNAMIC.code
+            val audiobooksEnabled =
+                settingsEditorState.getProperty(PropNames.App.AUDIOBOOKS_ENABLED)
+                    ?: settingsState.getProperty(PropNames.App.AUDIOBOOKS_ENABLED)
+                    ?: "1"
 
             val useDynamicColor = themeColorCode == SettingsManager.ThemeColor.DYNAMIC.code
             val customSeedHex =
@@ -850,7 +854,11 @@ open class LibraryActivity : AppCompatActivity() {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_BROWSE")
                                         navController.navigate(ROUTE_BROWSE)
                                     },
-                                    onOpenAudiobookOverview = { bookId -> navController.navigate(AudiobookOverviewRoute(bookId)) },
+                                    onOpenAudiobookOverview = { bookId ->
+                                        if (audiobooksEnabled != "0") {
+                                            navController.navigate(AudiobookOverviewRoute(bookId))
+                                        }
+                                    },
                                     onShowHistory = {
                                         viewModel.showReadingHistory()
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.History}")
@@ -1140,12 +1148,20 @@ open class LibraryActivity : AppCompatActivity() {
                         }
 
                         composable<AudiobooksRoute> {
-                            AudiobooksScreen(
-                                onOpenAudiobook = { bookId -> navController.navigate(AudiobookOverviewRoute(bookId)) }
-                            )
+                            if (audiobooksEnabled == "0") {
+                                navController.popBackStack()
+                            } else {
+                                AudiobooksScreen(
+                                    onOpenAudiobook = { bookId -> navController.navigate(AudiobookOverviewRoute(bookId)) }
+                                )
+                            }
                         }
 
                         composable<AudiobookOverviewRoute> { backStackEntry ->
+                            if (audiobooksEnabled == "0") {
+                                navController.popBackStack()
+                                return@composable
+                            }
                             val route = backStackEntry.toRoute<AudiobookOverviewRoute>()
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 AudiobookOverviewScreen(
@@ -1160,6 +1176,10 @@ open class LibraryActivity : AppCompatActivity() {
                         }
 
                         composable<AudiobookInfoRoute> { backStackEntry ->
+                            if (audiobooksEnabled == "0") {
+                                navController.popBackStack()
+                                return@composable
+                            }
                             val route = backStackEntry.toRoute<AudiobookInfoRoute>()
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 AudiobookInfoScreen(

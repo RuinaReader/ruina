@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
@@ -56,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -117,9 +119,10 @@ private sealed interface LegacyPromptState {
 private enum class OnboardingPage(val index: Int) {
     Theme(0),
     Permissions(1),
-    TouchActions(2),
-    Sync(3),
-    Backups(4);
+    Audiobooks(2),
+    TouchActions(3),
+    Sync(4),
+    Backups(5);
 }
 
 @Suppress("AssignedValueIsNeverRead")
@@ -131,7 +134,7 @@ fun OnboardingScreen(
     onRequestAllFilesAccess: () -> Unit
 ) {
     val properties by viewModel.properties.collectAsState()
-    val pagerState = rememberPagerState(pageCount = { 5 })
+    val pagerState = rememberPagerState(pageCount = { 6 })
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == OnboardingPage.Backups.index
     val isFirstPage = pagerState.currentPage == 0
@@ -300,8 +303,9 @@ fun OnboardingScreen(
                     hasAllFilesAccess = allFilesGranted,
                     onRequestAllFilesAccess = { requestAllFilesAccess() }
                 )
-                2 -> TouchActionsPage(viewModel)
-                3 -> SyncPage(
+                2 -> AudiobooksPage(viewModel, properties)
+                3 -> TouchActionsPage(viewModel)
+                4 -> SyncPage(
                     syncDir = selectedSyncDir,
                     viewModel = viewModel,
                     properties = properties,
@@ -312,7 +316,7 @@ fun OnboardingScreen(
                         syncDirLauncher.launch(null)
                     }
                 )
-                4 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
+                5 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
             }
         }
     }
@@ -524,6 +528,54 @@ private fun TouchActionsPage(
             style = MaterialTheme.typography.titleMedium
         )
         TapActionsEditor(viewModel = viewModel, type = SettingsManager.PressOrTapType.DOUBLE)
+    }
+}
+
+@Composable
+private fun AudiobooksPage(
+    viewModel: SettingsViewModel,
+    properties: org.eu.nl.syu.yareader.settings.SRProperties
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.onboarding_audiobooks_title),
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Text(
+            text = stringResource(R.string.onboarding_audiobooks_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        ListItem(
+            leadingContent = {
+                Icon(imageVector = Icons.Outlined.Headphones, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            headlineContent = { Text(stringResource(R.string.audiobooks_enabled_title)) },
+            supportingContent = { Text(stringResource(R.string.audiobooks_enabled_summary)) },
+            trailingContent = {
+                Switch(
+                    checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
+                    onCheckedChange = { viewModel.setSetting(PropNames.App.AUDIOBOOKS_ENABLED, if (it) "1" else "0") }
+                )
+            },
+            modifier = Modifier.clickable {
+                viewModel.setSetting(
+                    PropNames.App.AUDIOBOOKS_ENABLED,
+                    if (!properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true)) "1" else "0"
+                )
+            }
+        )
     }
 }
 

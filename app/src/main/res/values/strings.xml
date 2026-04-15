@@ -645,8 +645,14 @@
     <string name="audiobooks_artist">Artist</string>
     <string name="audiobooks_album">Album</string>
     <string name="audiobooks_chapter_order">Chapter order</string>
-    <string name="audiobooks_chapter_order_hint">Use the arrows to change the chapter order.</string>
+    <string name="audiobooks_chapter_order_hint">Drag chapters by the handle to change the order.</string>
     <string name="audiobooks_info_unsaved_changes_message">You have unsaved audiobook changes.</string>
+    <string name="audiobooks_enabled_title">Audiobooks</string>
+    <string name="audiobooks_enabled_summary">Show the audiobooks library and related screens.</string>
+    <string name="audiobooks_disabled_title">Audiobooks disabled</string>
+    <string name="audiobooks_disabled_message">Enable audiobooks in settings or onboarding to show this library tab.</string>
+    <string name="onboarding_audiobooks_title">Audiobooks</string>
+    <string name="onboarding_audiobooks_subtitle">Turn audiobook features on or off before finishing setup.</string>
     <string name="audiobooks_player_title">Audiobook player</string>
     <string name="audiobooks_now_playing">Now playing</string>
     <string name="audiobooks_chapter_position">Chapter %1$d of %2$d</string>
@@ -693,6 +699,7 @@
     <string name="export_app_settings">App settings</string>
     <string name="export_compression">Compression</string>
     <string name="export">Export</string>
+    <string name="edit">Edit</string>
     <string name="done">Done</string>
     <string name="successfully_exported">Successfully exported!</string>
     <string name="reading_info_exported_successfully">Reading information exported successfully to \"%s\"</string>

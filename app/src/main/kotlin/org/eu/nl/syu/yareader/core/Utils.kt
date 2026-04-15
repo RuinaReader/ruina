@@ -716,11 +716,7 @@ object Utils {
     fun checkStoragePermissions(context: Context): Boolean {
         // Check permission for external/shared storage
         val res: Boolean
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            // before API 23 (before Android 6.0)
-            // already allowed after application installation
-            res = true
-        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             // API 23 (Android 6.0) - API 29 (Android 10)
             val readExtStoragePermissionCheck =
                 context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)

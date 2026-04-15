@@ -22,6 +22,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,14 +35,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -71,7 +72,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -156,6 +159,29 @@ fun AudiobookInfoScreen(
     fun resetChapters() {
         val baseline = lastAppliedAudiobook ?: return
         chapters = baseline.orderedChapters()
+    }
+
+    fun moveChapter(chapters: List<AudioChapter>, draggedUri: String?, deltaY: Float): Triple<String?, Float, List<AudioChapter>> {
+        val uri = draggedUri ?: return Triple(null, deltaY, chapters)
+        var remaining = deltaY
+        var currentUri = uri
+        val thresholdPx = 72f
+        var currentChapters = chapters.toMutableList()
+        while (remaining > thresholdPx) {
+            val currentIndex = currentChapters.indexOfFirst { it.uri == currentUri }
+            if (currentIndex < 0 || currentIndex >= currentChapters.lastIndex) break
+            currentChapters[currentIndex] = currentChapters[currentIndex + 1].also { currentChapters[currentIndex + 1] = currentChapters[currentIndex] }
+            currentUri = currentChapters[currentIndex + 1].uri
+            remaining -= thresholdPx
+        }
+        while (remaining < -thresholdPx) {
+            val currentIndex = currentChapters.indexOfFirst { it.uri == currentUri }
+            if (currentIndex <= 0) break
+            currentChapters[currentIndex] = currentChapters[currentIndex - 1].also { currentChapters[currentIndex - 1] = currentChapters[currentIndex] }
+            currentUri = currentChapters[currentIndex - 1].uri
+            remaining += thresholdPx
+        }
+        return Triple(currentUri, remaining, currentChapters)
     }
 
     fun hasUnsavedChanges(): Boolean {
@@ -396,18 +422,6 @@ fun AudiobookInfoScreen(
 
                         ChapterOrderSection(
                             chapters = chapters,
-                            onMoveUp = { index ->
-                                if (index <= 0) return@ChapterOrderSection
-                                chapters = chapters.toMutableList().apply {
-                                    this[index] = this[index - 1].also { this[index - 1] = this[index] }
-                                }
-                            },
-                            onMoveDown = { index ->
-                                if (index >= chapters.lastIndex) return@ChapterOrderSection
-                                chapters = chapters.toMutableList().apply {
-                                    this[index] = this[index + 1].also { this[index + 1] = this[index] }
-                                }
-                            },
                             onReset = { resetChapters() }
                         )
 
@@ -524,10 +538,12 @@ private fun EditableFieldSection(
 @Composable
 private fun ChapterOrderSection(
     chapters: List<AudioChapter>,
-    onMoveUp: (Int) -> Unit,
-    onMoveDown: (Int) -> Unit,
     onReset: () -> Unit
 ) {
+    var draggedUri by remember { mutableStateOf<String?>(null) }
+    var dragDistance by remember { mutableStateOf(0f) }
+    var workingChapters by remember(chapters) { mutableStateOf(chapters) }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -574,14 +590,25 @@ private fun ChapterOrderSection(
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                chapters.forEachIndexed { index, chapter ->
+                workingChapters.forEachIndexed { index, chapter ->
                     ChapterOrderRow(
                         chapter = chapter,
                         index = index,
-                        canMoveUp = index > 0,
-                        canMoveDown = index < chapters.lastIndex,
-                        onMoveUp = { onMoveUp(index) },
-                        onMoveDown = { onMoveDown(index) }
+                        isDragging = draggedUri == chapter.uri,
+                        onDragStart = {
+                            draggedUri = chapter.uri
+                            dragDistance = 0f
+                        },
+                        onDragDelta = { delta ->
+                            val result = moveChapter(workingChapters, draggedUri, dragDistance + delta)
+                            draggedUri = result.first
+                            dragDistance = result.second
+                            workingChapters = result.third
+                        },
+                        onDragEnd = {
+                            draggedUri = null
+                            dragDistance = 0f
+                        }
                     )
                 }
             }
@@ -593,10 +620,10 @@ private fun ChapterOrderSection(
 private fun ChapterOrderRow(
     chapter: AudioChapter,
     index: Int,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit
+    isDragging: Boolean,
+    onDragStart: () -> Unit,
+    onDragDelta: (Float) -> Unit,
+    onDragEnd: () -> Unit
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Row(
@@ -648,12 +675,49 @@ private fun ChapterOrderRow(
                 )
             }
 
-            IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null)
-            }
-            IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
-            }
+            Icon(
+                imageVector = Icons.Outlined.DragIndicator,
+                contentDescription = null,
+                tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(24.dp)
+                    .pointerInput(chapter.uri) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { onDragStart() },
+                            onDragEnd = { onDragEnd() },
+                            onDragCancel = { onDragEnd() },
+                            onDrag = { _, dragAmount -> onDragDelta(dragAmount.y) }
+                        )
+                    }
+            )
+            Spacer(modifier = Modifier.width(4.dp))
         }
     }
+}
+
+private fun moveChapter(
+    chapters: List<AudioChapter>,
+    draggedUri: String?,
+    deltaY: Float
+): Triple<String?, Float, List<AudioChapter>> {
+    val uri = draggedUri ?: return Triple(null, deltaY, chapters)
+    var remaining = deltaY
+    var currentUri = uri
+    var currentChapters = chapters.toMutableList()
+    val thresholdPx = 72f
+    while (remaining > thresholdPx) {
+        val currentIndex = currentChapters.indexOfFirst { it.uri == currentUri }
+        if (currentIndex < 0 || currentIndex >= currentChapters.lastIndex) break
+        currentChapters[currentIndex] = currentChapters[currentIndex + 1].also { currentChapters[currentIndex + 1] = currentChapters[currentIndex] }
+        currentUri = currentChapters[currentIndex + 1].uri
+        remaining -= thresholdPx
+    }
+    while (remaining < -thresholdPx) {
+        val currentIndex = currentChapters.indexOfFirst { it.uri == currentUri }
+        if (currentIndex <= 0) break
+        currentChapters[currentIndex] = currentChapters[currentIndex - 1].also { currentChapters[currentIndex - 1] = currentChapters[currentIndex] }
+        currentUri = currentChapters[currentIndex - 1].uri
+        remaining += thresholdPx
+    }
+    return Triple(currentUri, remaining, currentChapters)
 }

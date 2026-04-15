@@ -804,6 +804,17 @@ fun GeneralSettings(viewModel: SettingsViewModel) {
                     )
                 }
             )
+            SwitchPreference(
+                title = stringResource(R.string.audiobooks_enabled_title),
+                summary = stringResource(R.string.audiobooks_enabled_summary),
+                checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
+                onCheckedChange = {
+                    viewModel.setSetting(
+                        PropNames.App.AUDIOBOOKS_ENABLED,
+                        if (it) "1" else "0"
+                    )
+                }
+            )
         }
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.NotInterested
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
@@ -85,6 +87,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -94,6 +97,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -130,6 +134,7 @@ fun LibraryScreen(
 ) {
     val appPrefs = activity.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     val rememberLastTab = appPrefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, "0") == "1"
+    val audiobooksEnabled = appPrefs.getString(PropNames.App.AUDIOBOOKS_ENABLED, "1") != "0"
     var selectedTab by rememberSaveable {
         mutableIntStateOf(
             (if (rememberLastTab) {
@@ -217,7 +222,13 @@ fun LibraryScreen(
                     onOpenImport = onOpenImport,
                     onOpenBrowse = onOpenBrowse
                 )
-                2 -> AudiobooksScreen(onOpenAudiobook = onOpenAudiobookOverview)
+                2 -> {
+                    if (audiobooksEnabled) {
+                        AudiobooksScreen(onOpenAudiobook = onOpenAudiobookOverview)
+                    } else {
+                        DisabledAudiobooksTab()
+                    }
+                }
                 3 -> MoreScreen(
                     incognitoMode = incognitoMode,
                     onToggleIncognito = onToggleIncognito,
@@ -229,6 +240,31 @@ fun LibraryScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DisabledAudiobooksTab() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.NotInterested,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(48.dp)
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(text = stringResource(R.string.audiobooks_disabled_title), style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = stringResource(R.string.audiobooks_disabled_message),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

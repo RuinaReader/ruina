@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -224,6 +225,7 @@ fun OverviewDescriptionCard(
     expanded: Boolean,
     emptyText: String = stringResource(R.string.unknown),
     onToggle: () -> Unit,
+    trailingContent: (@Composable (() -> Unit))? = null,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     coverColor: Color = MaterialTheme.colorScheme.surfaceContainer
 ) {
@@ -234,7 +236,10 @@ fun OverviewDescriptionCard(
     val canToggle = expanded || isTruncated
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium, color = contentColor)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium, color = contentColor)
+            trailingContent?.invoke()
+        }
         OutlinedCard(
             modifier = Modifier
                 .fillMaxWidth()

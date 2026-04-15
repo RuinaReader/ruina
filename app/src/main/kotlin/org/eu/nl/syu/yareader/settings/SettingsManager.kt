@@ -433,6 +433,7 @@ class SettingsManager(var context: Context) {
             PropNames.App.STARTUP_ACTION to "0",
             PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF to "-1",
             PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED to "1",
+            PropNames.App.AUDIOBOOKS_ENABLED to "1",
             PropNames.App.SYNC_DIR to "",
             PropNames.App.SYNC_BACKUP_FREQUENCY to "0",
             PropNames.App.SYNC_BACKUP_COUNT to "5",

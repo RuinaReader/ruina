@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -171,6 +172,7 @@ fun BookOverviewScreen(
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
     var genresExpanded by rememberSaveable { mutableStateOf(false) }
+    var showEditControls by rememberSaveable { mutableStateOf(false) }
     val isLoading = !coverState.loaded
 
     LaunchedEffect(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName, bookCoverManager, swatchCode, brightnessCode, isDarkTheme) {
@@ -296,6 +298,8 @@ fun BookOverviewScreen(
                     genresCollection = genresCollection,
                     genresExpanded = genresExpanded,
                     onToggleGenres = { genresExpanded = !genresExpanded },
+                    showEditControls = showEditControls,
+                    onToggleEditControls = { showEditControls = !showEditControls },
                     contentColor = Color(coverState.textColor)
                 )
                 OverviewDescriptionCard(
@@ -303,6 +307,13 @@ fun BookOverviewScreen(
                     description = initialBookInfo.description.orEmpty(),
                     expanded = descriptionExpanded,
                     onToggle = { descriptionExpanded = !descriptionExpanded },
+                    trailingContent = {
+                        TextButton(onClick = { showEditControls = !showEditControls }) {
+                            Icon(imageVector = Icons.Filled.Edit, contentDescription = null)
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (showEditControls) stringResource(R.string.done) else "Edit")
+                        }
+                    },
                     contentColor = Color(coverState.textColor),
                     coverColor = coverState.coverColor
                 )
@@ -364,29 +375,49 @@ private fun MetadataBlock(
     genresCollection: GenresCollection?,
     genresExpanded: Boolean,
     onToggleGenres: () -> Unit,
+    showEditControls: Boolean,
+    onToggleEditControls: () -> Unit,
     contentColor: Color
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val seriesText = buildSeriesText(book)
         if (seriesText.isNotBlank()) {
-            Text(
-                text = seriesText,
-                style = MaterialTheme.typography.titleMedium,
-                color = contentColor,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = seriesText,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+                if (showEditControls) {
+                    TextButton(onClick = onToggleEditControls) {
+                        Icon(imageVector = Icons.Filled.Edit, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Edit")
+                    }
+                }
+            }
         }
 
         val authors = book.authorsToString(", ").trim()
         if (authors.isNotBlank()) {
-            Text(
-                text = authors,
-                style = MaterialTheme.typography.bodyMedium,
-                color = contentColor,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = authors,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+                if (showEditControls) {
+                    TextButton(onClick = onToggleEditControls) {
+                        Icon(imageVector = Icons.Filled.Edit, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Edit")
+                    }
+                }
+            }
         }
 
         val genres = genresCollection?.let { buildGenreLabels(book, it) }.orEmpty()
