@@ -152,6 +152,8 @@ import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
+import org.eu.nl.syu.yareader.ui.screens.OpenSourceLicensesScreen
+import org.eu.nl.syu.yareader.ui.screens.licenses.LicenseDetailScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.DebugHomeScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.DebugBookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.debug.NavigationDebugScreen
@@ -1285,8 +1287,45 @@ open class LibraryActivity : AppCompatActivity() {
                                                 launchSingleTop = true
                                             }
                                         }
+                                    },
+                                    onOpenOpenSourceLicenses = {
+                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.OpenSourceLicenses}")
+                                        navController.navigate(LibraryRoutes.OpenSourceLicenses)
                                     }
                                 )
+                            }
+                        }
+
+                        composable(LibraryRoutes.OpenSourceLicenses) {
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                OpenSourceLicensesScreen(
+                                    showIncognitoStrip = showIncognitoStrip,
+                                    onNavigateBack = {
+                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.OpenSourceLicenses}")
+                                        if (!navController.popBackStack()) {
+                                            navController.navigate(LibraryRoutes.About) {
+                                                popUpTo(LibraryRoutes.About) { inclusive = false }
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    },
+                                    onComponentSelected = { componentId ->
+                                        // Navigate to license detail screen under the same nav graph
+                                        navController.navigate("${LibraryRoutes.OpenSourceLicenses}/$componentId")
+                                    }
+                                )
+                            }
+                        }
+
+                        // Detail route for each component license
+                        composable("${LibraryRoutes.OpenSourceLicenses}/{componentId}") { backStackEntry ->
+                            val cid = backStackEntry.arguments?.getString("componentId") ?: ""
+                            val entry = org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES.firstOrNull { it.id == cid }
+                            if (entry != null) {
+                                LicenseDetailScreen(license = entry, onNavigateBack = { navController.popBackStack() })
+                            } else {
+                                // fallback: pop back
+                                LaunchedEffect(Unit) { navController.popBackStack() }
                             }
                         }
 
@@ -2881,6 +2920,7 @@ private object LibraryRoutes {
     const val History = "history"
     const val Settings = "settings"
     const val About = "about"
+    const val OpenSourceLicenses = "openSourceLicenses"
     const val Onboarding = "onboarding"
     const val Reader = "reader"
     const val Search = "search"

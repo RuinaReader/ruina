@@ -71,7 +71,8 @@ import androidx.core.net.toUri
 fun AboutScreen(
     version: String,
     showIncognitoStrip: Boolean = false,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onOpenOpenSourceLicenses: () -> Unit
     ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current // Added for easy link handling
@@ -228,6 +229,10 @@ fun AboutScreen(
                 WavyHorizontalDivider(
                     modifier = Modifier.fillMaxWidth().height(10.dp)
                 )
+
+                TextButton(onClick = onOpenOpenSourceLicenses) {
+                    Text(stringResource(R.string.open_source_licenses))
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
