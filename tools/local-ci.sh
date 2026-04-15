@@ -163,11 +163,6 @@ fi
 if [ "${reset}" -eq 1 ]; then
     rm -rf "${cache_root}"
     rm -rf "${repo_root}/build" "${repo_root}/app/build" "${repo_root}/app/.cxx"
-    if [ -f "${local_properties}" ]; then
-        sed -i -e 's|^sdk\.dir=.*$|sdk.dir=/cache/yareader-local-ci/android-sdk|' "${local_properties}"
-    else
-        printf 'sdk.dir=/cache/yareader-local-ci/android-sdk\n' > "${local_properties}"
-    fi
     mkdir -p "${cache_root}" "${cache_root}/android-sdk" "${cache_root}/gradle" "${cache_root}/home"
     rebuild_image=1
 fi
