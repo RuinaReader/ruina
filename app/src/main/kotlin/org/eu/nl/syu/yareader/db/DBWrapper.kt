@@ -36,6 +36,7 @@ import android.database.sqlite.SQLiteStatement
 import android.provider.BaseColumns
 import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.genrescollection.GenresCollection
+import org.eu.nl.syu.yareader.image.CoverImageUtils
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
@@ -396,10 +397,11 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             // No books found with this metadata
             return false
         }
+        val storedData = data?.let { CoverImageUtils.limitSize(it) }
         var res = false
         try {
             db.beginTransaction()
-            if (null == data) {
+            if (null == storedData) {
                 db.execSQL(
                     "DELETE FROM ${DBContract.BookCoverTable.TABLE_NAME} " +
                             "WHERE ${DBContract.BookCoverTable.COLUMN_NAME_BOOK}=$bookId"
@@ -426,7 +428,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                                 "VALUES ($bookId, ?)"
                     )
                 }
-                stmt.bindBlob(1, data)
+                stmt.bindBlob(1, storedData)
                 res = (1 == stmt.executeUpdateDelete())
                 if (res)
                     db.setTransactionSuccessful()
