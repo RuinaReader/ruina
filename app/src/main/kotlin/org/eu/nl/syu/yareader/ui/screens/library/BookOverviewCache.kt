@@ -138,7 +138,9 @@ internal object BookOverviewCache {
         return OverviewCacheRecord(
             cacheKey = key(bookInfo, isDarkTheme, swatchCode, brightnessCode),
             cacheType = CACHE_TYPE,
-            bookId = bookInfo.id,
+            // Records of a book are cleared whenever its position is saved. What is kept here only depends on
+            // the file, and that is in the key.
+            bookId = null,
             pathKey = pathKey(bookInfo),
             modificationTime = bookInfo.fileInfo.modificationTime,
             isDarkTheme = isDarkTheme,

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="startup_book_width">329dp</dimen>
+    <dimen name="startup_book_height">470dp</dimen>
+    <dimen name="startup_shadow_width">494dp</dimen>
+    <dimen name="startup_shadow_height">617dp</dimen>
+</resources>

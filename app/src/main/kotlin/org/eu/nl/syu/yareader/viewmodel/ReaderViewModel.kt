@@ -50,6 +50,7 @@ class ReaderViewModel(
 ) : ViewModel() {
 
     companion object {
+        private const val PROGRESS_SHOW_DELAY = 450L
         private const val KEY_READER_ROUTE = "readerRoute"
     }
 
@@ -246,6 +247,7 @@ class ReaderViewModel(
     val progressVisible = mutableStateOf(false)
     val progressState = mutableStateOf(ProgressState())
     private var hideAnimationJob: Job? = null
+    private var showProgressJob: Job? = null
 
     fun showProgress(taskName: String, progress: Int, isIndeterminate: Boolean, filePath: String = "", title: String? = null, authors: String? = null, format: String? = null) {
         hideAnimationJob?.cancel()
@@ -274,30 +276,29 @@ class ReaderViewModel(
             authors = authors,
             format = format
         )
-        progressVisible.value = true
+        // Most work is over before anybody could read what it was: only show what takes long
+        if (!progressVisible.value && showProgressJob?.isActive != true) {
+            showProgressJob = viewModelScope.launch {
+                delay(PROGRESS_SHOW_DELAY)
+                progressVisible.value = true
+            }
+        }
     }
 
     fun hideProgress() {
         hideAnimationJob?.cancel()
-        val currentProgress = progressState.value.progress
-        val isIndeterminate = progressState.value.isIndeterminate
-        if (!isIndeterminate && currentProgress < 100) {
-            // Animate to 100 then hide
-            progressState.value = progressState.value.copy(progress = 100)
+        showProgressJob?.cancel()
+        showProgressJob = null
+        val current = progressState.value
+        if (progressVisible.value && !current.isIndeterminate && current.progress < 100) {
+            // Let the bar run to its end
+            progressState.value = current.copy(progress = 100)
             hideAnimationJob = viewModelScope.launch {
-                delay(500) // slightly longer than animation duration
-                progressVisible.value = false
-                hideAnimationJob = null
-            }
-        } else if (isIndeterminate) {
-            // Indeterminate progress: short delay before hiding
-            hideAnimationJob = viewModelScope.launch {
-                delay(300)
+                delay(200)
                 progressVisible.value = false
                 hideAnimationJob = null
             }
         } else {
-            // Already at 100, hide immediately
             progressVisible.value = false
         }
     }
@@ -466,6 +467,7 @@ class ReaderViewModel(
         searchOpenRequestToken.value = 0
         bookmarksOpenRequestToken.value = 0
         bookmarkEditOpenRequestToken.value = 0
+        showProgressJob?.cancel()
         progressVisible.value = false
         progressState.value = ProgressState()
         imageViewerControlsState.value = null
@@ -482,6 +484,7 @@ class ReaderViewModel(
     override fun onCleared() {
         super.onCleared()
         hideAnimationJob?.cancel()
+        showProgressJob?.cancel()
         hideBookLoadingJob?.cancel()
         readerView = null
     }

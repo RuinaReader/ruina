@@ -26,6 +26,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 import org.eu.nl.syu.yareader.library.LibraryProcessingService
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -81,14 +83,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _currentBook = MutableStateFlow<BookInfo?>(null)
     val currentBook: StateFlow<BookInfo?> = _currentBook.asStateFlow()
 
-    data class HomeHistoryEntry(
-        val bookInfo: BookInfo,
-        val duration: Long,
-        val lastStartTime: Long
-    )
+    /**
+     * The reading time of the current week.
+     *
+     * @property days milliseconds for each day, from the first day of the week.
+     * @property today the index of today in [days].
+     */
+    data class ReadingWeek(val firstDay: Long, val days: List<Long>, val today: Int)
 
-    private val _homeHistoryEntries = MutableStateFlow<List<HomeHistoryEntry>>(emptyList())
-    val homeHistoryEntries: StateFlow<List<HomeHistoryEntry>> = _homeHistoryEntries.asStateFlow()
+    private val _readingWeek = MutableStateFlow<ReadingWeek?>(null)
+    val readingWeek: StateFlow<ReadingWeek?> = _readingWeek.asStateFlow()
 
     private val _homeLoading = MutableStateFlow(false)
     val homeLoading: StateFlow<Boolean> = _homeLoading.asStateFlow()
@@ -267,7 +271,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     null
                 }
-                _homeHistoryEntries.value = buildHomeHistoryEntries(dbServiceAccessor.awaitGlobalReadingHistory())
+                _readingWeek.value = buildReadingWeek(dbServiceAccessor.awaitGlobalReadingHistory())
             } finally {
                 _homeLoading.value = false
             }
@@ -339,6 +343,26 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** Shows how far the last books have been read now, without loading the whole library again. */
+    fun refreshAfterReading() {
+        viewModelScope.launch(Dispatchers.Default) {
+            val recentBooks = dbServiceAccessor.awaitRecentBooks(100)
+            val positions = recentBooks.associate { it.id to it.lastPosition }
+            fun List<BookInfo>.updated() = map { book ->
+                val position = positions[book.id]
+                if (position == null || position.posText == book.lastPosition?.posText) {
+                    book
+                } else {
+                    BookInfo(book).apply { setLastPosition(Bookmark(position)) }
+                }
+            }
+            _recentBooks.value = recentBooks
+            _catalogBooks.update { it.updated() }
+            _allBooks.update { it.updated() }
+            loadHomeDashboard()
+        }
+    }
+
     fun refreshLibraryMissingState() {
         viewModelScope.launch {
             dbServiceAccessor.awaitRefreshBookFileAvailability()
@@ -371,7 +395,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     null
                 }
-                val homeHistoryEntries = buildHomeHistoryEntries(dbServiceAccessor.awaitGlobalReadingHistory())
+                val readingWeek = buildReadingWeek(dbServiceAccessor.awaitGlobalReadingHistory())
 
                 _recentBooks.value = recentBooks
                 _catalogBooks.value = catalogBooks
@@ -384,7 +408,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 _bookmarkBooks.value = allBooks.filter { it.bookmarkCount > 0 }
                 _bookmarkEntries.value = buildBookmarkEntries(allBooks)
                 _currentBook.value = homeCurrentBook
-                _homeHistoryEntries.value = homeHistoryEntries
+                _readingWeek.value = readingWeek
             } finally {
                 _isLoading.value = false
             }
@@ -408,21 +432,23 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         return entries
     }
 
-    private suspend fun buildHomeHistoryEntries(sessions: List<ReadingSession>): List<HomeHistoryEntry> {
-        if (sessions.isEmpty()) return emptyList()
-        val grouped = sessions.groupBy { session ->
-            "${session.bookId}_${session.startTime / (24L * 60L * 60L * 1000L)}"
+    private fun buildReadingWeek(sessions: List<ReadingSession>): ReadingWeek {
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        val today = Math.floorMod(calendar.get(Calendar.DAY_OF_WEEK) - calendar.firstDayOfWeek, 7)
+        calendar.add(Calendar.DAY_OF_YEAR, -today)
+        val firstDay = calendar.timeInMillis
+        // Day by day, because a day is not always 24 hours long
+        val days = List(7) {
+            val from = calendar.timeInMillis
+            calendar.add(Calendar.DAY_OF_YEAR, 1)
+            val to = calendar.timeInMillis
+            sessions.sumOf { if (it.startTime in from until to) it.duration else 0L }
         }
-        return grouped.map { (_, list) ->
-            val first = list.first()
-            val bookInfo = dbServiceAccessor.awaitFindBooks(BookInfo().apply { id = first.bookId })
-                .firstOrNull() ?: BookInfo().apply { id = first.bookId }
-            HomeHistoryEntry(
-                bookInfo = bookInfo,
-                duration = list.sumOf { it.duration },
-                lastStartTime = list.maxOf { it.startTime }
-            )
-        }.sortedByDescending { it.lastStartTime }
+        return ReadingWeek(firstDay, days, today)
     }
 
     private fun resolveLookupPath(rawPath: String): String {

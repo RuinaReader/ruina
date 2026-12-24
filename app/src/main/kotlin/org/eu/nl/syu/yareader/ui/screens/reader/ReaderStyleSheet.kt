@@ -550,7 +550,7 @@ private fun HeaderTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
         )
     }
 
-    val statusCode = props.getInt(PropNames.Engine.PROP_STATUS_LINE, 0)
+    val statusCode = props.getInt(PropNames.Engine.PROP_STATUS_LINE, 1)
     val statusIdx = when (statusCode) {
         0 -> 0
         1 -> 1

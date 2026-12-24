@@ -37,6 +37,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -47,6 +48,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -90,6 +92,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -97,12 +100,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavController
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -193,7 +198,15 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocItemUi
+import org.eu.nl.syu.yareader.ui.components.book.BookLook
+import org.eu.nl.syu.yareader.ui.components.book.BookLooks
+import org.eu.nl.syu.yareader.ui.components.book.BookPlaces
+import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewChapterUi
+import org.eu.nl.syu.yareader.ui.screens.library.saveChapters
+import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.screens.startup.StartupLoadingScreen
+import org.eu.nl.syu.yareader.ui.screens.startup.StartupOpening
+import org.eu.nl.syu.yareader.ui.screens.startup.TappedBook
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
@@ -208,14 +221,19 @@ import java.io.InputStream
 import java.util.UUID
 import androidx.core.net.toUri
 import com.google.android.material.color.DynamicColors
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import org.eu.nl.syu.yareader.viewmodel.StartupPhase
 
 open class LibraryActivity : AppCompatActivity() {
@@ -233,6 +251,12 @@ open class LibraryActivity : AppCompatActivity() {
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
     private var mBookCoverManager by mutableStateOf<BookCoverManager?>(null)
+    // The place in the table of contents to go to as soon as the book is open; -1 for none
+    private var mPendingChapter = -1
+    // The page that was saved for the book that is being opened, as "page/pages"
+    private var mPendingPosition: String? = null
+    // Covers the app while it starts; null when it doesn't (any more)
+    private var mStartupOpening: StartupOpening? = null
     // The reader calls into native code as soon as it is created, so it must wait for this.
     private var mEngineReady by mutableStateOf(false)
     private var mCurrentThemeResId: Int = -1
@@ -539,7 +563,8 @@ open class LibraryActivity : AppCompatActivity() {
         })
         val initialFullscreen = mSettingsManager?.properties?.getBool(PropNames.App.FULLSCREEN, false) ?: false
         val themeCode = mSettingsManager?.properties?.getProperty(PropNames.App.THEME)
-        themeCode?.let { setActivityTheme(it) }
+        // Always: the theme in the manifest is only for the moments before this
+        setActivityTheme(themeCode ?: SettingsManager.Theme.DAYNIGHT.name)
         val ifaceLangTag = mSettingsManager?.properties?.getProperty(PropNames.App.LOCALE)
         ifaceLangTag?.let { setLanguage(it) }
 
@@ -548,7 +573,17 @@ open class LibraryActivity : AppCompatActivity() {
         enableEdgeToEdge()
         applyReaderCutoutModeSetting()
 
-        setContent {
+        // The theme takes its colours from here
+        val lastBook = LastBookSnapshot.read(this)
+        // Not after a rotation or when the system brings the app back: that is no new start
+        if (savedInstanceState == null) {
+            mStartupOpening = StartupOpening.create(
+                activity = this,
+                lastBook = lastBook.takeIf { startupModeParsed == ReaderStartupMode.LAST_BOOK }
+            )
+        }
+
+        val content: @Composable () -> Unit = {
             val startupState by startupViewModel.uiState.collectAsState()
             var showStartupOverlay by remember(startupState.phase, startupState.errorMessage) {
                 mutableStateOf(!startupState.isReady)
@@ -588,7 +623,7 @@ open class LibraryActivity : AppCompatActivity() {
             val themeColorCode =
                 settingsEditorState.getProperty(PropNames.App.THEME_COLOR)
                     ?: settingsState.getProperty(PropNames.App.THEME_COLOR)
-                    ?: SettingsManager.ThemeColor.DYNAMIC.code
+                    ?: SettingsManager.ThemeColor.BOOK.code
             val audiobooksEnabled =
                 settingsEditorState.getProperty(PropNames.App.AUDIOBOOKS_ENABLED)
                     ?: settingsState.getProperty(PropNames.App.AUDIOBOOKS_ENABLED)
@@ -627,7 +662,23 @@ open class LibraryActivity : AppCompatActivity() {
             }
             DisposableEffect(navController) {
                 mReaderNavController = navController
+                var readerShown = false
+                val rememberPage = NavController.OnDestinationChangedListener { _, destination, _ ->
+                    if (readerShown) {
+                        rememberLastPage()
+                        lifecycleScope.launch {
+                            // The reader saves its position after it is closed
+                            repeat(2) {
+                                delay(700)
+                                libraryViewModel.refreshAfterReading()
+                            }
+                        }
+                    }
+                    readerShown = destination.hasRoute<ReaderRoute>()
+                }
+                navController.addOnDestinationChangedListener(rememberPage)
                 onDispose {
+                    navController.removeOnDestinationChangedListener(rememberPage)
                     if (mReaderNavController === navController) {
                         mReaderNavController = null
                     }
@@ -808,7 +859,13 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
 
-            YAReaderTheme(themeMode = theme, themeColorCode = themeColorCode, customSeedHex = customSeedHex) {
+            val bookTint by LastBookSnapshot.tint.collectAsState()
+            YAReaderTheme(
+                themeMode = theme,
+                themeColorCode = themeColorCode,
+                customSeedHex = customSeedHex,
+                bookTint = bookTint
+            ) {
                 val missingBook by libraryViewModel.missingBook.collectAsState()
                 val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
                 val allAuthors by libraryViewModel.allAuthors.collectAsState()
@@ -958,7 +1015,7 @@ open class LibraryActivity : AppCompatActivity() {
                         composable<BookOverviewRoute> { backStackEntry ->
                             val route = backStackEntry.toRoute<BookOverviewRoute>()
                             val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId) {
-                                value = withContext(Dispatchers.IO) {
+                                suspend fun load(): BookInfo = withContext(Dispatchers.IO) {
                                     val lookupPath = resolveBookInfoLookupPath(route.filePath)
                                     log.info("BookOverview lookup: bookId=${route.bookId}, lookupPath=$lookupPath")
                                     val exact = route.bookId?.takeIf { it > 0L }?.let { bookId ->
@@ -966,14 +1023,17 @@ open class LibraryActivity : AppCompatActivity() {
                                     }
                                     exact ?: mDBServiceAccessor.awaitFindBooksByPathName(lookupPath).firstOrNull() ?: BookInfo(lookupPath)
                                 }
+                                value = load()
+                                // Coming back from the reader, which saves its position after it is closed
+                                repeat(2) {
+                                    delay(700)
+                                    val current = load()
+                                    if (current.lastPosition?.posText != value?.lastPosition?.posText) value = current
+                                }
                             }
 
                             if (loadedBookInfo == null) {
-                                Surface(modifier = Modifier.fillMaxSize()) {
-                                    Box(modifier = Modifier.fillMaxSize()) {
-                                        Text(text = "Loading...")
-                                    }
-                                }
+                                Surface(modifier = Modifier.fillMaxSize()) {}
                             } else {
                                 Surface(modifier = Modifier.fillMaxSize()) {
                                     BookOverviewScreen(
@@ -988,7 +1048,6 @@ open class LibraryActivity : AppCompatActivity() {
                                         },
                                         onOpenBook = { bookToOpen ->
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookOverview")
-                                            readerViewModel.pendingJumpToPage.value = resolvePageFromBookInfo(bookToOpen)
                                             openBookInReaderRoute(bookToOpen, navController)
                                         },
                                         onEditBookInfo = { updated ->
@@ -1012,6 +1071,11 @@ open class LibraryActivity : AppCompatActivity() {
                                             val bookId = book.id ?: return@BookOverviewScreen
                                             libraryViewModel.requestLibraryRefresh()
                                             navController.navigate("bookmarks/$bookId")
+                                        },
+                                        onOpenChapter = { bookToOpen, chapter ->
+                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openChapterFromBookOverview")
+                                            mPendingChapter = chapter
+                                            openBookInReaderRoute(bookToOpen, navController)
                                         },
                                         onDeleteBook = { bookToDelete ->
                                             libraryViewModel.deleteBooks(listOf(bookToDelete), saveBookInfo = false) { result ->
@@ -1105,7 +1169,6 @@ open class LibraryActivity : AppCompatActivity() {
                                         },
                                         onOpenBook = { bookToOpen ->
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookInfo")
-                                            readerViewModel.pendingJumpToPage.value = resolvePageFromBookInfo(bookToOpen)
                                             openBookInReaderRoute(bookToOpen, navController)
                                         },
                                         onDeleteBook = { bookToDelete ->
@@ -1621,6 +1684,14 @@ open class LibraryActivity : AppCompatActivity() {
                                             PropNames.App.READER_MENU_BUTTONS_PER_LINE,
                                             4
                                         ),
+                                        pageColor = Color(
+                                            effectiveSettings.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF) or 0xFF000000.toInt()
+                                        ),
+                                        inkColor = Color(
+                                            effectiveSettings.getColor(PropNames.Engine.PROP_FONT_COLOR, 0) or 0xFF000000.toInt()
+                                        ),
+                                        // The engine shows it unless it is told not to
+                                        isPageHeaderShown = effectiveSettings.getInt(PropNames.Engine.PROP_STATUS_LINE, 1) != 0,
                                         onRequestTocSnapshot = {
                                             val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return@ReaderScreen null
                                             Pair(flattenTocItems(tocRoot), mRouteReaderView?.currentPageNumber() ?: -1)
@@ -1843,6 +1914,11 @@ open class LibraryActivity : AppCompatActivity() {
                         if (showStartupOverlay) {
                             StartupLoadingScreen(
                                 state = startupState,
+                                showBook = savedInstanceState == null,
+                                onRetry = {
+                                    startupViewModel.reset()
+                                    recreate()
+                                },
                                 onExitRequested = {
                                     NavigationCoordinator.navigate(
                                         this@LibraryActivity,
@@ -1856,9 +1932,12 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
         }
+        val opening = mStartupOpening
+        if (opening != null) opening.play { setContent(content = content) } else setContent(content = content)
 
         // Only after theme & language is set we can init UI
         super.onCreate(savedInstanceState)
+        followStartupOpening()
 
         mFullscreen = initialFullscreen
         readerViewModel.resolvingLastBook.value = (startupModeParsed == ReaderStartupMode.LAST_BOOK)
@@ -2039,6 +2118,8 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         log.debug("onDestroy()")
+        mStartupOpening?.remove()
+        mStartupOpening = null
         detachReaderRouteNativeHost()
         super.onDestroy()
         mDBServiceAccessor.unbind()
@@ -2064,7 +2145,7 @@ open class LibraryActivity : AppCompatActivity() {
             (existing.parent as? ViewGroup)?.removeView(existing)
             val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
             if (mRouteReaderLoadedPath != route.filePath && mRouteReaderLoadedPath != normalizedRoutePath) {
-                loadReaderRouteDocument(existing, route)
+                loadReaderRouteDocumentWhenMeasured(existing, route)
             } else if (!mRouteReaderRestoreStartPos.isNullOrEmpty()) {
                 existing.restorePosition(mRouteReaderRestoreStartPos)
                 mRouteReaderRestoreStartPos = null
@@ -2116,7 +2197,7 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         applyWindowInsets()
-        loadReaderRouteDocument(readerView, route)
+        loadReaderRouteDocumentWhenMeasured(readerView, route)
         NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:engineViewCreated")
         return readerView
     }
@@ -2152,7 +2233,7 @@ open class LibraryActivity : AppCompatActivity() {
             }
             val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
             if (mRouteReaderLoadedPath != route.filePath && mRouteReaderLoadedPath != normalizedRoutePath) {
-                loadReaderRouteDocument(existingReaderView, route)
+                loadReaderRouteDocumentWhenMeasured(existingReaderView, route)
             } else if (!mRouteReaderRestoreStartPos.isNullOrEmpty()) {
                 existingReaderView.restorePosition(mRouteReaderRestoreStartPos)
                 mRouteReaderRestoreStartPos = null
@@ -2213,7 +2294,7 @@ open class LibraryActivity : AppCompatActivity() {
 
         applyWindowInsets()
 
-        loadReaderRouteDocument(readerView, route)
+        loadReaderRouteDocumentWhenMeasured(readerView, route)
         NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostCreated")
     }
 
@@ -2252,6 +2333,17 @@ open class LibraryActivity : AppCompatActivity() {
             windowInsets
         }
         host.requestApplyInsets()
+    }
+
+    /**
+     * Loads the book as soon as the reader has its size. Before that the book would be laid out for a
+     * tiny page, and every page number taken from that layout is wrong.
+     */
+    private fun loadReaderRouteDocumentWhenMeasured(readerView: ReaderView, route: ReaderRoute) {
+        readerView.doOnLayout {
+            // The reader may have been closed, or asked for another book, in the meantime
+            if (mRouteReaderView === readerView) loadReaderRouteDocument(readerView, route)
+        }
     }
 
     private fun loadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
@@ -2759,6 +2851,7 @@ open class LibraryActivity : AppCompatActivity() {
                 }
 
                 is BookOpenPreflightResult.Ready -> {
+                    playBookOpening(bookInfo)
                     val openUri = preflight.openUri
                     log.debug(
                         "openBookInReaderRoute(): returnTarget=${navContextViewModel.returnTarget}, " +
@@ -2775,8 +2868,9 @@ open class LibraryActivity : AppCompatActivity() {
                         format = bookInfo.format.name
                     )
 
-                    val targetPage = if (bookmark == null) resolvePageFromBookInfo(bookInfo) else 0
-                    readerViewModel.pendingJumpToPage.value = targetPage
+                    // A bookmark or a chapter says where to go; otherwise the book opens where it was left
+                    readerViewModel.pendingJumpToPage.value = 0
+                    mPendingPosition = if (bookmark == null && mPendingChapter < 0) findSavedPosition(bookInfo) else null
                     bookmark?.let { readerViewModel.focusBookmark(it) }
 
                     val readerRoute = ReaderRoute(
@@ -2807,23 +2901,6 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun resolvePageFromBookInfo(bookInfo: BookInfo): Int {
-        val posText = bookInfo.lastPosition?.posText
-        if (!posText.isNullOrEmpty() && posText.contains("/")) {
-            val parts = posText.split("/")
-            val page = parts[0].toIntOrNull()
-            if (page != null && page > 0) return page
-        }
-        val percent = bookInfo.lastPosition?.percent ?: 0
-        if (percent > 0) {
-            val pageCount = mRouteReaderView?.pageCount() ?: 0
-            if (pageCount > 0) {
-                return ((percent / 10000f) * pageCount).toInt().coerceIn(1, pageCount)
-            }
-        }
-        return 0
     }
 
     private fun currentReaderSessionId(): String {
@@ -2894,6 +2971,7 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_DEBUG_STARTUP = "debug/startup"
         private const val OVERVIEW_PRELOAD_DELAY_MS = 5000L
         private const val DB_STARTUP_TIMEOUT_MS = 15_000L
+        private const val PAGE_DRAWN_TIMEOUT_MS = 1_500L
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
         const val TABS_COUNT = 4
@@ -2939,6 +3017,186 @@ open class LibraryActivity : AppCompatActivity() {
             ctrl.show(types)
             ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
         }
+    }
+
+    /**
+     * Turns the pages of the opening book as the app gets ready, and lets it go once the library
+     * or the last book is on display behind it.
+     */
+    private fun followStartupOpening() {
+        val opening = mStartupOpening
+        if (opening != null) {
+            lifecycleScope.launch {
+                startupViewModel.uiState.first { state ->
+                    if (state.isFailed) opening.remove() else opening.follow(state.phase)
+                    state.isFailed || state.isReady
+                }
+                if (startupViewModel.uiState.value.isFailed) return@launch
+                val readerRoute = snapshotFlow {
+                    val route = mReaderRouteState.value
+                    val loading = readerViewModel.bookLoadingState.value
+                    val bookShown = mRouteReaderLoadedPath != null && (!loading.visible || loading.isComplete)
+                    val settled = !readerViewModel.resolvingLastBook.value &&
+                        (route == null || bookShown || loading.isFailed)
+                    settled to route
+                }.first { it.first }.second
+                if (readerRoute != null) awaitPageDrawn() else repeat(2) { awaitFrame() }
+                opening.reveal()
+                val lastBook = opening.lastBook
+                if (lastBook != null && lastBook.path != readerRoute?.filePath) {
+                    LastBookSnapshot.clear(this@LibraryActivity)
+                }
+                mStartupOpening = null
+            }
+        }
+        // A picture of a book that was just opened, in case the app never gets to say goodbye
+        lifecycleScope.launch {
+            snapshotFlow { readerViewModel.bookLoadingState.value.visible }.collectLatest { loading ->
+                if (!loading) {
+                    if (mPendingChapter >= 0 || mPendingPosition != null) {
+                        awaitPageDrawn()
+                        openPendingPlace()
+                    }
+                    delay(2000)
+                    rememberLastPage()
+                    rememberChapters()
+                }
+            }
+        }
+    }
+
+    /** From the database, because what is on screen may be from before the last time the book was read. */
+    private suspend fun findSavedPosition(bookInfo: BookInfo): String? {
+        val bookId = bookInfo.id ?: return null
+        return mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()?.lastPosition?.posText
+    }
+
+    /** Page numbers only mean something now: they depend on the size of the screen and the text. */
+    private fun openPendingPlace() {
+        val chapter = mPendingChapter
+        val position = mPendingPosition
+        mPendingChapter = -1
+        mPendingPosition = null
+        // Still in the library: the book could not be opened
+        if (mReaderNavController?.currentDestination?.hasRoute<ReaderRoute>() != true) return
+        val readerView = mRouteReaderView?.takeIf { mRouteReaderLoadedPath != null } ?: return
+        if (chapter >= 0) {
+            val contents = readerView.getTocSnapshot() ?: return
+            flattenTocItems(contents).getOrNull(chapter)?.let { readerViewModel.pendingJumpToPage.value = it.page }
+            return
+        }
+        // The reader has already gone to the place in the text. The number can be newer, because it can be
+        // edited, but in another layout the same number is another place.
+        val numbers = position?.split('/')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 } ?: return
+        val (page, pages) = numbers
+        if (page > 0 && pages == readerView.pageCount() && page != readerView.currentPageNumber()) {
+            readerViewModel.pendingJumpToPage.value = page
+        }
+    }
+
+    /**
+     * A book that has just been loaded is first drawn for the size the reader had before it was on
+     * screen. This waits for the page in its real size, but not for ever.
+     */
+    private suspend fun awaitPageDrawn() {
+        withTimeoutOrNull(PAGE_DRAWN_TIMEOUT_MS) {
+            while (true) {
+                val readerView = mRouteReaderView
+                if (readerView != null && readerView.width > 0 && readerView.mRenderWidth == readerView.width) break
+                awaitFrame()
+            }
+            // The resized page is drawn by a task that is queued now
+            repeat(2) {
+                awaitFrame()
+                BackgroundThread.await { }
+            }
+        }
+        repeat(2) { awaitFrame() }
+    }
+
+    /** Shows how the book is taken from its shelf and opened, while the reader gets ready behind it. */
+    private fun playBookOpening(bookInfo: BookInfo) {
+        val (look, place) = BookPlaces.find(bookInfo) ?: return
+        val settings = mSettingsManager?.properties ?: return
+        val tapped = TappedBook(
+            look = look,
+            origin = RectF(place.left, place.top, place.right, place.bottom),
+            paperColor = settings.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF) or 0xFF000000.toInt(),
+            inkColor = settings.getColor(PropNames.Engine.PROP_FONT_COLOR, 0) or 0xFF000000.toInt()
+        )
+        mStartupOpening?.remove()
+        val opening = StartupOpening.create(this, tapped) ?: return
+        mStartupOpening = opening
+        opening.play {}
+        lifecycleScope.launch {
+            snapshotFlow { readerViewModel.bookLoadingState.value }.first { !it.visible || it.isComplete || it.isFailed }
+            awaitPageDrawn()
+            opening.reveal()
+            if (mStartupOpening === opening) mStartupOpening = null
+        }
+    }
+
+    private fun rememberChapters() {
+        val contents = mRouteReaderView?.takeIf { mRouteReaderLoadedPath != null }?.getTocSnapshot() ?: return
+        if (isIncognitoMode()) return
+        val chapters = flattenTocItems(contents).map { BookOverviewChapterUi(it.page, it.title, it.level) }
+        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                binder.getCurrentBook(object : DBService.StringResultCallback {
+                    override fun onResult(result: String) {
+                        binder.findBooksByPathName(result, object : DBService.BookSearchCallback {
+                            override fun onBooksFound(books: Collection<BookInfo>?) {
+                                val book = books?.firstOrNull() ?: return
+                                lifecycleScope.launch { saveChapters(book, chapters, mDBServiceAccessor) }
+                            }
+                        })
+                    }
+                })
+            }
+        })
+    }
+
+    /** Keeps a picture of the open page: the next start begins with it. */
+    private fun rememberLastPage() {
+        val readerView = mRouteReaderView ?: return
+        if (mRouteReaderLoadedPath == null || isIncognitoMode() || readerViewModel.bookLoadingState.value.visible) return
+        LastBookSnapshot.capture(this, readerView, object : LastBookSnapshot.Source {
+            override fun findPath(found: (String) -> Unit) {
+                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        binder.getCurrentBook(object : DBService.StringResultCallback {
+                            override fun onResult(result: String) = found(result)
+                        })
+                    }
+                })
+            }
+
+            override fun findQuote(found: (String?) -> Unit) {
+                BackgroundThread.postBackground { found(readerView.lvDocViewWrapper.getPageText(1200)) }
+            }
+
+            override fun loadLook(path: String, widthPx: Int, loaded: (BookLook?) -> Unit) {
+                val manager = mBookCoverManager ?: return
+                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
+                    override fun run(binder: DBServiceBinder) {
+                        binder.findBooksByPathName(path, object : DBService.BookSearchCallback {
+                            override fun onBooksFound(books: Collection<BookInfo>?) {
+                                val book = books?.firstOrNull() ?: return
+                                // Not tied to this activity: it may be closing, and this is what it leaves behind
+                                CoroutineScope(Dispatchers.Default).launch {
+                                    loaded(BookLooks.load(applicationContext, book, manager, widthPx))
+                                }
+                            }
+                        })
+                    }
+                })
+            }
+        })
+    }
+
+    override fun onPause() {
+        if (mReaderNavController?.currentDestination?.hasRoute<ReaderRoute>() == true) rememberLastPage()
+        super.onPause()
     }
 
     private fun setCurrentBook(path: String) {

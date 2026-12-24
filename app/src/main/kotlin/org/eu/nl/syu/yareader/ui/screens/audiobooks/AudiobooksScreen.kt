@@ -177,7 +177,7 @@ private fun AudiobookCard(
             AudiobookCover(
                 audiobook = audiobook,
                 modifier = Modifier
-                    .height(LibraryUiDefaults.CATALOG_COVER_HEIGHT)
+                    .height(LibraryUiDefaults.AUDIOBOOK_COVER_HEIGHT)
                     .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {

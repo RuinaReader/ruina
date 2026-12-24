@@ -22,6 +22,12 @@ import android.net.Uri
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
+import android.app.Activity
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -94,6 +100,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import androidx.lifecycle.viewmodel.compose.viewModel
+import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
@@ -232,6 +239,9 @@ fun ReaderScreen(
     onOpenBook: () -> Unit = {},
     onBookmarkGoBack: () -> Unit = {},
     readerMenuButtonsPerLine: Int = 4,
+    pageColor: Color = Color.White,
+    inkColor: Color = Color.Black,
+    isPageHeaderShown: Boolean = false,
     onRequestTocSnapshot: () -> Pair<List<ReaderTocItemUi>, Int>? = { null },
     onRequestGoState: () -> Pair<Int, Int>? = { null },
     onRequestTtsState: () -> ReaderTtsUiState? = { null },
@@ -465,7 +475,10 @@ fun ReaderScreen(
         }
     }
 
+    PaperSystemBars(pageColor)
+
     Scaffold(
+        containerColor = pageColor,
         contentWindowInsets = if (isFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             if (!isFullscreen) {
@@ -489,6 +502,7 @@ fun ReaderScreen(
                                 text = readerViewModel.bookTitle.value?.ifBlank { null }
                                     ?: Uri.decode(route.filePath).substringAfterLast('/'),
                                 style = MaterialTheme.typography.titleMedium,
+                                fontFamily = Literata,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -500,14 +514,15 @@ fun ReaderScreen(
                         }
                     },
                     actions = {
-                        if (currentTime.isNotEmpty()) {
+                        // The header of the page has them too
+                        if (!isPageHeaderShown && currentTime.isNotEmpty()) {
                             Text(
                                 text = currentTime,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(end = 4.dp)
                             )
                         }
-                        if (batteryState.level >= 0) {
+                        if (!isPageHeaderShown && batteryState.level >= 0) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(end = 4.dp)
@@ -530,8 +545,12 @@ fun ReaderScreen(
                             Icon(Icons.Default.Search, contentDescription = "Search")
                         }
                     },
+                    // The bar is a part of the paper
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                        containerColor = pageColor,
+                        titleContentColor = inkColor.copy(alpha = .78f),
+                        navigationIconContentColor = inkColor.copy(alpha = .78f),
+                        actionIconContentColor = inkColor.copy(alpha = .78f)
                     )
                 )
             }
@@ -1020,6 +1039,26 @@ fun ReaderScreen(
                 ReaderLoadingScreen(state = bookLoadingState)
             }
         }
+    }
+}
+
+/** The paper goes on behind the system bars. They get the colours of the app back when the book is left. */
+@Suppress("DEPRECATION")
+@Composable
+private fun PaperSystemBars(pageColor: Color) {
+    val view = LocalView.current
+    val appColor = MaterialTheme.colorScheme.surface
+    DisposableEffect(view, pageColor, appColor) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        fun paint(color: Color) {
+            window?.statusBarColor = color.toArgb()
+            window?.navigationBarColor = color.toArgb()
+            controller?.isAppearanceLightStatusBars = color.luminance() > .5f
+            controller?.isAppearanceLightNavigationBars = color.luminance() > .5f
+        }
+        paint(pageColor)
+        onDispose { paint(appColor) }
     }
 }
 
