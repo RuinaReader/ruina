@@ -93,7 +93,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _homeLoading = MutableStateFlow(false)
     val homeLoading: StateFlow<Boolean> = _homeLoading.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(false)
+    // The library is loaded when the activity resumes: until then it is not known to be empty
+    private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private val _catalogBooks = MutableStateFlow<List<BookInfo>>(emptyList())
@@ -148,9 +149,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
         loadPersistedSorting()
         loadPersistedFilters()
-        viewModelScope.launch {
-            refreshLibraryData()
-        }
     }
 
     private fun loadPersistedSorting() {
@@ -360,7 +358,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     dbServiceAccessor.awaitBookList(sort, filter)
                 }
-                val allBooks = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+                // Loading a large library takes time: do not do it twice for the same books
+                val allBooks = if (query.isEmpty() && filter.isEmpty())
+                    catalogBooks
+                else
+                    dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
                 val currentPath = dbServiceAccessor.awaitCurrentBook().trim()
                 val homeCurrentBook = if (currentPath.isNotEmpty()) {
                     val lookupPath = resolveLookupPath(currentPath)

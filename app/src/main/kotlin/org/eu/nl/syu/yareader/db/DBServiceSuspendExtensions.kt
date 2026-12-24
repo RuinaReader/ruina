@@ -306,6 +306,15 @@ suspend fun DBServiceAccessor.awaitClearDefinitionHistory(): Boolean =
         })
     }
 
+suspend fun DBServiceAccessor.awaitLoadBookPaths(): Set<String> =
+    awaitResult { binder, continuation ->
+        binder.loadBookPaths(object : DBService.BookPathsCallback {
+            override fun onBookPathsLoaded(paths: Set<String>) {
+                resumeIfActive(continuation, paths)
+            }
+        })
+    }
+
 suspend fun DBServiceAccessor.awaitLoadMissingBooks(): List<BookInfo> =
     awaitResult { binder, continuation ->
         binder.loadMissingBooks(object : DBService.BooksLoadingCallback {

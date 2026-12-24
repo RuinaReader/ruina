@@ -57,6 +57,10 @@ class DBService : AbstractService("db") {
         fun onResult(result: String)
     }
 
+    interface BookPathsCallback {
+        fun onBookPathsLoaded(paths: Set<String>)
+    }
+
     interface BookSearchCallback {
         fun onBooksFound(books: Collection<BookInfo>?)
     }
@@ -950,6 +954,23 @@ class DBService : AbstractService("db") {
                 }
             })
         }
+    }
+
+    fun loadBookPaths(callback: BookPathsCallback, callerHandler: Handler) {
+        var paths: Set<String> = emptySet()
+        postTask(object : AbstractTask("loadBookPaths") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { paths = it.loadBookPaths() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadBookPaths.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onBookPathsLoaded(paths) }
+            }
+        })
     }
 
     fun loadMissingBooks(callback: BooksLoadingCallback, callerHandler: Handler) {

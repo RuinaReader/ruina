@@ -627,10 +627,27 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadRecentBooks() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return resList
+    }
+
+    /**
+     * @return paths of all books in the library
+     */
+    fun loadBookPaths(): Set<String> {
+        val paths = HashSet<String>()
+        try {
+            db.rawQuery(
+                "SELECT ${DBContract.BookTable.COLUMN_NAME_FILEPATH} FROM ${DBContract.BookTable.TABLE_NAME}",
+                null
+            ).use { rs ->
+                while (rs.moveToNext())
+                    paths.add(rs.getString(0))
+            }
+        } catch (e: SQLException) {
+            log.error("loadBookPaths() error", e)
+        }
+        return paths
     }
 
     fun loadMissingBooks(): Collection<BookInfo>? {
@@ -651,9 +668,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadMissingBooks() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return if (resList.isEmpty()) null else resList
     }
 
@@ -1001,9 +1016,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadBookList() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return resList
     }
 
@@ -1188,9 +1201,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadBookList() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return resList
     }
 
@@ -2477,6 +2488,36 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         }
     }
 
+    /**
+     * Load bookmarks of many books with a single query instead of one query per book.
+     */
+    private fun loadBookmarksOfAll(books: Collection<BookInfo>) {
+        if (books.size < BULK_BOOKMARKS_THRESHOLD) {
+            for (bi in books)
+                loadBookmarks(bi)
+            return
+        }
+        val bookmarks = HashMap<Long, ArrayList<Bookmark>>()
+        try {
+            db.rawQuery(
+                "${DBContract.BookmarkTable.SQL_QUERY_ALL} ORDER BY" +
+                        " ${DBContract.BookmarkTable.COLUMN_NAME_PERCENT}," +
+                        " ${DBContract.BookmarkTable.COLUMN_NAME_TYPE}",
+                null
+            ).use { rs ->
+                while (rs.moveToNext()) {
+                    val bm = Bookmark()
+                    readBookmarkFromCursor(bm, rs)
+                    bookmarks.getOrPut(rs.getLong(1)) { ArrayList() }.add(bm)
+                }
+            }
+        } catch (e: SQLException) {
+            log.error("loadBookmarksOfAll() error", e)
+        }
+        for (bi in books)
+            bookmarks[bi.id]?.let { bi.setBookmarks(it) }
+    }
+
     private fun loadBookmarks(list: ArrayList<Bookmark>, condition: String): Boolean {
         var found = false
         try {
@@ -2701,9 +2742,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadAllReadingInfo() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return if (resList.isEmpty()) null else resList
     }
 
@@ -3355,6 +3394,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     }
 
     companion object {
+        private const val BULK_BOOKMARKS_THRESHOLD = 10
         private val log = SRLog.create("dbwrapper")
 
         private fun documentFormatToInt(format: DocumentFormat): Int {

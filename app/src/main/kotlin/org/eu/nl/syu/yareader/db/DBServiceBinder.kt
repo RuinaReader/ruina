@@ -117,6 +117,13 @@ class DBServiceBinder(val service: DBService) : Binder() {
         service.findBooksByFingerprint(fingerprint, callback, callerHandler())
     }
 
+    /**
+     * Load the paths of all books in the library.
+     */
+    fun loadBookPaths(callback: DBService.BookPathsCallback) {
+        service.loadBookPaths(callback, callerHandler())
+    }
+
     fun loadMissingBooks(callback: DBService.BooksLoadingCallback) {
         service.loadMissingBooks(callback, callerHandler())
     }

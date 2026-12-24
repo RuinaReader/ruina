@@ -26,7 +26,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitFindBooksByFingerprint
-import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
+import org.eu.nl.syu.yareader.db.awaitLoadBookPaths
 import org.eu.nl.syu.yareader.db.awaitSaveBookCoverData
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
@@ -71,13 +71,16 @@ class SyncFolderImporter(
         log.info("${files.size} books found in the sync folder, complete=${scan.isComplete}")
         listener.onBooksFound(files.size)
 
+        // For a book inside an archive, the library stores the path of the archive and of the book in it
+        val knownPaths = dbServiceAccessor.awaitLoadBookPaths()
+            .mapTo(HashSet()) { it.substringBefore(FileInfo.ARC_SEPARATOR) }
         var docView: LVDocViewWrapper? = null
         try {
             for ((path, file) in files) {
                 if (listener.isStopRequested())
                     return Result(scan.isComplete, true)
                 listener.onBookStarted(path)
-                val isKnown = dbServiceAccessor.awaitFindBooksByPathName(path).isNotEmpty()
+                val isKnown = path in knownPaths
                 val status = if (isKnown && !forceImport) {
                     ItemStatus.SkippedCopy
                 } else if (DocumentFormat.PDF == DocumentFormat.byExtension(file.name) && !isPdfSupported) {
