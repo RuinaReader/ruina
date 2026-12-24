@@ -832,7 +832,7 @@ fun AppearanceSettings(viewModel: SettingsViewModel) {
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME, it) }
             )
 
-            val themeColor = properties.getProperty(PropNames.App.THEME_COLOR) ?: SettingsManager.ThemeColor.DYNAMIC.code
+            val themeColor = properties.getProperty(PropNames.App.THEME_COLOR) ?: SettingsManager.ThemeColor.BOOK.code
             ListPreference(
                 title = stringResource(R.string.theme_color_palette),
                 currentValue = themeColor,
