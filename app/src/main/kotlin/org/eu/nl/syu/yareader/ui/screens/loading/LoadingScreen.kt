@@ -58,10 +58,8 @@ import kotlin.math.roundToInt
 
 object LoadingScreenDefaults {
     val ContentPadding = PaddingValues(horizontal = 28.dp, vertical = 32.dp)
-    val StartupContentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp)
     val StepContainerSize = 48.dp
     val StepIconSize = 32.dp
-    val StartupStepIconSize = 32.dp
     val ReaderStepIconSize = 28.dp
     val ProgressIndicatorSize = 72.dp
     val StepRowSpacing = 18.dp

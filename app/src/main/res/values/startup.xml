@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="startup_desk">#FF0A1127</color>
+    <color name="startup_board">#FF14234A</color>
+    <color name="startup_paper_edge">#FFD9D2BE</color>
+
+    <dimen name="startup_book_width">217dp</dimen>
+    <dimen name="startup_book_height">310dp</dimen>
+    <dimen name="startup_shadow_width">326dp</dimen>
+    <dimen name="startup_shadow_height">407dp</dimen>
+</resources>

@@ -23,13 +23,14 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,10 +38,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -49,9 +51,9 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -65,35 +67,49 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import org.eu.nl.syu.yareader.settings.PropNames
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.settings.SettingsManager
-import org.eu.nl.syu.yareader.settings.SRProperties
-import org.eu.nl.syu.yareader.helpers.StorageEnumerator
-import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
+import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.helpers.StorageEnumerator
+import org.eu.nl.syu.yareader.models.DocumentFormat
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.SRProperties
+import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.components.book.BookColors
+import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.TapActionsEditor
+import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 private data class LegacyBackupItem(
@@ -145,9 +161,9 @@ fun OnboardingScreen(
     var legacyPromptState by remember { mutableStateOf<LegacyPromptState>(LegacyPromptState.Hidden) }
     var selectedLegacyBookPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pendingLegacyBooks by remember { mutableStateOf<List<LegacyBookItem>>(emptyList()) }
-    var pendingSyncFinalize by remember { mutableStateOf(false) }
     LaunchedEffect(properties) {
-        selectedSyncDir = properties.getProperty(PropNames.App.SYNC_DIR, selectedSyncDir)
+        // It is saved at the end: until then an empty setting says nothing about the choice made here
+        properties.getProperty(PropNames.App.SYNC_DIR)?.takeIf { it.isNotBlank() }?.let { selectedSyncDir = it }
     }
     fun finalizeOnboardingSyncStep(
         context: android.content.Context,
@@ -175,8 +191,8 @@ fun OnboardingScreen(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
         allFilesGranted = Utils.checkStoragePermissions(context)
-                if (allFilesGranted && pagerState.currentPage == OnboardingPage.Permissions.index) {
-            scope.launch { pagerState.animateScrollToPage(OnboardingPage.Sync.index) }
+        if (allFilesGranted && pagerState.currentPage == OnboardingPage.Permissions.index) {
+            scope.launch { pagerState.animateScrollToPage(OnboardingPage.Permissions.index + 1) }
         }
     }
 
@@ -185,10 +201,6 @@ fun OnboardingScreen(
     ) { uri ->
         uri?.let {
             selectedSyncDir = it.toString()
-            if (pendingSyncFinalize) {
-                pendingSyncFinalize = false
-                finalizeOnboardingSyncStep(context, viewModel) { state -> legacyPromptState = state }
-            }
         }
     }
 
@@ -207,19 +219,18 @@ fun OnboardingScreen(
         } else {
             allFilesGranted = true
             if (pagerState.currentPage == OnboardingPage.Permissions.index) {
-                scope.launch { pagerState.animateScrollToPage(OnboardingPage.Sync.index) }
+                scope.launch { pagerState.animateScrollToPage(OnboardingPage.Permissions.index + 1) }
             }
         }
     }
 
-    fun startSyncFinalize() {
-        val syncDir = selectedSyncDir
-        if (syncDir.isBlank()) {
-            pendingSyncFinalize = true
-            syncDirLauncher.launch(null)
-            return
+    fun finish() {
+        if (selectedSyncDir.isBlank()) {
+            viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+            onComplete()
+        } else {
+            finalizeOnboardingSyncStep(context, viewModel) { state -> legacyPromptState = state }
         }
-        finalizeOnboardingSyncStep(context, viewModel) { state -> legacyPromptState = state }
     }
 
     Scaffold(
@@ -228,27 +239,11 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(16.dp),
+                    .padding(horizontal = 28.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Page indicators
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    for (i in 0 until OnboardingPage.entries.size) {
-                        Box(
-                            modifier = Modifier
-                                .size(if (i == pagerState.currentPage) 10.dp else 8.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (i == pagerState.currentPage) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                )
-                        )
-                    }
-                }
+                PageEdges(pagerState.currentPage, OnboardingPage.entries.size)
 
                 // Navigation buttons
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -261,10 +256,7 @@ fun OnboardingScreen(
                     }
                     Button(onClick = {
                         if (isLastPage) {
-                            viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
-                            onComplete()
-                        } else if (pagerState.currentPage == OnboardingPage.Sync.index) {
-                            startSyncFinalize()
+                            finish()
                         } else if (pagerState.currentPage == OnboardingPage.Permissions.index && !allFilesGranted) {
                             onRequestAllFilesAccess()
                         } else {
@@ -274,6 +266,8 @@ fun OnboardingScreen(
                         Text(
                             when {
                                 isLastPage -> stringResource(R.string.onboarding_finish)
+                                pagerState.currentPage == OnboardingPage.Sync.index && selectedSyncDir.isBlank() ->
+                                    stringResource(R.string.onboarding_skip)
                                 else -> stringResource(R.string.onboarding_next)
                             }
                         )
@@ -295,7 +289,8 @@ fun OnboardingScreen(
             userScrollEnabled = canSwipe,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                // The paper goes on behind the status bar
+                .padding(bottom = padding.calculateBottomPadding())
         ) { page ->
             when (page) {
                 0 -> ThemePage(viewModel, properties)
@@ -311,10 +306,7 @@ fun OnboardingScreen(
                     properties = properties,
                     hasAllFilesAccess = allFilesGranted,
                     onRequestAllFilesAccess = { requestAllFilesAccess() },
-                    onChangeLocation = {
-                        pendingSyncFinalize = true
-                        syncDirLauncher.launch(null)
-                    }
+                    onChangeLocation = { syncDirLauncher.launch(null) }
                 )
                 5 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
             }
@@ -404,35 +396,19 @@ private fun PermissionsPage(
     hasAllFilesAccess: Boolean,
     onRequestAllFilesAccess: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Chapter(
+        number = 2,
+        title = stringResource(R.string.onboarding_permissions_title),
+        subtitle = stringResource(R.string.onboarding_permissions_subtitle)
     ) {
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            text = stringResource(R.string.onboarding_permissions_title),
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Text(
-            text = stringResource(R.string.onboarding_permissions_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Text(
-            text = stringResource(R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (hasAllFilesAccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Button(onClick = onRequestAllFilesAccess) {
-            Text(stringResource(R.string.request_permissions))
+        if (!hasAllFilesAccess) {
+            Text(
+                text = stringResource(R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Button(onClick = onRequestAllFilesAccess, modifier = Modifier.padding(vertical = 8.dp)) {
+                Text(stringResource(R.string.request_permissions))
+            }
         }
 
         Text(
@@ -450,42 +426,129 @@ private fun ThemePage(
 ) {
     val currentTheme = properties.getProperty(PropNames.App.THEME, SettingsManager.Theme.DAYNIGHT.name)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Chapter(
+        number = 1,
+        title = stringResource(R.string.onboarding_theme_title),
+        subtitle = stringResource(R.string.onboarding_theme_subtitle)
     ) {
-        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            for (theme in SettingsManager.SUPPORTED_THEMES) {
+                ThemeSample(
+                    theme = theme,
+                    selected = currentTheme == theme.name,
+                    onSelect = { viewModel.setSetting(PropNames.App.THEME, theme.name) },
+                    modifier = Modifier.weight(1f).widthIn(max = 150.dp)
+                )
+            }
+        }
+    }
+}
 
-        Text(
-            text = stringResource(R.string.onboarding_theme_title),
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Text(
-            text = stringResource(R.string.onboarding_theme_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        for (theme in SettingsManager.SUPPORTED_THEMES) {
-            ListItem(
-                headlineContent = {
-                    Text(stringResource(theme.nameResId))
-                },
-                leadingContent = {
-                    RadioButton(
-                        selected = currentTheme == theme.name,
-                        onClick = { viewModel.setSetting(PropNames.App.THEME, theme.name) }
-                    )
-                },
-                modifier = Modifier.clickable {
-                    viewModel.setSetting(PropNames.App.THEME, theme.name)
+/** A page of a book in the light, in the dark, or half and half. */
+@Composable
+private fun ThemeSample(theme: SettingsManager.Theme, selected: Boolean, onSelect: () -> Unit, modifier: Modifier) {
+    val frame = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    Column(
+        modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(.72f)) {
+            val corner = CornerRadius(6.dp.toPx())
+            fun page(paper: Color, ink: Color) {
+                drawRoundRect(paper, cornerRadius = corner)
+                val left = size.width * .16f
+                val line = 3.dp.toPx()
+                drawRect(ink, Offset(size.width * .32f, size.height * .15f), Size(size.width * .36f, line * 1.6f))
+                for (i in 0 until 8) {
+                    val width = size.width * if (i == 3 || i == 7) .4f else .68f
+                    drawRect(ink.copy(alpha = .55f), Offset(left, size.height * (.3f + i * .078f)), Size(width, line * .8f))
                 }
+            }
+            if (theme != SettingsManager.Theme.DARK) page(Color(0xFFF8F1E1), Color(0xFF2A2319))
+            if (theme == SettingsManager.Theme.DARK) page(Color(0xFF15171D), Color(0xFFC6C9D1))
+            if (theme == SettingsManager.Theme.DAYNIGHT) {
+                val night = Path().apply {
+                    moveTo(size.width, 0f)
+                    lineTo(size.width, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
+                clipPath(night) { page(Color(0xFF15171D), Color(0xFFC6C9D1)) }
+            }
+            val width = (if (selected) 3.dp else 1.dp).toPx()
+            drawRoundRect(
+                frame, Offset(width / 2, width / 2), Size(size.width - width, size.height - width), corner, style = Stroke(width)
             )
+        }
+        Text(
+            text = stringResource(theme.nameResId),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/** One step: it begins like a chapter, under the marbled paper of the cover. */
+@Composable
+private fun Chapter(number: Int, title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Endpaper(
+            BookColors.HOUSE.marble, 2f,
+            strength = if (LocalIsDarkTheme.current) .5f else .75f,
+            modifier = Modifier.fillMaxWidth().height(170.dp)
+        )
+        Column(
+            modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.onboarding_chapter, number),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(text = title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 20.dp)
+            )
+            content()
+        }
+    }
+}
+
+/** The edges of the pages, with the ribbon at the one that is open. */
+@Composable
+private fun PageEdges(current: Int, count: Int) {
+    val ribbon = MaterialTheme.colorScheme.primary
+    val edge = MaterialTheme.colorScheme.outline
+    val description = stringResource(R.string.onboarding_page_indicator, current + 1, count)
+    Canvas(Modifier.size(width = (count * 14).dp, height = 28.dp).semantics { contentDescription = description }) {
+        val step = size.width / count
+        for (i in 0 until count) {
+            val x = step * (i + .5f)
+            if (i == current) {
+                val half = 5.dp.toPx()
+                drawPath(
+                    Path().apply {
+                        moveTo(x - half, 0f)
+                        lineTo(x + half, 0f)
+                        lineTo(x + half, size.height)
+                        lineTo(x, size.height - half)
+                        lineTo(x - half, size.height)
+                        close()
+                    },
+                    ribbon
+                )
+            } else {
+                drawLine(edge, Offset(x, size.height * .3f), Offset(x, size.height), 2.dp.toPx())
+            }
         }
     }
 }
@@ -494,27 +557,11 @@ private fun ThemePage(
 private fun TouchActionsPage(
     viewModel: SettingsViewModel
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Chapter(
+        number = 4,
+        title = stringResource(R.string.onboarding_touch_actions_title),
+        subtitle = stringResource(R.string.onboarding_touch_actions_subtitle)
     ) {
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            text = stringResource(R.string.onboarding_touch_actions_title),
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Text(
-            text = stringResource(R.string.onboarding_touch_actions_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(16.dp))
-
         Text(
             text = stringResource(R.string.touch_screen_actions_single_tap),
             style = MaterialTheme.typography.titleMedium
@@ -536,27 +583,11 @@ private fun AudiobooksPage(
     viewModel: SettingsViewModel,
     properties: org.eu.nl.syu.yareader.settings.SRProperties
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Chapter(
+        number = 3,
+        title = stringResource(R.string.onboarding_audiobooks_title),
+        subtitle = stringResource(R.string.onboarding_audiobooks_subtitle)
     ) {
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            text = stringResource(R.string.onboarding_audiobooks_title),
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Text(
-            text = stringResource(R.string.onboarding_audiobooks_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(16.dp))
-
         ListItem(
             leadingContent = {
                 Icon(imageVector = Icons.Outlined.Headphones, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -588,27 +619,11 @@ private fun SyncPage(
     onRequestAllFilesAccess: () -> Unit,
     onChangeLocation: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Chapter(
+        number = 5,
+        title = stringResource(R.string.onboarding_sync_title),
+        subtitle = stringResource(R.string.onboarding_sync_subtitle)
     ) {
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            text = stringResource(R.string.onboarding_sync_title),
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Text(
-            text = stringResource(R.string.onboarding_sync_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(24.dp))
-
         ListItem(
             headlineContent = {
                 Text(stringResource(R.string.onboarding_sync_select_dir))
@@ -640,8 +655,11 @@ private fun SyncPage(
             onCheckedChange = { viewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, if (it) "1" else "0") }
         )
 
-        OutlinedButton(onClick = onChangeLocation) {
-            Text(stringResource(R.string.change_location))
+        Button(
+            onClick = { if (hasAllFilesAccess) onChangeLocation() else onRequestAllFilesAccess() },
+            modifier = Modifier.padding(top = 12.dp)
+        ) {
+            Text(stringResource(if (syncDir.isBlank()) R.string.onboarding_sync_select_dir else R.string.change_location))
         }
     }
 }
@@ -653,27 +671,11 @@ private fun BackupPage(
     batteryIntent: Intent?,
     batteryOptimizationLauncher: androidx.activity.result.ActivityResultLauncher<Intent>
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Chapter(
+        number = 6,
+        title = stringResource(R.string.onboarding_backup_title),
+        subtitle = stringResource(R.string.onboarding_backup_subtitle)
     ) {
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            text = stringResource(R.string.onboarding_backup_title),
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Text(
-            text = stringResource(R.string.onboarding_backup_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(16.dp))
-
         ListPreference(
             title = stringResource(R.string.backup_frequency),
             currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY),

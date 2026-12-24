@@ -23,87 +23,99 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import androidx.core.net.toUri
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.QuestionMark
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.genrescollection.GenresCollection
+import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.genrescollection.GenresCollection
+import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.FileInfo
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
-import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.db.DBService
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewActionSpec
+import org.eu.nl.syu.yareader.ui.components.book.BookLook
+import org.eu.nl.syu.yareader.ui.components.book.FlatBook
+import org.eu.nl.syu.yareader.ui.components.book.bookPlace
+import org.eu.nl.syu.yareader.ui.components.book.readFraction
+import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
 import org.eu.nl.syu.yareader.ui.components.overview.CoverPreviewDialog
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewCoverFrame
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewDescriptionCard
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewEmptyState
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewScreen
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewSectionTitle
-import org.eu.nl.syu.yareader.ui.components.overview.deriveThemeColors
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewThemeColors
-import org.eu.nl.syu.yareader.settings.SettingsManager
-import org.eu.nl.syu.yareader.settings.SettingsPrefs
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import androidx.core.graphics.get
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
+import org.eu.nl.syu.yareader.ui.theme.BookTheme
+import org.eu.nl.syu.yareader.ui.theme.BookTint
+import org.eu.nl.syu.yareader.ui.theme.Literata
 
 private val overviewLog = SRLog.create("BookOverview")
 
@@ -111,20 +123,6 @@ internal data class BookOverviewChapterUi(
     val page: Int,
     val title: String,
     val level: Int
-)
-
-private data class OverviewSnapshot(
-    val coverColorArgb: Int,
-    val textColorArgb: Int,
-    val coverBitmap: Bitmap?,
-    val chapters: List<BookOverviewChapterUi>
-)
-
-private data class OverviewCoverSnapshot(
-    val coverColor: Color,
-    val textColor: Int,
-    val coverBitmap: Bitmap?,
-    val loaded: Boolean
 )
 
 @Composable
@@ -138,101 +136,31 @@ fun BookOverviewScreen(
     onEditBookInfo: (BookInfo) -> Unit,
     onShowReadingHistory: (BookInfo) -> Unit,
     onShowBookmarks: (BookInfo) -> Unit,
+    onOpenChapter: (BookInfo, Int) -> Unit,
     onDeleteBook: (BookInfo) -> Unit,
     dbServiceAccessor: DBServiceAccessor? = null
 ) {
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val isDarkTheme = isSystemInDarkTheme()
-    val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-    val swatchCode = appPrefs.getString(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, SettingsManager.OverviewPaletteSwatch.MUTED.code)
-        ?: SettingsManager.OverviewPaletteSwatch.MUTED.code
-    val brightnessCode = appPrefs.getString(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS, SettingsManager.OverviewPaletteBrightness.AUTO.code)
-        ?: SettingsManager.OverviewPaletteBrightness.AUTO.code
+    val isWide = LocalConfiguration.current.screenWidthDp >= 600
+    val coverWidth = if (isWide) 260.dp else 148.dp
+    val book = initialBookInfo
+    val look by rememberBookLook(book, bookCoverManager, with(LocalDensity.current) { coverWidth.roundToPx() })
     val genresCollection by rememberGenresCollectionAsync(context)
-    var coverState by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
-        mutableStateOf(
-            OverviewCoverSnapshot(
-                coverColor = Color(bookCoverFallbackBackgroundArgb(initialBookInfo)),
-                textColor = android.graphics.Color.WHITE,
-                coverBitmap = null,
-                loaded = false
-            )
-        )
+    val chapters by produceState<List<BookOverviewChapterUi>?>(null, book.id, book.fileInfo.pathNameWA, bookCoverManager) {
+        // The covers come from the engine: without them it isn't there yet
+        if (bookCoverManager != null) value = loadCachedChapters(context, book, dbServiceAccessor)
     }
-    var chapters by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
-        mutableStateOf(emptyList<BookOverviewChapterUi>())
+    val quote by produceState("", book.id) {
+        value = withContext(Dispatchers.IO) {
+            LastBookSnapshot.read(context)?.takeIf { it.isOf(book) }?.quote.orEmpty()
+        }
     }
-    var chaptersLoaded by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName) {
-        mutableStateOf(false)
-    }
-    var showCoverPreview by rememberSaveable(initialBookInfo.id) { mutableStateOf(false) }
+    var showCoverPreview by rememberSaveable(book.id) { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
-    var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
-    var genresExpanded by rememberSaveable { mutableStateOf(false) }
-    val isLoading = !coverState.loaded
 
-    LaunchedEffect(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA, initialBookInfo.fileInfo.pathName, bookCoverManager, swatchCode, brightnessCode, isDarkTheme) {
-        val cached = BookOverviewCache.getOrLoad(
-            dbServiceAccessor,
-            initialBookInfo,
-            isDarkTheme,
-            swatchCode,
-            brightnessCode
-        )
-        if (cached != null) {
-            coverState = OverviewCoverSnapshot(
-                coverColor = Color(cached.coverColorArgb),
-                textColor = cached.textColorArgb,
-                coverBitmap = cached.coverBitmap,
-                loaded = true
-            )
-            chapters = cached.chapters
-            chaptersLoaded = true
-            return@LaunchedEffect
-        }
-
-        coverState = coverState.copy(loaded = false)
-        chaptersLoaded = false
-
-        val coverDeferred = async(Dispatchers.Default) {
-            loadOverviewCoverSnapshot(context, initialBookInfo, bookCoverManager, density, swatchCode, brightnessCode, isDarkTheme)
-        }
-        val chaptersDeferred = async(Dispatchers.Default) {
-            loadChapters(context, initialBookInfo)
-        }
-
-        val snapshot = coverDeferred.await()
-        val loadedChapters = chaptersDeferred.await()
-
-        withContext(Dispatchers.Main) {
-            coverState = OverviewCoverSnapshot(
-                coverColor = Color(snapshot.coverColorArgb),
-                textColor = snapshot.textColorArgb,
-                coverBitmap = snapshot.coverBitmap,
-                loaded = true
-            )
-            chapters = loadedChapters
-            chaptersLoaded = true
-        }
-
-        if (dbServiceAccessor != null) {
-            launch(Dispatchers.IO) {
-                BookOverviewCache.put(
-                    dbServiceAccessor,
-                    initialBookInfo,
-                    isDarkTheme,
-                    swatchCode,
-                    brightnessCode,
-                    BookOverviewSnapshot(
-                        coverColorArgb = snapshot.coverColorArgb,
-                        textColorArgb = snapshot.textColorArgb,
-                        coverBitmap = snapshot.coverBitmap,
-                        chapters = loadedChapters
-                    )
-                )
-            }
-        }
+    PredictiveBackHandler(enabled = isCurrentScreen) { progress ->
+        progress.collect { }
+        onClose()
     }
 
     if (showDeleteConfirm) {
@@ -243,7 +171,7 @@ fun BookOverviewScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
-                    onDeleteBook(initialBookInfo)
+                    onDeleteBook(book)
                 }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = {
@@ -256,208 +184,314 @@ fun BookOverviewScreen(
 
     if (showCoverPreview) {
         CoverPreviewDialog(
-            bitmap = coverState.coverBitmap,
+            bitmap = look?.cover?.asAndroidBitmap(),
             contentDescription = stringResource(R.string.book_cover),
             onDismiss = { showCoverPreview = false },
             showIncognitoStrip = showIncognitoStrip,
-            aspectRatio = coverState.coverBitmap?.let {
-                val width = it.width.coerceAtLeast(1).toFloat()
-                val height = it.height.coerceAtLeast(1).toFloat()
-                width / height
-            } ?: LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO
-        ) {
-            Text(
-                text = bookCoverFallbackGlyph(initialBookInfo),
-                style = MaterialTheme.typography.displayLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(bookCoverFallbackForegroundArgb(coverState.coverColor.toArgb()))
-            )
-        }
+            aspectRatio = look?.aspectRatio ?: LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO
+        ) {}
     }
 
-    OverviewScreen(
-        coverColor = coverState.coverColor,
-        contentColor = Color(coverState.textColor),
-        showIncognitoStrip = showIncognitoStrip,
-        isCurrentScreen = isCurrentScreen,
-        onBack = onClose,
-        loading = isLoading,
-        topContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CoverBlock(
-                    book = initialBookInfo,
-                    coverBitmap = coverState.coverBitmap,
-                    coverColor = coverState.coverColor,
-                    onCoverClick = { showCoverPreview = true }
-                )
-                MetadataBlock(
-                    book = initialBookInfo,
-                    genresCollection = genresCollection,
-                    genresExpanded = genresExpanded,
-                    onToggleGenres = { genresExpanded = !genresExpanded },
-                    contentColor = Color(coverState.textColor)
-                )
-                OverviewDescriptionCard(
-                    title = stringResource(R.string.annotation),
-                    description = initialBookInfo.description.orEmpty(),
-                    expanded = descriptionExpanded,
-                    onToggle = { descriptionExpanded = !descriptionExpanded },
-                    contentColor = Color(coverState.textColor),
-                    coverColor = coverState.coverColor
-                )
+    BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
+        val side = if (isWide) 40.dp else 20.dp
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                contentPadding = PaddingValues(bottom = 40.dp)
+            ) {
+                item {
+                    BookHeader(
+                        book = book,
+                        look = look,
+                        isWide = isWide,
+                        coverWidth = coverWidth,
+                        side = side,
+                        onCoverClick = { showCoverPreview = true },
+                        onOpenBook = { onOpenBook(book) },
+                        tools = {
+                            BookTools(
+                                onShowBookmarks = { onShowBookmarks(book) },
+                                onShowHistory = { onShowReadingHistory(book) },
+                                onEdit = { onEditBookInfo(book) },
+                                onShowCover = { showCoverPreview = true },
+                                onDelete = { showDeleteConfirm = true }
+                            )
+                        }
+                    )
+                }
+                item { BookDescription(book.description.orEmpty(), Modifier.padding(start = side, end = side, top = 28.dp)) }
+                val genres = genresCollection?.let { buildGenreLabels(book, it) }.orEmpty()
+                if (genres.isNotEmpty()) {
+                    item { BookGenres(genres, Modifier.padding(start = side, end = side, top = 20.dp)) }
+                }
+                if (quote.isNotEmpty()) {
+                    item {
+                        Column(modifier = Modifier.padding(start = side, end = side, top = 28.dp)) {
+                            BookSectionTitle(stringResource(R.string.book_where_you_stopped))
+                            Text(
+                                text = quote,
+                                modifier = Modifier.padding(top = 10.dp),
+                                style = TextStyle(fontFamily = Literata, fontSize = 19.sp, lineHeight = 29.sp)
+                            )
+                        }
+                    }
+                }
+                val list = chapters
+                if (list == null || list.isNotEmpty()) {
+                    item { BookSectionTitle(stringResource(R.string.action_toc), Modifier.padding(start = side, end = side, top = 32.dp, bottom = 6.dp)) }
+                }
+                if (list == null) {
+                    item {
+                        LinearProgressIndicator(modifier = Modifier.padding(horizontal = side, vertical = 12.dp).width(120.dp))
+                    }
+                } else {
+                    itemsIndexed(list, contentType = { _, _ -> "chapter" }) { index, chapter ->
+                        ChapterRow(chapter, side, onClick = { onOpenChapter(book, index) })
+                    }
+                }
             }
-        },
-        actionRows = listOf(
-            listOf(
-                OverviewActionSpec(stringResource(R.string.action_read), Icons.AutoMirrored.Filled.MenuBook, onClick = { onOpenBook(initialBookInfo) }),
-                OverviewActionSpec(stringResource(R.string.action_history), Icons.Filled.History, onClick = { onShowReadingHistory(initialBookInfo) }),
-                OverviewActionSpec(stringResource(R.string.delete), Icons.Filled.Delete, onClick = { showDeleteConfirm = true }, error = true)
-            ),
-            listOf(
-                OverviewActionSpec(stringResource(R.string.book_info), Icons.Filled.Info, onClick = { onEditBookInfo(initialBookInfo) }),
-                OverviewActionSpec(stringResource(R.string.action_bookmarks), Icons.Filled.Bookmark, onClick = { onShowBookmarks(initialBookInfo) })
-            )
-        ),
-        body = {
-            item { ChaptersBlock(chapters = chapters, loaded = chaptersLoaded, contentColor = Color(coverState.textColor)) }
+            FilledIconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarPaddingIfHidden(showIncognitoStrip)
+                    .padding(start = side - 8.dp, top = 8.dp)
+                    .size(48.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
+                    contentColor = MaterialTheme.colorScheme.onBackground
+                )
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
         }
-    )
+    }
+}
+
+/** The book lies half on its own endpaper. */
+@Composable
+private fun BookHeader(
+    book: BookInfo,
+    look: BookLook?,
+    isWide: Boolean,
+    coverWidth: Dp,
+    side: Dp,
+    onCoverClick: () -> Unit,
+    onOpenBook: () -> Unit,
+    tools: @Composable () -> Unit
+) {
+    // The back button stands between the status bar and the book
+    val band = (if (isWide) 300.dp else 184.dp) + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val overlap = if (isWide) 170.dp else 104.dp
+    Column {
+        Box {
+            Endpaper(
+                look?.colors?.marble, look?.colors?.seed ?: 0f, strength = 1f, isFading = false,
+                modifier = Modifier.fillMaxWidth().height(band)
+            )
+            Row(
+                modifier = Modifier.padding(start = side, end = side, top = band - overlap),
+                horizontalArrangement = Arrangement.spacedBy(if (isWide) 36.dp else 20.dp)
+            ) {
+                FlatBook(
+                    look = look,
+                    readFraction = book.readFraction,
+                    modifier = Modifier
+                        .width(coverWidth)
+                        .bookPlace(book, look)
+                        .clickable(onClickLabel = stringResource(R.string.expand_book_cover), onClick = onCoverClick)
+                )
+                Column(modifier = Modifier.weight(1f).padding(top = overlap + if (isWide) 24.dp else 14.dp)) {
+                    BookTitle(book, if (isWide) 36f else 23f)
+                    if (isWide) {
+                        ReadButton(book, onOpenBook, Modifier.padding(top = 22.dp))
+                        Box(modifier = Modifier.padding(top = 14.dp)) { tools() }
+                    }
+                }
+            }
+        }
+        if (!isWide) {
+            Column(modifier = Modifier.padding(start = side, end = side, top = 24.dp)) {
+                ReadButton(book, onOpenBook)
+                Box(modifier = Modifier.padding(top = 10.dp)) { tools() }
+            }
+        }
+    }
 }
 
 @Composable
-private fun CoverBlock(book: BookInfo, coverBitmap: Bitmap?, coverColor: Color, onCoverClick: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val coverRatio = coverBitmap?.let {
-            val width = it.width.coerceAtLeast(1).toFloat()
-            val height = it.height.coerceAtLeast(1).toFloat()
-            width / height
-        } ?: LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO
-        OverviewCoverFrame(
-            bitmap = coverBitmap,
-            coverColor = coverColor,
-            aspectRatio = coverRatio,
-            contentDescription = stringResource(R.string.book_cover),
-            onClick = onCoverClick,
-            onClickLabel = stringResource(R.string.expand_book_cover)
-        ) {
-            Text(
-                text = bookCoverFallbackGlyph(book),
-                style = MaterialTheme.typography.displayLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(bookCoverFallbackForegroundArgb(coverColor.toArgb()))
-            )
-        }
+private fun BookTitle(book: BookInfo, size: Float) {
+    val title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled)
+    val scaled = if (title.length > 38) size * .78f else size
+    Text(
+        text = title,
+        style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = scaled.sp, lineHeight = (scaled * 1.18f).sp),
+        maxLines = 5,
+        overflow = TextOverflow.Ellipsis
+    )
+    val authors = book.authorsToString(", ").trim()
+    if (authors.isNotBlank()) {
         Text(
-            text = book.title ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
+            text = authors,
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    val series = buildSeriesText(book)
+    if (series.isNotBlank()) {
+        Text(
+            text = series,
+            modifier = Modifier.padding(top = 2.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
 @Composable
-private fun MetadataBlock(
-    book: BookInfo,
-    genresCollection: GenresCollection?,
-    genresExpanded: Boolean,
-    onToggleGenres: () -> Unit,
-    contentColor: Color
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val seriesText = buildSeriesText(book)
-        if (seriesText.isNotBlank()) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = seriesText,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = contentColor,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        val authors = book.authorsToString(", ").trim()
-        if (authors.isNotBlank()) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = authors,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = contentColor,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        val genres = genresCollection?.let { buildGenreLabels(book, it) }.orEmpty()
-        if (genres.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val visibleGenres = if (genresExpanded || genres.size <= 5) genres else genres.take(5)
-                visibleGenres.forEach { label -> GenreChip(label = label, selected = false, onClick = {}) }
-                if (genres.size > 5) {
-                    FilterChip(
-                        selected = genresExpanded,
-                        onClick = onToggleGenres,
-                        label = { Text(if (genresExpanded) stringResource(R.string.less) else stringResource(R.string.more)) }
-                    )
-                }
-            }
-        }
+private fun ReadButton(book: BookInfo, onOpenBook: () -> Unit, modifier: Modifier = Modifier) {
+    val read = book.readFraction ?: 0f
+    val page = book.lastPosition?.posText?.substringBefore('/')?.trim()?.toIntOrNull()
+    Button(
+        onClick = onOpenBook,
+        modifier = modifier.fillMaxWidth().heightIn(min = 54.dp),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            text = when {
+                read >= .995f -> stringResource(R.string.book_read_again)
+                read > 0f && page != null -> stringResource(R.string.book_continue_from_page, page)
+                read > 0f -> stringResource(R.string.home_continue_reading)
+                else -> stringResource(R.string.book_start_reading)
+            },
+            style = MaterialTheme.typography.titleMedium
+        )
     }
 }
 
 @Composable
-private fun DescriptionBlock(
-    description: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    coverColor: Color
+private fun BookTools(
+    onShowBookmarks: () -> Unit,
+    onShowHistory: () -> Unit,
+    onEdit: () -> Unit,
+    onShowCover: () -> Unit,
+    onDelete: () -> Unit
 ) {
-    OverviewDescriptionCard(
-        title = stringResource(R.string.annotation),
-        description = description,
-        expanded = expanded,
-        emptyText = stringResource(R.string.unknown),
-        onToggle = onToggle,
-        coverColor = coverColor
-    )
-}
-
-@Composable
-private fun ChaptersBlock(chapters: List<BookOverviewChapterUi>, loaded: Boolean, contentColor: Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OverviewSectionTitle(title = stringResource(R.string.action_toc), contentColor = contentColor)
-        if (!loaded) {
-            CircularProgressIndicator()
-        } else if (chapters.isEmpty()) {
-            OverviewEmptyState(
-                icon = Icons.Filled.QuestionMark,
-                title = stringResource(R.string.book_overview_chapters_empty_title),
-                message = stringResource(R.string.book_overview_chapters_empty_message),
-                contentColor = contentColor
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                chapters.forEach { chapter ->
-                    Surface(shape = MaterialTheme.shapes.medium, tonalElevation = 1.dp) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(text = chapter.title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = contentColor)
-                            Text(
-                                text = stringResource(R.string.audiobooks_chapter_position, chapter.page, chapters.size),
-                                color = contentColor
-                            )
-                        }
+    var showMore by remember { mutableStateOf(false) }
+    Row(modifier = Modifier.fillMaxWidth()) {
+        BookTool(Icons.Outlined.BookmarkBorder, stringResource(R.string.action_bookmarks), onShowBookmarks, Modifier.weight(1f))
+        BookTool(Icons.Outlined.History, stringResource(R.string.action_history), onShowHistory, Modifier.weight(1f))
+        BookTool(Icons.Outlined.Edit, stringResource(R.string.book_edit), onEdit, Modifier.weight(1f))
+        Box(modifier = Modifier.weight(1f)) {
+            BookTool(Icons.Outlined.MoreHoriz, stringResource(R.string.tab_more), { showMore = true }, Modifier.fillMaxWidth())
+            DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.expand_book_cover)) },
+                    leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                    onClick = {
+                        showMore = false
+                        onShowCover()
                     }
-                }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    onClick = {
+                        showMore = false
+                        onDelete()
+                    }
+                )
             }
         }
     }
+}
+
+@Composable
+private fun BookTool(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(icon, contentDescription = null)
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun BookSectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text = text, modifier = modifier, style = MaterialTheme.typography.titleLarge, fontFamily = Literata, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun BookDescription(description: String, modifier: Modifier = Modifier) {
+    val text = remember(description) { Utils.sanitizeHtmlText(description).orEmpty().trim() }
+    if (text.isEmpty()) return
+    var isExpanded by rememberSaveable { mutableStateOf(false) }
+    var isCut by remember(text) { mutableStateOf(false) }
+    Column(modifier = modifier.clickable(enabled = isCut || isExpanded) { isExpanded = !isExpanded }) {
+        Text(
+            text = text,
+            style = TextStyle(fontFamily = Literata, fontSize = 17.sp, lineHeight = 26.sp),
+            maxLines = if (isExpanded) Int.MAX_VALUE else 5,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!isExpanded) isCut = it.hasVisualOverflow }
+        )
+        if (isCut || isExpanded) {
+            Text(
+                text = stringResource(if (isExpanded) R.string.less else R.string.more),
+                modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun BookGenres(genres: List<String>, modifier: Modifier = Modifier) {
+    var isExpanded by rememberSaveable { mutableStateOf(false) }
+    FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (if (isExpanded) genres else genres.take(5)).forEach { label -> GenreChip(label = label, selected = false, onClick = {}) }
+        if (genres.size > 5) {
+            FilterChip(
+                selected = isExpanded,
+                onClick = { isExpanded = !isExpanded },
+                label = { Text(stringResource(if (isExpanded) R.string.less else R.string.more)) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChapterRow(chapter: BookOverviewChapterUi, side: Dp, onClick: () -> Unit) {
+    Column(modifier = Modifier.clickable(onClick = onClick)) {
+        Text(
+            text = chapter.title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = side + ((chapter.level - 1).coerceIn(0, 4) * 18).dp, end = side, top = 15.dp, bottom = 15.dp),
+            style = TextStyle(fontFamily = Literata, fontSize = 17.sp, lineHeight = 23.sp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        HorizontalDivider(modifier = Modifier.padding(horizontal = side), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+private suspend fun loadCachedChapters(
+    context: android.content.Context,
+    book: BookInfo,
+    dbServiceAccessor: DBServiceAccessor?
+): List<BookOverviewChapterUi> {
+    BookOverviewCache.load(dbServiceAccessor, book)?.let { return it }
+    val chapters = loadChapters(context, book)
+    if (dbServiceAccessor != null) BookOverviewCache.save(dbServiceAccessor, book, chapters)
+    return chapters
 }
 
 private fun buildSeriesText(book: BookInfo): String {
@@ -473,49 +507,6 @@ private fun buildGenreLabels(book: BookInfo, genresCollection: GenresCollection)
     }
     book.unsupportedGenres.orEmpty().sorted().forEach(labels::add)
     return labels.distinct()
-}
-
-private suspend fun loadOverviewCoverSnapshot(
-    context: android.content.Context,
-    book: BookInfo,
-    bookCoverManager: BookCoverManager?,
-    density: androidx.compose.ui.unit.Density,
-    swatchCode: String?,
-    brightnessCode: String?,
-    isDarkTheme: Boolean
-): OverviewSnapshot {
-    val coverBitmap = loadCoverBitmap(book, bookCoverManager, density)
-    val themeColors: OverviewThemeColors = coverBitmap?.let { deriveThemeColors(it, swatchCode, brightnessCode, isDarkTheme) }
-        ?: OverviewThemeColors(bookCoverFallbackBackgroundArgb(book), android.graphics.Color.WHITE)
-    return OverviewSnapshot(themeColors.backgroundColor, themeColors.textColor, coverBitmap, emptyList())
-}
-
-private suspend fun loadCoverBitmap(
-    book: BookInfo,
-    bookCoverManager: BookCoverManager?,
-    density: androidx.compose.ui.unit.Density
-): Bitmap? = withContext(Dispatchers.IO) {
-    val manager = bookCoverManager ?: return@withContext null
-    val (widthPx, heightPx) = LibraryUiDefaults.coverRequestSizePx(density, LibraryUiDefaults.BOOK_INFO_COVER_HEIGHT)
-    val deferred = CompletableDeferred<ByteArray?>()
-    try {
-        manager.getBookCoverImageData(
-            book,
-            widthPx,
-            heightPx,
-            object : DBService.BookCoverDataResultCallback {
-                override fun onResult(data: ByteArray?) {
-                    deferred.complete(data)
-                }
-            }
-        )
-    } catch (e: Exception) {
-        overviewLog.debug("cover request failed: $e")
-        return@withContext null
-    }
-    val bytes = deferred.await() ?: return@withContext null
-    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    bitmap?.copy(Bitmap.Config.ARGB_8888, false) ?: bitmap
 }
 
 private suspend fun loadChapters(context: android.content.Context, book: BookInfo): List<BookOverviewChapterUi> {

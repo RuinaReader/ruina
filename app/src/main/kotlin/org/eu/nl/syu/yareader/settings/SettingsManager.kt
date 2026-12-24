@@ -31,6 +31,7 @@ import android.os.Build
 import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.RequiresApi
+import androidx.core.content.edit
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
@@ -168,9 +169,24 @@ class SettingsManager(var context: Context) {
     }
 
     enum class ThemeColor(val code: String, val nameResId: Int) {
+        /** From the cover of the book that is being read */
+        BOOK("book", R.string.book_colors),
         DYNAMIC("dynamic", R.string.dynamic_colors),
         DEFAULT("default", R.string.default_colors),
         CUSTOM("custom", R.string.custom_colors)
+    }
+
+    enum class OpeningAnimation(val code: String, val nameResId: Int) {
+        /** The story when the app starts with the library, and every book that is opened */
+        ALL("all", R.string.opening_animation_all),
+
+        /** Only books that are opened: the library is there at once */
+        BOOKS("books", R.string.opening_animation_books),
+        OFF("off", R.string.opening_animation_off);
+
+        companion object {
+            fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: ALL
+        }
     }
 
     enum class OverviewPaletteSwatch(val code: String, val nameResId: Int) {
@@ -283,6 +299,18 @@ class SettingsManager(var context: Context) {
     private fun loadSettings() {
         val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         SettingsPrefs.migrateSharedPreferences(appPrefs)
+        if (!appPrefs.contains(SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED)) {
+            // The system colours used to be what you got without choosing: start with those of the book, once
+            val current = appPrefs.getString(PropNames.App.THEME_COLOR, null)
+            appPrefs.edit {
+                putString(SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED, "1")
+                if (current == ThemeColor.DYNAMIC.code) putString(PropNames.App.THEME_COLOR, ThemeColor.BOOK.code)
+            }
+        }
+        val missing = ReadingDefaults.forDevice(context).filterKeys { !appPrefs.contains(it) }
+        if (missing.isNotEmpty()) {
+            appPrefs.edit { missing.forEach { (key, value) -> putString(key, value) } }
+        }
         for ((key, value) in appPrefs.all) {
             properties.setProperty(key, value?.toString() ?: "")
         }
@@ -407,7 +435,8 @@ class SettingsManager(var context: Context) {
     object Defaults {
         val MAIN = mapOf(
             PropNames.App.THEME to Theme.DAYNIGHT.name,
-            PropNames.App.THEME_COLOR to ThemeColor.DYNAMIC.code,
+            PropNames.App.THEME_COLOR to ThemeColor.BOOK.code,
+            PropNames.App.OPENING_ANIMATION to OpeningAnimation.ALL.code,
             PropNames.App.CUSTOM_SEED_COLOR to "FF000000",
             SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH to OverviewPaletteSwatch.MUTED.code,
             SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS to OverviewPaletteBrightness.AUTO.code,
@@ -629,7 +658,13 @@ class SettingsManager(var context: Context) {
         else
             arrayOf(Theme.LIGHT, Theme.DARK)
 
-        val SUPPORTED_THEME_COLORS = arrayOf(ThemeColor.DYNAMIC, ThemeColor.DEFAULT, ThemeColor.CUSTOM)
+        val SUPPORTED_THEME_COLORS = listOfNotNull(
+            ThemeColor.BOOK,
+            // The system has colours of its own since Android 12
+            ThemeColor.DYNAMIC.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+            ThemeColor.DEFAULT,
+            ThemeColor.CUSTOM
+        )
         val SUPPORTED_OVERVIEW_PALETTE_SWATCHES = OverviewPaletteSwatch.values()
         val SUPPORTED_OVERVIEW_PALETTE_BRIGHTNESSES = OverviewPaletteBrightness.values()
 

@@ -18,69 +18,70 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.HelpCenter
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.CropRotate
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TextFormat
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.components.book.ChapterMark
+import org.eu.nl.syu.yareader.ui.components.book.PageScrubber
 
-data class ReaderMenuAction(
-    val id: String,
-    val nameResId: Int,
-    val icon: ImageVector,
-    val onClick: () -> Unit
-)
+private class ReaderMenuAction(val nameResId: Int, val icon: ImageVector, val onClick: () -> Unit)
 
+/**
+ * The menu of the reader: where you are in the book, the four things that are done most, and the
+ * others in a plain list.
+ */
 @Composable
-fun ReaderMenuScreen(
+internal fun ReaderMenuScreen(
+    page: Int,
+    pageCount: Int,
+    chapters: List<ReaderTocItemUi>,
+    onGoToPage: (Int) -> Unit,
     onNewBookmark: () -> Unit,
     onBookInfo: () -> Unit,
     onTtsPlay: () -> Unit,
     onToc: () -> Unit,
     onBookmarks: () -> Unit,
-    onShowGoPanel: () -> Unit,
     onStyle: () -> Unit,
     onStartSelection: () -> Unit,
     onSearch: () -> Unit,
@@ -90,143 +91,98 @@ fun ReaderMenuScreen(
     onRecentBooks: () -> Unit,
     onOpenLibrary: () -> Unit,
     onShowTapZones: () -> Unit,
-    onSaveAllImages: () -> Unit = {},
-    onAbout: () -> Unit,
+    onSaveAllImages: () -> Unit,
     onExit: () -> Unit
 ) {
-    val headerItems = listOf(
-        ReaderMenuAction("new_bookmark", R.string.add_bookmark_to_page, Icons.Default.BookmarkAdd, onNewBookmark),
-        ReaderMenuAction("search", R.string.action_search, Icons.Default.Search, onSearch),
-        ReaderMenuAction("book_info", R.string.dlg_book_info, Icons.Default.Info, onBookInfo)
+    val main = listOf(
+        ReaderMenuAction(R.string.action_toc, Icons.AutoMirrored.Outlined.FormatListBulleted, onToc),
+        ReaderMenuAction(R.string.reader_text_settings, Icons.Outlined.TextFormat, onStyle),
+        ReaderMenuAction(R.string.reader_add_bookmark, Icons.Outlined.BookmarkAdd, onNewBookmark),
+        ReaderMenuAction(R.string.action_read_aloud, Icons.Outlined.RecordVoiceOver, onTtsPlay)
     )
-
-    val middleItems = listOf(
-        ReaderMenuAction("style", R.string.action_style, Icons.Default.Tune, onStyle),
-        ReaderMenuAction("tts_play", R.string.action_read_aloud, Icons.Default.Mic, onTtsPlay),
-        ReaderMenuAction("toc", R.string.action_toc, Icons.AutoMirrored.Filled.List, onToc),
-        ReaderMenuAction("bookmarks", R.string.action_bookmarks, Icons.Default.Bookmark, onBookmarks),
-        ReaderMenuAction("go_panel", R.string.action_goto, Icons.Default.CropRotate, onShowGoPanel),
-        ReaderMenuAction("select_text", R.string.action_select_text, Icons.Default.SelectAll, onStartSelection),
-        ReaderMenuAction("show_tap_zones", R.string.action_show_tap_zones, Icons.Default.TouchApp, onShowTapZones),
-        ReaderMenuAction("save_all_images", R.string.save_all_images, Icons.Default.PhotoLibrary, onSaveAllImages),
-        ReaderMenuAction("fullscreen", R.string.action_toggle_fullscreen, Icons.Default.Fullscreen, onToggleFullscreen),
-        ReaderMenuAction("open_book", R.string.action_open_book, Icons.Default.FolderOpen, onOpenBook),
-        ReaderMenuAction("recent_books", R.string.action_recent_books_list, Icons.Default.History, onRecentBooks),
-        ReaderMenuAction("about", R.string.dlg_about, Icons.AutoMirrored.Filled.HelpCenter, onAbout)
-    )
-
-    val footerItems = listOf(
-        ReaderMenuAction("library", R.string.action_open_library, Icons.Default.Home, onOpenLibrary),
-        ReaderMenuAction("settings", R.string.action_settings, Icons.Default.Settings, onOptions),
-        ReaderMenuAction("exit", R.string.action_exit, Icons.AutoMirrored.Filled.ExitToApp, onExit)
+    val others = listOf(
+        listOf(
+            ReaderMenuAction(R.string.action_search, Icons.Outlined.Search, onSearch),
+            ReaderMenuAction(R.string.action_bookmarks, Icons.Outlined.Bookmarks, onBookmarks),
+            ReaderMenuAction(R.string.action_select_text, Icons.Outlined.SelectAll, onStartSelection),
+            ReaderMenuAction(R.string.action_toggle_fullscreen, Icons.Outlined.Fullscreen, onToggleFullscreen),
+            ReaderMenuAction(R.string.save_all_images, Icons.Outlined.PhotoLibrary, onSaveAllImages),
+            ReaderMenuAction(R.string.action_show_tap_zones, Icons.Outlined.TouchApp, onShowTapZones)
+        ),
+        listOf(
+            ReaderMenuAction(R.string.dlg_book_info, Icons.Outlined.Info, onBookInfo),
+            ReaderMenuAction(R.string.action_recent_books_list, Icons.Outlined.History, onRecentBooks),
+            ReaderMenuAction(R.string.action_open_book, Icons.Outlined.FolderOpen, onOpenBook),
+            ReaderMenuAction(R.string.action_open_library, Icons.AutoMirrored.Outlined.LibraryBooks, onOpenLibrary),
+            ReaderMenuAction(R.string.action_settings, Icons.Outlined.Settings, onOptions),
+            ReaderMenuAction(R.string.action_exit, Icons.AutoMirrored.Outlined.ExitToApp, onExit)
+        )
     )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)
     ) {
-        ReaderMenuRow(items = headerItems)
-
-        ReaderMenuGrid(
-            menuItems = middleItems,
-            modifier = Modifier.weight(1f)
-        )
-
-        ReaderMenuRow(items = footerItems)
-    }
-}
-
-@Composable
-private fun ReaderMenuRow(
-    items: List<ReaderMenuAction>
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items.forEach { item ->
-            ReaderMenuButton(
-                action = item,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(88.dp)
-            )
+        if (pageCount > 0) {
+            PageScrubber(page = page, pageCount = pageCount, chapters = chapters.asMarks(), onGoToPage = onGoToPage)
         }
-    }
-}
-
-@Composable
-private fun ReaderMenuGrid(
-    menuItems: List<ReaderMenuAction>,
-    modifier: Modifier = Modifier
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(menuItems, key = { it.id }) { item ->
-            Box(
-                modifier = Modifier
-                    .aspectRatio(1f)
-            ) {
-                ReaderMenuButton(
-                    action = item,
-                    modifier = Modifier.fillMaxSize()
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            main.forEach { MainAction(it, Modifier.weight(1f)) }
+        }
+        others.forEachIndexed { index, group ->
+            if (index > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            group.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { OtherAction(it, Modifier.weight(1f)) }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
 }
 
-@Composable
-private fun ReaderMenuButton(
-    action: ReaderMenuAction,
-    modifier: Modifier = Modifier
-) {
-    val label = stringResource(action.nameResId)
-    val isExit = action.id == "exit"
-    val containerColor = if (isExit) {
-        MaterialTheme.colorScheme.errorContainer
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
-    val contentColor = if (isExit) {
-        MaterialTheme.colorScheme.onErrorContainer
-    } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    }
+internal fun List<ReaderTocItemUi>.asMarks(): List<ChapterMark> = map { ChapterMark(it.page, it.title) }
 
-    Button(
-        onClick = action.onClick,
-        modifier = modifier,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+@Composable
+private fun MainAction(action: ReaderMenuAction, modifier: Modifier) {
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .clickable(role = Role.Button, onClick = action.onClick)
+            .heightIn(min = 88.dp)
+            .padding(horizontal = 6.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = action.icon,
-                contentDescription = label
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Icon(action.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+        Text(
+            text = stringResource(action.nameResId),
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun OtherAction(action: ReaderMenuAction, modifier: Modifier) {
+    Row(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = action.onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Icon(action.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(action.nameResId), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

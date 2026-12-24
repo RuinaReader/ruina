@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What the system shows between the tap on the icon and the first frame of the app:
+    the closed book that OpeningBookView then opens. The two have to match, so change
+    the offsets here together with ClosedBook in OpeningBookView.kt.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/startup_desk" />
+    <item
+        android:width="@dimen/startup_shadow_width"
+        android:height="@dimen/startup_shadow_height"
+        android:drawable="@drawable/startup_shadow"
+        android:gravity="center" />
+    <item
+        android:width="@dimen/startup_book_width"
+        android:height="@dimen/startup_book_height"
+        android:gravity="center"
+        android:left="8dp"
+        android:top="8dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/startup_board" />
+        </shape>
+    </item>
+    <item
+        android:width="@dimen/startup_book_width"
+        android:height="@dimen/startup_book_height"
+        android:gravity="center"
+        android:left="4dp"
+        android:top="4dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/startup_paper_edge" />
+        </shape>
+    </item>
+    <item
+        android:width="@dimen/startup_book_width"
+        android:height="@dimen/startup_book_height"
+        android:drawable="@drawable/startup_cover"
+        android:gravity="center" />
+</layer-list>

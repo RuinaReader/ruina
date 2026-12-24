@@ -23,33 +23,63 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.google.android.material.color.utilities.DynamicScheme
 import com.google.android.material.color.utilities.Hct
 import com.google.android.material.color.utilities.SchemeTonalSpot
+import com.google.android.material.color.utilities.TonalPalette
+import com.google.android.material.color.utilities.Variant
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import androidx.core.graphics.toColorInt
-import org.eu.nl.syu.yareader.core.SRLog
+import kotlin.math.min
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-)
+/**
+ * What the last book lends to the app.
+ *
+ * @property ground the main colour of its cover: backgrounds are a dark or light tone of it.
+ * @property accent the colour that stands out against it: buttons and marks.
+ */
+@Immutable
+data class BookTint(val ground: Int, val accent: Int)
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
+/** The navy cloth and gold foil of the app icon. */
+private val HouseTint = BookTint(ground = 0xFF1C2F60.toInt(), accent = 0xFFF0C26B.toInt())
+
+private fun bookColorScheme(tint: BookTint, isDark: Boolean): ColorScheme {
+    val ground = Hct.fromInt(tint.ground)
+    val accent = Hct.fromInt(tint.accent)
+    // Grey covers stay grey; the others colour the background just enough to be noticed
+    val neutral = min(ground.chroma, if (isDark) 15.0 else 9.0)
+    // Dark yellow is olive; the shadow of something yellow is brown
+    val shade = if (isDark && ground.hue in 72.0..118.0) 55.0 else ground.hue
+    val scheme = DynamicScheme(
+        ground, Variant.TONAL_SPOT, isDark, 0.0,
+        TonalPalette.fromHueAndChroma(accent.hue, accent.chroma.coerceIn(if (accent.chroma < 8) 0.0 else 32.0, 72.0)),
+        TonalPalette.fromHueAndChroma(shade, min(ground.chroma, 26.0)),
+        TonalPalette.fromHueAndChroma(shade, min(ground.chroma, 48.0)),
+        TonalPalette.fromHueAndChroma(shade, neutral),
+        TonalPalette.fromHueAndChroma(shade, min(ground.chroma, neutral + 5.0))
+    )
+    return scheme.toColorScheme()
+}
 
 fun dynamicColorSchemeFromSeed(seedColor: Color, isDark: Boolean): ColorScheme {
     val hct = Hct.fromInt(seedColor.toArgb())
-    val scheme = SchemeTonalSpot(hct, isDark, 0.0)
+    return SchemeTonalSpot(hct, isDark, 0.0).toColorScheme()
+}
+
+private fun DynamicScheme.toColorScheme(): ColorScheme {
+    val scheme = this
     return if (isDark) {
         darkColorScheme(
             primary = Color(scheme.primary),
@@ -129,11 +159,54 @@ fun dynamicColorSchemeFromSeed(seedColor: Color, isDark: Boolean): ColorScheme {
     }
 }
 
+/** The colours of one book, for the screen that is about it. */
+@Composable
+fun BookTheme(tint: BookTint?, content: @Composable () -> Unit) {
+    val isDark = LocalIsDarkTheme.current
+    val current = MaterialTheme.colorScheme
+    val scheme = remember(tint, isDark, current) { tint?.let { bookColorScheme(it, isDark) } ?: current }
+    MaterialTheme(colorScheme = scheme) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+    }
+}
+
+/**
+ * For what lies on the page of a book: made of the same [paper], also when that is dark in a light app
+ * or the other way round.
+ */
+@Composable
+fun PaperTheme(paper: Color, content: @Composable () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val scheme = remember(paper, accent) { paperColorScheme(paper, accent) }
+    CompositionLocalProvider(LocalIsDarkTheme provides (paper.luminance() < .5f)) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
+}
+
+private fun paperColorScheme(paper: Color, accent: Color): ColorScheme {
+    val ground = Hct.fromInt(paper.toArgb())
+    val ink = Hct.fromInt(accent.toArgb())
+    val neutral = min(ground.chroma, 12.0)
+    val scheme = DynamicScheme(
+        ground, Variant.TONAL_SPOT, paper.luminance() < .5f, 0.0,
+        TonalPalette.fromHueAndChroma(ink.hue, ink.chroma),
+        TonalPalette.fromHueAndChroma(ink.hue, min(ink.chroma, 18.0)),
+        TonalPalette.fromHueAndChroma(ink.hue, min(ink.chroma, 36.0)),
+        TonalPalette.fromHueAndChroma(ground.hue, neutral),
+        TonalPalette.fromHueAndChroma(ground.hue, neutral + 2.0)
+    )
+    return scheme.toColorScheme()
+}
+
+/** Whether the app is dark now: the user can choose that apart from the system. */
+val LocalIsDarkTheme = compositionLocalOf { false }
+
 @Composable
 fun YAReaderTheme(
     themeMode: SettingsManager.Theme = SettingsManager.Theme.DAYNIGHT,
     themeColorCode: String = SettingsManager.ThemeColor.DYNAMIC.code,
     customSeedHex: String = "FF000000",
+    bookTint: BookTint? = null,
     content: @Composable () -> Unit
 ) {
     val isDarkTheme = when (themeMode) {
@@ -142,31 +215,27 @@ fun YAReaderTheme(
         SettingsManager.Theme.DAYNIGHT -> isSystemInDarkTheme()
     }
 
-    val log = SRLog.create("theme")
-
-    log.debug("YAReaderTheme: themeMode=$themeMode, themeColorCode=$themeColorCode, customSeedHex=$customSeedHex, isDarkTheme=$isDarkTheme, code=${SettingsManager.ThemeColor.DYNAMIC.code}")
-
-    val colorScheme = when (themeColorCode) {
-        SettingsManager.ThemeColor.DYNAMIC.code -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val context = LocalContext.current
-                log.debug("Using dynamic color scheme from system")
-                if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            } else {
-                if (isDarkTheme) DarkColorScheme else LightColorScheme
+    val context = LocalContext.current
+    val colorScheme = remember(themeColorCode, customSeedHex, bookTint, isDarkTheme, context) {
+        when (themeColorCode) {
+            SettingsManager.ThemeColor.DYNAMIC.code -> when {
+                // Before Android 12 the system has no colours to offer
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
+                isDarkTheme -> dynamicDarkColorScheme(context)
+                else -> dynamicLightColorScheme(context)
             }
 
-        }
-        SettingsManager.ThemeColor.CUSTOM.code -> {
-            val seedInt = try {
-                "#$customSeedHex".toColorInt()
-            } catch (e: Exception) {
-                android.graphics.Color.BLACK
+            SettingsManager.ThemeColor.CUSTOM.code -> {
+                val seedInt = try {
+                    "#$customSeedHex".toColorInt()
+                } catch (_: Exception) {
+                    android.graphics.Color.BLACK
+                }
+                dynamicColorSchemeFromSeed(Color(seedInt), isDarkTheme)
             }
-            dynamicColorSchemeFromSeed(Color(seedInt), isDarkTheme)
-        }
-        else -> {
-            if (isDarkTheme) DarkColorScheme else LightColorScheme
+
+            SettingsManager.ThemeColor.DEFAULT.code -> bookColorScheme(HouseTint, isDarkTheme)
+            else -> bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
         }
     }
 
@@ -182,9 +251,11 @@ fun YAReaderTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }

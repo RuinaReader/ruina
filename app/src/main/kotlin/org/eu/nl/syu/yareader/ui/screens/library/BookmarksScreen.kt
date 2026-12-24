@@ -18,41 +18,40 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.ui.components.book.BookmarkSlip
+import org.eu.nl.syu.yareader.ui.components.book.NoBookmarks
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,14 +63,17 @@ fun BookmarksScreen(
     onBack: () -> Unit,
     onOpenBookmark: (LibraryViewModel.BookmarkEntry) -> Unit
 ) {
-    val entries = viewModel.bookmarkEntries.collectAsState().value.filter { entry ->
-        bookId == null || entry.bookInfo.id == bookId
+    val entries by viewModel.bookmarkEntries.collectAsState()
+    val books = remember(entries, bookId) {
+        entries.filter { bookId == null || it.bookInfo.id == bookId }
+            .groupBy { it.bookInfo.id ?: it.bookInfo.fileInfo.pathNameWA }
+            .values.map { ofBook -> ofBook.sortedBy { it.bookmark.percent } }
     }
     Scaffold(
         contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
-                title = { Text(if (bookId == null) stringResource(R.string.action_bookmarks) else stringResource(R.string.action_bookmarks)) },
+                title = { Text(stringResource(R.string.action_bookmarks), fontFamily = Literata) },
                 windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -81,80 +83,50 @@ fun BookmarksScreen(
             )
         }
     ) { paddingValues ->
-        if (entries.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Bookmark,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(text = stringResource(R.string.bookmarks_empty_title), style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.bookmarks_empty_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        if (books.isEmpty()) {
+            NoBookmarks(
+                message = stringResource(if (bookId == null) R.string.bookmarks_empty_all_message else R.string.bookmarks_empty_message),
+                modifier = Modifier.padding(paddingValues)
+            )
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(entries) { entry ->
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .fillMaxWidth()
-                            .clickable { onOpenBookmark(entry) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                            Text(
-                                text = entry.bookInfo.title ?: stringResource(R.string.untitled),
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = entry.bookmark.titleText ?: stringResource(R.string.unknown),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val snippet = entry.bookmark.snippetText ?: entry.bookmark.posText ?: ""
-                            if (snippet.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = snippet,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 4,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { onOpenBookmark(entry) }) {
-                                    Text(stringResource(R.string.action_go_to))
-                                }
-                            }
-                        }
+            LazyColumn(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+                for (ofBook in books) {
+                    stickyHeader(contentType = "book") { BookHeading(ofBook.first().bookInfo) }
+                    items(ofBook, contentType = { "bookmark" }) { entry ->
+                        BookmarkSlip(bookmark = entry.bookmark, onOpen = { onOpenBookmark(entry) })
                     }
                 }
-                item { Spacer(modifier = Modifier.height(12.dp)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun BookHeading(book: BookInfo) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 14.dp)
+            .semantics { heading() }
+    ) {
+        Text(
+            text = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
+            style = MaterialTheme.typography.titleLarge,
+            fontFamily = Literata,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        val author = book.authorsToString(", ").trim()
+        if (author.isNotEmpty()) {
+            Text(
+                text = author,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

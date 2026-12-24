@@ -19,6 +19,10 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
 import android.graphics.Color
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,15 +42,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.FontDownload
-import androidx.compose.material.icons.filled.FormatColorText
-import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -59,10 +56,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,7 +66,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -81,6 +75,7 @@ import androidx.compose.ui.window.Dialog
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.ReadingDefaults
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.reader.ReaderStyleLimits
@@ -91,9 +86,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.core.graphics.toColorInt
-
-@Immutable
-data class TabInfo(val title: String, val icon: ImageVector)
 
 @Composable
 fun ReaderStyleSheet(
@@ -107,32 +99,46 @@ fun ReaderStyleSheet(
     fun commit(change: SRProperties.() -> Unit) {
         val next = SRProperties(props)
         change(next)
+        val changes = next.diff(props)
         props = next
-        onApplyProps(next)
+        if (changes.isNotEmpty()) onApplyProps(changes)
     }
 
-    val tabs = remember {
-        listOf(
-            TabInfo("common", Icons.Default.FormatColorText),
-            TabInfo("font", Icons.Default.FormatSize),
-            TabInfo("indents", Icons.AutoMirrored.Filled.FormatAlignLeft),
-            TabInfo("other", Icons.Default.FontDownload),
-            TabInfo("header", Icons.Default.VerticalAlignTop),
-            TabInfo("language", Icons.Default.Language),
-            TabInfo("document", Icons.Default.Description)
-        )
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val fontFaces = rememberFontFaces()
+    if (!showAll) {
+        ReaderTextBasics(props = props, fontFaces = fontFaces, onCommit = ::commit, onShowAll = { showAll = true })
+        return
     }
-    
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fillMaxHeight(0.4f)
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 0.dp)
-        ) {
+
+    val tabs = listOf(
+        R.string.reader_tab_colors, R.string.reader_tab_font, R.string.reader_margins, R.string.reader_tab_rendering,
+        R.string.reader_tab_header, R.string.language, R.string.reader_tab_document
+    )
+    // Not so high that the page can't be seen
+    Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.45f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { showAll = false }, modifier = Modifier.padding(start = 8.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+            PrimaryScrollableTabRow(
+                selectedTabIndex = selectedTab,
+                modifier = Modifier.weight(1f),
+                containerColor = ComposeColor.Transparent,
+                edgePadding = 4.dp,
+                divider = {}
+            ) {
+                tabs.forEachIndexed { index, nameResId ->
+                    Tab(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        text = { Text(stringResource(nameResId)) },
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Box(modifier = Modifier.weight(1f).padding(start = 24.dp, top = 12.dp, end = 24.dp)) {
             when (selectedTab) {
                 0 -> CommonTab(props = props, onCommit = ::commit)
                 1 -> FontTab(props = props, onCommit = ::commit)
@@ -143,30 +149,16 @@ fun ReaderStyleSheet(
                 6 -> DocumentTab(props = props, onCommit = ::commit)
             }
         }
+    }
+}
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 3.dp,
-            shadowElevation = 4.dp
-        ) {
-            PrimaryTabRow(
-                selectedTabIndex = selectedTab,
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary,
-                divider = {}
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                    )
-                }
-            }
-        }
-
+@Composable
+private fun rememberFontFaces(): List<String> = remember {
+    val engine = ReaderEngineObjectsAccessor.leaseEngineObjects()
+    try {
+        engine.crEngineNGBinding?.getFontFaceList()?.toList().orEmpty()
+    } finally {
+        ReaderEngineObjectsAccessor.releaseEngineObject(engine)
     }
 }
 
@@ -438,28 +430,28 @@ private fun IndentsTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) 
             label = stringResource(R.string.left),
             value = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, 10),
             valueDisplay = stringResource(R.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, 10)),
-            values = INDENT_VALUES,
+            values = ReadingDefaults.MARGINS,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, v) } }
         )
         DiscreteNumberControl(
             label = stringResource(R.string.right),
             value = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_RIGHT, 10),
             valueDisplay = stringResource(R.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_RIGHT, 10)),
-            values = INDENT_VALUES,
+            values = ReadingDefaults.MARGINS,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_PAGE_MARGIN_RIGHT, v) } }
         )
         DiscreteNumberControl(
             label = stringResource(R.string.top),
             value = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_TOP, 10),
             valueDisplay = stringResource(R.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_TOP, 10)),
-            values = INDENT_VALUES,
+            values = ReadingDefaults.MARGINS,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_PAGE_MARGIN_TOP, v) } }
         )
         DiscreteNumberControl(
             label = stringResource(R.string.bottom),
             value = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM, 10),
             valueDisplay = stringResource(R.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM, 10)),
-            values = INDENT_VALUES,
+            values = ReadingDefaults.MARGINS,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM, v) } }
         )
         DiscreteNumberControl(
@@ -550,7 +542,7 @@ private fun HeaderTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
         )
     }
 
-    val statusCode = props.getInt(PropNames.Engine.PROP_STATUS_LINE, 0)
+    val statusCode = props.getInt(PropNames.Engine.PROP_STATUS_LINE, 1)
     val statusIdx = when (statusCode) {
         0 -> 0
         1 -> 1
@@ -1268,13 +1260,6 @@ private val GAMMA_VALUES = floatArrayOf(
     1.40f, 1.45f, 1.50f, 1.60f, 1.70f, 1.80f, 1.90f, 2.00f,
     2.10f, 2.20f, 2.30f, 2.40f, 2.50f, 2.60f, 2.70f, 2.80f,
     2.90f, 3.00f, 3.10f, 3.20f, 3.40f, 3.60f, 3.80f, 4.00f
-)
-
-private val INDENT_VALUES = listOf(
-    0, 1, 2, 3, 4, 5, 8, 9,
-    10, 11, 12, 13, 14, 15, 16,
-    20, 25, 30, 40, 50, 60, 80,
-    100, 130, 150, 200
 )
 
 private val LINE_SPACE_VALUES = listOf(

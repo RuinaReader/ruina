@@ -19,17 +19,27 @@
 package org.eu.nl.syu.yareader.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.R
 
-val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
+/** The face of printed things: titles, quotes, page numbers. The controls stay in the system font. */
+val Literata = FontFamily(
+    Font(R.font.literata_regular, FontWeight.Normal),
+    Font(R.font.literata_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.literata_semibold, FontWeight.SemiBold)
 )
+
+val Typography = Typography().run {
+    copy(
+        displayLarge = displayLarge.copy(fontFamily = Literata),
+        displayMedium = displayMedium.copy(fontFamily = Literata),
+        displaySmall = displaySmall.copy(fontFamily = Literata),
+        headlineLarge = headlineLarge.copy(fontFamily = Literata),
+        headlineMedium = headlineMedium.copy(fontFamily = Literata),
+        headlineSmall = headlineSmall.copy(fontFamily = Literata),
+        titleLarge = titleLarge.copy(fontFamily = Literata)
+    )
+}
