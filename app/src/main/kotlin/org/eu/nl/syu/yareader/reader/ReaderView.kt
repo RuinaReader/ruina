@@ -215,9 +215,9 @@ class ReaderView : SurfaceView, Recyclable {
     private var mCurrentChapter: String? = null
     private var mLastSavedBookmark: Bookmark? = null
     private val mRenderBpp: Byte = 32
-    internal var mRenderWidth = 100 // internal document page width (LVDocView page render width)
+    internal var mRenderWidth = MIN_RENDER_SIZE // internal document page width (LVDocView page render width)
         private set
-    internal var mRenderHeight = 100 // internal document page height (LVDocView page render height)
+    internal var mRenderHeight = MIN_RENDER_SIZE // internal document page height (LVDocView page render height)
         private set
     private var mRequestedWidth = 0
     private var mRequestedHeight = 0
@@ -1521,6 +1521,11 @@ class ReaderView : SurfaceView, Recyclable {
                     log.debug("skipping drawPage request while animation is in progress")
                     return
                 }
+                if (!mBookOpened && MIN_RENDER_SIZE == mRenderWidth && MIN_RENDER_SIZE == mRenderHeight) {
+                    // Nothing to show yet: the view gets its real size soon and is drawn then
+                    log.debug("skipping drawPage request before the first resize")
+                    return
+                }
                 log.debug("DrawPageTask.work(): " + mRenderWidth + "x" + mRenderHeight)
                 pic = preparePageImage(0)
                 if (null != pic) {
@@ -1624,6 +1629,7 @@ class ReaderView : SurfaceView, Recyclable {
             val bookInfo = mBookInfo as BookInfo
             log.info("Loading document $mmPathNameWA")
             mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK.nativeId, 0)
+            resizeBeforeLoading()
                 showProgress(0, R.string.progress_task_loading)
             var success = false
             var isFromStream = false
@@ -1709,8 +1715,6 @@ class ReaderView : SurfaceView, Recyclable {
                 applySettings(currSettings)
                 mDoc.requestRender()
                 mToc = mDoc.getTOC()
-                log.verbose("requesting page image, to render")
-                preparePageImage(0)
                 if (null == mmDocBinaryData) {
                     log.info("Document $mmPathNameWA is loaded successfully")
                     if (mmStartPos != null) {
@@ -2168,7 +2172,7 @@ class ReaderView : SurfaceView, Recyclable {
             mInitialized = true
         }
         updateTextSelectHandleAssets()
-        requestResize(100, 100)
+        requestResize(MIN_RENDER_SIZE, MIN_RENDER_SIZE)
 
         mAnimationThread = AnimationThread(this@ReaderView.holder).apply {
             setOnStopCallback {
@@ -2655,6 +2659,8 @@ class ReaderView : SurfaceView, Recyclable {
         log.verbose("updateSettings() $settings")
         BackgroundThread.ensureGUI()
         val changedProps = settings.diff(mSettings)
+        if (changedProps.isEmpty)
+            return
         val currSettings = SRProperties(mSettings)
         var ttsVoiceChanges = false
         for (prop in changedProps) {
@@ -3301,10 +3307,10 @@ class ReaderView : SurfaceView, Recyclable {
         val thisId = mLastResizeTaskId
         mRequestedWidth = width
         mRequestedHeight = height
-        if (mRequestedWidth < 100)
-            mRequestedWidth = 100
-        if (mRequestedHeight < 100)
-            mRequestedHeight = 100
+        if (mRequestedWidth < MIN_RENDER_SIZE)
+            mRequestedWidth = MIN_RENDER_SIZE
+        if (mRequestedHeight < MIN_RENDER_SIZE)
+            mRequestedHeight = MIN_RENDER_SIZE
         val isChanged = mRequestedWidth != mRenderWidth || mRequestedHeight != mRenderHeight
         if (isChanged) {
             BackgroundThread.postEngineTask(object : EngineTask() {
@@ -3335,6 +3341,29 @@ class ReaderView : SurfaceView, Recyclable {
         } else {
             redraw()
         }
+    }
+
+    /**
+     * Give the document the size of this view before it is loaded.
+     *
+     * Resize requests are delayed, so without this the document is laid out for the initial size first
+     * and then again for the real one. The engine also stores the first layout in its cache, where it is
+     * useless: the book would be laid out twice every time it is opened.
+     */
+    private fun resizeBeforeLoading() {
+        BackgroundThread.ensureBackground()
+        val viewWidth = width
+        val viewHeight = height
+        if (viewWidth < MIN_RENDER_SIZE || viewHeight < MIN_RENDER_SIZE)
+            return // not measured yet
+        if (viewWidth == mRenderWidth && viewHeight == mRenderHeight)
+            return
+        mRequestedWidth = viewWidth
+        mRequestedHeight = viewHeight
+        mDoc.resize(viewWidth, viewHeight)
+        mRenderWidth = viewWidth
+        mRenderHeight = viewHeight
+        invalidateImageCache()
     }
 
     fun invalidateImageCache() {
@@ -5304,6 +5333,7 @@ class ReaderView : SurfaceView, Recyclable {
 
     companion object {
         private val log = SRLog.create("creview")
+        private const val MIN_RENDER_SIZE = 100 // initial page width and height
         private const val DEF_SAVE_POSITION_INTERVAL = 60000L // 1 minute
         private const val DEF_ANIMATION_DURATION = 300 // animation duration (ms)
         private const val DONT_STRETCH_WHILE_DRAWING = true

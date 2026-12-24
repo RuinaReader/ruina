@@ -1,0 +1,6 @@
+# Code that Android compiles when the app is installed, instead of interpreting it on the first launches.
+# The libraries bring their own rules, these are for the code of the application.
+HSPLorg/eu/nl/syu/yareader/**;->**(**)**
+Lorg/eu/nl/syu/yareader/**;
+HSPLorg/eu/nl/syu/genrescollection/**;->**(**)**
+Lorg/eu/nl/syu/genrescollection/**;

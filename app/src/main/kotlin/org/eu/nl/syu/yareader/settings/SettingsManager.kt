@@ -31,6 +31,7 @@ import android.os.Build
 import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.RequiresApi
+import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
 import org.eu.nl.syu.yareader.core.SRLog
@@ -194,6 +195,12 @@ class SettingsManager(var context: Context) {
         VERBOSE(5, R.string.logging_level_verbose, Log.VERBOSE, 5);
 
         companion object {
+            /**
+             * Each line has a cost, and the engine writes hundreds of them when a book is opened.
+             */
+            val DEFAULT: LoggingLevel
+                get() = if (BuildConfig.DEBUG) VERBOSE else WARN
+
             fun fromCode(code: String?): LoggingLevel? {
                 val parsed = code?.toIntOrNull() ?: return null
                 return values().firstOrNull { it.code == parsed }
@@ -425,7 +432,7 @@ class SettingsManager(var context: Context) {
             PropNames.App.SCREEN_BACKLIGHT to "-1",
             PropNames.App.FLICK_BACKLIGHT_CONTROL to "${ReaderView.BrightnessControlType.None.ordinal}",
             PropNames.App.LOGGING_ALWAYS to "0",
-            PropNames.App.LOGGING_LEVEL to "5",
+            PropNames.App.LOGGING_LEVEL to "${LoggingLevel.DEFAULT.code}",
             PropNames.App.LOGGING_FILE_ENABLED to "0",
             PropNames.App.NIGHT_MODE to "0",
             PropNames.App.INCOGNITO_MODE to "0",
