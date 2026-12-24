@@ -1151,12 +1151,14 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             condition.append("%")
             joinClause.append(" LEFT JOIN ${DBContract.BookAuthorTable.TABLE_NAME} ON")
             joinClause.append(" ${DBContract.BookAuthorTable.TABLE_NAME}.${DBContract.BookAuthorTable.COLUMN_NAME_BOOK}=${DBContract.BookTable.TABLE_NAME}.${BaseColumns._ID}")
-            joinClause.append(" INNER JOIN ${DBContract.AuthorTable.TABLE_NAME} ON")
+            // Books without an author must be found too
+            joinClause.append(" LEFT JOIN ${DBContract.AuthorTable.TABLE_NAME} ON")
             joinClause.append(" ${DBContract.AuthorTable.TABLE_NAME}.${BaseColumns._ID}=${DBContract.BookAuthorTable.TABLE_NAME}.${DBContract.BookAuthorTable.COLUMN_NAME_AUTHOR}")
+            val pattern = DatabaseUtils.sqlEscapeString(condition.toString())
             whereClause.append("WHERE")
-            whereClause.append(" ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE '$condition' OR")
-            whereClause.append(" ${DBContract.BookTable.COLUMN_NAME_TITLE} LIKE '$condition' OR")
-            whereClause.append(" ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE '$condition'")
+            whereClause.append(" ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE $pattern OR")
+            whereClause.append(" ${DBContract.BookTable.COLUMN_NAME_TITLE} LIKE $pattern OR")
+            whereClause.append(" ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE $pattern")
         }
         var sortingEnabled = true
         when (sorting.sortType) {
@@ -2292,9 +2294,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             var unsupportedGenresChanged = true
             val fileInfo = bookInfo.fileInfo
             val oldValue = BookInfo()
+            val isStoredBookUnknownToCaller = null == bookInfo.id
 
             var found = false
-            var foundByFingerprint = false
             if (null != bookInfo.id) {
                 if (findBookBy(
                         oldValue,
@@ -2312,7 +2314,6 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     )
                 ) {
                     found = true
-                    foundByFingerprint = true
                 }
             }
             // There is no need to use findBooksBy() here as there is a chance of overwriting an existing entry
@@ -2329,17 +2330,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 // found, updating
                 if (null == bookInfo.id && null != oldValue.id)
                     bookInfo.id = oldValue.id
-                // When found by fingerprint (file was moved), preserve user's metadata
-                // (rating, readingStatus, extraData) and bookmarks from the existing entry
-                if (foundByFingerprint) {
-                    log.debug("book found by fingerprint, preserving user metadata: '${fileInfo.pathNameWA}'")
-                    bookInfo.rating = oldValue.rating
-                    bookInfo.readingStatus = oldValue.readingStatus
-                    bookInfo.extraData = oldValue.extraData
-                    // Preserve bookmarks from existing entry
-                    for (bm in oldValue.allBookmarks) {
-                        bookInfo.addBookmark(Bookmark(bm))
-                    }
+                if (isStoredBookUnknownToCaller) {
+                    log.debug("book is already stored, preserving reading data: '${fileInfo.pathNameWA}'")
+                    loadBookmarks(oldValue)
+                    keepReadingData(bookInfo, oldValue)
                 }
                 if (bookInfo != oldValue) {
                     log.debug("updating book '${fileInfo.pathNameWA}'")
@@ -2421,6 +2415,31 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             log.error("error while writing to DB", e)
         }
         return false
+    }
+
+    /**
+     * Fill in everything the reader has stored about the book and the new record does not have.
+     * Bookmarks missing in the saved record are deleted, so they must be carried over too.
+     */
+    private fun keepReadingData(bookInfo: BookInfo, stored: BookInfo) {
+        if (0 == bookInfo.rating)
+            bookInfo.rating = stored.rating
+        if (BookInfo.ReadingStatus.NONE == bookInfo.readingStatus)
+            bookInfo.readingStatus = stored.readingStatus
+        if (null == bookInfo.extraData)
+            bookInfo.extraData = stored.extraData
+        if (0 == bookInfo.flags)
+            bookInfo.flags = stored.flags
+        if (0 == bookInfo.domVersion)
+            bookInfo.domVersion = stored.domVersion
+        if (0 == bookInfo.blockRenderingFlags)
+            bookInfo.blockRenderingFlags = stored.blockRenderingFlags
+        if (bookInfo.fileInfo.lastAccessTime < stored.fileInfo.lastAccessTime)
+            bookInfo.fileInfo.lastAccessTime = stored.fileInfo.lastAccessTime
+        if (null == bookInfo.lastPosition)
+            stored.lastPosition?.let { bookInfo.setLastPosition(Bookmark(it)) }
+        for (i in 0 until stored.bookmarkCount)
+            bookInfo.addBookmark(Bookmark(stored.getBookmark(i)))
     }
 
     private fun saveBookmark(bookId: Long, bm: Bookmark): Boolean {

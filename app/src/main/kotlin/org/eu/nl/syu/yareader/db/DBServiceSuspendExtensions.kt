@@ -333,6 +333,15 @@ suspend fun DBServiceAccessor.awaitSaveBookInfo(bookInfo: BookInfo): Boolean =
         })
     }
 
+suspend fun DBServiceAccessor.awaitSaveBookCoverData(bookInfo: BookInfo, data: ByteArray?): Boolean =
+    awaitResult { binder, continuation ->
+        binder.saveBookCoverData(bookInfo, data, object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }
+
 suspend fun DBServiceAccessor.awaitRemoveMultipleBooksFromRecent(
     books: Collection<BookInfo>
 ): Map<BookInfo, Boolean> = awaitResult { binder, continuation ->
