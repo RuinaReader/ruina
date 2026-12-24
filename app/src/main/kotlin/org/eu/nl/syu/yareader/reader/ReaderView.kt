@@ -4710,13 +4710,15 @@ class ReaderView : SurfaceView, Recyclable {
             bmk.timeStamp = System.currentTimeMillis()
             bmk.type = Bookmark.TYPE_LAST_POSITION
             bmk.readingTime = bookReadingDuration
-            resolveChapterTitle(mCurrentPageCache?.position?.pageNo?.plus(1))?.let { chapterTitle ->
+            // Not from the page image: it may still be missing, or show the page before a rotation
+            val pos = mDoc.getPositionProps(null)
+            resolveChapterTitle(pos?.pageNo?.plus(1))?.let { chapterTitle ->
                 bmk.titleText = chapterTitle
             }
             // Override posText with page counter when available (e.g. "42/100")
             // The native engine may provide posText as text excerpt for some formats (EPUB)
-            val pageCount = mCurrentPageCache?.position?.pageCount ?: -1
-            val pageNo = mCurrentPageCache?.position?.pageNo?.plus(1) ?: -1
+            val pageCount = pos?.pageCount ?: -1
+            val pageNo = pos?.pageNo?.plus(1) ?: -1
             if (pageCount > 0 && pageNo > 0) {
                 bmk.posText = "$pageNo/$pageCount"
                 if (pageNo >= pageCount) {
@@ -4776,7 +4778,7 @@ class ReaderView : SurfaceView, Recyclable {
     private fun savePositionBookmark(bmk: Bookmark?) {
         if (null != bmk && mBookOpened && !isIncognitoMode()) {
             mBookInfo?.let {
-                if (mLastSavedBookmark?.startPos != bmk.startPos) {
+                if (mLastSavedBookmark?.isSamePlaceAs(bmk) != true) {
                     it.setLastPosition(bmk)
                     dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                         override fun run(binder: DBServiceBinder) {
@@ -4989,12 +4991,10 @@ class ReaderView : SurfaceView, Recyclable {
             }
         }
 
-        // Update local mSettings and persist global properties
         if (!globalProps.isEmpty) {
-            val newSettings = SRProperties(mSettings)
-            newSettings.setAll(globalProps)
-            mSettings = SRProperties(newSettings)
             activityControl?.setSettings(globalProps, true)
+            // Nothing to do here if the activity has passed them on already
+            updateSettings(SRProperties(mSettings).apply { setAll(globalProps) })
         }
 
         applyPerDocumentProperties(props) {

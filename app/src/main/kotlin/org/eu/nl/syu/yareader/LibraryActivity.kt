@@ -270,7 +270,8 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         override fun setSettings(props: SRProperties, notify: Boolean) {
-            mSettingsManager?.setSettings(props, notify)
+            // setSettings() would remove everything that is not in props
+            mSettingsManager?.putSettings(props, notify)
         }
 
         override fun isIncognitoMode(): Boolean {

@@ -340,9 +340,12 @@ class BookInfo() : Parcelable {
 
     fun setLastPosition(position: Bookmark) {
         synchronized(this) {
-            if (lastPosition != null) {
-                if (position.startPos != null && position.startPos == lastPosition!!.startPos)
+            lastPosition?.let {
+                // The same place has another page number after a rotation or with other text settings
+                if (position.startPos != null && position.isSamePlaceAs(it))
                     return  // not changed
+            }
+            if (lastPosition != null) {
                 position.id = lastPosition!!.id
             }
             lastPosition = position

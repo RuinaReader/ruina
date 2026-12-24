@@ -157,6 +157,10 @@ class Bookmark @org.eu.nl.syu.yareader.engine.UsedInJNI constructor() : Parcelab
         }
     }
 
+    /** Whether both are at the same place in the text, and that place is shown to the user in the same way. */
+    fun isSamePlaceAs(other: Bookmark): Boolean =
+        startPos == other.startPos && posText == other.posText && percent == other.percent
+
     override fun equals(other: Any?): Boolean {
         if (this === other)
             return true
