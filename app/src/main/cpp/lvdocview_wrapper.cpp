@@ -56,6 +56,19 @@ static bool isPdfFileName(const lString32 &fileName) {
 }
 
 #ifdef CR_HAS_POPPLER
+// Saved position in a PDF document: the prefix and the page number, from 0
+#define PDF_POSITION_PREFIX "pdf:"
+#define PDF_POSITION_PREFIX_LEN 4
+
+// The page header is drawn by LVDocView, which knows nothing about the PDF
+static void setPdfHeaderTitle(LVDocView *doc, const lString32 &fileName) {
+  CRPropRef props = doc->getDocProps();
+  if (props.isNull())
+    return;
+  props->setString(DOC_PROP_TITLE, LVExtractFilenameWithoutExtension(fileName));
+  props->setString(DOC_PROP_AUTHORS, lString32::empty_str);
+}
+
 static int getPdfPercent(const LVPdfViewWrapperPrivate *pdfView) {
   const int pageCount = pdfView->getPageCount();
   const int currentPage = pdfView->getCurrentPage();
@@ -166,6 +179,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
       return JNI_FALSE;
     }
     wrapper->setPdfView(pdfView);
+    setPdfHeaderTitle(doc, filename);
     return JNI_TRUE;
 #else
     CRLog::error("PDF support not available, cannot load %s", LCSTR(filename));
@@ -226,6 +240,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native(
       return JNI_FALSE;
     }
     wrapper->setPdfView(pdfView);
+    setPdfHeaderTitle(doc, streamName);
     return JNI_TRUE;
   }
 #endif
@@ -380,7 +395,8 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getCurrentPageBookmark_1nati
     const int pageCount = pdfView->getPageCount();
     lString32 pageText = cs32("Page ") + lString32::itoa(pageNo + 1) +
                          cs32(" / ") + lString32::itoa(pageCount);
-    CRStringField(acc, "startPos").set(cs32("pdf:") + lString32::itoa(pageNo));
+    CRStringField(acc, "startPos")
+        .set(cs32(PDF_POSITION_PREFIX) + lString32::itoa(pageNo));
     CRStringField(acc, "endPos").set(lString32::empty_str);
     CRStringField(acc, "titleText").set(pageText);
     CRStringField(acc, "posText").set(pageText);
@@ -456,11 +472,14 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getPositionProps_1native(
     CRObjectAccessor v(_env, obj);
     int pageNo = pdfView->getCurrentPage();
     int pageCount = pdfView->getPageCount();
-    CRIntField(v, "x").set(0);
-    CRIntField(v, "y").set(pageNo);
-    CRIntField(v, "fullHeight").set(std::max(1, pageCount));
-    CRIntField(v, "pageHeight").set(1);
-    CRIntField(v, "pageWidth").set(1);
+    // Page turn animations need the real size in pixels
+    const int width = std::max(1, pdfView->getWidth());
+    const int height = std::max(1, pdfView->getHeight());
+    CRIntField(v, "x").set(pdfView->getScrollX());
+    CRIntField(v, "y").set(pageNo * height + pdfView->getScrollY());
+    CRIntField(v, "fullHeight").set(std::max(1, pageCount) * height);
+    CRIntField(v, "pageHeight").set(height);
+    CRIntField(v, "pageWidth").set(width);
     CRIntField(v, "pageNo").set(pageNo);
     CRIntField(v, "pageCount").set(pageCount);
     CRIntField(v, "pageMode").set(1);
@@ -686,6 +705,18 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_goToPosition_1native(
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
   CRJNIEnv env(env_);
+#ifdef CR_HAS_POPPLER
+  if (wrapper->isPdfDocumentOpened()) {
+    // See getCurrentPageBookmark_native()
+    const lString32 position = env.fromJavaString(jxPath);
+    int pageNo = 0;
+    if (!position.startsWith(PDF_POSITION_PREFIX) ||
+        !position.substr(PDF_POSITION_PREFIX_LEN).atoi(pageNo))
+      return JNI_FALSE;
+    wrapper->getPdfView()->processCommand(DCMD_GO_PAGE, pageNo);
+    return JNI_TRUE;
+  }
+#endif
   if (!doc->isDocumentOpened())
     return JNI_FALSE;
   LVDocViewCallbackJNIBridge callback(env_, doc, this_);

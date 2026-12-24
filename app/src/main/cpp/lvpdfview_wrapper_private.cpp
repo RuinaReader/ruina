@@ -62,6 +62,14 @@ int LVPdfViewWrapperPrivate::getCurrentPage() const {
   return m_view->GetCurrentPage();
 }
 
+int LVPdfViewWrapperPrivate::getWidth() const { return m_view->GetWidth(); }
+
+int LVPdfViewWrapperPrivate::getHeight() const { return m_view->GetHeight(); }
+
+int LVPdfViewWrapperPrivate::getScrollX() const { return m_view->GetScrollX(); }
+
+int LVPdfViewWrapperPrivate::getScrollY() const { return m_view->GetScrollY(); }
+
 lString32 LVPdfViewWrapperPrivate::getFilePath() const {
   return m_view->GetFilePath();
 }

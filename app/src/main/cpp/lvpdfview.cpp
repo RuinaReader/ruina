@@ -214,6 +214,14 @@ void LVPdfView::Close() {
   m_impl->data = std::vector<char>();
 }
 
+int LVPdfView::GetWidth() const { return m_impl->viewWidth; }
+
+int LVPdfView::GetHeight() const { return m_impl->viewHeight; }
+
+int LVPdfView::GetScrollX() const { return m_impl->scrollX; }
+
+int LVPdfView::GetScrollY() const { return m_impl->scrollY; }
+
 lUInt64 LVPdfView::GetFileSize() const { return m_impl->fileSize; }
 
 lString32 LVPdfView::GetFileHash() const { return m_impl->fileHash; }

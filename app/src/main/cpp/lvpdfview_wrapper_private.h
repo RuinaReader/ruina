@@ -43,6 +43,10 @@ public:
   bool isDocumentOpened() const;
   int getPageCount() const;
   int getCurrentPage() const;
+  int getWidth() const;
+  int getHeight() const;
+  int getScrollX() const;
+  int getScrollY() const;
   lString32 getFilePath() const;
   lUInt64 getFileSize() const;
   lString32 getFileHash() const;

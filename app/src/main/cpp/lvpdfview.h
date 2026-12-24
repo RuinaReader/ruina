@@ -96,6 +96,10 @@ public:
   bool IsDocumentOpened() const;
   int GetPageCount() const;
   int GetCurrentPage() const; ///< 0-based
+  int GetWidth() const;       ///< viewport width, pixels
+  int GetHeight() const;      ///< viewport height, pixels
+  int GetScrollX() const;     ///< offset inside the current page, pixels
+  int GetScrollY() const;     ///< offset inside the current page, pixels
   lString32 GetFilePath() const;
   lUInt64 GetFileSize() const;
   /// Hash of the file in the same form as LVDocView::getFileHash()
