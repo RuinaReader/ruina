@@ -2253,6 +2253,7 @@ open class LibraryActivity : AppCompatActivity() {
         mRouteReaderRestoreStartPos = null
         val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
         val routeUri = normalizedRoutePath.toUri()
+        readerViewModel.bookTitle.value = null
         readerViewModel.updateBookLoading(
             phase = ReaderViewModel.ReaderLoadingPhase.LoadingMetadata,
             message = getString(R.string.loading),
@@ -2284,6 +2285,7 @@ open class LibraryActivity : AppCompatActivity() {
                             readerView.restorePosition(restoreStartPos)
                             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:content")
                             maybeShowTapZoneOverlay(readerView)
+                            readerViewModel.bookTitle.value = readerView.getBookInfo()?.title
                             readerViewModel.completeBookLoading()
                         },
                         errorRunnable = { exception ->
@@ -2337,6 +2339,7 @@ open class LibraryActivity : AppCompatActivity() {
                     indeterminate = false,
                     filePath = normalizedRoutePath
                 )
+                readerViewModel.bookTitle.value = readerView.getBookInfo()?.title
                 readerViewModel.completeBookLoading()
             },
             errorRunnable = { exception ->

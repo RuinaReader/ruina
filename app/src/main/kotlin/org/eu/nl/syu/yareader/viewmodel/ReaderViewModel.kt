@@ -207,6 +207,9 @@ class ReaderViewModel(
     // ── Fullscreen ──
 
     val fullscreenState = mutableStateOf(false)
+
+    /** Title of the open book, null until it is known. */
+    val bookTitle = mutableStateOf<String?>(null)
     var fullscreen: Boolean
         get() = fullscreenState.value
         set(value) { fullscreenState.value = value }

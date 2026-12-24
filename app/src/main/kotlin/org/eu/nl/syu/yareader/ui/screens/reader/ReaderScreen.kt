@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import android.net.Uri
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -485,7 +486,8 @@ fun ReaderScreen(
                     title = {
                         Column {
                             Text(
-                                text = route.filePath.substringAfterLast('/'),
+                                text = readerViewModel.bookTitle.value?.ifBlank { null }
+                                    ?: Uri.decode(route.filePath).substringAfterLast('/'),
                                 style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
