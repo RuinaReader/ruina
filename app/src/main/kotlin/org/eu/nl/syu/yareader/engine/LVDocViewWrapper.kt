@@ -193,6 +193,22 @@ class LVDocViewWrapper {
     }
 
     /**
+     * The text of the current page, one paragraph per line.
+     *
+     * @return null if there is no text, as in a PDF.
+     */
+    fun getPageText(maxLength: Int): String? {
+        BackgroundThread.ensureBackground()
+        if (0L == mNativeDataPointer) {
+            log.error("Attempt to call a native function with an uninitialized object.")
+            return null
+        }
+        synchronized(mSyncObject) {
+            return getPageText_native(mNativeDataPointer, maxLength)
+        }
+    }
+
+    /**
      * Get position properties by xPath.
      *
      * @param xPath   if not null, path to a specific document tag. Null is interpreted as the current position.
@@ -780,6 +796,7 @@ class LVDocViewWrapper {
     private external fun resize_native(instance: Long, width: Int, height: Int)
     private external fun processCommand_native(instance: Long, command: Int, param: Int): Boolean
     private external fun getCurrentPageBookmark_native(instance: Long): Bookmark?
+    private external fun getPageText_native(instance: Long, maxLength: Int): String?
     private external fun getPositionProps_native(
         instance: Long,
         xPath: String?,

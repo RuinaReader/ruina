@@ -108,6 +108,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_resize_1native)},
             {"processCommand_native",             "(JII)Z",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_processCommand_1native)},
+            {"getPageText_native",                "(JI)Ljava/lang/String;",
+                    reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getPageText_1native)},
             {"getCurrentPageBookmark_native",     "(J)L" READER_PACKAGE_SIG "/Bookmark;",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getCurrentPageBookmark_1native)},
             {"getPositionProps_native",           "(JLjava/lang/String;Z)L" MODELS_PACKAGE_SIG "/PositionProperties;",
