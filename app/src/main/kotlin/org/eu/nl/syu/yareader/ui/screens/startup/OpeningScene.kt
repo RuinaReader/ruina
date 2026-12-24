@@ -52,8 +52,18 @@ internal class OpeningSignals {
     @Volatile
     var skip = false
 
+    /** The scene is going away and shows what is behind it. Written by the scene. */
+    @Volatile
+    var leaving = false
+
     companion object {
         const val STEPS = 5
+
+        /**
+         * The system fades its launch window out over the first frames of the app. As long as it is
+         * there the book has to lie still, or there are two of them.
+         */
+        const val LAUNCH_WINDOW = 160f
     }
 }
 
@@ -94,6 +104,7 @@ internal class BookBrush(context: Context, private val book: ClosedBook) {
     val leaf = LeafMesh()
     private val rect = RectF()
     private val glowPaint = Paint()
+    private var glowColor = 0
 
     /** Black at the left edge, nothing at the right one. */
     private val fade = createBitmap(64, 1).also { bitmap ->
@@ -108,8 +119,8 @@ internal class BookBrush(context: Context, private val book: ClosedBook) {
     fun desk(canvas: Canvas, color: Int, light: Int, glow: Float) {
         canvas.drawColor(color)
         if (glow <= 0f) return
-        if (glowPaint.shader == null || glowPaint.color != light) {
-            glowPaint.color = light
+        if (glowPaint.shader == null || glowColor != light) {
+            glowColor = light
             glowPaint.shader = RadialGradient(
                 book.centerX, book.centerY, max(book.width, book.height) * .62f,
                 light, light and 0x00FFFFFF, Shader.TileMode.CLAMP

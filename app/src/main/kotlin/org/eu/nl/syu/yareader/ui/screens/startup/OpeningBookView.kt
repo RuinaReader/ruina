@@ -49,7 +49,6 @@ internal class OpeningBookView(
     private val signals: OpeningSignals,
     private val createScene: (ClosedBook) -> OpeningScene,
     private val isLaunch: Boolean,
-    private val onFirstFrame: () -> Unit,
     private val onFinished: () -> Unit
 ) : FrameLayout(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
     private val log = SRLog.create("opening")
@@ -61,11 +60,12 @@ internal class OpeningBookView(
     // Guarded by lock
     private var drawable = false
     private var over = false
+    private var waiting = false
 
     // Only used by the render thread
     private var scene: OpeningScene? = null
     private var startedAt = 0L
-    private var firstFrameSent = false
+    private var firstFrameDrawn = false
     private var frames = 0
     private var slowFrames = 0
     private var lastFrameAt = 0L
@@ -83,16 +83,30 @@ internal class OpeningBookView(
     /** The screen behind the book is ready to be seen. */
     fun reveal() {
         if (signals.ready) return
+        if (background == null) {
+            signals.ready = true
+            return
+        }
         background = null
-        // The window has to lose the closed book before the surface becomes transparent.
-        postOnAnimation { postOnAnimation { signals.ready = true } }
+        // The window has to lose the closed book before the surface becomes transparent
+        postOnAnimation { signals.ready = true }
     }
 
     /** Take the book away at once. */
     fun remove() {
-        lock.withLock { over = true }
+        stopDrawing()
         (parent as? ViewGroup)?.removeView(this)
-        renderThread.quitSafely()
+    }
+
+    private fun stopDrawing() {
+        lock.withLock { over = true }
+        renderThread.quit()
+    }
+
+    /** However it goes: with the activity, for instance. */
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        stopDrawing()
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) = Unit
@@ -100,19 +114,26 @@ internal class OpeningBookView(
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         lock.withLock { drawable = true }
         renderer.post {
+            if (lock.withLock { over }) return@post
             if (scene == null) {
-                val next = createScene(ClosedBook(context, width, height))
-                scene = next
-                thread(name = "opening-prepare") {
-                    try {
-                        next.prepare()
-                    } catch (e: Throwable) {
-                        // The scene stays at the closed book; the app goes on without the animation.
-                        log.error("can't prepare the opening scene: $e")
-                        post { finish() }
-                    }
-                }
-                Choreographer.getInstance().postFrameCallback(this)
+                prepareScene(ClosedBook(context, width, height))
+            } else if (!lock.withLock { waiting.also { waiting = false } }) {
+                return@post
+            }
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun prepareScene(book: ClosedBook) {
+        val next = createScene(book)
+        scene = next
+        thread(name = "opening-prepare") {
+            try {
+                next.prepare()
+            } catch (e: Throwable) {
+                // The app goes on without the animation
+                log.error("can't prepare the opening scene: $e")
+                post { finish() }
             }
         }
     }
@@ -131,7 +152,12 @@ internal class OpeningBookView(
         var running = true
         lock.withLock {
             if (over) return
-            if (drawable) running = drawFrame(scene)
+            if (!drawable) {
+                // Not on screen: go on when there is a surface again
+                waiting = true
+                return
+            }
+            running = drawFrame(scene)
         }
         if (running) Choreographer.getInstance().postFrameCallback(this) else post { finish() }
     }
@@ -144,20 +170,20 @@ internal class OpeningBookView(
             return false
         }
         val at = SystemClock.uptimeMillis()
-        if (!firstFrameSent) startedAt = at
+        if (!firstFrameDrawn) startedAt = at
+        firstFrameDrawn = true
         val running = try {
             canvas.drawColor(0, PorterDuff.Mode.CLEAR)
             scene.draw(canvas, (at - startedAt).toFloat())
+        } catch (e: Exception) {
+            log.error("can't draw the opening book", e)
+            false
         } finally {
             surface.holder.surface.unlockCanvasAndPost(canvas)
         }
         frames++
         if (lastFrameAt != 0L && at - lastFrameAt > SLOW_FRAME) slowFrames++
         lastFrameAt = at
-        if (!firstFrameSent) {
-            firstFrameSent = true
-            post(onFirstFrame)
-        }
         if (!running) log.info("opening book: $frames frames in ${at - startedAt} ms, $slowFrames slow")
         return running
     }
@@ -170,6 +196,8 @@ internal class OpeningBookView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // The screen behind is in view already: it gets the touches
+        if (signals.leaving && event.actionMasked == MotionEvent.ACTION_DOWN) return false
         if (event.actionMasked == MotionEvent.ACTION_DOWN) signals.skip = true
         return true
     }

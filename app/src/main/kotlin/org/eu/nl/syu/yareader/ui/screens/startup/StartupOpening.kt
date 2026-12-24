@@ -23,6 +23,7 @@ import android.app.Activity
 import android.os.Build
 import android.provider.Settings
 import android.view.ViewGroup
+import androidx.core.view.doOnPreDraw
 import org.eu.nl.syu.yareader.viewmodel.StartupPhase
 
 /**
@@ -37,40 +38,41 @@ import org.eu.nl.syu.yareader.viewmodel.StartupPhase
 internal class StartupOpening private constructor(
     private val activity: Activity,
     val lastBook: LastBookSnapshot?,
-    private val tappedBook: TappedBook?
+    private val subject: OpeningBook?
 ) {
     private val signals = OpeningSignals()
     private var view: OpeningBookView? = null
     private var showContent: (() -> Unit)? = null
 
-    fun play(showContent: () -> Unit) {
+    /** @param finished called when the book is gone, but not after [remove]. */
+    fun play(showContent: () -> Unit, finished: () -> Unit) {
         this.showContent = showContent
         val opening = OpeningBookView(
             context = activity,
             signals = signals,
             createScene = { book ->
-                val subject = tappedBook ?: lastBook
                 if (subject != null) LastBookScene(activity, book, signals, subject) else StoryScene(activity, book, signals)
             },
-            isLaunch = tappedBook == null,
-            onFirstFrame = ::showContentOnce,
+            isLaunch = subject !is TappedBook,
             onFinished = {
                 view = null
                 showContentOnce()
+                finished()
             }
         )
         view = opening
         (activity.window.decorView as ViewGroup).addView(
             opening, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
-        // The app must not depend on the animation: go on if no frame gets through.
+        // The closed book is on screen with the first frame of the window, and moves on a thread of its own
+        opening.doOnPreDraw { opening.post(::showContentOnce) }
         opening.postDelayed(::showContentOnce, FIRST_FRAME_TIMEOUT)
     }
 
     private fun showContentOnce() {
         val show = showContent ?: return
         showContent = null
-        show()
+        if (!activity.isFinishing && !activity.isDestroyed) show()
     }
 
     fun follow(phase: StartupPhase) {
@@ -93,20 +95,23 @@ internal class StartupOpening private constructor(
     fun remove() {
         view?.remove()
         view = null
+        if (activity.isFinishing || activity.isDestroyed) showContent = null
         showContentOnce()
     }
 
     companion object {
-        private const val FIRST_FRAME_TIMEOUT = 700L
+        private const val FIRST_FRAME_TIMEOUT = 400L
 
         /**
          * @param lastBook the book the app is about to reopen; null if it opens the library.
          * @return null if the device is set to show no animations.
          */
-        fun create(activity: Activity, lastBook: LastBookSnapshot?): StartupOpening? {
-            if (!animationsEnabled(activity)) return null
-            return StartupOpening(activity, lastBook, null)
-        }
+        fun create(activity: Activity, lastBook: LastBookSnapshot?): StartupOpening? =
+            if (animationsEnabled(activity)) StartupOpening(activity, lastBook, lastBook) else null
+
+        /** For a file that was opened from another app: nothing is known about it yet. */
+        fun createForFile(activity: Activity, paperColor: Int, inkColor: Int): StartupOpening? =
+            if (animationsEnabled(activity)) StartupOpening(activity, null, UnknownBook(paperColor, inkColor)) else null
 
         /** For a book that is opened from the library. */
         fun create(activity: Activity, tappedBook: TappedBook): StartupOpening? =

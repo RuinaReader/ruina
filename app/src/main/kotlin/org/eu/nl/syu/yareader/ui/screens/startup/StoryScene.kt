@@ -53,7 +53,7 @@ internal class StoryScene(
     private val plates = StoryPlates()
 
     /** The size of one page when the book lies open; both pages have to fit on a phone. */
-    private val openWidth = min(book.bookWidth, book.width * .46f)
+    private val openWidth = min(min(book.bookWidth, book.width * .46f), book.height * .8f * book.bookWidth / book.bookHeight)
     private val openHeight = openWidth * book.bookHeight / book.bookWidth
     private val margin = book.dp(4f)
 
@@ -79,22 +79,23 @@ internal class StoryScene(
         val width = (openWidth - margin).toInt().coerceAtLeast(1)
         val height = (openHeight - margin * 2).toInt().coerceAtLeast(1)
         val lines = context.resources.getStringArray(R.array.startup_story)
+        val painter = StoryPlates()
         endpaper = BitmapFactory.decodeResource(context.resources, R.drawable.startup_endpaper)
         // In reading order, so that the first pages can already turn while the rest is painted.
         for (i in 0 until LEAVES) {
-            fronts[i] = if (i == 0) paintText(lines[0], width, height, true) else paintPlate(i - 1, width, height)
+            fronts[i] = if (i == 0) paintText(lines[0], width, height, true) else paintPlate(painter, i - 1, width, height)
             backs[i] = paintText(lines[i + 1], width, height, false)
-            if (i < LEAVES - 1) painted = i + 1
+            painted = i + 1
         }
-        lastPlate = paintPlate(LEAVES - 1, width, height)
-        painted = LEAVES
+        lastPlate = paintPlate(painter, LEAVES - 1, width, height)
+        painted = LEAVES + 1
     }
 
-    private fun paintPlate(index: Int, width: Int, height: Int): Bitmap {
+    private fun paintPlate(painter: StoryPlates, index: Int, width: Int, height: Int): Bitmap {
         val bitmap = createBitmap(width, height)
         val canvas = Canvas(bitmap)
         canvas.scale(width / StoryPlates.WIDTH, height / StoryPlates.HEIGHT)
-        StoryPlates().paintLandscape(canvas, index / (LEAVES - 1f))
+        painter.paintLandscape(canvas, index / (LEAVES - 1f))
         return bitmap
     }
 
@@ -128,7 +129,10 @@ internal class StoryScene(
         val exit = exitProgress(now)
         if (exit >= 1f) return false
         // Tapped: don't make anybody watch the rest
-        if (cutStart == NOT_YET && signals.skip && signals.ready && exit <= 0f) cutStart = now
+        if (cutStart == NOT_YET && signals.skip && signals.ready && exit <= 0f) {
+            cutStart = now
+            signals.leaving = true
+        }
         val cut = if (cutStart == NOT_YET) 0f else progress(now, cutStart, 160f)
         if (cut >= 1f) return false
 
@@ -178,13 +182,12 @@ internal class StoryScene(
         for (i in 0 until LEAVES) {
             if (starts[i] != NOT_YET) continue
             val previous = if (i == 0) LID_START + LID_LENGTH * .55f - 1f else starts[i - 1]
-            val gap = if (i == 0) 0f else if (hurry) 52f else 200f
+            val gap = if (i == 0) 0f else if (hurry) 34f else 200f
             val loaded = i == 0 || signals.step >= i || hurry
             // The page underneath has to be painted before this one may uncover it.
-            val underneath = if (i == LEAVES - 1) LEAVES else i + 2
-            if (loaded && painted >= min(underneath, LEAVES) && now >= previous + gap) {
+            if (loaded && painted >= i + 2 && now >= previous + gap) {
                 starts[i] = now
-                lengths[i] = if (hurry) 300f else 460f
+                lengths[i] = if (hurry) 235f else 460f
                 if (i > 0) fronts[i]?.let { leaveWalkerOn(it, i - 1, now) }
             }
             return
@@ -197,6 +200,7 @@ internal class StoryScene(
             val turned = starts[last] != NOT_YET && now >= starts[last] + lengths[last] * .8f
             if (!turned || !signals.ready || cutStart != NOT_YET) return 0f
             exitStart = now
+            signals.leaving = true
         }
         return progress(now, exitStart, EXIT_LENGTH).coerceAtLeast(.0001f)
     }
@@ -224,7 +228,8 @@ internal class StoryScene(
         val leafEdge = book.dp(1.3f)
         if (lidTurn > .02f) {
             brush.pageEdges(canvas, page.right - margin * .2f, page.top, page.bottom, leafEdge * (LEAVES - started), false)
-            val right = if (started < LEAVES) fronts[started] else lastPlate
+            // Reading painted first makes what was stored before it visible to this thread
+            val right = if (started < LEAVES) (if (painted > started) fronts[started] else null) else lastPlate
             if (right != null) {
                 brush.bitmap(canvas, right, page)
                 val plate = started - 1
@@ -298,9 +303,9 @@ internal class StoryScene(
     private companion object {
         const val LEAVES = OpeningSignals.STEPS
         const val NOT_YET = -1f
-        const val LID_START = 40f
-        const val LID_LENGTH = 400f
-        const val EXIT_LENGTH = 460f
+        const val LID_START = OpeningSignals.LAUNCH_WINDOW
+        const val LID_LENGTH = 300f
+        const val EXIT_LENGTH = 340f
         const val PAPER = 0xFFF1ECDD.toInt()
     }
 }

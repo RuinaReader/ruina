@@ -72,10 +72,10 @@ internal class LastBookSnapshot private constructor(
     val quote: String = facts.optString(QUOTE)
 
     @WorkerThread
-    override fun loadCover(): Bitmap? = decode(COVER_FILE)
+    override fun loadCover(): Bitmap? = if (facts.optString(COVER_OF) == path) decode(COVER_FILE) else null
 
     @WorkerThread
-    override fun loadEndpaper(): Bitmap? = decode(ENDPAPER_FILE)
+    override fun loadEndpaper(): Bitmap? = if (facts.optString(COVER_OF) == path) decode(ENDPAPER_FILE) else null
 
     /** @return null if the screen has another size now: the text would sit elsewhere. */
     @WorkerThread
@@ -146,6 +146,9 @@ internal class LastBookSnapshot private constructor(
         private const val ACCENT = "accent"
         private const val QUOTE = "quote"
 
+        @Volatile
+        private var lastCapture: String? = null
+
         private val _tint = MutableStateFlow<BookTint?>(null)
 
         /** The colours of the last book, for the theme of the app; null until [read] or without a cover. */
@@ -158,7 +161,8 @@ internal class LastBookSnapshot private constructor(
         fun read(context: Context): LastBookSnapshot? {
             val folder = folder(context)
             val facts = readFacts(folder) ?: return null
-            if (facts.has(GROUND)) _tint.value = BookTint(facts.optInt(GROUND), facts.optInt(ACCENT))
+            val isDressed = facts.has(GROUND) && facts.optString(COVER_OF) == facts.optString(PATH)
+            _tint.value = if (isDressed) BookTint(facts.optInt(GROUND), facts.optInt(ACCENT)) else null
             return LastBookSnapshot(folder, facts).takeIf { it.path.isNotEmpty() }
         }
 
@@ -169,18 +173,32 @@ internal class LastBookSnapshot private constructor(
             null
         }
 
-        /** Forget the last book, for instance because it was deleted. */
+        /** Forget the last book. */
         fun clear(context: Context) {
             val folder = folder(context.applicationContext)
+            _tint.value = null
+            lastCapture = null
             writer.post { folder.deleteRecursively() }
+        }
+
+        /** Forget the last book if it is one of these, because they were deleted. */
+        @WorkerThread
+        fun forget(context: Context, books: Collection<BookInfo>) {
+            val facts = readFacts(folder(context.applicationContext)) ?: return
+            val snapshot = LastBookSnapshot(folder(context.applicationContext), facts)
+            if (books.any { snapshot.isOf(it) }) clear(context)
         }
 
         /**
          * Takes a picture of the page that is on [reader] now. Call it on the main thread while
          * the reader is still on display. Nothing happens if there is no page to see.
+         *
+         * @param state says what is on the page. For the same state again there is nothing to do.
          */
-        fun capture(context: Context, reader: SurfaceView, source: Source) {
+        fun capture(context: Context, reader: SurfaceView, state: String, source: Source) {
             if (reader.width <= 0 || reader.height <= 0 || !reader.holder.surface.isValid) return
+            if (state == lastCapture) return
+            lastCapture = state
             val folder = folder(context.applicationContext)
             val root = reader.rootView
             val screenWidth = root.width
@@ -194,13 +212,17 @@ internal class LastBookSnapshot private constructor(
                 source.findPath { path ->
                     writer.post {
                         if (path.isEmpty()) return@post
+                        // Another book: nothing of the one before may stay
+                        if (readFacts(folder)?.optString(PATH) != path) folder.deleteRecursively()
                         if (page != null) {
                             save(folder, path, page, at[0], at[1], screenWidth, screenHeight)
+                            page.recycle()
                         } else {
+                            lastCapture = null
                             File(folder, PAGE_FILE).delete()
                             update(folder) { put(PATH, path) }
                         }
-                        val quote = quotes.poll(2, TimeUnit.SECONDS).orEmpty()
+                        val quote = quotes.poll(1, TimeUnit.SECONDS).orEmpty()
                         update(folder) { put(QUOTE, quoteFrom(quote)) }
                         if (readFacts(folder)?.let { it.optString(COVER_OF) == path && it.has(GROUND) } == true) return@post
                         source.loadLook(path, COVER_WIDTH) { look ->
@@ -211,17 +233,21 @@ internal class LastBookSnapshot private constructor(
             }
         }
 
+        /** Answers with null if there is no picture. */
         private fun photograph(reader: SurfaceView, result: (Bitmap?) -> Unit) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return result(null)
             try {
                 val page = createBitmap(reader.width, reader.height)
                 PixelCopy.request(reader, page, { answer ->
-                    if (answer == PixelCopy.SUCCESS) result(page) else log.debug("no picture of the page: $answer")
+                    if (answer != PixelCopy.SUCCESS) log.debug("no picture of the page: $answer")
+                    result(page.takeIf { answer == PixelCopy.SUCCESS })
                 }, writer)
             } catch (e: IllegalArgumentException) {
                 log.error("the reader has no surface to copy", e)
+                result(null)
             } catch (_: OutOfMemoryError) {
                 log.error("no memory for a picture of the page")
+                result(null)
             }
         }
 
@@ -255,6 +281,8 @@ internal class LastBookSnapshot private constructor(
 
         @WorkerThread
         private fun saveCover(folder: File, path: String, look: BookLook?) {
+            // Forgotten, or another book has been opened, in the meantime
+            if (readFacts(folder)?.optString(PATH) != path) return
             if (look == null) {
                 File(folder, COVER_FILE).delete()
                 File(folder, ENDPAPER_FILE).delete()

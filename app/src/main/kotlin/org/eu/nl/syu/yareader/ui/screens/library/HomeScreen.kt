@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -196,7 +198,7 @@ private fun CurrentBook(
             StandingBook(
                 look = look,
                 readFraction = book.readFraction,
-                angle = turn.value,
+                angle = { turn.value },
                 modifier = Modifier
                     .width(coverWidth)
                     .bookPlace(book, look)
@@ -264,9 +266,10 @@ private fun Quote(text: String, size: Float, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ContinueRow(book: BookInfo, onOpenBook: (BookInfo) -> Unit, modifier: Modifier = Modifier) {
-    Row(
+    FlowRow(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Button(
@@ -290,6 +293,17 @@ private fun ContinueRow(book: BookInfo, onOpenBook: (BookInfo) -> Unit, modifier
     }
 }
 
+/** The papers of the last few books. */
+private object Endpapers {
+    private val papers = LruCache<Int, ImageBitmap>(8)
+
+    fun cached(colors: IntArray): ImageBitmap? = papers.get(colors.contentHashCode())
+
+    suspend fun load(colors: IntArray, seed: Float): ImageBitmap = cached(colors) ?: withContext(Dispatchers.Default) {
+        MarbledPaper.paint(colors, seed, 200, 154).asImageBitmap().also { papers.put(colors.contentHashCode(), it) }
+    }
+}
+
 /** Marbled paper; if [isFading], it goes over into the background of the screen. */
 @Composable
 internal fun Endpaper(
@@ -299,10 +313,10 @@ internal fun Endpaper(
     modifier: Modifier = Modifier,
     isFading: Boolean = true
 ) {
-    val paper by produceState<ImageBitmap?>(null, colors, seed) {
-        value = colors?.let { withContext(Dispatchers.Default) { MarbledPaper.paint(it, seed, 260, 200).asImageBitmap() } }
+    val paper by produceState(colors?.let { Endpapers.cached(it) }, colors, seed) {
+        value = colors?.let { Endpapers.load(it, seed) }
     }
-    val shown = remember { Animatable(0f) }
+    val shown = remember { Animatable(if (paper == null) 0f else 1f) }
     LaunchedEffect(paper != null) { if (paper != null) shown.animateTo(1f, tween(600)) }
     val ground = MaterialTheme.colorScheme.background
     Box(
@@ -411,6 +425,8 @@ private fun ReadingWeekSection(week: LibraryViewModel.ReadingWeek, modifier: Mod
                         modifier = Modifier.padding(top = 8.dp),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        softWrap = false,
                         color = if (isToday) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

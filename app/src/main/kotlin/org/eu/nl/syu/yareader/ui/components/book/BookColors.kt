@@ -45,6 +45,9 @@ internal class BookColors(val ground: Int, val accent: Int, val marble: IntArray
         return ColorUtils.HSLToColor(floatArrayOf(shade, min(hue[1], saturation), lightness))
     }
 
+    /** The cloth of the back cover. */
+    val board = ground(.8f, .16f)
+
     /** Something that stays the same for a book, so that its marbling does too. */
     val seed: Float
         get() = hue[0] % 7f

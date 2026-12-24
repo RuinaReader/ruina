@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
 import org.eu.nl.syu.yareader.backup.BackupFileNames
@@ -1444,6 +1445,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         BackgroundThread.postGUI {
                             if (result) {
                                 BookCoverManager.clearMemoryCache()
+                                BookLooks.clear()
                                 Toast.makeText(getApplication(), R.string.cover_cache_cleared, Toast.LENGTH_SHORT).show()
                                 onSuccess()
                             } else {

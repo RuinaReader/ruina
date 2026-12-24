@@ -38,7 +38,7 @@ import kotlin.math.min
  * library it is the book that was tapped, which is picked up from its shelf.
  *
  * For the last book there is a picture of the page, see [LastBookSnapshot], so it can be on display
- * long before the engine has opened the book. Without one the book waits, open, for the reader.
+ * long before the engine has opened the book. Without one an empty page waits for the reader.
  */
 internal class LastBookScene(
     context: Context,
@@ -71,7 +71,6 @@ internal class LastBookScene(
     private var growSince = NOT_YET
     private var fadeSince = NOT_YET
     private var ribbonSince = NOT_YET
-    private var extraSince = NOT_YET
     private var ribbonLength = 0f
     private val origin = subject.origin
     private val closed = RectF()
@@ -127,17 +126,20 @@ internal class LastBookScene(
         if (jacketSince == NOT_YET && jacket != null) jacketSince = if (origin != null) now - 1000f else now
         // The jacket may come a moment after the first frame; a book without one opens in cloth.
         if (openSince == NOT_YET) {
+            val still = origin == null && now < OpeningSignals.LAUNCH_WINDOW
             val dressed = jacketSince != NOT_YET && now >= jacketSince + 90f
-            if (dressed || (prepared && jacket == null) || now > 400f) openSince = now
+            if (!still && (dressed || (prepared && jacket == null) || now > 400f)) openSince = now
             return
         }
         if (growSince == NOT_YET) {
             val opened = now >= openSince + LID_LENGTH * .42f
-            // Without a picture of the page there is nothing to show at full size until the reader is there.
-            if (opened && (lastPage != null || (pageKnown && signals.ready))) growSince = now
-            return
+            if (opened && pageKnown) growSince = now
+            if (growSince == NOT_YET && !(signals.ready && signals.skip)) return
         }
-        if (fadeSince == NOT_YET && signals.ready && now >= growSince + GROW_LENGTH) fadeSince = now
+        if (fadeSince == NOT_YET && signals.ready && (signals.skip || now >= growSince + GROW_LENGTH)) {
+            fadeSince = now
+            signals.leaving = true
+        }
     }
 
     private fun drawBook(canvas: Canvas, now: Float) {
@@ -216,12 +218,6 @@ internal class LastBookScene(
             if (turn >= 1f && (size > 0f || i < LEAVES - 1)) continue
             if ((order == 0) == (turn < .5f) && turn > 0f) drawLeaf(canvas, picture, turn)
         }
-        // Still waiting: another page now and then
-        if (growSince == NOT_YET && now > openSince + LID_LENGTH + 900f) {
-            if (extraSince == NOT_YET || now > extraSince + 1100f) extraSince = now
-            val turn = easeInOut(progress(now, extraSince, 520f))
-            if (turn > 0f && turn < 1f) drawLeaf(canvas, picture, turn)
-        }
     }
 
     private fun drawLeaf(canvas: Canvas, picture: Bitmap, turn: Float) {
@@ -273,8 +269,8 @@ internal class LastBookScene(
     private companion object {
         const val NOT_YET = -1f
         const val LEAVES = 5
-        const val LID_LENGTH = 520f
-        const val GROW_LENGTH = 460f
-        const val FADE_LENGTH = 170f
+        const val LID_LENGTH = 480f
+        const val GROW_LENGTH = 400f
+        const val FADE_LENGTH = 130f
     }
 }

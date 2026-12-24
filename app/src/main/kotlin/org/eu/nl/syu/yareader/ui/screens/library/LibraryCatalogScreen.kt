@@ -16,30 +16,29 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.ui.components.book.FlatBook
+import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
+import org.eu.nl.syu.yareader.ui.components.book.SHELF_RATIO
+import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
+import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
-import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
-import org.eu.nl.syu.yareader.ui.theme.Literata
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +53,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,6 +78,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -460,6 +459,8 @@ fun LibraryCatalogScreen(
                 // Three covers next to each other on a phone, five on a tablet held upright
                 val wide = LocalConfiguration.current.screenWidthDp >= 600
                 LazyVerticalGrid(
+                    // The rows above and below stay ready, so that a flick doesn't have to wait for them
+                    state = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(aheadFraction = .6f, behindFraction = .4f)),
                     columns = GridCells.Adaptive(if (wide) 132.dp else 100.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
@@ -541,82 +542,31 @@ private fun CatalogBook(
     val series = entry.seriesBooks?.takeIf { it.size > 1 }
     val widthPx = with(LocalDensity.current) { coverWidth.roundToPx() }
     val isSelected = isSelectionMode && selected
-    val pressed = remember { MutableInteractionSource() }
-    val isPressed by pressed.collectIsPressedAsState()
-    // The book is lifted towards you
-    val lift by animateFloatAsState(if (isPressed || isSelected) 1f else 0f, label = "lift")
-    Column(
+    val cover = rememberShelfCover(book, bookCoverManager, widthPx)
+    val behind = series?.filter { it !== book }?.take(2)?.map { key(it.id) { rememberShelfCover(it, bookCoverManager, widthPx) } }
+    val title = if (series == null) {
+        book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled)
+    } else {
+        book.series.orEmpty().ifEmpty { stringResource(R.string.series) }
+    }
+    val subtitle = when {
+        book.isGhostBook -> stringResource(R.string.file_is_missing_it_may_have_been_deleted)
+        series != null -> pluralStringResource(R.plurals.library_series_books, series.size, series.size)
+        else -> remember(book) { book.authorsToString(", ").trim() }
+    }
+    ShelfBook(
+        cover = cover,
+        behind = behind.orEmpty(),
+        title = title,
+        subtitle = subtitle,
+        readFraction = if (series == null) book.readFraction else null,
+        selected = isSelected,
         modifier = Modifier
-            .alpha(if (book.isGhostBook) 0.5f else 1f)
-            .combinedClickable(interactionSource = pressed, indication = null, onClick = onClick, onLongClick = onLongClick)
+            .then(if (book.isGhostBook) Modifier.alpha(.5f) else Modifier)
+            .then(if (series == null) Modifier.bookPlace(book, cover, SHELF_RATIO) else Modifier)
+            .combinedClickable(interactionSource = null, indication = LiftIndication, onClick = onClick, onLongClick = onLongClick)
             .semantics(mergeDescendants = true) { this.selected = isSelected }
-    ) {
-        // Books stand on one line, however high they are
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(.64f)
-                .graphicsLayer {
-                    translationY = -6.dp.toPx() * lift
-                    scaleX = 1f + .03f * lift
-                    scaleY = 1f + .03f * lift
-                },
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            series?.drop(1)?.take(2)?.reversed()?.forEachIndexed { index, other ->
-                val look by rememberBookLook(other, bookCoverManager, widthPx)
-                val behind = minOf(series.size - 1, 2) - index
-                FlatBook(
-                    look = look,
-                    readFraction = null,
-                    modifier = Modifier
-                        .padding(horizontal = 6.dp)
-                        .graphicsLayer {
-                            rotationZ = behind * 4.5f
-                            translationX = behind * 5.dp.toPx()
-                            transformOrigin = TransformOrigin(0f, 1f)
-                        }
-                )
-            }
-            val look by rememberBookLook(book, bookCoverManager, widthPx)
-            FlatBook(
-                look = look,
-                readFraction = if (series == null) book.readFraction else null,
-                modifier = if (series == null) Modifier.bookPlace(book, look) else Modifier.padding(horizontal = 6.dp),
-                selected = isSelected
-            )
-        }
-        if (series == null) {
-            BookCaption(book, Modifier.padding(top = 14.dp))
-        } else {
-            SeriesCaption(book.series.orEmpty(), series.size, Modifier.padding(top = 14.dp))
-        }
-        if (book.isGhostBook) {
-            Text(
-                text = stringResource(R.string.file_is_missing_it_may_have_been_deleted),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-}
-
-@Composable
-private fun SeriesCaption(name: String, count: Int, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.heightIn(min = 62.dp)) {
-        Text(
-            text = name.ifEmpty { stringResource(R.string.series) },
-            style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 19.sp),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = pluralStringResource(R.plurals.library_series_books, count, count),
-            modifier = Modifier.padding(top = 2.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+    )
 }
 
 @Composable
@@ -645,6 +595,7 @@ private fun buildCatalogEntries(
 ): List<CatalogListEntry> {
     val booksBySeries = groupBooksBySeries(allBooks)
     val entries = ArrayList<CatalogListEntry>(books.size)
+    val listedSeries = HashSet<String>()
     val visibleGroups = books.groupBy { normalizeSeriesName(it.series) }
 
     for (book in books) {
@@ -653,7 +604,7 @@ private fun buildCatalogEntries(
         if (visibleSeriesBooks != null && visibleSeriesBooks.size > 1) {
             val seriesBooks = booksBySeries[seriesName].orEmpty()
             val representative = seriesBooks.firstOrNull { !it.isGhostBook } ?: seriesBooks.firstOrNull() ?: book
-            if (entries.none { it.selectionKey == "series:$seriesName" }) {
+            if (listedSeries.add(seriesName)) {
                 entries.add(CatalogListEntry("series:$seriesName", representative, seriesBooks))
             }
         } else {

@@ -204,7 +204,8 @@ class LVDocViewWrapper {
             return null
         }
         synchronized(mSyncObject) {
-            return getPageText_native(mNativeDataPointer, maxLength)
+            // The engine takes 0 for no limit
+            return getPageText_native(mNativeDataPointer, maxLength.coerceAtLeast(1))
         }
     }
 

@@ -640,7 +640,13 @@ class SettingsManager(var context: Context) {
         else
             arrayOf(Theme.LIGHT, Theme.DARK)
 
-        val SUPPORTED_THEME_COLORS = arrayOf(ThemeColor.BOOK, ThemeColor.DYNAMIC, ThemeColor.DEFAULT, ThemeColor.CUSTOM)
+        val SUPPORTED_THEME_COLORS = listOfNotNull(
+            ThemeColor.BOOK,
+            // The system has colours of its own since Android 12
+            ThemeColor.DYNAMIC.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+            ThemeColor.DEFAULT,
+            ThemeColor.CUSTOM
+        )
         val SUPPORTED_OVERVIEW_PALETTE_SWATCHES = OverviewPaletteSwatch.values()
         val SUPPORTED_OVERVIEW_PALETTE_BRIGHTNESSES = OverviewPaletteBrightness.values()
 

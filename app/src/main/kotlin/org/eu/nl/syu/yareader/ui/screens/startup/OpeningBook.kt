@@ -23,6 +23,7 @@ import android.graphics.RectF
 import androidx.annotation.ColorInt
 import androidx.annotation.WorkerThread
 import androidx.compose.ui.graphics.asAndroidBitmap
+import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.MarbledPaper
 
@@ -75,5 +76,18 @@ internal class TappedBook(
 
     override fun loadCover(): Bitmap = look.cover.asAndroidBitmap()
     override fun loadEndpaper(): Bitmap = MarbledPaper.paint(colors.marble, colors.seed, 160, 228)
+    override fun loadPage(screenWidth: Int, screenHeight: Int, place: RectF): Bitmap? = null
+}
+
+/** In plain cloth, because it has not been looked into yet. */
+internal class UnknownBook(override val paperColor: Int, override val inkColor: Int) : OpeningBook {
+    override val deskColor = 0xFF0A1127.toInt()
+    override val glowColor = 0xFF2A4384.toInt()
+    override val clothColor = 0xFF14234A.toInt()
+    override val ribbonColor = 0xFFF0C26B.toInt()
+    override val origin: RectF? = null
+
+    override fun loadCover(): Bitmap? = null
+    override fun loadEndpaper(): Bitmap = MarbledPaper.paint(BookColors.HOUSE.marble, BookColors.HOUSE.seed, 160, 228)
     override fun loadPage(screenWidth: Int, screenHeight: Int, place: RectF): Bitmap? = null
 }

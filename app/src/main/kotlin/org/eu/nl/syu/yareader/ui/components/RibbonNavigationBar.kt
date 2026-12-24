@@ -24,9 +24,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -62,7 +65,8 @@ internal fun RibbonNavigationBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .height(72.dp)
+                .height(IntrinsicSize.Min)
+                .heightIn(min = 72.dp)
                 .selectableGroup()
         ) {
             destinations.forEachIndexed { index, destination ->
@@ -88,7 +92,7 @@ private fun RibbonItem(
         if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, label = "item"
     )
     // Falls down with a little bounce
-    val drop by animateFloatAsState(
+    val drop = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = spring(if (selected) .55f else 1f, Spring.StiffnessMediumLow),
         label = "ribbon"
@@ -96,16 +100,16 @@ private fun RibbonItem(
     val ribbon = MaterialTheme.colorScheme.primary
     Column(
         modifier = modifier
-            .height(72.dp)
+            .fillMaxHeight()
             .selectable(selected = selected, onClick = onClick, role = Role.Tab)
             .drawWithCache {
                 val path = Path()
                 val width = 22.dp.toPx()
                 val full = 15.dp.toPx()
                 onDrawBehind {
-                    if (drop <= .01f) return@onDrawBehind
+                    if (drop.value <= .01f) return@onDrawBehind
                     val left = (size.width - width) / 2
-                    val length = full * drop
+                    val length = full * drop.value
                     path.rewind()
                     path.moveTo(left, 0f)
                     path.lineTo(left + width, 0f)
@@ -116,7 +120,7 @@ private fun RibbonItem(
                     drawPath(path, ribbon)
                 }
             }
-            .padding(top = 14.dp),
+            .padding(top = 18.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {

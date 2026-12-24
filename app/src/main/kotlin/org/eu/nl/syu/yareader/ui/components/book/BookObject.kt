@@ -58,9 +58,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -85,10 +87,21 @@ internal class BookLook(val cover: ImageBitmap, val edge: ImageBitmap, val color
 
 /** Covers come from [BookCoverManager], which keeps the bitmaps; this adds what is made from them. */
 internal object BookLooks {
-    private class Extras(val binding: Bitmap?, val edge: ImageBitmap, val colors: BookColors)
+    private class Extras(val isBound: Boolean, val edge: ImageBitmap, val colors: BookColors)
 
-    private val extras = LruCache<String, Extras>(120)
-    private val ready = LruCache<String, BookLook>(60)
+    // A few kilobytes for each book; working them out costs more than keeping them
+    private val extras = LruCache<String, Extras>(600)
+    private val ready = object : LruCache<String, BookLook>(READY_KILOBYTES) {
+        override fun sizeOf(key: String, value: BookLook) = (value.cover.asAndroidBitmap().byteCount / 1024).coerceAtLeast(1)
+    }
+
+    // While the shelf is scrolled the other cores are needed for scrolling
+    private val worker = Dispatchers.Default.limitedParallelism(1)
+
+    fun clear() {
+        extras.evictAll()
+        ready.evictAll()
+    }
 
     private fun key(book: BookInfo) =
         "${book.id ?: 0}|${book.fileInfo.pathNameWA ?: book.fileInfo.fileName}|${book.fileInfo.modificationTime}|${book.title}"
@@ -106,13 +119,14 @@ internal object BookLooks {
                 }
             })
         }
-        return withContext(Dispatchers.Default) {
-            val more = extras.get(key(book)) ?: make(context, book, bitmap, width, height).also { extras.put(key(book), it) }
-            val cover = more.binding?.takeIf { it.width >= width } ?: if (more.binding != null) {
-                binding(context, book, width, height)
-            } else {
-                bitmap ?: return@withContext null
-            }
+        return withContext(worker) {
+            val known = extras.get(key(book))
+            val isBound = known?.isBound
+                ?: (bitmap == null || ClothBinding.isPlaceholder(bitmap, bookCoverFallbackBackgroundArgb(book)))
+            val cover = if (isBound) binding(context, book, width, height) else bitmap ?: return@withContext null
+            val more = known ?: BookColors.of(cover).let { colors ->
+                Extras(isBound, MarbledPaper.paint(colors.marble, colors.seed, EDGE_WIDTH, EDGE_HEIGHT).asImageBitmap(), colors)
+            }.also { extras.put(key(book), it) }
             BookLook(cover.asImageBitmap(), more.edge, more.colors).also { ready.put("${key(book)}|$width", it) }
         }
     }
@@ -124,20 +138,16 @@ internal object BookLooks {
         return bitmap
     }
 
-    private fun make(context: Context, book: BookInfo, cover: Bitmap?, width: Int, height: Int): Extras {
-        val binding = if (cover == null || ClothBinding.isPlaceholder(cover, bookCoverFallbackBackgroundArgb(book))) {
-            binding(context, book, width, height)
-        } else {
-            null
-        }
-        val colors = BookColors.of(binding ?: cover!!)
-        return Extras(binding, MarbledPaper.paint(colors.marble, colors.seed, 24, 300).asImageBitmap(), colors)
-    }
-
     private fun binding(context: Context, book: BookInfo, width: Int, height: Int) = ClothBinding.paint(
         context, book.title?.ifBlank { null } ?: book.fileInfo.fileName?.substringBeforeLast('.') ?: "?",
         book.authorsToString(", ").trim(), width, height
     )
+
+    private const val READY_KILOBYTES = 24 * 1024
+
+    // It is drawn a few pixels wide
+    private const val EDGE_WIDTH = 12
+    private const val EDGE_HEIGHT = 170
 }
 
 @Composable
@@ -148,29 +158,76 @@ internal fun rememberBookLook(book: BookInfo, covers: BookCoverManager?, widthPx
     }
 }
 
-/** Where the covers are on screen, so that a book can be picked up from its place. */
+/** Many books only fly past while the shelf is scrolled: their covers don't have to be loaded. */
+internal const val COVER_DELAY = 70L
+
+/** The covers that are on screen now, so that a book can be picked up from its place. */
 internal object BookPlaces {
-    private class Place(val coordinates: LayoutCoordinates, val look: BookLook)
+    private val places = HashSet<BookPlaceNode>()
 
-    private val places = HashMap<Long, Place>()
+    fun add(place: BookPlaceNode) {
+        places.add(place)
+    }
 
-    fun put(book: BookInfo, coordinates: LayoutCoordinates, look: BookLook?) {
-        val id = book.id ?: return
-        if (look != null) places[id] = Place(coordinates, look)
+    fun remove(place: BookPlaceNode) {
+        places.remove(place)
     }
 
     /** The cover of the book and its bounds in the window; null if it isn't on display. */
     fun find(book: BookInfo): Pair<BookLook, Rect>? {
-        places.entries.removeAll { !it.value.coordinates.isAttached }
-        val place = places[book.id ?: return null] ?: return null
-        val bounds = place.coordinates.boundsInWindow()
-        return if (bounds.width < 8f || bounds.height < 8f) null else place.look to bounds
+        val place = places.lastOrNull { it.bookId != null && it.bookId == book.id && it.look() != null } ?: return null
+        val look = place.look() ?: return null
+        val coordinates = place.requireLayoutCoordinates()
+        val bounds = coordinates.boundsInWindow()
+        if (bounds.width < 8f || bounds.height < 8f) return null
+        val shelf = place.shelfRatio ?: return look to bounds
+        // The tile of a shelf: the cover stands on a line, with its title below
+        val top = coordinates.positionInWindow()
+        val width = coordinates.size.width.toFloat()
+        val ground = top.y + width / shelf
+        return look to Rect(top.x, ground - width / look.aspectRatio, top.x + width, ground)
     }
 }
 
-/** Remembers where this cover is, see [BookPlaces]. */
+/** Says that the cover of this book is here, for as long as it is. It costs nothing while scrolling. */
 internal fun Modifier.bookPlace(book: BookInfo, look: BookLook?): Modifier =
-    onGloballyPositioned { BookPlaces.put(book, it, look) }
+    this then BookPlaceElement(book.id, look, null, null)
+
+/** The same for a tile of the shelf, where the cover may still have to be loaded. */
+internal fun Modifier.bookPlace(book: BookInfo, cover: ShelfCover, shelfRatio: Float): Modifier =
+    this then BookPlaceElement(book.id, null, cover, shelfRatio)
+
+private data class BookPlaceElement(
+    val bookId: Long?,
+    val look: BookLook?,
+    val cover: ShelfCover?,
+    val shelfRatio: Float?
+) : ModifierNodeElement<BookPlaceNode>() {
+    override fun create() = BookPlaceNode(bookId, look, cover, shelfRatio)
+
+    override fun update(node: BookPlaceNode) {
+        node.bookId = bookId
+        node.look = look
+        node.cover = cover
+        node.shelfRatio = shelfRatio
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "bookPlace"
+    }
+}
+
+internal class BookPlaceNode(
+    var bookId: Long?,
+    var look: BookLook?,
+    var cover: ShelfCover?,
+    var shelfRatio: Float?
+) : Modifier.Node() {
+    fun look(): BookLook? = look ?: cover?.look
+
+    override fun onAttach() = BookPlaces.add(this)
+    override fun onDetach() = BookPlaces.remove(this)
+}
 
 /** The part of a book that has been read, 0..1; null when it was never opened. */
 internal val BookInfo.readFraction: Float?
@@ -225,8 +282,8 @@ internal fun FlatBook(
 }
 
 /** The back cover and the sprayed edges of the pages, seen past the front cover. */
-private fun DrawScope.drawBoards(look: BookLook, cover: Size, edge: Float, alpha: Float) {
-    val board = Color(look.colors.ground(.8f, .16f))
+internal fun DrawScope.drawBoards(look: BookLook, cover: Size, edge: Float, alpha: Float) {
+    val board = Color(look.colors.board)
     drawRect(board, Offset(edge, edge), cover, alpha = alpha)
     val pages = (edge * .8f).roundToInt().coerceAtLeast(1)
     drawImage(
@@ -240,7 +297,7 @@ private fun DrawScope.drawBoards(look: BookLook, cover: Size, edge: Float, alpha
     )
 }
 
-private fun DrawScope.drawRibbon(path: Path, cover: Size, read: Float, color: Color, alpha: Float) {
+internal fun DrawScope.drawRibbon(path: Path, cover: Size, read: Float, color: Color, alpha: Float) {
     val width = (cover.width * .075f).coerceIn(6.dp.toPx(), 16.dp.toPx())
     val left = cover.width - width * 1.9f
     val top = -4.dp.toPx()
@@ -259,7 +316,7 @@ private fun DrawScope.drawRibbon(path: Path, cover: Size, read: Float, color: Co
 }
 
 /** The groove along the spine: it makes a picture into a cover. */
-private fun hingeBrush(width: Float) = Brush.horizontalGradient(
+internal fun hingeBrush(width: Float) = Brush.horizontalGradient(
     0f to Color.Black.copy(alpha = .3f), .018f to Color.White.copy(alpha = .16f), .045f to Color.White.copy(alpha = .03f),
     .06f to Color.Black.copy(alpha = .3f), .078f to Color.White.copy(alpha = .13f), .11f to Color.Transparent,
     .97f to Color.Transparent, 1f to Color.Black.copy(alpha = .18f), startX = 0f, endX = width
@@ -268,28 +325,29 @@ private fun hingeBrush(width: Float) = Brush.horizontalGradient(
 /**
  * A book standing at an angle, with the edges of its pages in view.
  *
- * @param angle how far it is turned away, in degrees; 0 shows only the cover.
+ * @param angle how far it is turned away, in degrees; 0 shows only the cover. Only read for drawing.
  */
 @Composable
-internal fun StandingBook(look: BookLook?, readFraction: Float?, angle: Float, modifier: Modifier = Modifier) {
+internal fun StandingBook(look: BookLook?, readFraction: Float?, angle: () -> Float, modifier: Modifier = Modifier) {
     val appear = remember { Animatable(0f) }
     LaunchedEffect(look != null) { if (look != null) appear.animateTo(1f, tween(480)) }
-    val shown by appear.asState()
     Box(
         modifier = modifier
             .aspectRatio((look?.aspectRatio ?: (2f / 3f)) * 1.06f)
             .graphicsLayer {
                 transformOrigin = TransformOrigin(.5f, 1f)
-                alpha = shown
+                alpha = appear.value
             }
             .drawWithCache {
                 val matrix = Matrix()
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                val box = StandingBox(size, angle * shown)
+                val sidePaint = Paint().apply { color = 0x38000000 }
                 val hinge = hingeBrush(1000f)
                 val ribbon = Path()
                 onDrawBehind {
                     if (look == null) return@onDrawBehind
+                    val shown = appear.value
+                    val box = StandingBox(size, angle() * shown)
                     val cover = Size(1000f, 1000f / look.aspectRatio)
                     drawIntoCanvas { canvas ->
                         val native = canvas.nativeCanvas
@@ -298,7 +356,7 @@ internal fun StandingBook(look: BookLook?, readFraction: Float?, angle: Float, m
                         matrix.setPolyToPoly(rectangle(look.edge.width.toFloat(), look.edge.height.toFloat()), 0, box.side, 0, 4)
                         native.concat(matrix)
                         native.drawBitmap(look.edge.asAndroidBitmap(), 0f, 0f, paint)
-                        native.drawColorOver(look.edge.width.toFloat(), look.edge.height.toFloat(), 0x38000000)
+                        native.drawRect(0f, 0f, look.edge.width.toFloat(), look.edge.height.toFloat(), sidePaint)
                         native.restore()
                     }
                     drawIntoCanvas { canvas ->
@@ -333,10 +391,6 @@ private fun DrawScope.drawWideRibbon(path: Path, cover: Size, read: Float, color
 }
 
 private fun rectangle(width: Float, height: Float) = floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height)
-
-private fun android.graphics.Canvas.drawColorOver(width: Float, height: Float, color: Int) {
-    drawRect(0f, 0f, width, height, Paint().apply { this.color = color })
-}
 
 /** Where the corners of a standing book are on screen: x and y, clockwise from the top left. */
 private class StandingBox(size: Size, degrees: Float) {

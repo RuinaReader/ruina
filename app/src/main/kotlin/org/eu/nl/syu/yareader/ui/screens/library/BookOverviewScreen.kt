@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +41,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -144,7 +147,8 @@ fun BookOverviewScreen(
     val look by rememberBookLook(book, bookCoverManager, with(LocalDensity.current) { coverWidth.roundToPx() })
     val genresCollection by rememberGenresCollectionAsync(context)
     val chapters by produceState<List<BookOverviewChapterUi>?>(null, book.id, book.fileInfo.pathNameWA, bookCoverManager) {
-        value = loadCachedChapters(context, book, dbServiceAccessor)
+        // The covers come from the engine: without them it isn't there yet
+        if (bookCoverManager != null) value = loadCachedChapters(context, book, dbServiceAccessor)
     }
     val quote by produceState("", book.id) {
         value = withContext(Dispatchers.IO) {
@@ -241,7 +245,7 @@ fun BookOverviewScreen(
                         LinearProgressIndicator(modifier = Modifier.padding(horizontal = side, vertical = 12.dp).width(120.dp))
                     }
                 } else {
-                    itemsIndexed(list) { index, chapter ->
+                    itemsIndexed(list, contentType = { _, _ -> "chapter" }) { index, chapter ->
                         ChapterRow(chapter, side, onClick = { onOpenChapter(book, index) })
                     }
                 }
@@ -276,7 +280,8 @@ private fun BookHeader(
     onOpenBook: () -> Unit,
     tools: @Composable () -> Unit
 ) {
-    val band = if (isWide) 300.dp else 200.dp
+    // The back button stands between the status bar and the book
+    val band = (if (isWide) 300.dp else 184.dp) + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val overlap = if (isWide) 170.dp else 104.dp
     Column {
         Box {
@@ -483,31 +488,11 @@ private suspend fun loadCachedChapters(
     book: BookInfo,
     dbServiceAccessor: DBServiceAccessor?
 ): List<BookOverviewChapterUi> {
-    BookOverviewCache.getOrLoad(dbServiceAccessor, book, false, CHAPTERS_KEY, CHAPTERS_KEY)
-        ?.takeIf { it.chapters.isNotEmpty() }
-        ?.let { return it.chapters }
+    BookOverviewCache.load(dbServiceAccessor, book)?.let { return it }
     val chapters = loadChapters(context, book)
-    if (dbServiceAccessor != null) saveChapters(book, chapters, dbServiceAccessor)
+    if (dbServiceAccessor != null) BookOverviewCache.save(dbServiceAccessor, book, chapters)
     return chapters
 }
-
-/** The chapters of a book are only known when it is opened, so they are kept for its page. */
-internal suspend fun saveChapters(book: BookInfo, chapters: List<BookOverviewChapterUi>, dbServiceAccessor: DBServiceAccessor) {
-    if (chapters.isEmpty()) return
-    withContext(Dispatchers.IO) {
-        BookOverviewCache.put(
-            dbServiceAccessor, book, false, CHAPTERS_KEY, CHAPTERS_KEY,
-            BookOverviewSnapshot(
-                coverColorArgb = bookCoverFallbackBackgroundArgb(book),
-                textColorArgb = android.graphics.Color.WHITE,
-                coverBitmap = null,
-                chapters = chapters
-            )
-        )
-    }
-}
-
-private const val CHAPTERS_KEY = "chapters"
 
 private fun buildSeriesText(book: BookInfo): String {
     val series = book.series?.trim().orEmpty()
