@@ -54,11 +54,16 @@ class CREngineNGBinding {
         MONOSPACE(5)
     }
 
+    private var mEngineDataReady = false
     private var mContext: Context? = null
     private var mDataDir: File = File(".")
     private val mSyncObject = Any()
 
+    @Synchronized
     fun setupEngineData(ctx: Context?) {
+        if (mEngineDataReady)
+            return
+        mEngineDataReady = true
         mContext = ctx
         if (setupAppDataDir(mContext)) {
             // add hyphenation dictionaries found in application directory

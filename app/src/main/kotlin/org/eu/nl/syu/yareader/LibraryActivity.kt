@@ -210,7 +210,6 @@ import androidx.core.net.toUri
 import com.google.android.material.color.DynamicColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
@@ -232,7 +231,11 @@ open class LibraryActivity : AppCompatActivity() {
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
     private var mBookCoverManager by mutableStateOf<BookCoverManager?>(null)
+    // The reader calls into native code as soon as it is created, so it must wait for this.
+    private var mEngineReady by mutableStateOf(false)
     private var mCurrentThemeResId: Int = -1
+    // All reader views created by this activity: their documents are freed together with it
+    private val mReaderViews = ArrayList<ReaderView>()
     private var mRouteReaderHost: FrameLayout? = null
     private var mRouteReaderView: ReaderView? = null
     private var mRouteReaderLoadedPath: String? = null
@@ -676,6 +679,11 @@ open class LibraryActivity : AppCompatActivity() {
                 }
 
                 fun openReaderRoute(path: String) {
+                    // The database answers asynchronously: navigating a closed screen crashes.
+                    if (isFinishing || isDestroyed) {
+                        log.info("startup-last-book: activity is closing; not opening the reader")
+                        return
+                    }
                     val readerRoute = ReaderRoute(
                         filePath = path,
                         pageNo = 0,
@@ -1476,6 +1484,17 @@ open class LibraryActivity : AppCompatActivity() {
                                         }
                                     }
                                 }
+                            } else if (!mEngineReady) {
+                                // After a rotation or a restore this route is back before the engine is.
+                                ReaderLoadingScreen(
+                                    state = ReaderViewModel.ReaderLoadingUiState(
+                                        visible = true,
+                                        phase = ReaderViewModel.ReaderLoadingPhase.ResolvingSource,
+                                        progress = 0,
+                                        indeterminate = true,
+                                        filePath = currentRoute.filePath
+                                    )
+                                )
                             } else {
                                 Surface(modifier = Modifier.fillMaxSize()) {
                                     ReaderScreen(
@@ -1888,6 +1907,15 @@ open class LibraryActivity : AppCompatActivity() {
         lifecycleScope.launch {
             log.info("startup sequence begin")
             var cachePreloadJob: Job? = null
+            var leasedEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
+            // onDestroy() only releases mEngineObjects, so give the lease back here
+            // if startup stops before it has been handed over.
+            fun releaseLeaseIfNotHandedOver() {
+                if (mEngineObjects == null) {
+                    leasedEngineObjects?.let { ReaderEngineObjectsAccessor.releaseEngineObject(it) }
+                }
+                leasedEngineObjects = null
+            }
             try {
                 startupViewModel.update(StartupPhase.BindingDatabase, "Waiting for database service", 40)
                 log.debug("startup: waiting for database service")
@@ -1923,9 +1951,10 @@ open class LibraryActivity : AppCompatActivity() {
 
                 if (BuildConfig.ENABLE_INT_FM) {
                     startupViewModel.update(StartupPhase.ScanningStorage, "Scanning storage", 60)
-                    delay(350)
                     log.debug("startup: scanning storage")
-                    StorageEnumerator.scan(this@LibraryActivity)
+                    withContext(Dispatchers.IO) {
+                        StorageEnumerator.scan(this@LibraryActivity)
+                    }
                     for (entry in StorageEnumerator.storageEntries) {
                         log.verbose("storage entry: $entry")
                     }
@@ -1934,33 +1963,35 @@ open class LibraryActivity : AppCompatActivity() {
                     StorageEnumerator.clear()
                 }
 
-                delay(350)
                 startupViewModel.update(StartupPhase.InitializingEngine, "Initializing rendering engine", 80)
                 log.debug("startup: leasing reader engine objects")
-                val engineObjects = withContext(Dispatchers.Default) {
-                    ReaderEngineObjectsAccessor.leaseEngineObjects()
+                // Loading the native library and registering fonts is slow: keep it off the UI thread.
+                withContext(Dispatchers.IO) {
+                    val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
+                    leasedEngineObjects = engineObjects
+                    engineObjects.crEngineNGBinding?.setupEngineData(applicationContext)
+                    for (entry in StorageEnumerator.storageEntries) {
+                        engineObjects.crEngineNGBinding?.initFontsFromDir(File(entry.path, "fonts"))
+                    }
                 }
-                engineObjects.crEngineNGBinding?.setupEngineData(this@LibraryActivity)
-                delay(350)
-                for (entry in StorageEnumerator.storageEntries) {
-                    engineObjects.crEngineNGBinding?.initFontsFromDir(File(entry.path, "fonts"))
-                }
-                mEngineObjects = engineObjects
+                mEngineObjects = leasedEngineObjects
                 mBookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
                     BookCoverManager(this@LibraryActivity, mDBServiceAccessor, it)
                 }
+                mEngineReady = true
 
                 startupViewModel.update(StartupPhase.PreparingUi, "Preparing UI", 95)
-                delay(350)
                 startupViewModel.markReady()
                 log.info("startup sequence completed")
             } catch (e: CancellationException) {
                 log.warn("startup sequence cancelled")
                 cachePreloadJob?.cancel()
+                releaseLeaseIfNotHandedOver()
                 throw e
             } catch (e: Exception) {
                 log.error("startup sequence failed", e)
                 cachePreloadJob?.cancel()
+                releaseLeaseIfNotHandedOver()
                 startupViewModel.markFailed(e.message ?: "Unknown startup error")
             }
         }
@@ -2004,7 +2035,10 @@ open class LibraryActivity : AppCompatActivity() {
         detachReaderRouteNativeHost()
         super.onDestroy()
         mDBServiceAccessor.unbind()
-        ReaderEngineObjectsAccessor.releaseEngineObject(mEngineObjects)
+        mReaderViews.forEach { it.recycle() }
+        mReaderViews.clear()
+        mEngineObjects?.let { ReaderEngineObjectsAccessor.releaseEngineObject(it) }
+        mEngineObjects = null
     }
 
     private fun createOrReuseReaderView(
@@ -2065,7 +2099,7 @@ open class LibraryActivity : AppCompatActivity() {
             it.requestFocus()
         }
 
-        mEngineObjects?.addRecyclable(readerView)
+        mReaderViews.add(readerView)
         mRouteReaderView = readerView
         readerViewModel.readerView = readerView
         readerView.readerViewModel = readerViewModel
@@ -2152,7 +2186,7 @@ open class LibraryActivity : AppCompatActivity() {
             it.requestFocus()
         }
 
-        mEngineObjects?.addRecyclable(readerView)
+        mReaderViews.add(readerView)
         host.removeAllViews()
         host.addView(
             readerView,

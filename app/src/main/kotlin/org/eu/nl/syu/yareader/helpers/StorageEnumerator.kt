@@ -39,14 +39,16 @@ object StorageEnumerator {
     val storageEntries: List<StorageEntry>
         get() = mStorageEntries
 
-    private var mStorageEntries: ArrayList<StorageEntry> = ArrayList()
+    // Replaced as a whole, never modified in place, so it can be read while a scan is running.
+    @Volatile
+    private var mStorageEntries: List<StorageEntry> = emptyList()
 
     fun clear() {
-        mStorageEntries.clear()
+        mStorageEntries = emptyList()
     }
 
     fun scan(context: Context) {
-        clear()
+        val entries = ArrayList<StorageEntry>()
         val externalDirs = context.getExternalFilesDirs(Environment.DIRECTORY_DOWNLOADS)
         var index = 0
         for (dir in externalDirs) {
@@ -55,10 +57,11 @@ object StorageEnumerator {
                 val pos = path.indexOf("/Android/data/")
                 if (pos > 0) {
                     val storagePath = path.substring(0, pos)
-                    addStorage(index++, storagePath)
+                    entries.add(createEntry(index++, storagePath))
                 }
             }
         }
+        mStorageEntries = entries
     }
 
     /**
@@ -75,7 +78,7 @@ object StorageEnumerator {
         return null
     }
 
-    private fun addStorage(index: Int, path: String) {
+    private fun createEntry(index: Int, path: String): StorageEntry {
         var label = "?"
         var shortcut = "?"
         if (0 == index) {
@@ -91,6 +94,6 @@ object StorageEnumerator {
             val pos = mpath.lastIndexOf(File.separatorChar)
             shortcut = if (pos > 0) mpath.substring(pos + 1) else mpath
         }
-        mStorageEntries.add(StorageEntry(label, shortcut, path))
+        return StorageEntry(label, shortcut, path)
     }
 }
