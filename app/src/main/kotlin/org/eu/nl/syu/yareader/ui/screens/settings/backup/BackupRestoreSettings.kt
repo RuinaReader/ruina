@@ -95,7 +95,8 @@ fun BackupRestoreSettings(
             ClickablePreference(
                 title = stringResource(R.string.import_reading_info),
                 icon = Icons.Outlined.CloudDownload,
-                onClick = { importReadingInfoLauncher.launch(arrayOf("application/json", "application/octet-stream")) }
+                // Exports are compressed (.json.gz), and every file manager has another name for that type
+                onClick = { importReadingInfoLauncher.launch(arrayOf("*/*")) }
             )
         }
     }

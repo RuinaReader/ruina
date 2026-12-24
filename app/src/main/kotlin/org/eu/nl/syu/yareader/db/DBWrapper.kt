@@ -36,6 +36,7 @@ import android.database.sqlite.SQLiteStatement
 import android.provider.BaseColumns
 import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.genrescollection.GenresCollection
+import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.image.CoverImageUtils
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
@@ -2758,7 +2759,11 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
      *                  in the import are preserved.
      * @return true if at least one book was restored
      */
-    fun restoreReadingInfo(books: Collection<BookInfo>, mergeMode: Boolean = false): Boolean {
+    fun restoreReadingInfo(
+        books: Collection<BookInfo>,
+        mergeMode: Boolean = false,
+        sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry> = emptyList()
+    ): Boolean {
         var successCount = 0
         try {
             db.beginTransaction()
@@ -2771,6 +2776,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     for (existing in existingList) {
                         existing.readingStatus = book.readingStatus
                         existing.rating = book.rating
+                        restoreDescription(existing, book)
                         if (mergeMode) {
                             mergeBookmarks(existing, book)
                         } else {
@@ -2791,6 +2797,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     }
                 }
             }
+            restoreReadingSessions(sessions)
             db.setTransactionSuccessful()
         } catch (e: Exception) {
             log.error("restoreReadingInfo() failed", e)
@@ -2799,6 +2806,55 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             db.endTransaction()
         }
         return successCount > 0
+    }
+
+    /** What the user may have edited comes from [imported]; an export can also be made without it. */
+    private fun restoreDescription(existing: BookInfo, imported: BookInfo) {
+        if (!imported.title.isNullOrBlank())
+            existing.title = imported.title
+        if (!imported.authors.isNullOrEmpty())
+            existing.authors = imported.authors
+        if (!imported.series.isNullOrBlank()) {
+            existing.series = imported.series
+            existing.seriesNumber = imported.seriesNumber
+        }
+        if (existing.language.isNullOrBlank())
+            existing.language = imported.language
+        if (existing.description.isNullOrBlank())
+            existing.description = imported.description
+    }
+
+    /** Adds the sessions that are not known yet: the same export can be imported more than once. */
+    private fun restoreReadingSessions(sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry>) {
+        if (sessions.isEmpty())
+            return
+        val known = HashSet<Pair<Long, Long>>()
+        db.rawQuery(
+            "SELECT ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}," +
+                    " ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME}" +
+                    " FROM ${DBContract.ReadingSessionTable.TABLE_NAME}",
+            null
+        ).use { rs ->
+            while (rs.moveToNext())
+                known.add(Pair(rs.getLong(0), rs.getLong(1)))
+        }
+        var added = 0
+        for ((fingerprint, ofBook) in sessions.groupBy { it.fingerprint }) {
+            val bookId = findBooksByFingerprint(fingerprint)?.firstOrNull()?.id
+            if (bookId == null) {
+                log.warn("no book for ${ofBook.size} reading sessions")
+                continue
+            }
+            for (session in ofBook) {
+                if (known.add(Pair(bookId, session.startTime)) &&
+                    saveReadingSession(
+                        ReadingSession(bookId = bookId, startTime = session.startTime, duration = session.duration)
+                    )
+                )
+                    added++
+            }
+        }
+        log.info("restored $added of ${sessions.size} reading sessions")
     }
 
     /**

@@ -30,6 +30,7 @@ import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
 import android.os.Handler
 import android.os.IBinder
+import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -870,6 +871,7 @@ class DBService : AbstractService("db") {
     internal fun restoreReadingInfo(
         books: Collection<BookInfo>,
         mergeMode: Boolean,
+        sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry>,
         callback: BooleanResultCallback?,
         callerHandler: Handler
     ) {
@@ -877,7 +879,7 @@ class DBService : AbstractService("db") {
         postTask(object : AbstractTask("restoreReadingInfo") {
             override fun work() {
                 synchronized(mLocker) {
-                    mDB?.let { res = it.restoreReadingInfo(books, mergeMode) }
+                    mDB?.let { res = it.restoreReadingInfo(books, mergeMode, sessions) }
                         ?: throw RuntimeException("Database connection is null")
                 }
             }

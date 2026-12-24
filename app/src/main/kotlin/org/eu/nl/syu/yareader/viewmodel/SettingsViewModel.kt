@@ -104,14 +104,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.SyncFolderScanner
 import org.eu.nl.syu.yareader.audio.AudiobooksRepository
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
-import org.eu.nl.syu.yareader.db.awaitSaveReadingSession
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -700,31 +698,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         loadSettings()
     }
 
-    private fun saveImportedReadingSessions(
-        sessions: List<ReadingSession>,
-        onDone: () -> Unit,
-    ) {
-        if (sessions.isEmpty()) {
-            BackgroundThread.postGUI(onDone)
-            return
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            val books = dbServiceAccessor.awaitLoadAllReadingInfo()
-            for (session in sessions) {
-                dbServiceAccessor.awaitSaveReadingSession(
-                    ReadingSession(
-                        bookId = session.bookId,
-                        startTime = session.startTime,
-                        duration = session.duration
-                    )
-                )
-            }
-
-            BackgroundThread.postGUI(onDone)
-        }
-    }
-
     private fun restoreReadingInfoFromJson(
         parsed: ReadingInfoBackup.ReadingBackup,
         mergeMode: Boolean,
@@ -809,7 +782,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                             mergedBooks.add(imported)
                         }
 
-                        binder.restoreReadingInfo(mergedBooks, mergeMode, object : DBService.BooleanResultCallback {
+                        binder.restoreReadingInfo(mergedBooks, mergeMode, parsed.sessions, object : DBService.BooleanResultCallback {
                             override fun onResult(result: Boolean) {
                                 BackgroundThread.postGUI {
                                     val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
@@ -1023,12 +996,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 pendingImportSettings?.let { importSettingsJson(it) }
-                restoreImportedReadingInfo(finalBooks, importWarnings = emptyList(), mergeMode = preview.mode == ReadingInfoImportMode.Merge)
+                restoreImportedReadingInfo(
+                    finalBooks,
+                    pendingImportSessions,
+                    importWarnings = emptyList(),
+                    mergeMode = preview.mode == ReadingInfoImportMode.Merge
+                )
                 BackgroundThread.postGUI {
                     _importPreview.value = ReadingInfoImportPreview()
                     pendingImportBooks = emptyList()
                     pendingImportLocalByFingerprint = emptyMap()
                     pendingImportSettings = null
+                    pendingImportSessions = emptyList()
                 }
             } catch (e: Exception) {
                 log.error("confirmReadingInfoImport() failed", e)
@@ -1212,7 +1191,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun restoreImportedReadingInfo(importedBooks: Collection<BookInfo>, importWarnings: List<String>, mergeMode: Boolean) {
+    private fun restoreImportedReadingInfo(
+        importedBooks: Collection<BookInfo>,
+        sessions: List<ReadingInfoBackup.ReadingHistoryEntry>,
+        importWarnings: List<String>,
+        mergeMode: Boolean
+    ) {
         val application = getApplication<Application>()
         if (importedBooks.isEmpty()) {
             BackgroundThread.postGUI {
@@ -1242,7 +1226,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
         dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
             override fun run(binder: DBServiceBinder) {
-                binder.restoreReadingInfo(importedBooks, mergeMode, object : DBService.BooleanResultCallback {
+                binder.restoreReadingInfo(importedBooks, mergeMode, sessions, object : DBService.BooleanResultCallback {
                     override fun onResult(result: Boolean) {
                         BackgroundThread.postGUI {
                             val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
@@ -1262,21 +1246,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                 }.trimEnd()
                             }
                             _importInfoDialogMessage.value = summary
-                            if (result) {
-                                saveImportedReadingSessions(pendingImportSessions.mapNotNull { session ->
-                                    val local = pendingImportLocalByFingerprint[session.fingerprint]
-                                    val bookId = local?.id ?: return@mapNotNull null
-                                    ReadingSession(bookId = bookId, startTime = session.startTime, duration = session.duration)
-                                }) {
-                                    importInProgress.set(false)
-                                    pendingImportBooks = emptyList()
-                                    pendingImportLocalByFingerprint = emptyMap()
-                                    pendingImportSettings = null
-                                    pendingImportSessions = emptyList()
-                                }
-                            } else {
-                                importInProgress.set(false)
-                            }
+                            importInProgress.set(false)
                         }
                     }
                 })
