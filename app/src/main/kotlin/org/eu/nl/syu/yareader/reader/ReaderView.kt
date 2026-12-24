@@ -229,6 +229,9 @@ class ReaderView : SurfaceView, Recyclable {
     private var mFullscreen = false
     private var mDPI = 160
     private var mSurfaceCreated = false
+
+    // Held while drawing: the surface must not be taken away in the middle of it
+    private val mSurfaceLocker = Any()
     private var mCurrentPageCache: PageImageCache? = null
     private var mNextPageCache: PageImageCache? = null
     private var mCurrentPos: PositionProperties? = null
@@ -597,13 +600,23 @@ class ReaderView : SurfaceView, Recyclable {
 
         override fun surfaceCreated(holder: SurfaceHolder) {
             log.info("surfaceCreated()")
-            mSurfaceCreated = true
+            synchronized(mSurfaceLocker) {
+                mSurfaceCreated = true
+            }
             asyncDrawPage()
         }
 
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             log.info("surfaceDestroyed()")
-            mSurfaceCreated = false
+            // Pages are drawn in other threads, and nothing may touch the surface after this method
+            mAnimationThread.stopAnimationAndRun {
+                synchronized(mSurfaceLocker) {
+                    mSurfaceCreated = false
+                    // A hardware canvas has a renderer that finishes the last frame in the render thread.
+                    // This waits for it; otherwise it can crash the app when the surface is gone.
+                    holder.surface.release()
+                }
+            }
         }
     }
 
@@ -3735,36 +3748,38 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun drawOnSurfaceUsingCallback(callback: (Canvas) -> Unit) {
-        if (!mSurfaceCreated)
-            return
-        //log.verbose("drawOnSurfaceUsingCallback() - in thread ${Thread.currentThread().name}")
-        val holder = holder
-        if (holder != null) {
-            var canvas: Canvas? = null
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        synchronized(mSurfaceLocker) {
+            if (!mSurfaceCreated)
+                return
+            //log.verbose("drawOnSurfaceUsingCallback() - in thread ${Thread.currentThread().name}")
+            val holder = holder
+            if (holder != null) {
+                var canvas: Canvas? = null
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    try {
+                        canvas = holder.lockHardwareCanvas()
+                    } catch (e: Exception) {
+                        log.error("drawOnSurfaceUsingCallback() -> lockHardwareCanvas() failed: $e")
+                    }
+                }
                 try {
-                    canvas = holder.lockHardwareCanvas()
-                } catch (e: Exception) {
-                    log.error("drawOnSurfaceUsingCallback() -> lockHardwareCanvas() failed: $e")
+                    if (canvas == null)
+                        canvas = holder.lockCanvas(null)
+                    //log.verbose("before callback(canvas) $canvas");
+                    canvas?.let {
+                        callback(it)
+                    }
+                } finally {
+                    //log.verbose("exiting finally");
+                    canvas?.let {
+                        //log.verbose("before unlockCanvasAndPost");
+                        holder.unlockCanvasAndPost(it)
+                        //log.verbose("after unlockCanvasAndPost");
+                    }
                 }
             }
-            try {
-                if (canvas == null)
-                    canvas = holder.lockCanvas(null)
-                //log.verbose("before callback(canvas) $canvas");
-                canvas?.let {
-                    callback(it)
-                }
-            } finally {
-                //log.verbose("exiting finally");
-                canvas?.let {
-                    //log.verbose("before unlockCanvasAndPost");
-                    holder.unlockCanvasAndPost(it)
-                    //log.verbose("after unlockCanvasAndPost");
-                }
-            }
+            //log.verbose("exiting drawOnSurfaceUsingCallback()");
         }
-        //log.verbose("exiting drawOnSurfaceUsingCallback()");
     }
 
     fun setBatteryState(state: BatteryState, chargingConn: BatteryCharger, level: Int) {
