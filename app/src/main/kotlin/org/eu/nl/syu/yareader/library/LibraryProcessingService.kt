@@ -44,12 +44,16 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
@@ -134,6 +138,8 @@ class LibraryProcessingService : AbstractService("library") {
     private lateinit var mNotificationManagerCompat: NotificationManagerCompat
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mBusy = false
+    private var mIsSyncing = false
+    private val mSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mStopRequested = false
     private var mProcessStatus = InternalProcessStatus()
     private var mProgressCallback: LibraryProcessingBinder.ProcessingProgressCallback? = null
@@ -202,6 +208,8 @@ class LibraryProcessingService : AbstractService("library") {
 
     override fun onDestroy() {
         log.debug("LibraryProcessingService.Destroy()")
+        requestStop()
+        mSyncScope.cancel()
         saveProcessState()
         try {
             unregisterReceiver(mSyncActionReceiver)
@@ -364,42 +372,50 @@ class LibraryProcessingService : AbstractService("library") {
     internal fun syncFolder(treeUri: Uri, forceImport: Boolean = false) {
         synchronized(mLocker) {
             if (mBusy) {
-                mProgressCallback?.let {
-                    mCallbackHandler?.post {
-                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
+                // If this is another synchronization, its progress and results are what the caller needs
+                if (!mIsSyncing) {
+                    mProgressCallback?.let {
+                        mCallbackHandler?.post {
+                            it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
+                        }
                     }
+                    mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
                 }
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
                 return
             }
             mProcessStatus.reset()
             mStopRequested = false
             mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderLink
             mBusy = true
+            mIsSyncing = true
         }
-        postTask(object : AbstractTask("syncFolder") {
-            override fun work() {
-                try {
-                    syncFolderImpl(treeUri, forceImport)
-                } catch (e: Exception) {
-                    log.error("syncFolder() failed", e)
-                    synchronized(mLocker) {
-                        mProcessStatus.completed = true
-                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.ReadDataFailed
-                    }
-                    mProgressCallback?.let {
-                        mCallbackHandler?.post {
-                            it.onError(LibraryProcessingBinder.ErrorStatus.ReadDataFailed)
-                            it.onDone()
-                        }
-                    }
-                } finally {
-                    synchronized(mLocker) {
-                        mBusy = false
+        // Not on the service thread: onDestroy() waits for it on the main thread, which delivers
+        // the answers of the database that the synchronization is waiting for
+        mSyncScope.launch {
+            try {
+                syncFolderImpl(treeUri, forceImport)
+            } catch (e: CancellationException) {
+                log.info("synchronization is canceled, the service is being destroyed")
+                throw e
+            } catch (e: Exception) {
+                log.error("syncFolder() failed", e)
+                synchronized(mLocker) {
+                    mProcessStatus.completed = true
+                    mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.ReadDataFailed
+                }
+                mProgressCallback?.let {
+                    mCallbackHandler?.post {
+                        it.onError(LibraryProcessingBinder.ErrorStatus.ReadDataFailed)
+                        it.onDone()
                     }
                 }
+            } finally {
+                synchronized(mLocker) {
+                    mBusy = false
+                    mIsSyncing = false
+                }
             }
-        })
+        }
     }
 
     internal fun importFonts(folderUri: Uri) {
@@ -545,6 +561,7 @@ class LibraryProcessingService : AbstractService("library") {
         log.debug("saving process state")
         val prefs = getSharedPreferences("library", Context.MODE_PRIVATE)
         val editor = prefs.edit()
+        val processedItems = synchronized(mLocker) { HashMap(mProcessStatus.processedItems) }
         editor.putBoolean("state.started", mProcessStatus.started)
         editor.putBoolean("state.completed", mProcessStatus.completed)
         editor.putBoolean("state.canceled", mProcessStatus.canceled)
@@ -556,7 +573,7 @@ class LibraryProcessingService : AbstractService("library") {
         editor.putString("state.lastOperation", mProcessStatus.lastOperation.name)
         editor.putString("state.lastError", mProcessStatus.lastError.name)
         var i = 0
-        for ((item, status) in mProcessStatus.processedItems) {
+        for ((item, status) in processedItems) {
             editor.putString("state.item.$i.name", item)
             editor.putString("state.item.$i.status", status.name)
             i++
@@ -1760,7 +1777,7 @@ class LibraryProcessingService : AbstractService("library") {
         return result
     }
 
-    private fun syncFolderImpl(treeUri: Uri, forceImport: Boolean) {
+    private suspend fun syncFolderImpl(treeUri: Uri, forceImport: Boolean) {
         val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             ActivityCompat.checkSelfPermission(
                 this@LibraryProcessingService,
@@ -1845,9 +1862,7 @@ class LibraryProcessingService : AbstractService("library") {
                 mDBServiceAccessor,
                 engineObjects.crEngineNGBinding?.isPdfSupportEnabled() ?: false
             )
-            val result = runBlocking(Dispatchers.IO) {
-                importer.import(treeUri, forceImport, listener)
-            }
+            val result = importer.import(treeUri, forceImport, listener)
             if (!result.isComplete)
                 reportError(LibraryProcessingBinder.ErrorStatus.NoPermissions)
             if (result.isCanceled) {

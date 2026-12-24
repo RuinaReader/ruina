@@ -1789,7 +1789,16 @@ class ReaderView : SurfaceView, Recyclable {
                 dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                     override fun run(binder: DBServiceBinder) {
                         if (!isIncognitoMode()) {
-                            binder.saveBookInfo(infoToSave)
+                            if (null != infoToSave.id) {
+                                binder.saveBookInfo(infoToSave)
+                            } else {
+                                binder.saveBookInfo(infoToSave, object : DBService.BooleanResultCallback {
+                                    override fun onResult(result: Boolean) {
+                                        if (result)
+                                            adoptStoredBookInfo(binder, infoToSave, null == mmStartPos)
+                                    }
+                                })
+                            }
                             infoToSave.fileInfo.pathNameWA?.let {
                                 binder.setCurrentBook(
                                     it,
@@ -1845,6 +1854,45 @@ class ReaderView : SurfaceView, Recyclable {
             log.verbose("LoadDocumentTask : book info $mBookInfo")
             log.verbose("LoadDocumentTask : last position = $mmStartPos")
         }
+    }
+
+    /**
+     * Take over the database record of a book that has just been saved for the first time.
+     *
+     * Until the open book has the id of its record, each save looks like the first one, and the database
+     * then keeps what it has stored. A bookmark deleted by the user would come back.
+     *
+     * @param restoreStoredPosition go to the stored position, if this book is already known under another path
+     */
+    private fun adoptStoredBookInfo(
+        binder: DBServiceBinder,
+        savedInfo: BookInfo,
+        restoreStoredPosition: Boolean
+    ) {
+        binder.findBooks(savedInfo, object : DBService.BookSearchCallback {
+            override fun onBooksFound(books: Collection<BookInfo>?) {
+                val path = savedInfo.fileInfo.pathNameWA
+                val stored = books?.firstOrNull { it.fileInfo.pathNameWA == path } ?: return
+                val current = mBookInfo ?: return
+                if (null != current.id || current.fileInfo.pathNameWA != path)
+                    return // already done, or another book is open now
+                current.id = stored.id
+                for (i in 0 until stored.bookmarkCount)
+                    current.addBookmark(Bookmark(stored.getBookmark(i)))
+                val position = stored.lastPosition
+                BackgroundThread.postBackground {
+                    if (stored.bookmarkCount > 0) {
+                        mDoc.setBookmarks(current)
+                        invalidateImageCache()
+                        asyncDrawPage()
+                    }
+                    if (restoreStoredPosition && null != position) {
+                        current.setLastPosition(Bookmark(position))
+                        restorePositionBackground(position.startPos)
+                    }
+                }
+            }
+        })
     }
 
     @Throws(RuntimeException::class)
@@ -2997,14 +3045,8 @@ class ReaderView : SurfaceView, Recyclable {
                                 newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
                                 newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
 
-                                // Save it right away if it's new to get an ID
-                                if (!isIncognitoMode()) {
-                                    dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                                        override fun run(binder: DBServiceBinder) {
-                                            binder.saveBookInfo(newBookInfo)
-                                        }
-                                    })
-                                }
+                                // It is saved when the document is open: only then its fingerprint is known,
+                                //  so that the same book under another path does not get a second record
                                 newBookInfo
                             }
                             BackgroundThread.postEngineTask(LoadDocumentTask(bi, null, doneRunnable, errorRunnable))
@@ -5314,20 +5356,19 @@ class ReaderView : SurfaceView, Recyclable {
 
     override fun recycle() {
         unregisterBatteryReceiver()
+        mAnimationThread.shutdown()
+        // Pages are rendered on this thread: do not take the bitmaps away in the middle of it
         BackgroundThread.postBackground {
             if (mInitialized) {
                 mInitialized = false
                 mDoc.recycle()
             }
-        }
-        mAnimationThread.shutdown()
-        if (mCurrentPageCache != null) {
-            mCurrentPageCache!!.recycle()
-            mCurrentPageCache = null
-        }
-        if (mNextPageCache != null) {
-            mNextPageCache!!.recycle()
-            mNextPageCache = null
+            synchronized(mPageImageLocker) {
+                mCurrentPageCache?.recycle()
+                mCurrentPageCache = null
+                mNextPageCache?.recycle()
+                mNextPageCache = null
+            }
         }
     }
 

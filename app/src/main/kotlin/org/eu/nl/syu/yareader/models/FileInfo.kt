@@ -237,6 +237,9 @@ class FileInfo : Parcelable {
 
         val streamPath = normalizeStreamPath(pathNameWA ?: "")
         if (streamPath.startsWith(STREAM_PATH_PREFIX)) {
+            // Without access to the folder nothing can be said about the file: do not report it as deleted
+            if (getSyncRoot(context)?.canRead() != true)
+                return DeleteResult.MOVE_FAILED
             val docFile = findStreamDocFile(context, streamPath) ?: return DeleteResult.SUCCESS
             return if (moveToRemovedFolder(context, docFile)) DeleteResult.SUCCESS else DeleteResult.MOVE_FAILED
         }
@@ -567,7 +570,7 @@ class FileInfo : Parcelable {
             var copy: DocumentFile? = null
             try {
                 val name = docFile.name ?: return false
-                val size = docFile.length()
+                val size = docFile.length() // 0 if it is not known
                 val removedDir = root.findFile(REMOVED_DIR_NAME)
                     ?: root.createDirectory(REMOVED_DIR_NAME)
                     ?: return false
@@ -575,7 +578,8 @@ class FileInfo : Parcelable {
                 val copiedSize = context.contentResolver.openInputStream(docFile.uri)?.use { input ->
                     context.contentResolver.openOutputStream(copy.uri)?.use { input.copyTo(it) }
                 }
-                if (copiedSize == size && docFile.delete()) {
+                val isCopied = null != copiedSize && copiedSize > 0 && (size <= 0 || copiedSize == size)
+                if (isCopied && docFile.delete()) {
                     log.info("'$name' is moved to the removed folder")
                     return true
                 }

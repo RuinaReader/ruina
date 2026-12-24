@@ -228,8 +228,8 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native(
   LVStreamRef stream = env.jbyteArrayToStream(jbuff);
   lString32 streamName = env.fromJavaString(jStreamName);
 
-#ifdef CR_HAS_POPPLER
   if (isPdfFileName(streamName)) {
+#ifdef CR_HAS_POPPLER
     CRLog::info("Loading PDF document data %s", LCSTR(streamName));
     wrapper->closeBook();
     auto *pdfView = new LVPdfViewWrapperPrivate();
@@ -242,8 +242,12 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native(
     wrapper->setPdfView(pdfView);
     setPdfHeaderTitle(doc, streamName);
     return JNI_TRUE;
-  }
+#else
+    CRLog::error("PDF support not available, cannot load %s",
+                 LCSTR(streamName));
+    return JNI_FALSE;
 #endif
+  }
 
   wrapper->closePdf();
   LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);

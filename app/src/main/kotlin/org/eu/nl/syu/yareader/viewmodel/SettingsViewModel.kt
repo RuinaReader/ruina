@@ -58,7 +58,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.image.BookCoverManager
@@ -119,6 +121,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val importInProgress = AtomicBoolean(false)
 
     private companion object {
+        private const val FIRST_SYNC_CHECK_DELAY_MS = 15_000L
+        private const val SYNC_CHECK_INTERVAL_MS = 5 * 60_000L
         const val MAX_IMPORT_BYTES = 50L * 1024L * 1024L
     }
 
@@ -177,14 +181,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         applyMissingDefaults(SettingsManager.Defaults.ALL_PREFS)
         syncProgramLogging(_properties.value)
         dbServiceAccessor.bind()
-        ttsControlServiceAccessor.bind(object : TTSControlServiceAccessor.Callback {
-            override fun run(ttsbinder: TTSControlBinder) {
-                ttsBinder = ttsbinder
-                initTTS()
-            }
-        })
+        viewModelScope.launch {
+            // Starting the speech engine takes a lot of memory: do it when some screen shows its options
+            combine(
+                _ttsEngines.subscriptionCount,
+                _ttsLanguages.subscriptionCount,
+                _ttsVoices.subscriptionCount
+            ) { counts -> counts.sum() }.first { it > 0 }
+            bindTTSService()
+        }
         libraryProcessingAccessor.bind()
-        loadFontFamilies()
         scheduleAutoBackup()
         startSyncMonitoring()
 
@@ -298,8 +304,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }.also { it.startWatching() }
         } else {
             syncPollJob = viewModelScope.launch {
+                // Reading a large folder is slow: do not compete with the startup
+                delay(FIRST_SYNC_CHECK_DELAY_MS)
                 syncDirectorySignature = buildSyncSignature(syncDirUri)
                 while (true) {
+                    delay(SYNC_CHECK_INTERVAL_MS)
                     val signature = buildSyncSignature(syncDirUri)
                     if (signature.isNotEmpty() && syncDirectorySignature != null && signature != syncDirectorySignature) {
                         syncDirectorySignature = signature
@@ -307,7 +316,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     } else if (syncDirectorySignature == null && signature.isNotEmpty()) {
                         syncDirectorySignature = signature
                     }
-                    delay(5 * 60 * 1000L)
                 }
             }
         }
@@ -437,6 +445,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     // --- TTS Logic ---
 
+    private fun bindTTSService() {
+        ttsControlServiceAccessor.bind(object : TTSControlServiceAccessor.Callback {
+            override fun run(ttsbinder: TTSControlBinder) {
+                ttsBinder = ttsbinder
+                initTTS()
+            }
+        })
+    }
+
     private fun initTTS() {
         val engine = _properties.value.getProperty(PropNames.App.TTS_ENGINE)
         ttsBinder?.initTTS(engine, object : OnTTSCreatedListener {
@@ -509,8 +526,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
-    private fun loadFontFamilies() {
-        // The first lease starts the engine and reads all system fonts
+    /**
+     * Must be called when the engine is set up, otherwise the fonts added by the user are missing.
+     */
+    fun loadFontFamilies() {
         viewModelScope.launch(Dispatchers.IO) {
             val engineAcc = ReaderEngineObjectsAccessor.leaseEngineObjects()
             val fonts = engineAcc.crEngineNGBinding?.getFontFaceList()?.toList() ?: emptyList()

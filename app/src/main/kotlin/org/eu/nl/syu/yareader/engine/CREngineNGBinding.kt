@@ -59,11 +59,17 @@ class CREngineNGBinding {
     private var mDataDir: File = File(".")
     private val mSyncObject = Any()
 
-    @Synchronized
-    fun setupEngineData(ctx: Context?) {
+    /**
+     * Set up dictionaries, fonts and the cache of the engine. Does nothing if this is already done.
+     *
+     * Runs in the background thread as everything that uses the engine: its font manager is shared.
+     *
+     * @param extraFontDirs folders with fonts besides the one of the application
+     */
+    fun setupEngineData(ctx: Context?, extraFontDirs: List<File>) {
+        BackgroundThread.ensureBackground()
         if (mEngineDataReady)
             return
-        mEngineDataReady = true
         mContext = ctx
         if (setupAppDataDir(mContext)) {
             // add hyphenation dictionaries found in application directory
@@ -80,6 +86,9 @@ class CREngineNGBinding {
         if (!setupEngineCacheDir(mContext)) {
             log.error("Failed to initialize engine cache directory!")
         }
+        for (dir in extraFontDirs)
+            initFontsFromDir(dir)
+        mEngineDataReady = true
     }
 
     fun initFontsFromDir(dir: File): Boolean {

@@ -210,6 +210,8 @@ import androidx.core.net.toUri
 import com.google.android.material.color.DynamicColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
@@ -1345,6 +1347,7 @@ open class LibraryActivity : AppCompatActivity() {
                         composable(ROUTE_IMPORT) {
                             ImportScreen(
                                 activity = this@LibraryActivity,
+                                settingsViewModel = settingsViewModel,
                                 showIncognitoStrip = showIncognitoStrip,
                                 onBack = { navController.popBackStack() },
                                 onLibraryRefresh = { libraryViewModel.requestLibraryRefresh() }
@@ -1946,6 +1949,8 @@ open class LibraryActivity : AppCompatActivity() {
                 }
 
                 cachePreloadJob = launch(Dispatchers.IO) {
+                    // Only a preparation for later: do not compete with the startup and the last book
+                    delay(OVERVIEW_PRELOAD_DELAY_MS)
                     runCatching { BookOverviewCache.preload(mDBServiceAccessor) }
                     runCatching { SeriesOverviewCache.preload(mDBServiceAccessor) }
                 }
@@ -1968,18 +1973,19 @@ open class LibraryActivity : AppCompatActivity() {
                 log.debug("startup: leasing reader engine objects")
                 // Loading the native library and registering fonts is slow: keep it off the UI thread.
                 withContext(Dispatchers.IO) {
-                    val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-                    leasedEngineObjects = engineObjects
-                    engineObjects.crEngineNGBinding?.setupEngineData(applicationContext)
-                    for (entry in StorageEnumerator.storageEntries) {
-                        engineObjects.crEngineNGBinding?.initFontsFromDir(File(entry.path, "fonts"))
-                    }
+                    leasedEngineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
                 }
+                val fontDirs = StorageEnumerator.storageEntries.map { File(it.path, "fonts") }
+                BackgroundThread.await {
+                    leasedEngineObjects?.crEngineNGBinding?.setupEngineData(applicationContext, fontDirs)
+                }
+                ensureActive()
                 mEngineObjects = leasedEngineObjects
                 mBookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
                     BookCoverManager(this@LibraryActivity, mDBServiceAccessor, it)
                 }
                 mEngineReady = true
+                settingsViewModel.loadFontFamilies()
 
                 startupViewModel.update(StartupPhase.PreparingUi, "Preparing UI", 95)
                 startupViewModel.markReady()
@@ -2287,6 +2293,7 @@ open class LibraryActivity : AppCompatActivity() {
                             maybeShowTapZoneOverlay(readerView)
                             readerViewModel.bookTitle.value = readerView.getBookInfo()?.title
                             readerViewModel.completeBookLoading()
+                            reportFullyDrawn()
                         },
                         errorRunnable = { exception ->
                             NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:content")
@@ -2341,6 +2348,7 @@ open class LibraryActivity : AppCompatActivity() {
                 )
                 readerViewModel.bookTitle.value = readerView.getBookInfo()?.title
                 readerViewModel.completeBookLoading()
+                reportFullyDrawn()
             },
             errorRunnable = { exception ->
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:file")
@@ -2371,7 +2379,11 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun detachReaderRouteNativeHost() {
-        mRouteReaderView?.close()
+        mRouteReaderView?.let {
+            it.close()
+            it.recycle()
+            mReaderViews.remove(it)
+        }
         mRouteReaderHost?.removeAllViews()
         mRouteReaderView = null
         mRouteReaderHost = null
@@ -2880,6 +2892,7 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_SEARCH = "search"
         const val ROUTE_READER = "reader"
         const val ROUTE_DEBUG_STARTUP = "debug/startup"
+        private const val OVERVIEW_PRELOAD_DELAY_MS = 5000L
         private const val DB_STARTUP_TIMEOUT_MS = 15_000L
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"

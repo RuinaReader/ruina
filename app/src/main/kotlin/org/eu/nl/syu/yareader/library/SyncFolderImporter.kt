@@ -34,7 +34,7 @@ import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.CancellationException
 
 /**
  * Adds the books from the sync folder to the library.
@@ -66,14 +66,18 @@ class SyncFolderImporter(
      * @param forceImport read again the books that are already in the library
      */
     suspend fun import(treeUri: Uri, forceImport: Boolean, listener: Listener): Result {
-        val scan = SyncFolderScanner(context.contentResolver).scan(treeUri)
+        val scan = SyncFolderScanner(context.contentResolver).scan(treeUri, listener::isStopRequested)
         val files = scan.books.associateBy { STREAM_PREFIX + it.relativePath }
         log.info("${files.size} books found in the sync folder, complete=${scan.isComplete}")
         listener.onBooksFound(files.size)
 
         // For a book inside an archive, the library stores the path of the archive and of the book in it
         val knownPaths = dbServiceAccessor.awaitLoadBookPaths()
-            .mapTo(HashSet()) { it.substringBefore(FileInfo.ARC_SEPARATOR) }
+            .mapTo(HashSet()) {
+                // Old records may start with "/stream:/"
+                val path = if (it.startsWith("/$STREAM_PREFIX")) it.drop(1) else it
+                path.substringBefore(FileInfo.ARC_SEPARATOR)
+            }
         var docView: LVDocViewWrapper? = null
         try {
             for ((path, file) in files) {
@@ -86,20 +90,25 @@ class SyncFolderImporter(
                 } else if (DocumentFormat.PDF == DocumentFormat.byExtension(file.name) && !isPdfSupported) {
                     ItemStatus.PdfNotSupported
                 } else {
-                    val view = docView ?: onEngineThread {
+                    val view = docView ?: BackgroundThread.await {
                         LVDocViewWrapper().apply { createDocView() }
                     }.also { docView = it }
                     try {
                         importBook(view, file, path, isKnown, files.keys)
                     } catch (e: Exception) {
+                        if (e is CancellationException)
+                            throw e
                         log.error("cannot import '$path'", e)
                         ItemStatus.Failed
+                    } catch (e: OutOfMemoryError) {
+                        log.error("'$path' is too big for the memory of this device: ${file.size} bytes")
+                        ItemStatus.ReadFailed
                     }
                 }
                 listener.onBookFinished(path, status)
             }
         } finally {
-            docView?.let { onEngineThread { it.recycle() } }
+            docView?.let { BackgroundThread.await { it.recycle() } }
         }
         return Result(scan.isComplete, false)
     }
@@ -111,9 +120,11 @@ class SyncFolderImporter(
         isKnown: Boolean,
         foundPaths: Set<String>
     ): ItemStatus {
+        if (file.size > Int.MAX_VALUE)
+            return ItemStatus.ReadFailed
         val data = Utils.readFromUri(context.contentResolver, file.uri, file.size.toInt())
             ?: return ItemStatus.ReadFailed
-        val book = onEngineThread { loadBook(docView, data, path) }
+        val book = BackgroundThread.await { loadBook(docView, data, path) }
             ?: return ItemStatus.Failed
         val sameBooks = if (isKnown) emptyList() else findSameBooks(book.info)
         if (sameBooks.any { isFileInPlace(it, foundPaths) })
@@ -153,10 +164,6 @@ class SyncFolderImporter(
             path.substringBefore(FileInfo.ARC_SEPARATOR) in foundPaths
         else
             book.isBookFileExists(context)
-    }
-
-    private suspend fun <T> onEngineThread(block: () -> T): T = suspendCoroutine { continuation ->
-        BackgroundThread.postBackground { continuation.resumeWith(runCatching(block)) }
     }
 
     companion object {

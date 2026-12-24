@@ -93,12 +93,15 @@ class SyncFolderScanner(private val contentResolver: ContentResolver) {
 
     private class Folder(val documentId: String, val path: String)
 
-    fun scan(treeUri: Uri): Result {
+    /**
+     * @param isStopRequested checked before each folder; what has been found so far is returned then
+     */
+    fun scan(treeUri: Uri, isStopRequested: () -> Boolean = { false }): Result {
         val books = ArrayList<SyncFile>()
         var isComplete = true
         val pending = ArrayDeque<Folder>()
         pending.add(Folder(DocumentsContract.getTreeDocumentId(treeUri), ""))
-        while (pending.isNotEmpty()) {
+        while (pending.isNotEmpty() && !isStopRequested()) {
             val folder = pending.removeFirst()
             try {
                 if (!readFolder(treeUri, folder, books, pending))

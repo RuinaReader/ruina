@@ -30,6 +30,7 @@ import android.os.Looper
 import android.os.Message
 import org.eu.nl.syu.yareader.engine.EngineTask
 import org.eu.nl.syu.yareader.engine.EngineTaskHandler
+import kotlin.coroutines.suspendCoroutine
 
 class BackgroundThread private constructor() : Thread() {
     private var mBackgroundHandler: Handler? = null
@@ -270,6 +271,13 @@ class BackgroundThread private constructor() : Thread() {
         @JvmStatic
         fun executeGUI(task: Runnable) {
             instance.executeGUIImpl(task)
+        }
+
+        /**
+         * Run a block in this thread and wait for the result without blocking the caller.
+         */
+        suspend fun <T> await(block: () -> T): T = suspendCoroutine { continuation ->
+            postBackground { continuation.resumeWith(runCatching(block)) }
         }
 
         @JvmStatic
