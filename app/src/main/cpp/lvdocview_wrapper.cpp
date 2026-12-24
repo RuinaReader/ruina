@@ -41,7 +41,6 @@
 #include <algorithm>
 #include <ctime>
 #include <string>
-#include <sys/stat.h>
 #include <vector>
 
 #include <crimageinfo.h>
@@ -71,7 +70,8 @@ static int getPdfPercent(const LVPdfViewWrapperPrivate *pdfView) {
 }
 
 static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
-                              LVPdfViewWrapperPrivate *pdfView) {
+                              LVPdfViewWrapperPrivate *pdfView,
+                              bool updatePath) {
   CRObjectAccessor bookinfo(env_, jinfo);
 
   const lString32 filePath = pdfView->getFilePath();
@@ -101,7 +101,9 @@ static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
   CRObjectAccessor fileinfo(
       env_, CRFieldAccessor(bookinfo, "fileInfo", "L" MODELS_PACKAGE_SIG "/FileInfo;")
                 .getObject());
-  CRStringField(fileinfo, "fingerprint").set(lString32::empty_str);
+  CRStringField(fileinfo, "fingerprint").set(pdfView->getFileHash());
+  if (!updatePath)
+    return;
   CRStringField(fileinfo, "pathName").set(filePath);
   CRStringField(fileinfo, "fileName").set(fileName);
   CRStringField(fileinfo, "dirPath").set(LVExtractPath(filePath, false));
@@ -109,11 +111,7 @@ static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
   CRStringField(fileinfo, "archiveName").setObject(nullptr);
   CRLongField(fileinfo, "arcSize").set(0);
   CRLongField(fileinfo, "packSize").set(0);
-
-  struct stat st;
-  const std::string filePathUtf8 = UnicodeToUtf8(filePath).c_str();
-  CRLongField(fileinfo, "size")
-      .set((stat(filePathUtf8.c_str(), &st) == 0) ? st.st_size : 0);
+  CRLongField(fileinfo, "size").set((jlong)pdfView->getFileSize());
 }
 #endif // CR_HAS_POPPLER
 
@@ -175,6 +173,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
 #endif
   }
 
+  wrapper->closePdf();
   LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
   CRLog::info("Loading document %s", LCSTR(filename));
   auto res = doc->LoadDocument(filename.c_str(), metadataOnly != JNI_FALSE);
@@ -214,6 +213,24 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native(
   auto *doc = wrapper->getDocView();
   LVStreamRef stream = env.jbyteArrayToStream(jbuff);
   lString32 streamName = env.fromJavaString(jStreamName);
+
+#ifdef CR_HAS_POPPLER
+  if (isPdfFileName(streamName)) {
+    CRLog::info("Loading PDF document data %s", LCSTR(streamName));
+    wrapper->closeBook();
+    auto *pdfView = new LVPdfViewWrapperPrivate();
+    pdfView->resize(doc->GetWidth(), doc->GetHeight());
+    if (!pdfView->loadDocument(stream, streamName)) {
+      delete pdfView;
+      CRLog::error("PDF document data %s was not loaded", LCSTR(streamName));
+      return JNI_FALSE;
+    }
+    wrapper->setPdfView(pdfView);
+    return JNI_TRUE;
+  }
+#endif
+
+  wrapper->closePdf();
   LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
   CRLog::info("Loading binary document data %s", LCSTR(streamName));
   auto res = doc->LoadDocument(stream, streamName.c_str(), metadataOnly);
@@ -800,8 +817,8 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_updateBookInfo_1native(
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
 #ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
-    CR_UNUSED2(this_, updatePath);
-    updatePdfBookInfo(env_, jinfo, wrapper->getPdfView());
+    updatePdfBookInfo(env_, jinfo, wrapper->getPdfView(),
+                      updatePath != JNI_FALSE);
     return;
   }
 #endif

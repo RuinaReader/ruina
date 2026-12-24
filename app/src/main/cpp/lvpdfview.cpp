@@ -22,6 +22,8 @@
 #include <crlog.h>
 #include <lvdocviewcmd.h>
 
+#include <lvstreamutils.h>
+
 #include <poppler/cpp/poppler-document.h>
 #include <poppler/cpp/poppler-image.h>
 #include <poppler/cpp/poppler-page-renderer.h>
@@ -29,6 +31,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <vector>
 
 struct LVPdfView::Impl {
   poppler::document *doc;
@@ -42,6 +46,10 @@ struct LVPdfView::Impl {
   int scrollX;
   int scrollY;
   lString32 filePath;
+  lUInt64 fileSize = 0;
+  lString32 fileHash;
+  // Poppler does not copy the data: it must live as long as the document
+  std::vector<char> data;
 
   Impl()
       : doc(nullptr), pageCount(0), currentPage(0), viewWidth(0), viewHeight(0),
@@ -130,30 +138,45 @@ LVPdfView::LVPdfView() { m_impl = new Impl(); }
 LVPdfView::~LVPdfView() { delete m_impl; }
 
 bool LVPdfView::LoadDocument(const lString32 &path) {
-  if (m_impl->doc != nullptr) {
-    delete m_impl->doc;
-    m_impl->doc = nullptr;
-  }
-
+  Close();
   const std::string pathUtf8 = UnicodeToUtf8(path).c_str();
   m_impl->doc = poppler::document::load_from_file(pathUtf8);
+  return FinishLoading(path, LVOpenFileStream(path.c_str(), LVOM_READ));
+}
+
+bool LVPdfView::LoadDocument(LVStreamRef stream, const lString32 &name) {
+  Close();
+  if (stream.isNull())
+    return false;
+  const lvsize_t size = stream->GetSize();
+  if (size == 0 || size > (lvsize_t)std::numeric_limits<int>::max())
+    return false;
+  m_impl->data.resize(size);
+  lvsize_t bytesRead = 0;
+  stream->SetPos(0);
+  if (stream->Read(m_impl->data.data(), size, &bytesRead) != LVERR_OK ||
+      bytesRead != size) {
+    CRLog::error("LVPdfView::LoadDocument(): failed to read '%s'",
+                 LCSTR(name));
+    Close();
+    return false;
+  }
+  m_impl->doc = poppler::document::load_from_raw_data(m_impl->data.data(),
+                                                      (int)size);
+  return FinishLoading(name, stream);
+}
+
+bool LVPdfView::FinishLoading(const lString32 &path, LVStreamRef stream) {
   if (m_impl->doc == nullptr) {
-    CRLog::error("LVPdfView::LoadDocument(): failed to open '%s'",
-                 pathUtf8.c_str());
-    m_impl->pageCount = 0;
-    m_impl->currentPage = 0;
-    m_impl->filePath.clear();
+    CRLog::error("LVPdfView::LoadDocument(): failed to open '%s'", LCSTR(path));
+    Close();
     return false;
   }
 
   m_impl->pageCount = m_impl->doc->pages();
   if (m_impl->pageCount <= 0) {
-    CRLog::error("LVPdfView::LoadDocument(): no pages in '%s'",
-                 pathUtf8.c_str());
-    delete m_impl->doc;
-    m_impl->doc = nullptr;
-    m_impl->pageCount = 0;
-    m_impl->filePath.clear();
+    CRLog::error("LVPdfView::LoadDocument(): no pages in '%s'", LCSTR(path));
+    Close();
     return false;
   }
 
@@ -162,11 +185,17 @@ bool LVPdfView::LoadDocument(const lString32 &path) {
   m_impl->scrollX = 0;
   m_impl->scrollY = 0;
   m_impl->filePath = path;
+  if (!stream.isNull()) {
+    m_impl->fileSize = stream->GetSize();
+    const lString8 hash = stream->getsha256();
+    if (!hash.empty())
+      m_impl->fileHash = Utf8ToUnicode(cs8("sha256:") + hash);
+  }
   m_impl->recalcBaseZoom();
   m_impl->clampScroll();
 
-  CRLog::info("LVPdfView::LoadDocument(): loaded '%s', pages=%d",
-              pathUtf8.c_str(), m_impl->pageCount);
+  CRLog::info("LVPdfView::LoadDocument(): loaded '%s', pages=%d", LCSTR(path),
+              m_impl->pageCount);
   return true;
 }
 
@@ -180,7 +209,14 @@ void LVPdfView::Close() {
   m_impl->scrollX = 0;
   m_impl->scrollY = 0;
   m_impl->filePath.clear();
+  m_impl->fileSize = 0;
+  m_impl->fileHash.clear();
+  m_impl->data = std::vector<char>();
 }
+
+lUInt64 LVPdfView::GetFileSize() const { return m_impl->fileSize; }
+
+lString32 LVPdfView::GetFileHash() const { return m_impl->fileHash; }
 
 void LVPdfView::Resize(int width, int height) {
   m_impl->viewWidth = std::max(0, width);

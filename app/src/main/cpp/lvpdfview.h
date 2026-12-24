@@ -27,6 +27,7 @@
 #define LVPDFVIEW_H
 
 #include <lvdrawbuf.h>
+#include <lvstream.h>
 #include <lvstring.h>
 
 /**
@@ -49,6 +50,13 @@ public:
    * Returns true on success.
    */
   bool LoadDocument(const lString32 &path);
+
+  /**
+   * Open a PDF document from a stream. The data is copied.
+   * @param name name of the stream, returned by GetFilePath()
+   * Returns true on success.
+   */
+  bool LoadDocument(LVStreamRef stream, const lString32 &name);
 
   /** Close the current document and free all resources. */
   void Close();
@@ -89,8 +97,13 @@ public:
   int GetPageCount() const;
   int GetCurrentPage() const; ///< 0-based
   lString32 GetFilePath() const;
+  lUInt64 GetFileSize() const;
+  /// Hash of the file in the same form as LVDocView::getFileHash()
+  lString32 GetFileHash() const;
 
 private:
+  bool FinishLoading(const lString32 &path, LVStreamRef stream);
+
   struct Impl;
   Impl *m_impl;
 

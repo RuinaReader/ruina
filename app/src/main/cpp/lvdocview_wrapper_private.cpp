@@ -84,16 +84,20 @@ lString32 LVDocViewWrapperPrivate::getLink(int x, int y, int r) {
   return lString32::empty_str;
 }
 
-bool LVDocViewWrapperPrivate::closeBook() {
-  bool closed = false;
+bool LVDocViewWrapperPrivate::closePdf() {
 #ifdef CR_HAS_POPPLER
   if (pdfView != nullptr) {
     pdfView->close();
     delete pdfView;
     pdfView = nullptr;
-    closed = true;
+    return true;
   }
 #endif
+  return false;
+}
+
+bool LVDocViewWrapperPrivate::closeBook() {
+  bool closed = closePdf();
   if (m_doc->isDocumentOpened()) {
     m_doc->savePosition();
     m_doc->getDocument()->updateMap();

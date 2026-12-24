@@ -50,6 +50,9 @@ public:
 
   bool closeBook();
 
+  /// Close the PDF document, if any. Otherwise it would hide the next document.
+  bool closePdf();
+
   int processCommand(int command, int param);
 
   void updateBatteryIcons();
