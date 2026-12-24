@@ -1718,6 +1718,10 @@ open class LibraryActivity : AppCompatActivity() {
                                             val readerView = mRouteReaderView
                                             BackgroundThread.await { readerView?.lvDocViewWrapper?.getTOC() }?.let(::flattenTocItems).orEmpty()
                                         },
+                                        onLoadPosition = {
+                                            val engine = mRouteReaderView?.lvDocViewWrapper
+                                            BackgroundThread.await { engine?.getPositionProps(null) }?.let { Pair(it.pageNo + 1, it.pageCount) }
+                                        },
                                         onRequestGoState = {
                                             val readerView = mRouteReaderView ?: return@ReaderScreen null
                                             Pair(readerView.currentPageNumber(), readerView.pageCount())

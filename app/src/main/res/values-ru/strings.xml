@@ -605,4 +605,6 @@
     <string name="reader_tab_document">Документ</string>
     <string name="incognito_mode_summary">То, что вы сейчас читаете, не запоминается</string>
     <string name="onboarding_chapter">Глава %1$d</string>
+    <string name="reader_own_style">Собственный стиль книги</string>
+    <string name="reader_own_style_summary">Отключите, если эта книга не принимает ваш шрифт или интервалы</string>
 </resources>

@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
@@ -46,6 +47,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -126,6 +128,7 @@ internal fun ReaderTextBasics(
             ) { index, color -> drawLines(color, 3.2f + index * 1.5f, 0f) }
             MarginsChoice(props, onCommit, Modifier.weight(1f))
         }
+        OwnStyleRow(props, onCommit)
         TextButton(onClick = onShowAll, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(20.dp))
             Text(stringResource(R.string.reader_all_text_settings))
@@ -279,6 +282,32 @@ private fun MarginsChoice(props: SRProperties, onCommit: (SRProperties.() -> Uni
         },
         modifier = modifier
     ) { index, color -> drawLines(color, 4.4f, index * 2.3f) }
+}
+
+/** Many books bring their own fonts and spacing, and then choosing others seems to do nothing. */
+@Composable
+private fun OwnStyleRow(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
+    val isOn = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, true)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = isOn, role = Role.Switch) { checked ->
+                onCommit { setBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, checked) }
+            }
+            .padding(horizontal = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(R.string.reader_own_style), style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = stringResource(R.string.reader_own_style_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = isOn, onCheckedChange = null)
+    }
 }
 
 /** A few choices that are easier to draw than to name. */

@@ -253,6 +253,7 @@ fun ReaderScreen(
     onRequestTocSnapshot: () -> Pair<List<ReaderTocItemUi>, Int>? = { null },
     onRequestGoState: () -> Pair<Int, Int>? = { null },
     onLoadChapters: suspend () -> List<ReaderTocItemUi> = { emptyList() },
+    onLoadPosition: suspend () -> Pair<Int, Int>? = { null },
     onRequestTtsState: () -> ReaderTtsUiState? = { null },
     onRequestStyleSnapshot: () -> Pair<SRProperties, String>? = { null },
     onRequestTapZoneActionNames: () -> List<String> = { emptyList() },
@@ -355,7 +356,7 @@ fun ReaderScreen(
 
     LaunchedEffect(readerViewModel.goOpenRequestToken.value) {
         if (readerViewModel.goOpenRequestToken.value > 0) {
-            val snapshot = onRequestGoState() ?: return@LaunchedEffect
+            val snapshot = onRequestGoState()?.takeIf { it.second > 0 } ?: onLoadPosition() ?: return@LaunchedEffect
             goCurrentPage = snapshot.first
             goPageCount = snapshot.second
             showReaderGo = true
@@ -495,6 +496,9 @@ fun ReaderScreen(
     var chapters by remember(route.filePath) { mutableStateOf(emptyList<ReaderTocItemUi>()) }
     LaunchedEffect(showReaderMenu, showReaderGo) {
         if (showReaderMenu || showReaderGo) chapters = onLoadChapters()
+    }
+    LaunchedEffect(showReaderToc) {
+        if (showReaderToc && tocCurrentPage <= 0) tocCurrentPage = onLoadPosition()?.first ?: -1
     }
 
     PaperScaffold(
@@ -720,7 +724,9 @@ fun ReaderScreen(
                     properties = sheetProperties,
                     dragHandle = null
                 ) {
-                    val position = remember { onRequestGoState() }
+                    // The reader only knows its page while it holds a picture of it. The engine always knows
+                    var position by remember { mutableStateOf(onRequestGoState()?.takeIf { it.second > 0 }) }
+                    LaunchedEffect(Unit) { if (position == null) position = onLoadPosition() }
                     ReaderMenuScreen(
                         page = position?.first ?: 0,
                         pageCount = position?.second ?: 0,
