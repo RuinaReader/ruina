@@ -21,6 +21,8 @@ package org.eu.nl.syu.yareader.ui.screens.onboarding
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -182,6 +184,17 @@ fun OnboardingScreen(
             legacyPromptStateSetter(LegacyPromptState.AskRestoreBackup)
         }
     }
+    fun askAboutBooks() {
+        // The books in the sync folder are found by the sync. Only those of another folder have to be copied.
+        val isSyncFolder = resolveLegacyRoot(context)?.let { isSameFolder(selectedSyncDir, it) } == true
+        if (isSyncFolder) {
+            legacyPromptState = LegacyPromptState.Hidden
+            viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+            onComplete()
+        } else {
+            legacyPromptState = LegacyPromptState.AskImportBooks
+        }
+    }
     val canSwipe = !isPermissionPage
     val batteryIntent = remember(context) { BatteryOptimizationHelper.createRequestIntent(context) }
     val batteryOptimizationLauncher = rememberLauncherForActivityResult(
@@ -323,20 +336,18 @@ fun OnboardingScreen(
                 TextButton(onClick = {
                     val root = resolveLegacyRoot(context)
                     val backups = collectLegacyBackups(root)
-                    legacyPromptState = if (backups.isEmpty()) LegacyPromptState.AskImportBooks else LegacyPromptState.ChooseBackup(backups)
+                    if (backups.isEmpty()) askAboutBooks() else legacyPromptState = LegacyPromptState.ChooseBackup(backups)
                 }) { Text(stringResource(R.string.yes)) }
             },
             dismissButton = {
-                TextButton(onClick = { legacyPromptState = LegacyPromptState.AskImportBooks }) { Text(stringResource(R.string.no)) }
+                TextButton(onClick = { askAboutBooks() }) { Text(stringResource(R.string.no)) }
             }
         )
         is LegacyPromptState.ChooseBackup -> LegacyBackupPickerDialog(
             prompt = prompt,
             onDismiss = { legacyPromptState = LegacyPromptState.Hidden },
             onConfirm = { item ->
-                viewModel.restoreReadingInfoBackup(item.file.toUri()) {
-                    legacyPromptState = LegacyPromptState.AskImportBooks
-                }
+                viewModel.restoreReadingInfoBackup(item.file.toUri()) { askAboutBooks() }
             }
         )
         LegacyPromptState.AskImportBooks -> AlertDialog(
@@ -739,6 +750,19 @@ private fun resolveLegacyRoot(context: android.content.Context): File? {
         if (root.exists() && root.isDirectory) return root
     }
     return null
+}
+
+/** Whether the folder that was chosen for the sync, a tree of the system's file picker, is [folder]. */
+private fun isSameFolder(syncDir: String, folder: File): Boolean {
+    val uri = syncDir.toUri()
+    if (uri.authority != "com.android.externalstorage.documents") return false
+    // For example "primary:YAReader", or the name of a memory card in front
+    val id = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return false
+    val volume = id.substringBefore(':')
+    val storage = if (volume == "primary") Environment.getExternalStorageDirectory() else File("/storage/$volume")
+    return runCatching {
+        File(storage, id.substringAfter(':', "")).canonicalPath.equals(folder.canonicalPath, ignoreCase = true)
+    }.getOrDefault(false)
 }
 
 private fun collectLegacyBackups(root: File?): List<LegacyBackupItem> {

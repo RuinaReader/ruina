@@ -1525,12 +1525,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val syncDirUri = Uri.parse(syncDirUriString)
                 val root = DocumentFile.fromTreeUri(context, syncDirUri) ?: return@withContext 0
                 val filesDir = root.findFile("files") ?: root.createDirectory("files") ?: return@withContext 0
+                // The files keep their place below the folder for books
+                val sourceFiles = File(sourceRoot, "files")
                 var copiedCount = 0
 
                 for (source in files) {
                     if (!source.exists() || !source.isFile) continue
                     val fileName = source.name.takeIf { it.isNotBlank() } ?: continue
-                    val relativePath = runCatching { source.relativeTo(sourceRoot).path }.getOrNull().orEmpty()
+                    val relativePath = runCatching { source.relativeTo(sourceFiles).path }.getOrNull().orEmpty()
                     val relativeParts = relativePath.split(File.separatorChar).filter { it.isNotBlank() }
                     var destinationDir = filesDir
                     for (part in relativeParts.dropLast(1)) {
