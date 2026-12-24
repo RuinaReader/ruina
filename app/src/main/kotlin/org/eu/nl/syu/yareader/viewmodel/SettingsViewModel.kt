@@ -104,6 +104,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
+import org.eu.nl.syu.yareader.library.SyncFolderScanner
 import org.eu.nl.syu.yareader.audio.AudiobooksRepository
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
@@ -246,7 +247,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
         if (name == PropNames.App.SYNC_DIR) {
             restartSyncMonitoring()
-            requestSync(true)
             syncProgramLogging(newProps)
         }
 
@@ -315,29 +315,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private suspend fun buildSyncSignature(syncDirUri: Uri): String {
         return withContext(Dispatchers.IO) {
-            val root = DocumentFile.fromTreeUri(getApplication(), syncDirUri) ?: return@withContext ""
-            val filesDir = root.findFile("files") ?: return@withContext ""
-            val builder = StringBuilder()
-
-            fun walk(doc: DocumentFile, depth: Int) {
-                builder.append(depth)
-                builder.append(':')
-                builder.append(doc.name ?: "")
-                builder.append(':')
-                builder.append(doc.lastModified())
-                builder.append(':')
-                builder.append(doc.length())
-                builder.append('|')
-                if (doc.isDirectory) {
-                    val children = doc.listFiles().sortedBy { it.name ?: "" }
-                    for (child in children) {
-                        walk(child, depth + 1)
-                    }
-                }
-            }
-
-            walk(filesDir, 0)
-            builder.toString()
+            val scan = runCatching {
+                SyncFolderScanner(getApplication<Application>().contentResolver).scan(syncDirUri)
+            }.getOrNull()
+            if (scan == null || !scan.isComplete) return@withContext ""
+            scan.books
+                .sortedBy { it.relativePath }
+                .joinToString("|") { "${it.relativePath}:${it.lastModified}:${it.size}" }
         }
     }
 
@@ -415,7 +399,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
                 
                 setSetting(PropNames.App.SYNC_DIR, uri.toString())
-                
+                requestSync(true)
+
                 Toast.makeText(context, context.getString(R.string.sync_folders_created, created.joinToString(", ")), Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
@@ -525,7 +510,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun loadFontFamilies() {
-        viewModelScope.launch {
+        // The first lease starts the engine and reads all system fonts
+        viewModelScope.launch(Dispatchers.IO) {
             val engineAcc = ReaderEngineObjectsAccessor.leaseEngineObjects()
             val fonts = engineAcc.crEngineNGBinding?.getFontFaceList()?.toList() ?: emptyList()
             val monoFonts = engineAcc.crEngineNGBinding?.getFontFaceListFiltered(
@@ -1478,33 +1464,29 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         onSuccess()
     }
 
+    /**
+     * Start synchronization immediately, without waiting for further changes in the folder.
+     */
     fun syncNow(forceImport: Boolean = false) {
-        requestSync(forceImport)
+        performSyncNow(forceImport)
     }
 
     private fun performSyncNow(forceImport: Boolean) {
         val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
-        if (syncDirUriString.isNotEmpty()) {
-            try {
-                val syncDirUri = Uri.parse(syncDirUriString)
-                val root = DocumentFile.fromTreeUri(getApplication(), syncDirUri)
-                val filesDir = root?.findFile("files")
-                if (filesDir != null && filesDir.isDirectory) {
-                    libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
-                        override fun run(binder: LibraryProcessingBinder) {
-                            binder.indexFolderUri(filesDir.uri, forceImport)
-                        }
-                    })
-                } else {
-                    log.error("Sync directory 'files' folder not found")
-                }
-            } catch (e: Exception) {
-                log.error("Failed to start sync: $e")
+        if (syncDirUriString.isEmpty())
+            return
+        libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+            override fun run(binder: LibraryProcessingBinder) {
+                binder.syncFolder(Uri.parse(syncDirUriString), forceImport)
             }
-        }
+        })
     }
 
-    fun setupSyncFolder(uri: Uri) {
+    /**
+     * @param startSync false if the caller starts the synchronization itself
+     * @return true if the folder can be used
+     */
+    fun setupSyncFolder(uri: Uri, startSync: Boolean = true): Boolean {
         val context = getApplication<Application>()
         try {
             val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -1513,9 +1495,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             log.warn("Failed to persist sync directory permission", e)
         }
 
-        val root = DocumentFile.fromTreeUri(context, uri) ?: return
-        if (!root.isDirectory) return
-        
+        val root = DocumentFile.fromTreeUri(context, uri) ?: return false
+        if (!root.isDirectory) return false
+
         val files = root.findFile("files") ?: root.createDirectory("files")
         val removed = root.findFile("removed") ?: root.createDirectory("removed")
         val backup = root.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
@@ -1526,13 +1508,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (files != null && removed != null && backup != null && autoBackup != null && images != null && audio != null) {
             setSetting(PropNames.App.SYNC_DIR, uri.toString())
             root.findFile("logs") ?: root.createDirectory("logs")
+            if (startSync)
+                requestSync(true)
             BackgroundThread.postGUI {
                 Toast.makeText(getApplication(), R.string.sync_folder_setup_successful, Toast.LENGTH_SHORT).show()
             }
+            return true
         } else {
             BackgroundThread.postGUI {
                 Toast.makeText(getApplication(), R.string.failed_to_setup_sync_folder, Toast.LENGTH_LONG).show()
             }
+            return false
         }
     }
 

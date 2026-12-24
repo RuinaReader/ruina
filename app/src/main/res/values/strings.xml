@@ -852,4 +852,40 @@
     <string name="add_author">Add author</string>
     <string name="suggested_authors">Suggested authors</string>
     <string name="show_less">Show less</string>
+
+    <!-- Import -->
+    <string name="import_title">Add books</string>
+    <string name="import_sync_folder_description">Books in this folder, and in any folder inside it, are added to your library.</string>
+    <string name="import_other_ways">Other ways to add books</string>
+    <string name="import_copy_folder_title">Copy a folder</string>
+    <string name="import_copy_folder_description">Copies every book in the folder into YAReader. %d copied so far.</string>
+    <string name="import_copy_file_title">Copy one book</string>
+    <string name="import_copy_file_description">Copies a single file into YAReader.</string>
+    <string name="import_link_folder_title">Link a folder once</string>
+    <string name="import_link_folder_description">Adds the books where they are, without copying. New books added later are not picked up.</string>
+    <string name="import_fonts_title">Fonts</string>
+    <string name="import_fonts_action_title">Add fonts</string>
+    <string name="import_fonts_action_description">Copies the fonts in a folder into YAReader. %d added so far.</string>
+    <string name="import_permission_needed">Needs access to all files. Tap to allow it.</string>
+    <string name="import_running">Importing…</string>
+    <string name="import_finished">Import finished</string>
+    <string name="import_nothing_new">Nothing new to import</string>
+    <string name="import_nothing_found">No books found here</string>
+    <string name="import_stopped">Import stopped</string>
+    <string name="import_not_finished">Import didn\'t work</string>
+    <string name="import_count_added">Added: %d</string>
+    <string name="import_count_updated">Updated: %d</string>
+    <string name="import_count_known">Already in your library: %d</string>
+    <string name="import_count_failed">Couldn\'t be added: %d</string>
+    <string name="import_reason_damaged">The file is damaged, copy-protected or not really a book</string>
+    <string name="import_reason_read">The file couldn\'t be read</string>
+    <string name="import_reason_save">Couldn\'t be saved to the library</string>
+    <string name="import_reason_pdf">This version of YAReader can\'t open PDF files</string>
+    <string name="import_error_folder">YAReader couldn\'t read this folder, or part of it. Choose the folder again to give it access.</string>
+    <string name="import_error_busy">Another import is already running. Wait for it to finish, then try again.</string>
+    <string name="library_empty_title">No books yet</string>
+    <string name="library_empty_message">Choose the folder where you keep your books, or add them one by one.</string>
+    <string name="library_empty_action">Add books</string>
+    <string name="library_no_matches_title">No matching books</string>
+    <string name="library_no_matches_message">Try another search, or clear the filters.</string>
 </resources>

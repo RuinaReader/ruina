@@ -120,6 +120,7 @@ fun LibraryScreen(
     onToggleIncognito: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenBrowse: () -> Unit,
+    onRefreshLibrary: () -> Unit,
     onOpenAudiobookOverview: (Long) -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
@@ -220,7 +221,8 @@ fun LibraryScreen(
                     isSelectionMode = isLibrarySelectionMode,
                     onSelectionModeChanged = { isLibrarySelectionMode = it },
                     onOpenImport = onOpenImport,
-                    onOpenBrowse = onOpenBrowse
+                    onOpenBrowse = onOpenBrowse,
+                    onRefreshLibrary = onRefreshLibrary
                 )
                 2 -> {
                     if (audiobooksEnabled) {
@@ -414,11 +416,12 @@ private fun LibraryTabScreen(
     isSelectionMode: Boolean,
     onSelectionModeChanged: (Boolean) -> Unit,
     onOpenImport: () -> Unit,
-    onOpenBrowse: () -> Unit
+    onOpenBrowse: () -> Unit,
+    onRefreshLibrary: () -> Unit
 ) {
     var isFabExpanded by remember { mutableStateOf(false) }
     val isLoading by viewModel.isLoading.collectAsState()
-    val refreshState = rememberPullRefreshState(isLoading, onRefresh = { viewModel.requestLibraryRefresh() })
+    val refreshState = rememberPullRefreshState(isLoading, onRefresh = onRefreshLibrary)
     LaunchedEffect(isSelectionMode) {
         if (isSelectionMode) {
             isFabExpanded = false
@@ -434,7 +437,8 @@ private fun LibraryTabScreen(
             onOpenBookInfo = onOpenBookInfo,
             onOpenSeries = onOpenSeries,
             onDeleteBooks = onDeleteBooks,
-            onSelectionModeChanged = onSelectionModeChanged
+            onSelectionModeChanged = onSelectionModeChanged,
+            onOpenImport = onOpenImport
         )
 
         PullRefreshIndicator(

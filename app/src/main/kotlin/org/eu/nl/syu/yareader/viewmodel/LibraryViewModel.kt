@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.library.LibraryProcessingService
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
@@ -138,6 +139,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             libraryRefreshRequests.collectLatest {
                 refreshLibraryData()
+            }
+        }
+        viewModelScope.launch {
+            LibraryProcessingService.libraryChanges.collect {
+                requestLibraryRefresh()
             }
         }
         loadPersistedSorting()

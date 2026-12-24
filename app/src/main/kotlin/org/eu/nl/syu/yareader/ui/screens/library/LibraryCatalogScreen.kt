@@ -79,12 +79,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
@@ -101,6 +103,41 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+
+/**
+ * Scrollable, so that the library can be refreshed by pulling down here too.
+ */
+@Composable
+private fun EmptyCatalogMessage(isLibraryEmpty: Boolean, onOpenImport: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 32.dp, vertical = 96.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(
+                if (isLibraryEmpty) R.string.library_empty_title else R.string.library_no_matches_title
+            ),
+            style = MaterialTheme.typography.titleLarge
+        )
+        Text(
+            text = stringResource(
+                if (isLibraryEmpty) R.string.library_empty_message else R.string.library_no_matches_message
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        if (isLibraryEmpty) {
+            FilledTonalButton(onClick = onOpenImport) {
+                Text(stringResource(R.string.library_empty_action))
+            }
+        }
+    }
+}
 
 private data class CatalogListEntry(
     val selectionKey: String,
@@ -121,7 +158,8 @@ fun LibraryCatalogScreen(
     onOpenBookInfo: (BookInfo) -> Unit,
     onOpenSeries: (BookInfo) -> Unit,
     onDeleteBooks: (Collection<BookInfo>) -> Unit,
-    onSelectionModeChanged: (Boolean) -> Unit
+    onSelectionModeChanged: (Boolean) -> Unit,
+    onOpenImport: () -> Unit
 ) {
     val books by viewModel.catalogBooks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -408,6 +446,11 @@ fun LibraryCatalogScreen(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
+            } else if (books.isEmpty()) {
+                EmptyCatalogMessage(
+                    isLibraryEmpty = allBooks.isEmpty(),
+                    onOpenImport = onOpenImport
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),

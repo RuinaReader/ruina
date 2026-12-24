@@ -867,6 +867,11 @@ open class LibraryActivity : AppCompatActivity() {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_BROWSE")
                                         navController.navigate(ROUTE_BROWSE)
                                     },
+                                    onRefreshLibrary = {
+                                        libraryViewModel.requestLibraryRefresh()
+                                        // Look for new books too; the library is refreshed again if there are any
+                                        settingsViewModel.syncNow()
+                                    },
                                     onOpenAudiobookOverview = { bookId ->
                                         if (audiobooksEnabled != "0") {
                                             navController.navigate(AudiobookOverviewRoute(bookId))
@@ -1338,16 +1343,12 @@ open class LibraryActivity : AppCompatActivity() {
                         }
 
                         composable(ROUTE_IMPORT) {
-                            Surface(
-                                modifier = Modifier.fillMaxSize().padding(
-                                    top = if (showIncognitoStrip) 0.dp else 0.dp
-                                )
-                            ) {
-                                ImportScreen(
-                                    activity = this@LibraryActivity,
-                                    onLibraryRefresh = { libraryViewModel.requestLibraryRefresh() }
-                                )
-                            }
+                            ImportScreen(
+                                activity = this@LibraryActivity,
+                                showIncognitoStrip = showIncognitoStrip,
+                                onBack = { navController.popBackStack() },
+                                onLibraryRefresh = { libraryViewModel.requestLibraryRefresh() }
+                            )
                         }
 
                         composable(ROUTE_BROWSE) {
