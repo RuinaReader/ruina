@@ -538,7 +538,10 @@ open class LibraryActivity : AppCompatActivity() {
         val initialBookPathRaw = intent?.getStringExtra(EXTRA_INITIAL_BOOK_PATH)
             ?: savedInstanceState?.getString(EXTRA_INITIAL_BOOK_PATH)
         val restoredReaderPathRaw = savedInstanceState?.getString(STATE_ROUTE_READER_PATH)
-        val restoredReaderStartPosRaw = savedInstanceState?.getString(STATE_ROUTE_READER_START_POS)
+        // Forgotten as soon as the reader has it
+        var restoredReaderStartPos = savedInstanceState?.getString(STATE_ROUTE_READER_START_POS)
+        // Back after a rotation or a restore: the navigation knows which screen was open, nothing starts again
+        val isNavigationRestored = savedInstanceState?.getBoolean(STATE_STARTUP_DONE) == true
         val initialBookIdRaw =
             if (intent?.hasExtra(EXTRA_INITIAL_BOOK_ID) == true)
                 intent.getLongExtra(EXTRA_INITIAL_BOOK_ID, -1L)
@@ -718,7 +721,7 @@ open class LibraryActivity : AppCompatActivity() {
 
             LaunchedEffect(startupState.isReady, mStartupMode) {
                 if (!startupState.isReady || mStartupMode != ReaderStartupMode.LAST_BOOK) return@LaunchedEffect
-                if (mReaderRouteState.value != null) return@LaunchedEffect
+                if (mReaderRouteState.value != null || isNavigationRestored) return@LaunchedEffect
 
                 log.info("startup-last-book: resolving current book; fullscreen=$mFullscreen")
                 readerViewModel.resolvingLastBook.value = true
@@ -812,17 +815,12 @@ open class LibraryActivity : AppCompatActivity() {
             ) {
                 if (!startupState.isReady || mStartupMode == ReaderStartupMode.LAST_BOOK) return@LaunchedEffect
 
-                val shouldOpenReader = !restoredReaderPathRaw.isNullOrEmpty() ||
-                    (!initialBookPathRaw.isNullOrEmpty() &&
-                        (initialRouteRaw == LibraryRoutes.Reader || initialRouteRaw == LibraryRoutes.Search))
+                val shouldOpenReader = !isNavigationRestored && !initialBookPathRaw.isNullOrEmpty() &&
+                    (initialRouteRaw == LibraryRoutes.Reader || initialRouteRaw == LibraryRoutes.Search)
 
                 if (shouldOpenReader && mReaderRouteState.value == null) {
                     readerViewModel.resolvingLastBook.value = false
-                    val routePath = when {
-                        !restoredReaderPathRaw.isNullOrEmpty() -> restoredReaderPathRaw
-                        !initialBookPathRaw.isNullOrEmpty() -> initialBookPathRaw
-                        else -> null
-                    }
+                    val routePath = initialBookPathRaw
                     if (!routePath.isNullOrEmpty()) {
                         val readerRoute = ReaderRoute(
                             filePath = routePath,
@@ -832,11 +830,7 @@ open class LibraryActivity : AppCompatActivity() {
                         )
                         mReaderRouteState.value = readerRoute
                         applyWindowInsets()
-                        // After a rotation it is the current book already, under the name the library has for it
-                        if (restoredReaderPathRaw.isNullOrEmpty()) setCurrentBook(routePath)
-                        if (!restoredReaderStartPosRaw.isNullOrEmpty() && routePath == restoredReaderPathRaw) {
-                            mRouteReaderRestoreStartPos = restoredReaderStartPosRaw
-                        }
+                        setCurrentBook(routePath)
                         if (initialRouteRaw == LibraryRoutes.Search) {
                             readerViewModel.searchBookInfo.value = BookInfo(routePath)
                         }
@@ -844,7 +838,7 @@ open class LibraryActivity : AppCompatActivity() {
                     }
                 }
 
-                if (!initialBookPathRaw.isNullOrEmpty() && initialRouteRaw == LibraryRoutes.BookInfo) {
+                if (!isNavigationRestored && !initialBookPathRaw.isNullOrEmpty() && initialRouteRaw == LibraryRoutes.BookInfo) {
                     navController.navigate(
                         BookInfoRoute(
                             filePath = initialBookPathRaw,
@@ -1541,6 +1535,16 @@ open class LibraryActivity : AppCompatActivity() {
 
                         composable<ReaderRoute> { backStackEntry ->
                             val route = backStackEntry.toRoute<ReaderRoute>()
+                            // After a rotation or a restore this screen is back before anything else knows which
+                            // book it shows. Only once: when the reader is closed it has no book any more.
+                            remember(route) {
+                                if (mReaderRouteState.value == null) {
+                                    mReaderRouteState.value = route
+                                    mRouteReaderRestoreStartPos = restoredReaderStartPos
+                                }
+                                restoredReaderStartPos = null
+                                route
+                            }
                             // Sync Activity-level state with navigation arguments
                             LaunchedEffect(route.filePath, route.pageNo) {
                                 if (mReaderRouteState.value?.filePath != route.filePath ||
@@ -1970,7 +1974,7 @@ open class LibraryActivity : AppCompatActivity() {
         followStartupOpening(opensFile = initialRouteRaw == LibraryRoutes.Reader && !initialBookPathRaw.isNullOrEmpty())
 
         mFullscreen = initialFullscreen
-        readerViewModel.resolvingLastBook.value = (startupModeParsed == ReaderStartupMode.LAST_BOOK)
+        readerViewModel.resolvingLastBook.value = startupModeParsed == ReaderStartupMode.LAST_BOOK && !isNavigationRestored
 
         mRouteOpenFileSelectorResultLauncher =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -2137,6 +2141,10 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(EXTRA_STARTUP_MODE, mStartupMode.name)
+        outState.putBoolean(
+            STATE_STARTUP_DONE,
+            startupViewModel.uiState.value.isReady && !readerViewModel.resolvingLastBook.value
+        )
         mRouteReaderLoadedPath?.let { path ->
             outState.putString(STATE_ROUTE_READER_PATH, path)
             outState.putString(EXTRA_INITIAL_ROUTE, LibraryRoutes.Reader)
@@ -3019,6 +3027,10 @@ open class LibraryActivity : AppCompatActivity() {
         private const val OVERVIEW_PRELOAD_DELAY_MS = 5000L
         private const val DB_STARTUP_TIMEOUT_MS = 15_000L
         private const val PAGE_DRAWN_TIMEOUT_MS = 1_500L
+
+        /** Longer than the opening animation, so most books are open by then. */
+        private const val SLOW_BOOK_MS = 2_500L
+        private const val STATE_STARTUP_DONE = "startupDone"
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
         const val TABS_COUNT = 4
@@ -3097,6 +3109,14 @@ open class LibraryActivity : AppCompatActivity() {
                 mStartupSettled.value = true
                 return@launch
             }
+            val showProgress = launch {
+                // The picture of the last page is better than the progress of a big book, but an empty page is not
+                if (mStartupOpening?.lastBook != null) return@launch
+                snapshotFlow { mReaderRouteState.value }.first { it != null }
+                delay(SLOW_BOOK_MS)
+                mStartupOpening?.reveal()
+                mStartupSettled.value = true
+            }
             val readerRoute = snapshotFlow {
                 val route = mReaderRouteState.value
                 val loading = readerViewModel.bookLoadingState.value
@@ -3108,6 +3128,7 @@ open class LibraryActivity : AppCompatActivity() {
                 }
                 settled to route
             }.first { it.first }.second
+            showProgress.cancel()
             val lastBook = mStartupOpening?.lastBook
             if (lastBook != null && lastBook.path != readerRoute?.filePath) {
                 LastBookSnapshot.clear(this@LibraryActivity)
@@ -3196,9 +3217,14 @@ open class LibraryActivity : AppCompatActivity() {
         opening ?: return
         opening.play(showContent = {}, finished = { if (mStartupOpening === opening) forgetOpening() })
         lifecycleScope.launch {
-            val state = snapshotFlow { readerViewModel.bookLoadingState.value }
-                .first { !it.visible || it.isComplete || it.isFailed }
-            if (state.isComplete) {
+            val state = withTimeoutOrNull(SLOW_BOOK_MS) {
+                snapshotFlow { readerViewModel.bookLoadingState.value }
+                    .first { !it.visible || it.isComplete || it.isFailed }
+            }
+            if (state == null) {
+                // A big book: better to see how far it is than to look at an empty page
+                opening.reveal()
+            } else if (state.isComplete) {
                 awaitPageDrawn()
                 opening.reveal()
             } else {

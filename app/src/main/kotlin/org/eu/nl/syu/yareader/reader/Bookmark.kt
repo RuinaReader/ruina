@@ -27,6 +27,8 @@ package org.eu.nl.syu.yareader.reader
 
 import android.os.Parcel
 import android.os.Parcelable
+import kotlin.math.abs
+import kotlin.math.max
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
 class Bookmark @org.eu.nl.syu.yareader.engine.UsedInJNI constructor() : Parcelable {
@@ -160,6 +162,22 @@ class Bookmark @org.eu.nl.syu.yareader.engine.UsedInJNI constructor() : Parcelab
     /** Whether both are at the same place in the text, and that place is shown to the user in the same way. */
     fun isSamePlaceAs(other: Bookmark): Boolean =
         startPos == other.startPos && posText == other.posText && percent == other.percent
+
+    /**
+     * Whether the numbers of this position only differ from those of [stored] because the book has been laid
+     * out again: after a rotation or with another text size the same place is on another page.
+     *
+     * Progress can also be typed in, "659/659" for a book that was finished elsewhere. Then the place in the
+     * text is still the old one and far away from those numbers, and what the user has entered must stay.
+     */
+    fun isNewLayoutOf(stored: Bookmark): Boolean {
+        val pages = pageCountOf(posText) ?: return false
+        return pages != pageCountOf(stored.posText) && abs(percent - stored.percent) <= max(500, 10000 / pages)
+    }
+
+    /** The second number of "42/300". */
+    private fun pageCountOf(counter: String?): Int? =
+        counter?.substringAfter('/', "")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
     override fun equals(other: Any?): Boolean {
         if (this === other)

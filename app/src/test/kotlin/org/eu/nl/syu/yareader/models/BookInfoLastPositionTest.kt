@@ -40,6 +40,23 @@ class BookInfoLastPositionTest {
     }
 
     @Test
+    fun progressThatWasTypedInStays() {
+        val book = BookInfo().apply { setLastPosition(position("659/659", 10000, 1)) }
+        book.setLastPosition(position("1/659", 0, 2))
+        assertEquals("659/659", book.lastPosition?.posText)
+        book.setLastPosition(position("1/440", 0, 3))
+        assertEquals("659/659", book.lastPosition?.posText)
+        assertEquals(10000, book.lastPosition?.percent)
+    }
+
+    @Test
+    fun anotherPlaceReplacesProgressThatWasTypedIn() {
+        val book = BookInfo().apply { setLastPosition(position("659/659", 10000, 1)) }
+        book.setLastPosition(position("2/659", 15, 2).apply { startPos = "/body/p[9]/text().0" })
+        assertEquals("2/659", book.lastPosition?.posText)
+    }
+
+    @Test
     fun samePositionIsNotStoredAgain() {
         val book = BookInfo().apply { setLastPosition(position("42/300", 1400, 1)) }
         book.setLastPosition(position("42/300", 1400, 2))
