@@ -33,6 +33,7 @@ import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
+import org.eu.nl.syu.yareader.models.FileInfo
 import kotlin.coroutines.suspendCoroutine
 
 /**
@@ -145,7 +146,10 @@ class SyncFolderImporter(
 
     private fun isFileInPlace(book: BookInfo, foundPaths: Set<String>): Boolean {
         val path = book.fileInfo.pathNameWA.orEmpty()
-        return if (path.startsWith(STREAM_PREFIX)) path in foundPaths else book.isBookFileExists(context)
+        return if (path.startsWith(STREAM_PREFIX))
+            path.substringBefore(FileInfo.ARC_SEPARATOR) in foundPaths
+        else
+            book.isBookFileExists(context)
     }
 
     private suspend fun <T> onEngineThread(block: () -> T): T = suspendCoroutine { continuation ->
