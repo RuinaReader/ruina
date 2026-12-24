@@ -114,7 +114,7 @@
     <string name="action_increase_text_size">Увеличить размер текста</string>
     <string name="text_color">Цвет текста</string>
     <string name="background_style">Стиль фона</string>
-    <string name="image">изображение</string>
+    <string name="image">Изображение</string>
     <string name="background_image">Фоновое изображение</string>
     <string name="allow_embedded_document_styles">Разрешить встроенные стили документа</string>
     <string name="allow_embedded_document_fonts">Разрешить встроенные шрифты документа</string>
@@ -183,6 +183,9 @@
     <string name="specify_bottom_indent">Указать нижний отступ</string>
     <string name="increase_bottom_indent">Увеличить нижний отступ</string>
     <string name="format_number_px">%d px</string>
+    <string name="bookmarks_empty_title">Закладок пока нет</string>
+    <string name="bookmarks_empty_message">Отметьте страницу этой книги, и она появится здесь.</string>
+    <string name="bookmarks_empty_all_message">Отметьте страницу во время чтения, и она появится здесь.</string>
     <string name="format_number_percent">%d %%</string>
     <string name="format_font_size_str_pt">%s пт</string>
     <string name="format_font_spec">%1$s; %2$s пт</string>
@@ -552,6 +555,10 @@
         <item>кто-то оставил свет в окне.</item>
     </string-array>
     <string name="book_colors">Из вашей книги</string>
+    <string name="opening_animation">Анимация открытия</string>
+    <string name="opening_animation_all">История и книги</string>
+    <string name="opening_animation_books">Только книги</string>
+    <string name="opening_animation_off">Выключена</string>
     <string name="startup_retry">Попробовать снова</string>
     <string name="startup_failed_title">Не удалось открыть библиотеку</string>
     <string name="startup_failed_message">Ваши книги и прогресс чтения остались на устройстве.</string>
@@ -577,4 +584,24 @@
     <string name="book_continue_from_page">Продолжить со страницы %1$d</string>
     <string name="book_start_reading">Начать чтение</string>
     <string name="book_edit">Изменить</string>
+
+    <!-- The menu and the text settings of the reader -->
+    <string name="reader_text_settings">Текст</string>
+    <string name="reader_add_bookmark">Закладка</string>
+    <string name="reader_paper_white">Белая</string>
+    <string name="reader_paper_cream">Кремовая</string>
+    <string name="reader_paper_sepia">Сепия</string>
+    <string name="reader_paper_grey">Серая</string>
+    <string name="reader_paper_night">Ночь</string>
+    <string name="reader_paper_black">Чёрная</string>
+    <string name="reader_margins">Поля</string>
+    <string name="reader_smaller_text">Мельче</string>
+    <string name="reader_larger_text">Крупнее</string>
+    <string name="reader_all_text_settings">Все настройки текста</string>
+    <string name="reader_tab_colors">Цвета</string>
+    <string name="reader_tab_font">Шрифт</string>
+    <string name="reader_tab_rendering">Отрисовка</string>
+    <string name="reader_tab_header">Заголовок</string>
+    <string name="reader_tab_document">Документ</string>
+    <string name="incognito_mode_summary">То, что вы сейчас читаете, не запоминается</string>
 </resources>

@@ -29,6 +29,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -167,6 +168,34 @@ fun BookTheme(tint: BookTint?, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme) {
         CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
     }
+}
+
+/**
+ * For what lies on the page of a book: made of the same [paper], also when that is dark in a light app
+ * or the other way round.
+ */
+@Composable
+fun PaperTheme(paper: Color, content: @Composable () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val scheme = remember(paper, accent) { paperColorScheme(paper, accent) }
+    CompositionLocalProvider(LocalIsDarkTheme provides (paper.luminance() < .5f)) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
+}
+
+private fun paperColorScheme(paper: Color, accent: Color): ColorScheme {
+    val ground = Hct.fromInt(paper.toArgb())
+    val ink = Hct.fromInt(accent.toArgb())
+    val neutral = min(ground.chroma, 12.0)
+    val scheme = DynamicScheme(
+        ground, Variant.TONAL_SPOT, paper.luminance() < .5f, 0.0,
+        TonalPalette.fromHueAndChroma(ink.hue, ink.chroma),
+        TonalPalette.fromHueAndChroma(ink.hue, min(ink.chroma, 18.0)),
+        TonalPalette.fromHueAndChroma(ink.hue, min(ink.chroma, 36.0)),
+        TonalPalette.fromHueAndChroma(ground.hue, neutral),
+        TonalPalette.fromHueAndChroma(ground.hue, neutral + 2.0)
+    )
+    return scheme.toColorScheme()
 }
 
 /** Whether the app is dark now: the user can choose that apart from the system. */

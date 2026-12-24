@@ -26,48 +26,28 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.FileUpload
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.NotInterested
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
@@ -75,34 +55,29 @@ import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.components.RibbonDestination
 import org.eu.nl.syu.yareader.ui.components.RibbonNavigationBar
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
 
@@ -382,93 +357,4 @@ private fun ExpandableLibraryFabMenu(
             icon = { Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null) }
         )
     }
-}
-
-@Composable
-private fun MoreScreen(
-    incognitoMode: Boolean,
-    onToggleIncognito: () -> Unit,
-    onShowBookmarks: () -> Unit,
-    onShowHistory: () -> Unit,
-    onShowSettings: () -> Unit,
-    onShowAbout: () -> Unit,
-    onShowDebug: () -> Unit
-) {
-    val items = listOfNotNull(
-        MoreItem(stringResource(R.string.incognito_mode), Icons.Outlined.VisibilityOff, onToggleIncognito, trailingSwitch = true, switchChecked = incognitoMode),
-        MoreItem(stringResource(R.string.action_bookmarks), Icons.Outlined.Bookmark, onShowBookmarks),
-        MoreItem(stringResource(R.string.reading_history), Icons.Outlined.History, onShowHistory),
-        MoreItem(stringResource(R.string.action_settings), Icons.Outlined.Settings, onShowSettings),
-        MoreItem(stringResource(R.string.title_activity_about), Icons.Outlined.Info, onShowAbout),
-        if (BuildConfig.DEBUG) MoreItem(stringResource(R.string.title_debug), Icons.Outlined.BugReport, onShowDebug) else null
-    )
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(0.dp, 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Surface(
-                modifier = Modifier.size(108.dp),
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_logo),
-                        contentDescription = stringResource(R.string.app_name),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
-
-        WavyHorizontalDivider(
-            modifier = Modifier.fillMaxWidth().height(10.dp)
-        )
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            items(items) { item ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = item.onClick),
-                   colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background)
-                ) {
-                    ListItem(
-                        modifier = Modifier.padding(8.dp, 0.dp),
-                        headlineContent = { Text(item.label) },
-                        leadingContent = {
-                            Icon(imageVector = item.icon, contentDescription = item.label, tint = MaterialTheme.colorScheme.primary)
-                        },
-                        trailingContent = {
-                            if (item.trailingSwitch) {
-                                Switch(
-                                    checked = item.switchChecked,
-                                    onCheckedChange = { item.onClick() }
-                                )
-                            }
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-private data class MoreItem(
-    val label: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val onClick: () -> Unit,
-    val trailingSwitch: Boolean = false,
-    val switchChecked: Boolean = false
-)
-
-private fun formatDuration(millis: Long): String {
-    val seconds = millis / 1000
-    val hours = seconds / 3600
-    val minutes = (seconds % 3600) / 60
-    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }

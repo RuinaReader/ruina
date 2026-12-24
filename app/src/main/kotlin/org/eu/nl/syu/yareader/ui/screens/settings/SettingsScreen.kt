@@ -840,6 +840,13 @@ fun AppearanceSettings(viewModel: SettingsViewModel) {
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME_COLOR, it) }
             )
 
+            ListPreference(
+                title = stringResource(R.string.opening_animation),
+                currentValue = SettingsManager.OpeningAnimation.fromCode(properties.getProperty(PropNames.App.OPENING_ANIMATION)).code,
+                entries = SettingsManager.OpeningAnimation.entries.associate { it.code to stringResource(it.nameResId) },
+                onValueChange = { viewModel.setSetting(PropNames.App.OPENING_ANIMATION, it) }
+            )
+
             OverviewPaletteSwatchPreference(
                 currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, SettingsManager.OverviewPaletteSwatch.MUTED.code),
                 onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, it) }

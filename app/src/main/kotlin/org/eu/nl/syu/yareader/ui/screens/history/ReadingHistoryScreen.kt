@@ -21,12 +21,14 @@ package org.eu.nl.syu.yareader.ui.screens.history
 import android.annotation.SuppressLint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -39,27 +41,32 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.reader.ReadingSession
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
-import org.eu.nl.syu.yareader.db.awaitFindBooks
-import org.eu.nl.syu.yareader.db.awaitBookReadingHistory
-import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
-import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.awaitBookReadingHistory
+import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
+import org.eu.nl.syu.yareader.db.awaitFindBooks
+import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.ReadingSession
+import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 
 data class DayStats(val label: String, val dayStart: Long, val segments: List<Pair<Long, Long>>)
 
@@ -70,30 +77,17 @@ class CombinedSession(
     val lastStartTime: Long
 )
 
-// Standard colors port
-private val standardColors = listOf(
-    Color(0xFF4285F4), // Blue
-    Color(0xFFEA4335), // Red
-    Color(0xFFFBBC05), // Yellow
-    Color(0xFF34A853), // Green
-    Color(0xFFAA00FF), // Purple
-    Color(0xFFFF6D00), // Orange
-    Color(0xFF00B8D4), // Cyan
-    Color(0xFFD81B60), // Pink
-    Color(0xFF1E88E5), // Light Blue
-    Color(0xFF43A047), // Dark Green
-    Color(0xFFF4511E), // Deep Orange
-    Color(0xFFFB8C00), // Amber
-    Color(0xFF3949AB), // Indigo
-    Color(0xFF8E24AA), // Dark Purple
-    Color(0xFFC0CA33)  // Lime
-)
+/** Bookcloth, in an order in which neighbours can be told apart without seeing red or green. */
+private val CLOTHS = listOf(0xFF008F99, 0xFFB8452F, 0xFF3A5FAE, 0xFFBF7F12, 0xFF7B4B9E, 0xFF2F8054).map { Color(it) }
+private val CLOTHS_DARK = listOf(0xFF00A0AC, 0xFFD0634B, 0xFF5F82D6, 0xFFC08A2B, 0xFF9A6BC4, 0xFF3F9A68).map { Color(it) }
 
-private val bookColors = mutableMapOf<Long, Color>()
-private fun getBookColor(bookId: Long): Color {
-    return bookColors.getOrPut(bookId) {
-        standardColors[bookColors.size % standardColors.size]
-    }
+/** A colour for each book that was read in the week; there are more books than colours only in very busy weeks. */
+@Composable
+private fun rememberCloths(week: List<DayStats>): (Long) -> Color {
+    val cloths = if (LocalIsDarkTheme.current) CLOTHS_DARK else CLOTHS
+    val other = MaterialTheme.colorScheme.outline
+    val order = remember(week) { week.flatMap { it.segments }.map { it.first }.distinct() }
+    return remember(order, cloths, other) { { id -> cloths.getOrNull(order.indexOf(id)) ?: other } }
 }
 
 private fun formatDuration(millis: Long): String {
@@ -139,6 +133,8 @@ fun ReadingHistoryScreen(
         calculateChartData(readingSessions, weekOffset)
     }
 
+    val cloths = rememberCloths(chartData)
+
     LaunchedEffect(dbServiceAccessor, bookId) {
         val sessions = when {
             dbServiceAccessor == null -> emptyList()
@@ -153,7 +149,7 @@ fun ReadingHistoryScreen(
         contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
-                title = { Text(if (bookId != null) "${stringResource(R.string.reading_history)} (Book)" else stringResource(R.string.reading_history)) },
+                title = { Text(stringResource(R.string.reading_history)) },
                 windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -203,10 +199,11 @@ fun ReadingHistoryScreen(
 
             ReadingChart(
                 data = chartData,
+                clothOf = cloths,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
-                    .padding(horizontal = 16.dp)
+                    .height(220.dp)
+                    .padding(horizontal = 12.dp)
                     .pointerInput(Unit) {
                         var dragAmount = 0f
                         detectHorizontalDragGestures(
@@ -231,8 +228,6 @@ fun ReadingHistoryScreen(
                     selectedDayStart = if (selectedDayStart == dayStats.dayStart) null else dayStats.dayStart
                 }
             )
-
-            HorizontalDivider()
 
             selectedDayStart?.let { dayStart ->
                 val selectedDay = chartData.firstOrNull { it.dayStart == dayStart }
@@ -273,11 +268,12 @@ fun ReadingHistoryScreen(
                     HistoryItemView(
                         item = item,
                         bookId = bookId,
+                        cloth = cloths(item.bookId),
                         bookTitleCache = bookTitleCache,
                         dbServiceAccessor = dbServiceAccessor,
                         onLongPress = { sessionToDelete = item }
                     )
-                    HorizontalDivider()
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 28.dp))
                 }
             }
         }
@@ -324,135 +320,85 @@ fun ReadingHistoryScreen(
 fun HistoryItemView(
     item: CombinedSession,
     bookId: Long?,
+    cloth: Color,
     bookTitleCache: MutableMap<Long, String>,
     dbServiceAccessor: DBServiceAccessor?,
     onLongPress: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onLongPress = { onLongPress() }
-                )
-            }
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(text = item.dayLabel, style = MaterialTheme.typography.titleMedium)
-
-            val totalSeconds = item.duration / 1000
-            val hours = totalSeconds / 3600
-            val minutes = (totalSeconds % 3600) / 60
-            val seconds = totalSeconds % 60
-
-            val timeString = if (hours > 0) {
-                String.format(Locale.getDefault(), "%dh %02dm %02ds", hours, minutes, seconds)
-            } else {
-                String.format(Locale.getDefault(), "%dm %02ds", minutes, seconds)
-            }
-            Text(text = timeString, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-        }
-
-        if (bookId == null) {
-            Spacer(modifier = Modifier.height(4.dp))
-            val cachedTitle = bookTitleCache[item.bookId]
-            if (cachedTitle != null) {
-                Text(text = cachedTitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text(text = "Loading title...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LaunchedEffect(item.bookId) {
-                    val title = if (dbServiceAccessor != null) {
-                        val fakeBookInfo = BookInfo().apply { id = item.bookId }
-                        dbServiceAccessor.awaitFindBooks(fakeBookInfo).firstOrNull()?.title ?: "Unknown Book"
-                    } else {
-                        "Unknown Book"
-                    }
-                    bookTitleCache[item.bookId] = title
-                }
-            }
+    val cachedTitle = bookTitleCache[item.bookId]
+    if (bookId == null && cachedTitle == null) {
+        LaunchedEffect(item.bookId) {
+            val found = dbServiceAccessor?.awaitFindBooks(BookInfo().apply { id = item.bookId })?.firstOrNull()
+            bookTitleCache[item.bookId] = found?.title.orEmpty()
         }
     }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(item) { detectTapGestures(onLongPress = { onLongPress() }) }
+            .padding(horizontal = 28.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(width = 10.dp, height = 38.dp).background(cloth, RoundedCornerShape(2.dp)))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                // Nothing for the moment until the title is known
+                text = when {
+                    bookId != null -> item.dayLabel
+                    cachedTitle == null -> ""
+                    else -> cachedTitle.ifBlank { stringResource(R.string.untitled) }
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontFamily = Literata,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (bookId == null) {
+                Text(
+                    text = item.dayLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Text(text = formatDuration(item.duration), style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** The start of the day on which the week begins where the user lives. */
+private fun startOfWeek(weekOffset: Int): Calendar = Calendar.getInstance().apply {
+    val sinceStart = Math.floorMod(get(Calendar.DAY_OF_WEEK) - firstDayOfWeek, 7)
+    add(Calendar.DAY_OF_YEAR, weekOffset * 7 - sinceStart)
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
 }
 
 private fun calculateChartData(sessions: List<ReadingSession>, weekOffset: Int = 0): List<DayStats> {
-    val dayLabels = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-    val stats = mutableListOf<DayStats>()
-
-    val today = Calendar.getInstance()
-    val todayDayOfWeek = today.get(Calendar.DAY_OF_WEEK)
-    val daysFromSunday = todayDayOfWeek - Calendar.SUNDAY
-
-    for (i in 0..6) {
-        val d = Calendar.getInstance()
-        d.add(Calendar.DAY_OF_YEAR, -daysFromSunday + i + (weekOffset * 7))
-        val label = dayLabels[d.get(Calendar.DAY_OF_WEEK) - 1]
-        val dayStart = d.run {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            timeInMillis
-        }
-        val dayEnd = dayStart + 24 * 60 * 60 * 1000L
-
-        val daySessions = sessions.filter { it.startTime in dayStart until dayEnd }
-        val bookGroups = daySessions.groupBy { it.bookId }
+    val nameOfDay = SimpleDateFormat("EEE", Locale.getDefault())
+    val day = startOfWeek(weekOffset)
+    return List(7) {
+        val label = nameOfDay.format(day.time)
+        val dayStart = day.timeInMillis
+        day.add(Calendar.DAY_OF_YEAR, 1)
+        val books = sessions.filter { it.startTime in dayStart until day.timeInMillis }
+            .groupBy { it.bookId }
             .map { (id, list) -> id to list.sumOf { it.duration } }
-
-        stats.add(DayStats(label, dayStart, bookGroups))
+        DayStats(label, dayStart, books)
     }
-    return stats
 }
 
-@SuppressLint("SimpleDateFormat")
 private fun getWeekDateRangeLabel(weekOffset: Int): String {
     val dateFormat = SimpleDateFormat("MMM d", Locale.getDefault())
-    val today = Calendar.getInstance()
-    val todayDayOfWeek = today.get(Calendar.DAY_OF_WEEK)
-    val daysFromSunday = todayDayOfWeek - Calendar.SUNDAY
-
-    val startCal = Calendar.getInstance()
-    startCal.add(Calendar.DAY_OF_YEAR, -daysFromSunday + (weekOffset * 7))
-    startCal.set(Calendar.HOUR_OF_DAY, 0)
-    startCal.set(Calendar.MINUTE, 0)
-    startCal.set(Calendar.SECOND, 0)
-    startCal.set(Calendar.MILLISECOND, 0)
-
-    val endCal = Calendar.getInstance()
-    endCal.add(Calendar.DAY_OF_YEAR, -daysFromSunday + 6 + (weekOffset * 7))
-    endCal.set(Calendar.HOUR_OF_DAY, 0)
-    endCal.set(Calendar.MINUTE, 0)
-    endCal.set(Calendar.SECOND, 0)
-    endCal.set(Calendar.MILLISECOND, 0)
-
-    return "${dateFormat.format(startCal.time)} - ${dateFormat.format(endCal.time)}"
+    val start = startOfWeek(weekOffset)
+    val end = startOfWeek(weekOffset).apply { add(Calendar.DAY_OF_YEAR, 6) }
+    return "${dateFormat.format(start.time)} – ${dateFormat.format(end.time)}"
 }
 
-private fun getWeekStartEndMillis(weekOffset: Int): Pair<Long, Long> {
-    val today = Calendar.getInstance()
-    val todayDayOfWeek = today.get(Calendar.DAY_OF_WEEK)
-    val daysFromSunday = todayDayOfWeek - Calendar.SUNDAY
-
-    val startCal = Calendar.getInstance()
-    startCal.add(Calendar.DAY_OF_YEAR, -daysFromSunday + (weekOffset * 7))
-    startCal.set(Calendar.HOUR_OF_DAY, 0)
-    startCal.set(Calendar.MINUTE, 0)
-    startCal.set(Calendar.SECOND, 0)
-    startCal.set(Calendar.MILLISECOND, 0)
-
-    val endCal = Calendar.getInstance()
-    endCal.add(Calendar.DAY_OF_YEAR, -daysFromSunday + 7 + (weekOffset * 7))
-    endCal.set(Calendar.HOUR_OF_DAY, 0)
-    endCal.set(Calendar.MINUTE, 0)
-    endCal.set(Calendar.SECOND, 0)
-    endCal.set(Calendar.MILLISECOND, 0)
-
-    return startCal.timeInMillis to endCal.timeInMillis
-}
+private fun getWeekStartEndMillis(weekOffset: Int): Pair<Long, Long> =
+    startOfWeek(weekOffset).timeInMillis to startOfWeek(weekOffset + 1).timeInMillis
 
 @SuppressLint("SimpleDateFormat")
 private fun formatSessions(sessions: List<ReadingSession>): List<CombinedSession> {
@@ -468,96 +414,65 @@ private fun formatSessions(sessions: List<ReadingSession>): List<CombinedSession
     }.sortedByDescending { it.lastStartTime }
 }
 
+/** What was read each day, as books that lie on a pile: the longer the thicker. */
 @Composable
 fun ReadingChart(
     data: List<DayStats>,
+    clothOf: (Long) -> Color,
     modifier: Modifier = Modifier,
     onDayClick: (DayStats) -> Unit
 ) {
     if (data.isEmpty()) return
-    val maxDuration = remember(data) {
-        max(1L, data.maxOfOrNull { day -> day.segments.sumOf { it.second } } ?: 1L)
-    }
-
-    val dpToPx = with(LocalDensity.current) { 1.dp.toPx() }
-    val twelveSp = with(LocalDensity.current) { 12.dp.toPx() }
-
-    val leftPadding = 16f * dpToPx
-    val rightPadding = 48f * dpToPx
-    val bottomPadding = 24f * dpToPx
-    val topPadding = 16f * dpToPx
-
+    val longest = remember(data) { data.maxOf { day -> day.segments.sumOf { it.second } } }
+    val text = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val shelf = MaterialTheme.colorScheme.outlineVariant
+    val description = data.filter { it.segments.isNotEmpty() }
+        .joinToString { day -> "${day.label}: ${formatDuration(day.segments.sumOf { it.second })}" }
     Canvas(
-        modifier = modifier.pointerInput(data) {
-            detectTapGestures { tapOffset ->
-                val chartWidth = size.width - leftPadding - rightPadding
-                val barWidth = chartWidth / data.size
-                val index = ((tapOffset.x - leftPadding) / barWidth).toInt()
-                if (index in data.indices) {
-                    onDayClick(data[index])
+        modifier = modifier
+            .semantics { contentDescription = description }
+            .pointerInput(data) {
+                detectTapGestures { tap -> data.getOrNull((tap.x / size.width * data.size).toInt())?.let(onDayClick) }
+            }
+    ) {
+        val slot = size.width / data.size
+        val bookWidth = min(slot * .72f, 40.dp.toPx())
+        val gap = 2.dp.toPx()
+        val labelHeight = 24.dp.toPx()
+        val ground = size.height - labelHeight - 4.dp.toPx()
+        // Above the highest pile there has to be room for its time
+        val height = ground - labelHeight
+        drawLine(shelf, Offset(0f, ground), Offset(size.width, ground), 2.dp.toPx())
+        data.forEachIndexed { index, day ->
+            val center = slot * (index + .5f)
+            var top = ground - 1.dp.toPx()
+            day.segments.sortedByDescending { it.second }.forEach { (book, duration) ->
+                val thickness = max(duration.toFloat() / longest * height, 4.dp.toPx())
+                val cloth = clothOf(book)
+                val left = center - bookWidth / 2
+                val bookHeight = (thickness - gap).coerceAtLeast(gap)
+                drawRoundRect(cloth, Offset(left, top - bookHeight), Size(bookWidth, bookHeight), CornerRadius(3.dp.toPx()))
+                // The bands across its spine
+                if (bookHeight > 10.dp.toPx()) {
+                    for (at in floatArrayOf(.16f, .84f)) {
+                        drawRect(
+                            Color.White.copy(alpha = .38f),
+                            Offset(left + bookWidth * at - 1.dp.toPx(), top - bookHeight), Size(2.dp.toPx(), bookHeight)
+                        )
+                    }
+                }
+                top -= thickness
+            }
+            if (day.segments.isNotEmpty()) {
+                val time = text.measure(formatDuration(day.segments.sumOf { it.second }), labelStyle, maxLines = 1)
+                // A narrow phone has no room for all of them
+                if (time.size.width <= slot) {
+                    drawText(time, topLeft = Offset(center - time.size.width / 2, top - time.size.height - gap))
                 }
             }
-        }
-    ) {
-        val chartWidth = size.width - leftPadding - rightPadding
-        val chartHeight = size.height - bottomPadding - topPadding
-        val baselineY = size.height - bottomPadding
-
-        val barWidth = chartWidth / data.size
-        val barSpacing = barWidth * 0.2f
-        val actualBarWidth = barWidth - barSpacing
-
-        val textPaint = android.graphics.Paint().apply {
-            isAntiAlias = true
-            textSize = twelveSp
-        }
-
-        // Draw scales
-        textPaint.color = android.graphics.Color.GRAY
-        textPaint.textAlign = android.graphics.Paint.Align.LEFT
-
-        val topY = baselineY - chartHeight
-        val maxDurationText = formatDuration(maxDuration)
-        drawContext.canvas.nativeCanvas.drawText(maxDurationText, size.width - rightPadding + 4f, topY + 4f, textPaint)
-
-        val midY = baselineY - (chartHeight / 2)
-        val halfDurationText = formatDuration(maxDuration / 2)
-        drawContext.canvas.nativeCanvas.drawText(halfDurationText, size.width - rightPadding + 4f, midY + 4f, textPaint)
-
-        // Lines
-        drawLine(
-            color = Color.LightGray.copy(alpha = 0.5f),
-            start = Offset(leftPadding, topY),
-            end = Offset(size.width - rightPadding, topY),
-            strokeWidth = dpToPx
-        )
-        drawLine(
-            color = Color.LightGray.copy(alpha = 0.5f),
-            start = Offset(leftPadding, midY),
-            end = Offset(size.width - rightPadding, midY),
-            strokeWidth = dpToPx
-        )
-
-        textPaint.textAlign = android.graphics.Paint.Align.CENTER
-        data.forEachIndexed { index, day ->
-            val x = leftPadding + (index * barWidth) + (barSpacing / 2)
-            var currentY = baselineY
-
-            day.segments.forEach { (bookId, duration) ->
-                val segmentHeight = (duration.toFloat() / maxDuration) * chartHeight
-                val rectColor = getBookColor(bookId)
-
-                drawRoundRect(
-                    color = rectColor,
-                    topLeft = Offset(x, currentY - segmentHeight),
-                    size = Size(actualBarWidth, segmentHeight),
-                    cornerRadius = CornerRadius(4f * dpToPx, 4f * dpToPx)
-                )
-                currentY -= segmentHeight
-            }
-
-            // Label
-            drawContext.canvas.nativeCanvas.drawText(day.label, x + actualBarWidth / 2, size.height - 8f, textPaint)
+            val name = text.measure(day.label, labelStyle, maxLines = 1)
+            drawText(name, topLeft = Offset(center - name.size.width / 2, size.height - labelHeight + gap * 2))
         }
     }
 }

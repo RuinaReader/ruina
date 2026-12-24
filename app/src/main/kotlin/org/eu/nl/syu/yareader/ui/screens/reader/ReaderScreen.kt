@@ -27,6 +27,10 @@ import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,6 +43,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +62,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -65,6 +71,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
@@ -101,6 +108,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.eu.nl.syu.yareader.ui.theme.PaperTheme
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
@@ -244,6 +252,7 @@ fun ReaderScreen(
     isPageHeaderShown: Boolean = false,
     onRequestTocSnapshot: () -> Pair<List<ReaderTocItemUi>, Int>? = { null },
     onRequestGoState: () -> Pair<Int, Int>? = { null },
+    onLoadChapters: suspend () -> List<ReaderTocItemUi> = { emptyList() },
     onRequestTtsState: () -> ReaderTtsUiState? = { null },
     onRequestStyleSnapshot: () -> Pair<SRProperties, String>? = { null },
     onRequestTapZoneActionNames: () -> List<String> = { emptyList() },
@@ -476,9 +485,106 @@ fun ReaderScreen(
     }
 
     PaperSystemBars(pageColor)
+    // The page is still behind the system bars when a sheet is open
+    val sheetProperties = remember(pageColor) {
+        val isLight = pageColor.luminance() > .5f
+        ModalBottomSheetProperties(isAppearanceLightStatusBars = isLight, isAppearanceLightNavigationBars = isLight)
+    }
 
-    Scaffold(
-        containerColor = pageColor,
+    // For the scrubber of the menu and the go-to panel
+    var chapters by remember(route.filePath) { mutableStateOf(emptyList<ReaderTocItemUi>()) }
+    LaunchedEffect(showReaderMenu, showReaderGo) {
+        if (showReaderMenu || showReaderGo) chapters = onLoadChapters()
+    }
+
+    PaperScaffold(
+        paper = pageColor,
+        // On top of the bar of the reader too, not below it
+        screens = {
+            if (showReaderSearch) {
+                val effectiveSearchBookInfo = searchBookInfo ?: BookInfo(route.filePath)
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    SearchScreen(
+                        dbServiceAccessor = searchDbServiceAccessor,
+                        docView = searchDocView,
+                        bookInfo = effectiveSearchBookInfo,
+                        onNavigateBack = { showReaderSearch = false },
+                        onSearchResultClick = { item ->
+                            showReaderSearch = false
+                            onSearchResultClick(item)
+                        }
+                    )
+                }
+            }
+
+            if (showReaderBookmarks) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    ReaderBookmarksScreen(
+                        bookmarks = readerViewModel.readerBookmarks.value,
+                        onBack = { showReaderBookmarks = false },
+                        onAddBookmark = {
+                            onNewBookmark()
+                        },
+                        onOpenBookmark = { bookmark ->
+                            showReaderBookmarks = false
+                            readerViewModel.focusBookmark(bookmark)
+                            onBookmarkOpen(bookmark)
+                        },
+                        onEditBookmark = { bookmark ->
+                            onBookmarkEdit(bookmark)
+                        },
+                        onDeleteBookmark = { bookmark ->
+                            onBookmarkDelete(bookmark)
+                        }
+                    )
+                }
+            }
+
+            if (showDefinitionHistory) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    DefinitionHistoryScreen(
+                        history = definitionHistoryViewModel.definitionHistory.collectAsState().value,
+                        onBack = { showDefinitionHistory = false },
+                        onHistoryClick = { item -> onOpenDefinitionQuery(item.searchQuery) },
+                        onRemoveItem = { item -> definitionHistoryViewModel.removeDefinitionLookup(item) },
+                        onClearAll = { definitionHistoryViewModel.clearDefinitionHistory() },
+                        onSearchAgain = { item -> onOpenDefinitionQuery(item.searchQuery) }
+                    )
+                }
+            }
+
+            if (showReaderBookmarkEdit) {
+                val activeBookmark = activeBookmarkEditItem
+                if (activeBookmark != null) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        BookmarkEditScreen(
+                            initialBookmark = activeBookmark,
+                            isEditMode = !activeBookmarkEditIsNew,
+                            onClose = {
+                                showReaderBookmarkEdit = false
+                                activeBookmarkEditItem = null
+                                onBookmarkEditClose()
+                            },
+                            onSave = { updatedBookmark ->
+                                showReaderBookmarkEdit = false
+                                activeBookmarkEditItem = null
+                                onBookmarkEditSave(updatedBookmark)
+                            },
+                            onDelete = { updatedBookmark ->
+                                showReaderBookmarkEdit = false
+                                activeBookmarkEditItem = null
+                                onBookmarkEditDelete(updatedBookmark)
+                            }
+                        )
+                    }
+                } else {
+                    LaunchedEffect(Unit) {
+                        showReaderBookmarkEdit = false
+                        onBookmarkEditClose()
+                    }
+                }
+            }
+        },
         contentWindowInsets = if (isFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             if (!isFullscreen) {
@@ -610,9 +716,16 @@ fun ReaderScreen(
             if (showReaderMenu) {
                 ModalBottomSheet(
                     onDismissRequest = { showReaderMenu = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    properties = sheetProperties,
                     dragHandle = null
                 ) {
+                    val position = remember { onRequestGoState() }
                     ReaderMenuScreen(
+                        page = position?.first ?: 0,
+                        pageCount = position?.second ?: 0,
+                        chapters = chapters,
+                        onGoToPage = onGoToPage,
                         onNewBookmark = {
                             showReaderMenu = false
                             onNewBookmark()
@@ -635,13 +748,6 @@ fun ReaderScreen(
                         onBookmarks = {
                             showReaderMenu = false
                             onOpenBookmarks()
-                        },
-                        onShowGoPanel = {
-                            showReaderMenu = false
-                            val snapshot = onRequestGoState() ?: return@ReaderMenuScreen
-                            goCurrentPage = snapshot.first
-                            goPageCount = snapshot.second
-                            showReaderGo = true
                         },
                         onStyle = {
                             showReaderMenu = false
@@ -687,10 +793,6 @@ fun ReaderScreen(
                             showReaderMenu = false
                             onSaveAllImages()
                         },
-                        onAbout = {
-                            showReaderMenu = false
-                            onOpenAbout()
-                        },
                         onExit = {
                             showReaderMenu = false
                             showExitConfirm = true
@@ -721,7 +823,7 @@ fun ReaderScreen(
             }
 
             if (showReaderToc) {
-                ModalBottomSheet(onDismissRequest = { showReaderToc = false }) {
+                ModalBottomSheet(onDismissRequest = { showReaderToc = false }, properties = sheetProperties) {
                     ReaderTocSheet(
                         entries = tocEntries,
                         currentPage = tocCurrentPage,
@@ -734,11 +836,12 @@ fun ReaderScreen(
             }
 
             if (showReaderGo) {
-                ModalBottomSheet(onDismissRequest = { showReaderGo = false }) {
+                ModalBottomSheet(onDismissRequest = { showReaderGo = false }, properties = sheetProperties) {
                     val scope = rememberCoroutineScope()
                     ReaderGoSheet(
                         currentPage = goCurrentPage,
                         pageCount = goPageCount,
+                        chapters = chapters,
                         onPrevChapter = {
                             onGoPrevChapter()
                             scope.launch {
@@ -774,7 +877,8 @@ fun ReaderScreen(
                     onDismissRequest = {
                         showReaderTts = false
                         onTtsStopAndClose()
-                    }
+                    },
+                    properties = sheetProperties
                 ) {
                     ReaderTtsSheet(
                         state = ttsState,
@@ -793,14 +897,35 @@ fun ReaderScreen(
             }
 
             if (showReaderStyle) {
-                ModalBottomSheet(onDismissRequest = { showReaderStyle = false }) {
+                // Without a scrim, because the page behind it shows what the settings do
+                ModalBottomSheet(
+                    onDismissRequest = { showReaderStyle = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    properties = sheetProperties,
+                    scrimColor = Color.Transparent,
+                    dragHandle = null
+                ) {
                     val snapshot = styleSnapshot
                     if (snapshot != null) {
-                        ReaderStyleSheet(
-                            initialProps = snapshot.first,
-                            bookLanguage = snapshot.second,
-                            onApplyProps = onApplyStyleProps
-                        )
+                        // An edge, as the sheet has the colour of the page
+                        val edge = MaterialTheme.colorScheme.outlineVariant
+                        Box(
+                            modifier = Modifier.drawBehind {
+                                val corner = CornerRadius(28.dp.toPx())
+                                drawRoundRect(
+                                    color = edge,
+                                    size = Size(size.width, size.height + corner.y),
+                                    cornerRadius = corner,
+                                    style = Stroke(2.dp.toPx())
+                                )
+                            }
+                        ) {
+                            ReaderStyleSheet(
+                                initialProps = snapshot.first,
+                                bookLanguage = snapshot.second,
+                                onApplyProps = onApplyStyleProps
+                            )
+                        }
                     }
                 }
             }
@@ -880,22 +1005,6 @@ fun ReaderScreen(
                 }
             }
 
-            if (showReaderSearch) {
-                val effectiveSearchBookInfo = searchBookInfo ?: BookInfo(route.filePath)
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    SearchScreen(
-                        dbServiceAccessor = searchDbServiceAccessor,
-                        docView = searchDocView,
-                        bookInfo = effectiveSearchBookInfo,
-                        onNavigateBack = { showReaderSearch = false },
-                        onSearchResultClick = { item ->
-                            showReaderSearch = false
-                            onSearchResultClick(item)
-                        }
-                    )
-                }
-            }
-
             val focusedBookmarkState = readerViewModel.focusedBookmark.value
             if (focusedBookmarkState != null) {
                 BookmarkOverlay(
@@ -916,74 +1025,6 @@ fun ReaderScreen(
                     offset = bookmarkOverlayOffset,
                     onOffsetChange = { bookmarkOverlayOffset = it }
                 )
-            }
-
-            if (showReaderBookmarks) {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    ReaderBookmarksScreen(
-                        bookmarks = readerViewModel.readerBookmarks.value,
-                        onBack = { showReaderBookmarks = false },
-                        onAddBookmark = {
-                            onNewBookmark()
-                        },
-                        onOpenBookmark = { bookmark ->
-                            showReaderBookmarks = false
-                            readerViewModel.focusBookmark(bookmark)
-                            onBookmarkOpen(bookmark)
-                        },
-                        onEditBookmark = { bookmark ->
-                            onBookmarkEdit(bookmark)
-                        },
-                        onDeleteBookmark = { bookmark ->
-                            onBookmarkDelete(bookmark)
-                        }
-                    )
-                }
-            }
-
-            if (showDefinitionHistory) {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    DefinitionHistoryScreen(
-                        history = definitionHistoryViewModel.definitionHistory.collectAsState().value,
-                        onBack = { showDefinitionHistory = false },
-                        onHistoryClick = { item -> onOpenDefinitionQuery(item.searchQuery) },
-                        onRemoveItem = { item -> definitionHistoryViewModel.removeDefinitionLookup(item) },
-                        onClearAll = { definitionHistoryViewModel.clearDefinitionHistory() },
-                        onSearchAgain = { item -> onOpenDefinitionQuery(item.searchQuery) }
-                    )
-                }
-            }
-
-            if (showReaderBookmarkEdit) {
-                val activeBookmark = activeBookmarkEditItem
-                if (activeBookmark != null) {
-                    Surface(modifier = Modifier.fillMaxSize()) {
-                        BookmarkEditScreen(
-                            initialBookmark = activeBookmark,
-                            isEditMode = !activeBookmarkEditIsNew,
-                            onClose = {
-                                showReaderBookmarkEdit = false
-                                activeBookmarkEditItem = null
-                                onBookmarkEditClose()
-                            },
-                            onSave = { updatedBookmark ->
-                                showReaderBookmarkEdit = false
-                                activeBookmarkEditItem = null
-                                onBookmarkEditSave(updatedBookmark)
-                            },
-                            onDelete = { updatedBookmark ->
-                                showReaderBookmarkEdit = false
-                                activeBookmarkEditItem = null
-                                onBookmarkEditDelete(updatedBookmark)
-                            }
-                        )
-                    }
-                } else {
-                    LaunchedEffect(Unit) {
-                        showReaderBookmarkEdit = false
-                        onBookmarkEditClose()
-                    }
-                }
             }
 
             if (imageViewerControlsState != null) {
@@ -1039,6 +1080,25 @@ fun ReaderScreen(
                 ReaderLoadingScreen(state = bookLoadingState)
             }
         }
+    }
+}
+
+@Composable
+private fun PaperScaffold(
+    paper: Color,
+    contentWindowInsets: WindowInsets,
+    topBar: @Composable () -> Unit,
+    screens: @Composable () -> Unit,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    PaperTheme(paper) {
+        Scaffold(
+            containerColor = paper,
+            contentWindowInsets = contentWindowInsets,
+            topBar = topBar,
+            content = content
+        )
+        screens()
     }
 }
 

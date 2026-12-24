@@ -176,6 +176,19 @@ class SettingsManager(var context: Context) {
         CUSTOM("custom", R.string.custom_colors)
     }
 
+    enum class OpeningAnimation(val code: String, val nameResId: Int) {
+        /** The story when the app starts with the library, and every book that is opened */
+        ALL("all", R.string.opening_animation_all),
+
+        /** Only books that are opened: the library is there at once */
+        BOOKS("books", R.string.opening_animation_books),
+        OFF("off", R.string.opening_animation_off);
+
+        companion object {
+            fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: ALL
+        }
+    }
+
     enum class OverviewPaletteSwatch(val code: String, val nameResId: Int) {
         MUTED("muted", R.string.overview_palette_swatch_muted),
         VIBRANT("vibrant", R.string.overview_palette_swatch_vibrant),
@@ -293,6 +306,10 @@ class SettingsManager(var context: Context) {
                 putString(SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED, "1")
                 if (current == ThemeColor.DYNAMIC.code) putString(PropNames.App.THEME_COLOR, ThemeColor.BOOK.code)
             }
+        }
+        val missing = ReadingDefaults.forDevice(context).filterKeys { !appPrefs.contains(it) }
+        if (missing.isNotEmpty()) {
+            appPrefs.edit { missing.forEach { (key, value) -> putString(key, value) } }
         }
         for ((key, value) in appPrefs.all) {
             properties.setProperty(key, value?.toString() ?: "")
@@ -419,6 +436,7 @@ class SettingsManager(var context: Context) {
         val MAIN = mapOf(
             PropNames.App.THEME to Theme.DAYNIGHT.name,
             PropNames.App.THEME_COLOR to ThemeColor.BOOK.code,
+            PropNames.App.OPENING_ANIMATION to OpeningAnimation.ALL.code,
             PropNames.App.CUSTOM_SEED_COLOR to "FF000000",
             SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH to OverviewPaletteSwatch.MUTED.code,
             SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS to OverviewPaletteBrightness.AUTO.code,

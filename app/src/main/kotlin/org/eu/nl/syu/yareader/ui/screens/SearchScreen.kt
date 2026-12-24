@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,27 +27,33 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.flow.collect
+import java.text.NumberFormat
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.reader.SearchResultItem
-import org.eu.nl.syu.yareader.settings.SettingsManager
-import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.SearchResultItem
+import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
-import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,9 +73,17 @@ fun SearchScreen(
     val notFound by searchViewModel.searchNotFound.collectAsState()
     
     val focusManager = LocalFocusManager.current
+    val queryField = remember { FocusRequester() }
+    // What the results on the screen are about, whatever is being typed now
+    var searched by remember { mutableStateOf("") }
+    fun search() {
+        searched = query
+        searchViewModel.performSearch(query, caseSensitive)
+    }
 
     LaunchedEffect(Unit) {
         searchViewModel.init(dbServiceAccessor, docView)
+        queryField.requestFocus()
     }
 
     Scaffold(
@@ -87,21 +100,24 @@ fun SearchScreen(
                             }
                         },
                         placeholder = { Text(stringResource(R.string.search_phrase)) },
-                        modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(end = 8.dp).focusRequester(queryField),
+                        textStyle = TextStyle(fontFamily = Literata, fontSize = 19.sp),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = {
-                            searchViewModel.performSearch(query, caseSensitive)
+                            search()
                             focusManager.clearFocus()
                         }),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent
+                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
                         ),
                         trailingIcon = {
                             if (query.isNotEmpty()) {
                                 IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = null)
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear))
                                 }
                             }
                         }
@@ -117,25 +133,18 @@ fun SearchScreen(
     ) { paddingValues ->
         Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 16.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(
-                    checked = caseSensitive,
-                    onCheckedChange = { 
-                        caseSensitive = it
-                        if (query.isNotEmpty()) searchViewModel.performSearch(query, it)
-                    }
-                )
-                Text(
-                    text = stringResource(R.string.case_sensitivity),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clickable { 
+                FilterChip(
+                    selected = caseSensitive,
+                    onClick = {
                         caseSensitive = !caseSensitive
-                        if (query.isNotEmpty()) searchViewModel.performSearch(query, caseSensitive)
-                    }
+                        if (query.isNotEmpty()) search()
+                    },
+                    label = { Text(stringResource(R.string.case_sensitivity)) }
                 )
-                
+
                 Spacer(modifier = Modifier.weight(1f))
                 
                 if (query.isEmpty() && history.isNotEmpty()) {
@@ -145,8 +154,6 @@ fun SearchScreen(
                 }
             }
 
-            HorizontalDivider()
-
             Box(modifier = Modifier.fillMaxSize()) {
                 if (isSearching) {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
@@ -155,16 +162,20 @@ fun SearchScreen(
                     SearchHistoryList(history = history, onHistoryClick = { hi ->
                         query = hi.searchQuery
                         caseSensitive = hi.caseSensitivity
-                        searchViewModel.performSearch(hi.searchQuery, hi.caseSensitivity)
+                        search()
                         focusManager.clearFocus()
                     })
                 } else if (notFound) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.nothing_found))
+                        Text(
+                            text = stringResource(R.string.nothing_found),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = Literata
+                        )
                     }
                 } else {
                     // Show Results
-                    SearchResultsList(results = results, onResultClick = onSearchResultClick)
+                    SearchResultsList(results, searched, caseSensitive, onResultClick = onSearchResultClick)
                 }
             }
         }
@@ -178,16 +189,26 @@ fun SearchHistoryList(
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(history) { item ->
-            ListItem(
-                headlineContent = { Text(item.searchQuery) },
-                supportingContent = {
-                    if (item.caseSensitivity) {
-                        Text(stringResource(R.string.case_sensitivity), style = MaterialTheme.typography.labelSmall)
-                    }
-                },
-                modifier = Modifier.clickable { onHistoryClick(item) }
-            )
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onHistoryClick(item) }
+                    .padding(horizontal = 28.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.History,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 18.dp)
+                )
+                Text(
+                    text = item.searchQuery,
+                    style = TextStyle(fontFamily = Literata, fontSize = 17.sp),
+                    modifier = Modifier.weight(1f)
+                )
+                if (item.caseSensitivity) Text("Aa", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -195,6 +216,8 @@ fun SearchHistoryList(
 @Composable
 fun SearchResultsList(
     results: List<SearchResultItem>,
+    query: String,
+    caseSensitive: Boolean,
     onResultClick: (SearchResultItem) -> Unit
 ) {
     val numberFormat = remember { 
@@ -204,34 +227,39 @@ fun SearchResultsList(
         }
     }
 
+    // As if somebody went over the words with a marker
+    val marker = SpanStyle(background = MaterialTheme.colorScheme.primary.copy(alpha = .28f))
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(results) { item ->
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 28.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onResultClick(item) }
-                    .padding(16.dp)
+                    .padding(horizontal = 28.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = numberFormat.format(item.percent.toFloat() / 10000f),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = item.textFragment,
-                    style = MaterialTheme.typography.bodyMedium
+                    text = remember(item, query, caseSensitive, marker) { mark(item.textFragment, query, caseSensitive, marker) },
+                    style = TextStyle(fontFamily = Literata, fontSize = 17.sp, lineHeight = 25.sp)
+                )
+                val place = numberFormat.format(item.percent.toFloat() / 10000f)
+                Text(
+                    text = if (item.title.isBlank()) place else "${item.title.trim()} · $place",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
         }
+    }
+}
+
+private fun mark(text: String, query: String, caseSensitive: Boolean, marker: SpanStyle): AnnotatedString = buildAnnotatedString {
+    append(text)
+    if (query.isBlank()) return@buildAnnotatedString
+    var at = text.indexOf(query, ignoreCase = !caseSensitive)
+    while (at >= 0) {
+        addStyle(marker, at, at + query.length)
+        at = text.indexOf(query, at + query.length, ignoreCase = !caseSensitive)
     }
 }

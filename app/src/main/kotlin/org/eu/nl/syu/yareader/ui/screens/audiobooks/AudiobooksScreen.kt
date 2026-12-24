@@ -68,6 +68,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import org.eu.nl.syu.yareader.ui.theme.Literata
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
@@ -155,8 +157,19 @@ private fun EmptyAudiobooksState() {
     ) {
         Icon(Icons.Outlined.LibraryMusic, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.audiobooks_empty_title), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.audiobooks_empty_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(R.string.audiobooks_empty_title),
+            style = MaterialTheme.typography.headlineSmall,
+            fontFamily = Literata,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.audiobooks_empty_message),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

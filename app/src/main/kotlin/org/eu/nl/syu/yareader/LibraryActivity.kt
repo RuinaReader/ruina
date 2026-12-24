@@ -196,6 +196,7 @@ import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookOverviewRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookOverviewScreen
 import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderFonts
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderScreen
@@ -261,6 +262,9 @@ open class LibraryActivity : AppCompatActivity() {
     private var mReaderLeftAt = 0L
     // Covers the app while it starts; null when it doesn't (any more)
     private var mStartupOpening: StartupOpening? = null
+
+    /** Whether there is something to see: the library, or the page of the last book. */
+    private val mStartupSettled = mutableStateOf(true)
     // The reader calls into native code as soon as it is created, so it must wait for this.
     private var mEngineReady by mutableStateOf(false)
     private var mCurrentThemeResId: Int = -1
@@ -563,6 +567,8 @@ open class LibraryActivity : AppCompatActivity() {
                 }
                 // Keep route reader engine in sync with live settings edits.
                 mRouteReaderView?.updateSettings(props)
+                // The bars around the page take their colours from here
+                settingsViewModel.refreshSettings()
             }
         })
         val initialFullscreen = mSettingsManager?.properties?.getBool(PropNames.App.FULLSCREEN, false) ?: false
@@ -586,6 +592,7 @@ open class LibraryActivity : AppCompatActivity() {
             } else {
                 StartupOpening.create(this, lastBook.takeIf { startupModeParsed == ReaderStartupMode.LAST_BOOK })
             }
+            mStartupSettled.value = mStartupOpening != null
         }
 
         val content: @Composable () -> Unit = {
@@ -1580,7 +1587,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         navController = navController,
                                         readerViewModel = readerViewModel,
                                         isFullscreen = composeFullscreen,
-                                        isBackHandlerEnabled = currentBackStackEntry?.destination?.route?.startsWith("reader") == true,
+                                        isBackHandlerEnabled = currentBackStackEntry?.destination?.hasRoute<ReaderRoute>() == true,
                                         searchDbServiceAccessor = mDBServiceAccessor,
                                         searchDocView = mRouteReaderView?.lvDocViewWrapper,
                                         searchBookInfo = readerViewModel.searchBookInfo.value,
@@ -1706,6 +1713,10 @@ open class LibraryActivity : AppCompatActivity() {
                                         onRequestTocSnapshot = {
                                             val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return@ReaderScreen null
                                             Pair(flattenTocItems(tocRoot), mRouteReaderView?.currentPageNumber() ?: -1)
+                                        },
+                                        onLoadChapters = {
+                                            val readerView = mRouteReaderView
+                                            BackgroundThread.await { readerView?.lvDocViewWrapper?.getTOC() }?.let(::flattenTocItems).orEmpty()
                                         },
                                         onRequestGoState = {
                                             val readerView = mRouteReaderView ?: return@ReaderScreen null
@@ -1838,9 +1849,7 @@ open class LibraryActivity : AppCompatActivity() {
                                                 }
                                             }
                                         },
-                                        onApplyStyleProps = { updated ->
-                                            mRouteReaderView?.applyStylePanelProperties(updated)
-                                        },
+                                        onApplyStyleProps = ::applyTextSettings,
                                         onCreateEngineView = { context ->
                                             createOrReuseReaderView(
                                                 context = context,
@@ -1922,7 +1931,8 @@ open class LibraryActivity : AppCompatActivity() {
                         }
                         MessageDialogHost()
 
-                        if (showStartupOverlay) {
+                        // Without the animation the closed book stays until there is something to see
+                        if (showStartupOverlay || !mStartupSettled.value) {
                             StartupLoadingScreen(
                                 state = startupState,
                                 showBook = savedInstanceState == null,
@@ -2069,7 +2079,8 @@ open class LibraryActivity : AppCompatActivity() {
                 withContext(Dispatchers.IO) {
                     leasedEngineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
                 }
-                val fontDirs = StorageEnumerator.storageEntries.map { File(it.path, "fonts") }
+                val bundledFonts = withContext(Dispatchers.IO) { ReaderFonts.install(applicationContext) }
+                val fontDirs = StorageEnumerator.storageEntries.map { File(it.path, "fonts") } + bundledFonts
                 BackgroundThread.await {
                     leasedEngineObjects?.crEngineNGBinding?.setupEngineData(applicationContext, fontDirs)
                 }
@@ -2348,6 +2359,20 @@ open class LibraryActivity : AppCompatActivity() {
             windowInsets
         }
         host.requestApplyInsets()
+    }
+
+    /** [changes] made in the text settings of the reader, to all books or only to this one. */
+    private fun applyTextSettings(changes: SRProperties) {
+        val (forThisBook, forAll) = changes.entries.partition { it.key.toString().startsWith("app.per-doc.") }
+        fun List<Map.Entry<Any, Any>>.toProperties() = SRProperties().also { props ->
+            forEach { props.setProperty(it.key.toString(), it.value.toString()) }
+        }
+        if (forAll.isNotEmpty()) {
+            // Other parts of the app may have saved something in the meantime
+            mSettingsManager?.reloadSettings(false)
+            mSettingsManager?.putSettings(forAll.toProperties(), true)
+        }
+        if (forThisBook.isNotEmpty()) mRouteReaderView?.applyStylePanelProperties(forThisBook.toProperties())
     }
 
     /**
@@ -3063,7 +3088,10 @@ open class LibraryActivity : AppCompatActivity() {
                 }
                 state.isFailed || state.isReady
             }
-            if (startupViewModel.uiState.value.isFailed) return@launch
+            if (startupViewModel.uiState.value.isFailed) {
+                mStartupSettled.value = true
+                return@launch
+            }
             val readerRoute = snapshotFlow {
                 val route = mReaderRouteState.value
                 val loading = readerViewModel.bookLoadingState.value
@@ -3081,6 +3109,7 @@ open class LibraryActivity : AppCompatActivity() {
             }
             if (readerRoute != null && !readerViewModel.bookLoadingState.value.isFailed) awaitPageDrawn() else awaitFrame()
             mStartupOpening?.reveal()
+            mStartupSettled.value = true
         }
         // A picture of a book that was just opened, in case the app never gets to say goodbye
         lifecycleScope.launch {

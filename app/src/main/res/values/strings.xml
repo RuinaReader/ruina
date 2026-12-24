@@ -24,7 +24,8 @@
     <string name="reader_menu_buttons_per_line_summary">Higher values make the menu denser; lower values leave more breathing room.</string>
     <string name="action_bookmarks">Bookmarks</string>
     <string name="bookmarks_empty_title">No bookmarks yet</string>
-    <string name="bookmarks_empty_message">This book has no saved bookmarks.</string>
+    <string name="bookmarks_empty_message">Mark a page of this book, and you will find it here.</string>
+    <string name="bookmarks_empty_all_message">Mark a page while you read, and you will find it here.</string>
     <string name="add_bookmark_to_page">Bookmark page</string>
     <string name="dlg_book_info">Book Info</string>
     <string name="action_go_first_page">To first page</string>
@@ -150,7 +151,7 @@
     <string name="action_increase_text_size">Increase text size</string>
     <string name="text_color">Text color</string>
     <string name="background_style">Background style</string>
-    <string name="image">image</string>
+    <string name="image">Image</string>
     <!-- string name="image_cap">Image</string -->
     <!-- string name="background_color">Background color</string -->
     <!-- string name="open_background_color_selection_dialog">open the background color selection dialog</string -->
@@ -628,7 +629,7 @@
     <string name="loading">Loading</string>
     <string name="audiobooks_library_subtitle">Library and playback for local audiobooks</string>
     <string name="audiobooks_empty_title">No audiobooks yet</string>
-    <string name="audiobooks_empty_message">Add books under the synced `audio/` folder to populate this library.</string>
+    <string name="audiobooks_empty_message">Put audiobooks into the “audio” folder of your synced folder, and they will show up here.</string>
     <string name="audiobooks_series_header">Series</string>
     <string name="audiobooks_standalone_header">Standalone</string>
     <string name="audiobooks_standalone_label">Standalone</string>
@@ -899,6 +900,10 @@
         <item>somebody had left a light on.</item>
     </string-array>
     <string name="book_colors">From your book</string>
+    <string name="opening_animation">Opening animation</string>
+    <string name="opening_animation_all">Story and books</string>
+    <string name="opening_animation_books">Only books</string>
+    <string name="opening_animation_off">Off</string>
     <string name="startup_retry">Try again</string>
     <string name="startup_failed_title">Your library didn\'t open</string>
     <string name="startup_failed_message">Your books and reading progress are still on this device.</string>
@@ -922,4 +927,24 @@
     <string name="book_continue_from_page">Continue from page %1$d</string>
     <string name="book_start_reading">Start reading</string>
     <string name="book_edit">Edit</string>
+
+    <!-- The menu and the text settings of the reader -->
+    <string name="reader_text_settings">Text</string>
+    <string name="reader_add_bookmark">Bookmark page</string>
+    <string name="reader_paper_white">White</string>
+    <string name="reader_paper_cream">Cream</string>
+    <string name="reader_paper_sepia">Sepia</string>
+    <string name="reader_paper_grey">Grey</string>
+    <string name="reader_paper_night">Night</string>
+    <string name="reader_paper_black">Black</string>
+    <string name="reader_margins">Margins</string>
+    <string name="reader_smaller_text">Smaller text</string>
+    <string name="reader_larger_text">Larger text</string>
+    <string name="reader_all_text_settings">All text settings</string>
+    <string name="reader_tab_colors">Colors</string>
+    <string name="reader_tab_font">Font</string>
+    <string name="reader_tab_rendering">Rendering</string>
+    <string name="reader_tab_header">Header</string>
+    <string name="reader_tab_document">Document</string>
+    <string name="incognito_mode_summary">What you read now is not remembered</string>
 </resources>

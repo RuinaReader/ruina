@@ -20,10 +20,13 @@ package org.eu.nl.syu.yareader.ui.screens.startup
 
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import android.view.ViewGroup
 import androidx.core.view.doOnPreDraw
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.viewmodel.StartupPhase
 
 /**
@@ -104,18 +107,27 @@ internal class StartupOpening private constructor(
 
         /**
          * @param lastBook the book the app is about to reopen; null if it opens the library.
-         * @return null if the device is set to show no animations.
+         * @return null if the device or the app is set not to show this.
          */
         fun create(activity: Activity, lastBook: LastBookSnapshot?): StartupOpening? =
-            if (animationsEnabled(activity)) StartupOpening(activity, lastBook, lastBook) else null
+            if (isWanted(activity, isStory = lastBook == null)) StartupOpening(activity, lastBook, lastBook) else null
 
         /** For a file that was opened from another app: nothing is known about it yet. */
         fun createForFile(activity: Activity, paperColor: Int, inkColor: Int): StartupOpening? =
-            if (animationsEnabled(activity)) StartupOpening(activity, null, UnknownBook(paperColor, inkColor)) else null
+            if (isWanted(activity)) StartupOpening(activity, null, UnknownBook(paperColor, inkColor)) else null
 
         /** For a book that is opened from the library. */
         fun create(activity: Activity, tappedBook: TappedBook): StartupOpening? =
-            if (animationsEnabled(activity)) StartupOpening(activity, null, tappedBook) else null
+            if (isWanted(activity)) StartupOpening(activity, null, tappedBook) else null
+
+        private fun isWanted(activity: Activity, isStory: Boolean = false): Boolean {
+            val code = activity.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(PropNames.App.OPENING_ANIMATION, null)
+            return when (SettingsManager.OpeningAnimation.fromCode(code)) {
+                SettingsManager.OpeningAnimation.ALL -> true
+                SettingsManager.OpeningAnimation.BOOKS -> !isStory
+                SettingsManager.OpeningAnimation.OFF -> false
+            } && animationsEnabled(activity)
+        }
 
         private fun animationsEnabled(activity: Activity): Boolean =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
