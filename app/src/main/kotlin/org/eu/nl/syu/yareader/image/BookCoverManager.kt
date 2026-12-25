@@ -30,23 +30,18 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorFilter
-import android.graphics.PixelFormat
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
-import androidx.core.content.res.ResourcesCompat
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
@@ -68,46 +63,6 @@ class BookCoverManager(
 
     interface BookCoverDrawableResultCallback {
         fun onResult(drawable: Drawable?)
-    }
-
-    private class UnavailableDrawable(
-        context: Context,
-        private val baseDrawable: Drawable,
-        overlayResId: Int
-    ) : Drawable() {
-        private val mOverlayDrawable: Drawable?
-
-        override fun draw(canvas: Canvas) {
-            baseDrawable.draw(canvas)
-            mOverlayDrawable?.draw(canvas)
-        }
-
-        override fun setBounds(bounds: Rect) {
-            super.setBounds(bounds)
-            baseDrawable.bounds = bounds
-            mOverlayDrawable?.bounds = bounds
-        }
-
-        override fun setBounds(left: Int, top: Int, right: Int, bottom: Int) {
-            super.setBounds(left, top, right, bottom)
-            baseDrawable.bounds = bounds
-            mOverlayDrawable?.bounds = bounds
-        }
-
-        override fun setAlpha(alpha: Int) {
-        }
-
-        override fun setColorFilter(colorFilter: ColorFilter?) {
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity(): Int {
-            return PixelFormat.OPAQUE
-        }
-
-        init {
-            mOverlayDrawable = ResourcesCompat.getDrawable(context.resources, overlayResId, null)
-        }
     }
 
     /**
@@ -174,7 +129,7 @@ class BookCoverManager(
             bitmapCache.get(cacheKey)
         }?.let { cachedBitmap ->
             if (!cachedBitmap.isRecycled) {
-                deliverDrawableResult(resultCallback, makeCoverDrawable(cachedBitmap, bookInfo))
+                deliverDrawableResult(resultCallback, makeCoverDrawable(cachedBitmap))
                 return
             }
             synchronized(bitmapCacheLocker) {
@@ -220,7 +175,7 @@ class BookCoverManager(
                                 synchronized(bitmapCacheLocker) {
                                     bitmapCache.put(cacheKey, bitmap)
                                 }
-                                notifyPendingRequests(cacheKey, makeCoverDrawable(bitmap, bookInfo))
+                                notifyPendingRequests(cacheKey, makeCoverDrawable(bitmap))
                             } else {
                                 log.error("Failed to draw cover on bitmap for book $bookInfo")
                                 notifyPendingRequests(cacheKey, null)
@@ -381,17 +336,7 @@ class BookCoverManager(
             ?: "unknown"
     }
 
-    private fun makeCoverDrawable(bitmap: Bitmap, bookInfo: BookInfo): Drawable {
-        var drawable: Drawable = bitmap.toDrawable(context.resources)
-        if (!isBookProbablyReadableFast(bookInfo.fileInfo)) {
-            drawable = UnavailableDrawable(
-                context,
-                drawable,
-                R.drawable.overlay_book_unavailable
-            )
-        }
-        return drawable
-    }
+    private fun makeCoverDrawable(bitmap: Bitmap): Drawable = bitmap.toDrawable(context.resources)
 
     private fun createFallbackCoverBitmap(bookInfo: BookInfo, maxWidth: Int, maxHeight: Int): Bitmap? {
         if (maxWidth <= 0 || maxHeight <= 0) {
@@ -470,13 +415,6 @@ class BookCoverManager(
         BackgroundThread.postGUI(Runnable {
             callback.onResult(data)
         })
-    }
-
-    private fun isBookProbablyReadableFast(fileInfo: FileInfo): Boolean {
-        val path = fileInfo.pathNameWA ?: return false
-        if (path.startsWith("stream:/") || path.contains("://"))
-            return true
-        return fileInfo.isFileReadable
     }
 
     private fun extractCoverDataFromBookSource(

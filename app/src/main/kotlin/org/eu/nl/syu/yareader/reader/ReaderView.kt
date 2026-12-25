@@ -2412,10 +2412,6 @@ class ReaderView : SurfaceView, Recyclable {
                     it.endHandleWndPos.x - mTextSelectHandleRightPadding.left + rightHandleWidth,
                     it.endHandleWndPos.y + rightHandleHeight - mTextSelectHandleRightPadding.top
                 )
-                readerViewModel?.accentColor?.let { color ->
-                    mTextSelectHandleLeftDrawable?.let { drawable -> DrawableCompat.setTint(drawable, color) }
-                    mTextSelectHandleRightDrawable?.let { drawable -> DrawableCompat.setTint(drawable, color) }
-                }
                 mTextSelectHandleLeftDrawable?.bounds = mTextSelectHandleLeftBounds
                 mTextSelectHandleRightDrawable?.bounds = mTextSelectHandleRightBounds
                 synchronized(mSystemGestureExclusionRects) {
@@ -3740,8 +3736,10 @@ class ReaderView : SurfaceView, Recyclable {
                 }
                 mCurrentSelection?.let {
                     if (it.isNotEmpty) {
-                        mTextSelectHandleLeftDrawable?.draw(canvas)
-                        mTextSelectHandleRightDrawable?.draw(canvas)
+                        for (handle in listOfNotNull(mTextSelectHandleLeftDrawable, mTextSelectHandleRightDrawable)) {
+                            readerViewModel?.accentColor?.let { color -> DrawableCompat.setTint(handle, color) }
+                            handle.draw(canvas)
+                        }
                     }
                 }
             }

@@ -25,10 +25,12 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitFindBooksByFingerprint
 import org.eu.nl.syu.yareader.db.awaitLoadBookPaths
 import org.eu.nl.syu.yareader.db.awaitSaveBookCoverData
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
+import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.db.awaitUpdateMissingBooks
 import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
@@ -137,8 +139,16 @@ class SyncFolderImporter(
         // If the file was moved, the database recognizes it and keeps the reading data
         if (!dbServiceAccessor.awaitSaveBookInfo(book.info))
             return ItemStatus.SaveFailed
+        if (sameBooks.isNotEmpty()) followLastBook(sameBooks, book.info)
         book.cover?.let { dbServiceAccessor.awaitSaveBookCoverData(book.info, it) }
         return if (isKnown || sameBooks.isNotEmpty()) ItemStatus.Updated else ItemStatus.Ok
+    }
+
+    /** The book that is read now is remembered by its path. */
+    private suspend fun followLastBook(before: List<BookInfo>, moved: BookInfo) {
+        val lastPath = dbServiceAccessor.awaitCurrentBook()
+        val newPath = moved.fileInfo.pathNameWA ?: return
+        if (lastPath.isNotEmpty() && before.any { it.fileInfo.pathNameWA == lastPath }) dbServiceAccessor.awaitSetCurrentBook(newPath)
     }
 
     private fun loadBook(docView: LVDocViewWrapper, data: ByteArray, path: String): LoadedBook? {

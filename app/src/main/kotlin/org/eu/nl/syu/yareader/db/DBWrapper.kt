@@ -52,6 +52,7 @@ import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.AudiobookProgress
 import java.io.Closeable
 import java.util.regex.Pattern
+import java.io.File
 
 
 class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : Closeable {
@@ -737,9 +738,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             val path = book.fileInfo.pathNameWA?.removePrefix("/") ?: continue
             val isInSyncFolder = path.startsWith("stream:/")
             val isListed = path.substringBefore(FileInfo.ARC_SEPARATOR) in foundPaths
-            // Outside of that folder a file may only be out of reach. Looking again is slow, so it is only
-            // done for a book that would get lost now.
-            if (!isListed && isInSyncFolder == book.isFileMissing) continue
+            // Outside of that folder a file may only be out of reach: there it counts as lost if its own
+            // folder can be read. Looking again is slow, so it is only done for a book that would get lost now.
+            if (!isListed && isInSyncFolder && book.isFileMissing) continue
+            if (!isListed && !isInSyncFolder && !book.isFileMissing && !isGoneFromItsFolder(book)) continue
             val isFound = isListed || book.isBookFileExists(context)
             if (isFound != book.isFileMissing) continue
             val id = book.id ?: continue
@@ -748,11 +750,22 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         return changed
     }
 
+    private fun isGoneFromItsFolder(book: BookInfo): Boolean {
+        val path = book.fileInfo.pathNameWA?.substringBefore(FileInfo.ARC_SEPARATOR)?.takeIf { it.startsWith("/") } ?: return false
+        val file = File(path)
+        return !file.exists() && file.parentFile?.canRead() == true
+    }
+
     fun portBookInfo(sourceBookId: Long, targetBookId: Long): Boolean {
         if (sourceBookId == targetBookId) return false
-        return try {
-            val source = BookInfo().also { loadBookById(it, sourceBookId) }
-            val target = BookInfo().also { loadBookById(it, targetBookId) }
+        var moved = false
+        db.beginTransaction()
+        try {
+            val source = BookInfo()
+            val target = BookInfo()
+            if (!loadBookById(source, sourceBookId) || !loadBookById(target, targetBookId)) return false
+            loadBookmarks(source)
+            loadBookmarks(target)
             target.title = source.title
             target.authors = source.authors
             target.series = source.series
@@ -762,16 +775,23 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             target.unsupportedGenres = source.unsupportedGenres
             target.language = source.language
             target.description = source.description
-            target.format = source.format
             target.flags = source.flags
             target.domVersion = source.domVersion
             target.blockRenderingFlags = source.blockRenderingFlags
             target.readingStatus = source.readingStatus
             target.rating = source.rating
             target.extraData = source.extraData
-            target.setBookmarks(source.allBookmarks)
-            val saved = saveBookInfo(target)
-            if (!saved) return false
+            target.fileInfo.lastAccessTime = maxOf(target.fileInfo.lastAccessTime, source.fileInfo.lastAccessTime)
+            // As new ones: the rows of the missing book are deleted with it
+            source.lastPosition?.let { target.setLastPosition(Bookmark(it).apply { id = null }) }
+            for (n in 0 until source.bookmarkCount)
+                target.addBookmark(Bookmark(source.getBookmark(n)).apply { id = null })
+            val expected = target.allBookmarks.mapTo(HashSet()) { it.uniqueKey }
+            if (!saveBookInfo(target)) return false
+            if (!loadBookmarksHash(target).keys.containsAll(expected)) {
+                log.error("portBookInfo(): not all bookmarks were saved, nothing is moved")
+                return false
+            }
             // The time spent on it belongs to the book, not to the file. It would be deleted with the source.
             db.execSQL(
                 "UPDATE ${DBContract.ReadingSessionTable.TABLE_NAME}" +
@@ -779,12 +799,17 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     " WHERE ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=?",
                 arrayOf<Any>(targetBookId, sourceBookId)
             )
-            val deleted = removeBookInfo(source) != null
-            saved && deleted
+            val wasCurrent = getCurrentBook().let { it.isNotEmpty() && it == source.fileInfo.pathNameWA }
+            if (removeBookInfo(source) == null) return false
+            if (wasCurrent) target.fileInfo.pathNameWA?.let { setCurrentBook(it, Utils.timeStamp()) }
+            db.setTransactionSuccessful()
+            moved = true
         } catch (e: Exception) {
             log.error("portBookInfo() failed", e)
-            false
+        } finally {
+            db.endTransaction()
         }
+        return moved
     }
 
     /**

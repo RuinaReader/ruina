@@ -898,8 +898,17 @@ open class LibraryActivity : AppCompatActivity() {
                                 bookCoverManager = mBookCoverManager,
                                 onDismiss = { libraryViewModel.dismissMissingBook() },
                                 onPortBookData = { target ->
-                                    libraryViewModel.portMissingBookData(missingBook!!, target) {
+                                    libraryViewModel.portMissingBookData(missingBook!!, target) { isMoved ->
                                         libraryViewModel.dismissMissingBook()
+                                        if (!isMoved) {
+                                            mActivityControl.showToast(R.string.missing_book_not_moved)
+                                        } else if (navController.currentDestination?.hasRoute<BookOverviewRoute>() == true) {
+                                            // The page of the book that is gone
+                                            navController.popBackStack()
+                                            navController.navigate(
+                                                BookOverviewRoute(filePath = target.fileInfo.pathNameWA.orEmpty(), bookId = target.id)
+                                            )
+                                        }
                                     }
                                 }
                             )
@@ -2388,6 +2397,10 @@ open class LibraryActivity : AppCompatActivity() {
         } else {
             null
         }
+        if (normalizedRoutePath.startsWith("stream:/") && streamRouteUri == null) {
+            explainMissingFile(normalizedRoutePath)
+            return
+        }
         log.info(
             "loadReaderRouteDocument(): routePath='$normalizedRoutePath', routeUri=$routeUri, streamRouteUri=$streamRouteUri"
         )
@@ -2472,6 +2485,21 @@ open class LibraryActivity : AppCompatActivity() {
                 )
             }
         )
+    }
+
+    /** The book was read here last time, but its file is gone. The library still knows it and can help. */
+    private fun explainMissingFile(path: String) {
+        lifecycleScope.launch {
+            val book = mDBServiceAccessor.awaitFindBooksByPathName(path).firstOrNull()
+            // The reader was left in the meantime
+            if (mReaderRouteState.value == null) return@launch
+            if (book == null) {
+                readerViewModel.failBookLoading(getString(R.string.error_while_opening, path), getString(R.string.file_not_found, path.substringAfterLast('/')))
+            } else {
+                closeReaderRoute(openLibraryFallback = true)
+                libraryViewModel.showMissingBook(book)
+            }
+        }
     }
 
     private fun buildReaderLoadErrorDetails(exception: Exception): String {

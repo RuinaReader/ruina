@@ -962,6 +962,7 @@
     <string name="missing_book_message">Its file isn’t where it used to be, so it can’t be opened. Your place, bookmarks and reading history are still here. If you put the file back, the book works again.</string>
     <string name="missing_book_other_file">Do you have it as another file? Choose it, and everything about the missing book moves over to it.</string>
     <string name="missing_book_use">Use this book</string>
+    <string name="missing_book_not_moved">That didn’t work. Nothing was changed.</string>
 
     <!-- The page of a series -->
     <string name="series_books_read">%1$d of %2$d read</string>

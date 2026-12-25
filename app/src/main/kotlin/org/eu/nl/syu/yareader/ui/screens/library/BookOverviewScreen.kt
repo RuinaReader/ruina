@@ -64,6 +64,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -150,9 +151,10 @@ fun BookOverviewScreen(
         // The covers come from the engine: without them it isn't there yet
         if (bookCoverManager != null) value = loadCachedChapters(context, book, dbServiceAccessor)
     }
-    val quote by produceState("", book.id) {
+    val quoteVersion by LastBookSnapshot.quoteVersion.collectAsState()
+    val quote by produceState("", book.id, quoteVersion) {
         value = withContext(Dispatchers.IO) {
-            LastBookSnapshot.read(context)?.takeIf { it.isOf(book) }?.quote.orEmpty()
+            LastBookSnapshot.readQuote(context, book)
         }
     }
     var showCoverPreview by rememberSaveable(book.id) { mutableStateOf(false) }
