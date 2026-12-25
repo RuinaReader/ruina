@@ -1774,6 +1774,9 @@ open class LibraryActivity : AppCompatActivity() {
                                         onSelectionStickToWordBoundary = { value ->
                                             readerViewModel.selectionCallbacks.value?.onStickToWordBoundary?.invoke(value)
                                         },
+                                        onSelectionClose = {
+                                            readerViewModel.selectionCallbacks.value?.onClose?.invoke()
+                                        },
                                         onSaveAllImages = {
                                             val readerView = mRouteReaderView ?: return@ReaderScreen
                                             val bookInfo = readerView.getBookInfo()

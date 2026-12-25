@@ -22,9 +22,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -129,15 +132,18 @@ internal fun ReaderMenuScreen(
             PageScrubber(page = page, pageCount = pageCount, chapters = chapters.asMarks(), onGoToPage = onGoToPage)
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp).height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            main.forEach { MainAction(it, Modifier.weight(1f)) }
+            main.forEach { MainAction(it, Modifier.weight(1f).fillMaxHeight()) }
         }
         others.forEachIndexed { index, group ->
             if (index > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
             group.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     pair.forEach { OtherAction(it, Modifier.weight(1f)) }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }

@@ -99,6 +99,7 @@ import org.eu.nl.syu.yareader.tts.OnTTSStatusListener
 import org.eu.nl.syu.yareader.tts.TTSControlBinder
 import org.eu.nl.syu.yareader.tts.TTSControlService
 import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
+import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -2094,10 +2095,12 @@ class ReaderView : SurfaceView, Recyclable {
             onCloseListener = object : OnCloseListener {
                 override fun onClose() {
                     mImageViewer = null
+                    readerViewModel?.closeImageViewer?.value = null
                     asyncDrawPage()
                 }
             }
         }
+        readerViewModel?.closeImageViewer?.value = { closeImageViewer() }
         asyncDrawPage()
     }
 
@@ -2258,6 +2261,7 @@ class ReaderView : SurfaceView, Recyclable {
 
     private fun clearSelection() {
         BackgroundThread.ensureGUI()
+        showSelectionPanel(false)
         if (mBookInfo == null || !mBookOpened)
             return
         BackgroundThread.postEngineTask(object : EngineTask() {
@@ -2279,7 +2283,7 @@ class ReaderView : SurfaceView, Recyclable {
                 mInStartSelectionMode = false
                 mTextSelectionIsDraggingLeftHandle = false
                 mTextSelectionIsDraggingRightHandle = false
-                mSelectionPanelActive = false
+                showSelectionPanel(false)
                 restoreViewMode()
             }
 
@@ -2408,6 +2412,10 @@ class ReaderView : SurfaceView, Recyclable {
                     it.endHandleWndPos.x - mTextSelectHandleRightPadding.left + rightHandleWidth,
                     it.endHandleWndPos.y + rightHandleHeight - mTextSelectHandleRightPadding.top
                 )
+                readerViewModel?.accentColor?.let { color ->
+                    mTextSelectHandleLeftDrawable?.let { drawable -> DrawableCompat.setTint(drawable, color) }
+                    mTextSelectHandleRightDrawable?.let { drawable -> DrawableCompat.setTint(drawable, color) }
+                }
                 mTextSelectHandleLeftDrawable?.bounds = mTextSelectHandleLeftBounds
                 mTextSelectHandleRightDrawable?.bounds = mTextSelectHandleRightBounds
                 synchronized(mSystemGestureExclusionRects) {
@@ -5014,6 +5022,7 @@ class ReaderView : SurfaceView, Recyclable {
     private fun showSelectionPanel(active: Boolean) {
         if (!active) {
             mSelectionPanelActive = false
+            readerViewModel?.selectionPanel?.value = ReaderViewModel.SelectionPanel.Closed
             return
         }
         readerViewModel?.selectionCallbacks?.value = org.eu.nl.syu.yareader.viewmodel.ReaderViewModel.SelectionCallbacks(
@@ -5087,9 +5096,17 @@ class ReaderView : SurfaceView, Recyclable {
                     }
                 }
             },
-            onStickToWordBoundary = { value -> mSelectionStickyWordBoundaries = value }
+            onStickToWordBoundary = { value ->
+                mSelectionStickyWordBoundaries = value
+                readerViewModel?.selectionWholeWords?.value = value
+            },
+            onClose = { clearSelection() }
         )
-        readerViewModel?.requestSelectionOpen()
+        mCurrentSelection?.let {
+            val height = mRenderHeight.coerceAtLeast(1).toFloat()
+            readerViewModel?.selectionExtent?.value = it.startHandleWndPos.y / height to it.endHandleWndPos.y / height
+        }
+        readerViewModel?.selectionPanel?.value = ReaderViewModel.SelectionPanel.Open
         mSelectionPanelActive = true
     }
 

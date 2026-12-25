@@ -57,6 +57,7 @@ import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
+import java.io.File
 
 /**
  * What lies behind the opening book. It is seen when animations are off, when the book is opened again
@@ -89,13 +90,17 @@ internal fun ReaderLoadingScreen(state: ReaderViewModel.ReaderLoadingUiState, lo
                     FlatBook(look, readFraction = null, modifier = Modifier.width(150.dp))
                     Box(modifier = Modifier.height(32.dp))
                 }
-                Text(
-                    text = state.title?.ifBlank { null } ?: stringResource(R.string.loading),
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
+                val heading = state.title?.ifBlank { null }
+                    ?: if (state.isFailed) File(state.filePath).name.ifEmpty { null } else stringResource(R.string.loading)
+                heading?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 state.authors?.ifBlank { null }?.let {
                     Text(
                         text = it,

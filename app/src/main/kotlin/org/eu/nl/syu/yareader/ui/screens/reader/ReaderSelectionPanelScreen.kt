@@ -43,10 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,9 +69,10 @@ fun ReaderSelectionPanelScreen(
     onDefinitionHistory: () -> Unit,
     onCancel: () -> Unit,
     onHide: () -> Unit,
-    onStickToWordBoundary: (Boolean) -> Unit
+    wholeWords: Boolean,
+    onStickToWordBoundary: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    var wholeWords by rememberSaveable { mutableStateOf(false) }
     val tools = listOf(
         Triple(Icons.Outlined.ContentCopy, R.string.selection_copy, onCopyToClipboard),
         Triple(Icons.Outlined.BookmarkAdd, R.string.selection_bookmark, onNewBookmark),
@@ -85,7 +82,7 @@ fun ReaderSelectionPanelScreen(
         Triple(Icons.Outlined.History, R.string.selection_history, onDefinitionHistory)
     )
     Surface(
-        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+        modifier = modifier.widthIn(max = 520.dp).fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = 8.dp
@@ -107,10 +104,7 @@ fun ReaderSelectionPanelScreen(
                     modifier = Modifier
                         .weight(1f)
                         .clip(MaterialTheme.shapes.small)
-                        .toggleable(value = wholeWords, role = Role.Switch) {
-                            wholeWords = it
-                            onStickToWordBoundary(it)
-                        }
+                        .toggleable(value = wholeWords, role = Role.Switch, onValueChange = onStickToWordBoundary)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically

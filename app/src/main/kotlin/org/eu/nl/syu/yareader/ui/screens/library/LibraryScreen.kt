@@ -346,7 +346,8 @@ private fun ExpandableLibraryFabMenu(
                 onOpenImport()
             },
             text = { Text(text = stringResource(R.string.action_import)) },
-            icon = { Icon(imageVector = Icons.Outlined.FileUpload, contentDescription = null) }
+            icon = { Icon(imageVector = Icons.Outlined.FileUpload, contentDescription = null) },
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
         FloatingActionButtonMenuItem(
             onClick = {
@@ -354,7 +355,8 @@ private fun ExpandableLibraryFabMenu(
                 onOpenBrowse()
             },
             text = { Text(text = stringResource(R.string.tab_browse)) },
-            icon = { Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null) }
+            icon = { Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null) },
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
     }
 }
