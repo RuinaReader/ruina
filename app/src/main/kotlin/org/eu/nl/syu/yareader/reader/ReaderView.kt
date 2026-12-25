@@ -1843,7 +1843,6 @@ class ReaderView : SurfaceView, Recyclable {
                 mDoc.requestRender()
                 asyncDrawPage()
             }
-            activityControl?.showToast(R.string.error_while_opening, e.toString())
             mmErrorRunnable?.let {
                 log.error("LoadDocumentTask: Calling error handler")
                 it.invoke(e)
