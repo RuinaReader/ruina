@@ -80,6 +80,7 @@ import org.eu.nl.syu.yareader.ui.components.RibbonNavigationBar
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.ListeningBar
 
 @Composable
 fun LibraryScreen(
@@ -95,6 +96,7 @@ fun LibraryScreen(
     onOpenBrowse: () -> Unit,
     onRefreshLibrary: () -> Unit,
     onOpenAudiobookOverview: (Long) -> Unit,
+    onOpenAudioPlayer: (Long) -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
@@ -156,7 +158,10 @@ fun LibraryScreen(
     Scaffold(
         contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         bottomBar = {
-            RibbonNavigationBar(destinations, selectedTab, onSelect = { selectedTab = it })
+            Column {
+                ListeningBar(onOpenAudioPlayer)
+                RibbonNavigationBar(destinations, selectedTab, onSelect = { selectedTab = it })
+            }
         }
     ) { paddingValues ->
         Box(
@@ -192,7 +197,7 @@ fun LibraryScreen(
                 )
                 2 -> {
                     if (audiobooksEnabled) {
-                        AudiobooksScreen(onOpenAudiobook = onOpenAudiobookOverview)
+                        AudiobooksScreen(onOpenAudiobook = onOpenAudiobookOverview, onOpenPlayer = onOpenAudioPlayer)
                     } else {
                         DisabledAudiobooksTab()
                     }

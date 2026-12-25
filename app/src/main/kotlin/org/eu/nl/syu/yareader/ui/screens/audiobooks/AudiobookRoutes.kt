@@ -29,12 +29,8 @@ data class AudiobookOverviewRoute(val bookId: Long)
 @Serializable
 data class AudiobookInfoRoute(val bookId: Long)
 
-@Deprecated("Use AudiobookOverviewRoute")
-@Serializable
-data class AudiobookChaptersRoute(val bookId: Long)
-
 @Serializable
 data class AudiobookChapterOrderRoute(val bookId: Long)
 
 @Serializable
-data class AudioPlayerRoute(val bookId: Long, val chapterIndex: Int? = null)
+data class AudioPlayerRoute(val bookId: Long)

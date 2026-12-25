@@ -189,19 +189,6 @@ class SettingsManager(var context: Context) {
         }
     }
 
-    enum class OverviewPaletteSwatch(val code: String, val nameResId: Int) {
-        MUTED("muted", R.string.overview_palette_swatch_muted),
-        VIBRANT("vibrant", R.string.overview_palette_swatch_vibrant),
-        DOMINANT("dominant", R.string.overview_palette_swatch_dominant)
-    }
-
-    enum class OverviewPaletteBrightness(val code: String, val nameResId: Int) {
-        AUTO("auto", R.string.overview_palette_brightness_auto),
-        DARK("dark", R.string.overview_palette_brightness_dark),
-        NORMAL("normal", R.string.overview_palette_brightness_normal),
-        LIGHT("light", R.string.overview_palette_brightness_light)
-    }
-
     enum class LoggingLevel(val code: Int, val nameResId: Int, val androidPriority: Int, val engineLevel: Int) {
         OFF(0, R.string.logging_level_off, Log.ASSERT, 0),
         ERROR(1, R.string.logging_level_error, Log.ERROR, 1),
@@ -438,8 +425,6 @@ class SettingsManager(var context: Context) {
             PropNames.App.THEME_COLOR to ThemeColor.BOOK.code,
             PropNames.App.OPENING_ANIMATION to OpeningAnimation.ALL.code,
             PropNames.App.CUSTOM_SEED_COLOR to "FF000000",
-            SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH to OverviewPaletteSwatch.MUTED.code,
-            SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS to OverviewPaletteBrightness.AUTO.code,
             PropNames.App.LOCALE to Lang.SYSTEM.name,
             PropNames.App.FULLSCREEN to "0",
             PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP to "0",
@@ -665,8 +650,6 @@ class SettingsManager(var context: Context) {
             ThemeColor.DEFAULT,
             ThemeColor.CUSTOM
         )
-        val SUPPORTED_OVERVIEW_PALETTE_SWATCHES = OverviewPaletteSwatch.values()
-        val SUPPORTED_OVERVIEW_PALETTE_BRIGHTNESSES = OverviewPaletteBrightness.values()
 
         val SUPPORTED_LANGUAGES = arrayOf(Lang.SYSTEM, Lang.RU, Lang.EN)
 

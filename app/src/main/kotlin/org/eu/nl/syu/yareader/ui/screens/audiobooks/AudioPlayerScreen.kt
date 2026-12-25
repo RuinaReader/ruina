@@ -18,678 +18,449 @@
 
 package org.eu.nl.syu.yareader.ui.screens.audiobooks
 
-import android.annotation.SuppressLint
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.FastForward
-import androidx.compose.material.icons.outlined.FastRewind
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.RepeatOne
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Forward30
+import androidx.compose.material.icons.outlined.Replay10
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.media3.common.Player
-import coil.compose.AsyncImage
-import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.audio.AudioChapter
-import org.eu.nl.syu.yareader.audio.audioBaseName
-import org.eu.nl.syu.yareader.audio.parseAudioName
+import org.eu.nl.syu.yareader.audio.AudioLibrary
+import org.eu.nl.syu.yareader.playback.AudioPlaybackService
+import org.eu.nl.syu.yareader.playback.AudioPlayer
+import org.eu.nl.syu.yareader.ui.components.book.BackButton
+import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
-import org.eu.nl.syu.yareader.viewmodel.AudioPlayerViewModel
+import org.eu.nl.syu.yareader.ui.components.tape.Cassette
+import org.eu.nl.syu.yareader.ui.components.tape.TapeLook
+import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
+import org.eu.nl.syu.yareader.ui.screens.library.BookTool
+import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
+import org.eu.nl.syu.yareader.ui.theme.BookTheme
+import org.eu.nl.syu.yareader.ui.theme.BookTint
+import org.eu.nl.syu.yareader.ui.theme.Literata
 import java.util.Locale
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class Drawer { Speed, Sleep }
+
+/** The cassette with the book, and all that one needs while listening to it. */
 @Composable
-fun AudioPlayerScreen(
-    bookId: Long,
-    chapterIndex: Int? = null,
-    showIncognitoStrip: Boolean = false,
-    onClose: () -> Unit,
-    viewModel: AudioPlayerViewModel = viewModel()
-) {
-    val isPlaying by viewModel.isPlaying.collectAsState()
-    val isBuffering by viewModel.isBuffering.collectAsState()
-    val shuffleModeEnabled by viewModel.shuffleModeEnabled.collectAsState()
-    val repeatMode by viewModel.repeatMode.collectAsState()
-    val canSkipPrevious by viewModel.canSkipPrevious.collectAsState()
-    val canSkipNext by viewModel.canSkipNext.collectAsState()
-    val position by viewModel.positionMs.collectAsState()
-    val duration by viewModel.durationMs.collectAsState()
-    val audiobook by viewModel.currentAudiobook.collectAsState()
-    val queue by viewModel.queue.collectAsState()
-    val currentChapterIndex by viewModel.currentChapterIndex.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-
-    val currentChapter = queue.getOrNull(currentChapterIndex)
-    val effectiveDuration = duration
-        .takeIf { it > 0L }
-        ?: currentChapter?.durationMs
-        ?: audiobook?.totalDurationMs
-        ?: 0L
-
-    LaunchedEffect(bookId, chapterIndex) {
-        viewModel.connect()
-        viewModel.loadAudiobook(bookId, chapterIndex = chapterIndex, playWhenReady = chapterIndex != null)
+fun AudioPlayerScreen(bookId: Long, showIncognitoStrip: Boolean, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val current by AudioPlayer.now.collectAsState()
+    // After the system has ended the app in the meantime there is nothing in the player
+    LaunchedEffect(bookId) {
+        if (AudioPlayer.now.value == null) AudioLibrary.find(context, bookId)?.let { AudioPlayer.open(context, it, play = false) }
     }
+    val now = current
+    val look by rememberTapeLook(now?.book, with(LocalDensity.current) { 160.dp.roundToPx() })
+    var showsChapters by rememberSaveable { mutableStateOf(false) }
 
-    DisposableEffect(bookId) {
-        onDispose { viewModel.saveProgress() }
-    }
-
-    var isScrubbing by remember { mutableStateOf(false) }
-    var scrubPosition by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(position, effectiveDuration, isScrubbing) {
-        if (!isScrubbing) {
-            scrubPosition = position
-                .coerceAtLeast(0L)
-                .coerceAtMost(effectiveDuration.coerceAtLeast(1L))
-                .toFloat()
+    BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
+        if (now == null) {
+            Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp))
+            }
+        } else if (showsChapters) {
+            BackHandler { showsChapters = false }
+            Chapters(now, look, showIncognitoStrip, onBack = { showsChapters = false })
+        } else {
+            Player(now, look, showIncognitoStrip, onBack, onShowChapters = { showsChapters = true })
         }
     }
+}
 
-    var showQueueSheet by remember { mutableStateOf(false) }
-    val queueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
+@Composable
+private fun Chapters(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: Boolean, onBack: () -> Unit) {
+    ChapterScreen(
+        title = stringResource(R.string.audio_chapters_title),
+        subtitle = now.book.title,
+        onBack = onBack,
+        showIncognitoStrip = showIncognitoStrip,
+        marble = look?.colors?.marble,
+        seed = look?.colors?.seed ?: 0f,
+        // The one before is seen as well, to know where one is
+        state = rememberLazyListState(if (now.index > 3) now.index else 0)
+    ) {
+        itemsIndexed(now.chapters, key = { _, it -> it.uri }) { index, chapter ->
+            AudioChapterRow(chapter, isCurrent = index == now.index, isPlaying = now.isPlaying, side = CHAPTER_MARGIN, onClick = {
+                if (index != now.index) AudioPlayer.goToChapter(index)
+                onBack()
+            })
+        }
+    }
+}
 
-    Scaffold { _ ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarPaddingIfHidden(showIncognitoStrip)
-                .navigationBarsPadding()
-        ) {
-            // ── Top bar ──────────────────────────────────────────────────
+@Composable
+private fun Player(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: Boolean, onBack: () -> Unit, onShowChapters: () -> Unit) {
+    val position by AudioPlayer.position.collectAsState()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val isLying = maxWidth > maxHeight
+        val cassette = @Composable { modifier: Modifier ->
+            Cassette(
+                look, now.book.title, now.book.artist.orEmpty(), length = spokenTime(now.chapters.sumOf { it.durationMs }),
+                heard = { heardShare(now.chapters, now.index, position) },
+                isPlaying = now.isPlaying && !now.isWaiting,
+                modifier = modifier
+            )
+        }
+        Endpaper(
+            look?.colors?.marble, look?.colors?.seed ?: 0f,
+            // Sideways the text lies on it
+            strength = if (isLying) .26f else .62f,
+            modifier = Modifier.fillMaxWidth().height(if (isLying) maxHeight else maxHeight * .5f)
+        )
+        if (isLying) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(start = 40.dp, end = 32.dp, top = 12.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(44.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onClose) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { cassette(Modifier.widthIn(max = 520.dp).fillMaxWidth()) }
+                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) { Controls(now, { position }, onShowChapters) }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp).padding(top = 64.dp, bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    cassette(Modifier.widthIn(max = 700.dp).fillMaxWidth())
+                }
+                Column(modifier = Modifier.widthIn(max = 620.dp)) { Controls(now, { position }, onShowChapters) }
+            }
+        }
+        BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp))
+    }
+}
+
+@Composable
+private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters: () -> Unit) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val speed by AudioPlayer.speed.collectAsState()
+    val left = (now.chapters.sumOf { it.durationMs } * (1f - heardShare(now.chapters, now.index, position()))).toLong()
+    Text(
+        text = now.chapter?.title.orEmpty(),
+        modifier = Modifier.fillMaxWidth(),
+        style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, lineHeight = 29.sp),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+    )
+    val place = listOfNotNull(
+        if (now.chapters.size > 1) stringResource(R.string.audio_chapter_of, now.index + 1, now.chapters.size) else null,
+        // How long it really takes
+        if (left > 0) stringResource(R.string.audio_left, spokenTime((left / speed).toLong())) else null
+    )
+    Text(
+        text = if (now.isFailed) stringResource(R.string.audio_failed) else place.joinToString(" · "),
+        modifier = Modifier.padding(top = 4.dp),
+        style = MaterialTheme.typography.bodyLarge,
+        color = if (now.isFailed) MaterialTheme.colorScheme.error else quiet
+    )
+    TimeScrubber(position(), now.chapter?.durationMs ?: 0L, AudioPlayer::seekTo, Modifier.padding(top = 14.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Turn(Icons.Filled.SkipPrevious, R.string.audio_previous) { AudioPlayer.previousChapter() }
+        Turn(Icons.Outlined.Replay10, R.string.audio_back) { AudioPlayer.skip(-AudioPlaybackService.BACK) }
+        Surface(onClick = AudioPlayer::toggle, modifier = Modifier.size(78.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+            Box(contentAlignment = Alignment.Center) {
+                if (now.isWaiting) {
+                    CircularProgressIndicator(modifier = Modifier.size(32.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
+                } else {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back)
+                        if (now.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(if (now.isPlaying) R.string.audio_pause else R.string.audio_play),
+                        modifier = Modifier.size(42.dp)
                     )
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            showQueueSheet = true
-                            queueSheetState.show()
+            }
+        }
+        Turn(Icons.Outlined.Forward30, R.string.audio_forward) { AudioPlayer.skip(AudioPlaybackService.FORWARD) }
+        Turn(Icons.Filled.SkipNext, R.string.audio_next, isEnabled = now.index < now.chapters.lastIndex) { AudioPlayer.nextChapter() }
+    }
+    Tools(now, speed, onShowChapters)
+}
+
+@Composable
+private fun Turn(icon: ImageVector, label: Int, isEnabled: Boolean = true, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = isEnabled, modifier = Modifier.size(56.dp)) {
+        Icon(icon, contentDescription = stringResource(label), modifier = Modifier.size(34.dp))
+    }
+}
+
+@Composable
+private fun Tools(now: AudioPlayer.Now, speed: Float, onShowChapters: () -> Unit) {
+    val context = LocalContext.current
+    val sleep by AudioPlayer.sleep.collectAsState()
+    var drawer by remember { mutableStateOf<Drawer?>(null) }
+    AnimatedContent(
+        targetState = drawer,
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        transitionSpec = { (fadeIn(tween(160)) + expandVertically()) togetherWith (fadeOut(tween(90)) + shrinkVertically()) },
+        label = "drawer"
+    ) { open ->
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (open) {
+                Drawer.Speed -> for (choice in SPEEDS) {
+                    FilterChip(selected = choice == speed, onClick = { AudioPlayer.setSpeed(context, choice) }, label = { Text(speedName(choice)) })
+                }
+                Drawer.Sleep -> {
+                    fun choose(choice: AudioPlayer.Sleep?) {
+                        AudioPlayer.setSleep(choice)
+                        drawer = null
+                    }
+                    if (sleep != null) FilterChip(selected = false, onClick = { choose(null) }, label = { Text(stringResource(R.string.audio_sleep_off)) })
+                    FilterChip(
+                        selected = sleep == AudioPlayer.Sleep.EndOfChapter, onClick = { choose(AudioPlayer.Sleep.EndOfChapter) },
+                        label = { Text(stringResource(R.string.audio_sleep_chapter)) }
+                    )
+                    for (minutes in SLEEPS) {
+                        FilterChip(
+                            selected = false,
+                            onClick = { choose(AudioPlayer.Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L)) },
+                            label = { Text(stringResource(R.string.audio_minutes, minutes)) }
+                        )
+                    }
+                }
+                null -> Unit
+            }
+        }
+    }
+    Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        BookTool(Icons.Outlined.Speed, stringResource(R.string.audio_speed, speedName(speed)), { drawer = if (drawer == Drawer.Speed) null else Drawer.Speed }, Modifier.weight(1f))
+        BookTool(Icons.Outlined.Bedtime, sleepName(sleep), { drawer = if (drawer == Drawer.Sleep) null else Drawer.Sleep }, Modifier.weight(1f))
+        if (now.chapters.size > 1) {
+            BookTool(Icons.AutoMirrored.Outlined.FormatListBulleted, stringResource(R.string.audio_chapters_title), onShowChapters, Modifier.weight(1f))
+        }
+    }
+}
+
+private val SPEEDS = listOf(.8f, .9f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f, 2.5f)
+private val SLEEPS = listOf(10, 15, 20, 30, 45, 60, 90)
+
+private fun speedName(speed: Float) = String.format(Locale.US, "%.2f", speed).trimEnd('0').trimEnd('.') + "×"
+
+@Composable
+private fun sleepName(sleep: AudioPlayer.Sleep?): String {
+    val left by produceState(0L, sleep) {
+        while (sleep is AudioPlayer.Sleep.At) {
+            value = sleep.at - SystemClock.elapsedRealtime()
+            delay(1000)
+        }
+    }
+    return when (sleep) {
+        null -> stringResource(R.string.audio_sleep)
+        AudioPlayer.Sleep.EndOfChapter -> stringResource(R.string.audio_sleep_chapter)
+        is AudioPlayer.Sleep.At -> stringResource(R.string.audio_sleep_in, clock(left))
+    }
+}
+
+/** The way through a chapter, cut like the edge of a book, with a ribbon at the place where one is. */
+@Composable
+private fun TimeScrubber(position: Long, duration: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
+    val length = duration.coerceAtLeast(1L)
+    var dragged by remember { mutableStateOf<Float?>(null) }
+    val share = dragged ?: (position.toFloat() / length).coerceIn(0f, 1f)
+    val shownShare by rememberUpdatedState(share)
+    val seek by rememberUpdatedState(onSeek)
+    val shown = (share * length).toLong()
+    val ink = MaterialTheme.colorScheme.onSurface
+    val ribbonColor = MaterialTheme.colorScheme.primary
+    val label = stringResource(R.string.audio_place)
+    Column(modifier = modifier) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .semantics {
+                    contentDescription = label
+                    stateDescription = "${clock(shown)} / ${clock(duration)}"
+                    progressBarRangeInfo = ProgressBarRangeInfo(share, 0f..1f)
+                    setProgress { target ->
+                        seek((target.coerceIn(0f, 1f) * length).toLong())
+                        true
+                    }
+                }
+                .pointerInput(length) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        fun shareAt(x: Float) = (x / size.width).coerceIn(0f, 1f)
+                        dragged = shareAt(down.position.x)
+                        val isFinished = horizontalDrag(down.id) { change ->
+                            change.consume()
+                            dragged = shareAt(change.position.x)
                         }
-                    }
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.QueueMusic,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.audiobooks_queue_title))
-                }
-            }
-
-            // ── Artwork ───────────────────────────────────────────────────
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                val artSize = (maxWidth * 0.76f).coerceAtMost(320.dp).coerceAtLeast(180.dp)
-                Box(
-                    modifier = Modifier
-                        .size(artSize)
-                        .shadow(elevation = 24.dp, shape = RoundedCornerShape(24.dp))
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val cover = audiobook?.coverUri
-                    if (cover.isNullOrBlank()) {
-                        Icon(
-                            Icons.Outlined.LibraryMusic,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(72.dp)
-                        )
-                    } else {
-                        AsyncImage(
-                            model = cover,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        dragged?.takeIf { isFinished }?.let { seek((it * length).toLong()) }
+                        dragged = null
                     }
                 }
-            }
-
-            // ── Metadata ──────────────────────────────────────────────────
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp)
-                    .padding(top = 24.dp, bottom = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                val title = audiobook?.title ?: stringResource(R.string.untitled)
-                val chapterTitle = currentChapter?.let { chapterDisplayTitle(it) }
-                val chapterPos = stringResource(
-                    R.string.audiobooks_chapter_position,
-                    (currentChapterIndex + 1).coerceAtLeast(1),
-                    queue.size.coerceAtLeast(1)
-                )
-
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                val subtitle = audiobook?.artist
-                    ?: audiobook?.series?.displayName
-                    ?: stringResource(R.string.audiobooks_standalone_label)
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (chapterTitle != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = chapterTitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = chapterPos,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+                .drawWithCache {
+                    val count = (size.width / 5.dp.toPx()).toInt().coerceAtLeast(1)
+                    val gap = size.width / count
+                    val thickness = 1.5f.dp.toPx()
+                    val bottom = size.height - 3.dp.toPx()
+                    val ribbon = Path()
+                    onDrawBehind {
+                        val at = shownShare * size.width
+                        for (i in 0..count) {
+                            val x = i * gap
+                            val height = 24.dp.toPx() - (i * 37 % 5) * .8f.dp.toPx()
+                            drawRect(ink, Offset(x - thickness / 2, bottom - height), Size(thickness, height), alpha = if (x <= at) .7f else .22f)
+                        }
+                        val width = 14.dp.toPx()
+                        val left = (at - width / 2).coerceIn(0f, size.width - width)
+                        val length = if (dragged != null) size.height else size.height * .86f
+                        ribbon.rewind()
+                        ribbon.moveTo(left, 0f)
+                        ribbon.lineTo(left + width, 0f)
+                        ribbon.lineTo(left + width, length)
+                        ribbon.lineTo(left + width / 2, length - width * .45f)
+                        ribbon.lineTo(left, length)
+                        ribbon.close()
+                        drawPath(ribbon, ribbonColor)
+                    }
                 }
-
-                if (!errorMessage.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            // ── Seek slider ───────────────────────────────────────────────
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-            ) {
-                Slider(
-                    value = scrubPosition,
-                    onValueChange = {
-                        isScrubbing = true
-                        scrubPosition = it.coerceIn(0f, effectiveDuration.coerceAtLeast(1L).toFloat())
-                    },
-                    onValueChangeFinished = {
-                        isScrubbing = false
-                        viewModel.seekTo(scrubPosition.toLong())
-                    },
-                    valueRange = 0f..effectiveDuration.coerceAtLeast(1L).toFloat(),
-                    enabled = effectiveDuration > 0L && queue.isNotEmpty(),
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val displayedPosition = if (isScrubbing) scrubPosition.toLong() else position
-                    Text(
-                        text = formatTime(displayedPosition),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = formatTime(effectiveDuration),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // ── Transport controls ────────────────────────────────────────
-            PlayerControls(
-                isPlaying = isPlaying,
-                isBuffering = isBuffering,
-                shuffleModeEnabled = shuffleModeEnabled,
-                repeatMode = repeatMode,
-                canSkipPrevious = canSkipPrevious,
-                canSkipNext = canSkipNext,
-                controlsEnabled = queue.isNotEmpty(),
-                onTogglePlay = { if (isPlaying) viewModel.pause() else viewModel.play() },
-                onPrevious = viewModel::previousChapter,
-                onNext = viewModel::nextChapter,
-                onSeekBackward = { viewModel.seekBy(-10_000L) },
-                onSeekForward = { viewModel.seekBy(10_000L) },
-                onToggleShuffle = viewModel::toggleShuffle,
-                onToggleRepeat = viewModel::toggleRepeatMode,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-            )
-
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-
-    // ── Queue bottom sheet ────────────────────────────────────────────────
-    if (showQueueSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showQueueSheet = false },
-            sheetState = queueSheetState
-        ) {
-            QueueSheetContent(
-                queue = queue,
-                currentChapterIndex = currentChapterIndex,
-                isPlaying = isPlaying,
-                onChapterClick = { index ->
-                    viewModel.seekToChapter(index)
-                    scope.launch { queueSheetState.hide() }
-                    showQueueSheet = false
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayerControls(
-    isPlaying: Boolean,
-    isBuffering: Boolean,
-    shuffleModeEnabled: Boolean,
-    repeatMode: Int,
-    canSkipPrevious: Boolean,
-    canSkipNext: Boolean,
-    controlsEnabled: Boolean,
-    onTogglePlay: () -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onSeekBackward: () -> Unit,
-    onSeekForward: () -> Unit,
-    onToggleShuffle: () -> Unit,
-    onToggleRepeat: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val repeatIcon = if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat
-    val repeatDescription = when (repeatMode) {
-        Player.REPEAT_MODE_ONE -> stringResource(R.string.audiobooks_repeat_one)
-        Player.REPEAT_MODE_ALL -> stringResource(R.string.audiobooks_repeat_all)
-        else -> stringResource(R.string.audiobooks_repeat_off)
-    }
-    val activeColor = MaterialTheme.colorScheme.primary
-    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onToggleShuffle, enabled = controlsEnabled) {
-            Icon(
-                Icons.Outlined.Shuffle,
-                contentDescription = stringResource(R.string.audiobooks_toggle_shuffle),
-                tint = if (shuffleModeEnabled) activeColor else inactiveColor
-            )
-        }
-
-        IconButton(onClick = onPrevious, enabled = controlsEnabled && canSkipPrevious) {
-            Icon(Icons.Outlined.SkipPrevious, contentDescription = null, modifier = Modifier.size(28.dp))
-        }
-
-        IconButton(onClick = onSeekBackward, enabled = controlsEnabled) {
-            Icon(
-                Icons.Outlined.FastRewind,
-                contentDescription = stringResource(R.string.audiobooks_seek_backward_10)
-            )
-        }
-
-        // Play/pause button — primary circle
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .background(
-                    color = if (controlsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                    shape = CircleShape
-                )
-                .clip(CircleShape)
-                .clickable(enabled = controlsEnabled, onClick = onTogglePlay),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isBuffering) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(32.dp),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    strokeWidth = 3.dp
-                )
-            } else {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(38.dp)
-                )
-            }
-        }
-
-        IconButton(onClick = onSeekForward, enabled = controlsEnabled) {
-            Icon(
-                Icons.Outlined.FastForward,
-                contentDescription = stringResource(R.string.audiobooks_seek_forward_10)
-            )
-        }
-
-        IconButton(onClick = onNext, enabled = controlsEnabled && canSkipNext) {
-            Icon(Icons.Outlined.SkipNext, contentDescription = null, modifier = Modifier.size(28.dp))
-        }
-
-        IconButton(onClick = onToggleRepeat, enabled = controlsEnabled) {
-            Icon(
-                repeatIcon,
-                contentDescription = repeatDescription,
-                tint = if (repeatMode == Player.REPEAT_MODE_OFF) inactiveColor else activeColor
-            )
-        }
-    }
-}
-
-@Composable
-private fun QueueSheetContent(
-    queue: List<AudioChapter>,
-    currentChapterIndex: Int,
-    isPlaying: Boolean,
-    onChapterClick: (Int) -> Unit
-) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(currentChapterIndex) {
-        if (currentChapterIndex >= 0 && currentChapterIndex < queue.size) {
-            listState.animateScrollToItem(currentChapterIndex)
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.audiobooks_queue_title),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
         )
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.navigationBarsPadding()
-        ) {
-            itemsIndexed(queue, key = { _, chapter -> chapter.uri }) { index, chapter ->
-                QueueChapterRow(
-                    chapter = chapter,
-                    isCurrent = index == currentChapterIndex,
-                    isPlaying = isPlaying,
-                    fallbackTrackNumber = index + 1,
-                    onClick = { onChapterClick(index) }
-                )
-            }
-            item { Spacer(Modifier.height(8.dp)) }
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(clock(shown), style = MaterialTheme.typography.bodyMedium, color = quiet)
+            Text("−" + clock(duration - shown), style = MaterialTheme.typography.bodyMedium, color = quiet, textAlign = TextAlign.End)
         }
     }
 }
 
+/** What is heard, above the bar at the bottom of the library: from here one gets back to it. */
 @Composable
-private fun QueueChapterRow(
-    chapter: AudioChapter,
-    isCurrent: Boolean,
-    isPlaying: Boolean,
-    fallbackTrackNumber: Int,
-    onClick: () -> Unit
-) {
-    val displayTitle = chapterDisplayTitle(chapter)
-    val displaySubtitle = chapterDisplaySubtitle(chapter)
-    val trackNo = chapter.trackNumber ?: fallbackTrackNumber
-    val backgroundColor = if (isCurrent) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(backgroundColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Track number / playing indicator
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .background(
-                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
+internal fun ListeningBar(onOpenPlayer: (Long) -> Unit) {
+    val context = LocalContext.current
+    val current by AudioPlayer.now.collectAsState()
+    val now = current ?: return
+    val look by rememberTapeLook(now.book, with(LocalDensity.current) { 160.dp.roundToPx() })
+    val position by AudioPlayer.position.collectAsState()
+    BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
+        val line = MaterialTheme.colorScheme.primary
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            modifier = Modifier.fillMaxWidth().clickable { now.book.id?.let(onOpenPlayer) }
         ) {
-            if (isCurrent && isPlaying) {
-                PlayingBarsIndicator()
-            } else if (isCurrent) {
-                Icon(
-                    Icons.Outlined.PlayArrow,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            } else {
-                Text(
-                    text = String.format(Locale.getDefault(), "%02d", trackNo),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                text = displayTitle,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current
-            )
-            if (displaySubtitle.isNotBlank()) {
-                Text(
-                    text = displaySubtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        if (chapter.durationMs > 0L) {
-            Text(
-                text = formatTime(chapter.durationMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayingBarsIndicator() {
-    val infiniteTransition = rememberInfiniteTransition(label = "bars")
-    val bar1 by infiniteTransition.animateFloat(
-        initialValue = 0.3f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(400, easing = LinearEasing), RepeatMode.Reverse),
-        label = "bar1"
-    )
-    val bar2 by infiniteTransition.animateFloat(
-        initialValue = 0.7f, targetValue = 0.2f,
-        animationSpec = infiniteRepeatable(tween(500, easing = LinearEasing), RepeatMode.Reverse),
-        label = "bar2"
-    )
-    val bar3 by infiniteTransition.animateFloat(
-        initialValue = 0.5f, targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(tween(350, easing = LinearEasing), RepeatMode.Reverse),
-        label = "bar3"
-    )
-    val barColor = MaterialTheme.colorScheme.onPrimary
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.height(18.dp)
-    ) {
-        for (fraction in listOf(bar1, bar2, bar3)) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .width(3.dp)
-                    .fillMaxHeight(fraction)
-                    .background(barColor, RoundedCornerShape(2.dp))
-            )
+                    .drawWithCache { onDrawBehind { drawRect(line, size = Size(size.width * heardShare(now.chapters, now.index, position), 2.dp.toPx())) } }
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Cassette(
+                    look, "", "", heard = { heardShare(now.chapters, now.index, position) }, isPlaying = now.isPlaying && !now.isWaiting,
+                    modifier = Modifier.height(44.dp).clip(MaterialTheme.shapes.extraSmall)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        now.book.title, style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        now.chapter?.title.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = AudioPlayer::toggle) {
+                    Icon(
+                        if (now.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(if (now.isPlaying) R.string.audio_pause else R.string.audio_play)
+                    )
+                }
+                if (!now.isPlaying) {
+                    IconButton(onClick = { AudioPlayer.stop(context) }) {
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.audio_stop))
+                    }
+                }
+            }
         }
-    }
-}
-
-private fun chapterDisplayTitle(chapter: AudioChapter): String {
-    val parsed = parseAudioName(chapter.fileName)
-    return firstNonBlank(chapter.title, parsed.title, audioBaseName(chapter.fileName))
-        ?: chapter.fileName
-}
-
-private fun chapterDisplaySubtitle(chapter: AudioChapter): String {
-    val parsed = parseAudioName(chapter.fileName)
-    val artist = firstNonBlank(chapter.artist, parsed.artist)
-    val album = firstNonBlank(chapter.album, parsed.album)
-    val metadataLine = listOfNotNull(artist, album)
-        .distinctBy { it.lowercase(Locale.getDefault()) }
-        .joinToString(" • ")
-
-    if (metadataLine.isNotBlank()) {
-        return metadataLine
-    }
-    val filename = audioBaseName(chapter.fileName)
-    return if (filename.equals(chapterDisplayTitle(chapter), ignoreCase = true)) {
-        ""
-    } else {
-        filename
-    }
-}
-
-private fun firstNonBlank(vararg values: String?): String? {
-    return values.firstOrNull { !it.isNullOrBlank() }?.trim()
-}
-
-private fun formatTime(ms: Long): String {
-    val totalSeconds = (ms / 1000).coerceAtLeast(0)
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        String.format("%d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format("%02d:%02d", minutes, seconds)
     }
 }

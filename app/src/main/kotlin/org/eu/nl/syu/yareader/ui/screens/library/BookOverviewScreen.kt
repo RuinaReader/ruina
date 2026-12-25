@@ -401,7 +401,7 @@ private fun BookTools(
 }
 
 @Composable
-private fun BookTool(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
+internal fun BookTool(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
@@ -421,7 +421,7 @@ internal fun BookSectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BookDescription(description: String, modifier: Modifier = Modifier) {
+internal fun BookDescription(description: String, modifier: Modifier = Modifier) {
     val text = remember(description) { Utils.sanitizeHtmlText(description).orEmpty().trim() }
     if (text.isEmpty()) return
     var isExpanded by rememberSaveable { mutableStateOf(false) }

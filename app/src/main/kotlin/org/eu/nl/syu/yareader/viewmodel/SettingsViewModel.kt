@@ -87,7 +87,6 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
-import org.eu.nl.syu.yareader.ui.components.overview.clearOverviewPaletteCache
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 import org.eu.nl.syu.yareader.core.ProgramLogging
@@ -112,7 +111,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.SyncFolderScanner
-import org.eu.nl.syu.yareader.audio.AudiobooksRepository
+import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -166,7 +165,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val dbServiceAccessor = DBServiceAccessor(application)
     private val ttsControlServiceAccessor = TTSControlServiceAccessor(application)
     private val libraryProcessingAccessor = LibraryProcessingAccessor(application)
-    private val audiobooksRepository = AudiobooksRepository(application)
     private val syncRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private var syncMonitorJob: Job? = null
     private var syncPollJob: Job? = null
@@ -581,9 +579,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _audioRescanInProgress.value = true
             try {
-                withContext(Dispatchers.IO) {
-                    audiobooksRepository.refreshLibrary()
-                }
+                AudioLibrary.scan(getApplication(), isThorough = true)
                 BackgroundThread.postGUI {
                     Toast.makeText(getApplication(), R.string.done, Toast.LENGTH_SHORT).show()
                 }
@@ -1448,12 +1444,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
-    fun clearOverviewPaletteCache(onSuccess: () -> Unit) {
-        clearOverviewPaletteCache()
-        Toast.makeText(getApplication(), R.string.overview_palette_cache_cleared, Toast.LENGTH_SHORT).show()
-        onSuccess()
-    }
-
     /**
      * Start synchronization immediately, without waiting for further changes in the folder.
      */
@@ -1598,6 +1588,5 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         dbServiceAccessor.unbind()
         ttsControlServiceAccessor.unbind()
         libraryProcessingAccessor.unbind()
-        audiobooksRepository.close()
     }
 }

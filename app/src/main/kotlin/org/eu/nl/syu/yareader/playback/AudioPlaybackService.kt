@@ -18,70 +18,65 @@
 
 package org.eu.nl.syu.yareader.playback
 
+import android.app.PendingIntent
 import android.content.Intent
-import android.content.ContextWrapper
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.audio.AudioMediaIdCodec
-import org.eu.nl.syu.yareader.audio.AudiobookProgress
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.StartupActivity
+import org.eu.nl.syu.yareader.audio.AudioLibrary
+import org.eu.nl.syu.yareader.audio.AudioMediaIdCodec
+import org.eu.nl.syu.yareader.audio.AudiobookProgress
 
+/** Plays audiobooks, also while the app is not on the screen, and remembers the place. */
 class AudioPlaybackService : MediaSessionService() {
-    private val log = SRLog.create("audioplayback")
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val dbAccessor = DBServiceAccessor(ContextWrapper(this))
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
-    private var progressJob: Job? = null
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        dbAccessor.bind()
-        player = ExoPlayer.Builder(this).build().apply {
-            repeatMode = Player.REPEAT_MODE_OFF
-            playWhenReady = false
-            addListener(playerListener)
-        }
-        session = MediaSession.Builder(this, player!!).build()
-        startProgressTicker()
-        log.info("AudioPlaybackService created")
-    }
-
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
-
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        saveProgress()
-        stopSelf()
-    }
-
-    override fun onDestroy() {
-        progressJob?.cancel()
-        progressJob = null
-        saveProgress()
-        player?.removeListener(playerListener)
-        session?.release()
-        session = null
-        player?.release()
-        player = null
-        dbAccessor.unbind()
-        serviceScope.cancel()
-        log.info("AudioPlaybackService destroyed")
-        super.onDestroy()
-    }
-
-    private fun startProgressTicker() {
-        progressJob?.cancel()
-        progressJob = serviceScope.launch {
+        val voice = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build()
+        val built = ExoPlayer.Builder(this)
+            // Makes room for calls and other sounds, and doesn't go on aloud when the headphones are pulled out
+            .setAudioAttributes(voice, true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setSeekBackIncrementMs(BACK)
+            .setSeekForwardIncrementMs(FORWARD)
+            .build()
+        built.addListener(listener)
+        player = built
+        val openApp = PendingIntent.getActivity(
+            this, 0, Intent(this, StartupActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        session = MediaSession.Builder(this, built)
+            .setSessionActivity(openApp)
+            .setMediaButtonPreferences(
+                listOf(
+                    CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10).setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                        .setDisplayName(getString(org.eu.nl.syu.yareader.R.string.audio_back)).build(),
+                    CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                        .setDisplayName(getString(org.eu.nl.syu.yareader.R.string.audio_forward)).build()
+                )
+            )
+            .build()
+        scope.launch {
             while (true) {
                 delay(5000)
                 if (player?.isPlaying == true) saveProgress()
@@ -89,30 +84,44 @@ class AudioPlaybackService : MediaSessionService() {
         }
     }
 
-    private fun saveProgress() {
-        val currentPlayer = player ?: return
-        val mediaItem = currentPlayer.currentMediaItem ?: return
-        val decoded = AudioMediaIdCodec.decode(mediaItem.mediaId) ?: return
-        dbAccessor.runWithService(object : org.eu.nl.syu.yareader.db.DBServiceAccessor.Callback {
-            override fun run(binder: org.eu.nl.syu.yareader.db.DBServiceBinder) {
-                binder.saveAudiobookProgress(
-                    AudiobookProgress(
-                        audiobookId = decoded.first,
-                        chapterIndex = decoded.second,
-                        positionMs = currentPlayer.currentPosition
-                    )
-                )
-            }
-        })
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        saveProgress()
+        // Whoever closes the app while a book is read to them wants to hear on
+        if (player?.isPlaying != true) stopSelf()
     }
 
-    private val playerListener = object : Player.Listener {
+    override fun onDestroy() {
+        scope.cancel()
+        saveProgress()
+        session?.release()
+        session = null
+        player?.removeListener(listener)
+        player?.release()
+        player = null
+        super.onDestroy()
+    }
+
+    private fun saveProgress() {
+        val current = player ?: return
+        val (book, chapter) = AudioMediaIdCodec.decode(current.currentMediaItem?.mediaId) ?: return
+        AudioLibrary.saveProgress(this, AudiobookProgress(book, chapter, current.currentPosition.coerceAtLeast(0L)))
+    }
+
+    private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!isPlaying) saveProgress()
         }
 
-        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-            saveProgress()
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // Not when a book is only put into the player
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) saveProgress()
         }
+    }
+
+    companion object {
+        const val BACK = 10_000L
+        const val FORWARD = 30_000L
     }
 }

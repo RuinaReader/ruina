@@ -27,10 +27,6 @@ object LibraryUiDefaults {
     const val BOOK_COVER_ASPECT_RATIO = 2f / 3f
     const val COVER_WARMUP_MAX_ITEMS = 24
 
-    val BOOK_INFO_COVER_HEIGHT: Dp = 140.dp
-
-    val AUDIOBOOK_COVER_HEIGHT: Dp = 96.dp
-
     /** The width for which the covers on the shelf are loaded. */
     fun shelfCoverWidth(isWide: Boolean): Dp = if (isWide) 160.dp else 120.dp
 

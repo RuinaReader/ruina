@@ -18,100 +18,124 @@
 
 package org.eu.nl.syu.yareader.ui.screens.audiobooks
 
-import android.text.format.DateUtils
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
-import org.eu.nl.syu.yareader.audio.audioBaseName
 import org.eu.nl.syu.yareader.audio.effectiveDisplayName
-import org.eu.nl.syu.yareader.audio.parseAudioName
+import org.eu.nl.syu.yareader.audio.orderedChapters
+import org.eu.nl.syu.yareader.ui.theme.Literata
+import java.util.Locale
 
+/** How much of the book has been heard at this place, from 0 to 1. */
+internal fun heardShare(chapters: List<AudioChapter>, index: Int, positionMs: Long): Float {
+    val total = chapters.sumOf { it.durationMs }
+    if (total <= 0L) return if (chapters.isEmpty()) 0f else index.toFloat() / chapters.size
+    return ((chapters.take(index).sumOf { it.durationMs } + positionMs).toFloat() / total).coerceIn(0f, 1f)
+}
+
+internal fun AudiobookInfo.heardShare(): Float =
+    progress?.let { heardShare(orderedChapters(), it.chapterIndex, it.positionMs) } ?: 0f
+
+internal fun isHeard(share: Float) = share >= .995f
+
+/** Who wrote it, and the series it belongs to. */
+internal fun AudiobookInfo.byline(): String =
+    listOfNotNull(artist?.trim()?.ifEmpty { null }, series?.effectiveDisplayName()?.trim()?.ifEmpty { null }).joinToString(" · ")
+
+/** 1:02:07 */
+internal fun clock(ms: Long): String {
+    val seconds = (ms / 1000).coerceAtLeast(0)
+    return if (seconds >= 3600) String.format(Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    else String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
+}
+
+/** 1 h 2 min */
 @Composable
-internal fun AudiobookCover(
-    audiobook: AudiobookInfo,
-    modifier: Modifier = Modifier,
-    fallbackIconSize: Dp = 36.dp
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 1.dp
-    ) {
-        if (audiobook.coverUri.isNullOrBlank()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Outlined.LibraryMusic,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(fallbackIconSize)
-                )
-            }
-        } else {
-            AsyncImage(
-                model = audiobook.coverUri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+internal fun spokenTime(ms: Long): String {
+    val minutes = ((ms + 30_000) / 60_000).coerceAtLeast(1)
+    return when {
+        minutes < 60 -> stringResource(R.string.audio_minutes, minutes.toInt())
+        minutes % 60 == 0L -> stringResource(R.string.audio_hours, (minutes / 60).toInt())
+        else -> stringResource(R.string.audio_hours_minutes, (minutes / 60).toInt(), (minutes % 60).toInt())
+    }
+}
+
+/** A chapter in the table of contents. */
+@Composable
+internal fun AudioChapterRow(chapter: AudioChapter, isCurrent: Boolean, isPlaying: Boolean, side: Dp, onClick: () -> Unit) {
+    Column(modifier = Modifier.clickable(onClick = onClick).semantics { selected = isCurrent }) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = 15.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isCurrent) SoundBars(isPlaying)
+            Text(
+                text = chapter.title,
+                modifier = Modifier.weight(1f),
+                style = TextStyle(
+                    fontFamily = Literata, fontSize = 17.sp, lineHeight = 23.sp,
+                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
+            if (chapter.durationMs > 0) {
+                Text(clock(chapter.durationMs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+        HorizontalDivider(modifier = Modifier.padding(horizontal = side), color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
-internal fun audiobookSubtitle(audiobook: AudiobookInfo): String {
-    return audiobook.artist?.takeIf { it.isNotBlank() }
-        ?: audiobook.series?.effectiveDisplayName()?.takeIf { it.isNotBlank() }
-        ?: audiobook.folderName.takeIf { it.isNotBlank() }
-        ?: "Standalone"
-}
-
-internal fun audiobookChapterDisplayTitle(chapter: AudioChapter): String {
-    val parsed = parseAudioName(chapter.fileName)
-    return audiobookFirstNonBlank(chapter.title, parsed.title, audioBaseName(chapter.fileName))
-        ?: chapter.fileName
-}
-
-internal fun audiobookChapterDisplaySubtitle(chapter: AudioChapter): String {
-    val parsed = parseAudioName(chapter.fileName)
-    val artist = audiobookFirstNonBlank(chapter.artist, parsed.artist)
-    val album = audiobookFirstNonBlank(chapter.album, parsed.album)
-    val metadataLine = listOfNotNull(artist, album)
-        .distinctBy { it.lowercase() }
-        .joinToString(" • ")
-
-    if (metadataLine.isNotBlank()) {
-        return metadataLine
+/** Three bars that dance while something is heard. */
+@Composable
+internal fun SoundBars(isPlaying: Boolean, modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.primary
+    if (!isPlaying) {
+        Spacer(modifier.size(18.dp).drawBehind { for (i in 0..2) bar(i, .35f, color) })
+        return
     }
-    val filename = audioBaseName(chapter.fileName)
-    return if (filename.equals(audiobookChapterDisplayTitle(chapter), ignoreCase = true)) {
-        ""
-    } else {
-        filename
+    val dance = rememberInfiniteTransition(label = "bars")
+    val heights = listOf(430 to .3f, 560 to .5f, 380 to .2f).map { (time, low) ->
+        dance.animateFloat(low, 1f, infiniteRepeatable(tween(time), RepeatMode.Reverse), label = "bar")
     }
+    Spacer(modifier.size(18.dp).drawBehind { heights.forEachIndexed { i, height -> bar(i, height.value, color) } })
 }
 
-internal fun audiobookFormatTime(ms: Long): String {
-    return DateUtils.formatElapsedTime((ms / 1000).coerceAtLeast(0))
-}
-
-internal fun audiobookFirstNonBlank(vararg values: String?): String? {
-    return values.firstOrNull { !it.isNullOrBlank() }?.trim()
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.bar(index: Int, height: Float, color: androidx.compose.ui.graphics.Color) {
+    val width = size.width * .2f
+    drawRect(color, Offset(size.width * .1f + index * size.width * .3f, size.height * (1 - height)), Size(width, size.height * height))
 }
