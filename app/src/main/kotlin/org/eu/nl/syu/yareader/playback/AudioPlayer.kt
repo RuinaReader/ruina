@@ -282,7 +282,7 @@ object AudioPlayer {
                 val player = controller ?: break
                 _position.value = player.currentPosition.coerceAtLeast(0L)
                 fallAsleep(player)
-                delay(250)
+                delay(500)
             }
         }
     }
