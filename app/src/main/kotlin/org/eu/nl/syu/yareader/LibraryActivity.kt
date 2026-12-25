@@ -130,6 +130,7 @@ import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.db.DatabaseStartupResult
+import org.eu.nl.syu.yareader.db.NewerDatabaseException
 import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
@@ -2057,6 +2058,17 @@ open class LibraryActivity : AppCompatActivity() {
                         startupViewModel.markFailed(
                             getString(R.string.startup_database_bind_failed),
                             getString(R.string.startup_database_bind_failed_details)
+                        )
+                        return@launch
+                    }
+                    is DatabaseStartupResult.OpenFailed -> {
+                        startupViewModel.markFailed(
+                            "Database can't be opened: ${dbStartupResult.error}",
+                            if (dbStartupResult.error is NewerDatabaseException) {
+                                getString(R.string.startup_database_newer)
+                            } else {
+                                getString(R.string.startup_database_unreadable, dbStartupResult.error.message.orEmpty())
+                            }
                         )
                         return@launch
                     }

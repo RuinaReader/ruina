@@ -63,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -238,8 +239,8 @@ private fun SizeButton(letterSize: Float, description: String, onClick: () -> Un
 @Composable
 private fun FontRow(props: SRProperties, fontFaces: List<String>, onCommit: (SRProperties.() -> Unit) -> Unit) {
     val current = props.getProperty(PropNames.Engine.PROP_FONT_FACE, "")
-    // The font that is in use and the one of the app come first; the list of a device can be long
-    val sorted = remember(fontFaces) { fontFaces.sortedBy { if (it == current) 0 else if (it == ReadingDefaults.FONT) 1 else 2 } }
+    // The font that is in use and those of the app come first; the list of a device can be long
+    val sorted = remember(fontFaces) { fontFaces.sortedBy { if (it == current) 0 else if (it in ReaderFonts.names) 1 else 2 } }
     LazyRow(
         state = rememberLazyListState(),
         contentPadding = PaddingValues(horizontal = 24.dp),
@@ -250,8 +251,9 @@ private fun FontRow(props: SRProperties, fontFaces: List<String>, onCommit: (SRP
                 selected = face == current,
                 onClick = { onCommit { setProperty(PropNames.Engine.PROP_FONT_FACE, face) } },
                 label = {
+                    val context = LocalContext.current
                     val family = remember(face) {
-                        if (face == ReadingDefaults.FONT) Literata else FontFamily(Typeface.create(face, Typeface.NORMAL))
+                        ReaderFonts.sample(context, face) ?: FontFamily(Typeface.create(face, Typeface.NORMAL))
                     }
                     Text(text = face, style = TextStyle(fontFamily = family, fontSize = 16.sp), maxLines = 1)
                 }

@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.db
 
+import android.database.SQLException
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -36,6 +37,7 @@ import kotlin.coroutines.resumeWithException
 sealed class DatabaseStartupResult {
     data object Ready : DatabaseStartupResult()
     data object BindFailed : DatabaseStartupResult()
+    data class OpenFailed(val error: SQLException) : DatabaseStartupResult()
     data class TimedOut(val timeoutMs: Long) : DatabaseStartupResult()
 }
 
@@ -110,6 +112,11 @@ suspend fun DBServiceAccessor.awaitDatabaseReady(
 
     return withTimeoutOrNull(timeoutMs) {
         while (!isDatabaseReady()) {
+            databaseOpenError()?.let { error ->
+                // The next attempt starts the service again
+                unbind()
+                return@withTimeoutOrNull DatabaseStartupResult.OpenFailed(error)
+            }
             delay(pollDelayMs)
         }
         DatabaseStartupResult.Ready

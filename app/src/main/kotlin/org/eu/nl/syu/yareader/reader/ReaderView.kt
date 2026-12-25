@@ -1843,7 +1843,6 @@ class ReaderView : SurfaceView, Recyclable {
                 mDoc.requestRender()
                 asyncDrawPage()
             }
-            activityControl?.showToast(R.string.error_while_opening, e.toString())
             mmErrorRunnable?.let {
                 log.error("LoadDocumentTask: Calling error handler")
                 it.invoke(e)
@@ -2782,6 +2781,13 @@ class ReaderView : SurfaceView, Recyclable {
             if (!bookLanguage.isNullOrEmpty()) {
                 props.setProperty(PropNames.Engine.PROP_TEXTLANG_MAIN_LANG, bookLanguage)
             }
+        }
+        // Many books ask for a font nobody has "or any serif". That is the font chosen for reading,
+        // and not the one of the system, unless another one was set for it.
+        val serif = PropNames.Engine.PROP_GENERIC_SERIF_FONT_FACE
+        val readingFont = props.getProperty(PropNames.Engine.PROP_FONT_FACE, "")
+        if (readingFont.isNotEmpty() && props.getProperty(serif, "") == SettingsManager.Defaults.GFF[serif].orEmpty()) {
+            props.setProperty(serif, readingFont)
         }
         // TODO: checkFontLanguageCompatibility
         mDoc.applySettings(props)

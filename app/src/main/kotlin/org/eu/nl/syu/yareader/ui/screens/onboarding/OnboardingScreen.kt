@@ -168,6 +168,21 @@ fun OnboardingScreen(
         // It is saved at the end: until then an empty setting says nothing about the choice made here
         properties.getProperty(PropNames.App.SYNC_DIR)?.takeIf { it.isNotBlank() }?.let { selectedSyncDir = it }
     }
+    fun finishOnboarding() {
+        legacyPromptState = LegacyPromptState.Hidden
+        viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
+        onComplete()
+    }
+    fun askAboutBooks() {
+        scope.launch {
+            // The books in the sync folder are found by the sync. Only those of another folder have to be copied.
+            val hasBooks = withContext(Dispatchers.IO) {
+                val root = resolveLegacyRoot(context)
+                root != null && !isSameFolder(selectedSyncDir, root) && collectLegacyBooks(root).isNotEmpty()
+            }
+            if (hasBooks) legacyPromptState = LegacyPromptState.AskImportBooks else finishOnboarding()
+        }
+    }
     fun finalizeOnboardingSyncStep(
         context: android.content.Context,
         viewModel: SettingsViewModel,
@@ -176,24 +191,9 @@ fun OnboardingScreen(
         scope.launch {
             val syncUri = runCatching { selectedSyncDir.toUri() }.getOrNull() ?: return@launch
             viewModel.setupSyncFolder(syncUri)
-            val legacyRoot = resolveLegacyRoot(context)
-            if (legacyRoot == null || !legacyRoot.exists() || !legacyRoot.isDirectory) {
-                viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
-                onComplete()
-                return@launch
-            }
-            legacyPromptStateSetter(LegacyPromptState.AskRestoreBackup)
-        }
-    }
-    fun askAboutBooks() {
-        // The books in the sync folder are found by the sync. Only those of another folder have to be copied.
-        val isSyncFolder = resolveLegacyRoot(context)?.let { isSameFolder(selectedSyncDir, it) } == true
-        if (isSyncFolder) {
-            legacyPromptState = LegacyPromptState.Hidden
-            viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
-            onComplete()
-        } else {
-            legacyPromptState = LegacyPromptState.AskImportBooks
+            // Only ask about what is there
+            val hasBackups = withContext(Dispatchers.IO) { collectLegacyBackups(resolveLegacyRoot(context)).isNotEmpty() }
+            if (hasBackups) legacyPromptStateSetter(LegacyPromptState.AskRestoreBackup) else askAboutBooks()
         }
     }
     val canSwipe = !isPermissionPage

@@ -28,8 +28,13 @@ package org.eu.nl.syu.yareader.db
 import android.content.Context
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import org.eu.nl.syu.yareader.core.SRLog
+
+/** The database was changed by a newer version of the app, and this one doesn't know how to read it. */
+class NewerDatabaseException(oldVersion: Int, newVersion: Int) :
+    SQLiteException("Database version $oldVersion, this app knows $newVersion")
 
 class DBOpenHelper(context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
@@ -117,6 +122,11 @@ class DBOpenHelper(context: Context) :
         } catch (_: SQLException) {
         }
         return res
+    }
+
+    /** Nothing is changed: the newer version can still open it. */
+    override fun onDowngrade(db: SQLiteDatabase?, oldVersion: Int, newVersion: Int) {
+        throw NewerDatabaseException(oldVersion, newVersion)
     }
 
     override fun onUpgrade(db: SQLiteDatabase?, oldVersion: Int, newVersion: Int) {

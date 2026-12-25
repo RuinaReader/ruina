@@ -27,6 +27,9 @@ internal object ReadingDefaults {
     /** The font that comes with the app, see ReaderFonts. */
     const val FONT = "Literata"
 
+    /** The other one, with narrow letters like those of many printed novels. */
+    const val BOOK_FONT = "EB Garamond"
+
     /** The margins the engine knows, in pixels. */
     val MARGINS = listOf(
         0, 1, 2, 3, 4, 5, 8, 9,
