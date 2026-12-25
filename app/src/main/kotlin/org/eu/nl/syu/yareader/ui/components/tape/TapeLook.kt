@@ -88,7 +88,7 @@ internal object TapeLooks {
             val colors = BookColors.of(
                 picture ?: ClothBinding.paint(context, book.title, book.artist.orEmpty(), 60, 90)
             )
-            val marble = MarbledPaper.paint(colors.marble, colors.seed, 360, 60)
+            val marble = MarbledPaper.paint(colors.marble, colors.seed, 360, 160)
             TapeLook(paintCase(context, book, picture, colors, width, height).asImageBitmap(), marble.asImageBitmap(), colors)
                 .also { ready.put(key(book, width), it) }
         }

@@ -72,6 +72,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -121,6 +122,7 @@ import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import java.util.Locale
+import kotlin.math.roundToLong
 
 private enum class Drawer { Speed, Sleep }
 
@@ -219,7 +221,10 @@ private fun Player(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: Bo
 private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters: () -> Unit) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val speed by AudioPlayer.speed.collectAsState()
-    val left = (now.chapters.sumOf { it.durationMs } * (1f - heardShare(now.chapters, now.index, position()))).toLong()
+    // In whole minutes, so that the text is only made again when it changes
+    val left by remember(now.chapters, now.index, speed) {
+        derivedStateOf { (now.chapters.sumOf { it.durationMs } * (1f - heardShare(now.chapters, now.index, position())) / speed / 60_000f).roundToLong() * 60_000L }
+    }
     Text(
         text = now.chapter?.title.orEmpty(),
         modifier = Modifier.fillMaxWidth(),
@@ -230,7 +235,7 @@ private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters:
     val place = listOfNotNull(
         if (now.chapters.size > 1) stringResource(R.string.audio_chapter_of, now.index + 1, now.chapters.size) else null,
         // How long it really takes
-        if (left > 0) stringResource(R.string.audio_left, spokenTime((left / speed).toLong())) else null
+        if (left > 0) stringResource(R.string.audio_left, spokenTime(left)) else null
     )
     Text(
         text = if (now.isFailed) stringResource(R.string.audio_failed) else place.joinToString(" · "),
@@ -238,7 +243,7 @@ private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters:
         style = MaterialTheme.typography.bodyLarge,
         color = if (now.isFailed) MaterialTheme.colorScheme.error else quiet
     )
-    TimeScrubber(position(), now.chapter?.durationMs ?: 0L, AudioPlayer::seekTo, Modifier.padding(top = 14.dp))
+    TimeScrubber(position, now.chapter?.durationMs ?: 0L, AudioPlayer::seekTo, Modifier.padding(top = 14.dp))
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -341,10 +346,10 @@ private fun sleepName(sleep: AudioPlayer.Sleep?): String {
 
 /** The way through a chapter, cut like the edge of a book, with a ribbon at the place where one is. */
 @Composable
-private fun TimeScrubber(position: Long, duration: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
+private fun TimeScrubber(position: () -> Long, duration: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
     val length = duration.coerceAtLeast(1L)
     var dragged by remember { mutableStateOf<Float?>(null) }
-    val share = dragged ?: (position.toFloat() / length).coerceIn(0f, 1f)
+    val share = dragged ?: (position().toFloat() / length).coerceIn(0f, 1f)
     val shownShare by rememberUpdatedState(share)
     val seek by rememberUpdatedState(onSeek)
     val shown = (share * length).toLong()
