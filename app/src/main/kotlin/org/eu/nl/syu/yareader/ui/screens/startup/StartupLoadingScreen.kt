@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
@@ -70,7 +71,9 @@ fun StartupLoadingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(desk),
+            .background(desk)
+            // What lies behind it isn't ready to be used
+            .pointerInput(Unit) {},
         contentAlignment = Alignment.Center
     ) {
         if (state.isFailed) {
@@ -117,7 +120,7 @@ private fun StartupFailedMessage(details: String?, onRetry: () -> Unit, onExitRe
             if (!details.isNullOrBlank()) {
                 Text(
                     text = details,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

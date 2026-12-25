@@ -30,6 +30,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.ServiceConnection
+import android.database.SQLException
 import android.os.IBinder
 import org.eu.nl.syu.yareader.core.SRLog
 
@@ -56,6 +57,13 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
     fun isDatabaseReady(): Boolean {
         synchronized(mLocker) {
             return mBinder?.isDatabaseReady() ?: false
+        }
+    }
+
+    /** Why the database couldn't be opened; null if it was, or if it is still being opened. */
+    fun databaseOpenError(): SQLException? {
+        synchronized(mLocker) {
+            return mBinder?.databaseOpenError()
         }
     }
 

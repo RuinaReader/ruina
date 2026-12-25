@@ -25,6 +25,7 @@
 
 package org.eu.nl.syu.yareader.db
 
+import android.database.SQLException
 import android.os.Binder
 import android.os.Handler
 import android.os.Looper
@@ -55,6 +56,8 @@ class DBServiceBinder(val service: DBService) : Binder() {
     fun isDatabaseReady(): Boolean {
         return service.isDatabaseOpened()
     }
+
+    fun databaseOpenError(): SQLException? = service.databaseOpenError()
 
     fun loadBookInfo(fileInfo: FileInfo, callback: DBService.BookInfoLoadingCallback) {
         service.loadBookInfo(FileInfo(fileInfo), callback, callerHandler())

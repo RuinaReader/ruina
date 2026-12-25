@@ -37,6 +37,8 @@
     <string name="confirm_exit_app">Are you sure you want to exit the app?</string>
     <string name="startup_database_timeout">Database service did not respond in time</string>
     <string name="startup_database_timeout_details">The app could not finish starting because the database service did not become ready within %1$d seconds.</string>
+    <string name="startup_database_newer">It was last used with a newer version of YAReader. Install that version, or one that is newer still, to open it.</string>
+    <string name="startup_database_unreadable">The library file can’t be read: %1$s</string>
     <string name="startup_database_bind_failed">Database service could not be started</string>
     <string name="startup_database_bind_failed_details">The app could not connect to the database service.</string>
     <string name="action_font_size_increase">Increase font size</string>

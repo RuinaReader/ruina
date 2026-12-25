@@ -198,6 +198,7 @@ class DBService : AbstractService("db") {
     private var mDBHelper: DBOpenHelper? = null
     private var mDB: DBWrapper? = null
     private var mOpened = false
+    private var mOpenError: SQLException? = null
 
     // Binder given to clients
     private val mBinder = DBServiceBinder(this)
@@ -235,6 +236,13 @@ class DBService : AbstractService("db") {
         }
     }
 
+    /** Why the database couldn't be opened; null if it was, or if it is still being opened. */
+    internal fun databaseOpenError(): SQLException? {
+        synchronized(mLocker) {
+            return mOpenError
+        }
+    }
+
     // ======================================
     // this service implementation functions
 
@@ -247,9 +255,10 @@ class DBService : AbstractService("db") {
                         mDB = DBWrapper(db, this@DBService)
                         mOpened = true
                     } catch (e: SQLException) {
-                        log.error("Failed top open database", e)
+                        log.error("Failed to open database", e)
                         mDB = null
                         mOpened = false
+                        mOpenError = e
                     }
                 }
             }
