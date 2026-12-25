@@ -20,14 +20,28 @@ package org.eu.nl.syu.yareader.ui.screens.reader
 
 import android.content.Context
 import androidx.annotation.WorkerThread
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.settings.ReadingDefaults
 import java.io.File
 import java.io.IOException
 
-/** The font that comes with the app, for the pages of books. */
+/** The fonts that come with the app, for the pages of books. */
 internal object ReaderFonts {
     private const val ASSETS = "fonts"
+
+    /** Their names, as the engine reads them from the files, and the file that shows what they look like. */
+    private val SAMPLES = mapOf(
+        ReadingDefaults.FONT to "Literata-Regular.ttf",
+        ReadingDefaults.BOOK_FONT to "EBGaramond-Regular.ttf"
+    )
+    val names: Set<String> get() = SAMPLES.keys
     private val log = SRLog.create("readerfonts")
+
+    /** The system doesn't know the fonts of the app by their names. Null if [face] isn't one of them. */
+    fun sample(context: Context, face: String): FontFamily? =
+        SAMPLES[face]?.let { FontFamily(Font("$ASSETS/$it", context.assets)) }
 
     /** The engine only reads fonts from files, so they are copied out of the app once. */
     @WorkerThread
