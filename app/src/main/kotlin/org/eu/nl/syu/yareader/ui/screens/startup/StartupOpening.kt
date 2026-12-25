@@ -18,16 +18,16 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
-import android.os.Build
-import android.provider.Settings
+import android.net.Uri
 import android.view.ViewGroup
 import androidx.core.view.doOnPreDraw
+import org.eu.nl.syu.yareader.core.animationsEnabled
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.viewmodel.StartupPhase
+import kotlin.math.max
 
 /**
  * The opening book that covers the app while it starts, or while the reader opens a book.
@@ -44,6 +44,11 @@ internal class StartupOpening private constructor(
     private val subject: OpeningBook?
 ) {
     private val signals = OpeningSignals()
+
+    /** It can wait for as long as it takes. A story is over at some point. */
+    val showsBook: Boolean
+        get() = subject != null
+
     private var view: OpeningBookView? = null
     private var showContent: (() -> Unit)? = null
 
@@ -56,7 +61,7 @@ internal class StartupOpening private constructor(
             createScene = { book ->
                 if (subject != null) LastBookScene(activity, book, signals, subject) else StoryScene(activity, book, signals)
             },
-            isLaunch = subject !is TappedBook,
+            isLaunch = subject?.isLaunch != false,
             onFinished = {
                 view = null
                 showContentOnce()
@@ -90,6 +95,11 @@ internal class StartupOpening private constructor(
         }
     }
 
+    /** @param percent how much of the book has been loaded. */
+    fun load(percent: Int) {
+        signals.loaded = max(signals.loaded, percent / 100f)
+    }
+
     fun reveal() {
         view?.reveal()
     }
@@ -112,9 +122,14 @@ internal class StartupOpening private constructor(
         fun create(activity: Activity, lastBook: LastBookSnapshot?): StartupOpening? =
             if (isWanted(activity, isStory = lastBook == null)) StartupOpening(activity, lastBook, lastBook) else null
 
-        /** For a file that was opened from another app: nothing is known about it yet. */
-        fun createForFile(activity: Activity, paperColor: Int, inkColor: Int): StartupOpening? =
-            if (isWanted(activity)) StartupOpening(activity, null, UnknownBook(paperColor, inkColor)) else null
+        /** For a file that was opened from another app: nothing is known about it yet but its name. */
+        fun createForFile(activity: Activity, paperColor: Int, inkColor: Int, path: String): StartupOpening? =
+            if (isWanted(activity)) StartupOpening(activity, null, UnknownBook(paperColor, inkColor, nameOf(path))) else null
+
+        /** The address of a document often ends in a number instead of a name. */
+        private fun nameOf(path: String): String =
+            Uri.decode(path).substringAfterLast('/').substringAfterLast(':').substringBeforeLast('.')
+                .takeIf { name -> name.any { it.isLetter() } }.orEmpty()
 
         /** For a book that is opened from the library. */
         fun create(activity: Activity, tappedBook: TappedBook): StartupOpening? =
@@ -128,12 +143,5 @@ internal class StartupOpening private constructor(
                 SettingsManager.OpeningAnimation.OFF -> false
             } && animationsEnabled(activity)
         }
-
-        private fun animationsEnabled(activity: Activity): Boolean =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ValueAnimator.areAnimatorsEnabled()
-            } else {
-                Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-            }
     }
 }

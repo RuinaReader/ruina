@@ -52,10 +52,8 @@ import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
-import org.eu.nl.syu.yareader.db.awaitLoadMissingBooks
 import org.eu.nl.syu.yareader.db.awaitPortBookInfo
 import org.eu.nl.syu.yareader.db.awaitRecentBooks
-import org.eu.nl.syu.yareader.db.awaitRefreshBookFileAvailability
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBooksFromRecent
 import org.eu.nl.syu.yareader.db.awaitSearchBooks
@@ -268,14 +266,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.Default) {
             _homeLoading.value = true
             try {
-                val currentPath = dbServiceAccessor.awaitCurrentBook().trim()
-                _currentBook.value = if (currentPath.isNotEmpty()) {
-                    val lookupPath = resolveLookupPath(currentPath)
-                    dbServiceAccessor.awaitFindBooksByPathName(lookupPath).firstOrNull()
-                        ?: BookInfo(lookupPath)
-                } else {
-                    null
-                }
+                _currentBook.value = findCurrentBook()
                 _readingWeek.value = buildReadingWeek(dbServiceAccessor.awaitGlobalReadingHistory())
             } finally {
                 _homeLoading.value = false
@@ -283,19 +274,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** It is remembered by its path. If no book has that path any more, the one read last is the best guess. */
+    private suspend fun findCurrentBook(): BookInfo? {
+        val path = dbServiceAccessor.awaitCurrentBook().trim().ifEmpty { return null }
+        return dbServiceAccessor.awaitFindBooksByPathName(resolveLookupPath(path)).firstOrNull()
+            ?: dbServiceAccessor.awaitRecentBooks(1).firstOrNull()
+    }
+
     fun loadCurrentBook() {
         viewModelScope.launch(Dispatchers.Default) {
-            val rawPath = dbServiceAccessor.awaitCurrentBook().trim()
-            if (rawPath.isEmpty()) {
-                _currentBook.value = null
-                return@launch
-            }
-
-            val lookupPath = resolveLookupPath(rawPath)
-
-            val book = dbServiceAccessor.awaitFindBooksByPathName(lookupPath).firstOrNull()
-                ?: BookInfo(lookupPath)
-            _currentBook.value = book
+            _currentBook.value = findCurrentBook()
         }
     }
 
@@ -377,12 +365,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun refreshLibraryMissingState() {
-        viewModelScope.launch {
-            dbServiceAccessor.awaitRefreshBookFileAvailability()
-        }
-    }
-
     private suspend fun refreshLibraryData() {
         withContext(Dispatchers.Default) {
             refreshing.withLock {
@@ -402,14 +384,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     catalogBooks
                 else
                     dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
-                val currentPath = dbServiceAccessor.awaitCurrentBook().trim()
-                val homeCurrentBook = if (currentPath.isNotEmpty()) {
-                    val lookupPath = resolveLookupPath(currentPath)
-                    dbServiceAccessor.awaitFindBooksByPathName(lookupPath).firstOrNull()
-                        ?: BookInfo(lookupPath)
-                } else {
-                    null
-                }
+                val homeCurrentBook = findCurrentBook()
                 val readingWeek = buildReadingWeek(dbServiceAccessor.awaitGlobalReadingHistory())
 
                 _recentBooks.value = recentBooks
@@ -494,19 +469,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         loadCatalogBooks()
     }
 
-    fun syncMissingBooks(onComplete: (Int) -> Unit = {}) {
-        viewModelScope.launch(Dispatchers.Default) {
-            val books = dbServiceAccessor.awaitLoadMissingBooks()
-            _catalogBooks.value = _catalogBooks.value.map { current ->
-                val missing = books.firstOrNull { it.id == current.id }
-                if (missing != null) BookInfo(missing) else current
-            }
-            onComplete(books.size)
-        }
-    }
-
     fun showMissingBook(book: BookInfo) {
-        _missingBook.value = BookInfo(book)
+        _missingBook.value = BookInfo(book).apply { isFileMissing = true }
     }
 
     fun dismissMissingBook() {
@@ -521,7 +485,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             if (result) {
                 requestLibraryRefresh()
             }
-            onComplete(result)
+            withContext(Dispatchers.Main) { onComplete(result) }
         }
     }
 

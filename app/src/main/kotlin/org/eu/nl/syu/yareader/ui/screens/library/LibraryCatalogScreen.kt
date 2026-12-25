@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.selected
@@ -36,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.book.SHELF_RATIO
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
+import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
@@ -543,14 +543,14 @@ private fun CatalogBook(
     val widthPx = with(LocalDensity.current) { coverWidth.roundToPx() }
     val isSelected = isSelectionMode && selected
     val cover = rememberShelfCover(book, bookCoverManager, widthPx)
-    val behind = series?.filter { it !== book }?.take(2)?.map { key(it.id) { rememberShelfCover(it, bookCoverManager, widthPx) } }
+    val behind = series?.filter { it !== book }?.take(3)?.map { key(it.id) { rememberShelfCover(it, bookCoverManager, widthPx) } }
     val title = if (series == null) {
         book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled)
     } else {
         book.series.orEmpty().ifEmpty { stringResource(R.string.series) }
     }
     val subtitle = when {
-        book.isGhostBook -> stringResource(R.string.file_is_missing_it_may_have_been_deleted)
+        series == null && book.isGhostBook -> stringResource(R.string.book_file_missing)
         series != null -> pluralStringResource(R.plurals.library_series_books, series.size, series.size)
         else -> remember(book) { book.authorsToString(", ").trim() }
     }
@@ -561,8 +561,8 @@ private fun CatalogBook(
         subtitle = subtitle,
         readFraction = if (series == null) book.readFraction else null,
         selected = isSelected,
+        missing = rememberMissingMark(book.isGhostBook),
         modifier = Modifier
-            .then(if (book.isGhostBook) Modifier.alpha(.5f) else Modifier)
             .then(if (series == null) Modifier.bookPlace(book, cover, SHELF_RATIO) else Modifier)
             .combinedClickable(interactionSource = null, indication = LiftIndication, onClick = onClick, onLongClick = onLongClick)
             .semantics(mergeDescendants = true) { this.selected = isSelected }

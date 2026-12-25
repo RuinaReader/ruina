@@ -92,6 +92,7 @@ import org.eu.nl.syu.yareader.ui.components.book.StandingBook
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -177,11 +178,13 @@ private fun CurrentBook(
     val context = LocalContext.current
     val coverWidth = if (wide) 250.dp else 132.dp
     val look by rememberBookLook(book, covers, with(LocalDensity.current) { coverWidth.roundToPx() })
-    val quote by produceState("", book.id) {
+    val quoteVersion by LastBookSnapshot.quoteVersion.collectAsState()
+    val quote by produceState("", book.id, quoteVersion) {
         value = withContext(Dispatchers.IO) {
-            LastBookSnapshot.read(context)?.takeIf { it.isOf(book) }?.quote.orEmpty()
+            LastBookSnapshot.readQuote(context, book)
         }
     }
+    LaunchedEffect(book.id, look) { look?.let { LastBookSnapshot.dress(context, book, it) } }
     // It turns towards you when it comes into view
     val turn = remember(book.id) { Animatable(52f) }
     LaunchedEffect(book.id, look != null) { if (look != null) turn.animateTo(24f, tween(900, easing = FastOutSlowInEasing)) }
@@ -195,24 +198,24 @@ private fun CurrentBook(
             horizontalArrangement = Arrangement.spacedBy(if (wide) 48.dp else 24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StandingBook(
-                look = look,
-                readFraction = book.readFraction,
-                angle = { turn.value },
-                modifier = Modifier
-                    .width(coverWidth)
-                    .bookPlace(book, look)
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.home_continue_reading),
-                        onLongClickLabel = stringResource(R.string.book_info),
-                        onLongClick = { onOpenBookInfo(book) },
-                        onClick = { onOpenBook(book) }
-                    )
-                    .semantics { contentDescription = book.title.orEmpty() }
-            )
+            val bookModifier = Modifier
+                .width(coverWidth)
+                .bookPlace(book, look)
+                .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.home_continue_reading),
+                    onLongClickLabel = stringResource(R.string.book_info),
+                    onLongClick = { onOpenBookInfo(book) },
+                    onClick = { onOpenBook(book) }
+                )
+                .semantics { contentDescription = book.title.orEmpty() }
+            if (book.isGhostBook) {
+                FlatBook(look, readFraction = null, modifier = bookModifier, missing = rememberMissingMark(true))
+            } else {
+                StandingBook(look = look, readFraction = book.readFraction, angle = { turn.value }, modifier = bookModifier)
+            }
             Column(modifier = Modifier.weight(1f)) {
                 BookName(book, if (wide) 22f else 19f)
                 if (wide && quote.isNotEmpty()) {

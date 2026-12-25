@@ -80,6 +80,7 @@ import org.eu.nl.syu.yareader.ui.components.RibbonNavigationBar
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.ListeningBar
 
 @Composable
 fun LibraryScreen(
@@ -95,6 +96,7 @@ fun LibraryScreen(
     onOpenBrowse: () -> Unit,
     onRefreshLibrary: () -> Unit,
     onOpenAudiobookOverview: (Long) -> Unit,
+    onOpenAudioPlayer: (Long) -> Unit,
     initialPage: Int,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
@@ -156,7 +158,10 @@ fun LibraryScreen(
     Scaffold(
         contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         bottomBar = {
-            RibbonNavigationBar(destinations, selectedTab, onSelect = { selectedTab = it })
+            Column {
+                ListeningBar(onOpenAudioPlayer)
+                RibbonNavigationBar(destinations, selectedTab, onSelect = { selectedTab = it })
+            }
         }
     ) { paddingValues ->
         Box(
@@ -192,7 +197,7 @@ fun LibraryScreen(
                 )
                 2 -> {
                     if (audiobooksEnabled) {
-                        AudiobooksScreen(onOpenAudiobook = onOpenAudiobookOverview)
+                        AudiobooksScreen(onOpenAudiobook = onOpenAudiobookOverview, onOpenPlayer = onOpenAudioPlayer)
                     } else {
                         DisabledAudiobooksTab()
                     }
@@ -346,7 +351,8 @@ private fun ExpandableLibraryFabMenu(
                 onOpenImport()
             },
             text = { Text(text = stringResource(R.string.action_import)) },
-            icon = { Icon(imageVector = Icons.Outlined.FileUpload, contentDescription = null) }
+            icon = { Icon(imageVector = Icons.Outlined.FileUpload, contentDescription = null) },
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
         FloatingActionButtonMenuItem(
             onClick = {
@@ -354,7 +360,8 @@ private fun ExpandableLibraryFabMenu(
                 onOpenBrowse()
             },
             text = { Text(text = stringResource(R.string.tab_browse)) },
-            icon = { Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null) }
+            icon = { Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null) },
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
     }
 }

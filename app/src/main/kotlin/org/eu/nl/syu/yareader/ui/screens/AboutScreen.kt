@@ -18,242 +18,131 @@
 
 package org.eu.nl.syu.yareader.ui.screens
 
-import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.components.book.BackButton
+import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
-import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
-import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
-import androidx.core.net.toUri
+import org.eu.nl.syu.yareader.ui.screens.library.Bookplate
+import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
+import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
+import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The page with the small print, behind the bookplate. */
 @Composable
 fun AboutScreen(
     version: String,
     showIncognitoStrip: Boolean = false,
     onNavigateBack: () -> Unit,
     onOpenOpenSourceLicenses: () -> Unit
-    ) {
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current // Added for easy link handling
-
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        Scaffold(
-            contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.title_activity_about)) },
-                    windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                        }
-                    }
+) {
+    val links = LocalUriHandler.current
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            Box(modifier = Modifier.fillMaxWidth().height(300.dp + statusBar), contentAlignment = Alignment.Center) {
+                Endpaper(
+                    BookColors.HOUSE.marble, 2f,
+                    strength = if (LocalIsDarkTheme.current) .55f else .8f,
+                    modifier = Modifier.matchParentSize()
                 )
+                Bookplate(Modifier.padding(top = statusBar))
             }
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .statusBarPaddingIfHidden(showIncognitoStrip)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(0.dp, 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Surface(
-                        modifier = Modifier.size(108.dp),
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_logo),
-                                contentDescription = stringResource(R.string.app_name),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    }
-                }
-
-                Text(stringResource(R.string.app_name), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-
-                WavyHorizontalDivider(
-                    modifier = Modifier.fillMaxWidth().height(10.dp)
+            Text(
+                text = listOfNotNull(
+                    stringResource(R.string.version_s, version),
+                    stringResource(R.string.build_type_s, BuildConfig.BUILD_TYPE).takeIf { BuildConfig.DEBUG }
+                ).joinToString("\n"),
+                modifier = Modifier.padding(horizontal = 28.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Lineage(Modifier.widthIn(max = 520.dp).padding(horizontal = 36.dp, vertical = 28.dp))
+            Column(modifier = Modifier.widthIn(max = 520.dp)) {
+                HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                ClickablePreference(
+                    title = stringResource(R.string.about_source_code),
+                    summary = "gitlab.com/syulze/YAReader",
+                    onClick = { links.openUri("https://gitlab.com/syulze/YAReader") }
                 )
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        stringResource(R.string.version_s, version),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        stringResource(R.string.build_type_s, BuildConfig.BUILD_TYPE),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                WavyHorizontalDivider(
-                    modifier = Modifier.fillMaxWidth().height(10.dp)
+                HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                ClickablePreference(
+                    title = stringResource(R.string.open_source_licenses),
+                    summary = stringResource(R.string.about_licenses_summary),
+                    onClick = onOpenOpenSourceLicenses
                 )
-
-                Text(
-                    text = "Credits & Lineage",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
-
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "YAReader is a modified fork of ",
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
-                    )
-
-                    TextButton(
-                        onClick = { uriHandler.openUri("https://gitlab.com/coolreader-ng/lxreader") },
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
-                    ) {
-                        Text("lxreader")
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = "Open in browser",
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(", ")
-                    }
-
-                    Text(
-                        text = "which was originally based on ",
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
-                    )
-
-                    TextButton(
-                        onClick = { uriHandler.openUri("https://github.com/buggins/coolreader") },
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
-                    ) {
-                        Text("CoolReader")
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = "Open in browser",
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(".")
-                    }
-                }
-
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "Licensed under ",
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp
-                    )
-
-                    TextButton(
-                        onClick = { uriHandler.openUri("https://www.gnu.org/licenses/gpl-3.0.html") },
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
-                    ) {
-                        Text("GPLv3 or later")
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = "Open in browser",
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
-
-                WavyHorizontalDivider(
-                    modifier = Modifier.fillMaxWidth().height(10.dp)
-                )
-
-                TextButton(onClick = onOpenOpenSourceLicenses) {
-                    Text(stringResource(R.string.open_source_licenses))
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    IconButton(onClick = {
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            "https://gitlab.com/syulze/YAReader".toUri()
-                        )
-                        context.startActivity(intent)
-                    }) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_gitlab),
-                            contentDescription = "GitLab",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
-                }
             }
         }
+        BackButton(onNavigateBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp))
     }
+}
+
+/** Where the app comes from. The names in the text lead to their pages. */
+@Composable
+private fun Lineage(modifier: Modifier) {
+    val pages = listOf(
+        "LxReader" to "https://gitlab.com/coolreader-ng/lxreader",
+        "CoolReader" to "https://github.com/buggins/coolreader",
+        "GPLv3" to "https://www.gnu.org/licenses/gpl-3.0.html"
+    )
+    val text = stringResource(R.string.about_lineage)
+    val style = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
+    Text(
+        text = buildAnnotatedString {
+            var rest = text
+            while (rest.isNotEmpty()) {
+                val next = pages.filter { it.first in rest }.minByOrNull { rest.indexOf(it.first) }
+                if (next == null) {
+                    append(rest)
+                    break
+                }
+                append(rest.substringBefore(next.first))
+                withLink(LinkAnnotation.Url(next.second, style)) { append(next.first) }
+                rest = rest.substringAfter(next.first)
+            }
+        },
+        modifier = modifier,
+        style = TextStyle(
+            fontFamily = Literata, fontStyle = FontStyle.Italic, fontSize = 17.sp, lineHeight = 27.sp, textAlign = TextAlign.Center
+        ),
+        color = MaterialTheme.colorScheme.onBackground
+    )
 }

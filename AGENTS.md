@@ -27,6 +27,14 @@ YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and
 ./gradlew build
 ```
 
+### Which build to use
+
+- Testing UI and logic changes: `tools/dev-build.sh` (`fast` build type, no R8).
+- `tools/dev-build.sh --release` only for measuring smoothness, checking R8 problems, or publishing a beta. It skips lintVital.
+- Stable releases: `tools/dev-build.sh --release --lint`. lintVital is required there, and only there.
+- Add `--no-install` when no device should be touched. Never build next to a running emulator (memory).
+- Read "Build speed" in `BUILDING.md` before trying to make builds faster; it lists what was measured and what did not help.
+
 ## Build Configuration
 
 - **SDK versions**: `compileSdk = 36`, `targetSdk = 35`, `minSdk = 23`

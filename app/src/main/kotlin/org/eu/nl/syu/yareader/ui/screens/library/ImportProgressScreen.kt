@@ -22,12 +22,16 @@ import android.content.pm.ActivityInfo
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -40,12 +44,18 @@ import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
+import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
 
 @Composable
 fun ImportProgressScreen(
     libraryProcessingAccessor: LibraryProcessingAccessor,
     initialTaskNameResId: Int? = null,
     onStartProcessing: (() -> Unit)? = null,
+    showIncognitoStrip: Boolean = false,
+    onBack: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -163,127 +173,108 @@ fun ImportProgressScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 640.dp)
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            if (completed) {
-                ImportResults(
-                    results = results,
-                    errorResId = errorResId,
-                    modifier = Modifier.weight(1f)
-                )
-                Button(onClick = onClose, modifier = Modifier.align(Alignment.End)) {
-                    Text(stringResource(R.string.done))
-                }
-            } else {
-                Text(
-                    text = stringResource(currentTaskNameResId ?: R.string.import_running),
-                    style = MaterialTheme.typography.headlineSmall
-                )
-                if (progressTotalFiles > 0) {
-                    LinearProgressIndicator(
-                        progress = { progressPercent / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        stringResource(
-                            R.string.processed_____files,
-                            progressAddedCount + progressSkippedCount,
-                            progressTotalFiles
-                        )
-                    )
-                } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                Text(
-                    text = displayFileName(currentItem),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                errorResId?.let {
-                    Text(stringResource(it), color = MaterialTheme.colorScheme.error)
-                }
-                OutlinedButton(
-                    onClick = {
+    val outcome = remember(results) { ImportOutcome(results) }
+    ChapterScreen(
+        title = stringResource(if (completed) outcome.title(errorResId) else currentTaskNameResId ?: R.string.import_running),
+        onBack = if (completed) onClose else onBack,
+        modifier = modifier,
+        showIncognitoStrip = showIncognitoStrip,
+        bar = {
+            ChapterActions(
+                action = stringResource(if (completed) R.string.done else R.string.stop),
+                onAction = {
+                    if (completed) {
+                        onClose()
+                    } else {
                         libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                             override fun run(binder: LibraryProcessingBinder) {
                                 binder.requestStop()
                             }
                         })
-                    },
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text(stringResource(R.string.stop))
-                }
+                    }
+                },
+                onCancel = null
+            )
+        }
+    ) {
+        errorResId?.takeIf { it != R.string.canceled }?.let { error ->
+            item {
+                Text(
+                    text = stringResource(error),
+                    modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
+        }
+        if (completed) {
+            importOutcome(outcome)
+        } else {
+            item { ImportProgress(progressAddedCount + progressSkippedCount, progressTotalFiles, progressPercent, displayFileName(currentItem)) }
         }
     }
 }
 
 @Composable
-private fun ImportResults(
-    results: Map<String, ItemStatus>,
-    @StringRes errorResId: Int?,
-    modifier: Modifier = Modifier
-) {
-    val addedCount = results.values.count { it == ItemStatus.Ok }
-    val updatedCount = results.values.count { it == ItemStatus.Updated }
-    val knownCount = results.values.count { it == ItemStatus.SkippedCopy }
-    val failures = remember(results) {
-        results.mapNotNull { (path, status) -> failureReason(status)?.let { displayFileName(path) to it } }
-            .sortedBy { it.first }
+private fun ImportProgress(processed: Int, total: Int, percent: Int, name: String) {
+    Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (total > 0) {
+            LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.processed_____files, processed, total), style = MaterialTheme.typography.titleMedium)
+        } else {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
-    val hasChanges = addedCount + updatedCount > 0
+}
 
-    LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
+private class ImportOutcome(results: Map<String, ItemStatus>) {
+    val added = results.values.count { it == ItemStatus.Ok }
+    val updated = results.values.count { it == ItemStatus.Updated }
+    val known = results.values.count { it == ItemStatus.SkippedCopy }
+
+    /** The names of the files that could not be added, and why. */
+    val failures = results.mapNotNull { (path, status) -> failureReason(status)?.let { displayFileName(path) to it } }.sortedBy { it.first }
+
+    @StringRes
+    fun title(@StringRes errorResId: Int?): Int = when {
+        errorResId == R.string.canceled -> R.string.import_stopped
+        added + updated > 0 -> R.string.import_finished
+        errorResId == null && known > 0 -> R.string.import_nothing_new
+        errorResId != null || failures.isNotEmpty() -> R.string.import_not_finished
+        else -> R.string.import_nothing_found
+    }
+}
+
+private fun LazyListScope.importOutcome(outcome: ImportOutcome) {
+    val counts = listOf(
+        R.string.import_count_added to outcome.added,
+        R.string.import_count_updated to outcome.updated,
+        R.string.import_count_known to outcome.known
+    ).filter { it.second > 0 }
+    items(counts) { (label, count) ->
+        Text(
+            text = stringResource(label, count),
+            modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 6.dp),
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
+    if (outcome.failures.isEmpty()) return
+    item { ChapterSection(stringResource(R.string.import_count_failed, outcome.failures.size)) }
+    items(outcome.failures) { (name, reason) ->
+        Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp)) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
             Text(
-                text = stringResource(
-                    when {
-                        errorResId == R.string.canceled -> R.string.import_stopped
-                        hasChanges -> R.string.import_finished
-                        errorResId == null && knownCount > 0 -> R.string.import_nothing_new
-                        errorResId != null || failures.isNotEmpty() -> R.string.import_not_finished
-                        else -> R.string.import_nothing_found
-                    }
-                ),
-                style = MaterialTheme.typography.headlineSmall
+                text = stringResource(reason),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-        if (errorResId != null && errorResId != R.string.canceled) {
-            item { Text(stringResource(errorResId), color = MaterialTheme.colorScheme.error) }
-        }
-        if (addedCount > 0)
-            item { Text(stringResource(R.string.import_count_added, addedCount)) }
-        if (updatedCount > 0)
-            item { Text(stringResource(R.string.import_count_updated, updatedCount)) }
-        if (knownCount > 0)
-            item { Text(stringResource(R.string.import_count_known, knownCount)) }
-        if (failures.isNotEmpty()) {
-            item {
-                Text(
-                    text = stringResource(R.string.import_count_failed, failures.size),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-            items(failures) { (name, reasonResId) ->
-                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    Text(name, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        text = stringResource(reasonResId),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
         }
     }
 }

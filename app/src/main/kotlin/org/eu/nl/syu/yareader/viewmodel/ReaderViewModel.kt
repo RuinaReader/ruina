@@ -28,6 +28,7 @@ import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
+import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingUiState
 import java.util.UUID
 import kotlinx.coroutines.Job
@@ -102,6 +103,9 @@ class ReaderViewModel(
     private val _bookLoadingState = mutableStateOf(ReaderLoadingUiState())
     val bookLoadingState: State<ReaderLoadingUiState> = _bookLoadingState
 
+    /** The outside of the book that is being opened, if it is known. */
+    internal val loadingBookLook = mutableStateOf<BookLook?>(null)
+
     private var hideBookLoadingJob: Job? = null
 
     fun beginBookLoading(
@@ -140,15 +144,17 @@ class ReaderViewModel(
         authors: String? = null,
         format: String? = null
     ) {
+        // Not every step knows what the book is called
+        val known = _bookLoadingState.value
         beginBookLoading(
             phase = phase,
             message = message,
             progress = progress,
             indeterminate = indeterminate,
             filePath = filePath,
-            title = title,
-            authors = authors,
-            format = format
+            title = title ?: known.title,
+            authors = authors ?: known.authors,
+            format = format ?: known.format
         )
     }
 
@@ -223,7 +229,6 @@ class ReaderViewModel(
     val goOpenRequestToken = mutableStateOf(0)
     val ttsOpenRequestToken = mutableStateOf(0)
     val styleOpenRequestToken = mutableStateOf(0)
-    val selectionOpenRequestToken = mutableStateOf(0)
     val definitionHistoryOpenRequestToken = mutableStateOf(0)
     val searchOpenRequestToken = mutableStateOf(0)
     val bookmarksOpenRequestToken = mutableStateOf(0)
@@ -235,7 +240,6 @@ class ReaderViewModel(
     fun requestGoOpen() { goOpenRequestToken.value += 1 }
     fun requestTtsOpen() { ttsOpenRequestToken.value += 1 }
     fun requestStyleOpen() { styleOpenRequestToken.value += 1 }
-    fun requestSelectionOpen() { selectionOpenRequestToken.value += 1 }
     fun requestDefinitionHistoryOpen() { definitionHistoryOpenRequestToken.value += 1 }
     fun requestSearchOpen() { searchOpenRequestToken.value += 1 }
     fun requestBookmarksOpen() { bookmarksOpenRequestToken.value += 1 }
@@ -321,6 +325,9 @@ class ReaderViewModel(
 
     val imageViewerControlsState = mutableStateOf<ImageViewerControlsState?>(null)
 
+    /** Closes the picture that covers the page, null while there is none. Its controls hide themselves, the picture stays. */
+    val closeImageViewer = mutableStateOf<(() -> Unit)?>(null)
+
     fun showImageViewerControls(
         onZoomIn: () -> Unit,
         onZoom100: () -> Unit,
@@ -381,8 +388,23 @@ class ReaderViewModel(
         val onDefine: () -> Unit,
         val onOpenDefinitionHistory: () -> Unit,
         val onOpenDictionary: () -> Unit,
-        val onStickToWordBoundary: (Boolean) -> Unit
+        val onStickToWordBoundary: (Boolean) -> Unit,
+        val onClose: () -> Unit
     )
+
+    enum class SelectionPanel { Closed, Open, Hidden }
+
+    /** The panel for selected text. It follows the selection on the page: without a selection it is closed. */
+    val selectionPanel = mutableStateOf(SelectionPanel.Closed)
+
+    /** Where the selected text begins and ends on the screen, 0 is the top edge and 1 the bottom edge. */
+    val selectionExtent = mutableStateOf(0f to 0f)
+
+    /** Whether a selection always ends at the end of a word. */
+    val selectionWholeWords = mutableStateOf(false)
+
+    /** The accent colour of the reader, for the handles that the page draws itself. */
+    var accentColor: Int? = null
 
     val selectionCallbacks = mutableStateOf<SelectionCallbacks?>(null)
 
@@ -462,7 +484,7 @@ class ReaderViewModel(
         goOpenRequestToken.value = 0
         ttsOpenRequestToken.value = 0
         styleOpenRequestToken.value = 0
-        selectionOpenRequestToken.value = 0
+        selectionPanel.value = SelectionPanel.Closed
         definitionHistoryOpenRequestToken.value = 0
         searchOpenRequestToken.value = 0
         bookmarksOpenRequestToken.value = 0
@@ -471,6 +493,7 @@ class ReaderViewModel(
         progressVisible.value = false
         progressState.value = ProgressState()
         imageViewerControlsState.value = null
+        closeImageViewer.value = null
         selectionCallbacks.value = null
         readerBookmarks.value = emptyList()
         bookmarkEditRequest.value = null

@@ -18,33 +18,30 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.PhotoSizeSelectActual
+import androidx.compose.material.icons.outlined.SaveAlt
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FitScreen
-import androidx.compose.material.icons.filled.PhotoSizeSelectActual
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
@@ -58,111 +55,29 @@ data class ImageViewerControlsState(
     val onClose: () -> Unit
 )
 
+/** One narrow bar, so that there is room for the picture. */
 @Composable
 fun ReaderImageViewerSheet(state: ImageViewerControlsState) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize(),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            shape = MaterialTheme.shapes.medium,
-            tonalElevation = 6.dp,
-            shadowElevation = 6.dp,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+    Box(modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 6.dp) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Zoom controls row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, alignment = Alignment.CenterHorizontally)
-                ) {
-                    FilledTonalButton(
-                        onClick = state.onZoomOut,
-                        modifier = Modifier.size(60.dp),
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ZoomOut,
-                            contentDescription = stringResource(R.string.zoom_out_image),
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = state.onZoomFit,
-                        modifier = Modifier.size(60.dp),
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.FitScreen,
-                            contentDescription = stringResource(R.string.zoom_to_fit),
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = state.onZoom100,
-                        modifier = Modifier.size(60.dp),
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.PhotoSizeSelectActual,
-                            contentDescription = stringResource(R.string.zoom_image_100),
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = state.onZoomIn,
-                        modifier = Modifier.size(60.dp),
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ZoomIn,
-                            contentDescription = stringResource(R.string.zoom_in_image),
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                }
-
-                // Save button - full width, prominent
-                Button(
-                    onClick = state.onSave,
-                    modifier = Modifier
-                        .fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Save,
-                        contentDescription = null,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(stringResource(R.string.save_image))
-                }
-
-                // Close button
-                FilledTonalButton(
-                    onClick = state.onClose,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(stringResource(R.string.close_image))
-                }
+                ImageTool(Icons.Outlined.ZoomOut, R.string.zoom_out_image, state.onZoomOut)
+                ImageTool(Icons.Outlined.ZoomIn, R.string.zoom_in_image, state.onZoomIn)
+                ImageTool(Icons.Outlined.FitScreen, R.string.zoom_to_fit, state.onZoomFit)
+                ImageTool(Icons.Outlined.PhotoSizeSelectActual, R.string.zoom_image_100, state.onZoom100)
+                VerticalDivider(modifier = Modifier.height(24.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                ImageTool(Icons.Outlined.SaveAlt, R.string.save_image, state.onSave)
+                ImageTool(Icons.Outlined.Close, R.string.close_image, state.onClose)
             }
         }
     }
+}
+
+@Composable
+private fun ImageTool(icon: ImageVector, label: Int, onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(icon, contentDescription = stringResource(label)) }
 }

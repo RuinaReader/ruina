@@ -24,6 +24,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import android.app.Activity
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
@@ -50,7 +51,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -65,6 +68,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
@@ -82,8 +87,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -123,7 +130,6 @@ import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
-import org.eu.nl.syu.yareader.ui.screens.reader.ReaderLoadingScreen
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -278,6 +284,7 @@ fun ReaderScreen(
     onOpenDefinitionQuery: (String) -> Unit = {},
     onSelectionOpenDictionary: () -> Unit = {},
     onSelectionStickToWordBoundary: (Boolean) -> Unit = {},
+    onSelectionClose: () -> Unit = {},
     onApplyStyleProps: (SRProperties) -> Unit = {},
     onCreateEngineView: ((android.content.Context) -> ReaderView)? = null,
     onAttachNativeHost: (FrameLayout) -> Unit = {},
@@ -297,8 +304,8 @@ fun ReaderScreen(
     var ttsState by remember { mutableStateOf(ReaderTtsUiState()) }
     var showReaderStyle by remember { mutableStateOf(false) }
     var styleSnapshot by remember { mutableStateOf<Pair<SRProperties, String>?>(null) }
-    var showReaderSelection by remember { mutableStateOf(false) }
-    var selectionPanelHidden by remember { mutableStateOf(false) }
+    var selectionPanel by readerViewModel.selectionPanel
+    val showReaderSelection = selectionPanel != ReaderViewModel.SelectionPanel.Closed
     var showReaderSearch by remember { mutableStateOf(false) }
     var showReaderBookmarks by remember { mutableStateOf(false) }
     var showDefinitionHistory by remember { mutableStateOf(false) }
@@ -378,13 +385,6 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(readerViewModel.selectionOpenRequestToken.value) {
-        if (readerViewModel.selectionOpenRequestToken.value > 0) {
-            showReaderSelection = true
-            selectionPanelHidden = false
-        }
-    }
-
     LaunchedEffect(readerViewModel.searchOpenRequestToken.value) {
         if (readerViewModel.searchOpenRequestToken.value > 0) {
             showReaderSearch = true
@@ -438,6 +438,7 @@ fun ReaderScreen(
     // Back navigation: close top-most reader overlay first; route pop is handled by NavHost.
     BackHandler(enabled = isBackHandlerEnabled && (
         showExitConfirm ||
+            readerViewModel.closeImageViewer.value != null ||
             readerViewModel.focusedBookmark.value != null ||
             showReaderBookmarkEdit ||
             showReaderSearch ||
@@ -453,6 +454,7 @@ fun ReaderScreen(
     )) {
         when {
             showExitConfirm -> showExitConfirm = false
+            readerViewModel.closeImageViewer.value != null -> readerViewModel.closeImageViewer.value?.invoke()
             readerViewModel.focusedBookmark.value != null -> {
                 bookmarkOverlayExpanded = true
                 readerViewModel.clearFocusedBookmark()
@@ -473,18 +475,13 @@ fun ReaderScreen(
                 onTtsStopAndClose()
             }
             showReaderStyle -> showReaderStyle = false
-            showReaderSelection -> {
-                if (selectionPanelHidden) {
-                    showReaderSelection = false
-                    selectionPanelHidden = false
-                } else {
-                    selectionPanelHidden = true
-                }
-            }
+            showReaderSelection -> onSelectionClose()
             else -> Unit
         }
     }
 
+    val accentColor = MaterialTheme.colorScheme.primary
+    SideEffect { readerViewModel.accentColor = accentColor.toArgb() }
     PaperSystemBars(pageColor)
     // The page is still behind the system bars when a sheet is open
     val sheetProperties = remember(pageColor) {
@@ -551,8 +548,7 @@ fun ReaderScreen(
                         onBack = { showDefinitionHistory = false },
                         onHistoryClick = { item -> onOpenDefinitionQuery(item.searchQuery) },
                         onRemoveItem = { item -> definitionHistoryViewModel.removeDefinitionLookup(item) },
-                        onClearAll = { definitionHistoryViewModel.clearDefinitionHistory() },
-                        onSearchAgain = { item -> onOpenDefinitionQuery(item.searchQuery) }
+                        onClearAll = { definitionHistoryViewModel.clearDefinitionHistory() }
                     )
                 }
             }
@@ -937,76 +933,40 @@ fun ReaderScreen(
             }
 
             if (showReaderSelection) {
-                if (selectionPanelHidden) {
-                    // Small floating indicator to re-show the panel
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.BottomCenter
-                    ) {
-                        IconButton(
-                            onClick = { selectionPanelHidden = false },
-                            modifier = Modifier
-                                .padding(bottom = 16.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                                )
+                // At the bottom, unless it would lie on the selected text there and not at the top
+                var areaHeight by remember { mutableIntStateOf(0) }
+                var panelHeight by remember { mutableIntStateOf(0) }
+                val panelShare = if (areaHeight > 0 && panelHeight > 0) panelHeight / areaHeight.toFloat() else .28f
+                val (selectionStart, selectionEnd) = readerViewModel.selectionExtent.value
+                val isAtTop = selectionEnd > .94f - panelShare && selectionStart > panelShare + .1f
+                Box(
+                    modifier = Modifier.fillMaxSize()
+                        .windowInsetsPadding(if (isAtTop) WindowInsets.statusBars else WindowInsets(0))
+                        .padding(8.dp)
+                        .onSizeChanged { areaHeight = it.height },
+                    contentAlignment = if (isAtTop) Alignment.TopCenter else Alignment.BottomCenter
+                ) {
+                    if (selectionPanel == ReaderViewModel.SelectionPanel.Hidden) {
+                        FilledTonalIconButton(
+                            onClick = { selectionPanel = ReaderViewModel.SelectionPanel.Open },
+                            modifier = Modifier.padding(bottom = 8.dp)
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.LibraryBooks,
-                                contentDescription = "Show selection panel",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Icon(Icons.Outlined.ExpandLess, contentDescription = stringResource(R.string.selection_show_panel))
                         }
-                    }
-                } else {
-                    // Persistent floating panel at the bottom
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.BottomCenter
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 8.dp)
-                        ) {
-                            // Hide toggle button
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                IconButton(
-                                    onClick = { selectionPanelHidden = true },
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                                        )
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Hide selection panel",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            // Selection panel content
-                            ReaderSelectionPanelScreen(
-                                onCopyToClipboard = onSelectionCopyToClipboard,
-                                onShare = onSelectionShare,
-                                onNewBookmark = onSelectionNewBookmark,
-                                onDefine = onSelectionDefine,
-                                onDefinitionHistory = onSelectionOpenDefinitionHistory,
-                                onOpenDictionary = onSelectionOpenDictionary,
-                                onCancel = {
-                                    showReaderSelection = false
-                                    selectionPanelHidden = false
-                                },
-                                onStickToWordBoundary = onSelectionStickToWordBoundary,
-                                alpha = 0.85f
-                            )
-                        }
+                    } else {
+                        ReaderSelectionPanelScreen(
+                            modifier = Modifier.onSizeChanged { panelHeight = it.height },
+                            wholeWords = readerViewModel.selectionWholeWords.value,
+                            onCopyToClipboard = onSelectionCopyToClipboard,
+                            onShare = onSelectionShare,
+                            onNewBookmark = onSelectionNewBookmark,
+                            onDefine = onSelectionDefine,
+                            onDefinitionHistory = onSelectionOpenDefinitionHistory,
+                            onOpenDictionary = onSelectionOpenDictionary,
+                            onCancel = onSelectionClose,
+                            onHide = { selectionPanel = ReaderViewModel.SelectionPanel.Hidden },
+                            onStickToWordBoundary = onSelectionStickToWordBoundary
+                        )
                     }
                 }
             }
@@ -1082,8 +1042,9 @@ fun ReaderScreen(
                 }
             }
 
-            if (bookLoadingState.visible) {
-                ReaderLoadingScreen(state = bookLoadingState)
+            // Not when it is complete: the page is there, and an empty screen in front of it would flash
+            if (bookLoadingState.visible && !bookLoadingState.isComplete) {
+                ReaderLoadingScreen(state = bookLoadingState, look = readerViewModel.loadingBookLook.value)
             }
         }
     }

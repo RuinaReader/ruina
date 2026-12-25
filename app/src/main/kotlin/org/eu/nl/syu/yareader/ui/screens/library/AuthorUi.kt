@@ -22,139 +22,62 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
-import java.util.Locale
 
-/**
- * Composable for editing authors with chips
- */
+/** The authors of a book. While a name is typed, those of the other books are offered. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AuthorEditorCard(
-    authors: Set<String>,
-    availableAuthors: Set<String> = emptySet(),
-    onAuthorsChanged: (Set<String>) -> Unit,
-    maxVisibleAuthors: Int = 5
-) {
-    var showAllAuthors by remember { mutableStateOf(false) }
-    var newAuthorInput by remember { mutableStateOf("") }
-    
-    val sortedAuthors = remember(authors) { authors.sortedBy { it.lowercase(Locale.getDefault()) } }
-    val displayedAuthors = if (showAllAuthors) sortedAuthors else sortedAuthors.take(maxVisibleAuthors)
-    val hasMoreAuthors = sortedAuthors.size > maxVisibleAuthors
-    
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                displayedAuthors.forEach { author ->
-                    FilterChip(
-                        selected = true,
-                        onClick = {
-                            onAuthorsChanged(authors.filterNot { it == author }.toSet())
-                        },
-                        label = { Text(author) },
-                        trailingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.close),
-                                modifier = Modifier.then(Modifier)
-                            )
-                        }
-                    )
-                }
-                
-                if (hasMoreAuthors && !showAllAuthors) {
-                    FilterChip(
-                        selected = false,
-                        onClick = { showAllAuthors = true },
-                        label = { Text("+${sortedAuthors.size - maxVisibleAuthors}") }
-                    )
-                }
-                
-                if (showAllAuthors && hasMoreAuthors) {
-                    FilterChip(
-                        selected = false,
-                        onClick = { showAllAuthors = false },
-                        label = { Text(stringResource(R.string.show_less)) }
-                    )
-                }
+internal fun AuthorEditor(authors: Set<String>, availableAuthors: Set<String>, onAuthorsChanged: (Set<String>) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    fun add(author: String) {
+        if (author.isNotBlank()) onAuthorsChanged(authors + author.trim())
+        name = ""
+    }
+    val offered = remember(name, availableAuthors, authors) {
+        if (name.isBlank()) {
+            emptyList()
+        } else {
+            availableAuthors.filter { it !in authors && it.contains(name.trim(), ignoreCase = true) }.sortedBy { it.lowercase() }.take(5)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        EditField(
+            label = stringResource(R.string.add_author),
+            value = name,
+            onValueChange = { name = it },
+            trailing = if (name.isBlank()) null else {
+                { IconButton(onClick = { add(name) }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add)) } }
             }
-            
-            // Input field for new author
-            OutlinedTextField(
-                value = newAuthorInput,
-                onValueChange = { newAuthorInput = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.add_author)) },
-                trailingIcon = {
-                    IconButton(
-                        onClick = {
-                            if (newAuthorInput.trim().isNotEmpty()) {
-                                onAuthorsChanged(authors + newAuthorInput.trim())
-                                newAuthorInput = ""
-                            }
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = stringResource(R.string.add)
-                        )
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            offered.forEach { author -> SuggestionChip(onClick = { add(author) }, label = { Text(author) }) }
+            authors.sortedBy { it.lowercase() }.forEach { author ->
+                InputChip(
+                    selected = true,
+                    onClick = { onAuthorsChanged(authors - author) },
+                    label = { Text(author) },
+                    trailingIcon = {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.delete), modifier = Modifier.size(18.dp))
                     }
-                },
-                singleLine = true
-            )
-            
-            // Show available authors from other books if provided
-            if (availableAuthors.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.suggested_authors),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    availableAuthors
-                        .filterNot { it in authors }
-                        .sortedBy { it.lowercase(Locale.getDefault()) }
-                        .take(10)
-                        .forEach { author ->
-                            FilterChip(
-                                selected = false,
-                                onClick = {
-                                    onAuthorsChanged(authors + author)
-                                },
-                                label = { Text(author) }
-                            )
-                        }
-                }
             }
         }
     }

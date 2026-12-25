@@ -31,12 +31,13 @@ android {
     else
         crengineNgGitBinBasePath
 
+    val abiFilterProp = project.findProperty("android.injected.abiFilters") as? String
+
     defaultConfig {
         applicationId = "org.eu.nl.syu.yareader"
         minSdk = 23
         targetSdk = 35
 
-        val abiFilterProp = project.findProperty("android.injected.abiFilters") as? String
         if (!abiFilterProp.isNullOrEmpty()) {
             ndk {
                 abiFilters += abiFilterProp.split(",").map { it.trim() }
@@ -110,6 +111,24 @@ android {
                 jniLibs.keepDebugSymbols.add("**/*.so")
             }
         }
+        create("fast") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            isJniDebuggable = false
+            isMinifyEnabled = false
+            isShrinkResources = false
+            isCrunchPngs = false
+            vcsInfo {
+                include = false
+            }
+            signingConfig = signingConfigs.getByName("debug")
+            if (abiFilterProp.isNullOrEmpty()) {
+                ndk {
+                    abiFilters += "arm64-v8a"
+                }
+            }
+        }
     }
 
     buildFeatures {
@@ -158,6 +177,13 @@ androidComponents {
             output.versionCode.set(gitCommitCount)
             output.versionName.set(gitCommitCount.map { it.toString() })
         }
+    }
+}
+
+// Skip lintVital on the fast dev build type only; release keeps full lintVital checks.
+tasks.configureEach {
+    if (name.contains("Fast") && name.contains("LintVital", ignoreCase = true)) {
+        enabled = false
     }
 }
 

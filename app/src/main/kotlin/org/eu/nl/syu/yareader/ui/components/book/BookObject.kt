@@ -131,6 +131,14 @@ internal object BookLooks {
         }
     }
 
+    /** A plain binding with the title on it, for when there is no time to look for the cover. */
+    suspend fun bound(context: Context, book: BookInfo, width: Int): BookLook = withContext(Dispatchers.Default) {
+        val cover = binding(context, book, width, width * 3 / 2)
+        val colors = BookColors.of(cover)
+        val edge = MarbledPaper.paint(colors.marble, colors.seed, EDGE_WIDTH, EDGE_HEIGHT)
+        BookLook(cover.asImageBitmap(), edge.asImageBitmap(), colors)
+    }
+
     private fun draw(drawable: Drawable, width: Int, height: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         drawable.setBounds(0, 0, width, height)
@@ -242,7 +250,8 @@ internal fun FlatBook(
     look: BookLook?,
     readFraction: Float?,
     modifier: Modifier = Modifier,
-    selected: Boolean = false
+    selected: Boolean = false,
+    missing: MissingMark? = null
 ) {
     val shown = remember { Animatable(if (look == null) 0f else 1f) }
     LaunchedEffect(look != null) { if (look != null) shown.animateTo(1f, tween(220)) }
@@ -264,7 +273,8 @@ internal fun FlatBook(
                     drawRect(shade, Offset(3.dp.toPx(), size.height), Size(size.width - 5.dp.toPx(), 12.dp.toPx()))
                     if (shown.value < 1f) drawRect(blank, size = cover)
                     if (look == null) return@onDrawBehind
-                    val alpha = shown.value
+                    val alpha = shown.value * if (missing == null) 1f else MISSING_COVER_ALPHA
+                    if (missing != null) drawRect(blank, size = cover)
                     drawBoards(look, cover, edge, alpha)
                     drawImage(
                         look.cover, dstOffset = IntOffset.Zero,
@@ -272,6 +282,7 @@ internal fun FlatBook(
                     )
                     drawRect(hinge, size = cover, alpha = alpha)
                     if (readFraction != null) drawRibbon(ribbon, cover, readFraction, Color(look.colors.accent), alpha)
+                    missing?.draw(this, Offset(cover.width / 2, cover.height / 2), cover.width * .24f)
                     if (selected) drawRect(mark.copy(alpha = .42f), size = cover)
                 }
             },

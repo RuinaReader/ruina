@@ -1109,18 +1109,18 @@ class DBService : AbstractService("db") {
         })
     }
 
-    fun refreshBookFileAvailability(callback: StringResultCallback? = null, callerHandler: Handler) {
+    fun updateMissingBooks(foundPaths: Set<String>, callback: StringResultCallback? = null, callerHandler: Handler) {
         var result = 0
-        postTask(object : AbstractTask("refreshBookFileAvailability") {
+        postTask(object : AbstractTask("updateMissingBooks") {
             override fun work() {
                 synchronized(mLocker) {
-                    mDB?.let { result = it.refreshBookFileAvailability() }
+                    mDB?.let { result = it.updateMissingBooks(foundPaths) }
                         ?: throw RuntimeException("Database connection is null")
                 }
             }
         })
         callback?.let {
-            postTask(object : AbstractTask("refreshBookFileAvailability.result") {
+            postTask(object : AbstractTask("updateMissingBooks.result") {
                 override fun work() {
                     sendTask(callerHandler) { it.onResult(result.toString()) }
                 }

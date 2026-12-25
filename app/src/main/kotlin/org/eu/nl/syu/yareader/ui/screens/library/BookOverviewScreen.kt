@@ -40,13 +40,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -57,16 +56,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -105,11 +103,14 @@ import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
+import org.eu.nl.syu.yareader.ui.components.book.StatusBarGround
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.overview.CoverPreviewDialog
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
@@ -150,9 +151,10 @@ fun BookOverviewScreen(
         // The covers come from the engine: without them it isn't there yet
         if (bookCoverManager != null) value = loadCachedChapters(context, book, dbServiceAccessor)
     }
-    val quote by produceState("", book.id) {
+    val quoteVersion by LastBookSnapshot.quoteVersion.collectAsState()
+    val quote by produceState("", book.id, quoteVersion) {
         value = withContext(Dispatchers.IO) {
-            LastBookSnapshot.read(context)?.takeIf { it.isOf(book) }?.quote.orEmpty()
+            LastBookSnapshot.readQuote(context, book)
         }
     }
     var showCoverPreview by rememberSaveable(book.id) { mutableStateOf(false) }
@@ -195,7 +197,9 @@ fun BookOverviewScreen(
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
         val side = if (isWide) 40.dp else 20.dp
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            val state = rememberLazyListState()
             LazyColumn(
+                state = state,
                 modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                 contentPadding = PaddingValues(bottom = 40.dp)
             ) {
@@ -250,20 +254,8 @@ fun BookOverviewScreen(
                     }
                 }
             }
-            FilledIconButton(
-                onClick = onClose,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarPaddingIfHidden(showIncognitoStrip)
-                    .padding(start = side - 8.dp, top = 8.dp)
-                    .size(48.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
-                    contentColor = MaterialTheme.colorScheme.onBackground
-                )
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-            }
+            if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
+            BackButton(onClose, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
         }
     }
 }
@@ -296,6 +288,7 @@ private fun BookHeader(
                 FlatBook(
                     look = look,
                     readFraction = book.readFraction,
+                    missing = rememberMissingMark(book.isGhostBook),
                     modifier = Modifier
                         .width(coverWidth)
                         .bookPlace(book, look)
@@ -408,7 +401,7 @@ private fun BookTools(
 }
 
 @Composable
-private fun BookTool(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
+internal fun BookTool(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
@@ -423,12 +416,12 @@ private fun BookTool(icon: ImageVector, label: String, onClick: () -> Unit, modi
 }
 
 @Composable
-private fun BookSectionTitle(text: String, modifier: Modifier = Modifier) {
+internal fun BookSectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text = text, modifier = modifier, style = MaterialTheme.typography.titleLarge, fontFamily = Literata, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
-private fun BookDescription(description: String, modifier: Modifier = Modifier) {
+internal fun BookDescription(description: String, modifier: Modifier = Modifier) {
     val text = remember(description) { Utils.sanitizeHtmlText(description).orEmpty().trim() }
     if (text.isEmpty()) return
     var isExpanded by rememberSaveable { mutableStateOf(false) }

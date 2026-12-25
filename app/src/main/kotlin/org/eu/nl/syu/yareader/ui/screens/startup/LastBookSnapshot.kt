@@ -69,6 +69,7 @@ internal class LastBookSnapshot private constructor(
     override val clothColor = facts.optInt(CLOTH, 0xFF14234A.toInt())
     override val ribbonColor = facts.optInt(RIBBON, 0xFFC9483E.toInt())
     override val origin: RectF? = null
+    override val isLaunch = true
     val quote: String = facts.optString(QUOTE)
 
     @WorkerThread
@@ -154,10 +155,16 @@ internal class LastBookSnapshot private constructor(
         /** The colours of the last book, for the theme of the app; null until [read] or without a cover. */
         val tint: StateFlow<BookTint?> = _tint.asStateFlow()
 
+        private val _quoteVersion = MutableStateFlow(0)
+
+        /** Changes when there is a new answer from [readQuote]. */
+        val quoteVersion: StateFlow<Int> = _quoteVersion.asStateFlow()
+
         private val writer by lazy { Handler(HandlerThread("lastbook").apply { start() }.looper) }
 
         private fun folder(context: Context) = File(context.noBackupFilesDir, "lastbook")
 
+        /** For the start of the app: it takes its colours from here. */
         fun read(context: Context): LastBookSnapshot? {
             val folder = folder(context)
             val facts = readFacts(folder) ?: return null
@@ -166,11 +173,33 @@ internal class LastBookSnapshot private constructor(
             return LastBookSnapshot(folder, facts).takeIf { it.path.isNotEmpty() }
         }
 
+        /** @return the first words of the page on which [book] was left, or nothing if another one was read last. */
+        @WorkerThread
+        fun readQuote(context: Context, book: BookInfo): String {
+            val folder = folder(context)
+            return readFacts(folder)?.let { LastBookSnapshot(folder, it) }?.takeIf { it.isOf(book) }?.quote.orEmpty()
+        }
+
         private fun readFacts(folder: File): JSONObject? = try {
             File(folder, FACTS_FILE).takeIf { it.exists() }?.let { JSONObject(it.readText()) }
         } catch (e: Exception) {
             log.error("can't read the facts of the last book", e)
             null
+        }
+
+        /**
+         * Gives the app the colours of [book], the one that is read now. Usually it has them already, but not
+         * if the cover could not be loaded when the book was left, or if the last book was removed.
+         */
+        fun dress(context: Context, book: BookInfo, look: BookLook) {
+            val tint = BookTint(look.colors.ground, look.colors.accent)
+            if (_tint.value == tint) return
+            _tint.value = tint
+            val folder = folder(context.applicationContext)
+            writer.post {
+                val facts = readFacts(folder) ?: return@post
+                if (LastBookSnapshot(folder, facts).isOf(book)) saveCover(folder, facts.optString(PATH), look)
+            }
         }
 
         /** Forget the last book. */
@@ -224,6 +253,7 @@ internal class LastBookSnapshot private constructor(
                         }
                         val quote = quotes.poll(1, TimeUnit.SECONDS).orEmpty()
                         update(folder) { put(QUOTE, quoteFrom(quote)) }
+                        _quoteVersion.value++
                         if (readFacts(folder)?.let { it.optString(COVER_OF) == path && it.has(GROUND) } == true) return@post
                         source.loadLook(path, COVER_WIDTH) { look ->
                             writer.post { saveCover(folder, path, look) }
@@ -284,6 +314,8 @@ internal class LastBookSnapshot private constructor(
             // Forgotten, or another book has been opened, in the meantime
             if (readFacts(folder)?.optString(PATH) != path) return
             if (look == null) {
+                log.error("no cover for the last book")
+                lastCapture = null
                 File(folder, COVER_FILE).delete()
                 File(folder, ENDPAPER_FILE).delete()
                 update(folder) {

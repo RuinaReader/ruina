@@ -11,6 +11,39 @@
 ./gradlew clean
 ```
 
+## Fast local builds
+
+`tools/dev-build.sh` builds for one device, signs with the debug key, installs, and optionally starts the app (`--help` lists everything). It also limits the memory a build may use.
+
+| What for | Command | Time after a one-line change |
+|---|---|---|
+| UI and logic changes (the normal case) | `tools/dev-build.sh` | 12-70 s, no R8 |
+| Measuring smoothness, checking R8 problems, betas | `tools/dev-build.sh --release` | about 50-65 s warm, 115 s cold |
+| **Stable releases** | `tools/dev-build.sh --release --lint` | 40-60 s more |
+
+- **lintVital** (Android's check for fatal mistakes, it does not change the APK) is only required for stable releases. `--release` alone skips it, `--lint` turns it on, for example for a final beta. Calling `./gradlew :app:assembleDefaultRelease` directly always runs it.
+- For a release with several APKs, build them one after the other from the same commit: R8 is reused, so after the `arm64-v8a` one, `--abi arm64-v8a,armeabi-v7a,x86,x86_64` takes about 10 s. ABI splits are not needed for this.
+- Do not build next to a running emulator, there is not enough memory for both.
+
+### Build speed
+
+arm64 release build after a one-line change, on the development laptop (19 GB RAM), one run each, 2026-12-25:
+
+| Settings | Cold (new daemon) | Warm | Warm |
+|---|---|---|---|
+| lintVital, 2 GB heap | 170 s | 122 s | 110 s |
+| No lintVital, 4 GB heap, ParallelGC | 115 s | 64 s | 51 s |
+
+The Gradle daemon stays for 30 minutes, because a warm one is about twice as fast. It holds 4-5 GB meanwhile; `./gradlew --stop` frees that. Keep `org.gradle.jvmargs` the same for all builds, a different value starts a second daemon.
+
+Most of what is left of a release build is R8 going through the whole app again; no incremental mode was found.
+
+Tried, and not worth doing for speed:
+
+- Trimming the Material icons library: no clear gain, and the APK shrank by 216 bytes.
+- Upgrading AGP and Gradle (9.5.3 / 9.9.4): within the noise.
+- Running the daemon with the C1 compiler only: slower once warm.
+
 ## Testing
 
 ```bash

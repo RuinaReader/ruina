@@ -22,6 +22,7 @@ import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
@@ -158,6 +159,16 @@ suspend fun DBServiceAccessor.awaitCurrentBook(): String =
     awaitResult { binder, continuation ->
         binder.getCurrentBook(object : DBService.StringResultCallback {
             override fun onResult(result: String) {
+                resumeIfActive(continuation, result)
+            }
+        })
+    }
+
+/** Makes the book at this path the one that is read now. */
+suspend fun DBServiceAccessor.awaitSetCurrentBook(path: String): Boolean =
+    awaitResult { binder, continuation ->
+        binder.setCurrentBook(path, Utils.timeStamp(), object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
                 resumeIfActive(continuation, result)
             }
         })
@@ -324,9 +335,9 @@ suspend fun DBServiceAccessor.awaitLoadMissingBooks(): List<BookInfo> =
         })
     }
 
-suspend fun DBServiceAccessor.awaitRefreshBookFileAvailability(): Int =
+suspend fun DBServiceAccessor.awaitUpdateMissingBooks(foundPaths: Set<String>): Int =
     awaitResult { binder, continuation ->
-        binder.refreshBookFileAvailability(object : DBService.StringResultCallback {
+        binder.updateMissingBooks(foundPaths, object : DBService.StringResultCallback {
             override fun onResult(result: String) {
                 resumeIfActive(continuation, result.toIntOrNull() ?: 0)
             }

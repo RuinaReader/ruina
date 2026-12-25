@@ -69,6 +69,7 @@ internal object BookOverviewCache {
     /** Covers and colours of book pages used to be kept here as well; they are not needed any more. */
     suspend fun dropOldRecords(accessor: DBServiceAccessor) {
         accessor.awaitClearOverviewCacheByType(OverviewCacheTypes.BOOK)
+        accessor.awaitClearOverviewCacheByType(OverviewCacheTypes.SERIES)
     }
 
     fun clearMemoryCache() {

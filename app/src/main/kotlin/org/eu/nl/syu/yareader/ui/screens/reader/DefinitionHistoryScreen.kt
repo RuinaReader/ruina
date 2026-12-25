@@ -18,30 +18,22 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import androidx.activity.compose.BackHandler
+import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,103 +42,81 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.collect
+import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.theme.Literata
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The words that were looked up, the last one first. */
 @Composable
 fun DefinitionHistoryScreen(
     history: List<DBService.SearchHistoryItem>,
     onBack: () -> Unit,
     onHistoryClick: (DBService.SearchHistoryItem) -> Unit,
     onRemoveItem: (DBService.SearchHistoryItem) -> Unit,
-    onClearAll: () -> Unit,
-    onSearchAgain: (DBService.SearchHistoryItem) -> Unit
+    onClearAll: () -> Unit
 ) {
-    var clearAllConfirm by remember { mutableStateOf(false) }
-    var deleteItem by remember { mutableStateOf<DBService.SearchHistoryItem?>(null) }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.search_history)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    if (history.isNotEmpty()) {
-                        IconButton(onClick = { clearAllConfirm = true }) {
-                            Icon(Icons.Default.DeleteSweep, contentDescription = stringResource(R.string.clear))
-                        }
+    var isClearing by remember { mutableStateOf(false) }
+    ChapterScreen(
+        title = stringResource(R.string.definition_history_title),
+        subtitle = stringResource(if (history.isEmpty()) R.string.definition_history_empty else R.string.definition_history_hint),
+        onBack = onBack
+    ) {
+        itemsIndexed(history) { index, item ->
+            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = CHAPTER_MARGIN), color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onHistoryClick(item) }
+                    .padding(start = CHAPTER_MARGIN, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.searchQuery,
+                        style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (item.timeStamp > 0) {
+                        Text(
+                            text = DateUtils.getRelativeTimeSpanString(item.timeStamp).toString(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
-            )
-        }
-    ) { padding ->
-        if (history.isEmpty()) {
-            Column(modifier = Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = stringResource(R.string.search_history))
+                IconButton(onClick = { onRemoveItem(item) }) {
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-                items(history) { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onHistoryClick(item) }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.History, contentDescription = null)
-                        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(item.searchQuery, style = MaterialTheme.typography.bodyLarge)
-                            Text(item.timeStamp.toString(), style = MaterialTheme.typography.labelSmall)
-                        }
-                        IconButton(onClick = { deleteItem = item }) {
-                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete))
-                        }
-                    }
-                    HorizontalDivider()
+        }
+        if (history.isNotEmpty()) {
+            item {
+                TextButton(onClick = { isClearing = true }, modifier = Modifier.padding(horizontal = CHAPTER_MARGIN - 12.dp, vertical = 16.dp)) {
+                    Text(stringResource(R.string.definition_history_clear), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
     }
-
-    if (clearAllConfirm) {
+    if (isClearing) {
         AlertDialog(
-            onDismissRequest = { clearAllConfirm = false },
-            title = { Text(stringResource(R.string.clear)) },
+            onDismissRequest = { isClearing = false },
+            title = { Text(stringResource(R.string.definition_history_clear)) },
             text = { Text(stringResource(R.string.are_you_sure_you_want_to_clear_your_search_history_)) },
             confirmButton = {
                 TextButton(onClick = {
                     onClearAll()
-                    clearAllConfirm = false
-                }) { Text(stringResource(R.string.clear)) }
+                    isClearing = false
+                }) { Text(stringResource(R.string.clear), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = {
-                TextButton(onClick = { clearAllConfirm = false }) { Text(stringResource(android.R.string.cancel)) }
-            }
-        )
-    }
-
-    deleteItem?.let { item ->
-        AlertDialog(
-            onDismissRequest = { deleteItem = null },
-            title = { Text(stringResource(R.string.delete)) },
-            text = { Text(item.searchQuery) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onRemoveItem(item)
-                    deleteItem = null
-                }) { Text(stringResource(R.string.delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteItem = null }) { Text(stringResource(android.R.string.cancel)) }
-            }
+            dismissButton = { TextButton(onClick = { isClearing = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }

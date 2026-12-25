@@ -16,72 +16,46 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,59 +67,45 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.flow.collect
-import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
-import org.eu.nl.syu.yareader.image.BookCoverManager
-import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.reader.Bookmark
-import org.eu.nl.syu.yareader.image.ImageExporter
-import org.eu.nl.syu.yareader.settings.PropNames
-import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.ui.screens.library.AddGenreChip
-import org.eu.nl.syu.yareader.ui.screens.library.GenreChip
-import org.eu.nl.syu.yareader.ui.screens.library.GenrePickerDialog
-import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
-import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
-import org.eu.nl.syu.yareader.ui.components.WavyVerticalDivider
+import androidx.core.net.toUri
 import java.math.BigDecimal
 import java.util.Locale
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
-import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.ImageExporter
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.components.book.FlatBook
+import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
+import org.eu.nl.syu.yareader.ui.theme.BookTheme
+import org.eu.nl.syu.yareader.ui.theme.BookTint
+import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 
 private val bookInfoLog = SRLog.create("BookInfoScreen")
 
-private enum class PendingExitAction {
-    Close,
-    OpenBook,
-    ShowHistory,
-    Delete
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
+/** What is known about a book, for changing it. Nothing is stored before it is saved. */
 @Composable
 fun BookInfoScreen(
     initialBookInfo: BookInfo,
@@ -155,11 +115,7 @@ fun BookInfoScreen(
     ignoreReadingTimeWhenFinished: Boolean = true,
     isCurrentScreen: Boolean = true,
     onClose: () -> Unit,
-    onOpenBook: (BookInfo) -> Unit,
-    onDeleteBook: (BookInfo) -> Unit,
-    onInfoChanged: (BookInfo) -> Unit,
-    onShowReadingHistory: (BookInfo) -> Unit,
-    onShowBookmarks: (BookInfo) -> Unit
+    onInfoChanged: (BookInfo) -> Unit
 ) {
     var title by remember { mutableStateOf(initialBookInfo.title ?: "") }
     var authorSet by remember { mutableStateOf(initialBookInfo.authors ?: emptySet()) }
@@ -170,13 +126,9 @@ fun BookInfoScreen(
     var description by remember { mutableStateOf(initialBookInfo.description ?: "") }
     var rating by remember { mutableFloatStateOf(initialBookInfo.rating.toFloat().coerceIn(0f, 5f)) }
     var statusOrdinal by remember { mutableIntStateOf(initialBookInfo.readingStatus.ordinal) }
-    var statusMenuExpanded by remember { mutableStateOf(false) }
     var showUnsavedChangesDialog by remember { mutableStateOf(false) }
-    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showCoverPreview by remember { mutableStateOf(false) }
-    var pendingExitAction by remember { mutableStateOf<PendingExitAction?>(null) }
     var showGenrePicker by remember { mutableStateOf(false) }
-    var showInlineEditControls by remember { mutableStateOf(true) }
     var selectedGenreIds by remember(initialBookInfo.id) {
         mutableStateOf(initialBookInfo.genresIds.orEmpty().map(Int::toLong).toMutableSet())
     }
@@ -213,8 +165,6 @@ fun BookInfoScreen(
     var currentPageText by remember(initialBookInfo.id, maxPageCount) {
         mutableStateOf(initialPageCounter?.first?.toString() ?: "")
     }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val genreSections by rememberGenreBrowserSectionsAsync(context)
     val genreLabelById = remember(genreSections) {
@@ -341,42 +291,15 @@ fun BookInfoScreen(
                     (baseline.lastPosition?.posText) != pageCounterTextOrNull())
     }
 
-    fun titleResetAvailable(): Boolean = lastAppliedBookInfo.title != title.trim()
-    fun resetTitle() {
-        title = lastAppliedBookInfo.title.orEmpty()
-    }
-    fun seriesResetAvailable(): Boolean = lastAppliedBookInfo.series.orEmpty() != series.trim()
-    fun seriesNumberResetAvailable(): Boolean = (lastAppliedBookInfo.seriesNumber?.toString().orEmpty()) != seriesNumber.trim()
-    fun languageResetAvailable(): Boolean = lastAppliedBookInfo.language.orEmpty() != language.trim()
-    fun keywordsResetAvailable(): Boolean = lastAppliedBookInfo.keywords != parseSet(keywords)
-    fun descriptionResetAvailable(): Boolean = lastAppliedBookInfo.description.orEmpty() != description.trim()
-
-    fun requestExit(action: PendingExitAction) {
-        if (hasUnsavedChanges()) {
-            pendingExitAction = action
-            showUnsavedChangesDialog = true
-        } else {
-            when (action) {
-                PendingExitAction.Close -> onClose()
-                PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
-                PendingExitAction.ShowHistory -> onShowReadingHistory(BookInfo(lastAppliedBookInfo))
-                PendingExitAction.Delete -> showDeleteConfirmDialog = true
-            }
-        }
+    fun requestExit() {
+        if (hasUnsavedChanges()) showUnsavedChangesDialog = true else onClose()
     }
 
-    val savedFeedbackMessage = stringResource(R.string.saved)
-
-    fun saveInfo(showFeedback: Boolean = true): BookInfo {
+    fun saveInfo() {
         val updated = buildBookInfo()
         onInfoChanged(updated)
         lastAppliedBookInfo = BookInfo(updated)
-        if (showFeedback) {
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar(message = savedFeedbackMessage)
-            }
-        }
-        return updated
+        onClose()
     }
 
     fun toggleGenre(genreId: Long) {
@@ -393,526 +316,183 @@ fun BookInfoScreen(
 
     PredictiveBackHandler(enabled = isCurrentScreen) { progress ->
         progress.collect { }
-        requestExit(PendingExitAction.Close)
+        requestExit()
     }
 
     BackHandler(enabled = showCoverPreview) {
         showCoverPreview = false
     }
+    BackHandler(enabled = showGenrePicker) { showGenrePicker = false }
 
     if (showUnsavedChangesDialog) {
         AlertDialog(
-            onDismissRequest = {
-                showUnsavedChangesDialog = false
-                pendingExitAction = null
-            },
-            title = { Text(stringResource(R.string.confirmation)) },
-            text = { Text(stringResource(R.string.book_info_unsaved_changes_message)) },
+            onDismissRequest = { showUnsavedChangesDialog = false },
+            title = { Text(stringResource(R.string.book_edit_unsaved_title)) },
+            text = { Text(stringResource(R.string.book_edit_unsaved_message)) },
             confirmButton = {
                 TextButton(onClick = {
-                    val action = pendingExitAction
                     showUnsavedChangesDialog = false
-                    pendingExitAction = null
-                    saveInfo(showFeedback = true)
-                    when (action) {
-                        PendingExitAction.Close -> onClose()
-                        PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
-                        PendingExitAction.ShowHistory -> onShowReadingHistory(BookInfo(lastAppliedBookInfo))
-                        PendingExitAction.Delete -> showDeleteConfirmDialog = true
-                        null -> {}
-                    }
-                }) {
-                    Text(stringResource(R.string.apply))
-                }
+                    saveInfo()
+                }) { Text(stringResource(R.string.save)) }
             },
             dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        val action = pendingExitAction
-                        showUnsavedChangesDialog = false
-                        pendingExitAction = null
-                        when (action) {
-                            PendingExitAction.Close -> onClose()
-                            PendingExitAction.OpenBook -> onOpenBook(BookInfo(lastAppliedBookInfo))
-                            PendingExitAction.ShowHistory -> onShowReadingHistory(BookInfo(lastAppliedBookInfo))
-                            PendingExitAction.Delete -> showDeleteConfirmDialog = true
-                            null -> {}
-                        }
-                    }) {
-                        Text(stringResource(R.string.discard_changes))
-                    }
-                    TextButton(onClick = {
-                        showUnsavedChangesDialog = false
-                        pendingExitAction = null
-                    }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                }
-            }
-        )
-    }
-
-    if (showGenrePicker) {
-        val loadedGenreSections = genreSections
-        if (loadedGenreSections == null) {
-            Dialog(
-                onDismissRequest = { showGenrePicker = false },
-                properties = DialogProperties(
-                    usePlatformDefaultWidth = false,
-                    dismissOnBackPress = true,
-                    dismissOnClickOutside = true,
-                    decorFitsSystemWindows = false
-                )
-            ) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
-        } else {
-            GenrePickerDialog(
-                sections = loadedGenreSections,
-                selectedGenreIds = selectedGenreIds,
-                onGenrePicked = { chip -> toggleGenre(chip.id) },
-                onCustomGenreAdded = { genreName -> addCustomGenre(genreName) },
-                onDismiss = { showGenrePicker = false },
-                title = stringResource(R.string.genres),
-                edgeToEdge = true
-            )
-        }
-    }
-
-    if (showDeleteConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirmDialog = false },
-            title = { Text(stringResource(R.string.confirmation)) },
-            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_this_book_)) },
-            confirmButton = {
                 TextButton(onClick = {
-                    showDeleteConfirmDialog = false
-                    onDeleteBook(BookInfo(lastAppliedBookInfo))
-                }) {
-                    Text(stringResource(R.string.delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                    showUnsavedChangesDialog = false
+                    onClose()
+                }) { Text(stringResource(R.string.discard_changes)) }
             }
         )
     }
 
-    Scaffold(
-        contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState)
-        },
-        floatingActionButton = {
-            if (hasUnsavedChanges()) {
-                FloatingActionButton(onClick = { saveInfo(showFeedback = true) }) {
-                    Icon(
-                        imageVector = Icons.Filled.Save,
-                        contentDescription = stringResource(R.string.apply)
+    val coverWidth = 112.dp
+    val look by rememberBookLook(initialBookInfo, bookCoverManager, with(LocalDensity.current) { coverWidth.roundToPx() })
+    val listState = rememberLazyListState()
+    BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
+        if (showGenrePicker) {
+            GenrePickerScreen(
+                sections = genreSections,
+                selectedGenreIds = selectedGenreIds,
+                showIncognitoStrip = showIncognitoStrip,
+                marble = look?.colors?.marble,
+                seed = look?.colors?.seed ?: 0f,
+                onGenrePicked = { chip -> toggleGenre(chip.id) },
+                onCustomGenreAdded = { name -> addCustomGenre(name) },
+                onBack = { showGenrePicker = false }
+            )
+            return@BookTheme
+        }
+        ChapterScreen(
+            title = stringResource(R.string.book_edit_title),
+            state = listState,
+            onBack = ::requestExit,
+            showIncognitoStrip = showIncognitoStrip,
+            marble = look?.colors?.marble,
+            seed = look?.colors?.seed ?: 0f,
+            bar = if (!hasUnsavedChanges()) null else {
+                { ChapterActions(stringResource(R.string.save), onAction = ::saveInfo, onCancel = ::requestExit) }
+            }
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FlatBook(
+                        look = look,
+                        readFraction = currentReadingPercentHundredths() / 10000f,
+                        missing = rememberMissingMark(initialBookInfo.isGhostBook),
+                        modifier = Modifier
+                            .width(coverWidth)
+                            .clickable(onClickLabel = stringResource(R.string.expand_book_cover)) { showCoverPreview = true }
                     )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = title.ifBlank { stringResource(R.string.untitled) },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = initialBookInfo.fileInfo.fileName.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
-        },
-        topBar = {
-            TopAppBar(
-                windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
-                title = { Text(stringResource(R.string.title_dialog_bookinfo)) },
-                navigationIcon = {
-                    IconButton(onClick = { requestExit(PendingExitAction.Close) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_action_back),
-                            contentDescription = stringResource(R.string.close)
+            item {
+                EditSection(stringResource(R.string.book_edit_section_book)) {
+                    EditField(stringResource(R.string.title), title, { title = it })
+                    AuthorEditor(authors = authorSet, availableAuthors = availableAuthors, onAuthorsChanged = { authorSet = it })
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        EditField(stringResource(R.string.series), series, { series = it }, Modifier.weight(1f))
+                        EditField(
+                            stringResource(R.string.number_sign), seriesNumber, { seriesNumber = it.filter(Char::isDigit).take(4) },
+                            Modifier.width(88.dp), KeyboardType.Number
                         )
                     }
-                },
-                actions = {
-                    IconButton(onClick = { onShowBookmarks(BookInfo(lastAppliedBookInfo)) }) {
-                        Icon(
-                            imageVector = Icons.Filled.Bookmark,
-                            contentDescription = stringResource(R.string.action_bookmarks)
-                        )
-                    }
+                    EditField(stringResource(R.string.annotation), description, { description = it }, lines = 4..10)
                 }
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    BookInfoCover(
-                        book = initialBookInfo,
-                        bookCoverManager = bookCoverManager,
-                        coverHeight = LibraryUiDefaults.BOOK_INFO_COVER_HEIGHT,
-                        onClick = { showCoverPreview = true },
-                        modifier = Modifier
-                            .height(LibraryUiDefaults.BOOK_INFO_COVER_HEIGHT)
-                            .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        val progressHundredths = currentReadingPercentHundredths()
-                        val progressLabel = "${readingPositionPercent(progressHundredths)}%"
-
+            }
+            item {
+                EditSection(stringResource(R.string.book_edit_section_reading)) {
+                    StatusChoice(statusOrdinal, onChange = { statusOrdinal = it })
+                    if (ignoreReadingTimeWhenFinished && statusOrdinal == BookInfo.ReadingStatus.DONE.ordinal) {
                         Text(
-                            text = initialBookInfo.fileInfo.fileName ?: stringResource(R.string.untitled),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            text = stringResource(R.string.reading_time_not_counted_book_finished),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = stringResource(R.string.reading_progress_label),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        LinearProgressIndicator(
-                            progress = { progressHundredths / 10000f },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp)
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (maxPageCount != null && maxPageCount > 0) {
-                                OutlinedTextField(
-                                    value = currentPageText,
-                                    onValueChange = { next ->
-                                        val filtered = next.filter(Char::isDigit)
-                                            .take(maxPageCount.toString().length)
-                                        currentPageText = filtered
-                                        updatePercentFromPageCounter(filtered)
-                                    },
-                                    modifier = Modifier.width(88.dp),
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                                )
-                                Spacer(modifier = Modifier.size(6.dp))
-                                Text(
-                                    text = "/ $maxPageCount",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
+                    }
+                    StarRating(rating = rating.roundToInt(), onRatingChange = { rating = it.toFloat() })
+                    if (maxPageCount != null && maxPageCount > 0) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            EditField(
+                                stringResource(R.string.book_edit_page), currentPageText,
+                                { next ->
+                                    currentPageText = next.filter(Char::isDigit).take(maxPageCount.toString().length)
+                                    updatePercentFromPageCounter(currentPageText)
+                                },
+                                Modifier.width(120.dp), KeyboardType.Number
+                            )
                             Text(
-                                text = progressLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
+                                text = stringResource(R.string.book_edit_of_pages, maxPageCount, positionPercentText),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = { requestExit(PendingExitAction.OpenBook) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                            contentDescription = null
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.action_read),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-
-                WavyVerticalDivider(modifier = Modifier.height(40.dp))
-
-                TextButton(
-                    onClick = { requestExit(PendingExitAction.ShowHistory) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Filled.History,
-                            contentDescription = null
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.action_history),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-
-                WavyVerticalDivider(modifier = Modifier.height(40.dp))
-
-                TextButton(
-                    onClick = { requestExit(PendingExitAction.Delete) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = null
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.delete),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
-            Text(text = stringResource(R.string.reading_status), style = MaterialTheme.typography.titleSmall)
-            ExposedDropdownMenuBox(
-                expanded = statusMenuExpanded,
-                onExpandedChange = { statusMenuExpanded = !statusMenuExpanded }
-            ) {
-                OutlinedTextField(
-                    value = stringResource(readingStatusLabelRes(statusOrdinal)),
-                    onValueChange = {},
-                    readOnly = true,
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusMenuExpanded)
-                    },
-                    modifier = Modifier
-                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                        .fillMaxWidth()
-                )
-                ExposedDropdownMenu(
-                    expanded = statusMenuExpanded,
-                    onDismissRequest = { statusMenuExpanded = false }
-                ) {
-                    BookInfo.ReadingStatus.entries.forEach { status ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(stringResource(readingStatusLabelRes(status.ordinal)))
-                            },
-                            onClick = {
-                                val previousOrdinal = statusOrdinal
-                                statusOrdinal = status.ordinal
-                                statusMenuExpanded = false
-                                if (status == BookInfo.ReadingStatus.DONE
-                                    && previousOrdinal != BookInfo.ReadingStatus.DONE.ordinal
-                                    && ignoreReadingTimeWhenFinished
-                                ) {
-                                    coroutineScope.launch {
-                                        snackbarHostState.showSnackbar(
-                                            message = context.getString(R.string.reading_time_not_counted_book_finished)
-                                        )
-                                    }
+                    } else {
+                        EditField(
+                            stringResource(R.string.status_position_percent), positionPercentText,
+                            {
+                                val number = it.filter { ch -> ch.isDigit() || ch == '.' }
+                                positionPercentText = if ('.' in number) {
+                                    (number.substringBefore('.') + "." + number.substringAfter('.').replace(".", "").take(2)).take(6)
+                                } else {
+                                    number.take(3)
                                 }
-                            }
+                            },
+                            Modifier.width(160.dp), KeyboardType.Decimal
+                        )
+                    }
+                    Text(stringResource(R.string.reading_time), style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        EditField(
+                            stringResource(R.string.reading_time_hours_short), readingHours,
+                            { readingHours = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), KeyboardType.Number
+                        )
+                        EditField(
+                            stringResource(R.string.reading_time_minutes_short), readingMinutes,
+                            { readingMinutes = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f), KeyboardType.Number
+                        )
+                        EditField(
+                            stringResource(R.string.reading_time_seconds_short), readingSeconds,
+                            { readingSeconds = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f), KeyboardType.Number
                         )
                     }
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(text = stringResource(R.string.rating), style = MaterialTheme.typography.titleSmall)
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    Text(
-                        text = String.format(Locale.getDefault(), "%.2f", rating),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            QuarterStepStarRating(
-                rating = rating,
-                onRatingChange = { rating = it }
-            )
-
-            Text(text = stringResource(R.string.reading_time), style = MaterialTheme.typography.titleSmall)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = readingHours,
-                    onValueChange = { readingHours = it.filter(Char::isDigit).take(3) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.reading_time_hours_short)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
-                OutlinedTextField(
-                    value = readingMinutes,
-                    onValueChange = {
-                        readingMinutes = it.filter(Char::isDigit).take(2)
-                    },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.reading_time_minutes_short)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
-                OutlinedTextField(
-                    value = readingSeconds,
-                    onValueChange = {
-                        readingSeconds = it.filter(Char::isDigit).take(2)
-                    },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.reading_time_seconds_short)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
-            }
-
-            if (maxPageCount == null || maxPageCount <= 0) {
-                OutlinedTextField(
-                    value = positionPercentText,
-                    onValueChange = {
-                        val filtered = it.filter { ch -> ch.isDigit() || ch == '.' }
-                        val oneDot = filtered.indexOf('.')
-                        positionPercentText = if (oneDot >= 0) {
-                            val head = filtered.substring(0, oneDot + 1)
-                            val tail = filtered.substring(oneDot + 1).replace(".", "").take(2)
-                            (head + tail).take(6)
-                        } else {
-                            filtered.take(3)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.status_position_percent)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
-            }
-
-            HorizontalDivider()
-
-            LabeledEditableField(
-                label = stringResource(R.string.title),
-                value = title,
-                onValueChange = { title = it },
-                showControls = showInlineEditControls,
-                canReset = titleResetAvailable(),
-                onReset = { resetTitle() }
-            )
-            Text(text = stringResource(R.string.authors), style = MaterialTheme.typography.titleSmall)
-            AuthorEditorCard(
-                authors = authorSet,
-                availableAuthors = availableAuthors,
-                onAuthorsChanged = { authorSet = it }
-            )
-            LabeledEditableField(
-                label = stringResource(R.string.series),
-                value = series,
-                onValueChange = { series = it },
-                showControls = showInlineEditControls,
-                canReset = seriesResetAvailable(),
-                onReset = { series = lastAppliedBookInfo.series.orEmpty() }
-            )
-            LabeledEditableField(
-                label = stringResource(R.string.number_sign),
-                value = seriesNumber,
-                onValueChange = { seriesNumber = it },
-                showControls = showInlineEditControls,
-                canReset = seriesNumberResetAvailable(),
-                onReset = { seriesNumber = lastAppliedBookInfo.seriesNumber?.toString().orEmpty() }
-            )
-            LabeledEditableField(
-                label = stringResource(R.string.language),
-                value = language,
-                onValueChange = { language = it },
-                showControls = showInlineEditControls,
-                canReset = languageResetAvailable(),
-                onReset = { language = lastAppliedBookInfo.language.orEmpty() }
-            )
-            LabeledEditableField(
-                label = stringResource(R.string.keyword),
-                value = keywords,
-                onValueChange = { keywords = it },
-                showControls = showInlineEditControls,
-                canReset = keywordsResetAvailable(),
-                onReset = { keywords = lastAppliedBookInfo.keywords?.joinToString(", ").orEmpty() }
-            )
-
-            Text(text = stringResource(R.string.genres), style = MaterialTheme.typography.titleSmall)
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+            item {
+                EditSection(stringResource(R.string.book_edit_section_order)) {
+                    Text(stringResource(R.string.genres), style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         selectedGenreIds
                             .mapNotNull { id -> genreLabelById[id]?.let { id to it } }
-                            .sortedBy { it.second.lowercase(Locale.getDefault()) }
-                            .forEach { (id, label) ->
-                                GenreChip(
-                                    label = label,
-                                    selected = true,
-                                    onClick = { toggleGenre(id) }
-                                )
-                            }
-
-                        customGenres
-                            .sortedBy { it.lowercase(Locale.getDefault()) }
-                            .forEach { genre ->
-                                GenreChip(
-                                    label = genre,
-                                    selected = true,
-                                    onClick = {
-                                        customGenres = customGenres.toMutableSet().apply { remove(genre) }
-                                    }
-                                )
-                            }
-
+                            .sortedBy { it.second.lowercase() }
+                            .forEach { (id, label) -> GenreChip(label = label, selected = true, onClick = { toggleGenre(id) }) }
+                        customGenres.sortedBy { it.lowercase() }.forEach { genre ->
+                            GenreChip(label = genre, selected = true, onClick = { customGenres = (customGenres - genre).toMutableSet() })
+                        }
                         AddGenreChip(onClick = { showGenrePicker = true })
                     }
+                    EditField(stringResource(R.string.book_edit_keywords), keywords, { keywords = it })
+                    EditField(stringResource(R.string.language), language, { language = it })
                 }
             }
-
-            LabeledEditableField(
-                label = stringResource(R.string.annotation),
-                value = description,
-                onValueChange = { description = it },
-                showControls = showInlineEditControls,
-                canReset = descriptionResetAvailable(),
-                onReset = { description = lastAppliedBookInfo.description.orEmpty() },
-                singleLine = false,
-                minLines = 4,
-                maxLines = 8,
-                fieldHeight = 140.dp
-            )
-
-            Spacer(modifier = Modifier.height(80.dp))
         }
     }
 
@@ -927,68 +507,69 @@ fun BookInfoScreen(
 }
 
 @Composable
-private fun QuarterStepStarRating(
-    rating: Float,
-    onRatingChange: (Float) -> Unit
+private fun EditSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    ChapterSection(title)
+    Column(
+        modifier = Modifier.padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN, top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = content
+    )
+}
+
+@Composable
+internal fun EditField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    keyboard: KeyboardType = KeyboardType.Text,
+    lines: IntRange = 1..1,
+    trailing: (@Composable () -> Unit)? = null
 ) {
-    var rowWidthPx by remember { mutableStateOf(1f) }
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(label) },
+        trailingIcon = trailing,
+        singleLine = lines.last == 1,
+        minLines = lines.first,
+        maxLines = lines.last,
+        shape = MaterialTheme.shapes.small,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent
+        ),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard)
+    )
+}
 
-    fun updateByX(x: Float) {
-        val normalized = min(max(x / rowWidthPx, 0f), 1f)
-        val raw = normalized * 5f
-        val quarter = (raw * 4f).roundToInt() / 4f
-        onRatingChange(quarter)
+@Composable
+private fun StatusChoice(ordinal: Int, onChange: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BookInfo.ReadingStatus.entries.forEach { status ->
+            GenreChip(
+                label = stringResource(readingStatusLabelRes(status.ordinal)),
+                selected = status.ordinal == ordinal,
+                onClick = { onChange(status.ordinal) }
+            )
+        }
     }
+}
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { offset -> updateByX(offset.x) },
-                    onDrag = { change, _ -> updateByX(change.position.x) }
-                )
-            }
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { offset -> updateByX(offset.x) }
-                )
-            }
-            .onSizeChanged { rowWidthPx = it.width.toFloat() },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        for (index in 0 until 5) {
-            val fill = min(max(rating - index, 0f), 1f)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                contentAlignment = Alignment.Center
-            ) {
+/** Whole stars, because that is what is stored. The same star again takes the rating away. */
+@Composable
+private fun StarRating(rating: Int, onRatingChange: (Int) -> Unit) {
+    Row {
+        for (star in 1..5) {
+            IconButton(onClick = { onRatingChange(if (star == rating) 0 else star) }) {
                 Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(2.dp)
-                        .alpha(0.28f)
-                )
-                Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(2.dp)
-                        .graphicsLayer {
-                            val scale = fill.coerceIn(0f, 1f)
-                            scaleX = scale
-                            scaleY = scale
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
-                        }
+                    imageVector = if (star <= rating) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    contentDescription = stringResource(R.string.library_book_rating, star),
+                    tint = if (star <= rating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(34.dp)
                 )
             }
         }
@@ -1001,98 +582,6 @@ private fun readingStatusLabelRes(statusOrdinal: Int): Int {
         BookInfo.ReadingStatus.IN_READING -> R.string.in_reading
         BookInfo.ReadingStatus.DONE -> R.string.finished_reading
         BookInfo.ReadingStatus.PLANNED -> R.string.planned
-    }
-}
-
-@Composable
-private fun LabeledEditableField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    showControls: Boolean,
-    canReset: Boolean,
-    onReset: () -> Unit,
-    singleLine: Boolean = true,
-    minLines: Int = 1,
-    maxLines: Int = 1,
-    fieldHeight: androidx.compose.ui.unit.Dp? = null
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(text = label, style = MaterialTheme.typography.titleSmall)
-            if (showControls && canReset) {
-                TextButton(onClick = onReset) {
-                    Text(stringResource(R.string.reset))
-                }
-            }
-        }
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = if (fieldHeight != null) Modifier.fillMaxWidth().height(fieldHeight) else Modifier.fillMaxWidth(),
-            singleLine = singleLine,
-            minLines = minLines,
-            maxLines = maxLines
-        )
-    }
-}
-
-@Composable
-private fun BookInfoCover(
-    book: BookInfo,
-    bookCoverManager: BookCoverManager?,
-    coverHeight: androidx.compose.ui.unit.Dp = LibraryUiDefaults.BOOK_INFO_COVER_HEIGHT,
-    onClick: () -> Unit,
-    modifier: Modifier
-) {
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
-    val density = LocalDensity.current
-    val (coverWidthPx, coverHeightPx) = remember(density, coverHeight) {
-        LibraryUiDefaults.coverRequestSizePx(density, coverHeight)
-    }
-
-    LaunchedEffect(book.id, bookCoverManager, coverWidthPx, coverHeightPx) {
-        if (bookCoverManager == null) {
-            isLoading = false
-            return@LaunchedEffect
-        }
-        bookCoverManager.getBookCoverDrawable(
-            book,
-            coverWidthPx,
-            coverHeightPx,
-            object : BookCoverManager.BookCoverDrawableResultCallback {
-                override fun onResult(drawable: android.graphics.drawable.Drawable?) {
-                    if (drawable is BitmapDrawable) {
-                        bitmap = drawable.bitmap
-                    }
-                    isLoading = false
-                }
-            }
-        )
-    }
-
-    Card(
-        modifier = modifier.clickable(
-            onClickLabel = stringResource(R.string.expand_book_cover),
-            onClick = onClick
-        )
-    ) {
-        if (isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(28.dp))
-            }
-        } else if (bitmap != null) {
-            Image(
-                bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = stringResource(R.string.book_cover),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            val glyph = bookCoverManager?.getFallbackGlyph(book)
-            BookCoverFallback(bookInfo = book, fallbackGlyphOverride = glyph, modifier = Modifier.fillMaxSize())
-        }
     }
 }
 
@@ -1242,32 +731,6 @@ private fun readingPositionPercent(percentHundredths: Int): String {
         (normalized / 100).toString()
     } else {
         String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
-    }
-}
-
-@Composable
-private fun ActionBarButton(
-    modifier: Modifier = Modifier,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier,
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(imageVector = icon, contentDescription = null)
-            Text(text = label, style = MaterialTheme.typography.labelMedium)
-        }
     }
 }
 

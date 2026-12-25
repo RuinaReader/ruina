@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The room for a cover on the shelf, width to height. Books of other proportions stand on the same line. */
@@ -102,7 +103,9 @@ internal fun rememberShelfCover(book: BookInfo, covers: BookCoverManager?, width
  * There can be many of these on the screen and they come and go quickly, so a tile is only made of
  * its two lines of text. Everything else is drawn.
  *
- * @param behind the covers that show from behind the first one, the nearest first.
+ * @param behind the covers that show from behind the first one, the nearest first. Two lean to the right;
+ * a third one leans to the left, which makes a pile of three books and a longer series look different.
+ * @param missing the mark on a book whose file is gone.
  */
 @Composable
 internal fun ShelfBook(
@@ -112,14 +115,15 @@ internal fun ShelfBook(
     subtitle: String,
     readFraction: Float?,
     selected: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    missing: MissingMark? = null
 ) {
     val blank = MaterialTheme.colorScheme.surfaceContainerHigh
     val mark = MaterialTheme.colorScheme.primary
     val check = MaterialTheme.colorScheme.onPrimary
     Column(
         modifier = modifier
-            .drawWithCache { drawShelf(cover, behind, readFraction, selected, blank, mark, check) }
+            .drawWithCache { drawShelf(cover, behind, readFraction, selected, blank, mark, check, missing) }
             .layout { measurable, constraints ->
                 val text = measurable.measure(constraints)
                 val top = (constraints.maxWidth / SHELF_RATIO).roundToInt() + 14.dp.roundToPx()
@@ -150,7 +154,8 @@ private fun CacheDrawScope.drawShelf(
     selected: Boolean,
     blank: Color,
     mark: Color,
-    check: Color
+    check: Color,
+    missing: MissingMark?
 ): DrawResult {
     val ground = size.width / SHELF_RATIO
     val inset = if (behind.isEmpty()) 0f else 6.dp.toPx()
@@ -161,20 +166,29 @@ private fun CacheDrawScope.drawShelf(
     )
     val ribbon = Path()
     return onDrawBehind {
-        for (i in behind.indices.reversed()) {
+        behind.getOrNull(2)?.let { other ->
+            translate(inset - 4.dp.toPx()) {
+                rotate(-6f, Offset(width, ground)) { drawCover(other, width, ground, hinge, shade, blank) }
+            }
+        }
+        for (i in min(behind.lastIndex, 1) downTo 0) {
             translate(inset + (i + 1) * 5.dp.toPx()) {
                 rotate((i + 1) * 4.5f, Offset(0f, ground)) { drawCover(behind[i], width, ground, hinge, shade, blank) }
             }
         }
         val lift = if (selected) 1f else 0f
         translate(inset, -6.dp.toPx() * lift) {
-            drawCover(cover, width, ground, hinge, shade, blank, ribbon.takeIf { readFraction != null }, readFraction ?: 0f)
+            drawCover(
+                cover, width, ground, hinge, shade, blank, ribbon.takeIf { readFraction != null }, readFraction ?: 0f,
+                if (missing == null) 1f else MISSING_COVER_ALPHA
+            )
+            missing?.draw(this, Offset(width / 2, ground - width / (cover.look?.aspectRatio ?: DEFAULT_RATIO) / 2), width * .24f)
             if (selected) drawCheck(width, ground, cover.look?.aspectRatio ?: DEFAULT_RATIO, mark, check)
         }
     }
 }
 
-private fun DrawScope.drawCover(
+internal fun DrawScope.drawCover(
     cover: ShelfCover,
     width: Float,
     ground: Float,
@@ -182,7 +196,8 @@ private fun DrawScope.drawCover(
     shade: Brush,
     blank: Color,
     ribbon: Path? = null,
-    readFraction: Float = 0f
+    readFraction: Float = 0f,
+    strength: Float = 1f
 ) {
     val look = cover.look
     val height = width / (look?.aspectRatio ?: DEFAULT_RATIO)
@@ -192,7 +207,7 @@ private fun DrawScope.drawCover(
         drawRect(shade, Offset(3.dp.toPx(), 0f), Size(width - 5.dp.toPx(), 12.dp.toPx()))
     }
     translate(0f, ground - height) {
-        val alpha = cover.shown.value
+        val alpha = cover.shown.value * strength
         if (alpha < 1f) drawRect(blank, size = front)
         if (look == null || alpha <= 0f) return@translate
         drawBoards(look, front, edge, alpha)

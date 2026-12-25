@@ -18,117 +18,132 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings
 
-import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.graphics.Color
-import android.net.Uri
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import android.view.KeyCharacterMap
-import android.view.KeyEvent
-import android.view.ViewConfiguration
-import android.content.res.Configuration
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.AutoFixHigh
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.ColorLens
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.FilterAlt
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.FontDownload
-import androidx.compose.material.icons.outlined.FormatQuote
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.Headphones
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.LockClock
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.RocketLaunch
-import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.ShieldMoon
-import androidx.compose.material.icons.outlined.SpaceBar
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.ViewColumn
-import androidx.compose.material.icons.outlined.ViewModule
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
-import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.util.Locale
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
-import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.settings.PropNames
-import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.settings.SettingsPrefs
+import org.eu.nl.syu.yareader.ui.components.SearchField
+import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
+import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
-import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
-import java.util.*
 import kotlin.math.roundToInt
 
-sealed class SettingsSubScreen {
-    object Main : SettingsSubScreen()
-    object General : SettingsSubScreen()
-    object Appearance : SettingsSubScreen()
-    object Controls : SettingsSubScreen()
-    object BackupRestore : SettingsSubScreen()
-    object ExportReadingInfo : SettingsSubScreen()
-    object Debug : SettingsSubScreen()
-    object GenericFonts : SettingsSubScreen()
-    data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen()
-    object KeyActions : SettingsSubScreen()
-    object Rendering : SettingsSubScreen()
-    object TTS : SettingsSubScreen()
+/** @property key says which one it is, for when the app has to be restored. */
+sealed class SettingsSubScreen(val key: String) {
+    object Main : SettingsSubScreen("main")
+    object General : SettingsSubScreen("general")
+    object Appearance : SettingsSubScreen("appearance")
+    object Controls : SettingsSubScreen("controls")
+    object BackupRestore : SettingsSubScreen("backup")
+    object ExportReadingInfo : SettingsSubScreen("export")
+    object Debug : SettingsSubScreen("debug")
+    object GenericFonts : SettingsSubScreen("fonts")
+    data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen("taps.${type.name}")
+    object KeyActions : SettingsSubScreen("keys")
+    object Rendering : SettingsSubScreen("rendering")
+    object TTS : SettingsSubScreen("tts")
+
+    companion object {
+        private val all by lazy {
+            listOf(Main, General, Appearance, Controls, BackupRestore, ExportReadingInfo, Debug, GenericFonts, KeyActions, Rendering, TTS) +
+                SettingsManager.PressOrTapType.entries.map(::TapActions)
+        }
+
+        fun of(key: String): SettingsSubScreen = all.firstOrNull { it.key == key } ?: Main
+    }
 }
 
 private data class SettingsSearchEntry(
@@ -138,352 +153,213 @@ private data class SettingsSearchEntry(
     val target: SettingsSubScreen
 )
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     showIncognitoStrip: Boolean = false,
     onBack: () -> Unit
 ) {
-    var currentScreen by remember { mutableStateOf<SettingsSubScreen>(SettingsSubScreen.Main) }
+    // The way that led here, the open screen last
+    var way by rememberSaveable { mutableStateOf(listOf(SettingsSubScreen.Main.key)) }
+    val current = SettingsSubScreen.of(way.last())
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val navStack = remember { mutableListOf<SettingsSubScreen>() }
-    val properties by viewModel.properties.collectAsState()
     val importInfoDialogMessage by viewModel.importInfoDialogMessage.collectAsState()
     val importPreview by viewModel.importPreview.collectAsState()
     val exportState by viewModel.readingInfoExportState.collectAsState()
     val audioRescanInProgress by viewModel.audioRescanInProgress.collectAsState()
+    val isReviewing = importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null
 
     fun navigateTo(screen: SettingsSubScreen) {
-        navStack.add(currentScreen)
-        currentScreen = screen
+        way = way + screen.key
     }
 
-    fun goBack(): Boolean {
-        if (navStack.isNotEmpty()) {
-            currentScreen = navStack.removeAt(navStack.lastIndex)
-            return true
-        }
-        return false
-    }
-
-    BackHandler(enabled = navStack.isNotEmpty() || searchQuery.isNotEmpty() ||
-        (currentScreen is SettingsSubScreen.BackupRestore && (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null)) ||
-        (currentScreen is SettingsSubScreen.ExportReadingInfo && exportState.inProgress)
-    ) {
-        if (currentScreen is SettingsSubScreen.Main && searchQuery.isNotEmpty()) {
-            searchQuery = ""
-        } else if (currentScreen is SettingsSubScreen.BackupRestore && (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null)) {
-            viewModel.cancelReadingInfoImport()
-        } else if (currentScreen is SettingsSubScreen.ExportReadingInfo && exportState.inProgress) {
-            return@BackHandler
-        } else if (!goBack()) {
-            onBack()
+    fun goBack() {
+        when {
+            current is SettingsSubScreen.Main && searchQuery.isNotEmpty() -> searchQuery = ""
+            current is SettingsSubScreen.BackupRestore && isReviewing -> viewModel.cancelReadingInfoImport()
+            current is SettingsSubScreen.ExportReadingInfo && exportState.inProgress -> Unit
+            way.size > 1 -> way = way.dropLast(1)
+            else -> onBack()
         }
     }
 
-    Scaffold(
-        contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
-        topBar = {
-            TopAppBar(
-                windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
-                title = {
-                    Text(
-                        when (val screen = currentScreen) {
-                            is SettingsSubScreen.Main -> stringResource(R.string.action_settings)
-                            is SettingsSubScreen.General -> stringResource(R.string.general)
-                            is SettingsSubScreen.Appearance -> stringResource(R.string.appearance)
-                            is SettingsSubScreen.Controls -> stringResource(R.string.control)
-                            is SettingsSubScreen.BackupRestore -> stringResource(R.string.category_backup_restore)
-                            is SettingsSubScreen.ExportReadingInfo -> stringResource(R.string.export_reading_info)
-                            is SettingsSubScreen.Debug -> stringResource(R.string.title_debug)
-                            is SettingsSubScreen.GenericFonts -> stringResource(R.string.generic_font_families)
-                            is SettingsSubScreen.TapActions -> {
-                                when (screen.type) {
-                                    SettingsManager.PressOrTapType.NORMAL -> stringResource(R.string.touch_screen_actions_single_tap)
-                                    SettingsManager.PressOrTapType.LONG -> stringResource(R.string.touch_screen_actions_long_tap)
-                                    SettingsManager.PressOrTapType.DOUBLE -> stringResource(R.string.touch_screen_actions_double_tap)
-                                }
-                            }
-                            is SettingsSubScreen.KeyActions -> stringResource(R.string.keys_actions)
-                            is SettingsSubScreen.Rendering -> stringResource(R.string.rendering)
-                            is SettingsSubScreen.TTS -> stringResource(R.string.read_aloud_settings)
-                        }
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        if (currentScreen is SettingsSubScreen.Main && searchQuery.isNotEmpty()) {
-                            searchQuery = ""
-                        } else if (!goBack()) {
-                            onBack()
-                        }
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                }
-            )
-        }
-    ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            when (val screen = currentScreen) {
+    BackHandler(enabled = way.size > 1 || searchQuery.isNotEmpty(), onBack = ::goBack)
+
+    // Where a list was left, for the way back
+    val places = rememberSaveableStateHolder()
+    AnimatedContent(
+        targetState = way,
+        transitionSpec = {
+            val side = if (targetState.size >= initialState.size) 1 else -1
+            slideInHorizontally(tween(220)) { it * side } togetherWith slideOutHorizontally(tween(220)) { -it * side }
+        },
+        label = "settings"
+    ) { shown ->
+        places.SaveableStateProvider(shown.joinToString("/")) {
+            when (val screen = SettingsSubScreen.of(shown.last())) {
                 is SettingsSubScreen.Main -> MainSettings(
-                    viewModel = viewModel,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
-                    onNavigate = ::navigateTo
+                    showIncognitoStrip = showIncognitoStrip,
+                    onNavigate = ::navigateTo,
+                    onBack = ::goBack
                 )
-                is SettingsSubScreen.General -> GeneralSettings(viewModel)
-                is SettingsSubScreen.Appearance -> AppearanceSettings(viewModel)
-                is SettingsSubScreen.Controls -> ControlsSettings(viewModel, ::navigateTo)
-                is SettingsSubScreen.BackupRestore -> {
-                    if (importPreview.loading || importPreview.committing || importPreview.conflicts.isNotEmpty() || importPreview.errorMessage != null) {
-                        ReadingInfoImportReviewScreen(viewModel)
-                    } else {
-                        BackupRestoreSettings(
-                            viewModel = viewModel,
-                            onExportReadingInfo = { navigateTo(SettingsSubScreen.ExportReadingInfo) }
-                        )
-                    }
+                is SettingsSubScreen.General -> GeneralSettings(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.Appearance -> AppearanceSettings(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.Controls -> ControlsSettings(viewModel, showIncognitoStrip, ::navigateTo, ::goBack)
+                is SettingsSubScreen.BackupRestore -> if (isReviewing) {
+                    ReadingInfoImportReviewScreen(viewModel, showIncognitoStrip, ::goBack)
+                } else {
+                    BackupRestoreSettings(viewModel, showIncognitoStrip, { navigateTo(SettingsSubScreen.ExportReadingInfo) }, ::goBack)
                 }
-                is SettingsSubScreen.ExportReadingInfo -> ReadingInfoExportScreen(
-                    viewModel = viewModel,
-                    onCancel = {
-                        if (goBack()) Unit else onBack()
-                    },
-                    onFinish = {
-                        if (!goBack()) onBack()
-                    }
-                )
-                is SettingsSubScreen.Debug -> DebugSettings(viewModel)
-                is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel)
-                is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type)
-                is SettingsSubScreen.KeyActions -> KeyActionsSettings(viewModel)
-                is SettingsSubScreen.Rendering -> RenderingSettings(viewModel, ::navigateTo)
-                is SettingsSubScreen.TTS -> TTSSettings(viewModel)
+                is SettingsSubScreen.ExportReadingInfo -> ReadingInfoExportScreen(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.Debug -> DebugSettings(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.KeyActions -> KeyActionsSettings(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.Rendering -> RenderingSettings(viewModel, showIncognitoStrip, ::navigateTo, ::goBack)
+                is SettingsSubScreen.TTS -> TTSSettings(viewModel, showIncognitoStrip, ::goBack)
             }
+        }
+    }
 
-            if (importInfoDialogMessage != null) {
-                AlertDialog(
-                    onDismissRequest = { viewModel.dismissImportInfoDialog() },
-                    title = { Text(stringResource(R.string.import_summary_dialog_title)) },
-                    text = { Text(importInfoDialogMessage ?: "") },
-                    confirmButton = {
-                        TextButton(onClick = { viewModel.dismissImportInfoDialog() }) {
-                            Text(stringResource(R.string.close))
-                        }
-                    }
-                )
+    importInfoDialogMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissImportInfoDialog() },
+            title = { Text(stringResource(R.string.import_summary_dialog_title)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissImportInfoDialog() }) { Text(stringResource(R.string.close)) }
             }
+        )
+    }
 
-            if (audioRescanInProgress) {
-                // Reuse the reader progress overlay so the UX is consistent with other long-running tasks.
-                // Audiobook rescan does not currently emit fine-grained progress, so show an indeterminate state.
-                val state = ProgressState(
-                    taskName = stringResource(R.string.debug_rescan_audiobooks),
-                    progress = 0,
-                    isIndeterminate = true,
-                    filePath = "",
-                    title = null,
-                    authors = null,
-                    format = null
-                )
-
-                Dialog(
-                    onDismissRequest = {},
-                    properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)
-                ) {
-                    ReaderProgressOverlay(state = state)
-                }
-            }
+    if (audioRescanInProgress) {
+        // It doesn't say how far it is
+        val state = ProgressState(taskName = stringResource(R.string.debug_rescan_audiobooks), progress = 0, isIndeterminate = true)
+        Dialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)
+        ) {
+            ReaderProgressOverlay(state = state)
         }
     }
 }
 
-@Composable
-fun CategoryTile(
-    icon: ImageVector,
-    title: String,
-    iconTint: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(28.dp),
-            tint = iconTint
-        )
-        Spacer(Modifier.width(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
+/** A part of the settings, as it stands in the table of contents. */
+private class SettingsPart(val screen: SettingsSubScreen, val icon: ImageVector, val title: Int, val summary: Int)
 
+private val SETTINGS_PARTS = listOf(
+    SettingsPart(SettingsSubScreen.General, Icons.Outlined.Settings, R.string.general, R.string.settings_general_summary),
+    SettingsPart(SettingsSubScreen.Appearance, Icons.Outlined.Palette, R.string.appearance, R.string.settings_appearance_summary),
+    SettingsPart(SettingsSubScreen.Rendering, Icons.Outlined.AutoFixHigh, R.string.rendering, R.string.settings_rendering_summary),
+    SettingsPart(SettingsSubScreen.Controls, Icons.Outlined.TouchApp, R.string.control, R.string.settings_control_summary),
+    SettingsPart(SettingsSubScreen.TTS, Icons.Outlined.Headphones, R.string.read_aloud, R.string.settings_read_aloud_summary),
+    SettingsPart(SettingsSubScreen.BackupRestore, Icons.Outlined.Sync, R.string.category_backup_restore, R.string.settings_backup_summary),
+    SettingsPart(SettingsSubScreen.Debug, Icons.Outlined.BugReport, R.string.title_debug, R.string.settings_debug_summary)
+)
+
+/** The table of contents, and what a search finds in all parts. */
 @Composable
-fun MainSettings(
-    viewModel: SettingsViewModel,
+private fun MainSettings(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    onNavigate: (SettingsSubScreen) -> Unit
+    showIncognitoStrip: Boolean,
+    onNavigate: (SettingsSubScreen) -> Unit,
+    onBack: () -> Unit
 ) {
     val searchEntries = rememberSettingsSearchEntries()
-    val normalizedQuery = searchQuery.trim().lowercase(Locale.ROOT)
-    val queryTokens = remember(normalizedQuery) {
-        normalizedQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
-    }
-    val filteredEntries = remember(searchEntries, queryTokens) {
-        if (queryTokens.isEmpty()) {
+    val words = remember(searchQuery) { searchQuery.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() } }
+    val found = remember(searchEntries, words) {
+        if (words.isEmpty()) {
             emptyList()
         } else {
             searchEntries.filter { entry ->
-                val haystack = listOf(
-                    entry.title,
-                    entry.summary,
-                    entry.path.drop(1).joinToString(" ")
-                ).filterNotNull().joinToString(" ").lowercase(Locale.ROOT)
-                queryTokens.all { haystack.contains(it) }
+                val text = (listOfNotNull(entry.title, entry.summary) + entry.path.drop(1)).joinToString(" ").lowercase()
+                words.all { it in text }
             }
         }
     }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchQueryChange("") }) {
-                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.cancel))
-                    }
-                }
-            },
-            placeholder = { Text(stringResource(R.string.action_settings)) }
-        )
-
-        if (queryTokens.isEmpty()) {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(vertical = 8.dp)
-            ) {
-                item {
-                    CategoryTile(
-                        icon = Icons.Outlined.Settings,
-                        title = stringResource(R.string.general),
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        onClick = { onNavigate(SettingsSubScreen.General) }
-                    )
-                }
-                item {
-                    CategoryTile(
-                        icon = Icons.Outlined.Palette,
-                        title = stringResource(R.string.appearance),
-                        iconTint = MaterialTheme.colorScheme.secondary,
-                        onClick = { onNavigate(SettingsSubScreen.Appearance) }
-                    )
-                }
-                item {
-                    CategoryTile(
-                        icon = Icons.Outlined.AutoFixHigh,
-                        title = stringResource(R.string.rendering),
-                        iconTint = MaterialTheme.colorScheme.tertiary,
-                        onClick = { onNavigate(SettingsSubScreen.Rendering) }
-                    )
-                }
-                item {
-                    CategoryTile(
-                        icon = Icons.Outlined.TouchApp,
-                        title = stringResource(R.string.control),
-                        iconTint = MaterialTheme.colorScheme.error,
-                        onClick = { onNavigate(SettingsSubScreen.Controls) }
-                    )
-                }
-                item {
-                    CategoryTile(
-                        icon = Icons.Outlined.Headphones,
-                        title = stringResource(R.string.read_aloud),
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        onClick = { onNavigate(SettingsSubScreen.TTS) }
-                    )
-                }
-                item {
-                    CategoryTile(
-                        icon = Icons.Outlined.Sync,
-                        title = stringResource(R.string.category_backup_restore),
-                        iconTint = MaterialTheme.colorScheme.secondary,
-                        onClick = { onNavigate(SettingsSubScreen.BackupRestore) }
-                    )
-                }
-                item {
-                    CategoryTile(
-                        icon = Icons.Outlined.BugReport,
-                        title = stringResource(R.string.title_debug),
-                        iconTint = MaterialTheme.colorScheme.tertiary,
-                        onClick = { onNavigate(SettingsSubScreen.Debug) }
-                    )
-                }
-                item {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.version_s, BuildConfig.VERSION_NAME),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
+    ChapterScreen(title = stringResource(R.string.action_settings), onBack = onBack, showIncognitoStrip = showIncognitoStrip) {
+        item(key = "search") {
+            SearchField(
+                query = searchQuery,
+                hint = stringResource(R.string.settings_search_hint),
+                onQueryChange = onSearchQueryChange,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 12.dp)
+            )
+        }
+        if (words.isEmpty()) {
+            itemsIndexed(SETTINGS_PARTS) { index, part ->
+                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = CHAPTER_MARGIN), color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsPartRow(part, onClick = { onNavigate(part.screen) })
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.version_s, BuildConfig.VERSION_NAME),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = CHAPTER_MARGIN, vertical = 24.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(vertical = 8.dp)
-            ) {
+            if (found.isEmpty()) {
                 item {
                     Text(
-                        text = stringResource(R.string.settings_search_results, filteredEntries.size),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.labelLarge,
+                        text = stringResource(R.string.no_matching_settings),
+                        modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 20.dp),
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
-                if (filteredEntries.isEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.no_matching_settings),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    items(filteredEntries, key = { it.path.joinToString("/") + "/" + it.title }) { entry ->
-                        SearchResultPreference(
-                            title = entry.title,
-                            summary = entry.summary,
-                            path = entry.path.joinToString(" > "),
-                            onClick = { onNavigate(entry.target) }
-                        )
-                    }
-                }
             }
+            items(found) { entry -> FoundSetting(entry, onClick = { onNavigate(entry.target) }) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPartRow(part: SettingsPart, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = CHAPTER_MARGIN, vertical = 15.dp),
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(part.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(part.title),
+                style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp)
+            )
+            Text(
+                text = stringResource(part.summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FoundSetting(entry: SettingsSearchEntry, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(text = entry.title, style = MaterialTheme.typography.titleMedium)
+        entry.summary?.let {
+            Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        val place = entry.path.drop(1).filter { it != entry.title }
+        if (place.isNotEmpty()) {
+            Text(text = place.joinToString(" › "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -605,133 +481,12 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
 }
 
 @Composable
-private fun SearchResultPreference(
-    title: String,
-    summary: String?,
-    path: String,
-    onClick: () -> Unit
-) {
-    val leadingIcon = settingIconFor(title)
-    ListItem(
-        leadingContent = {
-            Icon(imageVector = leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        headlineContent = {
-            Text(text = title, color = MaterialTheme.colorScheme.onSurface)
-        },
-        supportingContent = {
-            Column {
-                summary?.let {
-                    Text(text = it, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(
-                    text = path,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-        },
-        trailingContent = {
-            Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        modifier = Modifier.clickable { onClick() }
-    )
-}
-
-@Composable
-private fun settingIconFor(title: String): ImageVector {
-    return when (title) {
-        stringResource(R.string.general) -> Icons.Outlined.Settings
-        stringResource(R.string.appearance) -> Icons.Outlined.Palette
-        stringResource(R.string.rendering) -> Icons.Outlined.AutoFixHigh
-        stringResource(R.string.control) -> Icons.Outlined.TouchApp
-        stringResource(R.string.read_aloud) -> Icons.Outlined.Headphones
-        stringResource(R.string.category_backup_restore) -> Icons.Outlined.Sync
-        stringResource(R.string.title_debug) -> Icons.Outlined.BugReport
-        stringResource(R.string.fullscreen_mode) -> Icons.Outlined.Fullscreen
-        stringResource(R.string.remember_library_filter) -> Icons.Outlined.FilterAlt
-        stringResource(R.string.reader_fullscreen_allow_cutout_overlap) -> Icons.Outlined.ScreenRotation
-        stringResource(R.string.screen_orientation) -> Icons.Outlined.ScreenRotation
-        stringResource(R.string.pages_in_landscape) -> Icons.Outlined.ViewModule
-        stringResource(R.string.leave_screen_on_for_up_to) -> Icons.Outlined.Schedule
-        stringResource(R.string.action_on_startup) -> Icons.Outlined.PlayArrow
-        stringResource(R.string.ignore_reading_time_when_finished) -> Icons.Outlined.Schedule
-        stringResource(R.string.interface_theme) -> Icons.Outlined.Palette
-        stringResource(R.string.interface_language) -> Icons.Outlined.Language
-        stringResource(R.string.night_mode) -> Icons.Outlined.DarkMode
-        stringResource(R.string.toolbar_position) -> Icons.Outlined.ViewColumn
-        stringResource(R.string.double_tap_mode) -> Icons.Outlined.Gesture
-        stringResource(R.string.long_tap_mode) -> Icons.Outlined.Gesture
-        stringResource(R.string.library_item_single_tap_action) -> Icons.Outlined.TouchApp
-        stringResource(R.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen) -> Icons.Outlined.Tune
-        stringResource(R.string.selection_action) -> Icons.Outlined.TextFields
-        stringResource(R.string.dictionary) -> Icons.Outlined.Book
-        stringResource(R.string.touch_screen_actions_double_tap) -> Icons.Outlined.TouchApp
-        stringResource(R.string.touch_screen_actions_single_tap) -> Icons.Outlined.TouchApp
-        stringResource(R.string.touch_screen_actions_long_tap) -> Icons.Outlined.TouchApp
-        stringResource(R.string.show_tap_zones_on_open) -> Icons.Outlined.TouchApp
-        stringResource(R.string.tap_zones_keep_until_tapped) -> Icons.Outlined.LockClock
-        stringResource(R.string.reader_menu_buttons_per_line) -> Icons.Outlined.ViewModule
-        stringResource(R.string.keys_actions) -> Icons.Outlined.Keyboard
-        stringResource(R.string.enable_program_logging) -> Icons.Outlined.BugReport
-        stringResource(R.string.pref_clear_cover_cache_title) -> Icons.Outlined.DeleteSweep
-        stringResource(R.string.generic_font_families) -> Icons.Outlined.FontDownload
-        stringResource(R.string.serif_font) -> Icons.Outlined.FontDownload
-        stringResource(R.string.sans_serif_font) -> Icons.Outlined.FontDownload
-        stringResource(R.string.cursive_font) -> Icons.Outlined.FontDownload
-        stringResource(R.string.fantasy_font) -> Icons.Outlined.FontDownload
-        stringResource(R.string.monospace_font) -> Icons.Outlined.FontDownload
-        stringResource(R.string.view_mode) -> Icons.Outlined.ViewModule
-        stringResource(R.string.page_flip_animation) -> Icons.Outlined.Animation
-        stringResource(R.string.show_footnotes_at_bottom_of_page) -> Icons.AutoMirrored.Outlined.MenuBook
-        stringResource(R.string.allow_embedded_document_styles) -> Icons.Outlined.AutoFixHigh
-        stringResource(R.string.allow_embedded_document_fonts) -> Icons.Outlined.FontDownload
-        stringResource(R.string.allow_hyphenations) -> Icons.Outlined.TextFields
-        stringResource(R.string.hanging_punctuation) -> Icons.Outlined.FormatQuote
-        stringResource(R.string.kerning) -> Icons.Outlined.Tune
-        stringResource(R.string.font_hinting) -> Icons.Outlined.Tune
-        stringResource(R.string.text_shaping) -> Icons.Outlined.TextFormat
-        stringResource(R.string.font_antialiasing) -> Icons.Outlined.Tune
-        stringResource(R.string.show_bookmarks) -> Icons.Outlined.BookmarkBorder
-        stringResource(R.string.options_tts_engine) -> Icons.Outlined.Headphones
-        stringResource(R.string.options_tts_autoset_language) -> Icons.Outlined.Language
-        stringResource(R.string.options_tts_language) -> Icons.Outlined.Language
-        stringResource(R.string.options_tts_voice) -> Icons.Outlined.Mic
-        stringResource(R.string.options_tts_use_dictionary) -> Icons.Outlined.Book
-        stringResource(R.string.import_dictionary) -> Icons.Outlined.FolderOpen
-        stringResource(R.string.allow_volume_keys) -> Icons.Outlined.Keyboard
-        stringResource(R.string.handle_long_key_press) -> Icons.Outlined.TouchApp
-        stringResource(R.string.key_menu) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_left) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_right) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_up) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_down) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_search) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_page_up) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_page_down) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_volume_up) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_volume_down) -> Icons.Outlined.Keyboard
-        stringResource(R.string.key_camera) -> Icons.Outlined.Keyboard
-        stringResource(R.string.sync_dir) -> Icons.Outlined.FolderOpen
-        stringResource(R.string.backup_frequency) -> Icons.Outlined.Schedule
-        stringResource(R.string.backup_count) -> Icons.AutoMirrored.Outlined.Notes
-        stringResource(R.string.export_reading_info) -> Icons.Outlined.Sync
-        stringResource(R.string.import_reading_info) -> Icons.Outlined.FolderOpen
-        else -> Icons.Outlined.Tune
-    }
-}
-
-@Composable
-fun GeneralSettings(viewModel: SettingsViewModel) {
+private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
 
-    LazyColumn {
+    ChapterScreen(stringResource(R.string.general), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            SwitchPreference(
-                title = stringResource(R.string.fullscreen_mode),
-                checked = properties.getBool(PropNames.App.FULLSCREEN, false),
-                onCheckedChange = { viewModel.setSetting(PropNames.App.FULLSCREEN, if (it) "1" else "0") }
-            )
+            ChapterSection(stringResource(R.string.settings_section_library))
             SwitchPreference(
                 title = stringResource(R.string.remember_library_filter),
                 summary = stringResource(R.string.remember_library_filter_summary),
@@ -755,6 +510,23 @@ fun GeneralSettings(viewModel: SettingsViewModel) {
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, if (it) "1" else "0")
                 }
+            )
+            SwitchPreference(
+                title = stringResource(R.string.audiobooks_enabled_title),
+                summary = stringResource(R.string.audiobooks_enabled_summary),
+                checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
+                onCheckedChange = {
+                    viewModel.setSetting(
+                        PropNames.App.AUDIOBOOKS_ENABLED,
+                        if (it) "1" else "0"
+                    )
+                }
+            )
+            ChapterSection(stringResource(R.string.settings_section_reading))
+            SwitchPreference(
+                title = stringResource(R.string.fullscreen_mode),
+                checked = properties.getBool(PropNames.App.FULLSCREEN, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.FULLSCREEN, if (it) "1" else "0") }
             )
             if (properties.getBool(PropNames.App.FULLSCREEN, false)) {
                 SwitchPreference(
@@ -787,12 +559,6 @@ fun GeneralSettings(viewModel: SettingsViewModel) {
                 entries = stringArrayResource(R.array.screen_lock_titles).zip(stringArrayResource(R.array.screen_lock_values)).associate { it.second to it.first },
                 onValueChange = { viewModel.setSetting(PropNames.App.SCREEN_BACKLIGHT_LOCK, it) }
             )
-            ListPreference(
-                title = stringResource(R.string.action_on_startup),
-                currentValue = properties.getProperty(PropNames.App.STARTUP_ACTION),
-                entries = stringArrayResource(R.array.action_on_startup_titles).zip(stringArrayResource(R.array.action_on_startup_values)).associate { it.second to it.first },
-                onValueChange = { viewModel.setSetting(PropNames.App.STARTUP_ACTION, it) }
-            )
             SwitchPreference(
                 title = stringResource(R.string.ignore_reading_time_when_finished),
                 summary = stringResource(R.string.ignore_reading_time_when_finished_summary),
@@ -804,34 +570,28 @@ fun GeneralSettings(viewModel: SettingsViewModel) {
                     )
                 }
             )
-            SwitchPreference(
-                title = stringResource(R.string.audiobooks_enabled_title),
-                summary = stringResource(R.string.audiobooks_enabled_summary),
-                checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
-                onCheckedChange = {
-                    viewModel.setSetting(
-                        PropNames.App.AUDIOBOOKS_ENABLED,
-                        if (it) "1" else "0"
-                    )
-                }
+            ChapterSection(stringResource(R.string.settings_section_start))
+            ListPreference(
+                title = stringResource(R.string.action_on_startup),
+                currentValue = properties.getProperty(PropNames.App.STARTUP_ACTION),
+                entries = stringArrayResource(R.array.action_on_startup_titles).zip(stringArrayResource(R.array.action_on_startup_values)).associate { it.second to it.first },
+                onValueChange = { viewModel.setSetting(PropNames.App.STARTUP_ACTION, it) }
             )
         }
     }
 }
 
 @Composable
-fun AppearanceSettings(viewModel: SettingsViewModel) {
+private fun AppearanceSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
 
-    LazyColumn {
+    ChapterScreen(stringResource(R.string.appearance), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            ListPreference(
-                title = stringResource(R.string.interface_theme),
-                currentValue = properties.getProperty(PropNames.App.THEME),
-                entries = SettingsManager.SUPPORTED_THEMES.associate { it.name to stringResource(it.nameResId) },
-                onValueChange = { viewModel.setSetting(PropNames.App.THEME, it) }
+            ThemeSamples(
+                current = properties.getProperty(PropNames.App.THEME),
+                onSelect = { viewModel.setSetting(PropNames.App.THEME, it.name) },
+                modifier = Modifier.padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN, top = 14.dp, bottom = 18.dp)
             )
-
             val themeColor = properties.getProperty(PropNames.App.THEME_COLOR) ?: SettingsManager.ThemeColor.BOOK.code
             ListPreference(
                 title = stringResource(R.string.theme_color_palette),
@@ -840,29 +600,19 @@ fun AppearanceSettings(viewModel: SettingsViewModel) {
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME_COLOR, it) }
             )
 
-            ListPreference(
-                title = stringResource(R.string.opening_animation),
-                currentValue = SettingsManager.OpeningAnimation.fromCode(properties.getProperty(PropNames.App.OPENING_ANIMATION)).code,
-                entries = SettingsManager.OpeningAnimation.entries.associate { it.code to stringResource(it.nameResId) },
-                onValueChange = { viewModel.setSetting(PropNames.App.OPENING_ANIMATION, it) }
-            )
-
-            OverviewPaletteSwatchPreference(
-                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, SettingsManager.OverviewPaletteSwatch.MUTED.code),
-                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, it) }
-            )
-
-            OverviewPaletteBrightnessPreference(
-                currentValue = properties.getProperty(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS, SettingsManager.OverviewPaletteBrightness.AUTO.code),
-                onValueChange = { viewModel.setSetting(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS, it) }
-            )
-
             if (themeColor == SettingsManager.ThemeColor.CUSTOM.code) {
                 ThemeSeedColorPicker(
                     seedHex = properties.getProperty(PropNames.App.CUSTOM_SEED_COLOR) ?: "FF000000",
                     onSeedHexChange = { viewModel.setSetting(PropNames.App.CUSTOM_SEED_COLOR, it) }
                 )
             }
+
+            ListPreference(
+                title = stringResource(R.string.opening_animation),
+                currentValue = SettingsManager.OpeningAnimation.fromCode(properties.getProperty(PropNames.App.OPENING_ANIMATION)).code,
+                entries = SettingsManager.OpeningAnimation.entries.associate { it.code to stringResource(it.nameResId) },
+                onValueChange = { viewModel.setSetting(PropNames.App.OPENING_ANIMATION, it) }
+            )
 
             ListPreference(
                 title = stringResource(R.string.interface_language),
@@ -888,15 +638,17 @@ fun AppearanceSettings(viewModel: SettingsViewModel) {
 }
 
 @Composable
-fun ControlsSettings(
+private fun ControlsSettings(
     viewModel: SettingsViewModel,
-    onNavigate: (SettingsSubScreen) -> Unit
+    showIncognitoStrip: Boolean,
+    onNavigate: (SettingsSubScreen) -> Unit,
+    onBack: () -> Unit
 ) {
     val properties by viewModel.properties.collectAsState()
 
-    LazyColumn {
+    ChapterScreen(stringResource(R.string.control), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            PreferenceCategory(title = stringResource(R.string.control))
+            ChapterSection(stringResource(R.string.settings_section_taps))
             // Double tap mode: 0=disabled, 1=select text, 2=run action
             // Maps to two boolean flags: DOUBLE_TAP_ACTIONS and DOUBLE_TAP_SELECTION
             val doubleTapActions = properties.getBool(PropNames.App.DOUBLE_TAP_ACTIONS, false)
@@ -958,6 +710,7 @@ fun ControlsSettings(
                 onValueChange = { viewModel.setSetting(PropNames.App.FLICK_BACKLIGHT_CONTROL, it) }
             )
 
+            ChapterSection(stringResource(R.string.settings_section_selection))
             val actionOptions = ReaderActionRegistry.AVAILABLE_ACTIONS.associate { it.id to stringResource(it.nameResId) }
             ListPreference(
                 title = stringResource(R.string.selection_action),
@@ -973,6 +726,7 @@ fun ControlsSettings(
                 ),
                 onValueChange = { viewModel.setSetting(PropNames.App.DICTIONARY, it) }
             )
+            ChapterSection(stringResource(R.string.settings_section_zones))
             if (properties.getBool(PropNames.App.DOUBLE_TAP_ACTIONS, false)) {
                 ClickablePreference(
                     title = stringResource(R.string.touch_screen_actions_double_tap),
@@ -998,6 +752,7 @@ fun ControlsSettings(
                 checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
             )
+            ChapterSection(stringResource(R.string.settings_section_menu))
             ListPreference(
                 title = stringResource(R.string.reader_menu_buttons_per_line),
                 summary = stringResource(R.string.reader_menu_buttons_per_line_summary),
@@ -1020,10 +775,10 @@ fun ControlsSettings(
 }
 
 @Composable
-fun DebugSettings(viewModel: SettingsViewModel) {
+private fun DebugSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
 
-    LazyColumn {
+    ChapterScreen(stringResource(R.string.title_debug), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             ListPreference(
                 title = stringResource(R.string.program_logging_level),
@@ -1056,15 +811,6 @@ fun DebugSettings(viewModel: SettingsViewModel) {
                 }
             )
             ClickablePreference(
-                title = stringResource(R.string.pref_clear_overview_palette_cache_title),
-                summary = stringResource(R.string.pref_clear_overview_palette_cache_summary),
-                onClick = {
-                    viewModel.clearOverviewPaletteCache {
-                        // Success handling already shows toast in VM
-                    }
-                }
-            )
-            ClickablePreference(
                 title = stringResource(R.string.debug_rescan_audiobooks),
                 summary = stringResource(R.string.debug_rescan_audiobooks_summary),
                 onClick = { viewModel.rescanAudiobooks() }
@@ -1074,14 +820,14 @@ fun DebugSettings(viewModel: SettingsViewModel) {
 }
 
 @Composable
-fun GenericFontsSettings(viewModel: SettingsViewModel) {
+private fun GenericFontsSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
     val fontFamilies by viewModel.fontFamilies.collectAsState()
     val monoFontFamilies by viewModel.monospaceFontFamilies.collectAsState()
     val fonts = fontFamilies.associate { it to it }
     val monoFonts = monoFontFamilies.associate { it to it }
 
-    LazyColumn {
+    ChapterScreen(stringResource(R.string.generic_font_families), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             ListPreference(
                 title = stringResource(R.string.serif_font),
@@ -1118,12 +864,16 @@ fun GenericFontsSettings(viewModel: SettingsViewModel) {
 }
 
 @Composable
-fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScreen) -> Unit) {
+private fun RenderingSettings(
+    viewModel: SettingsViewModel,
+    showIncognitoStrip: Boolean,
+    onNavigate: (SettingsSubScreen) -> Unit,
+    onBack: () -> Unit
+) {
     val properties by viewModel.properties.collectAsState()
 
-    LazyColumn {
+    ChapterScreen(stringResource(R.string.rendering), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            PreferenceCategory(title = stringResource(R.string.category_rendering_title))
             ClickablePreference(
                 title = stringResource(R.string.generic_font_families),
                 summary = stringResource(R.string.tap_to_customize),
@@ -1144,7 +894,7 @@ fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScre
                 )
             }
 
-            PreferenceCategory(title = stringResource(R.string.rendering_options))
+            ChapterSection(title = stringResource(R.string.rendering_options))
             SwitchPreference(
                 title = stringResource(R.string.show_footnotes_at_bottom_of_page),
                 checked = properties.getBool(PropNames.Engine.PROP_FOOTNOTES, true),
@@ -1199,7 +949,7 @@ fun RenderingSettings(viewModel: SettingsViewModel, onNavigate: (SettingsSubScre
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_ANTIALIASING, it) }
             )
 
-            PreferenceCategory(title = stringResource(R.string.bookmarks_title))
+            ChapterSection(title = stringResource(R.string.bookmarks_title))
             ListPreference(
                 title = stringResource(R.string.show_bookmarks),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_HIGHLIGHT_COMMENT_BOOKMARKS),
@@ -1221,24 +971,23 @@ private fun ThemeSeedColorPicker(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = stringResource(R.string.theme_seed_color),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary
+            style = MaterialTheme.typography.titleMedium
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(40.dp)
                     .background(ComposeColor(selectedColor), CircleShape)
                     .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                     .clickable { showColorPicker = true },
@@ -1256,7 +1005,7 @@ private fun ThemeSeedColorPicker(
                 val selected = color == selectedColor
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(40.dp)
                         .background(ComposeColor(color), CircleShape)
                         .border(
                             width = if (selected) 2.dp else 1.dp,
@@ -1295,12 +1044,11 @@ private fun CustomThemeSeedColorDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
@@ -1320,26 +1068,11 @@ private fun CustomThemeSeedColorDialog(
                 ColorSlider(label = "G", value = g, onValueChange = { g = it })
                 ColorSlider(label = "B", value = b, onValueChange = { b = it })
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(android.R.string.cancel),
-                        modifier = Modifier
-                            .clickable(onClick = onDismiss)
-                            .padding(12.dp),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = stringResource(android.R.string.ok),
-                        modifier = Modifier
-                            .clickable { onColorSelected(Color.rgb(r, g, b)) }
-                            .padding(12.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
+                Row(modifier = Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+                    Button(onClick = { onColorSelected(Color.rgb(r, g, b)) }, shape = MaterialTheme.shapes.small) {
+                        Text(stringResource(android.R.string.ok))
+                    }
                 }
             }
         }
@@ -1431,10 +1164,25 @@ private val THEME_COLOR_PALETTE = listOf(
 )
 
 @Composable
-fun TapActionsSettings(viewModel: SettingsViewModel, type: SettingsManager.PressOrTapType) {
-    TapActionsEditor(viewModel = viewModel, type = type, modifier = Modifier.fillMaxSize())
+private fun TapActionsSettings(
+    viewModel: SettingsViewModel,
+    type: SettingsManager.PressOrTapType,
+    showIncognitoStrip: Boolean,
+    onBack: () -> Unit
+) {
+    val title = when (type) {
+        SettingsManager.PressOrTapType.NORMAL -> R.string.tap_zones_single
+        SettingsManager.PressOrTapType.LONG -> R.string.tap_zones_long
+        SettingsManager.PressOrTapType.DOUBLE -> R.string.tap_zones_double
+    }
+    ChapterScreen(stringResource(title), onBack, subtitle = stringResource(R.string.tap_zones_hint), showIncognitoStrip = showIncognitoStrip) {
+        item {
+            TapActionsEditor(viewModel = viewModel, type = type, modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp))
+        }
+    }
 }
 
+/** A page of a book, divided into the parts that can be tapped. */
 @Composable
 fun TapActionsEditor(
     viewModel: SettingsViewModel,
@@ -1442,37 +1190,55 @@ fun TapActionsEditor(
     modifier: Modifier = Modifier
 ) {
     val properties by viewModel.properties.collectAsState()
-    val actionOptions = ReaderActionRegistry.AVAILABLE_ACTIONS.associate { it.id to stringResource(it.nameResId) }
-    var selectedZone by remember { mutableStateOf(-1) }
+    val actions = ReaderActionRegistry.AVAILABLE_ACTIONS.associate { it.id to stringResource(it.nameResId) }
+    var selectedZone by rememberSaveable { mutableIntStateOf(-1) }
 
-    Column(
-        modifier = modifier.padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.tap_to_customize),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
-
-        TapZoneGrid(
-            properties = properties,
-            type = type,
-            actionOptions = actionOptions,
-            onZoneClick = { selectedZone = it }
-        )
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val line = MaterialTheme.colorScheme.outlineVariant
+        Surface(
+            modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth().aspectRatio(.78f),
+            shape = MaterialTheme.shapes.extraSmall,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shadowElevation = 3.dp
+        ) {
+            Column(
+                modifier = Modifier.drawBehind {
+                    val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
+                    for (i in 1..2) {
+                        val x = size.width * i / 3
+                        val y = size.height * i / 3
+                        drawLine(line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx(), pathEffect = dashes)
+                        drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = dashes)
+                    }
+                }
+            ) {
+                for (row in 0..2) {
+                    Row(modifier = Modifier.weight(1f)) {
+                        for (column in 0..2) {
+                            val zone = row * 3 + column
+                            val action = properties.getProperty(getTapZonePropName(zone, type)) ?: NO_ACTION
+                            TapZone(
+                                name = stringResource(getTapZoneNameResId(zone)),
+                                action = actions[action] ?: action,
+                                isUsed = action != NO_ACTION,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                onClick = { selectedZone = zone }
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (selectedZone in 0..8) {
-        val propName = getTapZonePropName(selectedZone, type)
-        val currentAction = properties.getProperty(propName) ?: "NONE"
-        ActionPickerDialog(
-            zoneNumber = selectedZone + 1,
-            currentActionId = currentAction,
-            actionOptions = actionOptions,
-            onActionSelected = { actionId ->
-                viewModel.setSetting(propName, actionId)
+        val property = getTapZonePropName(selectedZone, type)
+        ChoiceDialog(
+            title = stringResource(getTapZoneNameResId(selectedZone)).substringAfter(": ").replaceFirstChar { it.uppercase() },
+            entries = actions,
+            current = properties.getProperty(property) ?: NO_ACTION,
+            onChoose = {
+                viewModel.setSetting(property, it)
                 selectedZone = -1
             },
             onDismiss = { selectedZone = -1 }
@@ -1480,51 +1246,24 @@ fun TapActionsEditor(
     }
 }
 
-@Composable
-private fun TapZoneGrid(
-    properties: SRProperties,
-    type: SettingsManager.PressOrTapType,
-    actionOptions: Map<String, String>,
-    onZoneClick: (Int) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp)
-        ) {
-            for (row in 0..2) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    for (col in 0..2) {
-                        val zone = row * 3 + col
-                        val propName = getTapZonePropName(zone, type)
-                        val actionId = properties.getProperty(propName) ?: "NONE"
-                        val actionName = actionOptions[actionId] ?: actionId
+private const val NO_ACTION = "NONE"
 
-                        TapZoneCell(
-                            zoneNumber = zone + 1,
-                            actionName = actionName,
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(1.2f),
-                            onClick = { onZoneClick(zone) }
-                        )
-                    }
-                }
-                if (row < 2) {
-                    Spacer(Modifier.height(4.dp))
-                }
-            }
-        }
+@Composable
+private fun TapZone(name: String, action: String, isUsed: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier = modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(8.dp)
+            .semantics(mergeDescendants = true) { contentDescription = name },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = action,
+            style = TextStyle(fontFamily = Literata, fontSize = 15.sp, lineHeight = 19.sp, textAlign = TextAlign.Center),
+            color = if (isUsed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f),
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -1535,90 +1274,6 @@ private fun getKeyActionPropName(keyCode: Int, type: SettingsManager.PressOrTapT
         SettingsManager.PressOrTapType.LONG -> "${prefix}long.$keyCode"
         else -> "$prefix$keyCode" // DOUBLE not used for key actions
     }
-}
-
-@Composable
-private fun TapZoneCell(
-    zoneNumber: Int,
-    actionName: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.small,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "$zoneNumber",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = actionName,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun ActionPickerDialog(
-    zoneNumber: Int,
-    currentActionId: String,
-    actionOptions: Map<String, String>,
-    onActionSelected: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tap_zone_select_action, zoneNumber)) },
-        text = {
-            LazyColumn {
-                items(actionOptions.toList()) { (actionId, actionLabel) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onActionSelected(actionId) }
-                            .padding(vertical = 12.dp, horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = actionId == currentActionId,
-                            onClick = { onActionSelected(actionId) }
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = actionLabel,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
 }
 
 private fun getTapZonePropName(zone: Int, type: SettingsManager.PressOrTapType): String {
@@ -1646,7 +1301,7 @@ private fun getTapZoneNameResId(zone: Int): Int {
 }
 
 @Composable
-fun KeyActionsSettings(viewModel: SettingsViewModel) {
+private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
     val context = LocalContext.current
     val configuration = context.resources.configuration
@@ -1669,9 +1324,8 @@ fun KeyActionsSettings(viewModel: SettingsViewModel) {
     }
     val haveDpadKeys = Configuration.NAVIGATION_DPAD == configuration.navigation
 
-    LazyColumn {
+    ChapterScreen(stringResource(R.string.keys_actions), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            PreferenceCategory(title = stringResource(R.string.keys_actions))
             SwitchPreference(
                 title = stringResource(R.string.allow_volume_keys),
                 checked = allowVolumeKeys,
@@ -1684,7 +1338,7 @@ fun KeyActionsSettings(viewModel: SettingsViewModel) {
             )
         }
 
-        item { PreferenceCategory(title = stringResource(R.string.keys_actions)) }
+        item { ChapterSection(title = stringResource(R.string.keys_actions)) }
         item {
             Column {
                 if (hasPermanentMenuKey && KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_MENU)) {
@@ -1777,7 +1431,7 @@ fun KeyActionsSettings(viewModel: SettingsViewModel) {
         }
 
         if (handleLongPress) {
-            item { PreferenceCategory(title = stringResource(R.string.keys_actions_long_press)) }
+            item { ChapterSection(title = stringResource(R.string.keys_actions_long_press)) }
             item {
                 Column {
                     if (hasPermanentMenuKey && KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_MENU)) {
@@ -1873,7 +1527,7 @@ fun KeyActionsSettings(viewModel: SettingsViewModel) {
 }
 
 @Composable
-fun TTSSettings(viewModel: SettingsViewModel) {
+private fun TTSSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
     val engines by viewModel.ttsEngines.collectAsState()
     val languages by viewModel.ttsLanguages.collectAsState()
@@ -1883,7 +1537,7 @@ fun TTSSettings(viewModel: SettingsViewModel) {
         uri?.let { viewModel.importTTSDictionary(it) }
     }
 
-    LazyColumn {
+    ChapterScreen(stringResource(R.string.read_aloud), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             ListPreference(
                 title = stringResource(R.string.options_tts_engine),
@@ -1908,7 +1562,7 @@ fun TTSSettings(viewModel: SettingsViewModel) {
                 entries = voices,
                 onValueChange = { viewModel.updateTTSVoice(it) }
             )
-            PreferenceCategory(title = stringResource(R.string.dictionaries))
+            ChapterSection(title = stringResource(R.string.dictionaries))
             SwitchPreference(
                 title = stringResource(R.string.options_tts_use_dictionary),
                 checked = properties.getBool(PropNames.App.TTS_USE_DICTIONARY, true),
@@ -1919,231 +1573,6 @@ fun TTSSettings(viewModel: SettingsViewModel) {
                 summary = stringResource(R.string.tap_to_import_dictionary),
                 onClick = { importDictLauncher.launch(arrayOf("application/json", "text/plain")) }
             )
-        }
-    }
-}
-
-@Composable
-fun PreferenceCategory(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp, end = 16.dp)
-    )
-}
-
-@Composable
-fun ClickablePreference(
-    title: String,
-    summary: String? = null,
-    enabled: Boolean = true,
-    icon: ImageVector? = null,
-    onClick: () -> Unit
-) {
-    val leadingIcon = icon ?: settingIconFor(title)
-    ListItem(
-        leadingContent = {
-            Icon(imageVector = leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        headlineContent = {
-            Text(
-                text = title,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            )
-        },
-        supportingContent = summary?.let {
-            {
-                Text(
-                    text = it,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                )
-            }
-        },
-        trailingContent = {
-            Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        modifier = Modifier.clickable(enabled = enabled) { onClick() }
-    )
-}
-
-@Composable
-fun SwitchPreference(
-    title: String,
-    summary: String? = null,
-    enabled: Boolean = true,
-    icon: ImageVector? = null,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    val leadingIcon = icon ?: settingIconFor(title)
-    ListItem(
-        leadingContent = {
-            Icon(imageVector = leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        headlineContent = {
-            Text(
-                text = title,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            )
-        },
-        supportingContent = summary?.let {
-            {
-                Text(
-                    text = it,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                )
-            }
-        },
-        trailingContent = {
-            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
-        },
-        modifier = Modifier.clickable(enabled = enabled) { onCheckedChange(!checked) }
-    )
-}
-
-@Composable
-fun ListPreference(
-    title: String,
-    currentValue: String?,
-    entries: Map<String, String>,
-    summary: String? = null,
-    enabled: Boolean = true,
-    icon: ImageVector? = null,
-    onValueChange: (String) -> Unit
-) {
-    var showDialog by remember { mutableStateOf(false) }
-    val leadingIcon = icon ?: settingIconFor(title)
-
-    ListItem(
-        leadingContent = {
-            Icon(imageVector = leadingIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        headlineContent = {
-            Text(
-                text = title,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            )
-        },
-        supportingContent = {
-            Column {
-                summary?.let {
-                    Text(
-                        text = it,
-                        color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                    )
-                }
-                Text(
-                    text = entries[currentValue] ?: stringResource(R.string.value_not_set),
-                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                )
-            }
-        },
-        trailingContent = {
-            //Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        modifier = Modifier.clickable(enabled = enabled) { showDialog = true }
-    )
-
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text(title) },
-            text = {
-                LazyColumn {
-                    items(entries.toList()) { (value, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onValueChange(value)
-                                    showDialog = false
-                                }
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = value == currentValue, onClick = null)
-                            Spacer(Modifier.width(16.dp))
-                            Text(label)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun OverviewPaletteSwatchPreference(
-    currentValue: String?,
-    onValueChange: (String) -> Unit
-) {
-    val options = SettingsManager.SUPPORTED_OVERVIEW_PALETTE_SWATCHES.toList()
-    val current = currentValue ?: SettingsManager.OverviewPaletteSwatch.MUTED.code
-    PreferenceCategory(title = stringResource(R.string.overview_palette_swatch))
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-    ) {
-        options.forEachIndexed { index, option ->
-            val isStart = index == 0
-            val isEnd = index == options.lastIndex
-            val shape = when {
-                isStart && isEnd -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                isStart -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                isEnd -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-            }
-            val selected = current == option.code
-            ToggleButton(
-                checked = selected,
-                onCheckedChange = { if (it) onValueChange(option.code) },
-                modifier = Modifier.weight(1f),
-                shapes = shape
-            ) {
-                Text(stringResource(option.nameResId), maxLines = 1)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun OverviewPaletteBrightnessPreference(
-    currentValue: String?,
-    onValueChange: (String) -> Unit
-) {
-    val options = SettingsManager.SUPPORTED_OVERVIEW_PALETTE_BRIGHTNESSES.toList()
-    val current = currentValue ?: SettingsManager.OverviewPaletteBrightness.AUTO.code
-    PreferenceCategory(title = stringResource(R.string.overview_palette_brightness))
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-    ) {
-        options.forEachIndexed { index, option ->
-            val isStart = index == 0
-            val isEnd = index == options.lastIndex
-            val shape = when {
-                isStart && isEnd -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                isStart -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                isEnd -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-            }
-            val selected = current == option.code
-            ToggleButton(
-                checked = selected,
-                onCheckedChange = { if (it) onValueChange(option.code) },
-                modifier = Modifier.weight(1f),
-                shapes = shape
-            ) {
-                Text(text = stringResource(option.nameResId), maxLines = 1)
-            }
         }
     }
 }

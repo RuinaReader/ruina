@@ -607,4 +607,84 @@
     <string name="onboarding_chapter">Глава %1$d</string>
     <string name="reader_own_style">Собственный стиль книги</string>
     <string name="reader_own_style_summary">Отключите, если эта книга не принимает ваш шрифт или интервалы</string>
+
+    <string name="book_opening_first_time">В первый раз это занимает чуть больше времени.</string>
+    <string name="book_opening_failed">Не удалось открыть эту книгу</string>
+    <string name="book_opening_failed_hint">Возможно, файл повреждён или загружен не полностью.</string>
+
+    <string name="book_file_missing">Файл не найден</string>
+    <string name="series_books_read">Прочитано: %1$d из %2$d</string>
+    <string name="series_continue_with">Продолжить: книга %1$d</string>
+    <string name="series_start_with">Начать с книги %1$d</string>
+    <string name="series_book_number">Книга %1$d</string>
+    <string name="series_book_finished">Прочитано</string>
+
+    <!-- Settings -->
+    <string name="settings_search_hint">Поиск по настройкам</string>
+    <string name="settings_general_summary">Библиотека, чтение и что открывать при запуске</string>
+    <string name="settings_appearance_summary">Тема, цвета, анимации и язык</string>
+    <string name="settings_rendering_summary">Страницы, сноски и шрифты</string>
+    <string name="settings_control_summary">Касания, выделенный текст и клавиши</string>
+    <string name="settings_read_aloud_summary">Голос, язык и произношение</string>
+    <string name="settings_backup_summary">Папка, автокопии, экспорт и импорт</string>
+    <string name="settings_debug_summary">Журнал программы и кэш</string>
+    <string name="settings_section_library">Библиотека</string>
+    <string name="settings_section_reading">Чтение</string>
+    <string name="settings_section_start">Запуск</string>
+    <string name="settings_section_taps">Касания</string>
+    <string name="settings_section_selection">Выделенный текст</string>
+    <string name="settings_section_zones">Зоны касаний</string>
+    <string name="settings_section_menu">Меню и клавиши</string>
+    <string name="tap_zones_single">Одно касание</string>
+    <string name="tap_zones_double">Двойное касание</string>
+    <string name="tap_zones_long">Долгое нажатие</string>
+    <string name="tap_zones_hint">Коснитесь части страницы, чтобы выбрать, что там произойдёт.</string>
+    <string name="backup_section_folder">Ваша папка</string>
+    <string name="backup_section_file">В виде файла</string>
+    <string name="export_reading_info_summary">Сохранить место чтения, закладки и настройки в файл</string>
+    <string name="import_reading_info_summary">Вернуть их из файла, в том числе с другого устройства</string>
+    <string name="export_file">Файл</string>
+    <string name="import_review_differences">Различия</string>
+    <string name="import_review_also">Также в этой копии: %1$s</string>
+    <string name="import_review_on_device">На этом устройстве</string>
+    <string name="import_review_in_backup">В копии</string>
+
+    <!-- About, adding books, filters -->
+    <string name="about_lineage">YAReader вырос из LxReader, а тот восходит к CoolReader. Это свободная программа под лицензией GPLv3.</string>
+    <string name="about_source_code">Исходный код</string>
+    <string name="about_licenses_summary">Библиотеки и шрифты, на которых построено приложение</string>
+    <string name="import_change">Изменить</string>
+    <string name="import_look_for_books">Найти новые книги</string>
+    <string name="import_auto_summary">Новые книги из папки появляются сами</string>
+    <string name="import_read_again">Прочитать все книги заново</string>
+    <string name="import_read_again_summary">Ещё раз взять название, автора и обложку из файлов</string>
+    <string name="filter_all">Все</string>
+    <string name="filter_show_books">Показать книги</string>
+    <string name="filter_only_my_genres">Только жанры моих книг</string>
+
+    <!-- Editing, bookmarks, selected text, browsing -->
+    <string name="book_edit_title">Изменить книгу</string>
+    <string name="book_edit_section_book">Книга</string>
+    <string name="book_edit_section_reading">Ваше чтение</string>
+    <string name="book_edit_section_order">Жанры и прочее</string>
+    <string name="book_edit_page">Страница</string>
+    <string name="book_edit_of_pages">из %1$d · %2$s %%</string>
+    <string name="book_edit_keywords">Ключевые слова через запятую</string>
+    <string name="book_edit_unsaved_title">Сохранить изменения?</string>
+    <string name="book_edit_unsaved_message">Вы изменили сведения об этой книге.</string>
+    <string name="bookmark_note">Ваша заметка</string>
+    <string name="bookmark_delete">Удалить эту закладку</string>
+    <string name="bookmark_delete_question">Удалить эту закладку?</string>
+    <string name="definition_history_title">Слова, которые вы искали</string>
+    <string name="definition_history_empty">Пока пусто. Выделите слово в книге и найдите его определение.</string>
+    <string name="definition_history_hint">Коснитесь слова, чтобы найти его снова.</string>
+    <string name="definition_history_clear">Очистить список</string>
+    <string name="selection_copy">Копировать</string>
+    <string name="selection_bookmark">Закладка</string>
+    <string name="selection_history">История</string>
+    <string name="selection_whole_words">Только целые слова</string>
+    <string name="selection_hide_panel">Скрыть панель</string>
+    <string name="selection_show_panel">Показать панель</string>
+    <string name="browse_empty">В этой папке нет книг</string>
+    <string name="browse_hint">Коснитесь книги, чтобы открыть её.</string>
 </resources>

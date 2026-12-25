@@ -25,10 +25,13 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitFindBooksByFingerprint
 import org.eu.nl.syu.yareader.db.awaitLoadBookPaths
 import org.eu.nl.syu.yareader.db.awaitSaveBookCoverData
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
+import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
+import org.eu.nl.syu.yareader.db.awaitUpdateMissingBooks
 import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -57,8 +60,9 @@ class SyncFolderImporter(
 
     /**
      * @param isComplete false if some folder could not be read
+     * @param missingChanged how many books have lost their file, or got it back
      */
-    class Result(val isComplete: Boolean, val isCanceled: Boolean)
+    class Result(val isComplete: Boolean, val isCanceled: Boolean, val missingChanged: Int = 0)
 
     private class LoadedBook(val info: BookInfo, val cover: ByteArray?)
 
@@ -110,7 +114,10 @@ class SyncFolderImporter(
         } finally {
             docView?.let { BackgroundThread.await { it.recycle() } }
         }
-        return Result(scan.isComplete, false)
+        // An empty folder is more likely to be the wrong one than one where everything was deleted
+        val missingChanged = if (scan.isComplete && files.isNotEmpty()) dbServiceAccessor.awaitUpdateMissingBooks(files.keys) else 0
+        if (missingChanged > 0) log.info("$missingChanged books have lost their file or have it again")
+        return Result(scan.isComplete, false, missingChanged)
     }
 
     private suspend fun importBook(
@@ -132,8 +139,16 @@ class SyncFolderImporter(
         // If the file was moved, the database recognizes it and keeps the reading data
         if (!dbServiceAccessor.awaitSaveBookInfo(book.info))
             return ItemStatus.SaveFailed
+        if (sameBooks.isNotEmpty()) followLastBook(sameBooks, book.info)
         book.cover?.let { dbServiceAccessor.awaitSaveBookCoverData(book.info, it) }
         return if (isKnown || sameBooks.isNotEmpty()) ItemStatus.Updated else ItemStatus.Ok
+    }
+
+    /** The book that is read now is remembered by its path. */
+    private suspend fun followLastBook(before: List<BookInfo>, moved: BookInfo) {
+        val lastPath = dbServiceAccessor.awaitCurrentBook()
+        val newPath = moved.fileInfo.pathNameWA ?: return
+        if (lastPath.isNotEmpty() && before.any { it.fileInfo.pathNameWA == lastPath }) dbServiceAccessor.awaitSetCurrentBook(newPath)
     }
 
     private fun loadBook(docView: LVDocViewWrapper, data: ByteArray, path: String): LoadedBook? {

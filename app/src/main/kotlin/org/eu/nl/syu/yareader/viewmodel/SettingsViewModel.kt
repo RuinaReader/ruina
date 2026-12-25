@@ -63,6 +63,11 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.os.Handler
+import android.os.Looper
+import androidx.core.net.toUri
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
@@ -80,9 +85,8 @@ import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
-import org.eu.nl.syu.yareader.ui.screens.library.clearSeriesOverviewMemoryCache
-import org.eu.nl.syu.yareader.ui.components.overview.clearOverviewPaletteCache
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 import org.eu.nl.syu.yareader.core.ProgramLogging
@@ -100,14 +104,13 @@ import java.io.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.SyncFolderScanner
-import org.eu.nl.syu.yareader.audio.AudiobooksRepository
+import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -161,7 +164,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val dbServiceAccessor = DBServiceAccessor(application)
     private val ttsControlServiceAccessor = TTSControlServiceAccessor(application)
     private val libraryProcessingAccessor = LibraryProcessingAccessor(application)
-    private val audiobooksRepository = AudiobooksRepository(application)
     private val syncRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private var syncMonitorJob: Job? = null
     private var syncPollJob: Job? = null
@@ -341,37 +343,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         syncRequests.tryEmit(Unit)
     }
 
-    private fun scheduleAutoBackup() {
-        val context = getApplication<Application>()
-        val workManager = WorkManager.getInstance(context)
-        val frequency = _properties.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")
-            .toIntOrNull()
-            ?: 0
-        
-        workManager.cancelUniqueWork("auto_backup")
-
-        if (frequency == 0) return
-
-        val intervalMinutes = when (frequency) {
-            1 -> 6 * 60L
-            2 -> 12 * 60L
-            3 -> 24 * 60L
-            4 -> 2 * 24 * 60L
-            5 -> 7 * 24 * 60L
-            else -> 0L
-        }
-
-        if (intervalMinutes > 0) {
-            val backupRequest = PeriodicWorkRequestBuilder<AutoBackupWorker>(intervalMinutes, TimeUnit.MINUTES)
-                .build()
-            
-            workManager.enqueueUniquePeriodicWork(
-                "auto_backup",
-                ExistingPeriodicWorkPolicy.UPDATE,
-                backupRequest
-            )
-        }
-    }
+    private fun scheduleAutoBackup() =
+        AutoBackupWorker.schedule(getApplication(), _properties.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY, "0"))
 
     private fun saveSettings(props: SRProperties) {
         val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -576,9 +549,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _audioRescanInProgress.value = true
             try {
-                withContext(Dispatchers.IO) {
-                    audiobooksRepository.refreshLibrary()
-                }
+                AudioLibrary.scan(getApplication(), isThorough = true)
                 BackgroundThread.postGUI {
                     Toast.makeText(getApplication(), R.string.done, Toast.LENGTH_SHORT).show()
                 }
@@ -595,8 +566,29 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     // --- Backup & Restore Logic ---
 
+    /** In the folder of the user, if there is one. The folder of the app is deleted together with the app. */
     fun defaultReadingInfoExportPath(): String {
-        return BackupFileNames.defaultExportPath(getApplication(), true)
+        val syncDir = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
+        return if (syncDir.isNotEmpty()) {
+            "${folderName(syncDir)}/${BackupFileNames.BACKUP_DIR_NAME}"
+        } else {
+            BackupFileNames.defaultExportPath(getApplication(), true)
+        }
+    }
+
+    private fun writeExportToSyncFolder(rootJson: JSONObject, compressed: Boolean): String? {
+        val syncDir = _properties.value.getProperty(PropNames.App.SYNC_DIR, "").ifEmpty { return null }
+        val application = getApplication<Application>()
+        return try {
+            val root = DocumentFile.fromTreeUri(application, Uri.parse(syncDir))
+            val folder = root?.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root?.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
+            val file = folder?.createFile(if (compressed) "application/gzip" else "application/json", BackupFileNames.fileName(false, compressed))
+            if (file == null || !ReadingInfoBackup.writeJson(application, file.uri, rootJson, compressed)) return null
+            "${defaultReadingInfoExportPath()}/${file.name}"
+        } catch (e: Exception) {
+            log.error("can't export to the sync folder", e)
+            null
+        }
     }
 
     fun exportReadingInfo(
@@ -638,40 +630,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     options
                 )
 
-                val outputWritten = withContext(Dispatchers.IO) {
+                val written = withContext(Dispatchers.IO) {
+                    val copy = writeExportToSyncFolder(rootJson, options.compressionEnabled)
                     when {
-                        file != null -> ReadingInfoBackup.writeJson(file, rootJson, options.compressionEnabled)
-                        destination != null -> ReadingInfoBackup.writeJson(application, destination, rootJson, options.compressionEnabled)
-                        else -> ReadingInfoBackup.writeJson(BackupFileNames.defaultExportFile(application, options.compressionEnabled), rootJson, options.compressionEnabled)
-                    }
-                }
-
-                if (!outputWritten) {
-                    throw IOException("Failed to write export file")
-                }
-
-                val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
-                if (syncDirUriString.isNotEmpty()) {
-                    val syncDirUri = Uri.parse(syncDirUriString)
-                    val root = DocumentFile.fromTreeUri(application, syncDirUri)
-                    val backupDir = root?.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root?.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
-                    if (backupDir != null && backupDir.isDirectory) {
-                        val fileName = BackupFileNames.fileName(false, options.compressionEnabled)
-                        val backupCopy = backupDir.createFile(if (options.compressionEnabled) "application/gzip" else "application/json", fileName)
-                        if (backupCopy != null && !ReadingInfoBackup.writeJson(application, backupCopy.uri, rootJson, options.compressionEnabled)) {
-                            log.warn("Failed to write backup copy to sync directory")
+                        file != null ->
+                            file.absolutePath.takeIf { ReadingInfoBackup.writeJson(file, rootJson, options.compressionEnabled) }
+                        destination != null ->
+                            (DocumentFile.fromSingleUri(application, destination)?.name ?: destination.toString())
+                                .takeIf { ReadingInfoBackup.writeJson(application, destination, rootJson, options.compressionEnabled) }
+                        copy != null -> copy
+                        else -> BackupFileNames.defaultExportFile(application, options.compressionEnabled).let { own ->
+                            own.absolutePath.takeIf { ReadingInfoBackup.writeJson(own, rootJson, options.compressionEnabled) }
                         }
                     }
-                }
+                } ?: throw IOException("Failed to write export file")
 
-                _readingInfoExportState.value = ReadingInfoExportState(
-                    success = true,
-                    destinationLabel = when {
-                        file != null -> file.absolutePath
-                        destination != null -> destination.toString()
-                        else -> BackupFileNames.defaultExportPath(application, options.compressionEnabled)
-                    }
-                )
+                _readingInfoExportState.value = ReadingInfoExportState(success = true, destinationLabel = written)
             } catch (e: Exception) {
                 log.error("exportReadingInfo() failed", e)
                 _readingInfoExportState.value = ReadingInfoExportState(
@@ -1117,7 +1091,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     importedCount = importedCount,
                                     conflictCount = conflicts.size,
                                     settingsIncluded = parsed.settings != null,
-                                    historyIncluded = parsed.books.isNotEmpty() || parsed.sessions.isNotEmpty(),
+                                    historyIncluded = parsed.sessions.isNotEmpty(),
                                     errorMessage = null
                                 )
 
@@ -1321,23 +1295,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             )
         }
 
-        if (local.bookmarkCount != imported.bookmarkCount) {
+        // Not the last position, which is compared above, and not what is only known to one database, like ids
+        fun marks(book: BookInfo) = book.allBookmarks.filter { it.type != Bookmark.TYPE_LAST_POSITION }
+            .mapTo(HashSet()) { it.uniqueKey to it.commentText.orEmpty() }
+        if (marks(local) != marks(imported)) {
             changes.add(
                 ReadingInfoImportChange(
                     R.string.action_bookmarks,
                     local.bookmarkCount.toString(),
                     imported.bookmarkCount.toString(),
-                    ReadingInfoImportField.Bookmarks
-                )
-            )
-        }
-
-        if (local.allBookmarks != imported.allBookmarks) {
-            changes.add(
-                ReadingInfoImportChange(
-                    R.string.action_bookmarks,
-                    formatBookmarkSummary(localLast, local.bookmarkCount),
-                    formatBookmarkSummary(importedLast, imported.bookmarkCount),
                     ReadingInfoImportField.Bookmarks
                 )
             )
@@ -1436,7 +1402,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         BackgroundThread.postGUI {
                             if (result) {
                                 clearBookOverviewMemoryCache()
-                                clearSeriesOverviewMemoryCache()
                                 Toast.makeText(getApplication(), R.string.overview_cache_cleared, Toast.LENGTH_SHORT).show()
                                 onSuccess()
                             } else {
@@ -1449,17 +1414,47 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
-    fun clearOverviewPaletteCache(onSuccess: () -> Unit) {
-        clearOverviewPaletteCache()
-        Toast.makeText(getApplication(), R.string.overview_palette_cache_cleared, Toast.LENGTH_SHORT).show()
-        onSuccess()
-    }
-
     /**
      * Start synchronization immediately, without waiting for further changes in the folder.
      */
     fun syncNow(forceImport: Boolean = false) {
         performSyncNow(forceImport)
+    }
+
+    /**
+     * Looks through the sync folder for new, moved and lost books, and returns when that is done.
+     * @return false if the folder could not be searched
+     */
+    suspend fun searchSyncFolder(): Boolean {
+        val folder = _properties.value.getProperty(PropNames.App.SYNC_DIR, "").ifEmpty { return false }
+        return suspendCancellableCoroutine { waiting ->
+            var isFailed = false
+            fun finish(isDone: Boolean) {
+                if (waiting.isActive) waiting.resume(isDone)
+            }
+            libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                override fun run(binder: LibraryProcessingBinder) {
+                    binder.registerProgressCallback(object : LibraryProcessingBinder.ProcessingProgressCallback {
+                        override fun onStarted() {}
+                        override fun onItemProcessing(item: String) {}
+                        override fun onItemProcessed(item: String, status: LibraryProcessingBinder.ItemStatus) {}
+                        override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) {}
+
+                        override fun onError(errorStatus: LibraryProcessingBinder.ErrorStatus) {
+                            isFailed = errorStatus != LibraryProcessingBinder.ErrorStatus.None
+                            // Something else is running, and this search has not even begun
+                            if (errorStatus == LibraryProcessingBinder.ErrorStatus.Busy) finish(false)
+                        }
+
+                        override fun onDone() {
+                            binder.unregisterProgressCallback()
+                            finish(!isFailed)
+                        }
+                    }, Handler(Looper.getMainLooper()))
+                    binder.syncFolder(folder.toUri(), false)
+                }
+            })
+        }
     }
 
     private fun performSyncNow(forceImport: Boolean) {
@@ -1563,6 +1558,5 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         dbServiceAccessor.unbind()
         ttsControlServiceAccessor.unbind()
         libraryProcessingAccessor.unbind()
-        audiobooksRepository.close()
     }
 }
