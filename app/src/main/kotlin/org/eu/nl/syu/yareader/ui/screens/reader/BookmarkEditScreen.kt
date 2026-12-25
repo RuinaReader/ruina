@@ -20,41 +20,40 @@ package org.eu.nl.syu.yareader.ui.screens.reader
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.reader.Bookmark
+import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.screens.library.EditField
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
+import org.eu.nl.syu.yareader.ui.theme.Literata
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The marked words, and what the reader wants to say about them. */
 @Composable
 fun BookmarkEditScreen(
     initialBookmark: Bookmark,
@@ -63,128 +62,72 @@ fun BookmarkEditScreen(
     onSave: (Bookmark) -> Unit,
     onDelete: (Bookmark) -> Unit
 ) {
-    val bookmark = remember { Bookmark(initialBookmark) }
-    var bookmarkType by remember { mutableIntStateOf(bookmark.type) }
-    var commentText by remember { mutableStateOf(TextFieldValue(bookmark.commentText ?: "")) }
-    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var type by rememberSaveable { mutableIntStateOf(initialBookmark.type) }
+    var comment by rememberSaveable { mutableStateOf(initialBookmark.commentText.orEmpty()) }
+    var isDeleting by remember { mutableStateOf(false) }
+    fun edited() = Bookmark(initialBookmark).also {
+        it.type = type
+        it.setCommentText(comment)
+    }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(
-                            if (isEditMode) R.string.bookmark_edit_title else R.string.bookmark_add_new
-                        )
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.close)
-                        )
-                    }
-                },
-                actions = {
-                    if (isEditMode) {
-                        TextButton(onClick = { showDeleteConfirmation = true }) {
-                            Text(stringResource(R.string.delete))
-                        }
-                    }
-                    TextButton(onClick = {
-                        bookmark.type = bookmarkType
-                        bookmark.setCommentText(commentText.text)
-                        onSave(bookmark)
-                    }) {
-                        Text(stringResource(R.string.save))
-                    }
-                }
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.bookmark_type),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ChapterScreen(
+        title = stringResource(if (isEditMode) R.string.bookmark_edit_title else R.string.bookmark_add_new),
+        onBack = onClose,
+        bar = { ChapterActions(stringResource(R.string.save), onAction = { onSave(edited()) }, onCancel = onClose) }
+    ) {
+        item {
+            Column(
+                modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Row {
-                    RadioButton(
-                        selected = bookmarkType == Bookmark.TYPE_COMMENT,
-                        onClick = { bookmarkType = Bookmark.TYPE_COMMENT }
-                    )
-                    Text(
-                        text = stringResource(R.string.comment),
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
+                initialBookmark.posText?.trim()?.ifEmpty { null }?.let { MarkedWords(it) }
+                EditField(stringResource(R.string.bookmark_note), comment, { comment = it }, lines = 3..10)
+                val types = listOf(Bookmark.TYPE_COMMENT to R.string.comment, Bookmark.TYPE_CORRECTION to R.string.correction)
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    types.forEachIndexed { index, (value, label) ->
+                        SegmentedButton(
+                            selected = type == value,
+                            onClick = { type = value },
+                            shape = SegmentedButtonDefaults.itemShape(index, types.size),
+                            label = { Text(stringResource(label)) }
+                        )
+                    }
                 }
-                Row {
-                    RadioButton(
-                        selected = bookmarkType == Bookmark.TYPE_CORRECTION,
-                        onClick = { bookmarkType = Bookmark.TYPE_CORRECTION }
-                    )
-                    Text(
-                        text = stringResource(R.string.correction),
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
+                if (isEditMode) {
+                    TextButton(onClick = { isDeleting = true }) {
+                        Text(stringResource(R.string.bookmark_delete), color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            OutlinedTextField(
-                value = bookmark.posText ?: "",
-                onValueChange = {},
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.selection_text)) },
-                readOnly = true,
-                minLines = 3
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            OutlinedTextField(
-                value = commentText,
-                onValueChange = { commentText = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.comment_on_the_bookmark)) },
-                minLines = 3
-            )
         }
     }
 
-    if (showDeleteConfirmation) {
+    if (isDeleting) {
         AlertDialog(
-            onDismissRequest = { showDeleteConfirmation = false },
-            title = { Text(stringResource(R.string.confirmation)) },
-            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_these_bookmarks_)) },
+            onDismissRequest = { isDeleting = false },
+            title = { Text(stringResource(R.string.bookmark_delete_question)) },
             confirmButton = {
                 TextButton(onClick = {
-                    showDeleteConfirmation = false
-                    bookmark.type = bookmarkType
-                    bookmark.setCommentText(commentText.text)
-                    onDelete(bookmark)
-                }) {
-                    Text(stringResource(R.string.yes))
-                }
+                    isDeleting = false
+                    onDelete(edited())
+                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmation = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
+            dismissButton = { TextButton(onClick = { isDeleting = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
+}
+
+@Composable
+private fun MarkedWords(text: String) {
+    val ribbon = MaterialTheme.colorScheme.primary
+    Text(
+        text = text,
+        modifier = Modifier
+            .drawBehind { drawRect(ribbon, size = Size(3.dp.toPx(), size.height)) }
+            .padding(start = 18.dp, top = 2.dp, bottom = 2.dp),
+        style = TextStyle(fontFamily = Literata, fontStyle = FontStyle.Italic, fontSize = 19.sp, lineHeight = 28.sp),
+        color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 12,
+        overflow = TextOverflow.Ellipsis
+    )
 }

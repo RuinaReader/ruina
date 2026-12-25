@@ -65,6 +65,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
@@ -550,8 +552,7 @@ fun ReaderScreen(
                         onBack = { showDefinitionHistory = false },
                         onHistoryClick = { item -> onOpenDefinitionQuery(item.searchQuery) },
                         onRemoveItem = { item -> definitionHistoryViewModel.removeDefinitionLookup(item) },
-                        onClearAll = { definitionHistoryViewModel.clearDefinitionHistory() },
-                        onSearchAgain = { item -> onOpenDefinitionQuery(item.searchQuery) }
+                        onClearAll = { definitionHistoryViewModel.clearDefinitionHistory() }
                     )
                 }
             }
@@ -936,76 +937,26 @@ fun ReaderScreen(
             }
 
             if (showReaderSelection) {
-                if (selectionPanelHidden) {
-                    // Small floating indicator to re-show the panel
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.BottomCenter
-                    ) {
-                        IconButton(
-                            onClick = { selectionPanelHidden = false },
-                            modifier = Modifier
-                                .padding(bottom = 16.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                                )
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.LibraryBooks,
-                                contentDescription = "Show selection panel",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                Box(modifier = Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.BottomCenter) {
+                    if (selectionPanelHidden) {
+                        FilledTonalIconButton(onClick = { selectionPanelHidden = false }, modifier = Modifier.padding(bottom = 8.dp)) {
+                            Icon(Icons.Outlined.ExpandLess, contentDescription = stringResource(R.string.selection_show_panel))
                         }
-                    }
-                } else {
-                    // Persistent floating panel at the bottom
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.BottomCenter
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 8.dp)
-                        ) {
-                            // Hide toggle button
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                IconButton(
-                                    onClick = { selectionPanelHidden = true },
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                                        )
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Hide selection panel",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            // Selection panel content
-                            ReaderSelectionPanelScreen(
-                                onCopyToClipboard = onSelectionCopyToClipboard,
-                                onShare = onSelectionShare,
-                                onNewBookmark = onSelectionNewBookmark,
-                                onDefine = onSelectionDefine,
-                                onDefinitionHistory = onSelectionOpenDefinitionHistory,
-                                onOpenDictionary = onSelectionOpenDictionary,
-                                onCancel = {
-                                    showReaderSelection = false
-                                    selectionPanelHidden = false
-                                },
-                                onStickToWordBoundary = onSelectionStickToWordBoundary,
-                                alpha = 0.85f
-                            )
-                        }
+                    } else {
+                        ReaderSelectionPanelScreen(
+                            onCopyToClipboard = onSelectionCopyToClipboard,
+                            onShare = onSelectionShare,
+                            onNewBookmark = onSelectionNewBookmark,
+                            onDefine = onSelectionDefine,
+                            onDefinitionHistory = onSelectionOpenDefinitionHistory,
+                            onOpenDictionary = onSelectionOpenDictionary,
+                            onCancel = {
+                                showReaderSelection = false
+                                selectionPanelHidden = false
+                            },
+                            onHide = { selectionPanelHidden = true },
+                            onStickToWordBoundary = onSelectionStickToWordBoundary
+                        )
                     }
                 }
             }

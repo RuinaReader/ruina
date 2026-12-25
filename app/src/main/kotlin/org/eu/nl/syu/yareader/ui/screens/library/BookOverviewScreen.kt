@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Delete
@@ -104,6 +105,7 @@ import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
+import org.eu.nl.syu.yareader.ui.components.book.StatusBarGround
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
@@ -193,7 +195,9 @@ fun BookOverviewScreen(
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
         val side = if (isWide) 40.dp else 20.dp
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            val state = rememberLazyListState()
             LazyColumn(
+                state = state,
                 modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                 contentPadding = PaddingValues(bottom = 40.dp)
             ) {
@@ -248,6 +252,7 @@ fun BookOverviewScreen(
                     }
                 }
             }
+            if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             BackButton(onClose, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
         }
     }

@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.components.book
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -46,8 +48,10 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -71,6 +75,7 @@ private val CHAPTER_WIDTH = 680.dp
  * A screen that is a list below a title: it begins like the chapter of a book, under marbled paper,
  * and scrolls as a whole.
  *
+ * @param marble the colours of the paper: those of a book, on a screen that is about it.
  * @param bar stays at the bottom, for the buttons that end what is done here.
  */
 @Composable
@@ -80,6 +85,8 @@ internal fun ChapterScreen(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     showIncognitoStrip: Boolean = false,
+    marble: IntArray? = BookColors.HOUSE.marble,
+    seed: Float = 2f,
     state: LazyListState = rememberLazyListState(),
     bar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit
@@ -93,9 +100,10 @@ internal fun ChapterScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = side, end = side, bottom = bottom + 32.dp)
             ) {
-                item(contentType = "title") { ChapterTitle(title, subtitle, side) }
+                item(contentType = "title") { ChapterTitle(title, subtitle, side, marble, seed) }
                 content()
             }
+            if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp))
         }
         if (bar != null) {
@@ -108,10 +116,10 @@ internal fun ChapterScreen(
 }
 
 @Composable
-private fun ChapterTitle(title: String, subtitle: String?, side: Dp) {
+private fun ChapterTitle(title: String, subtitle: String?, side: Dp, marble: IntArray?, seed: Float) {
     Column(modifier = Modifier.padding(bottom = 12.dp)) {
         Endpaper(
-            BookColors.HOUSE.marble, 2f,
+            marble, seed,
             strength = if (LocalIsDarkTheme.current) .5f else .75f,
             modifier = Modifier
                 .fillPast(side)
@@ -133,6 +141,14 @@ private fun ChapterTitle(title: String, subtitle: String?, side: Dp) {
             )
         }
     }
+}
+
+/** Keeps the clock readable when a page that begins under it has been scrolled. */
+@Composable
+internal fun StatusBarGround(isScrolled: () -> Boolean) {
+    val ground = MaterialTheme.colorScheme.background
+    val shown by animateFloatAsState(if (isScrolled()) .92f else 0f, label = "status bar")
+    Box(modifier = Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).drawBehind { drawRect(ground, alpha = shown) })
 }
 
 /** The way back, on top of whatever a screen begins with. */

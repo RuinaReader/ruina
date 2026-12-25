@@ -18,42 +18,51 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
 
+/**
+ * What can be done with the words that are selected. It lies on the page like a slip of the same paper.
+ *
+ * @param onHide makes room for what is below it; the words stay selected.
+ */
 @Composable
 fun ReaderSelectionPanelScreen(
     onCopyToClipboard: () -> Unit,
@@ -63,157 +72,70 @@ fun ReaderSelectionPanelScreen(
     onOpenDictionary: () -> Unit,
     onDefinitionHistory: () -> Unit,
     onCancel: () -> Unit,
-    onStickToWordBoundary: (Boolean) -> Unit,
-    alpha: Float = 1.0f
+    onHide: () -> Unit,
+    onStickToWordBoundary: (Boolean) -> Unit
 ) {
-    val stickToWordBoundary = remember { mutableStateOf(false) }
-
+    var wholeWords by rememberSaveable { mutableStateOf(false) }
+    val tools = listOf(
+        Triple(Icons.Outlined.ContentCopy, R.string.selection_copy, onCopyToClipboard),
+        Triple(Icons.Outlined.BookmarkAdd, R.string.selection_bookmark, onNewBookmark),
+        Triple(Icons.Outlined.Share, R.string.share, onShare),
+        Triple(Icons.Outlined.Search, R.string.define, onDefine),
+        Triple(Icons.Outlined.Translate, R.string.translate, onOpenDictionary),
+        Triple(Icons.Outlined.History, R.string.selection_history, onDefinitionHistory)
+    )
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = alpha)),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = alpha),
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
-        tonalElevation = 8.dp
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 8.dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Action buttons grid
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    SelectionActionButton(
-                        icon = Icons.Default.ContentCopy,
-                        label = stringResource(R.string.copy_to_clipboard),
-                        onClick = {
-                            onCopyToClipboard()
+        Column(modifier = Modifier.padding(10.dp)) {
+            for (row in tools.chunked(3)) {
+                Row {
+                    for ((icon, label, action) in row) {
+                        SelectionTool(icon, stringResource(label), Modifier.weight(1f)) {
+                            action()
                             onCancel()
                         }
-                    )
-                }
-                item {
-                    SelectionActionButton(
-                        icon = Icons.Default.Share,
-                        label = stringResource(R.string.share),
-                        onClick = {
-                            onShare()
-                            onCancel()
-                        }
-                    )
-                }
-                item {
-                    SelectionActionButton(
-                        icon = Icons.Default.BookmarkAdd,
-                        label = stringResource(R.string.add_bookmark_to_page),
-                        onClick = {
-                            onNewBookmark()
-                            onCancel()
-                        }
-                    )
-                }
-                item {
-                    SelectionActionButton(
-                        icon = Icons.Default.Search,
-                        label = stringResource(R.string.define),
-                        onClick = {
-                            onDefine()
-                            onCancel()
-                        }
-                    )
-                }
-                item {
-                    SelectionActionButton(
-                        icon = Icons.AutoMirrored.Filled.LibraryBooks,
-                        label = stringResource(R.string.translate),
-                        onClick = {
-                            onOpenDictionary()
-                            onCancel()
-                        }
-                    )
-                }
-                item {
-                    SelectionActionButton(
-                        icon = Icons.Default.History,
-                        label = stringResource(R.string.definition_history),
-                        onClick = {
-                            onDefinitionHistory()
-                            onCancel()
-                        }
-                    )
-                }
-                item {
-                    SelectionActionButton(
-                        icon = Icons.Default.Close,
-                        label = stringResource(R.string.close),
-                        onClick = onCancel
-                    )
+                    }
                 }
             }
-
-            // Stick to word boundary toggle
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.stick_to_word_boundaries),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Switch(
-                    checked = stickToWordBoundary.value,
-                    onCheckedChange = { checked ->
-                        stickToWordBoundary.value = checked
-                        onStickToWordBoundary(checked)
-                    }
-                )
+            HorizontalDivider(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.small)
+                        .toggleable(value = wholeWords, role = Role.Switch) {
+                            wholeWords = it
+                            onStickToWordBoundary(it)
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Switch(checked = wholeWords, onCheckedChange = null)
+                    Text(stringResource(R.string.selection_whole_words), style = MaterialTheme.typography.bodyMedium)
+                }
+                IconButton(onClick = onHide) { Icon(Icons.Outlined.ExpandMore, contentDescription = stringResource(R.string.selection_hide_panel)) }
+                IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close)) }
             }
         }
     }
 }
 
 @Composable
-private fun SelectionActionButton(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit
-) {
+private fun SelectionTool(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Button(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.elevatedButtonColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                modifier = Modifier.padding(end = 4.dp)
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(top = 4.dp),
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

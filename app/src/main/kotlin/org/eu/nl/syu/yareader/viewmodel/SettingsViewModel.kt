@@ -1120,7 +1120,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                     importedCount = importedCount,
                                     conflictCount = conflicts.size,
                                     settingsIncluded = parsed.settings != null,
-                                    historyIncluded = parsed.books.isNotEmpty() || parsed.sessions.isNotEmpty(),
+                                    historyIncluded = parsed.sessions.isNotEmpty(),
                                     errorMessage = null
                                 )
 
@@ -1324,23 +1324,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             )
         }
 
-        if (local.bookmarkCount != imported.bookmarkCount) {
+        // Not the last position, which is compared above, and not what is only known to one database, like ids
+        fun marks(book: BookInfo) = book.allBookmarks.filter { it.type != Bookmark.TYPE_LAST_POSITION }
+            .mapTo(HashSet()) { it.uniqueKey to it.commentText.orEmpty() }
+        if (marks(local) != marks(imported)) {
             changes.add(
                 ReadingInfoImportChange(
                     R.string.action_bookmarks,
                     local.bookmarkCount.toString(),
                     imported.bookmarkCount.toString(),
-                    ReadingInfoImportField.Bookmarks
-                )
-            )
-        }
-
-        if (local.allBookmarks != imported.allBookmarks) {
-            changes.add(
-                ReadingInfoImportChange(
-                    R.string.action_bookmarks,
-                    formatBookmarkSummary(localLast, local.bookmarkCount),
-                    formatBookmarkSummary(importedLast, imported.bookmarkCount),
                     ReadingInfoImportField.Bookmarks
                 )
             )

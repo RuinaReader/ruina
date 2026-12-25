@@ -665,4 +665,30 @@
     <string name="filter_all">Все</string>
     <string name="filter_show_books">Показать книги</string>
     <string name="filter_only_my_genres">Только жанры моих книг</string>
+
+    <!-- Editing, bookmarks, selected text, browsing -->
+    <string name="book_edit_title">Изменить книгу</string>
+    <string name="book_edit_section_book">Книга</string>
+    <string name="book_edit_section_reading">Ваше чтение</string>
+    <string name="book_edit_section_order">Жанры и прочее</string>
+    <string name="book_edit_page">Страница</string>
+    <string name="book_edit_of_pages">из %1$d · %2$s %%</string>
+    <string name="book_edit_keywords">Ключевые слова через запятую</string>
+    <string name="book_edit_unsaved_title">Сохранить изменения?</string>
+    <string name="book_edit_unsaved_message">Вы изменили сведения об этой книге.</string>
+    <string name="bookmark_note">Ваша заметка</string>
+    <string name="bookmark_delete">Удалить эту закладку</string>
+    <string name="bookmark_delete_question">Удалить эту закладку?</string>
+    <string name="definition_history_title">Слова, которые вы искали</string>
+    <string name="definition_history_empty">Пока пусто. Выделите слово в книге и найдите его определение.</string>
+    <string name="definition_history_hint">Коснитесь слова, чтобы найти его снова.</string>
+    <string name="definition_history_clear">Очистить список</string>
+    <string name="selection_copy">Копировать</string>
+    <string name="selection_bookmark">Закладка</string>
+    <string name="selection_history">История</string>
+    <string name="selection_whole_words">Только целые слова</string>
+    <string name="selection_hide_panel">Скрыть панель</string>
+    <string name="selection_show_panel">Показать панель</string>
+    <string name="browse_empty">В этой папке нет книг</string>
+    <string name="browse_hint">Коснитесь книги, чтобы открыть её.</string>
 </resources>

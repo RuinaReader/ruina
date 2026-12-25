@@ -1234,7 +1234,7 @@ fun TapActionsEditor(
     if (selectedZone in 0..8) {
         val property = getTapZonePropName(selectedZone, type)
         ChoiceDialog(
-            title = stringResource(getTapZoneNameResId(selectedZone)),
+            title = stringResource(getTapZoneNameResId(selectedZone)).substringAfter(": ").replaceFirstChar { it.uppercase() },
             entries = actions,
             current = properties.getProperty(property) ?: NO_ACTION,
             onChoose = {

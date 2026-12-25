@@ -44,6 +44,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,6 +81,7 @@ import org.eu.nl.syu.yareader.ui.components.book.MISSING_COVER_ALPHA
 import org.eu.nl.syu.yareader.ui.components.book.SHELF_RATIO
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
 import org.eu.nl.syu.yareader.ui.components.book.ShelfCover
+import org.eu.nl.syu.yareader.ui.components.book.StatusBarGround
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.drawCover
 import org.eu.nl.syu.yareader.ui.components.book.fillPast
@@ -127,7 +129,9 @@ internal fun SeriesOverviewScreen(
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
         val side = if (isWide) 40.dp else 20.dp
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            val state = rememberLazyGridState()
             LazyVerticalGrid(
+                state = state,
                 columns = GridCells.Adaptive(if (isWide) 132.dp else 100.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -163,6 +167,7 @@ internal fun SeriesOverviewScreen(
                     )
                 }
             }
+            if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
         }
     }

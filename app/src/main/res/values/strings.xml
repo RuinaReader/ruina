@@ -1012,4 +1012,30 @@
     <string name="filter_all">All</string>
     <string name="filter_show_books">Show the books</string>
     <string name="filter_only_my_genres">Only genres of my books</string>
+
+    <!-- Editing, bookmarks, selected text, browsing -->
+    <string name="book_edit_title">Edit book</string>
+    <string name="book_edit_section_book">The book</string>
+    <string name="book_edit_section_reading">Your reading</string>
+    <string name="book_edit_section_order">Genres and more</string>
+    <string name="book_edit_page">Page</string>
+    <string name="book_edit_of_pages">of %1$d · %2$s %%</string>
+    <string name="book_edit_keywords">Keywords, separated by commas</string>
+    <string name="book_edit_unsaved_title">Save your changes?</string>
+    <string name="book_edit_unsaved_message">You have changed something about this book.</string>
+    <string name="bookmark_note">Your note</string>
+    <string name="bookmark_delete">Delete this bookmark</string>
+    <string name="bookmark_delete_question">Delete this bookmark?</string>
+    <string name="definition_history_title">Words you looked up</string>
+    <string name="definition_history_empty">Nothing yet. Select a word in a book and choose Define.</string>
+    <string name="definition_history_hint">Tap a word to look it up again.</string>
+    <string name="definition_history_clear">Clear the list</string>
+    <string name="selection_copy">Copy</string>
+    <string name="selection_bookmark">Bookmark</string>
+    <string name="selection_history">Looked up</string>
+    <string name="selection_whole_words">Whole words only</string>
+    <string name="selection_hide_panel">Hide this panel</string>
+    <string name="selection_show_panel">Show the panel</string>
+    <string name="browse_empty">No books in this folder</string>
+    <string name="browse_hint">Tap a book to open it.</string>
 </resources>

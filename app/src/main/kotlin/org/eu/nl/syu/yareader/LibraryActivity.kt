@@ -1176,25 +1176,6 @@ open class LibraryActivity : AppCompatActivity() {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.BookInfo}")
                                             navController.popBackStack()
                                         },
-                                        onOpenBook = { bookToOpen ->
-                                            NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBookFromBookInfo")
-                                            openBookInReaderRoute(bookToOpen, navController)
-                                        },
-                                        onDeleteBook = { bookToDelete ->
-                                            libraryViewModel.deleteBooks(listOf(bookToDelete), saveBookInfo = false) { result ->
-                                                if (result.infoDeleteFailed.isNotEmpty()) {
-                                                    val dialog = MessageDialog(
-                                                        R.string.error,
-                                                        R.string.failed_to_delete_info_about_following_files_
-                                                    )
-                                                    dialog.setButton(MessageDialog.StandardButtons.Ok)
-                                                    dialog.showDialog(this@LibraryActivity)
-                                                }
-                                                if (result.deletedCount > 0) {
-                                                    navController.popBackStack()
-                                                }
-                                            }
-                                        },
                                         onInfoChanged = { updated ->
                                             EditedPositions.remember(this@LibraryActivity, loadedBookInfo, updated)
                                             mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
@@ -1210,16 +1191,6 @@ open class LibraryActivity : AppCompatActivity() {
                                                     })
                                                 }
                                             })
-                                        },
-                                        onShowReadingHistory = { book ->
-                                            val bookId = book.id ?: return@BookInfoScreen
-                                            viewModel.showReadingHistory(bookId)
-                                            navController.navigate(LibraryRoutes.History)
-                                        },
-                                        onShowBookmarks = { book ->
-                                            val bookId = book.id ?: return@BookInfoScreen
-                                            libraryViewModel.requestLibraryRefresh()
-                                            navController.navigate("bookmarks/$bookId")
                                         }
                                     )
                                 }
@@ -1433,11 +1404,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     top = if (showIncognitoStrip) 0.dp else 0.dp
                                 )
                             ) {
-                                FolderViewScreen(
-                                    activity = this@LibraryActivity,
-                                    bookCoverManager = mBookCoverManager,
-                                    showIncognitoStrip = showIncognitoStrip
-                                )
+                                FolderViewScreen(showIncognitoStrip = showIncognitoStrip, onBack = { navController.popBackStack() })
                             }
                         }
 
