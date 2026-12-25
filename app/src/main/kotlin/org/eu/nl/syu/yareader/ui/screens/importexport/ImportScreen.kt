@@ -29,48 +29,62 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.FileCopy
-import androidx.compose.material.icons.outlined.FolderCopy
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.lifecycle.viewmodel.compose.viewModel
-import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
-import org.eu.nl.syu.yareader.settings.PropNames
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
-import org.eu.nl.syu.yareader.core.BackgroundThread
+import androidx.lifecycle.viewmodel.compose.viewModel
+import java.io.File
 import org.eu.nl.syu.yareader.BuildConfig
-import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.ui.components.MessageDialog
-import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
-import org.eu.nl.syu.yareader.ui.screens.library.ImportProgressScreen
+import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
-import java.io.File
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.ui.components.MessageDialog
+import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.screens.library.ImportProgressScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
+import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
+import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 private val log = SRLog.create("library.import")
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportScreen(
     activity: FragmentActivity,
@@ -267,146 +281,84 @@ fun ImportScreen(
         refreshCounts()
     }
 
-    Scaffold(
-        modifier = modifier,
-        contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.import_title)) },
-                windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.close)
-                        )
-                    }
+    if (isImportProgressVisible) {
+        ImportProgressScreen(
+            modifier = modifier,
+            showIncognitoStrip = showIncognitoStrip,
+            libraryProcessingAccessor = libraryProcessingAccessor,
+            initialTaskNameResId = pendingImportTaskNameResId,
+            onStartProcessing = {
+                val action = pendingImportAction
+                pendingImportAction = null
+                pendingImportTaskNameResId = null
+                if (action != null) {
+                    BackgroundThread.postBackground { action.invoke() }
                 }
+            },
+            onBack = onBack,
+            onClose = closeProgress
+        )
+        return
+    }
+    ChapterScreen(
+        title = stringResource(R.string.import_title),
+        onBack = onBack,
+        modifier = modifier,
+        showIncognitoStrip = showIncognitoStrip
+    ) {
+        item {
+            SyncFolder(
+                folderName = syncDir.ifEmpty { null }?.let(::folderName),
+                isPermissionGranted = permissionsGranted,
+                isAutoImportEnabled = settings.getBool(PropNames.App.SYNC_AUTO_IMPORT, false),
+                onAutoImportChanged = { settingsViewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, it.toString()) },
+                onRequestPermission = { requestAllFilesAccess() },
+                onSelectFolder = { syncFolderLauncher.launch(openFolderPicker) },
+                onSync = { startImport(R.string.sync_folder) { settingsViewModel.syncNow() } },
+                onForceImport = { startImport(R.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) } }
             )
         }
-    ) { paddingValues ->
-        if (isImportProgressVisible) {
-            ImportProgressScreen(
-                modifier = Modifier.padding(paddingValues),
-                libraryProcessingAccessor = libraryProcessingAccessor,
-                initialTaskNameResId = pendingImportTaskNameResId,
-                onStartProcessing = {
-                    val action = pendingImportAction
-                    pendingImportAction = null
-                    pendingImportTaskNameResId = null
-                    if (action != null) {
-                        BackgroundThread.postBackground { action.invoke() }
-                    }
-                },
-                onClose = closeProgress
+        item {
+            ChapterSection(stringResource(R.string.import_other_ways))
+            ClickablePreference(
+                title = stringResource(R.string.import_copy_folder_title),
+                summary = stringResource(R.string.import_copy_folder_description, intBooksFound),
+                onClick = { folderCopyLauncher.launch(openFolderPicker) }
             )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .verticalScroll(rememberScrollState()),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = 640.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SyncFolderCard(
-                        folderName = if (syncDir.isEmpty()) null
-                        else syncDir.toUri().lastPathSegment?.substringAfterLast(':')?.ifEmpty { null } ?: syncDir,
-                        isPermissionGranted = permissionsGranted,
-                        isAutoImportEnabled = settings.getBool(PropNames.App.SYNC_AUTO_IMPORT, false),
-                        onAutoImportChanged = {
-                            settingsViewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, it.toString())
-                        },
-                        onRequestPermission = { requestAllFilesAccess() },
-                        onSelectFolder = { syncFolderLauncher.launch(openFolderPicker) },
-                        onSync = { startImport(R.string.sync_folder) { settingsViewModel.syncNow() } },
-                        onForceImport = {
-                            startImport(R.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) }
-                        }
-                    )
-
-                    SectionTitle(stringResource(R.string.import_other_ways))
-                    ImportOption(
-                        icon = Icons.Outlined.FolderCopy,
-                        title = stringResource(R.string.import_copy_folder_title),
-                        description = stringResource(R.string.import_copy_folder_description, intBooksFound),
-                        onClick = { folderCopyLauncher.launch(openFolderPicker) }
-                    )
-                    ImportOption(
-                        icon = Icons.Outlined.FileCopy,
-                        title = stringResource(R.string.import_copy_file_title),
-                        description = stringResource(R.string.import_copy_file_description),
-                        onClick = {
-                            fileCopyLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                type = "*/*"
-                                addCategory(Intent.CATEGORY_OPENABLE)
-                            })
-                        }
-                    )
-                    if (BuildConfig.ENABLE_INT_FM) {
-                        ImportOption(
-                            icon = Icons.Outlined.Link,
-                            title = stringResource(R.string.import_link_folder_title),
-                            description = stringResource(
-                                if (permissionsGranted) R.string.import_link_folder_description
-                                else R.string.import_permission_needed
-                            ),
-                            onClick = {
-                                if (permissionsGranted) folderLinkLauncher.launch(openFolderPicker)
-                                else requestAllFilesAccess()
-                            }
-                        )
-                    }
-
-                    SectionTitle(stringResource(R.string.import_fonts_title))
-                    ImportOption(
-                        icon = Icons.Outlined.TextFields,
-                        title = stringResource(R.string.import_fonts_action_title),
-                        description = stringResource(R.string.import_fonts_action_description, intFontsFound),
-                        onClick = { importFontsLauncher.launch(openFolderPicker) }
-                    )
+            ClickablePreference(
+                title = stringResource(R.string.import_copy_file_title),
+                summary = stringResource(R.string.import_copy_file_description),
+                onClick = {
+                    fileCopyLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        type = "*/*"
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                    })
                 }
+            )
+            if (BuildConfig.ENABLE_INT_FM) {
+                ClickablePreference(
+                    title = stringResource(R.string.import_link_folder_title),
+                    summary = stringResource(
+                        if (permissionsGranted) R.string.import_link_folder_description else R.string.import_permission_needed
+                    ),
+                    onClick = { if (permissionsGranted) folderLinkLauncher.launch(openFolderPicker) else requestAllFilesAccess() }
+                )
             }
+        }
+        item {
+            ChapterSection(stringResource(R.string.import_fonts_title))
+            ClickablePreference(
+                title = stringResource(R.string.import_fonts_action_title),
+                summary = stringResource(R.string.import_fonts_action_description, intFontsFound),
+                onClick = { importFontsLauncher.launch(openFolderPicker) }
+            )
         }
     }
 }
 
+/** The folder whose books are the library: most people never need anything else on this screen. */
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp)
-    )
-}
-
-@Composable
-private fun ImportOption(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    onClick: () -> Unit
-) {
-    ListItem(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick),
-        leadingContent = { Icon(icon, contentDescription = null) },
-        headlineContent = { Text(title) },
-        supportingContent = { Text(description) }
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SyncFolderCard(
+private fun SyncFolder(
     folderName: String?,
     isPermissionGranted: Boolean,
     isAutoImportEnabled: Boolean,
@@ -416,47 +368,63 @@ private fun SyncFolderCard(
     onSync: () -> Unit,
     onForceImport: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(stringResource(R.string.sync_folder), style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = folderName ?: stringResource(R.string.no_sync_folder_selected),
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                text = stringResource(
-                    if (isPermissionGranted) R.string.import_sync_folder_description
-                    else R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (!isPermissionGranted) {
-                Button(onClick = onRequestPermission) {
-                    Text(stringResource(R.string.request_permissions))
-                }
-            } else if (folderName == null) {
-                Button(onClick = onSelectFolder) {
-                    Text(stringResource(R.string.select_sync_folder))
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.auto_import_on_start),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(checked = isAutoImportEnabled, onCheckedChange = onAutoImportChanged)
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onSync) { Text(stringResource(R.string.sync_now)) }
-                    TextButton(onClick = onForceImport) { Text(stringResource(R.string.force_import)) }
-                    TextButton(onClick = onSelectFolder) { Text(stringResource(R.string.change_folder)) }
-                }
+    Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            text = stringResource(
+                if (isPermissionGranted) R.string.import_sync_folder_description
+                else R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (isPermissionGranted && folderName != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = stringResource(R.string.change_folder), onClick = onSelectFolder)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    text = folderName,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontFamily = Literata,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = stringResource(R.string.import_change),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
+        val (label, action) = when {
+            !isPermissionGranted -> R.string.request_permissions to onRequestPermission
+            folderName == null -> R.string.select_sync_folder to onSelectFolder
+            else -> R.string.import_look_for_books to onSync
+        }
+        Button(onClick = action, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = MaterialTheme.shapes.small) {
+            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    if (isPermissionGranted && folderName != null) {
+        SwitchPreference(
+            title = stringResource(R.string.auto_import_on_start),
+            summary = stringResource(R.string.import_auto_summary),
+            checked = isAutoImportEnabled,
+            onCheckedChange = onAutoImportChanged
+        )
+        ClickablePreference(
+            title = stringResource(R.string.import_read_again),
+            summary = stringResource(R.string.import_read_again_summary),
+            onClick = onForceImport
+        )
     }
 }
 

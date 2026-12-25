@@ -114,11 +114,11 @@ internal fun MoreScreen(
 
 /** Always of the same paper and ink, as it would be in a book. */
 @Composable
-private fun Bookplate() {
+internal fun Bookplate(modifier: Modifier = Modifier) {
     val paper = if (LocalIsDarkTheme.current) Color(0xFFE6DBC3) else Color(0xFFFBF5E6)
     val ink = Color(0xFF1C2F60)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .shadow(6.dp, RectangleShape)
             .background(paper)
             .padding(5.dp)

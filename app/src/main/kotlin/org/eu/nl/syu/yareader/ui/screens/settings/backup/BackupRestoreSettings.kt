@@ -18,52 +18,44 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.backup
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.ui.res.stringResource
-import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 @Composable
-fun BackupRestoreSettings(
+internal fun BackupRestoreSettings(
     viewModel: SettingsViewModel,
+    showIncognitoStrip: Boolean,
     onExportReadingInfo: () -> Unit,
+    onBack: () -> Unit
 ) {
     val properties by viewModel.properties.collectAsState()
-
-    val importReadingInfoLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.importReadingInfo(it) }
     }
-
-    val syncDirLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { viewModel.setSyncDirectory(it) }
     }
 
-    LazyColumn {
+    ChapterScreen(stringResource(R.string.category_backup_restore), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
+            ChapterSection(stringResource(R.string.backup_section_folder))
+            val folder = properties.getProperty(PropNames.App.SYNC_DIR).orEmpty()
             ClickablePreference(
                 title = stringResource(R.string.sync_dir),
-                summary = (properties.getProperty(PropNames.App.SYNC_DIR) ?: "").ifEmpty { stringResource(R.string.sync_dir_summary) },
-                icon = Icons.Outlined.FolderOpen,
-                onClick = { syncDirLauncher.launch(null) }
+                summary = if (folder.isEmpty()) stringResource(R.string.sync_dir_summary) else folderName(folder),
+                onClick = { folderLauncher.launch(null) }
             )
             ListPreference(
                 title = stringResource(R.string.backup_frequency),
@@ -76,28 +68,32 @@ fun BackupRestoreSettings(
                     "4" to stringResource(R.string.backup_2d),
                     "5" to stringResource(R.string.backup_weekly)
                 ),
-                icon = Icons.Outlined.Schedule,
                 onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_FREQUENCY, it) }
             )
             ListPreference(
                 title = stringResource(R.string.backup_count),
                 currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_COUNT),
                 entries = (1..20).associate { it.toString() to it.toString() },
-                icon = Icons.Outlined.Storage,
                 onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_COUNT, it) }
             )
+        }
+        item {
+            ChapterSection(stringResource(R.string.backup_section_file))
             ClickablePreference(
                 title = stringResource(R.string.export_reading_info),
-                summary = stringResource(R.string.tap_to_export_reading_info),
-                icon = Icons.Outlined.UploadFile,
+                summary = stringResource(R.string.export_reading_info_summary),
                 onClick = onExportReadingInfo
             )
             ClickablePreference(
                 title = stringResource(R.string.import_reading_info),
-                icon = Icons.Outlined.CloudDownload,
+                summary = stringResource(R.string.import_reading_info_summary),
                 // Exports are compressed (.json.gz), and every file manager has another name for that type
-                onClick = { importReadingInfoLauncher.launch(arrayOf("*/*")) }
+                onClick = { importLauncher.launch(arrayOf("*/*")) }
             )
         }
     }
 }
+
+/** What the user called the folder: the address of it says more than anybody wants to know. */
+internal fun folderName(address: String): String =
+    Uri.decode(Uri.parse(address).lastPathSegment ?: address).substringAfter(':').trim('/').ifEmpty { Uri.decode(address) }

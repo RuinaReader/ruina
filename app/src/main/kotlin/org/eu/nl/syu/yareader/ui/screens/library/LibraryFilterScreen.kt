@@ -19,44 +19,54 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.Handbook
-import org.eu.nl.syu.yareader.ui.screens.library.GenreSectionCard
-import org.eu.nl.syu.yareader.ui.screens.library.buildGenreBrowserSections
+import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.ui.components.SearchField
+import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
+import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel.SelectionMode
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun LibraryFilterScreen(
-    viewModel: LibraryFilterViewModel,
-    onDismiss: () -> Unit,
-    onAccept: (DBService.BookFilters) -> Unit
-) {
-    val filters by viewModel.filters.collectAsState()
-    val selectionMode by viewModel.selectionMode.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val referencedGenreIds by viewModel.referencedGenreIds.collectAsState()
-    val unsupportedGenreItems by viewModel.unsupportedGenreItems.collectAsState()
-    val context = LocalContext.current
-    var genreSearch by remember(selectionMode) { mutableStateOf("") }
-    val titleRes = when (selectionMode) {
+private val SelectionMode.title: Int
+    get() = when (this) {
         SelectionMode.Author -> R.string.author
         SelectionMode.Series -> R.string.series
         SelectionMode.Genre -> R.string.genre
@@ -64,145 +74,56 @@ fun LibraryFilterScreen(
         SelectionMode.Language -> R.string.language
         SelectionMode.Status -> R.string.reading_status
         SelectionMode.Rating -> R.string.rating
-        null -> R.string.filters
     }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.surface,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    title = { Text(stringResource(titleRes)) },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            if (selectionMode == null) onDismiss()
-                            else viewModel.setSelectionMode(null)
-                        }) {
-                            Icon(
-                                imageVector = if (selectionMode == null) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null
-                            )
-                        }
-                    }
-                )
-            },
-            bottomBar = {
-                if (selectionMode == null) {
-                    Surface(tonalElevation = 2.dp) {
-                        Button(
-                            onClick = { filters?.let { onAccept(it) } ?: onDismiss() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                        ) {
-                            Text(stringResource(R.string.show))
-                        }
-                    }
-                }
-            }
-        ) { padding ->
-            Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-                if (selectionMode == null) {
-                    FilterCategoriesList(
-                        filters = filters,
-                        onCategoryClick = { viewModel.setSelectionMode(it) },
-                        onToggleFilter = { mode, checked -> viewModel.toggleFilter(mode, checked) }
+/** Which books are on the shelf. First what to choose by, then the choices. */
+@Composable
+fun LibraryFilterScreen(
+    viewModel: LibraryFilterViewModel,
+    onDismiss: () -> Unit,
+    onAccept: (DBService.BookFilters) -> Unit
+) {
+    val filters by viewModel.filters.collectAsState()
+    val mode by viewModel.selectionMode.collectAsState()
+    val shown = mode
+    BackHandler(enabled = shown != null) { viewModel.setSelectionMode(null) }
+    key(shown) {
+        if (shown == null) {
+            ChapterScreen(
+                title = stringResource(R.string.filters),
+                onBack = onDismiss,
+                bar = {
+                    ChapterActions(
+                        action = stringResource(R.string.filter_show_books),
+                        onAction = { filters?.let(onAccept) ?: onDismiss() },
+                        onCancel = null
                     )
-                } else {
-                    val onlyReferenced by viewModel.onlyReferencedGenres.collectAsState()
+                }
+            ) {
+                item { FilterKinds(filters, onChoose = viewModel::setSelectionMode, onClear = { viewModel.toggleFilter(it, false) }) }
+            }
+        } else {
+            FilterChoices(viewModel, shown, filters)
+        }
+    }
+}
 
-                    Column {
-                        if (selectionMode == SelectionMode.Genre) {
-                            OutlinedTextField(
-                                value = genreSearch,
-                                onValueChange = { genreSearch = it },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                singleLine = true,
-                                label = { Text(stringResource(R.string.action_search)) }
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                            ) {
-                                Checkbox(
-                                    checked = onlyReferenced,
-                                    onCheckedChange = { viewModel.setOnlyReferencedGenres(it) }
-                                )
-                                Text(stringResource(R.string.only_involved))
-                            }
-                            HorizontalDivider()
-                        }
-
-                        if (isLoading) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator()
-                            }
-                        } else {
-                            if (selectionMode == SelectionMode.Genre) {
-                                val sections = buildGenreBrowserSections(
-                                    context = context,
-                                    searchQuery = genreSearch,
-                                    referencedGenreIds = referencedGenreIds.map { it.toLong() }.toSet(),
-                                    onlyReferencedGenres = onlyReferenced,
-                                    unsupportedGenres = unsupportedGenreItems
-                                )
-                                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(sections) { section ->
-                                        GenreSectionCard(
-                                            section = section,
-                                            selectedGenreIds = filters
-                                                ?.filter { it.filterField == DBService.BookFilterType.FilterGenreId }
-                                                ?.mapNotNull { it.filterValue.toLongOrNull() }
-                                                ?.toSet()
-                                                .orEmpty(),
-                                            onGenreClick = { chip ->
-                                                viewModel.selectItem(Handbook.HandbookItem(chip.id, chip.label))
-                                            }
-                                        )
-                                    }
-                                }
-                            } else {
-                                val items by viewModel.handbookItems.collectAsState()
-                                LazyColumn {
-                                    items(items) { item ->
-                                        val displayName = if (selectionMode == SelectionMode.Language) {
-                                            CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
-                                        } else item.name
-                                        val isChecked = isItemSelectedForMode(filters, selectionMode, item)
-
-                                        ListItem(
-                                            headlineContent = { Text(displayName) },
-                                            leadingContent = {
-                                                Checkbox(
-                                                    checked = isChecked,
-                                                    onCheckedChange = null
-                                                )
-                                            },
-                                            modifier = Modifier.clickable { viewModel.selectItem(item) }
-                                        )
-                                        HorizontalDivider()
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Trigger loading with context for genres if needed.
-                    LaunchedEffect(selectionMode) {
-                        if (selectionMode == SelectionMode.Genre) {
-                            viewModel.loadGenreHandbookWithContext(context)
-                        }
-                    }
+@Composable
+private fun FilterKinds(filters: DBService.BookFilters?, onChoose: (SelectionMode) -> Unit, onClear: (SelectionMode) -> Unit) {
+    Column {
+        for (mode in SelectionMode.entries) {
+            val count = countFiltersForMode(filters, mode)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    ClickablePreference(
+                        title = stringResource(mode.title),
+                        summary = if (count > 0) pluralStringResource(R.plurals.filter_selected_count, count, count) else stringResource(R.string.filter_all),
+                        isHighlighted = count > 0,
+                        onClick = { onChoose(mode) }
+                    )
+                }
+                if (count > 0) {
+                    TextButton(onClick = { onClear(mode) }, modifier = Modifier.padding(end = 16.dp)) { Text(stringResource(R.string.clear)) }
                 }
             }
         }
@@ -210,50 +131,85 @@ fun LibraryFilterScreen(
 }
 
 @Composable
-fun FilterCategoriesList(
-    filters: DBService.BookFilters?,
-    onCategoryClick: (SelectionMode) -> Unit,
-    onToggleFilter: (SelectionMode, Boolean) -> Unit
-) {
+private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode, filters: DBService.BookFilters?) {
     val context = LocalContext.current
+    val isLoading by viewModel.isLoading.collectAsState()
+    val choices by viewModel.handbookItems.collectAsState()
+    val onlyReferenced by viewModel.onlyReferencedGenres.collectAsState()
+    val referencedGenreIds by viewModel.referencedGenreIds.collectAsState()
+    val unsupportedGenres by viewModel.unsupportedGenreItems.collectAsState()
+    var search by remember { mutableStateOf("") }
+    LaunchedEffect(mode) { if (mode == SelectionMode.Genre) viewModel.loadGenreHandbookWithContext(context) }
 
-    val categories = listOf(
-        Triple(SelectionMode.Author, R.string.author, R.string.author_arg),
-        Triple(SelectionMode.Series, R.string.series, R.string.series_arg),
-        Triple(SelectionMode.Genre, R.string.genre, R.string.genre_arg),
-        Triple(SelectionMode.Keyword, R.string.keyword, R.string.keyword_arg),
-        Triple(SelectionMode.Language, R.string.language, R.string.language_arg),
-        Triple(SelectionMode.Status, R.string.reading_status, R.string.status_arg),
-        Triple(SelectionMode.Rating, R.string.rating, R.string.rating_arg)
-    )
-
-    LazyColumn {
-        items(categories) { (mode, titleRes, valueRes) ->
-            val selectedCount = countFiltersForMode(filters, mode)
-            val isChecked = selectedCount > 0
-            val valueText = if (isChecked) {
-                val selectedLabel = context.resources.getQuantityString(
-                    R.plurals.filter_selected_count,
-                    selectedCount,
-                    selectedCount
-                )
-                stringResource(valueRes, selectedLabel)
-            } else {
-                stringResource(titleRes)
+    val named = remember(choices, mode) {
+        choices.map { item ->
+            item to if (mode == SelectionMode.Language) CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name } else item.name
+        }
+    }
+    val hasSearch = mode == SelectionMode.Genre || named.size > 12 || search.isNotEmpty()
+    ChapterScreen(title = stringResource(mode.title), onBack = { viewModel.setSelectionMode(null) }, state = rememberLazyListState()) {
+        if (hasSearch) {
+            item(key = "search") {
+                SearchField(search, stringResource(R.string.action_search), { search = it }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             }
-
-            ListItem(
-                headlineContent = { Text(valueText) },
-                supportingContent = { Text(stringResource(R.string.tap_to_customize)) },
-                leadingContent = {
-                    Checkbox(
-                        checked = isChecked,
-                        onCheckedChange = { onToggleFilter(mode, it) }
-                    )
-                },
-                modifier = Modifier.clickable { onCategoryClick(mode) }
+        }
+        if (isLoading) {
+            item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = CHAPTER_MARGIN, vertical = 20.dp)) }
+        } else if (mode == SelectionMode.Genre) {
+            item(key = "only") {
+                SwitchPreference(
+                    title = stringResource(R.string.filter_only_my_genres),
+                    checked = onlyReferenced,
+                    onCheckedChange = viewModel::setOnlyReferencedGenres
+                )
+            }
+            genreChoices(
+                sections = buildGenreBrowserSections(
+                    context = context,
+                    searchQuery = search,
+                    referencedGenreIds = referencedGenreIds.map { it.toLong() }.toSet(),
+                    onlyReferencedGenres = onlyReferenced,
+                    unsupportedGenres = unsupportedGenres
+                ),
+                selected = filters?.filter { it.filterField == DBService.BookFilterType.FilterGenreId }?.mapNotNull { it.filterValue.toLongOrNull() }?.toSet().orEmpty(),
+                onChoose = { viewModel.selectItem(Handbook.HandbookItem(it.id, it.label)) }
             )
-            HorizontalDivider()
+        } else {
+            items(named.filter { (_, name) -> name.contains(search.trim(), ignoreCase = true) }) { (item, name) ->
+                Choice(name, isItemSelectedForMode(filters, mode, item), onChange = { viewModel.selectItem(item) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Choice(name: String, isChosen: Boolean, onChange: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = isChosen, role = Role.Checkbox, onValueChange = { onChange() })
+            .heightIn(min = 54.dp)
+            .padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = isChosen, onCheckedChange = null)
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+private fun LazyListScope.genreChoices(sections: List<GenreBrowserSectionUi>, selected: Set<Long>, onChoose: (GenreBrowserChipUi) -> Unit) {
+    items(sections) { section ->
+        Column {
+            ChapterSection(section.title)
+            FlowRow(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                section.chips.forEach { chip -> GenreChip(label = chip.label, selected = chip.id in selected, onClick = { onChoose(chip) }) }
+            }
         }
     }
 }

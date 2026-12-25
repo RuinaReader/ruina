@@ -38,19 +38,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,7 +59,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -81,6 +74,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.BookInfo.Companion.formatAuthors
+import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.book.MISSING_COVER_ALPHA
 import org.eu.nl.syu.yareader.ui.components.book.SHELF_RATIO
@@ -88,6 +82,7 @@ import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
 import org.eu.nl.syu.yareader.ui.components.book.ShelfCover
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.drawCover
+import org.eu.nl.syu.yareader.ui.components.book.fillPast
 import org.eu.nl.syu.yareader.ui.components.book.hingeBrush
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
@@ -168,20 +163,7 @@ internal fun SeriesOverviewScreen(
                     )
                 }
             }
-            FilledIconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarPaddingIfHidden(showIncognitoStrip)
-                    .padding(start = side - 8.dp, top = 8.dp)
-                    .size(48.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
-                    contentColor = MaterialTheme.colorScheme.onBackground
-                )
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-            }
+            BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
         }
     }
 }
@@ -206,13 +188,7 @@ private fun SeriesHeader(
                 marble, seed, strength = 1f, isFading = false,
                 // As wide as the screen, although the shelf has margins
                 modifier = Modifier
-                    .layout { measurable, constraints ->
-                        val margin = side.roundToPx()
-                        val paper = measurable.measure(
-                            constraints.copy(minWidth = constraints.maxWidth + margin * 2, maxWidth = constraints.maxWidth + margin * 2)
-                        )
-                        layout(constraints.maxWidth, paper.height) { paper.place(-margin, 0) }
-                    }
+                    .fillPast(side)
                     .fillMaxWidth()
                     .height(band)
             )

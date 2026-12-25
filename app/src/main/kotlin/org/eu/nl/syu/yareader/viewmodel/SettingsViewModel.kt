@@ -80,6 +80,7 @@ import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
 import org.eu.nl.syu.yareader.ui.components.overview.clearOverviewPaletteCache
 import org.eu.nl.syu.yareader.core.BackgroundThread
@@ -594,8 +595,29 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     // --- Backup & Restore Logic ---
 
+    /** In the folder of the user, if there is one. The folder of the app is deleted together with the app. */
     fun defaultReadingInfoExportPath(): String {
-        return BackupFileNames.defaultExportPath(getApplication(), true)
+        val syncDir = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
+        return if (syncDir.isNotEmpty()) {
+            "${folderName(syncDir)}/${BackupFileNames.BACKUP_DIR_NAME}"
+        } else {
+            BackupFileNames.defaultExportPath(getApplication(), true)
+        }
+    }
+
+    private fun writeExportToSyncFolder(rootJson: JSONObject, compressed: Boolean): String? {
+        val syncDir = _properties.value.getProperty(PropNames.App.SYNC_DIR, "").ifEmpty { return null }
+        val application = getApplication<Application>()
+        return try {
+            val root = DocumentFile.fromTreeUri(application, Uri.parse(syncDir))
+            val folder = root?.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root?.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
+            val file = folder?.createFile(if (compressed) "application/gzip" else "application/json", BackupFileNames.fileName(false, compressed))
+            if (file == null || !ReadingInfoBackup.writeJson(application, file.uri, rootJson, compressed)) return null
+            "${defaultReadingInfoExportPath()}/${file.name}"
+        } catch (e: Exception) {
+            log.error("can't export to the sync folder", e)
+            null
+        }
     }
 
     fun exportReadingInfo(
@@ -637,40 +659,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     options
                 )
 
-                val outputWritten = withContext(Dispatchers.IO) {
+                val written = withContext(Dispatchers.IO) {
+                    val copy = writeExportToSyncFolder(rootJson, options.compressionEnabled)
                     when {
-                        file != null -> ReadingInfoBackup.writeJson(file, rootJson, options.compressionEnabled)
-                        destination != null -> ReadingInfoBackup.writeJson(application, destination, rootJson, options.compressionEnabled)
-                        else -> ReadingInfoBackup.writeJson(BackupFileNames.defaultExportFile(application, options.compressionEnabled), rootJson, options.compressionEnabled)
-                    }
-                }
-
-                if (!outputWritten) {
-                    throw IOException("Failed to write export file")
-                }
-
-                val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
-                if (syncDirUriString.isNotEmpty()) {
-                    val syncDirUri = Uri.parse(syncDirUriString)
-                    val root = DocumentFile.fromTreeUri(application, syncDirUri)
-                    val backupDir = root?.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root?.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
-                    if (backupDir != null && backupDir.isDirectory) {
-                        val fileName = BackupFileNames.fileName(false, options.compressionEnabled)
-                        val backupCopy = backupDir.createFile(if (options.compressionEnabled) "application/gzip" else "application/json", fileName)
-                        if (backupCopy != null && !ReadingInfoBackup.writeJson(application, backupCopy.uri, rootJson, options.compressionEnabled)) {
-                            log.warn("Failed to write backup copy to sync directory")
+                        file != null ->
+                            file.absolutePath.takeIf { ReadingInfoBackup.writeJson(file, rootJson, options.compressionEnabled) }
+                        destination != null ->
+                            (DocumentFile.fromSingleUri(application, destination)?.name ?: destination.toString())
+                                .takeIf { ReadingInfoBackup.writeJson(application, destination, rootJson, options.compressionEnabled) }
+                        copy != null -> copy
+                        else -> BackupFileNames.defaultExportFile(application, options.compressionEnabled).let { own ->
+                            own.absolutePath.takeIf { ReadingInfoBackup.writeJson(own, rootJson, options.compressionEnabled) }
                         }
                     }
-                }
+                } ?: throw IOException("Failed to write export file")
 
-                _readingInfoExportState.value = ReadingInfoExportState(
-                    success = true,
-                    destinationLabel = when {
-                        file != null -> file.absolutePath
-                        destination != null -> destination.toString()
-                        else -> BackupFileNames.defaultExportPath(application, options.compressionEnabled)
-                    }
-                )
+                _readingInfoExportState.value = ReadingInfoExportState(success = true, destinationLabel = written)
             } catch (e: Exception) {
                 log.error("exportReadingInfo() failed", e)
                 _readingInfoExportState.value = ReadingInfoExportState(

@@ -969,4 +969,47 @@
     <string name="series_start_with">Start with book %1$d</string>
     <string name="series_book_number">Book %1$d</string>
     <string name="series_book_finished">Finished</string>
+
+    <!-- Settings -->
+    <string name="settings_search_hint">Search the settings</string>
+    <string name="settings_general_summary">Library, reading and what opens at the start</string>
+    <string name="settings_appearance_summary">Theme, colors, animations and language</string>
+    <string name="settings_rendering_summary">Pages, footnotes and fonts</string>
+    <string name="settings_control_summary">Taps, selected text and keys</string>
+    <string name="settings_read_aloud_summary">Voice, language and pronunciation</string>
+    <string name="settings_backup_summary">Folder, automatic backups, export and import</string>
+    <string name="settings_debug_summary">Program log and caches</string>
+    <string name="settings_section_library">Library</string>
+    <string name="settings_section_reading">Reading</string>
+    <string name="settings_section_start">Start</string>
+    <string name="settings_section_taps">Taps</string>
+    <string name="settings_section_selection">Selected text</string>
+    <string name="settings_section_zones">Tap zones</string>
+    <string name="settings_section_menu">Menu and keys</string>
+    <string name="tap_zones_single">Single tap</string>
+    <string name="tap_zones_double">Double tap</string>
+    <string name="tap_zones_long">Long press</string>
+    <string name="tap_zones_hint">Tap a part of the page to choose what happens there.</string>
+    <string name="backup_section_folder">Your folder</string>
+    <string name="backup_section_file">As a file</string>
+    <string name="export_reading_info_summary">Save your progress, bookmarks and settings to a file</string>
+    <string name="import_reading_info_summary">Bring them back from a file, also from another device</string>
+    <string name="export_file">File</string>
+    <string name="import_review_differences">Differences</string>
+    <string name="import_review_also">Also in this backup: %1$s</string>
+    <string name="import_review_on_device">On this device</string>
+    <string name="import_review_in_backup">In the backup</string>
+
+    <!-- About, adding books, filters -->
+    <string name="about_lineage">YAReader grew out of LxReader, which goes back to CoolReader. It is free software under the GPLv3.</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_licenses_summary">The libraries and fonts this app is built with</string>
+    <string name="import_change">Change</string>
+    <string name="import_look_for_books">Look for new books</string>
+    <string name="import_auto_summary">New books in the folder appear by themselves</string>
+    <string name="import_read_again">Read all books again</string>
+    <string name="import_read_again_summary">Takes title, author and cover from the files once more</string>
+    <string name="filter_all">All</string>
+    <string name="filter_show_books">Show the books</string>
+    <string name="filter_only_my_genres">Only genres of my books</string>
 </resources>
