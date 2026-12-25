@@ -188,13 +188,13 @@ internal class LastBookSnapshot private constructor(
         }
 
         /**
-         * Adds the cover and the colours if they could not be loaded when the book was left.
-         *
-         * @param look the outside of [book], the one that is read now.
+         * Gives the app the colours of [book], the one that is read now. Usually it has them already, but not
+         * if the cover could not be loaded when the book was left, or if the last book was removed.
          */
         fun dress(context: Context, book: BookInfo, look: BookLook) {
-            if (_tint.value != null) return
-            _tint.value = BookTint(look.colors.ground, look.colors.accent)
+            val tint = BookTint(look.colors.ground, look.colors.accent)
+            if (_tint.value == tint) return
+            _tint.value = tint
             val folder = folder(context.applicationContext)
             writer.post {
                 val facts = readFacts(folder) ?: return@post
