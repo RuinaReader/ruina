@@ -22,6 +22,8 @@ set -euo pipefail
 
 readonly APP_ID="org.eu.nl.syu.yareader.full"
 readonly LAUNCH_COMPONENT="${APP_ID}/org.eu.nl.syu.yareader.StartupActivity"
+# The Gradle daemon grows to about 5 GB (4 GB heap), the Kotlin daemon to about 1 GB.
+readonly DAEMON_MEM_MB=7000
 readonly LOW_MEM_THRESHOLD_MB=5000
 
 usage() {
@@ -36,11 +38,15 @@ Options:
   -P, --port PORT       adb server port (e.g. 5098 for an emulator's adb server)
   --abi ABI             Override target ABI instead of querying the device
   --release             Build assembleDefaultRelease and sign with debug.keystore
-                        (default: assembleDefaultFast, already debug-signed)
+                        (default: assembleDefaultFast, already debug-signed).
+                        Skips lintVital; enough for test builds and betas
+  --lint                With --release: also run lintVital, Android's check for
+                        fatal mistakes. Always use it for a stable release
   --start               Launch the app after installing
   --no-install          Build (and sign if --release) only; skip adb install/start
-  --no-daemon           Pass --no-daemon to Gradle (default: short-lived daemon
-                        when >= 5 GB RAM is available)
+  --no-daemon           Pass --no-daemon to Gradle (default: daemon, kept for 30 minutes,
+                        when there are 7 GB RAM for it, counting what a running
+                        daemon already uses)
   --dry-run             Resolve device/ABI and print commands without building,
                         signing, installing, or starting
   -h, --help            Show this help
@@ -50,6 +56,7 @@ Examples:
   tools/dev-build.sh -s R5CT123456A
   tools/dev-build.sh -P 5098 -s emulator-5670 --release --start
   tools/dev-build.sh --abi arm64-v8a --no-install
+  tools/dev-build.sh --release --lint --abi arm64-v8a --no-install   # stable release
 EOF
 }
 
@@ -61,6 +68,7 @@ adb_port=""
 adb_serial=""
 target_abi=""
 build_release=0
+run_lint=0
 do_install=1
 do_start=0
 force_no_daemon=0
@@ -99,6 +107,10 @@ while [ "$#" -gt 0 ]; do
             build_release=1
             shift
             ;;
+        --lint)
+            run_lint=1
+            shift
+            ;;
         --start)
             do_start=1
             shift
@@ -126,6 +138,11 @@ while [ "$#" -gt 0 ]; do
             ;;
     esac
 done
+
+if [ "${run_lint}" -eq 1 ] && [ "${build_release}" -eq 0 ]; then
+    echo "Error: --lint only works together with --release" >&2
+    exit 2
+fi
 
 adb_base=("${adb_bin}")
 if [ -n "${adb_port}" ]; then
@@ -221,6 +238,15 @@ available_mem_mb() {
     fi
 }
 
+# Memory (MB) already held by Gradle and Kotlin daemons, which the next build reuses.
+running_daemons_mem_mb() {
+    { pgrep -u "$(id -u)" -f '[G]radleDaemon|[K]otlinCompileDaemon' || true; } \
+        | while IFS= read -r pid; do
+            awk '/^VmRSS:/ { print $2 }' "/proc/${pid}/status" 2>/dev/null || true
+        done \
+        | awk '{ sum += $1 } END { printf "%d\n", sum / 1024 }'
+}
+
 if [ "${build_release}" -eq 1 ]; then
     gradle_task=":app:assembleDefaultRelease"
     unsigned_apk="${repo_root}/app/build/outputs/apk/default/release/app-default-release-unsigned.apk"
@@ -236,27 +262,39 @@ gradle_args=(
     "--console=plain"
 )
 
+if [ "${build_release}" -eq 1 ] && [ "${run_lint}" -eq 0 ]; then
+    gradle_args+=(
+        -x ":app:lintVitalAnalyzeDefaultRelease"
+        -x ":app:lintVitalReportDefaultRelease"
+        -x ":app:lintVitalDefaultRelease"
+    )
+fi
+
 avail_mb="$(available_mem_mb)"
+low_mem_heap=""
+if [ -n "${avail_mb}" ]; then
+    avail_mb=$((avail_mb + $(running_daemons_mem_mb)))
+    if [ "${avail_mb}" -lt "${LOW_MEM_THRESHOLD_MB}" ]; then
+        low_mem_heap="-Xmx1536m"
+        gradle_args+=("--max-workers=2" "-Dkotlin.daemon.jvmargs=-Xmx768m")
+    elif [ "${avail_mb}" -lt "${DAEMON_MEM_MB}" ]; then
+        low_mem_heap="-Xmx2048m"
+    fi
+fi
+if [ -n "${low_mem_heap}" ]; then
+    echo "Low available RAM (${avail_mb} MB < ${DAEMON_MEM_MB} MB): using --no-daemon and a smaller heap (${low_mem_heap}); this build is slower." >&2
+    force_no_daemon=1
+    gradle_args+=("-Dorg.gradle.jvmargs=${low_mem_heap} -XX:+UseParallelGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED")
+fi
 if [ "${force_no_daemon}" -eq 1 ]; then
     gradle_args+=("--no-daemon")
-fi
-if [ -n "${avail_mb}" ] && [ "${avail_mb}" -lt "${LOW_MEM_THRESHOLD_MB}" ]; then
-    echo "Low available RAM (${avail_mb} MB < ${LOW_MEM_THRESHOLD_MB} MB): using --no-daemon, --max-workers=2, lower heaps." >&2
-    if [ "${force_no_daemon}" -eq 0 ]; then
-        gradle_args+=("--no-daemon")
-    fi
-    gradle_args+=(
-        "--max-workers=2"
-        "-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED"
-        "-Dkotlin.daemon.jvmargs=-Xmx768m"
-    )
 fi
 
 run_prefix=()
 if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope -q true 2>/dev/null; then
     run_prefix=(
         systemd-run --user --scope -q
-        -p MemoryHigh=6G
+        -p MemoryHigh=7G
         -p MemorySwapMax=2G
         -p CPUWeight=20
         -p IOWeight=20
