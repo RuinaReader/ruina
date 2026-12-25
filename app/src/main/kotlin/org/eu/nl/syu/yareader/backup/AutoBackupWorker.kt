@@ -22,6 +22,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -53,7 +56,7 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
 
         // Prune old backups
         val maxBackups = appPrefs.getString(PropNames.App.SYNC_BACKUP_COUNT, "5")?.toIntOrNull() ?: 5
-        pruneOldBackups(autoBackupDir, maxBackups)
+        pruneOldBackups(autoBackupDir, maxBackups, intervalOf(appPrefs.getString(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")))
 
         return Result.success()
     }
@@ -118,13 +121,17 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
             }
 
             val fileName = BackupFileNames.fileName(auto = true, compressed = true)
-            val file = autoBackupDir.createFile("application/json", fileName) ?: return false
+            // With another type Android would add an ending of its own to the name
+            val file = autoBackupDir.createFile("application/gzip", fileName) ?: return false
             val rootJson = ReadingInfoBackup.toJson(
                 books,
                 sessions,
                 ReadingInfoBackup.settingsToJson(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
             )
-            return ReadingInfoBackup.writeJson(context, file.uri, rootJson, true)
+            val isWritten = ReadingInfoBackup.writeJson(context, file.uri, rootJson, true)
+            // It will be tried again, under another name
+            if (!isWritten) file.delete()
+            return isWritten
         } catch (e: Exception) {
             log.error("performBackup() failed", e)
             return false
@@ -133,16 +140,36 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
         }
     }
 
-    private fun pruneOldBackups(autoBackupDir: DocumentFile, maxBackups: Int) {
-        val files = autoBackupDir.listFiles()
-            .filter { BackupFileNames.isAutoBackupFileName(it.name) }
-            .sortedBy { it.lastModified() }
-        
-        if (files.size > maxBackups) {
-            val toDelete = files.size - maxBackups
-            for (i in 0 until toDelete) {
-                files[i].delete()
+    private fun pruneOldBackups(folder: DocumentFile, count: Int, intervalMinutes: Long) {
+        val files = folder.listFiles().mapNotNull { file -> file.name?.let { it to file } }.toMap()
+        val outdated = BackupFileNames.outdatedAutoBackups(files.keys, count, TimeUnit.MINUTES.toMillis(intervalMinutes))
+        for (name in outdated) files[name]?.delete()
+        if (outdated.isNotEmpty()) log.info("${outdated.size} old backups deleted")
+    }
+
+    companion object {
+        private const val NAME = "auto_backup"
+
+        /** @param frequency what is chosen in the settings; 0 for no automatic backups. */
+        private fun intervalOf(frequency: String?): Long = when (frequency?.toIntOrNull()) {
+            1 -> 6 * 60L
+            2 -> 12 * 60L
+            3 -> 24 * 60L
+            4 -> 2 * 24 * 60L
+            5 -> 7 * 24 * 60L
+            else -> 0L
+        }
+
+        /** Can be called at any time: work that is planned already keeps its time, unless the interval is another one. */
+        fun schedule(context: Context, frequency: String?) {
+            val manager = WorkManager.getInstance(context)
+            val interval = intervalOf(frequency)
+            if (interval == 0L) {
+                manager.cancelUniqueWork(NAME)
+                return
             }
+            val request = PeriodicWorkRequestBuilder<AutoBackupWorker>(interval, TimeUnit.MINUTES).build()
+            manager.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }

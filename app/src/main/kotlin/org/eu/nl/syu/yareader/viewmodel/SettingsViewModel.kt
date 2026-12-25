@@ -104,7 +104,6 @@ import java.io.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import org.eu.nl.syu.yareader.R
@@ -344,37 +343,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         syncRequests.tryEmit(Unit)
     }
 
-    private fun scheduleAutoBackup() {
-        val context = getApplication<Application>()
-        val workManager = WorkManager.getInstance(context)
-        val frequency = _properties.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")
-            .toIntOrNull()
-            ?: 0
-        
-        workManager.cancelUniqueWork("auto_backup")
-
-        if (frequency == 0) return
-
-        val intervalMinutes = when (frequency) {
-            1 -> 6 * 60L
-            2 -> 12 * 60L
-            3 -> 24 * 60L
-            4 -> 2 * 24 * 60L
-            5 -> 7 * 24 * 60L
-            else -> 0L
-        }
-
-        if (intervalMinutes > 0) {
-            val backupRequest = PeriodicWorkRequestBuilder<AutoBackupWorker>(intervalMinutes, TimeUnit.MINUTES)
-                .build()
-            
-            workManager.enqueueUniquePeriodicWork(
-                "auto_backup",
-                ExistingPeriodicWorkPolicy.UPDATE,
-                backupRequest
-            )
-        }
-    }
+    private fun scheduleAutoBackup() =
+        AutoBackupWorker.schedule(getApplication(), _properties.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY, "0"))
 
     private fun saveSettings(props: SRProperties) {
         val appPrefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)

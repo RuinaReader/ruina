@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.backup
 import android.content.Context
 import android.os.Environment
 import java.io.File
+import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,8 +60,39 @@ object BackupFileNames {
         return defaultExportFile(context, compressed, date).absolutePath
     }
 
-    fun isAutoBackupFileName(name: String?): Boolean {
-        return name?.startsWith("${PREFIX}_") == true &&
-            (name.endsWith("_auto.json") || name.endsWith("_auto.json.gz"))
+    /** Also with what Android has added to the name: a second ending, or a number in brackets. */
+    fun isAutoBackupFileName(name: String?): Boolean = autoBackupTime(name) != null
+
+    /** When an automatic backup was made, by its name: the date of the file changes when it is copied. */
+    private fun autoBackupTime(name: String?): Long? {
+        val stamp = AUTO_BACKUP_NAME.matchEntire(name.orEmpty())?.groupValues?.get(1) ?: return null
+        return try {
+            SimpleDateFormat(DATE_PATTERN, Locale.US).parse(stamp)?.time
+        } catch (_: ParseException) {
+            null
+        }
     }
+
+    /**
+     * The automatic backups that aren't needed any more. The newest one stays, and before it only those that
+     * are about [intervalMs] apart: many that were made shortly after each other must not displace the older ones.
+     *
+     * @param count how many are kept.
+     */
+    fun outdatedAutoBackups(names: Collection<String>, count: Int, intervalMs: Long): List<String> {
+        val byTime = names.mapNotNull { name -> autoBackupTime(name)?.let { name to it } }.sortedByDescending { it.second }
+        var kept = 0
+        var last = Long.MAX_VALUE
+        return byTime.filter { (_, time) ->
+            // The system doesn't start the work to the minute
+            val isKept = kept < count.coerceAtLeast(1) && (kept == 0 || last - time >= intervalMs / 2)
+            if (isKept) {
+                kept++
+                last = time
+            }
+            !isKept
+        }.map { it.first }
+    }
+
+    private val AUTO_BACKUP_NAME = Regex("${PREFIX}_(\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d)_auto( \\(\\d+\\))?(\\.json|\\.gz)+")
 }
