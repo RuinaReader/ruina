@@ -47,8 +47,20 @@ internal interface OpeningBook {
     @get:ColorInt
     val ribbonColor: Int
 
-    /** Where its cover is on the screen; null for the middle, as in the launch window. */
+    /** Where its cover is on the screen; null if it isn't there: it appears in the middle. */
     val origin: RectF?
+
+    /** The closed book of the launch window is on screen already, and this one takes its place. */
+    val isLaunch: Boolean
+        get() = false
+
+    /** What to call it while it loads; empty if that isn't known. */
+    val title: String
+        get() = ""
+
+    /** Said below the title when loading takes long. */
+    val note: String
+        get() = ""
 
     @WorkerThread
     fun loadCover(): Bitmap?
@@ -61,12 +73,14 @@ internal interface OpeningBook {
     fun loadPage(screenWidth: Int, screenHeight: Int, place: RectF): Bitmap?
 }
 
-/** A book on a shelf of the app that was just tapped. */
+/** A book that was chosen in the app. */
 internal class TappedBook(
     private val look: BookLook,
-    override val origin: RectF,
+    override val origin: RectF?,
     override val paperColor: Int,
-    override val inkColor: Int
+    override val inkColor: Int,
+    override val title: String,
+    override val note: String
 ) : OpeningBook {
     private val colors = look.colors
     override val deskColor = colors.ground(.5f, .085f)
@@ -80,12 +94,13 @@ internal class TappedBook(
 }
 
 /** In plain cloth, because it has not been looked into yet. */
-internal class UnknownBook(override val paperColor: Int, override val inkColor: Int) : OpeningBook {
+internal class UnknownBook(override val paperColor: Int, override val inkColor: Int, override val title: String) : OpeningBook {
     override val deskColor = 0xFF0A1127.toInt()
     override val glowColor = 0xFF2A4384.toInt()
     override val clothColor = 0xFF14234A.toInt()
     override val ribbonColor = 0xFFF0C26B.toInt()
     override val origin: RectF? = null
+    override val isLaunch = true
 
     override fun loadCover(): Bitmap? = null
     override fun loadEndpaper(): Bitmap = MarbledPaper.paint(BookColors.HOUSE.marble, BookColors.HOUSE.seed, 160, 228)

@@ -69,6 +69,7 @@ internal class LastBookSnapshot private constructor(
     override val clothColor = facts.optInt(CLOTH, 0xFF14234A.toInt())
     override val ribbonColor = facts.optInt(RIBBON, 0xFFC9483E.toInt())
     override val origin: RectF? = null
+    override val isLaunch = true
     val quote: String = facts.optString(QUOTE)
 
     @WorkerThread

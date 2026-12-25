@@ -950,4 +950,23 @@
     <string name="onboarding_chapter">Chapter %1$d</string>
     <string name="reader_own_style">The book’s own style</string>
     <string name="reader_own_style_summary">Turn this off if this book ignores your font or spacing</string>
+
+    <!-- While a book is being opened -->
+    <string name="book_opening_first_time">The first time takes a little longer.</string>
+    <string name="book_opening_failed">This book can’t be opened</string>
+    <string name="book_opening_failed_hint">The file may be damaged or incomplete.</string>
+
+    <!-- A book whose file is gone -->
+    <string name="book_file_missing">File not found</string>
+    <string name="missing_book_title">Where did this book go?</string>
+    <string name="missing_book_message">Its file isn’t where it used to be, so it can’t be opened. Your place, bookmarks and reading history are still here. If you put the file back, the book works again.</string>
+    <string name="missing_book_other_file">Do you have it as another file? Choose it, and everything about the missing book moves over to it.</string>
+    <string name="missing_book_use">Use this book</string>
+
+    <!-- The page of a series -->
+    <string name="series_books_read">%1$d of %2$d read</string>
+    <string name="series_continue_with">Continue with book %1$d</string>
+    <string name="series_start_with">Start with book %1$d</string>
+    <string name="series_book_number">Book %1$d</string>
+    <string name="series_book_finished">Finished</string>
 </resources>

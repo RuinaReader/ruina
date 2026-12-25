@@ -18,111 +18,187 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.models.BookInfo
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.ui.components.book.FlatBook
+import org.eu.nl.syu.yareader.ui.components.book.readFraction
+import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
+import org.eu.nl.syu.yareader.ui.theme.Literata
 
+/** For a book on the shelf whose file is gone. Another file can take its place, with everything that was read. */
 @Composable
-fun MissingBookDialog(
+internal fun MissingBookDialog(
     book: BookInfo,
-    candidateBooks: List<BookInfo>,
+    libraryBooks: List<BookInfo>,
+    bookCoverManager: BookCoverManager?,
     onDismiss: () -> Unit,
     onPortBookData: (BookInfo) -> Unit
 ) {
-    var selectedTargetId by remember(book.id, candidateBooks) {
-        mutableStateOf<Long?>(candidateBooks.firstOrNull { it.id != book.id }?.id)
-    }
+    val candidates = remember(book.id, libraryBooks) { rankReplacements(book, libraryBooks) }
+    // Nothing is chosen beforehand: it can't be undone
+    var chosenId by rememberSaveable(book.id) { mutableStateOf<Long?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(imageVector = Icons.Default.WarningAmber, contentDescription = null)
-        },
-        title = { Text(text = stringResource(R.string.file_is_missing_it_may_have_been_deleted)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(text = stringResource(R.string.missing_book_dialog_message))
-                Text(text = stringResource(R.string.missing_book_dialog_port_hint))
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 280.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(candidateBooks.filter { it.id != book.id && !it.isGhostBook }, key = { it.id ?: it.fileInfo.pathNameWA.orEmpty() }) { candidate ->
-                        val selected = candidate.id == selectedTargetId
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectedTargetId = candidate.id }
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = selected, onClick = { selectedTargetId = candidate.id })
-                                Column(modifier = Modifier.padding(start = 8.dp)) {
-                                    Text(text = candidate.title ?: candidate.fileInfo.fileName ?: "Unknown title")
-                                    Text(
-                                        text = candidate.authorsToString(", "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    if (candidate.isGhostBook) {
-                                        Text(
-                                            text = stringResource(R.string.file_is_missing_it_may_have_been_deleted),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                }
-                            }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.widthIn(max = 520.dp)) {
+            Column(modifier = Modifier.padding(top = 24.dp)) {
+                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                    item { MissingBookHeader(book, bookCoverManager) }
+                    if (candidates.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.missing_book_other_file),
+                                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 10.dp),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
+                    }
+                    items(candidates, key = { it.id ?: it.hashCode() }) { candidate ->
+                        Replacement(candidate, bookCoverManager, isChosen = candidate.id == chosenId, onChoose = { chosenId = candidate.id })
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                ) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+                    if (candidates.isNotEmpty()) {
+                        Button(
+                            onClick = { candidates.firstOrNull { it.id == chosenId }?.let(onPortBookData) },
+                            enabled = chosenId != null,
+                            shape = MaterialTheme.shapes.small
+                        ) { Text(stringResource(R.string.missing_book_use)) }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val selected = candidateBooks.firstOrNull { it.id == selectedTargetId }
-                    if (selected != null) {
-                        onPortBookData(selected)
-                    }
-                },
-                enabled = selectedTargetId != null
-            ) {
-                Text(text = stringResource(R.string.missing_book_dialog_port_action))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel))
+        }
+    }
+}
+
+@Composable
+private fun MissingBookHeader(book: BookInfo, covers: BookCoverManager?) {
+    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(book, covers, 84.dp)
+            Column {
+                Text(
+                    text = stringResource(R.string.missing_book_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = book.title?.ifBlank { null } ?: book.fileInfo.fileName.orEmpty(),
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
+        Text(
+            text = stringResource(R.string.missing_book_message),
+            modifier = Modifier.padding(top = 20.dp),
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+@Composable
+private fun Replacement(book: BookInfo, covers: BookCoverManager?, isChosen: Boolean, onChoose: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp)
+            .clip(MaterialTheme.shapes.small)
+            .selectable(selected = isChosen, role = Role.RadioButton, onClick = onChoose)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Cover(book, covers, 40.dp, isChosen)
+        Column {
+            Text(
+                text = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
+                style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 19.sp),
+                color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            val authors = book.authorsToString(", ").trim()
+            if (authors.isNotEmpty()) {
+                Text(
+                    text = authors,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Cover(book: BookInfo, covers: BookCoverManager?, width: Dp, selected: Boolean = false) {
+    val look by rememberBookLook(book, covers, with(LocalDensity.current) { width.roundToPx() })
+    FlatBook(
+        look, book.readFraction.takeIf { width > 60.dp }, Modifier.width(width),
+        selected = selected, missing = rememberMissingMark(book.isGhostBook)
     )
 }
+
+/** The books that have a file, those first that are most likely the same one. */
+internal fun rankReplacements(missing: BookInfo, books: List<BookInfo>): List<BookInfo> {
+    val words = wordsOf(missing.title) + wordsOf(missing.fileInfo.fileName?.substringBeforeLast('.'))
+    val authors = missing.authors.orEmpty().flatMap(::wordsOf).toSet()
+    return books
+        .filter { it.id != missing.id && !it.isGhostBook }
+        .map { book ->
+            val same = (wordsOf(book.title) + wordsOf(book.fileInfo.fileName?.substringBeforeLast('.'))).count { it in words }
+            book to same * 2 + book.authors.orEmpty().flatMap(::wordsOf).toSet().count { it in authors }
+        }
+        .sortedWith(compareByDescending<Pair<BookInfo, Int>> { it.second }.thenBy { it.first.title.orEmpty().lowercase() })
+        .map { it.first }
+}
+
+/** Words like "the" are in every title. */
+private fun wordsOf(text: String?): Set<String> =
+    text.orEmpty().lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filterTo(HashSet()) { it.length > 3 || it.any(Char::isDigit) }

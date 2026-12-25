@@ -1,13 +1,6 @@
 /*
  * YAReader - An open-source ebook reader
  * Copyright (C) 2024-2026 YAReader Contributors
- * Modified by YAReader Contributors.
- *
- * book reader based on crengine-ng
- * Copyright (C) 2024 by Aleksey Chernov <valexlin@gmail.com>
- *
- * Based on CoolReader project code at https://github.com/buggins/coolreader
- * Copyright (C) 2010-2021 by Vadim Lopatin <coolreader.org@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,12 +16,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.eu.nl.syu.yareader.ui.screens.library
+package org.eu.nl.syu.yareader.core
 
-import android.graphics.Bitmap
+import android.animation.ValueAnimator
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
 
-internal data class SeriesOverviewSnapshot(
-    val coverColorArgb: Int,
-    val textColorArgb: Int,
-    val coverBitmap: Bitmap?
-)
+/** False if the user has turned animations off for the whole device. */
+internal fun animationsEnabled(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        ValueAnimator.areAnimatorsEnabled()
+    } else {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }

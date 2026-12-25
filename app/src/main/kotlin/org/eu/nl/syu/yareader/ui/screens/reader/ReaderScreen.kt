@@ -123,7 +123,6 @@ import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
-import org.eu.nl.syu.yareader.ui.screens.reader.ReaderLoadingScreen
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -1082,8 +1081,9 @@ fun ReaderScreen(
                 }
             }
 
-            if (bookLoadingState.visible) {
-                ReaderLoadingScreen(state = bookLoadingState)
+            // Not when it is complete: the page is there, and an empty screen in front of it would flash
+            if (bookLoadingState.visible && !bookLoadingState.isComplete) {
+                ReaderLoadingScreen(state = bookLoadingState, look = readerViewModel.loadingBookLook.value)
             }
         }
     }

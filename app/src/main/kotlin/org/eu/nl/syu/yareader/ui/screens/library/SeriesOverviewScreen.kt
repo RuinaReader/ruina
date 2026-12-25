@@ -18,206 +18,363 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
+import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.settings.SettingsManager
-import org.eu.nl.syu.yareader.settings.SettingsPrefs
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewEmptyState
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewScreen
-import org.eu.nl.syu.yareader.ui.components.overview.OverviewSectionTitle
-import org.eu.nl.syu.yareader.ui.components.overview.deriveThemeColors
 import org.eu.nl.syu.yareader.models.BookInfo.Companion.formatAuthors
+import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
+import org.eu.nl.syu.yareader.ui.components.book.MISSING_COVER_ALPHA
+import org.eu.nl.syu.yareader.ui.components.book.SHELF_RATIO
+import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
+import org.eu.nl.syu.yareader.ui.components.book.ShelfCover
+import org.eu.nl.syu.yareader.ui.components.book.bookPlace
+import org.eu.nl.syu.yareader.ui.components.book.drawCover
+import org.eu.nl.syu.yareader.ui.components.book.hingeBrush
+import org.eu.nl.syu.yareader.ui.components.book.readFraction
+import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
+import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
+import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.theme.BookTheme
+import org.eu.nl.syu.yareader.ui.theme.BookTint
+import org.eu.nl.syu.yareader.ui.theme.Literata
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
+/**
+ * The books of a series, held like a hand of cards with the one to read next in front, and below that
+ * on a shelf of their own.
+ *
+ * @param seriesBooks in the order of the series; null while they are being looked up.
+ */
 @Composable
-fun SeriesOverviewScreen(
+internal fun SeriesOverviewScreen(
     seriesName: String,
-    firstBook: BookInfo?,
-    seriesBooks: List<BookInfo>,
+    seriesBooks: List<BookInfo>?,
     bookCoverManager: BookCoverManager?,
-    dbServiceAccessor: DBServiceAccessor? = null,
+    showIncognitoStrip: Boolean,
     onBack: () -> Unit,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit
 ) {
-    val context = LocalContext.current
-    val isDarkTheme = LocalIsDarkTheme.current
-    val appPrefs = remember(context) { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
-    val swatchCode = appPrefs.getString(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_SWATCH, SettingsManager.OverviewPaletteSwatch.MUTED.code)
-        ?: SettingsManager.OverviewPaletteSwatch.MUTED.code
-    val brightnessCode = appPrefs.getString(SettingsPrefs.PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS, SettingsManager.OverviewPaletteBrightness.AUTO.code)
-        ?: SettingsManager.OverviewPaletteBrightness.AUTO.code
-    val density = LocalDensity.current
-    val coverBook = remember(seriesBooks) { findSeriesCoverBook(seriesBooks) }
-    val (coverWidthPx, coverHeightPx) = remember(density) {
-        LibraryUiDefaults.coverRequestSizePx(density, LibraryUiDefaults.BOOK_INFO_COVER_HEIGHT)
+    PredictiveBackHandler { progress ->
+        progress.collect { }
+        onBack()
     }
-    val seriesAnchorBook = remember(seriesBooks) { coverBook ?: firstBook ?: seriesBooks.firstOrNull() }
-    var cachedSnapshot by remember(
-        seriesAnchorBook?.id,
-        seriesAnchorBook?.fileInfo?.pathNameWA,
-        seriesAnchorBook?.fileInfo?.modificationTime,
-        bookCoverManager,
-        isDarkTheme,
-        swatchCode,
-        brightnessCode
-    ) {
-        mutableStateOf<SeriesOverviewSnapshot?>(null)
-    }
-    var loadingReady by remember(seriesAnchorBook?.id, seriesAnchorBook?.fileInfo?.pathNameWA, seriesAnchorBook?.fileInfo?.modificationTime, bookCoverManager, isDarkTheme, swatchCode, brightnessCode) {
-        mutableStateOf(false)
-    }
+    val isWide = LocalConfiguration.current.screenWidthDp >= 600
+    val coverWidth = LibraryUiDefaults.shelfCoverWidth(isWide)
+    val widthPx = with(LocalDensity.current) { coverWidth.roundToPx() }
+    val books = seriesBooks.orEmpty()
+    val next = remember(books) { nextInSeries(books) }
+    val front = next ?: books.firstOrNull()
+    val held = remember(books, front) { booksAround(books, front) }
+    val covers = held.map { key(it.id) { rememberShelfCover(it, bookCoverManager, widthPx) } }
+    val look = covers.getOrNull(held.indexOf(front))?.look
 
-    LaunchedEffect(seriesAnchorBook?.id, seriesAnchorBook?.fileInfo?.pathNameWA, bookCoverManager, coverWidthPx, coverHeightPx, isDarkTheme, swatchCode, brightnessCode) {
-        val book = seriesAnchorBook ?: return@LaunchedEffect
-        loadingReady = false
-        val cached = SeriesOverviewCache.getOrLoad(dbServiceAccessor, book, isDarkTheme, swatchCode, brightnessCode)
-        if (cached != null) {
-            cachedSnapshot = cached
-            delay(80)
-            loadingReady = true
-            return@LaunchedEffect
-        }
-        val manager = bookCoverManager ?: return@LaunchedEffect
-        val coverBitmap = loadSeriesCoverBitmap(book, manager, coverWidthPx, coverHeightPx)
-        val themeColors = coverBitmap?.let { deriveThemeColors(it, swatchCode, brightnessCode, isDarkTheme) }
-        val snapshot = SeriesOverviewSnapshot(
-            coverColorArgb = themeColors?.backgroundColor ?: bookCoverFallbackBackgroundArgb(book),
-            textColorArgb = themeColors?.textColor ?: android.graphics.Color.WHITE,
-            coverBitmap = coverBitmap
-        )
-        SeriesOverviewCache.put(dbServiceAccessor, book, isDarkTheme, swatchCode, brightnessCode, snapshot)
-        cachedSnapshot = snapshot
-        delay(80)
-        loadingReady = true
-    }
-
-    val isLoading = seriesAnchorBook != null && (!loadingReady || cachedSnapshot == null)
-
-    val coverColor = cachedSnapshot?.coverColorArgb?.let { Color(it) }
-        ?: Color(bookCoverFallbackBackgroundArgb(seriesAnchorBook ?: BookInfo()))
-    val contentColor = cachedSnapshot?.textColorArgb?.let { Color(it) } ?: MaterialTheme.colorScheme.onSurface
-    val headerAuthors = remember(seriesBooks) {
-        seriesBooks.asSequence()
-            .flatMap { it.authors.orEmpty().asSequence() }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .toList()
-    }
-
-    OverviewScreen(
-        coverColor = coverColor,
-        contentColor = contentColor,
-        onBack = onBack,
-        loading = isLoading,
-        topContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = seriesName,
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (headerAuthors.isNotEmpty()) {
-                    Text(
-                        text = formatAuthors(headerAuthors),
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+    BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
+        val side = if (isWide) 40.dp else 20.dp
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(if (isWide) 132.dp else 100.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = side, end = side, bottom = 40.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                ),
+                horizontalArrangement = Arrangement.spacedBy(if (isWide) 28.dp else 18.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                    SeriesHeader(
+                        name = seriesName,
+                        books = books,
+                        next = next,
+                        isWide = isWide,
+                        side = side,
+                        fan = { modifier -> BookFan(held, covers, held.indexOf(front), modifier) },
+                        marble = look?.colors?.marble,
+                        seed = look?.colors?.seed ?: 0f,
+                        onOpenBook = onOpenBook
                     )
                 }
-                Text(
-                    text = stringResource(R.string.series_books_count, seriesBooks.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        body = {
-            item { OverviewSectionTitle(title = stringResource(R.string.series_books)) }
-            if (seriesBooks.isEmpty()) {
-                item {
-                    OverviewEmptyState(
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
-                        title = stringResource(R.string.series_overview_empty_title),
-                        message = stringResource(R.string.series_overview_empty_message),
-                        contentColor = contentColor
+                if (seriesBooks != null && books.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.series_overview_empty_message), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                items(books, key = { it.id ?: it.fileInfo.pathNameWA ?: it.hashCode() }, contentType = { "book" }) { book ->
+                    SeriesBook(
+                        book = book,
+                        cover = rememberShelfCover(book, bookCoverManager, widthPx),
+                        onClick = { onOpenBookInfo(book) },
+                        onLongClick = { onOpenBook(book) }
                     )
+                }
+            }
+            FilledIconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarPaddingIfHidden(showIncognitoStrip)
+                    .padding(start = side - 8.dp, top = 8.dp)
+                    .size(48.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
+                    contentColor = MaterialTheme.colorScheme.onBackground
+                )
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeriesHeader(
+    name: String,
+    books: List<BookInfo>,
+    next: BookInfo?,
+    isWide: Boolean,
+    side: Dp,
+    fan: @Composable (Modifier) -> Unit,
+    marble: IntArray?,
+    seed: Float,
+    onOpenBook: (BookInfo) -> Unit
+) {
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val band = (if (isWide) 300.dp else 210.dp) + statusBar
+    Column(modifier = Modifier.padding(bottom = if (isWide) 18.dp else 10.dp)) {
+        Box {
+            Endpaper(
+                marble, seed, strength = 1f, isFading = false,
+                // As wide as the screen, although the shelf has margins
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val margin = side.roundToPx()
+                        val paper = measurable.measure(
+                            constraints.copy(minWidth = constraints.maxWidth + margin * 2, maxWidth = constraints.maxWidth + margin * 2)
+                        )
+                        layout(constraints.maxWidth, paper.height) { paper.place(-margin, 0) }
+                    }
+                    .fillMaxWidth()
+                    .height(band)
+            )
+            if (isWide) {
+                Row(modifier = Modifier.padding(top = band - 200.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+                    fan(Modifier.width(330.dp))
+                    SeriesTitle(name, books, next, 36f, onOpenBook, Modifier.weight(1f).padding(top = 224.dp))
                 }
             } else {
-                items(seriesBooks, key = { it.id ?: it.fileInfo.pathNameWA ?: it.fileInfo.fileName ?: it.hashCode() }) { book ->
-                    LibraryBookItem(
-                        book = book,
-                        bookCoverManager = bookCoverManager,
-                        coverHeight = LibraryUiDefaults.RECENT_COVER_HEIGHT,
-                        isSelectionMode = false,
-                        selected = false,
-                        onClick = { onOpenBookInfo(book) },
-                        onLongClick = { onOpenBook(book) },
-                        seriesBooks = null
-                    )
+                fan(Modifier.align(Alignment.TopCenter).padding(top = band - 128.dp).width(252.dp))
+            }
+        }
+        if (!isWide) SeriesTitle(name, books, next, 28f, onOpenBook, Modifier.padding(top = 26.dp))
+    }
+}
+
+@Composable
+private fun SeriesTitle(
+    name: String,
+    books: List<BookInfo>,
+    next: BookInfo?,
+    size: Float,
+    onOpenBook: (BookInfo) -> Unit,
+    modifier: Modifier
+) {
+    Column(modifier = modifier) {
+        val scaled = if (name.length > 38) size * .78f else size
+        Text(
+            text = name,
+            style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = scaled.sp, lineHeight = (scaled * 1.18f).sp),
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (books.isEmpty()) return@Column
+        val authors = remember(books) { books.flatMap { it.authors.orEmpty() }.filter { it.isNotBlank() }.distinct() }
+        if (authors.isNotEmpty()) {
+            Text(
+                text = formatAuthors(authors),
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        val finished = books.count { it.isFinished }
+        Text(
+            text = if (finished > 0) {
+                stringResource(R.string.series_books_read, finished, books.size)
+            } else {
+                pluralStringResource(R.plurals.library_series_books, books.size, books.size)
+            },
+            modifier = Modifier.padding(top = 2.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (next != null) {
+            val isBegun = (next.readFraction ?: 0f) > 0f
+            val number = next.seriesNumber
+            Button(
+                onClick = { onOpenBook(next) },
+                modifier = Modifier.padding(top = 20.dp).fillMaxWidth().heightIn(min = 54.dp),
+                shape = MaterialTheme.shapes.small
+            ) {
+                Text(
+                    text = when {
+                        number != null && isBegun -> stringResource(R.string.series_continue_with, number)
+                        number != null -> stringResource(R.string.series_start_with, number)
+                        isBegun -> stringResource(R.string.home_continue_reading)
+                        else -> stringResource(R.string.book_start_reading)
+                    },
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeriesBook(book: BookInfo, cover: ShelfCover, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val read = book.readFraction ?: 0f
+    val number = book.seriesNumber?.let { stringResource(R.string.series_book_number, it) }
+    val state = when {
+        book.isGhostBook -> stringResource(R.string.book_file_missing)
+        book.isFinished -> stringResource(R.string.series_book_finished)
+        read > 0f -> "${(read * 100).roundToInt()} %"
+        else -> null
+    }
+    ShelfBook(
+        cover = cover,
+        behind = emptyList(),
+        title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
+        subtitle = listOfNotNull(number, state).joinToString(" · "),
+        readFraction = book.readFraction,
+        selected = false,
+        missing = rememberMissingMark(book.isGhostBook),
+        modifier = Modifier
+            .bookPlace(book, cover, SHELF_RATIO)
+            .combinedClickable(
+                interactionSource = null,
+                indication = LiftIndication,
+                onLongClickLabel = stringResource(R.string.home_continue_reading),
+                onLongClick = onLongClick,
+                onClick = onClick
+            )
+            .semantics(mergeDescendants = true) { }
+    )
+}
+
+/** Books held in a hand: they spread when they come into view. */
+@Composable
+private fun BookFan(books: List<BookInfo>, covers: List<ShelfCover>, front: Int, modifier: Modifier) {
+    val spread = remember { Animatable(0f) }
+    val isReady = covers.getOrNull(front)?.look != null
+    LaunchedEffect(isReady) { if (isReady) spread.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+    val blank = MaterialTheme.colorScheme.surfaceContainerHigh
+    Box(
+        modifier = modifier.aspectRatio(1.12f).drawWithCache {
+            val width = size.width * .52f
+            val ground = size.height * .92f
+            val hinge = hingeBrush(width - 4.dp.toPx())
+            val shade = Brush.verticalGradient(listOf(Color.Black.copy(alpha = .34f), Color.Transparent), startY = 0f, endY = 12.dp.toPx())
+            // The one in front last
+            val order = covers.indices.sortedByDescending { abs(it - front) }
+            // A longer hand is held closer together
+            val step = if (covers.size <= 3) 14f else 11f
+            onDrawBehind {
+                translate((size.width - width) / 2) {
+                    for (i in order) {
+                        val steps = i - front - (covers.size - 1 - 2 * front) * .5f * (1f - FRONT_IS_UPRIGHT)
+                        rotate(steps * step * spread.value, Offset(width / 2, ground + width * .75f)) {
+                            drawCover(
+                                covers[i], width, ground, hinge, shade, blank,
+                                strength = if (books[i].isGhostBook) MISSING_COVER_ALPHA else 1f
+                            )
+                        }
+                    }
                 }
             }
         }
     )
 }
 
-private suspend fun loadSeriesCoverBitmap(
-    book: BookInfo,
-    bookCoverManager: BookCoverManager,
-    widthPx: Int,
-    heightPx: Int
-): Bitmap? = withContext(Dispatchers.IO) {
-    val deferred = CompletableDeferred<ByteArray?>()
-    try {
-        bookCoverManager.getBookCoverImageData(
-            book,
-            widthPx,
-            heightPx,
-            object : DBService.BookCoverDataResultCallback {
-                override fun onResult(data: ByteArray?) {
-                    deferred.complete(data)
-                }
-            }
-        )
-        val bytes = deferred.await() ?: return@withContext null
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.copy(Bitmap.Config.ARGB_8888, false)
-    } catch (_: Exception) {
-        null
-    }
+/** How much the front book keeps standing straight when there are more books on one side of it. */
+private const val FRONT_IS_UPRIGHT = .15f
+
+private const val MOST_HELD = 5
+
+/** The books next to [front], so that it is in the middle if there are enough on both sides. */
+internal fun <T> booksAround(books: List<T>, front: T?): List<T> {
+    if (books.size <= MOST_HELD) return books
+    val start = (books.indexOf(front) - MOST_HELD / 2).coerceIn(0, books.size - MOST_HELD)
+    return books.subList(start, start + MOST_HELD)
 }
+
+/** The book that was begun, or else the first one after those that were finished; null if all were. */
+internal fun nextInSeries(books: List<BookInfo>): BookInfo? {
+    val open = books.filter { !it.isGhostBook }
+    open.firstOrNull { (it.readFraction ?: 0f) > 0f && !it.isFinished }?.let { return it }
+    val last = open.indexOfLast { it.isFinished }
+    return open.drop(last + 1).firstOrNull() ?: open.firstOrNull { !it.isFinished }
+}
+
+private val BookInfo.isFinished: Boolean
+    get() = (readFraction ?: 0f) >= .995f

@@ -110,6 +110,7 @@ import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.overview.CoverPreviewDialog
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
@@ -296,6 +297,7 @@ private fun BookHeader(
                 FlatBook(
                     look = look,
                     readFraction = book.readFraction,
+                    missing = rememberMissingMark(book.isGhostBook),
                     modifier = Modifier
                         .width(coverWidth)
                         .bookPlace(book, look)
@@ -423,7 +425,7 @@ private fun BookTool(icon: ImageVector, label: String, onClick: () -> Unit, modi
 }
 
 @Composable
-private fun BookSectionTitle(text: String, modifier: Modifier = Modifier) {
+internal fun BookSectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text = text, modifier = modifier, style = MaterialTheme.typography.titleLarge, fontFamily = Literata, fontWeight = FontWeight.SemiBold)
 }
 

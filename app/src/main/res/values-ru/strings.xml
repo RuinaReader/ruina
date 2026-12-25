@@ -607,4 +607,19 @@
     <string name="onboarding_chapter">Глава %1$d</string>
     <string name="reader_own_style">Собственный стиль книги</string>
     <string name="reader_own_style_summary">Отключите, если эта книга не принимает ваш шрифт или интервалы</string>
+
+    <string name="book_opening_first_time">В первый раз это занимает чуть больше времени.</string>
+    <string name="book_opening_failed">Не удалось открыть эту книгу</string>
+    <string name="book_opening_failed_hint">Возможно, файл повреждён или загружен не полностью.</string>
+
+    <string name="book_file_missing">Файл не найден</string>
+    <string name="missing_book_title">Куда делась эта книга?</string>
+    <string name="missing_book_message">Файла нет на прежнем месте, поэтому открыть книгу нельзя. Место, где вы остановились, закладки и история чтения сохранены. Верните файл, и книга снова откроется.</string>
+    <string name="missing_book_other_file">Есть эта книга в другом файле? Выберите его, и всё о пропавшей книге перейдёт к нему.</string>
+    <string name="missing_book_use">Взять эту книгу</string>
+    <string name="series_books_read">Прочитано: %1$d из %2$d</string>
+    <string name="series_continue_with">Продолжить: книга %1$d</string>
+    <string name="series_start_with">Начать с книги %1$d</string>
+    <string name="series_book_number">Книга %1$d</string>
+    <string name="series_book_finished">Прочитано</string>
 </resources>

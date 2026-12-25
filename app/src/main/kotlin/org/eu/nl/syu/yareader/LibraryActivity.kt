@@ -181,10 +181,8 @@ import org.eu.nl.syu.yareader.ui.screens.library.MissingBookDialog
 import org.eu.nl.syu.yareader.ui.screens.library.groupBooksBySeries
 import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewRoute
-import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewScreen
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
-import org.eu.nl.syu.yareader.ui.screens.library.clearSeriesOverviewMemoryCache
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookInfoRoute
@@ -592,7 +590,7 @@ open class LibraryActivity : AppCompatActivity() {
         // Not after a rotation or when the system brings the app back: that is no new start
         if (savedInstanceState == null) {
             mStartupOpening = if (initialRouteRaw == LibraryRoutes.Reader && !initialBookPathRaw.isNullOrEmpty()) {
-                StartupOpening.createForFile(this, readerPaperColor(), readerInkColor())
+                StartupOpening.createForFile(this, readerPaperColor(), readerInkColor(), initialBookPathRaw)
             } else {
                 StartupOpening.create(this, lastBook.takeIf { startupModeParsed == ReaderStartupMode.LAST_BOOK })
             }
@@ -876,7 +874,7 @@ open class LibraryActivity : AppCompatActivity() {
                 bookTint = bookTint
             ) {
                 val missingBook by libraryViewModel.missingBook.collectAsState()
-                val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
+                val libraryBooks by libraryViewModel.allBooks.collectAsState()
                 val allAuthors by libraryViewModel.allAuthors.collectAsState()
                 val statusBarItems by AppStatusBarCoordinator.items.collectAsState()
                 Scaffold(
@@ -896,7 +894,8 @@ open class LibraryActivity : AppCompatActivity() {
                         if (missingBook != null) {
                             MissingBookDialog(
                                 book = missingBook!!,
-                                candidateBooks = catalogBooks,
+                                libraryBooks = libraryBooks,
+                                bookCoverManager = mBookCoverManager,
                                 onDismiss = { libraryViewModel.dismissMissingBook() },
                                 onPortBookData = { target ->
                                     libraryViewModel.portMissingBookData(missingBook!!, target) {
@@ -1112,7 +1111,7 @@ open class LibraryActivity : AppCompatActivity() {
 
                         composable<SeriesOverviewRoute> { backStackEntry ->
                             val route = backStackEntry.toRoute<SeriesOverviewRoute>()
-                            val loadedSeriesBooks by produceState<List<BookInfo>>(initialValue = emptyList(), route.seriesName, route.firstBookId) {
+                            val loadedSeriesBooks by produceState<List<BookInfo>?>(initialValue = null, route.seriesName, route.firstBookId) {
                                 value = withContext(Dispatchers.IO) {
                                     val firstBook = route.firstBookId?.takeIf { it > 0L }?.let { bookId ->
                                         mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()
@@ -1126,13 +1125,11 @@ open class LibraryActivity : AppCompatActivity() {
                                     }
                                 }
                             }
-                            val firstBook = loadedSeriesBooks.firstOrNull()
                             SeriesOverviewScreen(
                                 seriesName = route.seriesName,
-                                firstBook = firstBook,
                                 seriesBooks = loadedSeriesBooks,
                                 bookCoverManager = mBookCoverManager,
-                                dbServiceAccessor = mDBServiceAccessor,
+                                showIncognitoStrip = showIncognitoStrip,
                                 onBack = { navController.popBackStack() },
                                 onOpenBook = { book ->
                                     if (book.isGhostBook(this@LibraryActivity)) {
@@ -1564,7 +1561,8 @@ open class LibraryActivity : AppCompatActivity() {
                                                 progress = 0,
                                                 indeterminate = true,
                                                 filePath = restoredReaderPathRaw.orEmpty()
-                                            )
+                                            ),
+                                        look = readerViewModel.loadingBookLook.value
                                     )
                                 } else {
                                     LaunchedEffect(Unit) {
@@ -1583,7 +1581,8 @@ open class LibraryActivity : AppCompatActivity() {
                                         progress = 0,
                                         indeterminate = true,
                                         filePath = currentRoute.filePath
-                                    )
+                                    ),
+                                    look = readerViewModel.loadingBookLook.value
                                 )
                             } else {
                                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -2064,7 +2063,6 @@ open class LibraryActivity : AppCompatActivity() {
                 cachePreloadJob = launch(Dispatchers.IO) {
                     // Only a preparation for later: do not compete with the startup and the last book
                     delay(OVERVIEW_PRELOAD_DELAY_MS)
-                    runCatching { SeriesOverviewCache.preload(mDBServiceAccessor) }
                     runCatching { BookOverviewCache.dropOldRecords(mDBServiceAccessor) }
                 }
 
@@ -2406,7 +2404,8 @@ open class LibraryActivity : AppCompatActivity() {
         mRouteReaderRestoreStartPos = null
         val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
         val routeUri = normalizedRoutePath.toUri()
-        readerViewModel.bookTitle.value = null
+        // As the library knows it, until the book has been read
+        readerViewModel.bookTitle.value = readerViewModel.bookLoadingState.value.title
         readerViewModel.updateBookLoading(
             phase = ReaderViewModel.ReaderLoadingPhase.LoadingMetadata,
             message = getString(R.string.loading),
@@ -3030,6 +3029,7 @@ open class LibraryActivity : AppCompatActivity() {
 
         /** Longer than the opening animation, so most books are open by then. */
         private const val SLOW_BOOK_MS = 2_500L
+        private const val COVER_TIMEOUT_MS = 250L
         private const val STATE_STARTUP_DONE = "startupDone"
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
@@ -3110,13 +3110,14 @@ open class LibraryActivity : AppCompatActivity() {
                 return@launch
             }
             val showProgress = launch {
-                // The picture of the last page is better than the progress of a big book, but an empty page is not
-                if (mStartupOpening?.lastBook != null) return@launch
+                // An open book shows by itself how far it is
+                if (mStartupOpening?.showsBook == true) return@launch
                 snapshotFlow { mReaderRouteState.value }.first { it != null }
                 delay(SLOW_BOOK_MS)
                 mStartupOpening?.reveal()
                 mStartupSettled.value = true
             }
+            val followLoading = launch { mStartupOpening?.let { followBookLoading(it) } }
             val readerRoute = snapshotFlow {
                 val route = mReaderRouteState.value
                 val loading = readerViewModel.bookLoadingState.value
@@ -3129,6 +3130,7 @@ open class LibraryActivity : AppCompatActivity() {
                 settled to route
             }.first { it.first }.second
             showProgress.cancel()
+            followLoading.cancel()
             val lastBook = mStartupOpening?.lastBook
             if (lastBook != null && lastBook.path != readerRoute?.filePath) {
                 LastBookSnapshot.clear(this@LibraryActivity)
@@ -3202,29 +3204,46 @@ open class LibraryActivity : AppCompatActivity() {
         awaitFrame()
     }
 
+    private suspend fun followBookLoading(opening: StartupOpening) {
+        // Before the engine reports there are only guesses, and those are higher than its first numbers
+        snapshotFlow { readerViewModel.bookLoadingState.value }.collect { if (!it.indeterminate) opening.load(it.progress) }
+    }
+
+    /** The cover of a book that isn't on display, if that doesn't take long, or else a plain binding. */
+    private suspend fun findBookLook(bookInfo: BookInfo): BookLook {
+        val width = resources.getDimensionPixelSize(R.dimen.startup_book_width)
+        val covers = mBookCoverManager
+        return withTimeoutOrNull(COVER_TIMEOUT_MS) { covers?.let { BookLooks.load(applicationContext, bookInfo, it, width) } }
+            ?: BookLooks.bound(applicationContext, bookInfo, width)
+    }
+
     /** Shows how the book is taken from its shelf and opened, while the reader gets ready behind it. */
     private fun playBookOpening(bookInfo: BookInfo) {
-        val (look, place) = BookPlaces.find(bookInfo) ?: return
-        val tapped = TappedBook(
-            look = look,
-            origin = RectF(place.left, place.top, place.right, place.bottom),
-            paperColor = readerPaperColor(),
-            inkColor = readerInkColor()
-        )
+        val shown = BookPlaces.find(bookInfo)
+        readerViewModel.loadingBookLook.value = shown?.first
         mStartupOpening?.remove()
-        val opening = StartupOpening.create(this, tapped)
-        mStartupOpening = opening
-        opening ?: return
-        opening.play(showContent = {}, finished = { if (mStartupOpening === opening) forgetOpening() })
+        mStartupOpening = null
         lifecycleScope.launch {
-            val state = withTimeoutOrNull(SLOW_BOOK_MS) {
-                snapshotFlow { readerViewModel.bookLoadingState.value }
-                    .first { !it.visible || it.isComplete || it.isFailed }
-            }
-            if (state == null) {
-                // A big book: better to see how far it is than to look at an empty page
-                opening.reveal()
-            } else if (state.isComplete) {
+            val look = shown?.first ?: findBookLook(bookInfo).also { readerViewModel.loadingBookLook.value = it }
+            // It was quicker than its cover
+            if (readerViewModel.bookLoadingState.value.let { !it.visible || it.isComplete || it.isFailed }) return@launch
+            val tapped = TappedBook(
+                look = look,
+                origin = shown?.second?.let { RectF(it.left, it.top, it.right, it.bottom) },
+                paperColor = readerPaperColor(),
+                inkColor = readerInkColor(),
+                title = bookInfo.title?.ifBlank { null } ?: bookInfo.fileInfo.fileName.orEmpty(),
+                note = if (bookInfo.lastPosition == null) getString(R.string.book_opening_first_time) else ""
+            )
+            val opening = StartupOpening.create(this@LibraryActivity, tapped)
+            mStartupOpening = opening
+            opening ?: return@launch
+            opening.play(showContent = {}, finished = { if (mStartupOpening === opening) forgetOpening() })
+            val followLoading = launch { followBookLoading(opening) }
+            val state = snapshotFlow { readerViewModel.bookLoadingState.value }
+                .first { !it.visible || it.isComplete || it.isFailed }
+            followLoading.cancel()
+            if (state.isComplete) {
                 awaitPageDrawn()
                 opening.reveal()
             } else {

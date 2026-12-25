@@ -28,6 +28,7 @@ import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
+import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingUiState
 import java.util.UUID
 import kotlinx.coroutines.Job
@@ -102,6 +103,9 @@ class ReaderViewModel(
     private val _bookLoadingState = mutableStateOf(ReaderLoadingUiState())
     val bookLoadingState: State<ReaderLoadingUiState> = _bookLoadingState
 
+    /** The outside of the book that is being opened, if it is known. */
+    internal val loadingBookLook = mutableStateOf<BookLook?>(null)
+
     private var hideBookLoadingJob: Job? = null
 
     fun beginBookLoading(
@@ -140,15 +144,17 @@ class ReaderViewModel(
         authors: String? = null,
         format: String? = null
     ) {
+        // Not every step knows what the book is called
+        val known = _bookLoadingState.value
         beginBookLoading(
             phase = phase,
             message = message,
             progress = progress,
             indeterminate = indeterminate,
             filePath = filePath,
-            title = title,
-            authors = authors,
-            format = format
+            title = title ?: known.title,
+            authors = authors ?: known.authors,
+            format = format ?: known.format
         )
     }
 

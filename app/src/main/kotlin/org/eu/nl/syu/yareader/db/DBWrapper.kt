@@ -725,18 +725,25 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         }
     }
 
-    fun refreshBookFileAvailability(): Int {
-        val books = loadBookList(DBService.BooksSorting(), DBService.BookFilters()) ?: return 0
+    /**
+     * Records which books have lost their file and which ones have it again.
+     *
+     * @param foundPaths all books that are in the sync folder now, as "stream:/..."
+     * @return how many books have changed
+     */
+    fun updateMissingBooks(foundPaths: Set<String>): Int {
         var changed = 0
-        for (book in books) {
-            val missing = !book.isBookFileExists(context)
-            if (book.isFileMissing != missing) {
-                if (missing) {
-                    if (markBookMissing(book.id ?: continue)) changed++
-                } else {
-                    if (clearBookMissing(book.id ?: continue)) changed++
-                }
-            }
+        for (book in loadBookList(DBService.BooksSorting(), DBService.BookFilters()).orEmpty()) {
+            val path = book.fileInfo.pathNameWA?.removePrefix("/") ?: continue
+            val isInSyncFolder = path.startsWith("stream:/")
+            val isListed = path.substringBefore(FileInfo.ARC_SEPARATOR) in foundPaths
+            // Outside of that folder a file may only be out of reach. Looking again is slow, so it is only
+            // done for a book that would get lost now.
+            if (!isListed && isInSyncFolder == book.isFileMissing) continue
+            val isFound = isListed || book.isBookFileExists(context)
+            if (isFound != book.isFileMissing) continue
+            val id = book.id ?: continue
+            if (if (isFound) clearBookMissing(id) else markBookMissing(id)) changed++
         }
         return changed
     }
@@ -765,6 +772,13 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             target.setBookmarks(source.allBookmarks)
             val saved = saveBookInfo(target)
             if (!saved) return false
+            // The time spent on it belongs to the book, not to the file. It would be deleted with the source.
+            db.execSQL(
+                "UPDATE ${DBContract.ReadingSessionTable.TABLE_NAME}" +
+                    " SET ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=?" +
+                    " WHERE ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=?",
+                arrayOf<Any>(targetBookId, sourceBookId)
+            )
             val deleted = removeBookInfo(source) != null
             saved && deleted
         } catch (e: Exception) {

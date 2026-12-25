@@ -38,7 +38,8 @@ import kotlin.math.min
  * library it is the book that was tapped, which is picked up from its shelf.
  *
  * For the last book there is a picture of the page, see [LastBookSnapshot], so it can be on display
- * long before the engine has opened the book. Without one an empty page waits for the reader.
+ * long before the engine has opened the book. Without one the book stays open on the desk, and its
+ * pages keep turning until the reader has something to show. A big book can take a minute the first time.
  */
 internal class LastBookScene(
     context: Context,
@@ -47,6 +48,7 @@ internal class LastBookScene(
     private val subject: OpeningBook
 ) : OpeningScene {
     private val brush = BookBrush(context, book)
+    private val caption = OpeningCaption(context, book, subject)
 
     @Volatile
     private var jacket: Bitmap? = null
@@ -69,11 +71,13 @@ internal class LastBookScene(
     private var jacketSince = NOT_YET
     private var openSince = NOT_YET
     private var growSince = NOT_YET
+    private var restSince = NOT_YET
     private var fadeSince = NOT_YET
     private var ribbonSince = NOT_YET
     private var ribbonLength = 0f
     private val origin = subject.origin
     private val closed = RectF()
+    private val resting = RectF()
     private val sheet = RectF()
     private val part = RectF()
     private val ribbonTail = Path()
@@ -83,6 +87,7 @@ internal class LastBookScene(
         leaf = paintLeaf()
         jacket = subject.loadCover()
         endpaper = subject.loadEndpaper()
+        caption.prepare()
         prepared = true
         lastPage = subject.loadPage(book.width, book.height, pageOnScreen)
         pageKnown = true
@@ -123,20 +128,25 @@ internal class LastBookScene(
 
     private fun advance(now: Float) {
         // A book from the shelf is in its jacket from the start
-        if (jacketSince == NOT_YET && jacket != null) jacketSince = if (origin != null) now - 1000f else now
+        if (jacketSince == NOT_YET && jacket != null) jacketSince = if (subject.isLaunch) now else now - 1000f
         // The jacket may come a moment after the first frame; a book without one opens in cloth.
         if (openSince == NOT_YET) {
-            val still = origin == null && now < OpeningSignals.LAUNCH_WINDOW
+            val still = subject.isLaunch && now < OpeningSignals.LAUNCH_WINDOW
             val dressed = jacketSince != NOT_YET && now >= jacketSince + 90f
             if (!still && (dressed || (prepared && jacket == null) || now > 400f)) openSince = now
             return
         }
         if (growSince == NOT_YET) {
             val opened = now >= openSince + LID_LENGTH * .42f
-            if (opened && pageKnown) growSince = now
-            if (growSince == NOT_YET && !(signals.ready && signals.skip)) return
+            if (opened && pageKnown && (lastPage != null || signals.ready)) growSince = now
+            if (growSince == NOT_YET) {
+                if (restSince == NOT_YET && pageKnown && now >= openSince + REST_AFTER) restSince = now
+                if (!(signals.ready && signals.skip)) return
+            }
         }
-        if (fadeSince == NOT_YET && signals.ready && (signals.skip || now >= growSince + GROW_LENGTH)) {
+        // An empty page has nothing to show once it is big: the real one takes over on the way
+        val grown = growSince + if (lastPage != null) GROW_LENGTH else GROW_LENGTH * .5f
+        if (fadeSince == NOT_YET && signals.ready && (signals.skip || now >= grown)) {
             fadeSince = now
             signals.leaving = true
         }
@@ -149,16 +159,19 @@ internal class LastBookScene(
         // While it waits for the reader, an open book has its spine in the middle.
         val spread = if (size > 0f) 1f - size else 1f
         val open = turn * spread
+        val rest = if (restSince == NOT_YET) 0f else easeInOut(progress(now, restSince, REST_LENGTH))
 
         placeClosedBook(now)
-        val width = mix(closed.width(), pageWidth, size)
-        val height = mix(closed.height(), book.height.toFloat(), size)
-        val left = mix(closed.left, 0f, size) + open * closed.width() * .28f * (1f - size)
-        val top = mix(closed.top, 0f, size)
+        placeRestingBook()
+        val lyingLeft = mix(closed.left + open * closed.width() * .28f, resting.left, rest)
+        val width = mix(mix(closed.width(), resting.width(), rest), pageWidth, size)
+        val height = mix(mix(closed.height(), resting.height(), rest), book.height.toFloat(), size)
+        val left = mix(lyingLeft, 0f, size)
+        val top = mix(mix(closed.top, resting.top, rest), 0f, size)
         sheet.set(left, top, left + width, top + height)
 
         if (size < 1f) {
-            if (origin == null) {
+            if (subject.isLaunch) {
                 brush.desk(canvas, mixColor(brush.deskColor, desk, dressed), subject.glowColor, .55f * turn)
             } else {
                 // The shelf goes dark
@@ -174,6 +187,8 @@ internal class LastBookScene(
         if (turn >= .5f) drawLid(canvas, turn, dressed)
         if (turn > 0f) drawPage(canvas, now, size)
         drawFallingLeaves(canvas, now, size)
+        if (restSince != NOT_YET) drawTurningLeaf(canvas, now)
+        if (restSince != NOT_YET && size < 1f) caption.draw(canvas, now - restSince, signals.loaded, resting.bottom, 1f - size)
         if (turn < .5f) drawLid(canvas, turn, dressed)
         if (size >= 1f) drawRibbon(canvas, now)
     }
@@ -184,12 +199,26 @@ internal class LastBookScene(
             book.centerX - book.bookWidth / 2f, book.centerY - book.bookHeight / 2f,
             book.centerX + book.bookWidth / 2f, book.centerY + book.bookHeight / 2f
         )
-        if (origin == null) return
+        if (subject.isLaunch) return
         val moved = easeInOut(progress(now, 0f, 420f))
+        if (origin == null) {
+            // It comes up from the desk
+            val away = (1f - moved) * .12f
+            closed.inset(closed.width() * away, closed.height() * away)
+            return
+        }
         closed.set(
             mix(origin.left, closed.left, moved), mix(origin.top, closed.top, moved),
             mix(origin.right, closed.right, moved), mix(origin.bottom, closed.bottom, moved)
         )
+    }
+
+    /** Open, with the spine in the middle and room for the caption below. Both pages have to fit on a phone. */
+    private fun placeRestingBook() {
+        val room = book.height - caption.height - book.dp(32f)
+        val height = min(min(book.bookWidth, book.width * .44f) * book.bookHeight / book.bookWidth, room)
+        val top = min(book.centerY - height / 2f, book.dp(16f) + (room - height) * .5f)
+        resting.set(book.centerX, top, book.centerX + height * book.bookWidth / book.bookHeight, top + height)
     }
 
     private fun drawPage(canvas: Canvas, now: Float, size: Float) {
@@ -215,9 +244,21 @@ internal class LastBookScene(
         for (order in 0..1) for (n in 0 until LEAVES) {
             val i = if (order == 0) LEAVES - 1 - n else n
             val turn = easeInOut(progress(now, openSince + LID_LENGTH * .38f + i * 58f, 340f))
-            if (turn >= 1f && (size > 0f || i < LEAVES - 1)) continue
+            // The last one stays, as the page on the left
+            if (turn >= 1f && (i < LEAVES - 1 || (size > 0f && restSince == NOT_YET))) continue
             if ((order == 0) == (turn < .5f) && turn > 0f) drawLeaf(canvas, picture, turn)
         }
+    }
+
+    /** Page after page, as long as it takes. The last one still lands when the book is ready. */
+    private fun drawTurningLeaf(canvas: Canvas, now: Float) {
+        val picture = leaf ?: return
+        val since = now - restSince - TURN_PAUSE
+        if (since < 0f) return
+        val started = now - since % TURN_EVERY
+        if (growSince != NOT_YET && started > growSince) return
+        val turn = easeInOut(progress(now, started, TURN_LENGTH))
+        if (turn > 0f && turn < 1f) drawLeaf(canvas, picture, turn)
     }
 
     private fun drawLeaf(canvas: Canvas, picture: Bitmap, turn: Float) {
@@ -272,5 +313,12 @@ internal class LastBookScene(
         const val LID_LENGTH = 480f
         const val GROW_LENGTH = 400f
         const val FADE_LENGTH = 130f
+
+        /** When the first pages have fallen and the book still isn't loaded. */
+        const val REST_AFTER = 760f
+        const val REST_LENGTH = 420f
+        const val TURN_PAUSE = 250f
+        const val TURN_LENGTH = 760f
+        const val TURN_EVERY = 1250f
     }
 }

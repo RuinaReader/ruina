@@ -52,10 +52,8 @@ import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
-import org.eu.nl.syu.yareader.db.awaitLoadMissingBooks
 import org.eu.nl.syu.yareader.db.awaitPortBookInfo
 import org.eu.nl.syu.yareader.db.awaitRecentBooks
-import org.eu.nl.syu.yareader.db.awaitRefreshBookFileAvailability
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBooksFromRecent
 import org.eu.nl.syu.yareader.db.awaitSearchBooks
@@ -377,12 +375,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun refreshLibraryMissingState() {
-        viewModelScope.launch {
-            dbServiceAccessor.awaitRefreshBookFileAvailability()
-        }
-    }
-
     private suspend fun refreshLibraryData() {
         withContext(Dispatchers.Default) {
             refreshing.withLock {
@@ -492,17 +484,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         _filters.value = filters
         persistFilters(filters)
         loadCatalogBooks()
-    }
-
-    fun syncMissingBooks(onComplete: (Int) -> Unit = {}) {
-        viewModelScope.launch(Dispatchers.Default) {
-            val books = dbServiceAccessor.awaitLoadMissingBooks()
-            _catalogBooks.value = _catalogBooks.value.map { current ->
-                val missing = books.firstOrNull { it.id == current.id }
-                if (missing != null) BookInfo(missing) else current
-            }
-            onComplete(books.size)
-        }
     }
 
     fun showMissingBook(book: BookInfo) {

@@ -81,7 +81,6 @@ import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
-import org.eu.nl.syu.yareader.ui.screens.library.clearSeriesOverviewMemoryCache
 import org.eu.nl.syu.yareader.ui.components.overview.clearOverviewPaletteCache
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
@@ -1436,7 +1435,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         BackgroundThread.postGUI {
                             if (result) {
                                 clearBookOverviewMemoryCache()
-                                clearSeriesOverviewMemoryCache()
                                 Toast.makeText(getApplication(), R.string.overview_cache_cleared, Toast.LENGTH_SHORT).show()
                                 onSuccess()
                             } else {

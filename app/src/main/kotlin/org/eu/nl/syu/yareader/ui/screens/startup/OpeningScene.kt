@@ -44,6 +44,10 @@ internal class OpeningSignals {
     @Volatile
     var step = 0
 
+    /** How much of the book has been loaded, 0..1. */
+    @Volatile
+    var loaded = 0f
+
     /** The screen behind the book is on display and the book may let go. */
     @Volatile
     var ready = false

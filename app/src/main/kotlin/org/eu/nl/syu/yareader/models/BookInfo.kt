@@ -640,6 +640,8 @@ class BookInfo() : Parcelable {
         val obj = other as BookInfo
         if (fileInfo != obj.fileInfo)
             return false
+        if (isFileMissing != obj.isFileMissing)
+            return false
         if (title != obj.title)
             return false
         if (authors != obj.authors)

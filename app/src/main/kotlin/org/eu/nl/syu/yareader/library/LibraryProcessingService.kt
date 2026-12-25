@@ -1855,6 +1855,7 @@ class LibraryProcessingService : AbstractService("library") {
             }
         }
 
+        var missingChanged = 0
         val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
         try {
             val importer = SyncFolderImporter(
@@ -1863,6 +1864,7 @@ class LibraryProcessingService : AbstractService("library") {
                 engineObjects.crEngineNGBinding?.isPdfSupportEnabled() ?: false
             )
             val result = importer.import(treeUri, forceImport, listener)
+            missingChanged = result.missingChanged
             if (!result.isComplete)
                 reportError(LibraryProcessingBinder.ErrorStatus.NoPermissions)
             if (result.isCanceled) {
@@ -1877,7 +1879,7 @@ class LibraryProcessingService : AbstractService("library") {
             mProcessStatus.completed = true
             mProcessStatus.percent = 100
         }
-        notifyLibraryChanged(addedCount)
+        notifyLibraryChanged(addedCount + missingChanged)
         mProgressCallback?.let { mCallbackHandler?.post { it.onDone() } }
     }
 

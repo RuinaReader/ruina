@@ -27,9 +27,7 @@ object LibraryUiDefaults {
     const val BOOK_COVER_ASPECT_RATIO = 2f / 3f
     const val COVER_WARMUP_MAX_ITEMS = 24
 
-    val RECENT_COVER_HEIGHT: Dp = 90.dp
     val BOOK_INFO_COVER_HEIGHT: Dp = 140.dp
-    val BOOK_OVERVIEW_COVER_HEIGHT: Dp = 280.dp
 
     val AUDIOBOOK_COVER_HEIGHT: Dp = 96.dp
 
