@@ -177,7 +177,8 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookInfoScreen
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryBookTapAction
 import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
-import org.eu.nl.syu.yareader.ui.screens.library.MissingBookDialog
+import org.eu.nl.syu.yareader.ui.screens.library.MissingBookRoute
+import org.eu.nl.syu.yareader.ui.screens.library.MissingBookScreen
 import org.eu.nl.syu.yareader.ui.screens.library.groupBooksBySeries
 import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewRoute
@@ -891,27 +892,11 @@ open class LibraryActivity : AppCompatActivity() {
                             .fillMaxSize()
                             .padding(paddingValues)
                     ) {
-                        if (missingBook != null) {
-                            MissingBookDialog(
-                                book = missingBook!!,
-                                libraryBooks = libraryBooks,
-                                bookCoverManager = mBookCoverManager,
-                                onDismiss = { libraryViewModel.dismissMissingBook() },
-                                onPortBookData = { target ->
-                                    libraryViewModel.portMissingBookData(missingBook!!, target) { isMoved ->
-                                        libraryViewModel.dismissMissingBook()
-                                        if (!isMoved) {
-                                            mActivityControl.showToast(R.string.missing_book_not_moved)
-                                        } else if (navController.currentDestination?.hasRoute<BookOverviewRoute>() == true) {
-                                            // The page of the book that is gone
-                                            navController.popBackStack()
-                                            navController.navigate(
-                                                BookOverviewRoute(filePath = target.fileInfo.pathNameWA.orEmpty(), bookId = target.id)
-                                            )
-                                        }
-                                    }
-                                }
-                            )
+                        // It can be asked for from anywhere, also from outside of the screens
+                        LaunchedEffect(missingBook) {
+                            val book = missingBook ?: return@LaunchedEffect
+                            libraryViewModel.dismissMissingBook()
+                            navController.navigate(MissingBookRoute(book.fileInfo.pathNameWA.orEmpty(), book.id)) { launchSingleTop = true }
                         }
 
                         NavHost(
@@ -1115,6 +1100,56 @@ open class LibraryActivity : AppCompatActivity() {
                                         }
                                     )
                                 }
+                            }
+                        }
+
+                        composable<MissingBookRoute> { backStackEntry ->
+                            val route = backStackEntry.toRoute<MissingBookRoute>()
+                            // The library is loaded again when books were added, and this one may be among them
+                            val found by produceState<Pair<BookInfo, Boolean>?>(initialValue = null, route, libraryBooks) {
+                                value = withContext(Dispatchers.IO) {
+                                    val book = route.bookId?.let { id ->
+                                        mDBServiceAccessor.awaitFindBooks(BookInfo().apply { this.id = id }).firstOrNull()
+                                    } ?: mDBServiceAccessor.awaitFindBooksByPathName(route.filePath).firstOrNull() ?: BookInfo(route.filePath)
+                                    book to book.isBookFileExists(this@LibraryActivity)
+                                }
+                            }
+                            // Behind this page there may be the one about the book that has just been given up
+                            fun leaveBook() {
+                                navController.popBackStack()
+                                if (navController.currentDestination?.hasRoute<BookOverviewRoute>() == true) navController.popBackStack()
+                            }
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                val (book, isFound) = found ?: return@Surface
+                                MissingBookScreen(
+                                    book = book,
+                                    isFound = isFound,
+                                    libraryBooks = libraryBooks,
+                                    bookCoverManager = mBookCoverManager,
+                                    showIncognitoStrip = showIncognitoStrip,
+                                    onBack = { navController.popBackStack() },
+                                    onOpenBook = {
+                                        navController.popBackStack()
+                                        openBookInReaderRoute(book, navController)
+                                    },
+                                    onFindFile = { navController.navigate(ROUTE_IMPORT) },
+                                    onForgetBook = {
+                                        libraryViewModel.deleteBooks(listOf(book), saveBookInfo = false) { result ->
+                                            if (result.deletedCount > 0) leaveBook()
+                                            else mActivityControl.showToast(R.string.missing_book_not_moved)
+                                        }
+                                    },
+                                    onUseBook = { target ->
+                                        libraryViewModel.portMissingBookData(book, target) { isMoved ->
+                                            if (isMoved) {
+                                                leaveBook()
+                                                navController.navigate(BookOverviewRoute(filePath = target.fileInfo.pathNameWA.orEmpty(), bookId = target.id))
+                                            } else {
+                                                mActivityControl.showToast(R.string.missing_book_not_moved)
+                                            }
+                                        }
+                                    }
+                                )
                             }
                         }
 
@@ -1542,6 +1577,8 @@ open class LibraryActivity : AppCompatActivity() {
                                     )
                                 } else {
                                     LaunchedEffect(Unit) {
+                                        // It is on its way out, and something else may be open already
+                                        if (navController.currentDestination?.hasRoute<ReaderRoute>() != true) return@LaunchedEffect
                                         navController.navigate(LibraryRoutes.Library) {
                                             popUpTo(LibraryRoutes.Library) { inclusive = false }
                                             launchSingleTop = true

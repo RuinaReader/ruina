@@ -203,7 +203,7 @@ private fun Choice(name: String, isChosen: Boolean, onChange: () -> Unit) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-private fun LazyListScope.genreChoices(sections: List<GenreBrowserSectionUi>, selected: Set<Long>, onChoose: (GenreBrowserChipUi) -> Unit) {
+internal fun LazyListScope.genreChoices(sections: List<GenreBrowserSectionUi>, selected: Set<Long>, onChoose: (GenreBrowserChipUi) -> Unit) {
     items(sections) { section ->
         Column {
             ChapterSection(section.title)

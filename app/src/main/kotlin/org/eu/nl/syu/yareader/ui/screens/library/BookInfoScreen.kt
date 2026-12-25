@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -46,13 +47,11 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -323,6 +322,7 @@ fun BookInfoScreen(
     BackHandler(enabled = showCoverPreview) {
         showCoverPreview = false
     }
+    BackHandler(enabled = showGenrePicker) { showGenrePicker = false }
 
     if (showUnsavedChangesDialog) {
         AlertDialog(
@@ -344,42 +344,26 @@ fun BookInfoScreen(
         )
     }
 
-    if (showGenrePicker) {
-        val loadedGenreSections = genreSections
-        if (loadedGenreSections == null) {
-            Dialog(
-                onDismissRequest = { showGenrePicker = false },
-                properties = DialogProperties(
-                    usePlatformDefaultWidth = false,
-                    dismissOnBackPress = true,
-                    dismissOnClickOutside = true,
-                    decorFitsSystemWindows = false
-                )
-            ) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
-        } else {
-            GenrePickerDialog(
-                sections = loadedGenreSections,
-                selectedGenreIds = selectedGenreIds,
-                onGenrePicked = { chip -> toggleGenre(chip.id) },
-                onCustomGenreAdded = { genreName -> addCustomGenre(genreName) },
-                onDismiss = { showGenrePicker = false },
-                title = stringResource(R.string.genres),
-                edgeToEdge = true
-            )
-        }
-    }
-
     val coverWidth = 112.dp
     val look by rememberBookLook(initialBookInfo, bookCoverManager, with(LocalDensity.current) { coverWidth.roundToPx() })
+    val listState = rememberLazyListState()
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
+        if (showGenrePicker) {
+            GenrePickerScreen(
+                sections = genreSections,
+                selectedGenreIds = selectedGenreIds,
+                showIncognitoStrip = showIncognitoStrip,
+                marble = look?.colors?.marble,
+                seed = look?.colors?.seed ?: 0f,
+                onGenrePicked = { chip -> toggleGenre(chip.id) },
+                onCustomGenreAdded = { name -> addCustomGenre(name) },
+                onBack = { showGenrePicker = false }
+            )
+            return@BookTheme
+        }
         ChapterScreen(
             title = stringResource(R.string.book_edit_title),
+            state = listState,
             onBack = ::requestExit,
             showIncognitoStrip = showIncognitoStrip,
             marble = look?.colors?.marble,
