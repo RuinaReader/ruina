@@ -89,6 +89,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -205,6 +206,7 @@ import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.ui.components.book.BookPlaces
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewChapterUi
 import org.eu.nl.syu.yareader.ui.screens.library.EditedPositions
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.screens.startup.StartupLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.startup.StartupOpening
@@ -1106,7 +1108,8 @@ open class LibraryActivity : AppCompatActivity() {
                         composable<MissingBookRoute> { backStackEntry ->
                             val route = backStackEntry.toRoute<MissingBookRoute>()
                             // The library is loaded again when books were added, and this one may be among them
-                            val found by produceState<Pair<BookInfo, Boolean>?>(initialValue = null, route, libraryBooks) {
+                            var searches by remember { mutableIntStateOf(0) }
+                            val found by produceState<Pair<BookInfo, Boolean>?>(initialValue = null, route, libraryBooks, searches) {
                                 value = withContext(Dispatchers.IO) {
                                     val book = route.bookId?.let { id ->
                                         mDBServiceAccessor.awaitFindBooks(BookInfo().apply { this.id = id }).firstOrNull()
@@ -1124,6 +1127,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 MissingBookScreen(
                                     book = book,
                                     isFound = isFound,
+                                    folderName = effectiveSettings.getProperty(PropNames.App.SYNC_DIR, "").ifEmpty { null }?.let(::folderName),
                                     libraryBooks = libraryBooks,
                                     bookCoverManager = mBookCoverManager,
                                     showIncognitoStrip = showIncognitoStrip,
@@ -1132,7 +1136,13 @@ open class LibraryActivity : AppCompatActivity() {
                                         navController.popBackStack()
                                         openBookInReaderRoute(book, navController)
                                     },
-                                    onFindFile = { navController.navigate(ROUTE_IMPORT) },
+                                    onSearchFolder = {
+                                        val isDone = settingsViewModel.searchSyncFolder()
+                                        libraryViewModel.requestLibraryRefresh()
+                                        searches++
+                                        isDone
+                                    },
+                                    onAddFile = { navController.navigate(ROUTE_IMPORT) },
                                     onForgetBook = {
                                         libraryViewModel.deleteBooks(listOf(book), saveBookInfo = false) { result ->
                                             if (result.deletedCount > 0) leaveBook()

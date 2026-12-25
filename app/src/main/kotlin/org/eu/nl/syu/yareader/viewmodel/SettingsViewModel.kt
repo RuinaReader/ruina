@@ -63,6 +63,11 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.os.Handler
+import android.os.Looper
+import androidx.core.net.toUri
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
@@ -1454,6 +1459,42 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      */
     fun syncNow(forceImport: Boolean = false) {
         performSyncNow(forceImport)
+    }
+
+    /**
+     * Looks through the sync folder for new, moved and lost books, and returns when that is done.
+     * @return false if the folder could not be searched
+     */
+    suspend fun searchSyncFolder(): Boolean {
+        val folder = _properties.value.getProperty(PropNames.App.SYNC_DIR, "").ifEmpty { return false }
+        return suspendCancellableCoroutine { waiting ->
+            var isFailed = false
+            fun finish(isDone: Boolean) {
+                if (waiting.isActive) waiting.resume(isDone)
+            }
+            libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+                override fun run(binder: LibraryProcessingBinder) {
+                    binder.registerProgressCallback(object : LibraryProcessingBinder.ProcessingProgressCallback {
+                        override fun onStarted() {}
+                        override fun onItemProcessing(item: String) {}
+                        override fun onItemProcessed(item: String, status: LibraryProcessingBinder.ItemStatus) {}
+                        override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) {}
+
+                        override fun onError(errorStatus: LibraryProcessingBinder.ErrorStatus) {
+                            isFailed = errorStatus != LibraryProcessingBinder.ErrorStatus.None
+                            // Something else is running, and this search has not even begun
+                            if (errorStatus == LibraryProcessingBinder.ErrorStatus.Busy) finish(false)
+                        }
+
+                        override fun onDone() {
+                            binder.unregisterProgressCallback()
+                            finish(!isFailed)
+                        }
+                    }, Handler(Looper.getMainLooper()))
+                    binder.syncFolder(folder.toUri(), false)
+                }
+            })
+        }
     }
 
     private fun performSyncNow(forceImport: Boolean) {
