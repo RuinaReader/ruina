@@ -27,13 +27,6 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.graphics.Bitmap
 
-internal data class BookOverviewSnapshot(
-    val coverColorArgb: Int,
-    val textColorArgb: Int,
-    val coverBitmap: Bitmap?,
-    val chapters: List<BookOverviewChapterUi>
-)
-
 internal data class SeriesOverviewSnapshot(
     val coverColorArgb: Int,
     val textColorArgb: Int,

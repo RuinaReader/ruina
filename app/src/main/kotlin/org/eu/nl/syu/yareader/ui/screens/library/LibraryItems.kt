@@ -234,7 +234,7 @@ private fun LibraryStandaloneBookItem(
             ) {
                 val authorsText = book.authorsToString(", ").trim()
                 Text(
-                    text = book.title ?: book.fileInfo.fileName ?: "Unknown Title",
+                    text = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: "Unknown Title",
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

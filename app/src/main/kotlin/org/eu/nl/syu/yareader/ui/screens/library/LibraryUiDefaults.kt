@@ -28,9 +28,13 @@ object LibraryUiDefaults {
     const val COVER_WARMUP_MAX_ITEMS = 24
 
     val RECENT_COVER_HEIGHT: Dp = 90.dp
-    val CATALOG_COVER_HEIGHT: Dp = 96.dp
     val BOOK_INFO_COVER_HEIGHT: Dp = 140.dp
     val BOOK_OVERVIEW_COVER_HEIGHT: Dp = 280.dp
+
+    val AUDIOBOOK_COVER_HEIGHT: Dp = 96.dp
+
+    /** The width for which the covers on the shelf are loaded. */
+    fun shelfCoverWidth(isWide: Boolean): Dp = if (isWide) 160.dp else 120.dp
 
     fun coverRequestSizePx(density: Density, coverHeight: Dp): Pair<Int, Int> {
         val heightPx = with(density) { coverHeight.roundToPx() }

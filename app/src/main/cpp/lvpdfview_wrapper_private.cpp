@@ -33,6 +33,11 @@ bool LVPdfViewWrapperPrivate::loadDocument(const lString32 &fileName) {
   return m_view->LoadDocument(fileName);
 }
 
+bool LVPdfViewWrapperPrivate::loadDocument(LVStreamRef stream,
+                                           const lString32 &name) {
+  return m_view->LoadDocument(stream, name);
+}
+
 void LVPdfViewWrapperPrivate::resize(int width, int height) {
   m_view->Resize(width, height);
 }
@@ -57,8 +62,24 @@ int LVPdfViewWrapperPrivate::getCurrentPage() const {
   return m_view->GetCurrentPage();
 }
 
+int LVPdfViewWrapperPrivate::getWidth() const { return m_view->GetWidth(); }
+
+int LVPdfViewWrapperPrivate::getHeight() const { return m_view->GetHeight(); }
+
+int LVPdfViewWrapperPrivate::getScrollX() const { return m_view->GetScrollX(); }
+
+int LVPdfViewWrapperPrivate::getScrollY() const { return m_view->GetScrollY(); }
+
 lString32 LVPdfViewWrapperPrivate::getFilePath() const {
   return m_view->GetFilePath();
+}
+
+lUInt64 LVPdfViewWrapperPrivate::getFileSize() const {
+  return m_view->GetFileSize();
+}
+
+lString32 LVPdfViewWrapperPrivate::getFileHash() const {
+  return m_view->GetFileHash();
 }
 
 void LVPdfViewWrapperPrivate::close() { m_view->Close(); }

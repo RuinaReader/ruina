@@ -26,27 +26,28 @@
 package org.eu.nl.syu.yareader.reader
 
 import org.eu.nl.syu.yareader.core.BackgroundThread
-import org.eu.nl.syu.yareader.core.Recyclable
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 
+/**
+ * Gives access to the rendering engine, starting it on first use.
+ *
+ * Once started, the engine and its background thread live as long as the process. Shutting them
+ * down when the last user is gone is not safe: the engine frees its fonts while book covers or
+ * a recreated reader screen (for example, after a rotation) may still be using them.
+ */
 class ReaderEngineObjectsAccessor {
 
     class EngineObjects {
         var isBackgroundThreadInitialized: Boolean = false
         var crEngineNGBinding: CREngineNGBinding? = null
-        var recyclableList: ArrayList<Recyclable>? = null
-
-        fun addRecyclable(recyclable: Recyclable) {
-            recyclableList?.add(recyclable)
-        }
     }
 
     companion object {
         private val log = SRLog.create("lifecycle")
 
         private val mLocker = Any()
-        private var mData: EngineObjects = EngineObjects()
+        private val mData: EngineObjects = EngineObjects()
         private var mInstanceCount = 0
 
         private fun initData(data: EngineObjects) {
@@ -59,42 +60,12 @@ class ReaderEngineObjectsAccessor {
             }
             if (null == data.crEngineNGBinding)
                 data.crEngineNGBinding = CREngineNGBinding()
-            if (null == data.recyclableList)
-                data.recyclableList = ArrayList()
             log.verbose("Build main application objects: leave...")
-        }
-
-        private fun recycleData(data: EngineObjects) {
-            log.verbose("Recycle main application objects: enter...")
-            data.recyclableList?.let { list ->
-                for (recyclable in list)
-                    recyclable.recycle()
-            }
-            data.recyclableList = null
-            data.crEngineNGBinding?.let { engineBinding ->
-                @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-                val sema = Object()
-                synchronized(sema) {
-                    BackgroundThread.postBackground {
-                        engineBinding.recycle()
-                        synchronized(sema) {
-                            sema.notify()
-                        }
-                    }
-                    sema.wait()
-                }
-            }
-            data.crEngineNGBinding = null
-            if (data.isBackgroundThreadInitialized) {
-                BackgroundThread.gentlyQuit()
-                data.isBackgroundThreadInitialized = false
-            }
-            log.verbose("Recycle main application objects: leave.")
         }
 
         fun leaseEngineObjects(): EngineObjects {
             synchronized(mLocker) {
-                if (0 == mInstanceCount) {
+                if (null == mData.crEngineNGBinding || !mData.isBackgroundThreadInitialized) {
                     initData(mData)
                 }
                 mInstanceCount++
@@ -104,22 +75,17 @@ class ReaderEngineObjectsAccessor {
 
         fun peekEngineObjects(): EngineObjects? {
             synchronized(mLocker) {
-                return if (mInstanceCount > 0) mData else null
+                return if (null != mData.crEngineNGBinding) mData else null
             }
         }
 
         fun releaseEngineObject(data: EngineObjects?) {
             synchronized(mLocker) {
                 if (data === mData) {
-                    if (mInstanceCount > 0) {
+                    if (mInstanceCount > 0)
                         mInstanceCount--
-                        if (0 == mInstanceCount) {
-                            recycleData(mData)
-                        } else {
-                        }
-                    } else {
+                    else
                         log.error("Program error: invalid instance counter ($mInstanceCount)!")
-                    }
                 } else {
                     log.error("Program error: Attempt to release unrelated data!")
                 }

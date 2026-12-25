@@ -150,6 +150,9 @@ object PropNames {
         // Theme Color Scheme, possible values in SettingsManager.ThemeColor
         const val THEME_COLOR = "app.ui.theme.color"
 
+        /** Which books open on the screen, see SettingsManager.OpeningAnimation */
+        const val OPENING_ANIMATION = "app.ui.opening.animation"
+
         // Custom Seed Color for theme generation (Hex string, e.g., "FF00FF00")
         const val CUSTOM_SEED_COLOR = "app.ui.theme.custom.seed"
 

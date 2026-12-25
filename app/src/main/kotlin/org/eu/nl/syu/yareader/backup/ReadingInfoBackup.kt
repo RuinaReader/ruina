@@ -317,6 +317,11 @@ object ReadingInfoBackup {
         book.format = DocumentFormat.byExtension(fileName) ?: DocumentFormat.NONE
 
         parseAuthors(bookJson)?.let { book.authors = it }
+        book.series = bookJson.optString("series").ifBlank { null }
+        if (bookJson.has("seriesNumber"))
+            book.seriesNumber = bookJson.optInt("seriesNumber")
+        book.language = bookJson.optString("language").ifBlank { null }
+        book.description = bookJson.optString("description").ifBlank { null }
 
         book.readingStatus = BookInfo.ReadingStatus.byOrdinal(bookJson.optInt("status", 0))
         book.rating = bookJson.optInt("rating", 0)

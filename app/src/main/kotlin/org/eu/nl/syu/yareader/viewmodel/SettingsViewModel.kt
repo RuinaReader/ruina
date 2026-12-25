@@ -58,9 +58,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
 import org.eu.nl.syu.yareader.backup.BackupFileNames
@@ -101,13 +104,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
+import org.eu.nl.syu.yareader.library.SyncFolderScanner
 import org.eu.nl.syu.yareader.audio.AudiobooksRepository
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
-import org.eu.nl.syu.yareader.db.awaitSaveReadingSession
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -118,6 +120,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val importInProgress = AtomicBoolean(false)
 
     private companion object {
+        private const val FIRST_SYNC_CHECK_DELAY_MS = 15_000L
+        private const val SYNC_CHECK_INTERVAL_MS = 5 * 60_000L
         const val MAX_IMPORT_BYTES = 50L * 1024L * 1024L
     }
 
@@ -176,14 +180,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         applyMissingDefaults(SettingsManager.Defaults.ALL_PREFS)
         syncProgramLogging(_properties.value)
         dbServiceAccessor.bind()
-        ttsControlServiceAccessor.bind(object : TTSControlServiceAccessor.Callback {
-            override fun run(ttsbinder: TTSControlBinder) {
-                ttsBinder = ttsbinder
-                initTTS()
-            }
-        })
+        viewModelScope.launch {
+            // Starting the speech engine takes a lot of memory: do it when some screen shows its options
+            combine(
+                _ttsEngines.subscriptionCount,
+                _ttsLanguages.subscriptionCount,
+                _ttsVoices.subscriptionCount
+            ) { counts -> counts.sum() }.first { it > 0 }
+            bindTTSService()
+        }
         libraryProcessingAccessor.bind()
-        loadFontFamilies()
         scheduleAutoBackup()
         startSyncMonitoring()
 
@@ -246,7 +252,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
         if (name == PropNames.App.SYNC_DIR) {
             restartSyncMonitoring()
-            requestSync(true)
             syncProgramLogging(newProps)
         }
 
@@ -298,8 +303,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }.also { it.startWatching() }
         } else {
             syncPollJob = viewModelScope.launch {
+                // Reading a large folder is slow: do not compete with the startup
+                delay(FIRST_SYNC_CHECK_DELAY_MS)
                 syncDirectorySignature = buildSyncSignature(syncDirUri)
                 while (true) {
+                    delay(SYNC_CHECK_INTERVAL_MS)
                     val signature = buildSyncSignature(syncDirUri)
                     if (signature.isNotEmpty() && syncDirectorySignature != null && signature != syncDirectorySignature) {
                         syncDirectorySignature = signature
@@ -307,7 +315,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     } else if (syncDirectorySignature == null && signature.isNotEmpty()) {
                         syncDirectorySignature = signature
                     }
-                    delay(5 * 60 * 1000L)
                 }
             }
         }
@@ -315,29 +322,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private suspend fun buildSyncSignature(syncDirUri: Uri): String {
         return withContext(Dispatchers.IO) {
-            val root = DocumentFile.fromTreeUri(getApplication(), syncDirUri) ?: return@withContext ""
-            val filesDir = root.findFile("files") ?: return@withContext ""
-            val builder = StringBuilder()
-
-            fun walk(doc: DocumentFile, depth: Int) {
-                builder.append(depth)
-                builder.append(':')
-                builder.append(doc.name ?: "")
-                builder.append(':')
-                builder.append(doc.lastModified())
-                builder.append(':')
-                builder.append(doc.length())
-                builder.append('|')
-                if (doc.isDirectory) {
-                    val children = doc.listFiles().sortedBy { it.name ?: "" }
-                    for (child in children) {
-                        walk(child, depth + 1)
-                    }
-                }
-            }
-
-            walk(filesDir, 0)
-            builder.toString()
+            val scan = runCatching {
+                SyncFolderScanner(getApplication<Application>().contentResolver).scan(syncDirUri)
+            }.getOrNull()
+            if (scan == null || !scan.isComplete) return@withContext ""
+            scan.books
+                .sortedBy { it.relativePath }
+                .joinToString("|") { "${it.relativePath}:${it.lastModified}:${it.size}" }
         }
     }
 
@@ -415,7 +406,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
                 
                 setSetting(PropNames.App.SYNC_DIR, uri.toString())
-                
+                requestSync(true)
+
                 Toast.makeText(context, context.getString(R.string.sync_folders_created, created.joinToString(", ")), Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
@@ -451,6 +443,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     // --- TTS Logic ---
+
+    private fun bindTTSService() {
+        ttsControlServiceAccessor.bind(object : TTSControlServiceAccessor.Callback {
+            override fun run(ttsbinder: TTSControlBinder) {
+                ttsBinder = ttsbinder
+                initTTS()
+            }
+        })
+    }
 
     private fun initTTS() {
         val engine = _properties.value.getProperty(PropNames.App.TTS_ENGINE)
@@ -524,8 +525,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
-    private fun loadFontFamilies() {
-        viewModelScope.launch {
+    /**
+     * Must be called when the engine is set up, otherwise the fonts added by the user are missing.
+     */
+    fun loadFontFamilies() {
+        viewModelScope.launch(Dispatchers.IO) {
             val engineAcc = ReaderEngineObjectsAccessor.leaseEngineObjects()
             val fonts = engineAcc.crEngineNGBinding?.getFontFaceList()?.toList() ?: emptyList()
             val monoFonts = engineAcc.crEngineNGBinding?.getFontFaceListFiltered(
@@ -694,31 +698,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         loadSettings()
     }
 
-    private fun saveImportedReadingSessions(
-        sessions: List<ReadingSession>,
-        onDone: () -> Unit,
-    ) {
-        if (sessions.isEmpty()) {
-            BackgroundThread.postGUI(onDone)
-            return
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            val books = dbServiceAccessor.awaitLoadAllReadingInfo()
-            for (session in sessions) {
-                dbServiceAccessor.awaitSaveReadingSession(
-                    ReadingSession(
-                        bookId = session.bookId,
-                        startTime = session.startTime,
-                        duration = session.duration
-                    )
-                )
-            }
-
-            BackgroundThread.postGUI(onDone)
-        }
-    }
-
     private fun restoreReadingInfoFromJson(
         parsed: ReadingInfoBackup.ReadingBackup,
         mergeMode: Boolean,
@@ -803,7 +782,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                             mergedBooks.add(imported)
                         }
 
-                        binder.restoreReadingInfo(mergedBooks, mergeMode, object : DBService.BooleanResultCallback {
+                        binder.restoreReadingInfo(mergedBooks, mergeMode, parsed.sessions, object : DBService.BooleanResultCallback {
                             override fun onResult(result: Boolean) {
                                 BackgroundThread.postGUI {
                                     val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
@@ -1017,12 +996,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 pendingImportSettings?.let { importSettingsJson(it) }
-                restoreImportedReadingInfo(finalBooks, importWarnings = emptyList(), mergeMode = preview.mode == ReadingInfoImportMode.Merge)
+                restoreImportedReadingInfo(
+                    finalBooks,
+                    pendingImportSessions,
+                    importWarnings = emptyList(),
+                    mergeMode = preview.mode == ReadingInfoImportMode.Merge
+                )
                 BackgroundThread.postGUI {
                     _importPreview.value = ReadingInfoImportPreview()
                     pendingImportBooks = emptyList()
                     pendingImportLocalByFingerprint = emptyMap()
                     pendingImportSettings = null
+                    pendingImportSessions = emptyList()
                 }
             } catch (e: Exception) {
                 log.error("confirmReadingInfoImport() failed", e)
@@ -1206,7 +1191,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun restoreImportedReadingInfo(importedBooks: Collection<BookInfo>, importWarnings: List<String>, mergeMode: Boolean) {
+    private fun restoreImportedReadingInfo(
+        importedBooks: Collection<BookInfo>,
+        sessions: List<ReadingInfoBackup.ReadingHistoryEntry>,
+        importWarnings: List<String>,
+        mergeMode: Boolean
+    ) {
         val application = getApplication<Application>()
         if (importedBooks.isEmpty()) {
             BackgroundThread.postGUI {
@@ -1236,7 +1226,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
         dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
             override fun run(binder: DBServiceBinder) {
-                binder.restoreReadingInfo(importedBooks, mergeMode, object : DBService.BooleanResultCallback {
+                binder.restoreReadingInfo(importedBooks, mergeMode, sessions, object : DBService.BooleanResultCallback {
                     override fun onResult(result: Boolean) {
                         BackgroundThread.postGUI {
                             val messageResId = if (result) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
@@ -1256,21 +1246,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                                 }.trimEnd()
                             }
                             _importInfoDialogMessage.value = summary
-                            if (result) {
-                                saveImportedReadingSessions(pendingImportSessions.mapNotNull { session ->
-                                    val local = pendingImportLocalByFingerprint[session.fingerprint]
-                                    val bookId = local?.id ?: return@mapNotNull null
-                                    ReadingSession(bookId = bookId, startTime = session.startTime, duration = session.duration)
-                                }) {
-                                    importInProgress.set(false)
-                                    pendingImportBooks = emptyList()
-                                    pendingImportLocalByFingerprint = emptyMap()
-                                    pendingImportSettings = null
-                                    pendingImportSessions = emptyList()
-                                }
-                            } else {
-                                importInProgress.set(false)
-                            }
+                            importInProgress.set(false)
                         }
                     }
                 })
@@ -1439,6 +1415,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         BackgroundThread.postGUI {
                             if (result) {
                                 BookCoverManager.clearMemoryCache()
+                                BookLooks.clear()
                                 Toast.makeText(getApplication(), R.string.cover_cache_cleared, Toast.LENGTH_SHORT).show()
                                 onSuccess()
                             } else {
@@ -1478,33 +1455,29 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         onSuccess()
     }
 
+    /**
+     * Start synchronization immediately, without waiting for further changes in the folder.
+     */
     fun syncNow(forceImport: Boolean = false) {
-        requestSync(forceImport)
+        performSyncNow(forceImport)
     }
 
     private fun performSyncNow(forceImport: Boolean) {
         val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
-        if (syncDirUriString.isNotEmpty()) {
-            try {
-                val syncDirUri = Uri.parse(syncDirUriString)
-                val root = DocumentFile.fromTreeUri(getApplication(), syncDirUri)
-                val filesDir = root?.findFile("files")
-                if (filesDir != null && filesDir.isDirectory) {
-                    libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
-                        override fun run(binder: LibraryProcessingBinder) {
-                            binder.indexFolderUri(filesDir.uri, forceImport)
-                        }
-                    })
-                } else {
-                    log.error("Sync directory 'files' folder not found")
-                }
-            } catch (e: Exception) {
-                log.error("Failed to start sync: $e")
+        if (syncDirUriString.isEmpty())
+            return
+        libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+            override fun run(binder: LibraryProcessingBinder) {
+                binder.syncFolder(Uri.parse(syncDirUriString), forceImport)
             }
-        }
+        })
     }
 
-    fun setupSyncFolder(uri: Uri) {
+    /**
+     * @param startSync false if the caller starts the synchronization itself
+     * @return true if the folder can be used
+     */
+    fun setupSyncFolder(uri: Uri, startSync: Boolean = true): Boolean {
         val context = getApplication<Application>()
         try {
             val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -1513,9 +1486,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             log.warn("Failed to persist sync directory permission", e)
         }
 
-        val root = DocumentFile.fromTreeUri(context, uri) ?: return
-        if (!root.isDirectory) return
-        
+        val root = DocumentFile.fromTreeUri(context, uri) ?: return false
+        if (!root.isDirectory) return false
+
         val files = root.findFile("files") ?: root.createDirectory("files")
         val removed = root.findFile("removed") ?: root.createDirectory("removed")
         val backup = root.findFile(BackupFileNames.BACKUP_DIR_NAME) ?: root.createDirectory(BackupFileNames.BACKUP_DIR_NAME)
@@ -1526,13 +1499,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (files != null && removed != null && backup != null && autoBackup != null && images != null && audio != null) {
             setSetting(PropNames.App.SYNC_DIR, uri.toString())
             root.findFile("logs") ?: root.createDirectory("logs")
+            if (startSync)
+                requestSync(true)
             BackgroundThread.postGUI {
                 Toast.makeText(getApplication(), R.string.sync_folder_setup_successful, Toast.LENGTH_SHORT).show()
             }
+            return true
         } else {
             BackgroundThread.postGUI {
                 Toast.makeText(getApplication(), R.string.failed_to_setup_sync_folder, Toast.LENGTH_LONG).show()
             }
+            return false
         }
     }
 
@@ -1548,12 +1525,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val syncDirUri = Uri.parse(syncDirUriString)
                 val root = DocumentFile.fromTreeUri(context, syncDirUri) ?: return@withContext 0
                 val filesDir = root.findFile("files") ?: root.createDirectory("files") ?: return@withContext 0
+                // The files keep their place below the folder for books
+                val sourceFiles = File(sourceRoot, "files")
                 var copiedCount = 0
 
                 for (source in files) {
                     if (!source.exists() || !source.isFile) continue
                     val fileName = source.name.takeIf { it.isNotBlank() } ?: continue
-                    val relativePath = runCatching { source.relativeTo(sourceRoot).path }.getOrNull().orEmpty()
+                    val relativePath = runCatching { source.relativeTo(sourceFiles).path }.getOrNull().orEmpty()
                     val relativeParts = relativePath.split(File.separatorChar).filter { it.isNotBlank() }
                     var destinationDir = filesDir
                     for (part in relativeParts.dropLast(1)) {

@@ -18,8 +18,17 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.delay
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingProgressPresentation
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreen
@@ -27,6 +36,16 @@ import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 
 @Composable
 fun ReaderLoadingScreen(state: ReaderViewModel.ReaderLoadingUiState) {
+    // Usually the opening book covers this, or it is over at once: only say something when it takes long
+    var isSlow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(900)
+        isSlow = true
+    }
+    if (!isSlow && !state.isFailed) {
+        Surface(modifier = Modifier.fillMaxSize()) {}
+        return
+    }
     LoadingScreen(
         title = stringResource(R.string.app_name),
         state = state,

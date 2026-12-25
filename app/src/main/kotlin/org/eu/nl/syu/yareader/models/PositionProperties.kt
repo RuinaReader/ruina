@@ -96,7 +96,7 @@ class PositionProperties() : Cloneable {
         get() {
             if (fullHeight - pageHeight <= 0)
                 return 0
-            var p = 10000 * y / (fullHeight - pageHeight)
+            var p = (10000L * y / (fullHeight - pageHeight)).toInt()
             if (p < 0)
                 p = 0
             if (p > 10000)

@@ -22,6 +22,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import java.util.LinkedHashSet
+import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.core.SRLog
 
 object SettingsPrefs {
@@ -65,6 +66,14 @@ object SettingsPrefs {
             changed = true
         }
 
+        // Everything used to be logged by default. The default is stored as if the user had chosen it.
+        if (!BuildConfig.DEBUG && !currentValues.containsKey(PREF_KEY_LOGGING_DEFAULT_LOWERED)) {
+            if ("${SettingsManager.LoggingLevel.VERBOSE.code}" == currentValues[PropNames.App.LOGGING_LEVEL]?.toString())
+                editor.putString(PropNames.App.LOGGING_LEVEL, "${SettingsManager.LoggingLevel.DEFAULT.code}")
+            editor.putString(PREF_KEY_LOGGING_DEFAULT_LOWERED, "1")
+            changed = true
+        }
+
         if (migratedKeys.isNotEmpty()) {
             log.info("migrateSharedPreferences(): migrated ${migratedKeys.size} legacy keys: ${migratedKeys.joinToString()}")
         } else {
@@ -74,6 +83,7 @@ object SettingsPrefs {
         return if (changed) editor.commit() else false
     }
 
+    private const val PREF_KEY_LOGGING_DEFAULT_LOWERED = "app.logging.default.lowered"
     const val PREF_KEY_THEME = "app.ui.theme"
     const val PREF_KEY_LANG = "app.locale.name"
     const val PREF_KEY_FULLSCREEN = "app.fullscreen"
@@ -171,6 +181,7 @@ object SettingsPrefs {
     const val PREF_KEY_BACKUP_IMPORT_READING_INFO = "app.backup.import.reading.info"
     const val PREF_KEY_IGNORE_READING_TIME_WHEN_FINISHED = "app.ignore.reading.time.when.finished"
     const val PREF_KEY_AUDIOBOOKS_ENABLED = "app.audiobooks.enabled"
+    const val PREF_KEY_BOOK_COLORS_OFFERED = "app.ui.theme.color.book.offered"
     const val PREF_KEY_OVERVIEW_PALETTE_SWATCH = "app.overview.palette.swatch"
     const val PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS = "app.overview.palette.brightness"
     const val PREF_KEY_LIBRARY_REMEMBER_FILTER = "app.library.remember.filter"

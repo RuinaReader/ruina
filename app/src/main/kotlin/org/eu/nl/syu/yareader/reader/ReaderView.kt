@@ -215,9 +215,9 @@ class ReaderView : SurfaceView, Recyclable {
     private var mCurrentChapter: String? = null
     private var mLastSavedBookmark: Bookmark? = null
     private val mRenderBpp: Byte = 32
-    internal var mRenderWidth = 100 // internal document page width (LVDocView page render width)
+    internal var mRenderWidth = MIN_RENDER_SIZE // internal document page width (LVDocView page render width)
         private set
-    internal var mRenderHeight = 100 // internal document page height (LVDocView page render height)
+    internal var mRenderHeight = MIN_RENDER_SIZE // internal document page height (LVDocView page render height)
         private set
     private var mRequestedWidth = 0
     private var mRequestedHeight = 0
@@ -229,6 +229,9 @@ class ReaderView : SurfaceView, Recyclable {
     private var mFullscreen = false
     private var mDPI = 160
     private var mSurfaceCreated = false
+
+    // Held while drawing: the surface must not be taken away in the middle of it
+    private val mSurfaceLocker = Any()
     private var mCurrentPageCache: PageImageCache? = null
     private var mNextPageCache: PageImageCache? = null
     private var mCurrentPos: PositionProperties? = null
@@ -597,13 +600,23 @@ class ReaderView : SurfaceView, Recyclable {
 
         override fun surfaceCreated(holder: SurfaceHolder) {
             log.info("surfaceCreated()")
-            mSurfaceCreated = true
+            synchronized(mSurfaceLocker) {
+                mSurfaceCreated = true
+            }
             asyncDrawPage()
         }
 
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             log.info("surfaceDestroyed()")
-            mSurfaceCreated = false
+            // Pages are drawn in other threads, and nothing may touch the surface after this method
+            mAnimationThread.stopAnimationAndRun {
+                synchronized(mSurfaceLocker) {
+                    mSurfaceCreated = false
+                    // A hardware canvas has a renderer that finishes the last frame in the render thread.
+                    // This waits for it; otherwise it can crash the app when the surface is gone.
+                    holder.surface.release()
+                }
+            }
         }
     }
 
@@ -1521,6 +1534,11 @@ class ReaderView : SurfaceView, Recyclable {
                     log.debug("skipping drawPage request while animation is in progress")
                     return
                 }
+                if (!mBookOpened && MIN_RENDER_SIZE == mRenderWidth && MIN_RENDER_SIZE == mRenderHeight) {
+                    // Nothing to show yet: the view gets its real size soon and is drawn then
+                    log.debug("skipping drawPage request before the first resize")
+                    return
+                }
                 log.debug("DrawPageTask.work(): " + mRenderWidth + "x" + mRenderHeight)
                 pic = preparePageImage(0)
                 if (null != pic) {
@@ -1624,6 +1642,7 @@ class ReaderView : SurfaceView, Recyclable {
             val bookInfo = mBookInfo as BookInfo
             log.info("Loading document $mmPathNameWA")
             mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK.nativeId, 0)
+            resizeBeforeLoading()
                 showProgress(0, R.string.progress_task_loading)
             var success = false
             var isFromStream = false
@@ -1709,8 +1728,6 @@ class ReaderView : SurfaceView, Recyclable {
                 applySettings(currSettings)
                 mDoc.requestRender()
                 mToc = mDoc.getTOC()
-                log.verbose("requesting page image, to render")
-                preparePageImage(0)
                 if (null == mmDocBinaryData) {
                     log.info("Document $mmPathNameWA is loaded successfully")
                     if (mmStartPos != null) {
@@ -1785,7 +1802,16 @@ class ReaderView : SurfaceView, Recyclable {
                 dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                     override fun run(binder: DBServiceBinder) {
                         if (!isIncognitoMode()) {
-                            binder.saveBookInfo(infoToSave)
+                            if (null != infoToSave.id) {
+                                binder.saveBookInfo(infoToSave)
+                            } else {
+                                binder.saveBookInfo(infoToSave, object : DBService.BooleanResultCallback {
+                                    override fun onResult(result: Boolean) {
+                                        if (result)
+                                            adoptStoredBookInfo(binder, infoToSave, null == mmStartPos)
+                                    }
+                                })
+                            }
                             infoToSave.fileInfo.pathNameWA?.let {
                                 binder.setCurrentBook(
                                     it,
@@ -1841,6 +1867,45 @@ class ReaderView : SurfaceView, Recyclable {
             log.verbose("LoadDocumentTask : book info $mBookInfo")
             log.verbose("LoadDocumentTask : last position = $mmStartPos")
         }
+    }
+
+    /**
+     * Take over the database record of a book that has just been saved for the first time.
+     *
+     * Until the open book has the id of its record, each save looks like the first one, and the database
+     * then keeps what it has stored. A bookmark deleted by the user would come back.
+     *
+     * @param restoreStoredPosition go to the stored position, if this book is already known under another path
+     */
+    private fun adoptStoredBookInfo(
+        binder: DBServiceBinder,
+        savedInfo: BookInfo,
+        restoreStoredPosition: Boolean
+    ) {
+        binder.findBooks(savedInfo, object : DBService.BookSearchCallback {
+            override fun onBooksFound(books: Collection<BookInfo>?) {
+                val path = savedInfo.fileInfo.pathNameWA
+                val stored = books?.firstOrNull { it.fileInfo.pathNameWA == path } ?: return
+                val current = mBookInfo ?: return
+                if (null != current.id || current.fileInfo.pathNameWA != path)
+                    return // already done, or another book is open now
+                current.id = stored.id
+                for (i in 0 until stored.bookmarkCount)
+                    current.addBookmark(Bookmark(stored.getBookmark(i)))
+                val position = stored.lastPosition
+                BackgroundThread.postBackground {
+                    if (stored.bookmarkCount > 0) {
+                        mDoc.setBookmarks(current)
+                        invalidateImageCache()
+                        asyncDrawPage()
+                    }
+                    if (restoreStoredPosition && null != position) {
+                        current.setLastPosition(Bookmark(position))
+                        restorePositionBackground(position.startPos)
+                    }
+                }
+            }
+        })
     }
 
     @Throws(RuntimeException::class)
@@ -2168,7 +2233,7 @@ class ReaderView : SurfaceView, Recyclable {
             mInitialized = true
         }
         updateTextSelectHandleAssets()
-        requestResize(100, 100)
+        requestResize(MIN_RENDER_SIZE, MIN_RENDER_SIZE)
 
         mAnimationThread = AnimationThread(this@ReaderView.holder).apply {
             setOnStopCallback {
@@ -2655,6 +2720,8 @@ class ReaderView : SurfaceView, Recyclable {
         log.verbose("updateSettings() $settings")
         BackgroundThread.ensureGUI()
         val changedProps = settings.diff(mSettings)
+        if (changedProps.isEmpty)
+            return
         val currSettings = SRProperties(mSettings)
         var ttsVoiceChanges = false
         for (prop in changedProps) {
@@ -2991,14 +3058,8 @@ class ReaderView : SurfaceView, Recyclable {
                                 newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
                                 newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
 
-                                // Save it right away if it's new to get an ID
-                                if (!isIncognitoMode()) {
-                                    dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                                        override fun run(binder: DBServiceBinder) {
-                                            binder.saveBookInfo(newBookInfo)
-                                        }
-                                    })
-                                }
+                                // It is saved when the document is open: only then its fingerprint is known,
+                                //  so that the same book under another path does not get a second record
                                 newBookInfo
                             }
                             BackgroundThread.postEngineTask(LoadDocumentTask(bi, null, doneRunnable, errorRunnable))
@@ -3301,10 +3362,10 @@ class ReaderView : SurfaceView, Recyclable {
         val thisId = mLastResizeTaskId
         mRequestedWidth = width
         mRequestedHeight = height
-        if (mRequestedWidth < 100)
-            mRequestedWidth = 100
-        if (mRequestedHeight < 100)
-            mRequestedHeight = 100
+        if (mRequestedWidth < MIN_RENDER_SIZE)
+            mRequestedWidth = MIN_RENDER_SIZE
+        if (mRequestedHeight < MIN_RENDER_SIZE)
+            mRequestedHeight = MIN_RENDER_SIZE
         val isChanged = mRequestedWidth != mRenderWidth || mRequestedHeight != mRenderHeight
         if (isChanged) {
             BackgroundThread.postEngineTask(object : EngineTask() {
@@ -3335,6 +3396,29 @@ class ReaderView : SurfaceView, Recyclable {
         } else {
             redraw()
         }
+    }
+
+    /**
+     * Give the document the size of this view before it is loaded.
+     *
+     * Resize requests are delayed, so without this the document is laid out for the initial size first
+     * and then again for the real one. The engine also stores the first layout in its cache, where it is
+     * useless: the book would be laid out twice every time it is opened.
+     */
+    private fun resizeBeforeLoading() {
+        BackgroundThread.ensureBackground()
+        val viewWidth = width
+        val viewHeight = height
+        if (viewWidth < MIN_RENDER_SIZE || viewHeight < MIN_RENDER_SIZE)
+            return // not measured yet
+        if (viewWidth == mRenderWidth && viewHeight == mRenderHeight)
+            return
+        mRequestedWidth = viewWidth
+        mRequestedHeight = viewHeight
+        mDoc.resize(viewWidth, viewHeight)
+        mRenderWidth = viewWidth
+        mRenderHeight = viewHeight
+        invalidateImageCache()
     }
 
     fun invalidateImageCache() {
@@ -3664,36 +3748,38 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun drawOnSurfaceUsingCallback(callback: (Canvas) -> Unit) {
-        if (!mSurfaceCreated)
-            return
-        //log.verbose("drawOnSurfaceUsingCallback() - in thread ${Thread.currentThread().name}")
-        val holder = holder
-        if (holder != null) {
-            var canvas: Canvas? = null
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        synchronized(mSurfaceLocker) {
+            if (!mSurfaceCreated)
+                return
+            //log.verbose("drawOnSurfaceUsingCallback() - in thread ${Thread.currentThread().name}")
+            val holder = holder
+            if (holder != null) {
+                var canvas: Canvas? = null
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    try {
+                        canvas = holder.lockHardwareCanvas()
+                    } catch (e: Exception) {
+                        log.error("drawOnSurfaceUsingCallback() -> lockHardwareCanvas() failed: $e")
+                    }
+                }
                 try {
-                    canvas = holder.lockHardwareCanvas()
-                } catch (e: Exception) {
-                    log.error("drawOnSurfaceUsingCallback() -> lockHardwareCanvas() failed: $e")
+                    if (canvas == null)
+                        canvas = holder.lockCanvas(null)
+                    //log.verbose("before callback(canvas) $canvas");
+                    canvas?.let {
+                        callback(it)
+                    }
+                } finally {
+                    //log.verbose("exiting finally");
+                    canvas?.let {
+                        //log.verbose("before unlockCanvasAndPost");
+                        holder.unlockCanvasAndPost(it)
+                        //log.verbose("after unlockCanvasAndPost");
+                    }
                 }
             }
-            try {
-                if (canvas == null)
-                    canvas = holder.lockCanvas(null)
-                //log.verbose("before callback(canvas) $canvas");
-                canvas?.let {
-                    callback(it)
-                }
-            } finally {
-                //log.verbose("exiting finally");
-                canvas?.let {
-                    //log.verbose("before unlockCanvasAndPost");
-                    holder.unlockCanvasAndPost(it)
-                    //log.verbose("after unlockCanvasAndPost");
-                }
-            }
+            //log.verbose("exiting drawOnSurfaceUsingCallback()");
         }
-        //log.verbose("exiting drawOnSurfaceUsingCallback()");
     }
 
     fun setBatteryState(state: BatteryState, chargingConn: BatteryCharger, level: Int) {
@@ -4624,13 +4710,15 @@ class ReaderView : SurfaceView, Recyclable {
             bmk.timeStamp = System.currentTimeMillis()
             bmk.type = Bookmark.TYPE_LAST_POSITION
             bmk.readingTime = bookReadingDuration
-            resolveChapterTitle(mCurrentPageCache?.position?.pageNo?.plus(1))?.let { chapterTitle ->
+            // Not from the page image: it may still be missing, or show the page before a rotation
+            val pos = mDoc.getPositionProps(null)
+            resolveChapterTitle(pos?.pageNo?.plus(1))?.let { chapterTitle ->
                 bmk.titleText = chapterTitle
             }
             // Override posText with page counter when available (e.g. "42/100")
             // The native engine may provide posText as text excerpt for some formats (EPUB)
-            val pageCount = mCurrentPageCache?.position?.pageCount ?: -1
-            val pageNo = mCurrentPageCache?.position?.pageNo?.plus(1) ?: -1
+            val pageCount = pos?.pageCount ?: -1
+            val pageNo = pos?.pageNo?.plus(1) ?: -1
             if (pageCount > 0 && pageNo > 0) {
                 bmk.posText = "$pageNo/$pageCount"
                 if (pageNo >= pageCount) {
@@ -4690,7 +4778,7 @@ class ReaderView : SurfaceView, Recyclable {
     private fun savePositionBookmark(bmk: Bookmark?) {
         if (null != bmk && mBookOpened && !isIncognitoMode()) {
             mBookInfo?.let {
-                if (mLastSavedBookmark?.startPos != bmk.startPos) {
+                if (mLastSavedBookmark?.isSamePlaceAs(bmk) != true) {
                     it.setLastPosition(bmk)
                     dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
                         override fun run(binder: DBServiceBinder) {
@@ -4903,12 +4991,10 @@ class ReaderView : SurfaceView, Recyclable {
             }
         }
 
-        // Update local mSettings and persist global properties
         if (!globalProps.isEmpty) {
-            val newSettings = SRProperties(mSettings)
-            newSettings.setAll(globalProps)
-            mSettings = SRProperties(newSettings)
             activityControl?.setSettings(globalProps, true)
+            // Nothing to do here if the activity has passed them on already
+            updateSettings(SRProperties(mSettings).apply { setAll(globalProps) })
         }
 
         applyPerDocumentProperties(props) {
@@ -5285,25 +5371,25 @@ class ReaderView : SurfaceView, Recyclable {
 
     override fun recycle() {
         unregisterBatteryReceiver()
+        mAnimationThread.shutdown()
+        // Pages are rendered on this thread: do not take the bitmaps away in the middle of it
         BackgroundThread.postBackground {
             if (mInitialized) {
                 mInitialized = false
                 mDoc.recycle()
             }
-        }
-        mAnimationThread.shutdown()
-        if (mCurrentPageCache != null) {
-            mCurrentPageCache!!.recycle()
-            mCurrentPageCache = null
-        }
-        if (mNextPageCache != null) {
-            mNextPageCache!!.recycle()
-            mNextPageCache = null
+            synchronized(mPageImageLocker) {
+                mCurrentPageCache?.recycle()
+                mCurrentPageCache = null
+                mNextPageCache?.recycle()
+                mNextPageCache = null
+            }
         }
     }
 
     companion object {
         private val log = SRLog.create("creview")
+        private const val MIN_RENDER_SIZE = 100 // initial page width and height
         private const val DEF_SAVE_POSITION_INTERVAL = 60000L // 1 minute
         private const val DEF_ANIMATION_DURATION = 300 // animation duration (ms)
         private const val DONT_STRETCH_WHILE_DRAWING = true

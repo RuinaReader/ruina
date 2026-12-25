@@ -36,6 +36,8 @@ import android.database.sqlite.SQLiteStatement
 import android.provider.BaseColumns
 import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.genrescollection.GenresCollection
+import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
+import org.eu.nl.syu.yareader.image.CoverImageUtils
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
@@ -396,10 +398,11 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             // No books found with this metadata
             return false
         }
+        val storedData = data?.let { CoverImageUtils.limitSize(it) }
         var res = false
         try {
             db.beginTransaction()
-            if (null == data) {
+            if (null == storedData) {
                 db.execSQL(
                     "DELETE FROM ${DBContract.BookCoverTable.TABLE_NAME} " +
                             "WHERE ${DBContract.BookCoverTable.COLUMN_NAME_BOOK}=$bookId"
@@ -426,7 +429,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                                 "VALUES ($bookId, ?)"
                     )
                 }
-                stmt.bindBlob(1, data)
+                stmt.bindBlob(1, storedData)
                 res = (1 == stmt.executeUpdateDelete())
                 if (res)
                     db.setTransactionSuccessful()
@@ -627,10 +630,27 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadRecentBooks() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return resList
+    }
+
+    /**
+     * @return paths of all books in the library
+     */
+    fun loadBookPaths(): Set<String> {
+        val paths = HashSet<String>()
+        try {
+            db.rawQuery(
+                "SELECT ${DBContract.BookTable.COLUMN_NAME_FILEPATH} FROM ${DBContract.BookTable.TABLE_NAME}",
+                null
+            ).use { rs ->
+                while (rs.moveToNext())
+                    paths.add(rs.getString(0))
+            }
+        } catch (e: SQLException) {
+            log.error("loadBookPaths() error", e)
+        }
+        return paths
     }
 
     fun loadMissingBooks(): Collection<BookInfo>? {
@@ -651,9 +671,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadMissingBooks() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return if (resList.isEmpty()) null else resList
     }
 
@@ -1001,9 +1019,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadBookList() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return resList
     }
 
@@ -1151,12 +1167,14 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             condition.append("%")
             joinClause.append(" LEFT JOIN ${DBContract.BookAuthorTable.TABLE_NAME} ON")
             joinClause.append(" ${DBContract.BookAuthorTable.TABLE_NAME}.${DBContract.BookAuthorTable.COLUMN_NAME_BOOK}=${DBContract.BookTable.TABLE_NAME}.${BaseColumns._ID}")
-            joinClause.append(" INNER JOIN ${DBContract.AuthorTable.TABLE_NAME} ON")
+            // Books without an author must be found too
+            joinClause.append(" LEFT JOIN ${DBContract.AuthorTable.TABLE_NAME} ON")
             joinClause.append(" ${DBContract.AuthorTable.TABLE_NAME}.${BaseColumns._ID}=${DBContract.BookAuthorTable.TABLE_NAME}.${DBContract.BookAuthorTable.COLUMN_NAME_AUTHOR}")
+            val pattern = DatabaseUtils.sqlEscapeString(condition.toString())
             whereClause.append("WHERE")
-            whereClause.append(" ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE '$condition' OR")
-            whereClause.append(" ${DBContract.BookTable.COLUMN_NAME_TITLE} LIKE '$condition' OR")
-            whereClause.append(" ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE '$condition'")
+            whereClause.append(" ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE $pattern OR")
+            whereClause.append(" ${DBContract.BookTable.COLUMN_NAME_TITLE} LIKE $pattern OR")
+            whereClause.append(" ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE $pattern")
         }
         var sortingEnabled = true
         when (sorting.sortType) {
@@ -1186,9 +1204,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadBookList() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return resList
     }
 
@@ -2292,9 +2308,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             var unsupportedGenresChanged = true
             val fileInfo = bookInfo.fileInfo
             val oldValue = BookInfo()
+            val isStoredBookUnknownToCaller = null == bookInfo.id
 
             var found = false
-            var foundByFingerprint = false
             if (null != bookInfo.id) {
                 if (findBookBy(
                         oldValue,
@@ -2312,7 +2328,6 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     )
                 ) {
                     found = true
-                    foundByFingerprint = true
                 }
             }
             // There is no need to use findBooksBy() here as there is a chance of overwriting an existing entry
@@ -2329,17 +2344,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 // found, updating
                 if (null == bookInfo.id && null != oldValue.id)
                     bookInfo.id = oldValue.id
-                // When found by fingerprint (file was moved), preserve user's metadata
-                // (rating, readingStatus, extraData) and bookmarks from the existing entry
-                if (foundByFingerprint) {
-                    log.debug("book found by fingerprint, preserving user metadata: '${fileInfo.pathNameWA}'")
-                    bookInfo.rating = oldValue.rating
-                    bookInfo.readingStatus = oldValue.readingStatus
-                    bookInfo.extraData = oldValue.extraData
-                    // Preserve bookmarks from existing entry
-                    for (bm in oldValue.allBookmarks) {
-                        bookInfo.addBookmark(Bookmark(bm))
-                    }
+                if (isStoredBookUnknownToCaller) {
+                    log.debug("book is already stored, preserving reading data: '${fileInfo.pathNameWA}'")
+                    loadBookmarks(oldValue)
+                    keepReadingData(bookInfo, oldValue)
                 }
                 if (bookInfo != oldValue) {
                     log.debug("updating book '${fileInfo.pathNameWA}'")
@@ -2423,6 +2431,31 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         return false
     }
 
+    /**
+     * Fill in everything the reader has stored about the book and the new record does not have.
+     * Bookmarks missing in the saved record are deleted, so they must be carried over too.
+     */
+    private fun keepReadingData(bookInfo: BookInfo, stored: BookInfo) {
+        if (0 == bookInfo.rating)
+            bookInfo.rating = stored.rating
+        if (BookInfo.ReadingStatus.NONE == bookInfo.readingStatus)
+            bookInfo.readingStatus = stored.readingStatus
+        if (null == bookInfo.extraData)
+            bookInfo.extraData = stored.extraData
+        if (0 == bookInfo.flags)
+            bookInfo.flags = stored.flags
+        if (0 == bookInfo.domVersion)
+            bookInfo.domVersion = stored.domVersion
+        if (0 == bookInfo.blockRenderingFlags)
+            bookInfo.blockRenderingFlags = stored.blockRenderingFlags
+        if (bookInfo.fileInfo.lastAccessTime < stored.fileInfo.lastAccessTime)
+            bookInfo.fileInfo.lastAccessTime = stored.fileInfo.lastAccessTime
+        if (null == bookInfo.lastPosition)
+            stored.lastPosition?.let { bookInfo.setLastPosition(Bookmark(it)) }
+        for (i in 0 until stored.bookmarkCount)
+            bookInfo.addBookmark(Bookmark(stored.getBookmark(i)))
+    }
+
     private fun saveBookmark(bookId: Long, bm: Bookmark): Boolean {
         log.debug("saving bookmark id=${bm.id}, bookId=$bookId, pos=${bm.startPos}")
         var oldValue = Bookmark()
@@ -2456,6 +2489,36 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             false
         }
+    }
+
+    /**
+     * Load bookmarks of many books with a single query instead of one query per book.
+     */
+    private fun loadBookmarksOfAll(books: Collection<BookInfo>) {
+        if (books.size < BULK_BOOKMARKS_THRESHOLD) {
+            for (bi in books)
+                loadBookmarks(bi)
+            return
+        }
+        val bookmarks = HashMap<Long, ArrayList<Bookmark>>()
+        try {
+            db.rawQuery(
+                "${DBContract.BookmarkTable.SQL_QUERY_ALL} ORDER BY" +
+                        " ${DBContract.BookmarkTable.COLUMN_NAME_PERCENT}," +
+                        " ${DBContract.BookmarkTable.COLUMN_NAME_TYPE}",
+                null
+            ).use { rs ->
+                while (rs.moveToNext()) {
+                    val bm = Bookmark()
+                    readBookmarkFromCursor(bm, rs)
+                    bookmarks.getOrPut(rs.getLong(1)) { ArrayList() }.add(bm)
+                }
+            }
+        } catch (e: SQLException) {
+            log.error("loadBookmarksOfAll() error", e)
+        }
+        for (bi in books)
+            bookmarks[bi.id]?.let { bi.setBookmarks(it) }
     }
 
     private fun loadBookmarks(list: ArrayList<Bookmark>, condition: String): Boolean {
@@ -2682,9 +2745,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         } catch (e: SQLException) {
             log.error("loadAllReadingInfo() error", e)
         }
-        for (bi in resList) {
-            loadBookmarks(bi)
-        }
+        loadBookmarksOfAll(resList)
         return if (resList.isEmpty()) null else resList
     }
 
@@ -2698,7 +2759,11 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
      *                  in the import are preserved.
      * @return true if at least one book was restored
      */
-    fun restoreReadingInfo(books: Collection<BookInfo>, mergeMode: Boolean = false): Boolean {
+    fun restoreReadingInfo(
+        books: Collection<BookInfo>,
+        mergeMode: Boolean = false,
+        sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry> = emptyList()
+    ): Boolean {
         var successCount = 0
         try {
             db.beginTransaction()
@@ -2711,6 +2776,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     for (existing in existingList) {
                         existing.readingStatus = book.readingStatus
                         existing.rating = book.rating
+                        restoreDescription(existing, book)
                         if (mergeMode) {
                             mergeBookmarks(existing, book)
                         } else {
@@ -2731,6 +2797,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     }
                 }
             }
+            restoreReadingSessions(sessions)
             db.setTransactionSuccessful()
         } catch (e: Exception) {
             log.error("restoreReadingInfo() failed", e)
@@ -2739,6 +2806,55 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             db.endTransaction()
         }
         return successCount > 0
+    }
+
+    /** What the user may have edited comes from [imported]; an export can also be made without it. */
+    private fun restoreDescription(existing: BookInfo, imported: BookInfo) {
+        if (!imported.title.isNullOrBlank())
+            existing.title = imported.title
+        if (!imported.authors.isNullOrEmpty())
+            existing.authors = imported.authors
+        if (!imported.series.isNullOrBlank()) {
+            existing.series = imported.series
+            existing.seriesNumber = imported.seriesNumber
+        }
+        if (existing.language.isNullOrBlank())
+            existing.language = imported.language
+        if (existing.description.isNullOrBlank())
+            existing.description = imported.description
+    }
+
+    /** Adds the sessions that are not known yet: the same export can be imported more than once. */
+    private fun restoreReadingSessions(sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry>) {
+        if (sessions.isEmpty())
+            return
+        val known = HashSet<Pair<Long, Long>>()
+        db.rawQuery(
+            "SELECT ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}," +
+                    " ${DBContract.ReadingSessionTable.COLUMN_NAME_START_TIME}" +
+                    " FROM ${DBContract.ReadingSessionTable.TABLE_NAME}",
+            null
+        ).use { rs ->
+            while (rs.moveToNext())
+                known.add(Pair(rs.getLong(0), rs.getLong(1)))
+        }
+        var added = 0
+        for ((fingerprint, ofBook) in sessions.groupBy { it.fingerprint }) {
+            val bookId = findBooksByFingerprint(fingerprint)?.firstOrNull()?.id
+            if (bookId == null) {
+                log.warn("no book for ${ofBook.size} reading sessions")
+                continue
+            }
+            for (session in ofBook) {
+                if (known.add(Pair(bookId, session.startTime)) &&
+                    saveReadingSession(
+                        ReadingSession(bookId = bookId, startTime = session.startTime, duration = session.duration)
+                    )
+                )
+                    added++
+            }
+        }
+        log.info("restored $added of ${sessions.size} reading sessions")
     }
 
     /**
@@ -3336,6 +3452,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     }
 
     companion object {
+        private const val BULK_BOOKMARKS_THRESHOLD = 10
         private val log = SRLog.create("dbwrapper")
 
         private fun documentFormatToInt(format: DocumentFormat): Int {

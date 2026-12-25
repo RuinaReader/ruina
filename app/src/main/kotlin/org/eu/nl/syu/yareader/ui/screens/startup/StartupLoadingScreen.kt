@@ -18,47 +18,115 @@
 
 package org.eu.nl.syu.yareader.ui.screens.startup
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.BuildConfig
+import kotlinx.coroutines.delay
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.screens.loading.LoadingProgressPresentation
-import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreen
-import org.eu.nl.syu.yareader.ui.screens.loading.LoadingScreenDefaults
-import org.eu.nl.syu.yareader.ui.screens.loading.startupLoadingSteps
-import org.eu.nl.syu.yareader.viewmodel.StartupPhase
+import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.StartupUiState
 
+/**
+ * What stands still while the app starts: usually hidden behind the opening book, and seen when
+ * animations are off, after a rotation, or when starting failed.
+ *
+ * @param showBook the closed book of the launch window; without it the screen stays plain.
+ */
 @Composable
 fun StartupLoadingScreen(
     state: StartupUiState,
+    showBook: Boolean,
+    onRetry: () -> Unit,
     onExitRequested: () -> Unit
 ) {
-    LoadingScreen(
-        title = stringResource(R.string.app_name),
-        state = state,
-        steps = if (state.isFailed) emptyList() else startupLoadingSteps(storageEnabled = BuildConfig.ENABLE_INT_FM),
-        progressPresentation = if (state.isFailed) {
-            LoadingProgressPresentation.Hidden
-        } else {
-            LoadingProgressPresentation.IndicatorOnly
-        },
-        isCompletePhase = { it == StartupPhase.Ready },
-        isFailedPhase = { it == StartupPhase.Failed },
-        showStepBackground = true,
-        stepIconSize = LoadingScreenDefaults.StartupStepIconSize,
-        contentPadding = LoadingScreenDefaults.StartupContentPadding
+    val desk = if (showBook || state.isFailed) colorResource(R.color.startup_desk) else MaterialTheme.colorScheme.background
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(desk),
+        contentAlignment = Alignment.Center
     ) {
         if (state.isFailed) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onExitRequested) {
-                    Text(text = stringResource(R.string.action_exit))
-                }
+            StartupFailedMessage(state.errorMessage, onRetry, onExitRequested)
+        } else if (showBook) {
+            Image(
+                painter = painterResource(R.drawable.startup_cover),
+                contentDescription = stringResource(R.string.loading),
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.size(
+                    dimensionResource(R.dimen.startup_book_width), dimensionResource(R.dimen.startup_book_height)
+                )
+            )
+        } else {
+            var isSlow by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                delay(700)
+                isSlow = true
+            }
+            if (isSlow) CircularProgressIndicator()
+        }
+    }
+}
+
+@Composable
+private fun StartupFailedMessage(details: String?, onRetry: () -> Unit, onExitRequested: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .padding(24.dp)
+            .widthIn(max = 460.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.startup_failed_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontFamily = Literata
+            )
+            Text(text = stringResource(R.string.startup_failed_message), style = MaterialTheme.typography.bodyLarge)
+            if (!details.isNullOrBlank()) {
+                Text(
+                    text = details,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(onClick = onRetry) { Text(stringResource(R.string.startup_retry)) }
+                TextButton(onClick = onExitRequested) { Text(stringResource(R.string.action_exit)) }
             }
         }
     }

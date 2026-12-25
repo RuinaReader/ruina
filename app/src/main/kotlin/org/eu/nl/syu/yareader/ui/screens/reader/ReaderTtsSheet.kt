@@ -23,13 +23,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -55,65 +67,58 @@ fun ReaderTtsSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 28.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = stringResource(R.string.action_read_aloud),
-            style = MaterialTheme.typography.headlineSmall
-        )
-
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Button(onClick = onPlayPause, modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (state.isSpeaking) {
-                        stringResource(R.string.pause_reading)
-                    } else {
-                        stringResource(R.string.start_reading)
-                    }
+            IconButton(onClick = onPrev, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Filled.SkipPrevious, stringResource(R.string.back_to_previous), Modifier.size(34.dp))
+            }
+            FilledIconButton(onClick = onPlayPause, modifier = Modifier.size(84.dp)) {
+                Icon(
+                    if (state.isSpeaking) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    stringResource(if (state.isSpeaking) R.string.pause_reading else R.string.start_reading),
+                    Modifier.size(44.dp)
                 )
             }
-            OutlinedButton(onClick = onPrev, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.back_to_previous))
-            }
-            OutlinedButton(onClick = onNext, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.skip_to_next))
+            IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Filled.SkipNext, stringResource(R.string.skip_to_next), Modifier.size(34.dp))
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(onClick = onOpenOptions, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.open_options))
-            }
-            OutlinedButton(onClick = onStopAndClose, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.stop_and_close))
-            }
+        SliderRow(Icons.AutoMirrored.Outlined.VolumeUp, stringResource(R.string.volume_arg, volumePercent)) {
+            Slider(
+                value = safeVolume.toFloat(),
+                onValueChange = { onSetVolume(it.roundToInt().coerceIn(0, safeMaxVolume)) },
+                valueRange = 0f..safeMaxVolume.toFloat()
+            )
+        }
+        SliderRow(Icons.Outlined.Speed, stringResource(R.string.rate_arg, safeSpeechRate)) {
+            Slider(
+                value = safeSpeechRate,
+                onValueChange = { onSetSpeechRate(it.coerceIn(0.3f, 3.5f)) },
+                valueRange = 0.3f..3.5f
+            )
         }
 
-        Text(
-            text = stringResource(R.string.volume_arg, volumePercent),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Slider(
-            value = safeVolume.toFloat(),
-            onValueChange = { onSetVolume(it.roundToInt().coerceIn(0, safeMaxVolume)) },
-            valueRange = 0f..safeMaxVolume.toFloat()
-        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onOpenOptions) { Text(stringResource(R.string.open_options)) }
+            TextButton(onClick = onStopAndClose) { Text(stringResource(R.string.stop_and_close)) }
+        }
+    }
+}
 
-        Text(
-            text = stringResource(R.string.rate_arg, safeSpeechRate),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Slider(
-            value = safeSpeechRate,
-            onValueChange = { onSetSpeechRate(it.coerceIn(0.3f, 3.5f)) },
-            valueRange = 0.3f..3.5f
-        )
+@Composable
+private fun SliderRow(icon: ImageVector, label: String, slider: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Text(text = label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            slider()
+        }
     }
 }

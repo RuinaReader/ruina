@@ -108,6 +108,19 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
     }
 
     /**
+     * Stop current animation and run a block while no frame is being rendered.
+     */
+    fun stopAnimationAndRun(block: () -> Unit) {
+        synchronized(mSyncObject) {
+            mAnimation = null
+            block()
+        }
+        synchronized(mWaitObject) {
+            mWaitObject.notifyAll()
+        }
+    }
+
+    /**
      * Returns animation status.
      *
      * @return animation status, true if animation is active, false - otherwise.

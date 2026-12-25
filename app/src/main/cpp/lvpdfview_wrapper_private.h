@@ -35,6 +35,7 @@ public:
   ~LVPdfViewWrapperPrivate();
 
   bool loadDocument(const lString32 &fileName);
+  bool loadDocument(LVStreamRef stream, const lString32 &name);
   void resize(int width, int height);
   void draw(LVDrawBuf &drawBuf, bool invertColors = false);
   bool processCommand(int command, int param);
@@ -42,7 +43,13 @@ public:
   bool isDocumentOpened() const;
   int getPageCount() const;
   int getCurrentPage() const;
+  int getWidth() const;
+  int getHeight() const;
+  int getScrollX() const;
+  int getScrollY() const;
   lString32 getFilePath() const;
+  lUInt64 getFileSize() const;
+  lString32 getFileHash() const;
 
   void close();
 

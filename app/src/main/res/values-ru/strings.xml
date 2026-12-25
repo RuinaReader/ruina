@@ -114,7 +114,7 @@
     <string name="action_increase_text_size">Увеличить размер текста</string>
     <string name="text_color">Цвет текста</string>
     <string name="background_style">Стиль фона</string>
-    <string name="image">изображение</string>
+    <string name="image">Изображение</string>
     <string name="background_image">Фоновое изображение</string>
     <string name="allow_embedded_document_styles">Разрешить встроенные стили документа</string>
     <string name="allow_embedded_document_fonts">Разрешить встроенные шрифты документа</string>
@@ -183,6 +183,9 @@
     <string name="specify_bottom_indent">Указать нижний отступ</string>
     <string name="increase_bottom_indent">Увеличить нижний отступ</string>
     <string name="format_number_px">%d px</string>
+    <string name="bookmarks_empty_title">Закладок пока нет</string>
+    <string name="bookmarks_empty_message">Отметьте страницу этой книги, и она появится здесь.</string>
+    <string name="bookmarks_empty_all_message">Отметьте страницу во время чтения, и она появится здесь.</string>
     <string name="format_number_percent">%d %%</string>
     <string name="format_font_size_str_pt">%s пт</string>
     <string name="format_font_spec">%1$s; %2$s пт</string>
@@ -541,4 +544,67 @@
     <string name="tap_zone_select_action">Выберите действие для зоны %d</string>
     <string name="zone_label">Зона %d</string>
     <string name="action_show_tap_zones">Показать зоны нажатия</string>
+
+    <!-- Startup: one line on every page of the picture book -->
+    <string-array name="startup_story">
+        <item>Однажды поздним вечером</item>
+        <item>кто-то вышел из дома с фонарём</item>
+        <item>искать тихое место для чтения.</item>
+        <item>За холмом,</item>
+        <item>за последними деревьями,</item>
+        <item>кто-то оставил свет в окне.</item>
+    </string-array>
+    <string name="book_colors">Из вашей книги</string>
+    <string name="opening_animation">Анимация открытия</string>
+    <string name="opening_animation_all">История и книги</string>
+    <string name="opening_animation_books">Только книги</string>
+    <string name="opening_animation_off">Выключена</string>
+    <string name="startup_retry">Попробовать снова</string>
+    <string name="startup_failed_title">Не удалось открыть библиотеку</string>
+    <string name="startup_failed_message">Ваши книги и прогресс чтения остались на устройстве.</string>
+
+    <!-- Home -->
+    <string name="home_also_open">Также открыты</string>
+    <string name="home_this_week">Эта неделя</string>
+    <string name="home_continue_reading">Продолжить чтение</string>
+    <string name="home_page_of">Страница %1$d из %2$d</string>
+    <string name="home_choose_book">Выбрать книгу</string>
+    <string name="reading_time_hours_minutes">%1$d ч %2$d мин</string>
+    <string name="reading_time_minutes">%1$d мин</string>
+    <plurals name="library_series_books">
+        <item quantity="one">%1$d книга</item>
+        <item quantity="few">%1$d книги</item>
+        <item quantity="many">%1$d книг</item>
+        <item quantity="other">%1$d книги</item>
+    </plurals>
+
+    <!-- The page of a book -->
+    <string name="book_where_you_stopped">Где вы остановились</string>
+    <string name="book_read_again">Читать снова</string>
+    <string name="book_continue_from_page">Продолжить со страницы %1$d</string>
+    <string name="book_start_reading">Начать чтение</string>
+    <string name="book_edit">Изменить</string>
+
+    <!-- The menu and the text settings of the reader -->
+    <string name="reader_text_settings">Текст</string>
+    <string name="reader_add_bookmark">Закладка</string>
+    <string name="reader_paper_white">Белая</string>
+    <string name="reader_paper_cream">Кремовая</string>
+    <string name="reader_paper_sepia">Сепия</string>
+    <string name="reader_paper_grey">Серая</string>
+    <string name="reader_paper_night">Ночь</string>
+    <string name="reader_paper_black">Чёрная</string>
+    <string name="reader_margins">Поля</string>
+    <string name="reader_smaller_text">Мельче</string>
+    <string name="reader_larger_text">Крупнее</string>
+    <string name="reader_all_text_settings">Все настройки текста</string>
+    <string name="reader_tab_colors">Цвета</string>
+    <string name="reader_tab_font">Шрифт</string>
+    <string name="reader_tab_rendering">Отрисовка</string>
+    <string name="reader_tab_header">Заголовок</string>
+    <string name="reader_tab_document">Документ</string>
+    <string name="incognito_mode_summary">То, что вы сейчас читаете, не запоминается</string>
+    <string name="onboarding_chapter">Глава %1$d</string>
+    <string name="reader_own_style">Собственный стиль книги</string>
+    <string name="reader_own_style_summary">Отключите, если эта книга не принимает ваш шрифт или интервалы</string>
 </resources>

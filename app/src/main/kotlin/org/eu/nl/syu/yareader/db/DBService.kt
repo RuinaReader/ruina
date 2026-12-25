@@ -30,6 +30,7 @@ import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
 import android.os.Handler
 import android.os.IBinder
+import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -55,6 +56,10 @@ class DBService : AbstractService("db") {
 
     interface StringResultCallback {
         fun onResult(result: String)
+    }
+
+    interface BookPathsCallback {
+        fun onBookPathsLoaded(paths: Set<String>)
     }
 
     interface BookSearchCallback {
@@ -866,6 +871,7 @@ class DBService : AbstractService("db") {
     internal fun restoreReadingInfo(
         books: Collection<BookInfo>,
         mergeMode: Boolean,
+        sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry>,
         callback: BooleanResultCallback?,
         callerHandler: Handler
     ) {
@@ -873,7 +879,7 @@ class DBService : AbstractService("db") {
         postTask(object : AbstractTask("restoreReadingInfo") {
             override fun work() {
                 synchronized(mLocker) {
-                    mDB?.let { res = it.restoreReadingInfo(books, mergeMode) }
+                    mDB?.let { res = it.restoreReadingInfo(books, mergeMode, sessions) }
                         ?: throw RuntimeException("Database connection is null")
                 }
             }
@@ -950,6 +956,23 @@ class DBService : AbstractService("db") {
                 }
             })
         }
+    }
+
+    fun loadBookPaths(callback: BookPathsCallback, callerHandler: Handler) {
+        var paths: Set<String> = emptySet()
+        postTask(object : AbstractTask("loadBookPaths") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { paths = it.loadBookPaths() }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        postTask(object : AbstractTask("loadBookPaths.result") {
+            override fun work() {
+                sendTask(callerHandler) { callback.onBookPathsLoaded(paths) }
+            }
+        })
     }
 
     fun loadMissingBooks(callback: BooksLoadingCallback, callerHandler: Handler) {

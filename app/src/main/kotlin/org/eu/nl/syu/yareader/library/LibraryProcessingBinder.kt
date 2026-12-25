@@ -40,9 +40,13 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
 
     enum class ItemStatus {
         Ok,
+        Updated,
         Unprocessed,
         UnsupportedType,
         Failed,
+        ReadFailed,
+        SaveFailed,
+        PdfNotSupported,
         SkippedCopy,
         Excluded
     }
@@ -124,8 +128,12 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
         service.indexFolder(folderPath)
     }
 
-    fun indexFolderUri(folderUri: Uri, forceImport: Boolean = false) {
-        service.indexFolderUri(folderUri, forceImport)
+    /**
+     * Add the books from the sync folder to the library.
+     * @param forceImport read again the books that are already in the library
+     */
+    fun syncFolder(treeUri: Uri, forceImport: Boolean = false) {
+        service.syncFolder(treeUri, forceImport)
     }
 
     fun importFonts(folderUri: Uri) {

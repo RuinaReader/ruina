@@ -340,10 +340,10 @@ class BookInfo() : Parcelable {
 
     fun setLastPosition(position: Bookmark) {
         synchronized(this) {
-            if (lastPosition != null) {
-                if (position.startPos != null && position.startPos == lastPosition!!.startPos)
+            lastPosition?.let {
+                if (position.startPos != null && position.startPos == it.startPos && !position.isNewLayoutOf(it))
                     return  // not changed
-                position.id = lastPosition!!.id
+                position.id = it.id
             }
             lastPosition = position
             if (fileInfo.lastAccessTime < lastPosition!!.timeStamp)

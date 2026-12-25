@@ -41,7 +41,6 @@
 #include <algorithm>
 #include <ctime>
 #include <string>
-#include <sys/stat.h>
 #include <vector>
 
 #include <crimageinfo.h>
@@ -57,6 +56,19 @@ static bool isPdfFileName(const lString32 &fileName) {
 }
 
 #ifdef CR_HAS_POPPLER
+// Saved position in a PDF document: the prefix and the page number, from 0
+#define PDF_POSITION_PREFIX "pdf:"
+#define PDF_POSITION_PREFIX_LEN 4
+
+// The page header is drawn by LVDocView, which knows nothing about the PDF
+static void setPdfHeaderTitle(LVDocView *doc, const lString32 &fileName) {
+  CRPropRef props = doc->getDocProps();
+  if (props.isNull())
+    return;
+  props->setString(DOC_PROP_TITLE, LVExtractFilenameWithoutExtension(fileName));
+  props->setString(DOC_PROP_AUTHORS, lString32::empty_str);
+}
+
 static int getPdfPercent(const LVPdfViewWrapperPrivate *pdfView) {
   const int pageCount = pdfView->getPageCount();
   const int currentPage = pdfView->getCurrentPage();
@@ -71,7 +83,8 @@ static int getPdfPercent(const LVPdfViewWrapperPrivate *pdfView) {
 }
 
 static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
-                              LVPdfViewWrapperPrivate *pdfView) {
+                              LVPdfViewWrapperPrivate *pdfView,
+                              bool updatePath) {
   CRObjectAccessor bookinfo(env_, jinfo);
 
   const lString32 filePath = pdfView->getFilePath();
@@ -101,7 +114,9 @@ static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
   CRObjectAccessor fileinfo(
       env_, CRFieldAccessor(bookinfo, "fileInfo", "L" MODELS_PACKAGE_SIG "/FileInfo;")
                 .getObject());
-  CRStringField(fileinfo, "fingerprint").set(lString32::empty_str);
+  CRStringField(fileinfo, "fingerprint").set(pdfView->getFileHash());
+  if (!updatePath)
+    return;
   CRStringField(fileinfo, "pathName").set(filePath);
   CRStringField(fileinfo, "fileName").set(fileName);
   CRStringField(fileinfo, "dirPath").set(LVExtractPath(filePath, false));
@@ -109,11 +124,7 @@ static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
   CRStringField(fileinfo, "archiveName").setObject(nullptr);
   CRLongField(fileinfo, "arcSize").set(0);
   CRLongField(fileinfo, "packSize").set(0);
-
-  struct stat st;
-  const std::string filePathUtf8 = UnicodeToUtf8(filePath).c_str();
-  CRLongField(fileinfo, "size")
-      .set((stat(filePathUtf8.c_str(), &st) == 0) ? st.st_size : 0);
+  CRLongField(fileinfo, "size").set((jlong)pdfView->getFileSize());
 }
 #endif // CR_HAS_POPPLER
 
@@ -168,6 +179,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
       return JNI_FALSE;
     }
     wrapper->setPdfView(pdfView);
+    setPdfHeaderTitle(doc, filename);
     return JNI_TRUE;
 #else
     CRLog::error("PDF support not available, cannot load %s", LCSTR(filename));
@@ -175,6 +187,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
 #endif
   }
 
+  wrapper->closePdf();
   LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
   CRLog::info("Loading document %s", LCSTR(filename));
   auto res = doc->LoadDocument(filename.c_str(), metadataOnly != JNI_FALSE);
@@ -214,6 +227,29 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native(
   auto *doc = wrapper->getDocView();
   LVStreamRef stream = env.jbyteArrayToStream(jbuff);
   lString32 streamName = env.fromJavaString(jStreamName);
+
+  if (isPdfFileName(streamName)) {
+#ifdef CR_HAS_POPPLER
+    CRLog::info("Loading PDF document data %s", LCSTR(streamName));
+    wrapper->closeBook();
+    auto *pdfView = new LVPdfViewWrapperPrivate();
+    pdfView->resize(doc->GetWidth(), doc->GetHeight());
+    if (!pdfView->loadDocument(stream, streamName)) {
+      delete pdfView;
+      CRLog::error("PDF document data %s was not loaded", LCSTR(streamName));
+      return JNI_FALSE;
+    }
+    wrapper->setPdfView(pdfView);
+    setPdfHeaderTitle(doc, streamName);
+    return JNI_TRUE;
+#else
+    CRLog::error("PDF support not available, cannot load %s",
+                 LCSTR(streamName));
+    return JNI_FALSE;
+#endif
+  }
+
+  wrapper->closePdf();
   LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
   CRLog::info("Loading binary document data %s", LCSTR(streamName));
   auto res = doc->LoadDocument(stream, streamName.c_str(), metadataOnly);
@@ -363,7 +399,8 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getCurrentPageBookmark_1nati
     const int pageCount = pdfView->getPageCount();
     lString32 pageText = cs32("Page ") + lString32::itoa(pageNo + 1) +
                          cs32(" / ") + lString32::itoa(pageCount);
-    CRStringField(acc, "startPos").set(cs32("pdf:") + lString32::itoa(pageNo));
+    CRStringField(acc, "startPos")
+        .set(cs32(PDF_POSITION_PREFIX) + lString32::itoa(pageNo));
     CRStringField(acc, "endPos").set(lString32::empty_str);
     CRStringField(acc, "titleText").set(pageText);
     CRStringField(acc, "posText").set(pageText);
@@ -420,6 +457,32 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getCurrentPageBookmark_1nati
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    getPageText_native
+ * Signature: (JI)Ljava/lang/String;
+ */
+JNIEXPORT jstring JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getPageText_1native(
+    JNIEnv *_env, jobject _this, jlong instance, jint maxLength) {
+  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+#ifdef CR_HAS_POPPLER
+  if (wrapper->isPdfDocumentOpened())
+    return nullptr;
+#endif
+  auto *doc = wrapper->getDocView();
+  if (!doc->isDocumentOpened())
+    return nullptr;
+  LVDocViewCallbackJNIBridge callback(_env, doc, _this);
+  doc->getMutex().lock();
+  LVRef<ldomXRange> range = doc->getPageDocumentRange(-1);
+  doc->getMutex().unlock();
+  if (range.isNull())
+    return nullptr;
+  CRJNIEnv env(_env);
+  return env.toJavaString(range->getRangeText('\n', maxLength));
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getPositionProps_native
  * Signature:
  * (Ljava/lang/String;Z)Lorg.eu.nl.syu.yareader/PositionProperties;
@@ -439,11 +502,14 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getPositionProps_1native(
     CRObjectAccessor v(_env, obj);
     int pageNo = pdfView->getCurrentPage();
     int pageCount = pdfView->getPageCount();
-    CRIntField(v, "x").set(0);
-    CRIntField(v, "y").set(pageNo);
-    CRIntField(v, "fullHeight").set(std::max(1, pageCount));
-    CRIntField(v, "pageHeight").set(1);
-    CRIntField(v, "pageWidth").set(1);
+    // Page turn animations need the real size in pixels
+    const int width = std::max(1, pdfView->getWidth());
+    const int height = std::max(1, pdfView->getHeight());
+    CRIntField(v, "x").set(pdfView->getScrollX());
+    CRIntField(v, "y").set(pageNo * height + pdfView->getScrollY());
+    CRIntField(v, "fullHeight").set(std::max(1, pageCount) * height);
+    CRIntField(v, "pageHeight").set(height);
+    CRIntField(v, "pageWidth").set(width);
     CRIntField(v, "pageNo").set(pageNo);
     CRIntField(v, "pageCount").set(pageCount);
     CRIntField(v, "pageMode").set(1);
@@ -669,6 +735,18 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_goToPosition_1native(
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
   CRJNIEnv env(env_);
+#ifdef CR_HAS_POPPLER
+  if (wrapper->isPdfDocumentOpened()) {
+    // See getCurrentPageBookmark_native()
+    const lString32 position = env.fromJavaString(jxPath);
+    int pageNo = 0;
+    if (!position.startsWith(PDF_POSITION_PREFIX) ||
+        !position.substr(PDF_POSITION_PREFIX_LEN).atoi(pageNo))
+      return JNI_FALSE;
+    wrapper->getPdfView()->processCommand(DCMD_GO_PAGE, pageNo);
+    return JNI_TRUE;
+  }
+#endif
   if (!doc->isDocumentOpened())
     return JNI_FALSE;
   LVDocViewCallbackJNIBridge callback(env_, doc, this_);
@@ -800,8 +878,8 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_updateBookInfo_1native(
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
 #ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
-    CR_UNUSED2(this_, updatePath);
-    updatePdfBookInfo(env_, jinfo, wrapper->getPdfView());
+    updatePdfBookInfo(env_, jinfo, wrapper->getPdfView(),
+                      updatePath != JNI_FALSE);
     return;
   }
 #endif

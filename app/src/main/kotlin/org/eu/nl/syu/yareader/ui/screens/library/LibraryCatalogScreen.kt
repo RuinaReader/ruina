@@ -16,8 +16,29 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
+import org.eu.nl.syu.yareader.ui.components.book.SHELF_RATIO
+import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
+import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
+import org.eu.nl.syu.yareader.ui.components.book.bookPlace
+import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,12 +53,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -60,6 +78,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,12 +98,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
@@ -101,6 +122,41 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+
+/**
+ * Scrollable, so that the library can be refreshed by pulling down here too.
+ */
+@Composable
+private fun EmptyCatalogMessage(isLibraryEmpty: Boolean, onOpenImport: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 32.dp, vertical = 96.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(
+                if (isLibraryEmpty) R.string.library_empty_title else R.string.library_no_matches_title
+            ),
+            style = MaterialTheme.typography.titleLarge
+        )
+        Text(
+            text = stringResource(
+                if (isLibraryEmpty) R.string.library_empty_message else R.string.library_no_matches_message
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        if (isLibraryEmpty) {
+            FilledTonalButton(onClick = onOpenImport) {
+                Text(stringResource(R.string.library_empty_action))
+            }
+        }
+    }
+}
 
 private data class CatalogListEntry(
     val selectionKey: String,
@@ -121,7 +177,8 @@ fun LibraryCatalogScreen(
     onOpenBookInfo: (BookInfo) -> Unit,
     onOpenSeries: (BookInfo) -> Unit,
     onDeleteBooks: (Collection<BookInfo>) -> Unit,
-    onSelectionModeChanged: (Boolean) -> Unit
+    onSelectionModeChanged: (Boolean) -> Unit,
+    onOpenImport: () -> Unit
 ) {
     val books by viewModel.catalogBooks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -130,7 +187,6 @@ fun LibraryCatalogScreen(
     val filters by viewModel.filters.collectAsState()
     val allBooks by viewModel.allBooks.collectAsState()
     val focusManager = LocalFocusManager.current
-    val density = LocalDensity.current
     val activeFilterCount = filters.size
     val catalogEntries = remember(books, allBooks) { buildCatalogEntries(books, allBooks) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -159,20 +215,6 @@ fun LibraryCatalogScreen(
                     Text(stringResource(R.string.action_keep_in_library))
                 }
             }
-        )
-    }
-
-    LaunchedEffect(books, bookCoverManager, density) {
-        val manager = bookCoverManager ?: return@LaunchedEffect
-        val (coverWidthPx, coverHeightPx) = LibraryUiDefaults.coverRequestSizePx(
-            density,
-            LibraryUiDefaults.CATALOG_COVER_HEIGHT
-        )
-        manager.warmUpBookCoverDrawables(
-            books,
-            coverWidthPx,
-            coverHeightPx,
-            maxCount = LibraryUiDefaults.COVER_WARMUP_MAX_ITEMS
         )
     }
 
@@ -408,27 +450,41 @@ fun LibraryCatalogScreen(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
+            } else if (books.isEmpty()) {
+                EmptyCatalogMessage(
+                    isLibraryEmpty = allBooks.isEmpty(),
+                    onOpenImport = onOpenImport
+                )
             } else {
-                LazyColumn(
+                // Three covers next to each other on a phone, five on a tablet held upright
+                val wide = LocalConfiguration.current.screenWidthDp >= 600
+                LazyVerticalGrid(
+                    // The rows above and below stay ready, so that a flick doesn't have to wait for them
+                    state = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(aheadFraction = .6f, behindFraction = .4f)),
+                    columns = GridCells.Adaptive(if (wide) 132.dp else 100.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 16.dp,
-                        bottom = if (isSelectionMode) 96.dp else 16.dp
+                        start = if (wide) 32.dp else 18.dp,
+                        end = if (wide) 32.dp else 18.dp,
+                        top = 20.dp,
+                        // The last row must be able to leave the button (or the bar) behind it
+                        bottom = 104.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (wide) 28.dp else 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    items(catalogEntries, key = { it.selectionKey }) { entry ->
-                        CatalogBookItem(
-                            book = entry.book,
+                    items(catalogEntries, key = { it.selectionKey }, contentType = { it.seriesBooks != null }) { entry ->
+                        CatalogBook(
+                            entry = entry,
                             bookCoverManager = bookCoverManager,
-                            seriesBooks = entry.seriesBooks,
+                            coverWidth = LibraryUiDefaults.shelfCoverWidth(wide),
                             isSelectionMode = isSelectionMode,
                             selected = selectedBookKeys.contains(entry.selectionKey),
-                            onClick = { executeItemTap(entry) },
-                            onLongClick = { selectEntry(entry) },
-                            onSeriesClick = { onOpenSeries(entry.book) }
+                            onClick = {
+                                val isSeries = (entry.seriesBooks?.size ?: 0) > 1
+                                if (isSeries && !isSelectionMode) onOpenSeries(entry.book) else executeItemTap(entry)
+                            },
+                            onLongClick = { selectEntry(entry) }
                         )
                     }
                 }
@@ -471,28 +527,45 @@ fun LibraryCatalogScreen(
     }
 }
 
+/** A book on the shelf, or a whole series as a pile of books. */
 @Composable
-private fun CatalogBookItem(
-    book: BookInfo,
+private fun CatalogBook(
+    entry: CatalogListEntry,
     bookCoverManager: BookCoverManager?,
-    seriesBooks: List<BookInfo>?,
+    coverWidth: Dp,
     isSelectionMode: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onSeriesClick: () -> Unit
-)
-{
-    LibraryBookItem(
-        book = book,
-        bookCoverManager = bookCoverManager,
-        coverHeight = LibraryUiDefaults.CATALOG_COVER_HEIGHT,
-        isSelectionMode = isSelectionMode,
-        selected = selected,
-        onClick = onClick,
-        onLongClick = onLongClick,
-        onSeriesClick = onSeriesClick,
-        seriesBooks = seriesBooks
+    onLongClick: () -> Unit
+) {
+    val book = entry.book
+    val series = entry.seriesBooks?.takeIf { it.size > 1 }
+    val widthPx = with(LocalDensity.current) { coverWidth.roundToPx() }
+    val isSelected = isSelectionMode && selected
+    val cover = rememberShelfCover(book, bookCoverManager, widthPx)
+    val behind = series?.filter { it !== book }?.take(2)?.map { key(it.id) { rememberShelfCover(it, bookCoverManager, widthPx) } }
+    val title = if (series == null) {
+        book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled)
+    } else {
+        book.series.orEmpty().ifEmpty { stringResource(R.string.series) }
+    }
+    val subtitle = when {
+        book.isGhostBook -> stringResource(R.string.file_is_missing_it_may_have_been_deleted)
+        series != null -> pluralStringResource(R.plurals.library_series_books, series.size, series.size)
+        else -> remember(book) { book.authorsToString(", ").trim() }
+    }
+    ShelfBook(
+        cover = cover,
+        behind = behind.orEmpty(),
+        title = title,
+        subtitle = subtitle,
+        readFraction = if (series == null) book.readFraction else null,
+        selected = isSelected,
+        modifier = Modifier
+            .then(if (book.isGhostBook) Modifier.alpha(.5f) else Modifier)
+            .then(if (series == null) Modifier.bookPlace(book, cover, SHELF_RATIO) else Modifier)
+            .combinedClickable(interactionSource = null, indication = LiftIndication, onClick = onClick, onLongClick = onLongClick)
+            .semantics(mergeDescendants = true) { this.selected = isSelected }
     )
 }
 
@@ -522,6 +595,7 @@ private fun buildCatalogEntries(
 ): List<CatalogListEntry> {
     val booksBySeries = groupBooksBySeries(allBooks)
     val entries = ArrayList<CatalogListEntry>(books.size)
+    val listedSeries = HashSet<String>()
     val visibleGroups = books.groupBy { normalizeSeriesName(it.series) }
 
     for (book in books) {
@@ -530,7 +604,7 @@ private fun buildCatalogEntries(
         if (visibleSeriesBooks != null && visibleSeriesBooks.size > 1) {
             val seriesBooks = booksBySeries[seriesName].orEmpty()
             val representative = seriesBooks.firstOrNull { !it.isGhostBook } ?: seriesBooks.firstOrNull() ?: book
-            if (entries.none { it.selectionKey == "series:$seriesName" }) {
+            if (listedSeries.add(seriesName)) {
                 entries.add(CatalogListEntry("series:$seriesName", representative, seriesBooks))
             }
         } else {

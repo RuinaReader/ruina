@@ -25,7 +25,10 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.core.content.edit
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +36,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
+import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
+import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
+import org.eu.nl.syu.yareader.library.LibraryProcessingService
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
@@ -80,19 +87,22 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _currentBook = MutableStateFlow<BookInfo?>(null)
     val currentBook: StateFlow<BookInfo?> = _currentBook.asStateFlow()
 
-    data class HomeHistoryEntry(
-        val bookInfo: BookInfo,
-        val duration: Long,
-        val lastStartTime: Long
-    )
+    /**
+     * The reading time of the current week.
+     *
+     * @property days milliseconds for each day, from the first day of the week.
+     * @property today the index of today in [days].
+     */
+    data class ReadingWeek(val firstDay: Long, val days: List<Long>, val today: Int)
 
-    private val _homeHistoryEntries = MutableStateFlow<List<HomeHistoryEntry>>(emptyList())
-    val homeHistoryEntries: StateFlow<List<HomeHistoryEntry>> = _homeHistoryEntries.asStateFlow()
+    private val _readingWeek = MutableStateFlow<ReadingWeek?>(null)
+    val readingWeek: StateFlow<ReadingWeek?> = _readingWeek.asStateFlow()
 
     private val _homeLoading = MutableStateFlow(false)
     val homeLoading: StateFlow<Boolean> = _homeLoading.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(false)
+    // The library is loaded when the activity resumes: until then it is not known to be empty
+    private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private val _catalogBooks = MutableStateFlow<List<BookInfo>>(emptyList())
@@ -131,6 +141,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val moveFailures: StateFlow<List<BookInfo>> = _moveFailures.asStateFlow()
 
     private val libraryRefreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val refreshing = Mutex()
 
     init {
         dbServiceAccessor.bind()
@@ -140,11 +151,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 refreshLibraryData()
             }
         }
+        viewModelScope.launch {
+            LibraryProcessingService.libraryChanges.collect {
+                requestLibraryRefresh()
+            }
+        }
         loadPersistedSorting()
         loadPersistedFilters()
-        viewModelScope.launch {
-            refreshLibraryData()
-        }
     }
 
     private fun loadPersistedSorting() {
@@ -263,7 +276,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     null
                 }
-                _homeHistoryEntries.value = buildHomeHistoryEntries(dbServiceAccessor.awaitGlobalReadingHistory())
+                _readingWeek.value = buildReadingWeek(dbServiceAccessor.awaitGlobalReadingHistory())
             } finally {
                 _homeLoading.value = false
             }
@@ -335,6 +348,35 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** Shows how far the last books have been read now, without loading the whole library again. */
+    fun refreshAfterReading() {
+        if (_sorting.value.sortType == DBService.BookSortType.SortByLastReadTime) {
+            // The order changes too
+            requestLibraryRefresh()
+            return
+        }
+        viewModelScope.launch(Dispatchers.Default) {
+            // Not at the same time as a full refresh: the later one would bring back what is outdated
+            refreshing.withLock {
+                val recentBooks = dbServiceAccessor.awaitRecentBooks(100)
+                val positions = recentBooks.associate { it.id to it.lastPosition }
+                fun List<BookInfo>.updated() = map { book ->
+                    val position = positions[book.id]
+                    val shown = book.lastPosition
+                    if (position == null || (position.startPos == shown?.startPos && position.percent == shown?.percent)) {
+                        book
+                    } else {
+                        BookInfo(book).apply { setLastPosition(Bookmark(position)) }
+                    }
+                }
+                _recentBooks.value = recentBooks
+                _catalogBooks.update { it.updated() }
+                _allBooks.update { it.updated() }
+            }
+            loadHomeDashboard()
+        }
+    }
+
     fun refreshLibraryMissingState() {
         viewModelScope.launch {
             dbServiceAccessor.awaitRefreshBookFileAvailability()
@@ -343,6 +385,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private suspend fun refreshLibraryData() {
         withContext(Dispatchers.Default) {
+            refreshing.withLock {
             _isLoading.value = true
             try {
                 val query = _searchQuery.value
@@ -354,7 +397,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     dbServiceAccessor.awaitBookList(sort, filter)
                 }
-                val allBooks = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+                // Loading a large library takes time: do not do it twice for the same books
+                val allBooks = if (query.isEmpty() && filter.isEmpty())
+                    catalogBooks
+                else
+                    dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
                 val currentPath = dbServiceAccessor.awaitCurrentBook().trim()
                 val homeCurrentBook = if (currentPath.isNotEmpty()) {
                     val lookupPath = resolveLookupPath(currentPath)
@@ -363,7 +410,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     null
                 }
-                val homeHistoryEntries = buildHomeHistoryEntries(dbServiceAccessor.awaitGlobalReadingHistory())
+                val readingWeek = buildReadingWeek(dbServiceAccessor.awaitGlobalReadingHistory())
 
                 _recentBooks.value = recentBooks
                 _catalogBooks.value = catalogBooks
@@ -376,9 +423,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 _bookmarkBooks.value = allBooks.filter { it.bookmarkCount > 0 }
                 _bookmarkEntries.value = buildBookmarkEntries(allBooks)
                 _currentBook.value = homeCurrentBook
-                _homeHistoryEntries.value = homeHistoryEntries
+                _readingWeek.value = readingWeek
             } finally {
                 _isLoading.value = false
+            }
             }
         }
     }
@@ -400,21 +448,25 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         return entries
     }
 
-    private suspend fun buildHomeHistoryEntries(sessions: List<ReadingSession>): List<HomeHistoryEntry> {
-        if (sessions.isEmpty()) return emptyList()
-        val grouped = sessions.groupBy { session ->
-            "${session.bookId}_${session.startTime / (24L * 60L * 60L * 1000L)}"
+    private fun buildReadingWeek(sessions: List<ReadingSession>): ReadingWeek {
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        val today = Math.floorMod(calendar.get(Calendar.DAY_OF_WEEK) - calendar.firstDayOfWeek, 7)
+        calendar.add(Calendar.DAY_OF_YEAR, -today)
+        val firstDay = calendar.timeInMillis
+        val recent = sessions.filter { it.startTime + it.duration > firstDay }
+        // Day by day, because a day is not always 24 hours long
+        val days = List(7) {
+            val from = calendar.timeInMillis
+            calendar.add(Calendar.DAY_OF_YEAR, 1)
+            val to = calendar.timeInMillis
+            // Somebody who reads past midnight reads on two days
+            recent.sumOf { (minOf(it.startTime + it.duration, to) - maxOf(it.startTime, from)).coerceAtLeast(0L) }
         }
-        return grouped.map { (_, list) ->
-            val first = list.first()
-            val bookInfo = dbServiceAccessor.awaitFindBooks(BookInfo().apply { id = first.bookId })
-                .firstOrNull() ?: BookInfo().apply { id = first.bookId }
-            HomeHistoryEntry(
-                bookInfo = bookInfo,
-                duration = list.sumOf { it.duration },
-                lastStartTime = list.maxOf { it.startTime }
-            )
-        }.sortedByDescending { it.lastStartTime }
+        return ReadingWeek(firstDay, days, today)
     }
 
     private fun resolveLookupPath(rawPath: String): String {
@@ -500,7 +552,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val deleteFailed = ArrayList<BookInfo>()
             val appContext = getApplication<Application>().applicationContext
             for (book in books) {
-                val result = if (book.isBookFileExists(appContext)) book.deleteBookFile(appContext) else FileInfo.DeleteResult.SUCCESS
+                val result = book.deleteBookFile(appContext)
                 when (result) {
                     FileInfo.DeleteResult.SUCCESS, FileInfo.DeleteResult.NOT_SYNC_FILE_SKIPPED -> {
                         deletedBooks.add(book)
@@ -531,6 +583,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
             viewModelScope.launch {
                 val result = dbServiceAccessor.awaitRemoveMultipleBookInfo(deletedBooks)
+                forgetBooks(deletedBooks)
                 val infoDeleteFailed = ArrayList<BookInfo>()
                 result.forEach { (book, removed) ->
                     if (!removed) {
@@ -549,9 +602,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** What is kept about books apart from their records. */
+    private suspend fun forgetBooks(books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
+        LastBookSnapshot.forget(getApplication(), books)
+        books.forEach { BookOverviewCache.forget(dbServiceAccessor, it) }
+    }
+
     fun removeBooksFromAppOnly(books: Collection<BookInfo>) {
         viewModelScope.launch(Dispatchers.Default) {
             dbServiceAccessor.awaitRemoveMultipleBookInfo(books)
+            forgetBooks(books)
             _moveFailures.value = _moveFailures.value.filter { it !in books }
             requestLibraryRefresh()
         }

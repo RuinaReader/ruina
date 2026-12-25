@@ -101,6 +101,14 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getCurrentPageBookmark_1nati
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    getPageText_native
+ * Signature: (JI)Ljava/lang/String;
+ */
+JNIEXPORT jstring JNICALL Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getPageText_1native
+        (JNIEnv *, jobject, jlong, jint);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getPositionProps_native
  * Signature: (Ljava/lang/String;Z)Lorg.eu.nl.syu.yareader/PositionProperties;
  */

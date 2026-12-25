@@ -832,12 +832,19 @@ fun AppearanceSettings(viewModel: SettingsViewModel) {
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME, it) }
             )
 
-            val themeColor = properties.getProperty(PropNames.App.THEME_COLOR) ?: SettingsManager.ThemeColor.DYNAMIC.code
+            val themeColor = properties.getProperty(PropNames.App.THEME_COLOR) ?: SettingsManager.ThemeColor.BOOK.code
             ListPreference(
                 title = stringResource(R.string.theme_color_palette),
                 currentValue = themeColor,
                 entries = SettingsManager.SUPPORTED_THEME_COLORS.associate { it.code to stringResource(it.nameResId) },
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME_COLOR, it) }
+            )
+
+            ListPreference(
+                title = stringResource(R.string.opening_animation),
+                currentValue = SettingsManager.OpeningAnimation.fromCode(properties.getProperty(PropNames.App.OPENING_ANIMATION)).code,
+                entries = SettingsManager.OpeningAnimation.entries.associate { it.code to stringResource(it.nameResId) },
+                onValueChange = { viewModel.setSetting(PropNames.App.OPENING_ANIMATION, it) }
             )
 
             OverviewPaletteSwatchPreference(

@@ -16,14 +16,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.eu.nl.syu.yareader.ui.theme
+package org.eu.nl.syu.yareader.image
 
-import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+class CoverImageUtilsTest {
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+    @Test
+    fun smallCoversAreStoredUnchanged() {
+        val data = ByteArray(300 * 1024)
+        assertSame(data, CoverImageUtils.limitSize(data))
+    }
+
+    @Test
+    fun largeCoversStayBigEnoughForFullScreenPreview() {
+        assertEquals(1, CoverImageUtils.sampleSize(1600))
+        assertEquals(1, CoverImageUtils.sampleSize(2560))
+        assertEquals(2, CoverImageUtils.sampleSize(4000))
+        for (side in 1500..20000 step 100)
+            assertTrue("$side", side / CoverImageUtils.sampleSize(side) in 1500..3000)
+    }
+}

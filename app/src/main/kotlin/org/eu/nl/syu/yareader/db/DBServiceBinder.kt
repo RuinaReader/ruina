@@ -28,6 +28,7 @@ package org.eu.nl.syu.yareader.db
 import android.os.Binder
 import android.os.Handler
 import android.os.Looper
+import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
@@ -115,6 +116,13 @@ class DBServiceBinder(val service: DBService) : Binder() {
      */
     fun findBooksByFingerprint(fingerprint: String, callback: DBService.BookSearchCallback) {
         service.findBooksByFingerprint(fingerprint, callback, callerHandler())
+    }
+
+    /**
+     * Load the paths of all books in the library.
+     */
+    fun loadBookPaths(callback: DBService.BookPathsCallback) {
+        service.loadBookPaths(callback, callerHandler())
     }
 
     fun loadMissingBooks(callback: DBService.BooksLoadingCallback) {
@@ -512,9 +520,10 @@ class DBServiceBinder(val service: DBService) : Binder() {
     fun restoreReadingInfo(
         books: Collection<BookInfo>,
         mergeMode: Boolean = false,
+        sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry> = emptyList(),
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.restoreReadingInfo(books, mergeMode, callback, callerHandler())
+        service.restoreReadingInfo(books, mergeMode, sessions, callback, callerHandler())
     }
 
     fun saveReadingSession(session: ReadingSession, callback: DBService.BooleanResultCallback? = null) {

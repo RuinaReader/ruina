@@ -29,6 +29,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Parcel
 import android.os.Parcelable
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.util.zip.ZipEntry
@@ -234,23 +235,27 @@ class FileInfo : Parcelable {
         
         if (context == null) return DeleteResult.NOT_SYNC_FILE_SKIPPED
 
+        val streamPath = normalizeStreamPath(pathNameWA ?: "")
+        if (streamPath.startsWith(STREAM_PATH_PREFIX)) {
+            // Without access to the folder nothing can be said about the file: do not report it as deleted
+            if (getSyncRoot(context)?.canRead() != true)
+                return DeleteResult.MOVE_FAILED
+            val docFile = findStreamDocFile(context, streamPath) ?: return DeleteResult.SUCCESS
+            return if (moveToRemovedFolder(context, docFile)) DeleteResult.SUCCESS else DeleteResult.MOVE_FAILED
+        }
+
         val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
         
         val isSyncedFile = if (syncDirUriString.isNotEmpty()) {
-            val fullPath = pathNameWA ?: ""
-            if (fullPath.startsWith("stream:/files/")) {
-                true
+            val syncDirUri = Uri.parse(syncDirUriString)
+            val syncDirFile = Utils.getNativeFile(syncDirUri, false)
+            if (syncDirFile != null) {
+                val syncFilesPath = File(syncDirFile, "files").absolutePath
+                val absolutePath = File(if (isArchive) archiveName!! else pathName!!).absolutePath
+                absolutePath.startsWith(syncFilesPath)
             } else {
-                val syncDirUri = Uri.parse(syncDirUriString)
-                val syncDirFile = Utils.getNativeFile(syncDirUri, false)
-                if (syncDirFile != null) {
-                    val syncFilesPath = File(syncDirFile, "files").absolutePath
-                    val absolutePath = File(if (isArchive) archiveName!! else pathName!!).absolutePath
-                    absolutePath.startsWith(syncFilesPath)
-                } else {
-                    false
-                }
+                false
             }
         } else {
             false
@@ -503,6 +508,8 @@ class FileInfo : Parcelable {
     companion object {
         private val log = SRLog.create("finfo")
         private const val STREAM_PATH_PREFIX = "stream:/"
+        private const val REMOVED_DIR_NAME = "removed"
+        private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
         private val streamCacheLock = Any()
         private val streamRootCache = HashMap<String, DocumentFile?>()
 
@@ -554,18 +561,43 @@ class FileInfo : Parcelable {
             }
         }
 
-        private fun findStreamDocFile(context: Context, streamPath: String): DocumentFile? {
-            val normalizedPath = normalizeStreamPath(streamPath)
-            val relPath = normalizedPath.removePrefix(STREAM_PATH_PREFIX).trimStart('/')
-            if (relPath.isEmpty())
-                return null
+        /**
+         * Move a file from the sync folder to its "removed" subfolder, where it is not a part of the library.
+         * The original is deleted only after the whole file has been copied.
+         */
+        private fun moveToRemovedFolder(context: Context, docFile: DocumentFile): Boolean {
+            val root = getSyncRoot(context) ?: return false
+            var copy: DocumentFile? = null
+            try {
+                val name = docFile.name ?: return false
+                val size = docFile.length() // 0 if it is not known
+                val removedDir = root.findFile(REMOVED_DIR_NAME)
+                    ?: root.createDirectory(REMOVED_DIR_NAME)
+                    ?: return false
+                copy = removedDir.createFile("application/octet-stream", name) ?: return false
+                val copiedSize = context.contentResolver.openInputStream(docFile.uri)?.use { input ->
+                    context.contentResolver.openOutputStream(copy.uri)?.use { input.copyTo(it) }
+                }
+                val isCopied = null != copiedSize && copiedSize > 0 && (size <= 0 || copiedSize == size)
+                if (isCopied && docFile.delete()) {
+                    log.info("'$name' is moved to the removed folder")
+                    return true
+                }
+                log.error("cannot move '$name' to the removed folder: copied $copiedSize of $size bytes")
+            } catch (e: Exception) {
+                log.error("cannot move a file to the removed folder", e)
+            }
+            copy?.delete()
+            return false
+        }
+
+        private fun getSyncRoot(context: Context): DocumentFile? {
             val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
             if (syncDirUriString.isEmpty())
                 return null
-            val root = synchronized(streamCacheLock) {
-                streamRootCache[syncDirUriString]
-            } ?: try {
+            synchronized(streamCacheLock) { streamRootCache[syncDirUriString] }?.let { return it }
+            return try {
                 DocumentFile.fromTreeUri(context, Uri.parse(syncDirUriString))?.also { root ->
                     synchronized(streamCacheLock) {
                         streamRootCache[syncDirUriString] = root
@@ -573,7 +605,34 @@ class FileInfo : Parcelable {
                 }
             } catch (_: Exception) {
                 null
-            } ?: return null
+            }
+        }
+
+        /**
+         * On device storage the document id is the path of the file, so the document can be addressed
+         * directly. Otherwise each folder on the way must be listed, one query per file in it.
+         */
+        private fun findByDocumentId(context: Context, root: DocumentFile, relPath: String): DocumentFile? {
+            if (EXTERNAL_STORAGE_AUTHORITY != root.uri.authority)
+                return null
+            return try {
+                val rootId = DocumentsContract.getTreeDocumentId(root.uri)
+                val separator = if (rootId.endsWith(":")) "" else "/"
+                val uri = DocumentsContract.buildDocumentUriUsingTree(root.uri, "$rootId$separator$relPath")
+                DocumentFile.fromSingleUri(context, uri)?.takeIf { it.isFile }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun findStreamDocFile(context: Context, streamPath: String): DocumentFile? {
+            val normalizedPath = normalizeStreamPath(streamPath)
+            val relPath = normalizedPath.removePrefix(STREAM_PATH_PREFIX).trimStart('/')
+                .substringBefore(ARC_SEPARATOR)
+            if (relPath.isEmpty())
+                return null
+            val root = getSyncRoot(context) ?: return null
+            findByDocumentId(context, root, relPath)?.let { return it }
             fun resolve(relativePath: String): DocumentFile? {
                 var current: DocumentFile? = root
                 for (segment in relativePath.split('/')) {
@@ -594,7 +653,7 @@ class FileInfo : Parcelable {
                     return it
                 }
             }
-            log.warn("findStreamDocFile(): could not resolve stream path $normalizedPath using syncDir=$syncDirUriString")
+            log.warn("findStreamDocFile(): could not resolve stream path $normalizedPath in the sync folder")
             return null
         }
     }

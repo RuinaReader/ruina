@@ -17,8 +17,12 @@ kotlinxSerialization = "1.10.0"
 foundation = "1.10.6"
 palette = "1.0.0"
 uiText = "1.10.6"
+junit = "4.13.2"
 
 [libraries]
+# Tests
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+
 # Core AndroidX
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
