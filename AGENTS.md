@@ -146,6 +146,7 @@ org.eu.nl.syu.yareader/
 ├── reader/
 │   ├── helpers/           # Reader helper classes
 │   └── jni/               # JNI bindings to CREngine-NG
+├── sync/                  # Sync between devices: one status file per device in <book folder>/files/.yareader
 ├── tts/                   # Text-to-Speech service and UI
 ├── ui/
 │   ├── screens/
@@ -191,6 +192,10 @@ dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
     }
 })
 ```
+
+## Sync between devices
+
+Read "For developers" in `docs/device-sync.md` before changing anything in `sync/`, or anything that saves a whole `BookInfo` it has loaded earlier.
 
 ## The engine
 

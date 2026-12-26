@@ -61,8 +61,9 @@ class SyncFolderImporter(
     /**
      * @param isComplete false if some folder could not be read
      * @param missingChanged how many books have lost their file, or got it back
+     * @param signature of the folder, see [SyncFolderScanner.signatureOf]
      */
-    class Result(val isComplete: Boolean, val isCanceled: Boolean, val missingChanged: Int = 0)
+    class Result(val isComplete: Boolean, val isCanceled: Boolean, val missingChanged: Int = 0, val signature: String = "")
 
     private class LoadedBook(val info: BookInfo, val cover: ByteArray?)
 
@@ -117,7 +118,7 @@ class SyncFolderImporter(
         // An empty folder is more likely to be the wrong one than one where everything was deleted
         val missingChanged = if (scan.isComplete && files.isNotEmpty()) dbServiceAccessor.awaitUpdateMissingBooks(files.keys) else 0
         if (missingChanged > 0) log.info("$missingChanged books have lost their file or have it again")
-        return Result(scan.isComplete, false, missingChanged)
+        return Result(scan.isComplete, false, missingChanged, SyncFolderScanner.signatureOf(treeUri, scan.books))
     }
 
     private suspend fun importBook(

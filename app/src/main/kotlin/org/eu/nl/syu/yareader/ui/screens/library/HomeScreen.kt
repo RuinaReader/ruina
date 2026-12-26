@@ -93,6 +93,7 @@ import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsNotice
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -111,7 +112,8 @@ internal fun HomeScreen(
     onOpenBookInfo: (BookInfo) -> Unit,
     onShowHistory: () -> Unit,
     onShowBooks: () -> Unit,
-    onOpenImport: () -> Unit
+    onOpenImport: () -> Unit,
+    onShowSyncQuestions: () -> Unit
 ) {
     val currentBook by viewModel.currentBook.collectAsState()
     val recentBooks by viewModel.recentBooks.collectAsState()
@@ -136,6 +138,7 @@ internal fun HomeScreen(
             } else if (!isLoading && !isLibraryLoading) {
                 NoCurrentBook(hasBooks = allBooks.isNotEmpty(), side = side, onShowBooks = onShowBooks, onOpenImport = onOpenImport)
             }
+            SyncQuestionsNotice(onShowSyncQuestions, Modifier.padding(start = side, end = side, top = 24.dp))
             if (alsoOpen.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.home_also_open), Modifier.padding(start = side, end = side, top = 28.dp))
                 LazyRow(

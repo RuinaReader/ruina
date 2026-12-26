@@ -1,0 +1,94 @@
+# Reading on several devices
+
+YAReader can keep your books and everything you have read the same on all your devices: your place in each book, bookmarks and notes, reading status, ratings, reading time and history, and edited titles, authors and series.
+
+It is off by default. Audiobook progress and the settings of the app are not shared.
+
+## How it works
+
+YAReader doesn't go online. Another app keeps one folder the same on all devices, and YAReader reads and writes files in that folder:
+
+- your books, in `YAReader/files`
+- one small status file for each device, in the hidden folder `YAReader/files/.yareader`
+
+Any app that keeps folders the same can do this. This guide uses [Syncthing](https://syncthing.net), which has no server in between: the files go straight from one device to another. Two devices therefore have to be switched on and connected at the same time for a while. A computer that is often on makes this easier, because it passes changes on.
+
+## Setting it up
+
+**Before you begin**, save what you have read on each device: *Settings → Backup & Restore → Export reading info*.
+
+### 1. Syncthing
+
+On a computer, install Syncthing from your system's packages or from its website. On Android, [BasicSync](https://github.com/chenxiaolong/BasicSync) (Android 8 or newer) works well; the setup below was tested with version 3.35.
+
+On each Android device:
+
+1. Give BasicSync **access to all files** first. It only asks for this once it has a folder, so open Android's settings and look for *Special app access → All files access* (some tablets call it *External storage*).
+2. Open BasicSync, allow notifications, turn off battery optimization, and on Android 17 allow local network access.
+3. Tap **Open web UI** and connect your devices: **Add Remote Device**, then scan the QR code of the other device. Accept the connection there.
+
+### 2. The folder
+
+Share **only `YAReader/files`**, not the `YAReader` folder around it. That one also holds the automatic backups, and your devices would delete each other's.
+
+- The folder ID has to be the same on all devices, and the type *Send & Receive*.
+- On Android the path is `~/YAReader/files`.
+- Under **File Versioning**, choose *Trash Can File Versioning* on every device. Files that were deleted or replaced by another device can then be recovered from `.stversions`.
+
+Start with the device that has the most books, wait until everything has arrived, then add the next one.
+
+### 3. YAReader
+
+On each device, close any open book and go to *Settings → Your devices*:
+
+1. Turn on **Sync with my other devices**.
+2. Give the device a name you will recognize.
+
+The other devices show up on the same page, usually within a minute.
+
+## Using it
+
+**New books:** put them into `YAReader/files` on any device. Books that you open from another app, or copy with the import page, are moved there by YAReader when sync is on.
+
+**Reading on:** open the book on another device and it continues where you stopped. If the book is already open there, a notice offers **Go there** or **Stay here**.
+
+**When devices disagree:** if you read the same book on two devices while they were apart, Home says that a book needs your decision. You see what each device knows, with the latest already selected. Your answer counts for all devices. A page or two apart is not worth a question, bookmarks from both are kept, and two versions of a note are joined.
+
+**Deleting a book** also deletes its file on the other devices. If you have read it there, you are asked whether to keep your place and notes.
+
+## If something doesn't arrive
+
+- **Battery:** BasicSync pauses in battery saver mode and, on battery power, below 20 %. Its first page says whether it is running, and both can be changed there.
+- **Connection:** the web UI shows for each device whether it is connected. Both have to be on the same network, unless Syncthing's global discovery and relays are on. A firewall on the computer has to let port 22000 (TCP and UDP) and 21027 (UDP) through.
+- **YAReader:** *Settings → Your devices → Sync now* says what is wrong, if anything is.
+- **Files called `sync-conflict`:** two devices changed the same file. YAReader ignores such copies of its status files. For a book, compare the two and delete the one you don't want.
+- **Different copies of a book:** YAReader recognizes a book by the contents of its file, so it may be renamed. A converted or re-downloaded file with other contents is another book.
+- **A device you no longer use:** remove it under *Your devices*. What it has shared stays.
+
+## For developers
+
+The code is in `sync/` (`app/src/main/kotlin/org/eu/nl/syu/yareader/sync`):
+
+| File | What it does |
+|---|---|
+| `SyncModels.kt` | The contents of a status file |
+| `SyncMerge.kt` | The rules by which two states become one |
+| `ChangeFinder.kt` | Finds local changes by comparing the database with what it contained last time |
+| `BookFiles.kt` | What a book file says about itself, to tell which device has edited it |
+| `DeviceSync.kt` | One exchange: read, find changes, merge, save, write; also questions and holds |
+| `PrivateBooks.kt` | Moves books that only the app can see to the shared folder |
+| `SyncStore.kt` | Access to the shared folder |
+
+New books are noticed by `library/SyncFolderWatcher.kt`.
+
+What has to stay true:
+
+- **A device writes only its own status file.** That is why the files never conflict.
+- **Both devices must come to the same result on their own.** Nothing in `SyncMerge` may depend on which one is asking.
+- **Time doesn't decide what is newer.** Every value has a version for each device that has changed it. If neither side contains the other's version, both changed it independently. The time only breaks ties and is shown to the user.
+- **A book in use is left alone.** The reader and the edit page save the whole book as they know it and would overwrite changes. They take `DeviceSync.hold()` and give it back when they have saved. Any new code that keeps a `BookInfo` and saves it later has to do the same.
+- **Never publish a deletion because something couldn't be read.** A missing book or an empty history means "unknown". Only an explicit removal by the user counts as one.
+- **What is remembered about other devices stays in `noBackupFilesDir`.** With a restored backup, two devices would have the same id.
+- **Raise `DeviceState.FORMAT`** only if an older app would misunderstand the file. Unknown fields are ignored, so new optional ones don't need it.
+
+The tests are `SyncMergeTest` and `SyncStoreTest`. For anything beyond the rules, test with two emulators and a folder that is copied between them, and with a release build as well: it strips unused code.

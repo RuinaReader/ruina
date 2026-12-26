@@ -1793,6 +1793,8 @@ class ReaderView : SurfaceView, Recyclable {
             BackgroundThread.ensureGUI()
             log.debug("LoadDocumentTask, book download completed successfully")
             mBookOpened = true
+            // Loading has set the clock back: without this, nothing counted until a menu had been opened
+            if (hasWindowFocus()) startBookReadingStats()
             // TODO: set book cover as screensaver on e-ink
             asyncDrawPage()
             //mActivity.showReader()

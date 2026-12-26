@@ -1,0 +1,166 @@
+/*
+ * YAReader - An open-source ebook reader
+ * Copyright (C) 2024-2026 YAReader Contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.eu.nl.syu.yareader.sync
+
+import android.content.Context
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
+import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.library.SyncFolder
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+
+/**
+ * The files in the folder that all devices share. How they get from one device to another is not our
+ * business: that is done by Syncthing, or by any other program that keeps folders the same.
+ */
+interface SyncStore {
+    class Entry(val name: String, val stamp: String, private val open: () -> InputStream?) {
+        fun read(): String? = open()?.use { it.readBytes().toString(Charsets.UTF_8) }
+    }
+
+    fun list(): List<Entry>
+
+    @Throws(IOException::class)
+    fun write(name: String, text: String)
+    fun delete(name: String): Boolean
+
+    /**
+     * Copies a book into the folder.
+     * @return the name it has there.
+     */
+    @Throws(IOException::class)
+    fun addBook(source: File, name: String): String
+
+    fun deleteBook(name: String)
+
+    fun openBook(name: String): InputStream?
+
+    companion object {
+        /** @return null if there is no folder that can be used. */
+        fun open(context: Context, treeUri: Uri): SyncStore? {
+            SyncFolder.path(context, treeUri)?.let { root ->
+                val books = File(root, SyncFolder.BOOKS)
+                if ((books.isDirectory || books.mkdirs()) && books.canWrite()) return FileStore(books)
+            }
+            val root = DocumentFile.fromTreeUri(context, treeUri)?.takeIf { it.canWrite() } ?: return null
+            val books = root.findFile(SyncFolder.BOOKS) ?: root.createDirectory(SyncFolder.BOOKS) ?: return null
+            return DocumentStore(context, books)
+        }
+
+        /** "Dune.epub", "Dune (2).epub", … */
+        internal fun freeName(name: String, isTaken: (String) -> Boolean): String {
+            if (!isTaken(name)) return name
+            val ending = listOf(".fb2.zip", ".fb2.epub").firstOrNull { name.endsWith(it, ignoreCase = true) }?.length
+                ?: name.lastIndexOf('.').takeIf { it > 0 }?.let { name.length - it } ?: 0
+            val stem = name.dropLast(ending)
+            return generateSequence(2) { it + 1 }.map { "$stem ($it)${name.takeLast(ending)}" }.first { !isTaken(it) }
+        }
+    }
+}
+
+/** With the path of the folder. A file appears under its name only when it is complete. */
+internal class FileStore(private val books: File) : SyncStore {
+    private val status = File(books, SyncFolder.STATUS)
+
+    override fun list() = status.listFiles { file -> file.isFile && isStatusFile(file.name) }.orEmpty()
+        .map { file -> SyncStore.Entry(file.name, "${file.lastModified()}:${file.length()}") { file.inputStream() } }
+
+    override fun write(name: String, text: String) {
+        if (!status.isDirectory && !status.mkdirs()) throw IOException("cannot create $status")
+        val part = File(status, ".$name.tmp")
+        part.outputStream().use {
+            it.write(text.toByteArray())
+            it.fd.sync()
+        }
+        if (!part.renameTo(File(status, name))) {
+            part.delete()
+            throw IOException("cannot replace $name")
+        }
+    }
+
+    override fun delete(name: String) = File(status, name).delete()
+
+    override fun addBook(source: File, name: String): String {
+        val free = SyncStore.freeName(name) { File(books, it).exists() }
+        val part = File(books, ".$free.tmp")
+        try {
+            source.inputStream().use { input ->
+                part.outputStream().use {
+                    input.copyTo(it)
+                    it.fd.sync()
+                }
+            }
+            if (!part.renameTo(File(books, free))) throw IOException("cannot rename the copy of $name")
+        } finally {
+            part.delete()
+        }
+        return free
+    }
+
+    override fun deleteBook(name: String) {
+        File(books, name).delete()
+    }
+
+    override fun openBook(name: String): InputStream = File(books, name).inputStream()
+}
+
+/** For a folder that the app only knows by its address. */
+private class DocumentStore(private val context: Context, private val books: DocumentFile) : SyncStore {
+    private val resolver = context.contentResolver
+
+    override fun list(): List<SyncStore.Entry> = books.findFile(SyncFolder.STATUS)?.listFiles().orEmpty().mapNotNull { file ->
+        val name = file.name?.takeIf(::isStatusFile) ?: return@mapNotNull null
+        SyncStore.Entry(name, "${file.lastModified()}:${file.length()}") { resolver.openInputStream(file.uri) }
+    }
+
+    override fun write(name: String, text: String) {
+        val folder = books.findFile(SyncFolder.STATUS) ?: books.createDirectory(SyncFolder.STATUS)
+            ?: throw IOException("cannot create the folder")
+        val file = folder.findFile(name) ?: folder.createFile("application/json", name) ?: throw IOException("cannot create $name")
+        val output = resolver.openOutputStream(file.uri, "wt") ?: throw IOException("cannot write $name")
+        output.use { it.write(text.toByteArray()) }
+    }
+
+    override fun delete(name: String) = books.findFile(SyncFolder.STATUS)?.findFile(name)?.delete() ?: false
+
+    override fun addBook(source: File, name: String): String {
+        val free = SyncStore.freeName(name) { books.findFile(it) != null }
+        val file = books.createFile("application/octet-stream", free) ?: throw IOException("cannot create $free")
+        try {
+            val output = resolver.openOutputStream(file.uri) ?: throw IOException("cannot write $free")
+            output.use { out -> source.inputStream().use { Utils.copyStreamData(it, out) } }
+        } catch (e: IOException) {
+            file.delete()
+            throw e
+        }
+        return file.name ?: free
+    }
+
+    override fun deleteBook(name: String) {
+        books.findFile(name)?.delete()
+    }
+
+    override fun openBook(name: String): InputStream? = books.findFile(name)?.let { resolver.openInputStream(it.uri) }
+}
+
+/** Not the copies that a sync program makes when it finds two versions of a file. */
+private fun isStatusFile(name: String) = STATUS_FILE.matches(name)
+
+private val STATUS_FILE = Regex("[0-9a-f]{8,}\\.json")

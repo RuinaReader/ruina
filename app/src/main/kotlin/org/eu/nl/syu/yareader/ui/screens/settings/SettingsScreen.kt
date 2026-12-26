@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
@@ -117,6 +118,8 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import kotlin.math.roundToInt
@@ -129,6 +132,8 @@ sealed class SettingsSubScreen(val key: String) {
     object Controls : SettingsSubScreen("controls")
     object BackupRestore : SettingsSubScreen("backup")
     object ExportReadingInfo : SettingsSubScreen("export")
+    object DeviceSync : SettingsSubScreen("devices")
+    object SyncQuestions : SettingsSubScreen("devices.questions")
     object Debug : SettingsSubScreen("debug")
     object GenericFonts : SettingsSubScreen("fonts")
     data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen("taps.${type.name}")
@@ -138,7 +143,7 @@ sealed class SettingsSubScreen(val key: String) {
 
     companion object {
         private val all by lazy {
-            listOf(Main, General, Appearance, Controls, BackupRestore, ExportReadingInfo, Debug, GenericFonts, KeyActions, Rendering, TTS) +
+            listOf(Main, General, Appearance, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, Debug, GenericFonts, KeyActions, Rendering, TTS) +
                 SettingsManager.PressOrTapType.entries.map(::TapActions)
         }
 
@@ -213,6 +218,8 @@ fun SettingsScreen(
                     BackupRestoreSettings(viewModel, showIncognitoStrip, { navigateTo(SettingsSubScreen.ExportReadingInfo) }, ::goBack)
                 }
                 is SettingsSubScreen.ExportReadingInfo -> ReadingInfoExportScreen(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.DeviceSync -> DeviceSyncSettings(viewModel, showIncognitoStrip, { navigateTo(SettingsSubScreen.SyncQuestions) }, ::goBack)
+                is SettingsSubScreen.SyncQuestions -> SyncQuestionsScreen(showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.Debug -> DebugSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type, showIncognitoStrip, ::goBack)
@@ -255,6 +262,7 @@ private val SETTINGS_PARTS = listOf(
     SettingsPart(SettingsSubScreen.Rendering, Icons.Outlined.AutoFixHigh, R.string.rendering, R.string.settings_rendering_summary),
     SettingsPart(SettingsSubScreen.Controls, Icons.Outlined.TouchApp, R.string.control, R.string.settings_control_summary),
     SettingsPart(SettingsSubScreen.TTS, Icons.Outlined.Headphones, R.string.read_aloud, R.string.settings_read_aloud_summary),
+    SettingsPart(SettingsSubScreen.DeviceSync, Icons.Outlined.Devices, R.string.device_sync_title, R.string.device_sync_summary),
     SettingsPart(SettingsSubScreen.BackupRestore, Icons.Outlined.Sync, R.string.category_backup_restore, R.string.settings_backup_summary),
     SettingsPart(SettingsSubScreen.Debug, Icons.Outlined.BugReport, R.string.title_debug, R.string.settings_debug_summary)
 )
@@ -378,6 +386,7 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
     val keysActionsLongPress = stringResource(R.string.keys_actions_long_press)
     val renderingOptions = stringResource(R.string.rendering_options)
     val bookmarks = stringResource(R.string.bookmarks_title)
+    val deviceSync = stringResource(R.string.device_sync_title)
     val dictionaries = stringResource(R.string.dictionaries)
 
     fun path(vararg parts: String) = listOf(app, *parts)
@@ -449,6 +458,9 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
         entry(stringResource(R.string.pref_clear_cover_cache_title), stringResource(R.string.pref_clear_cover_cache_summary), SettingsSubScreen.Debug, debug),
         entry(stringResource(R.string.debug_rescan_audiobooks), stringResource(R.string.debug_rescan_audiobooks_summary), SettingsSubScreen.Debug, debug),
 
+        entry(deviceSync, stringResource(R.string.device_sync_summary), SettingsSubScreen.DeviceSync, deviceSync),
+        entry(stringResource(R.string.device_sync_name), SettingsSubScreen.DeviceSync, deviceSync),
+
         entry(stringResource(R.string.sync_dir), stringResource(R.string.sync_dir_summary), SettingsSubScreen.BackupRestore, backupRestore),
         entry(stringResource(R.string.backup_frequency), SettingsSubScreen.BackupRestore, backupRestore),
         entry(stringResource(R.string.backup_count), SettingsSubScreen.BackupRestore, backupRestore),
@@ -489,7 +501,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             ChapterSection(stringResource(R.string.settings_section_library))
             SwitchPreference(
                 title = stringResource(R.string.remember_library_filter),
-                summary = stringResource(R.string.remember_library_filter_summary),
                 checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, false),
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, if (it) "1" else "0")
@@ -497,7 +508,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.remember_library_search_query),
-                summary = stringResource(R.string.remember_library_search_query_summary),
                 checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, false),
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, if (it) "1" else "0")
@@ -505,7 +515,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.remember_library_last_tab),
-                summary = stringResource(R.string.remember_library_last_tab_summary),
                 checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, false),
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, if (it) "1" else "0")
@@ -513,7 +522,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.audiobooks_enabled_title),
-                summary = stringResource(R.string.audiobooks_enabled_summary),
                 checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -561,7 +569,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.ignore_reading_time_when_finished),
-                summary = stringResource(R.string.ignore_reading_time_when_finished_summary),
                 checked = properties.getBool(PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -748,7 +755,6 @@ private fun ControlsSettings(
             )
             SwitchPreference(
                 title = stringResource(R.string.tap_zones_keep_until_tapped),
-                summary = stringResource(R.string.tap_zones_keep_until_tapped_summary),
                 checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
             )
@@ -942,7 +948,7 @@ private fun RenderingSettings(
                 currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_ANTIALIASING),
                 entries = mapOf(
                     "0" to stringResource(R.string.disabled),
-                    "2" to "Gray",
+                    "2" to stringResource(R.string.antialiasing_gray),
                     "4" to "LCD RGB",
                     "5" to "LCD BGR"
                 ),

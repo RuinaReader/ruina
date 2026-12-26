@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -170,7 +171,7 @@ internal fun ChoiceDialog(
                 Text(
                     text = title,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Default)
                 )
                 if (choices.size > 6) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 LazyColumn(state = state, modifier = Modifier.weight(1f, fill = false).selectableGroup()) {

@@ -108,7 +108,7 @@ fun ReaderTocSheet(
                     )
                     Text(
                         text = entry.page.toString(),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

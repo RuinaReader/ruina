@@ -184,7 +184,7 @@ private fun PaperRow(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
                 Text(
                     text = stringResource(paper.nameResId),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1
                 )
             }

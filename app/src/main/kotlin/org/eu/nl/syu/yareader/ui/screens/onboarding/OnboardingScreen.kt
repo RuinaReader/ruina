@@ -608,7 +608,7 @@ private fun SyncPage(
         SwitchPreferenceSimple(
             title = stringResource(R.string.auto_import_on_start),
             summary = stringResource(R.string.auto_import_on_start_summary),
-            checked = properties.getBool(PropNames.App.SYNC_AUTO_IMPORT, false),
+            checked = properties.getBool(PropNames.App.SYNC_AUTO_IMPORT, true),
             onCheckedChange = { viewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, if (it) "1" else "0") }
         )
 

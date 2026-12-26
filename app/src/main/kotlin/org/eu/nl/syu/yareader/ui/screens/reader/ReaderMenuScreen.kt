@@ -189,6 +189,11 @@ private fun OtherAction(action: ReaderMenuAction, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Icon(action.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(action.nameResId), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            stringResource(action.nameResId),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

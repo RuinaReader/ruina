@@ -8,6 +8,7 @@ YAReader is an open-source Android e-book reader built on a fork of [crengine-ng
 - Reader features include font switching, hyphenation, bookmarks, contents navigation, page animations, and text selection
 - Library, recent books, search, filtering, and audiobook-related screens
 - Optional built-in file manager in the default and F-Droid variants
+- Sync of books and reading progress between your devices, without an account: see the [guide](docs/device-sync.md)
 
 ## Downloads
 
