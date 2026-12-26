@@ -837,7 +837,9 @@ class LibraryProcessingService : AbstractService("library") {
                         var isDuplicate = false
                         for (j in 0 until i) {
                             val item = bookInfoToSave[j]
-                            if (item.fileInfo.fingerprint == bi.fileInfo.fingerprint) {
+                            if (!bi.fileInfo.fingerprint.isNullOrEmpty() &&
+                                item.fileInfo.fingerprint == bi.fileInfo.fingerprint
+                            ) {
                                 isDuplicate = true
                                 break
                             }
@@ -1345,7 +1347,9 @@ class LibraryProcessingService : AbstractService("library") {
                         var duplicate: BookInfo? = null
                         for (j in 0 until i) {
                             val item = bookInfoToSave[j]
-                            if (item.fileInfo.fingerprint == bi.fileInfo.fingerprint) {
+                            if (!bi.fileInfo.fingerprint.isNullOrEmpty() &&
+                                item.fileInfo.fingerprint == bi.fileInfo.fingerprint
+                            ) {
                                 duplicate = item
                                 break
                             }
@@ -1596,6 +1600,7 @@ class LibraryProcessingService : AbstractService("library") {
         }
 
         val destFontsDir = File(applicationContext.filesDir, "fonts")
+        destFontsDir.mkdirs()
         var addedCount = 0
         var skippedCount = 0
         var canceled = false

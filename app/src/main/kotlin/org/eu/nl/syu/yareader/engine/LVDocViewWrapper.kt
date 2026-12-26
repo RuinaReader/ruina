@@ -771,6 +771,7 @@ class LVDocViewWrapper {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
+            return false
         }
         synchronized(mSyncObject) {
             return selectSearchResult_native(mNativeDataPointer, searchResultItem)
