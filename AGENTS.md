@@ -146,6 +146,7 @@ org.eu.nl.syu.yareader/
 ├── reader/
 │   ├── helpers/           # Reader helper classes
 │   └── jni/               # JNI bindings to CREngine-NG
+├── sync/                  # Sync between devices: one status file per device in <book folder>/files/.yareader
 ├── tts/                   # Text-to-Speech service and UI
 ├── ui/
 │   ├── screens/

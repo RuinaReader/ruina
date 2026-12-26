@@ -23,6 +23,7 @@ import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -158,6 +159,28 @@ suspend fun DBServiceAccessor.awaitLoadAllReadingInfo(): List<BookInfo> =
         binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
             override fun onBooksListLoaded(books: Collection<BookInfo>?) {
                 resumeIfActive(continuation, books?.toList().orEmpty())
+            }
+        })
+    }
+
+/** Adds the reading data of [books] and the [sessions] that are not known yet. */
+suspend fun DBServiceAccessor.awaitRestoreReadingInfo(
+    books: Collection<BookInfo>,
+    sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry>
+): Boolean = awaitResult { binder, continuation ->
+    binder.restoreReadingInfo(books, true, sessions, object : DBService.BooleanResultCallback {
+        override fun onResult(result: Boolean) {
+            resumeIfActive(continuation, result)
+        }
+    })
+}
+
+/** For a file that has been moved: it is recognized by its contents. */
+suspend fun DBServiceAccessor.awaitUpdateBookPath(fingerprint: String, path: String, folder: String?, name: String?): Boolean =
+    awaitResult { binder, continuation ->
+        binder.updateBookPathByFingerprint(fingerprint, path, folder, name, object : DBService.BooleanResultCallback {
+            override fun onResult(result: Boolean) {
+                resumeIfActive(continuation, result)
             }
         })
     }

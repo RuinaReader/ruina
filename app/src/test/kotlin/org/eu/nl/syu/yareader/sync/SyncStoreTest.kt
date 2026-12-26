@@ -1,0 +1,75 @@
+/*
+ * YAReader - An open-source ebook reader
+ * Copyright (C) 2024-2026 YAReader Contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.eu.nl.syu.yareader.sync
+
+import org.eu.nl.syu.yareader.library.SyncFolder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class SyncStoreTest {
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    @Test
+    fun onlyStatusFilesAreListed() {
+        val store = FileStore(temporary.root)
+        assertTrue(store.list().isEmpty())
+        store.write("0123456789abcdef.json", "{}")
+        val folder = File(temporary.root, SyncFolder.STATUS)
+        File(folder, "0123456789abcdef.sync-conflict-20261226-101010-ABCDEFG.json").writeText("{}")
+        File(folder, ".syncthing.0123456789abcdef.json.tmp").writeText("{")
+        assertEquals(listOf("0123456789abcdef.json"), store.list().map { it.name })
+        assertEquals("{}", store.list().single().read())
+        assertTrue("nothing half-written may stay behind", folder.list()!!.none { it == ".0123456789abcdef.json.tmp" })
+    }
+
+    @Test
+    fun anExistingBookIsNotOverwritten() {
+        val store = FileStore(temporary.root)
+        val source = temporary.newFile("source.bin").apply { writeText("new") }
+        File(temporary.root, "Dune.epub").writeText("old")
+        assertEquals("Dune (2).epub", store.addBook(source, "Dune.epub"))
+        assertEquals("old", File(temporary.root, "Dune.epub").readText())
+        assertEquals("new", File(temporary.root, "Dune (2).epub").readText())
+    }
+
+    @Test
+    fun namesOfMovedBooks() {
+        assertEquals("Dune.epub", PrivateBooks.fileName("Dune.epub", "x", listOf("y"), "0820651.epub"))
+        assertEquals("Dune - Frank Herbert.epub", PrivateBooks.fileName("1000043517", "Dune", listOf("Frank Herbert"), "0820651.epub"))
+        assertEquals("A B.epub", PrivateBooks.fileName(null, "A: \"B\"?", emptyList(), "0820651.epub"))
+        assertEquals("0820651.epub", PrivateBooks.fileName(null, null, emptyList(), "0820651.epub"))
+        assertEquals("War.fb2.zip", PrivateBooks.fileName("War.fb2", "x", emptyList(), "0820651.fb2.zip"))
+        assertTrue(PrivateBooks.fileName(null, "ж".repeat(300), emptyList(), "0820651.epub").toByteArray().size < 200)
+    }
+
+    @Test
+    fun pathsOfChosenFolders() {
+        val primary = File("/storage/emulated/0")
+        assertEquals(File("/storage/emulated/0/YAReader"), SyncFolder.pathOfDocument("primary:YAReader", primary))
+        assertEquals(primary, SyncFolder.pathOfDocument("primary:", primary))
+        assertEquals(File("/storage/1A2B-3C4D/Books/New"), SyncFolder.pathOfDocument("1A2B-3C4D:Books/New", primary))
+        assertNull(SyncFolder.pathOfDocument("primary:../x", primary))
+        assertNull(SyncFolder.pathOfDocument("nonsense", primary))
+    }
+}
