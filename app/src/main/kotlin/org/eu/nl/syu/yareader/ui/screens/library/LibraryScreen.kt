@@ -93,6 +93,7 @@ fun LibraryScreen(
     showIncognitoStrip: Boolean = false,
     onToggleIncognito: () -> Unit,
     onOpenImport: () -> Unit,
+    onShowSyncQuestions: () -> Unit,
     onOpenBrowse: () -> Unit,
     onRefreshLibrary: () -> Unit,
     onOpenAudiobookOverview: (Long) -> Unit,
@@ -177,7 +178,8 @@ fun LibraryScreen(
                     onOpenBookInfo = onOpenBookInfo,
                     onShowHistory = onShowHistory,
                     onShowBooks = { selectedTab = 1 },
-                    onOpenImport = onOpenImport
+                    onOpenImport = onOpenImport,
+                    onShowSyncQuestions = onShowSyncQuestions
                 )
                 1 -> LibraryTabScreen(
                     activity = activity,

@@ -45,6 +45,7 @@ import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
+import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList
@@ -151,6 +152,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
         viewModelScope.launch {
             LibraryProcessingService.libraryChanges.collect {
+                requestLibraryRefresh()
+            }
+        }
+        viewModelScope.launch {
+            DeviceSync.libraryChanges.collect {
                 requestLibraryRefresh()
             }
         }
@@ -569,6 +575,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /** What is kept about books apart from their records. */
     private suspend fun forgetBooks(books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
         LastBookSnapshot.forget(getApplication(), books)
+        DeviceSync.onBooksRemoved(getApplication(), books)
         books.forEach { BookOverviewCache.forget(dbServiceAccessor, it) }
     }
 

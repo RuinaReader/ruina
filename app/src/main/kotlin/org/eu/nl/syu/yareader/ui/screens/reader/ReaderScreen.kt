@@ -103,6 +103,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -128,6 +129,8 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.screens.reader.DefinitionHistoryScreen
 import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.reader.ReaderView
+import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.ArrivalCard
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
 import java.text.SimpleDateFormat
@@ -229,6 +232,7 @@ fun ReaderScreen(
     searchDocView: LVDocViewWrapper? = null,
     searchBookInfo: BookInfo? = null,
     incognitoMode: Boolean = false,
+    onArrivalAnswer: (DeviceSync.Arrival, Boolean) -> Unit = { _, _ -> },
     onSearchResultClick: (SearchResultItem) -> Unit = {},
     onBookmarkOpen: (Bookmark) -> Unit = {},
     onBookmarkEdit: (Bookmark) -> Unit = {},
@@ -995,6 +999,13 @@ fun ReaderScreen(
 
             if (imageViewerControlsState != null) {
                 ReaderImageViewerSheet(state = imageViewerControlsState)
+            }
+
+            val arrival by DeviceSync.arrival.collectAsState()
+            arrival?.takeIf { !bookLoadingState.visible && !incognitoMode }?.let { shown ->
+                Box(modifier = Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
+                    ArrivalCard(shown, onAnswer = { onArrivalAnswer(shown, it) })
+                }
             }
 
             // Position info snackbar

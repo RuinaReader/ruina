@@ -160,6 +160,8 @@ import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
 import org.eu.nl.syu.yareader.ui.screens.OpenSourceLicensesScreen
 import org.eu.nl.syu.yareader.ui.screens.licenses.LicenseDetailScreen
@@ -248,6 +250,7 @@ open class LibraryActivity : AppCompatActivity() {
     internal val viewModel: MainViewModel by viewModels()
     private val startupViewModel: StartupViewModel by viewModels()
     private val settingsViewModel: SettingsViewModel by viewModels()
+    private var mReaderHold: DeviceSync.Hold? = null
     private val navContextViewModel: LibraryNavigationViewModel by viewModels()
     private val libraryViewModel: LibraryViewModel by viewModels()
     private val readerViewModel: ReaderViewModel by viewModels()
@@ -927,6 +930,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_IMPORT")
                                         navController.navigate(ROUTE_IMPORT)
                                     },
+                                    onShowSyncQuestions = { navController.navigate(ROUTE_SYNC_QUESTIONS) },
                                     onOpenBrowse = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_BROWSE")
                                         navController.navigate(ROUTE_BROWSE)
@@ -1024,7 +1028,9 @@ open class LibraryActivity : AppCompatActivity() {
 
                         composable<BookOverviewRoute> { backStackEntry ->
                             val route = backStackEntry.toRoute<BookOverviewRoute>()
-                            val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId) {
+                            var changesByOthers by remember { mutableIntStateOf(0) }
+                            LaunchedEffect(Unit) { DeviceSync.libraryChanges.collect { changesByOthers++ } }
+                            val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId, changesByOthers) {
                                 suspend fun load(): BookInfo = withContext(Dispatchers.IO) {
                                     val lookupPath = resolveBookInfoLookupPath(route.filePath)
                                     log.info("BookOverview lookup: bookId=${route.bookId}, lookupPath=$lookupPath")
@@ -1203,6 +1209,11 @@ open class LibraryActivity : AppCompatActivity() {
 
                         composable<BookInfoRoute> { backStackEntry ->
                             val route = backStackEntry.toRoute<BookInfoRoute>()
+                            // It saves the whole book as it was when the screen was opened
+                            DisposableEffect(route.filePath) {
+                                val hold = DeviceSync.hold(normalizeReaderRoutePath(route.filePath))
+                                onDispose { DeviceSync.releaseWhenSaved(this@LibraryActivity, hold) }
+                            }
                             val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId) {
                                 value = withContext(Dispatchers.IO) {
                                     val lookupPath = resolveBookInfoLookupPath(route.filePath)
@@ -1323,6 +1334,10 @@ open class LibraryActivity : AppCompatActivity() {
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 AudioPlayerScreen(route.bookId, showIncognitoStrip, onBack = { navController.popBackStack() })
                             }
+                        }
+
+                        composable(ROUTE_SYNC_QUESTIONS) {
+                            SyncQuestionsScreen(showIncognitoStrip = showIncognitoStrip, onBack = { navController.popBackStack() })
                         }
 
                         composable("bookmarks") {
@@ -1606,6 +1621,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         searchDocView = mRouteReaderView?.lvDocViewWrapper,
                                         searchBookInfo = readerViewModel.searchBookInfo.value,
                                         incognitoMode = incognitoMode,
+                                        onArrivalAnswer = ::answerArrival,
                                         onSearchResultClick = { item ->
                                             mRouteReaderView?.selectSearchResult(item)
                                         },
@@ -2152,6 +2168,8 @@ open class LibraryActivity : AppCompatActivity() {
         }
         applyWindowInsets()
         libraryViewModel.requestLibraryRefresh()
+        settingsViewModel.onAppShown()
+        DeviceSync.check(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -2175,6 +2193,7 @@ open class LibraryActivity : AppCompatActivity() {
             outState.putString(STATE_ROUTE_READER_START_POS, position)
         }
         super.onSaveInstanceState(outState)
+        DeviceSync.request(this)
     }
 
     override fun onDestroy() {
@@ -2427,6 +2446,7 @@ open class LibraryActivity : AppCompatActivity() {
         val restoreStartPos = mRouteReaderRestoreStartPos
         mRouteReaderRestoreStartPos = null
         val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
+        holdReaderBook(normalizedRoutePath)
         val routeUri = normalizedRoutePath.toUri()
         // As the library knows it, until the book has been read
         readerViewModel.bookTitle.value = readerViewModel.bookLoadingState.value.title
@@ -2571,6 +2591,7 @@ open class LibraryActivity : AppCompatActivity() {
             it.recycle()
             mReaderViews.remove(it)
         }
+        holdReaderBook(null)
         mRouteReaderHost?.removeAllViews()
         mRouteReaderView = null
         mRouteReaderHost = null
@@ -2711,6 +2732,7 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun loadDocumentFromUriIntoRouteReader(uri: Uri) {
         val readerView = mRouteReaderView ?: return
+        holdReaderBook(if (uri.scheme == "content") uri.toString() else "content:$uri")
         val displayName = queryDisplayNameFromUri(uri)
         val mimeType = contentResolver.getType(uri)?.lowercase()
         val isPdf =
@@ -2735,6 +2757,7 @@ open class LibraryActivity : AppCompatActivity() {
                 absPath,
                 doneRunnable = {
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:filePickerPdf")
+                    mReaderHold?.fingerprint = readerView.getBookInfo()?.fileInfo?.fingerprint
                 },
                 errorRunnable = { exception ->
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:filePickerPdf")
@@ -2760,6 +2783,7 @@ open class LibraryActivity : AppCompatActivity() {
                 streamName,
                 doneRunnable = {
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:filePickerContent")
+                    mReaderHold?.fingerprint = readerView.getBookInfo()?.fileInfo?.fingerprint
                 },
                 errorRunnable = { exception ->
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:filePickerContent")
@@ -3060,6 +3084,7 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_SETTINGS = "settings"
         const val ROUTE_ABOUT = "about"
         const val ROUTE_IMPORT = "import"
+        const val ROUTE_SYNC_QUESTIONS = "syncQuestions"
         const val ROUTE_BROWSE = "browse"
         const val ROUTE_BOOK_INFO = "bookInfo"
         const val ROUTE_HISTORY = "history"
@@ -3198,7 +3223,27 @@ open class LibraryActivity : AppCompatActivity() {
      * The book has been loaded, at the place where it was left. If it is to be opened somewhere else,
      * it goes there before anybody gets to see it.
      */
+    /** Nothing may be changed about the book in the reader until it is closed. [path] is null when it is. */
+    private fun holdReaderBook(path: String?) {
+        val before = mReaderHold
+        mReaderHold = path?.let { DeviceSync.hold(it, isReader = true) }
+        before?.let { DeviceSync.releaseWhenSaved(this, it) }
+    }
+
+    /** The user wants to go on where another device has stopped, or not. */
+    private fun answerArrival(arrival: DeviceSync.Arrival, isWanted: Boolean) {
+        val readerView = mRouteReaderView
+        if (isWanted && readerView != null) {
+            readerView.restorePosition(arrival.place.startPos)
+            // The new place has to be in the database before the answer, or the old one would look like a change
+            readerView.snapshotCurrentPositionStartPos(persist = true)
+        }
+        DeviceSync.answer(this, arrival.fingerprint, if (isWanted) arrival.deviceId else "")
+    }
+
     private fun finishBookLoading(readerView: ReaderView) {
+        mReaderHold?.fingerprint = readerView.getBookInfo()?.fileInfo?.fingerprint
+        DeviceSync.request(this)
         val chapter = mPendingChapter
         mPendingChapter = -1
         val edited = readerView.getBookInfo()?.id?.let { EditedPositions.take(this, it) }

@@ -576,7 +576,7 @@ private fun StarRating(rating: Int, onRatingChange: (Int) -> Unit) {
     }
 }
 
-private fun readingStatusLabelRes(statusOrdinal: Int): Int {
+internal fun readingStatusLabelRes(statusOrdinal: Int): Int {
     return when (BookInfo.ReadingStatus.byOrdinal(statusOrdinal)) {
         BookInfo.ReadingStatus.NONE -> R.string.unspecified
         BookInfo.ReadingStatus.IN_READING -> R.string.in_reading

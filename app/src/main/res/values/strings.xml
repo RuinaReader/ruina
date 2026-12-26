@@ -733,8 +733,8 @@
     <string name="sync_folder">Sync folder</string>
     <string name="sync_folder_summary">Import books from sync directory /files folder</string>
     <string name="sync_now">Sync now</string>
-    <string name="auto_import_on_start">Auto import on start</string>
-    <string name="auto_import_on_start_summary">Check for new books in sync directory on app start</string>
+    <string name="auto_import_on_start">Add new books automatically</string>
+    <string name="auto_import_on_start_summary">New books in the folder appear by themselves</string>
     <string name="sync_finished">Sync finished: %1$d new books imported</string>
     <string name="no_sync_folder_selected">No sync folder selected</string>
     <string name="select_sync_folder">Select sync folder</string>
@@ -1063,4 +1063,57 @@
         <item quantity="one">%d chapter</item>
         <item quantity="other">%d chapters</item>
     </plurals>
+
+    <!-- Sync between devices -->
+    <string name="device_sync_title">Your devices</string>
+    <string name="device_sync_summary">Go on reading on another device</string>
+    <string name="device_sync_description">Keeps your place, bookmarks, notes, ratings and reading time the same on all your devices. If two devices disagree, you are asked.</string>
+    <string name="device_sync_switch">Sync with my other devices</string>
+    <string name="device_sync_switch_summary">Books that only YAReader can see are moved to your book folder, so that they reach the other devices too</string>
+    <string name="device_sync_needs_folder">This is where your books and what you have read are shared from</string>
+    <string name="device_sync_this_device">This device</string>
+    <string name="device_sync_name">Name of this device</string>
+    <string name="device_sync_other_devices">Other devices</string>
+    <string name="device_sync_no_devices">None yet. They show up here once they share the folder and have this turned on.</string>
+    <string name="device_sync_last_change">Last change: %s</string>
+    <string name="device_sync_too_new">Has a newer version of YAReader. Update this device to sync with it.</string>
+    <string name="device_sync_now">Sync now</string>
+    <string name="device_sync_running">Working…</string>
+    <string name="device_sync_last_run">Last looked: %s</string>
+    <string name="device_sync_problem_folder">The book folder can\'t be opened. Choose it again under Backup &amp; Restore.</string>
+    <string name="device_sync_problem_write">Couldn\'t write to the book folder. Is there enough space?</string>
+    <string name="device_sync_problem_database">Something went wrong. Nothing was lost, and it is tried again next time.</string>
+    <string name="device_sync_remove_title">Remove %s?</string>
+    <string name="device_sync_remove_text">What it has already shared stays on your other devices. If it is still in use, it will come back by itself.</string>
+    <string name="device_sync_remove">Remove</string>
+    <string name="device_sync_setup">How to set it up</string>
+    <string name="device_sync_setup_text">YAReader doesn\'t go online itself. An app that keeps a folder the same on several devices, such as Syncthing, carries the files.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on the switch above on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>
+
+    <plurals name="sync_questions_waiting">
+        <item quantity="one">%d book needs your decision</item>
+        <item quantity="other">%d books need your decision</item>
+    </plurals>
+    <string name="sync_questions_open">Your devices disagree about what is right</string>
+    <string name="sync_questions_title">Which one is right?</string>
+    <string name="sync_questions_description">These were changed on more than one device before the devices could talk to each other. The latest is already selected.</string>
+    <string name="sync_questions_none">All your devices agree.</string>
+    <string name="sync_questions_apply">Use the selected</string>
+    <string name="sync_question_this_device">%s (this device)</string>
+    <string name="sync_question_not_begun">Not begun</string>
+    <string name="sync_question_last_read">Read: %s</string>
+    <string name="sync_question_status">Status: %s</string>
+    <string name="sync_question_no_rating">No rating</string>
+    <plurals name="sync_question_rating">
+        <item quantity="one">%d star</item>
+        <item quantity="other">%d stars</item>
+    </plurals>
+    <string name="sync_question_removed">This book was removed on %s.</string>
+    <string name="sync_question_keep">Keep it here</string>
+    <string name="sync_question_keep_summary">Your place and your notes stay. The file itself is gone.</string>
+    <string name="sync_question_remove">Remove it here too</string>
+    <string name="sync_question_remove_summary">Your place and your notes in this book are deleted</string>
+    <string name="sync_percent">%d%%</string>
+    <string name="sync_arrival_title">%s is at another place</string>
+    <string name="sync_arrival_go">Go there</string>
+    <string name="sync_arrival_stay">Stay here</string>
 </resources>
