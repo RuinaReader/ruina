@@ -513,6 +513,8 @@
     <string name="displaying_bookmarks">Displaying bookmarks</string>
     <string name="start_reading">Start reading</string>
     <string name="pause_reading">Pause reading</string>
+    <string name="reading_paused">Paused</string>
+    <string name="reading_paused_summary">Tap to keep reading</string>
     <string name="back_to_previous">Back to previous</string>
     <string name="skip_to_next">Skip to next</string>
     <string name="stop_and_close">Stop</string>

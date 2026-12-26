@@ -430,7 +430,8 @@ fun ReaderScreen(
     val tapZoneVisible = readerViewModel.tapZoneOverlayState.value.visible
     val shouldPauseTimer = showReaderMenu || showExitConfirm || showReaderToc || showReaderGo ||
             showReaderStyle || showReaderSelection || showReaderSearch ||
-            showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible || incognitoMode
+            showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible || incognitoMode ||
+            readerViewModel.paused.value
     LaunchedEffect(shouldPauseTimer) {
         if (shouldPauseTimer) {
             onPauseReadingTimer()
@@ -715,6 +716,10 @@ fun ReaderScreen(
                         keepUntilTapped = tapZoneState.keepUntilTapped,
                         onDismiss = { readerViewModel.hideTapZoneOverlay() }
                     )
+                }
+
+                if (readerViewModel.paused.value) {
+                    PausedOverlay(onResume = { readerViewModel.paused.value = false })
                 }
 
             if (showReaderMenu) {
@@ -1171,6 +1176,44 @@ private fun BrightnessIndicatorOverlay(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Lies on the page and takes every touch, so that none of them turns it. */
+@Composable
+private fun PausedOverlay(onResume: () -> Unit) {
+    val resume by rememberUpdatedState(onResume)
+    BackHandler { resume() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = .4f))
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClickLabel = stringResource(R.string.reading_paused_summary),
+                onClick = { resume() }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(text = stringResource(R.string.reading_paused), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = stringResource(R.string.reading_paused_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

@@ -215,6 +215,9 @@ class ReaderViewModel(
 
     val fullscreenState = mutableStateOf(false)
 
+    /** The user reached for the bars of the system: no page is turned and no time counted until the next tap. */
+    val paused = mutableStateOf(false)
+
     /** Title of the open book, null until it is known. */
     val bookTitle = mutableStateOf<String?>(null)
     var fullscreen: Boolean
@@ -479,6 +482,7 @@ class ReaderViewModel(
     fun resetPanelTokens() {
         hideAnimationJob?.cancel()
         clearBookLoading()
+        paused.value = false
         menuOpenRequestToken.value = 0
         tocOpenRequestToken.value = 0
         goOpenRequestToken.value = 0
