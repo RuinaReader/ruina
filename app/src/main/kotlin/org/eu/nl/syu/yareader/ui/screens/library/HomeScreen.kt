@@ -301,12 +301,12 @@ private fun ContinueRow(book: BookInfo, onOpenBook: (BookInfo) -> Unit, modifier
 
 /** The papers of the last few books. */
 private object Endpapers {
-    private val papers = LruCache<Int, ImageBitmap>(8)
+    private val papers = LruCache<Int, ImageBitmap>(4)
 
     fun cached(colors: IntArray): ImageBitmap? = papers.get(colors.contentHashCode())
 
     suspend fun load(colors: IntArray, seed: Float): ImageBitmap = cached(colors) ?: withContext(Dispatchers.Default) {
-        MarbledPaper.paint(colors, seed, 200, 154).asImageBitmap().also { papers.put(colors.contentHashCode(), it) }
+        MarbledPaper.paint(colors, seed, 800, 616).asImageBitmap().also { papers.put(colors.contentHashCode(), it) }
     }
 }
 

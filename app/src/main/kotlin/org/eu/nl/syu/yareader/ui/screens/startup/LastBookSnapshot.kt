@@ -333,7 +333,7 @@ internal class LastBookSnapshot private constructor(
             )
             drawHinge(canvas)
             write(folder, COVER_FILE, cover, Bitmap.CompressFormat.JPEG)
-            write(folder, ENDPAPER_FILE, MarbledPaper.paint(colors.marble, colors.seed, 200, 284), Bitmap.CompressFormat.PNG)
+            write(folder, ENDPAPER_FILE, MarbledPaper.paint(colors.marble, colors.seed, 480, 682), Bitmap.CompressFormat.PNG)
             update(folder) {
                 put(COVER_OF, path)
                 put(DESK, colors.ground(.5f, .085f))
