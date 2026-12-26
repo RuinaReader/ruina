@@ -105,6 +105,7 @@ import androidx.core.os.LocaleListCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavController
@@ -590,6 +591,7 @@ open class LibraryActivity : AppCompatActivity() {
         startupViewModel.update(StartupPhase.LoadingSettings, getString(R.string.startup_loading_settings), 20)
 
         enableEdgeToEdge()
+        keepInsetAnimationsFromCompose()
         applyReaderCutoutModeSetting()
 
         // The theme takes its colours from here
@@ -3126,6 +3128,19 @@ open class LibraryActivity : AppCompatActivity() {
             }
         }
         return resolved
+    }
+
+    /**
+     * While the system bars slide in or out, Compose takes no new insets until it hears that the animation has
+     * ended. Android 11 doesn't always say so, for example when the bars are wanted back while they still hide:
+     * the bars then cover the top and the bottom of the library. Without the animation it takes every new value.
+     */
+    private fun keepInsetAnimationsFromCompose() {
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.R) return
+        val callback = object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_STOP) {
+            override fun onProgress(insets: WindowInsetsCompat, runningAnimations: List<WindowInsetsAnimationCompat>) = insets
+        }
+        ViewCompat.setWindowInsetsAnimationCallback(findViewById(android.R.id.content), callback)
     }
 
     private fun applyWindowInsets() {
