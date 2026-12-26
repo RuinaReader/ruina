@@ -193,6 +193,10 @@ dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
 })
 ```
 
+## Sync between devices
+
+Read "For developers" in `docs/device-sync.md` before changing anything in `sync/`, or anything that saves a whole `BookInfo` it has loaded earlier.
+
 ## The engine
 
 The engine is cloned under `tools/crengine-ng-build/git-src/crengine-ng`, and should be verified to be up to date
