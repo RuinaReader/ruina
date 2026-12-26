@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread") {
 
     private var mSurfaceHolder: SurfaceHolder? = null
+    @Volatile
     private var mAnimation: AbstractAnimation? = null
     private var mForwardDirection = false
     private var mOnCompleteCallback: (() -> Unit)? = null
@@ -126,7 +127,7 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
      * @return animation status, true if animation is active, false - otherwise.
      */
     val isAnimationActive: Boolean
-        get() = mIsAnimationActive.get()
+        get() = mAnimation != null || mIsAnimationActive.get()
 
     /**
      * Returns the average frame generation time in milliseconds.

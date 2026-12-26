@@ -604,7 +604,9 @@ class ReaderView : SurfaceView, Recyclable {
             synchronized(mSurfaceLocker) {
                 mSurfaceCreated = true
             }
-            asyncDrawPage()
+            // Nobody holds the page any more, and the new surface is black until something is drawn
+            if (!dropUnfinishedPageTurn())
+                asyncDrawPage()
         }
 
         override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -622,6 +624,8 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private inner class GestureListener : MyGestureDetector.MyOnGestureListener {
+        // Read in the background too, where the pages of an animation are prepared
+        @Volatile
         private var mmInScrollEvent = false
         private var mmLastDir = 0
         private var mmScrollSpeedX = 0f
@@ -831,6 +835,17 @@ class ReaderView : SurfaceView, Recyclable {
                 }
             }
             return true
+        }
+
+        override fun onCancel(e: MotionEvent) {
+            if (mmInBrightnessControl) {
+                stopBrightnessControl(e.x.toInt(), e.y.toInt())
+                mmInBrightnessControl = false
+            }
+            if (mmInScrollEvent) {
+                mmInScrollEvent = false
+                dropUnfinishedPageTurn()
+            }
         }
 
         override fun onShowPress(e: MotionEvent) {
@@ -1046,7 +1061,8 @@ class ReaderView : SurfaceView, Recyclable {
                             // to prepare pages image
                             BackgroundThread.postBackground {
                                 synchronized(mAnimationLocker) {
-                                    if (null == mCurrentAnimation) {
+                                    // When the finger is gone by now, nothing would ever end this animation
+                                    if (null == mCurrentAnimation && mmInScrollEvent) {
                                         val page1 = preparePageImage(0)
                                         // check cached page1
                                         if (page1?.bitmap == null || null == page1.position) {
@@ -3665,6 +3681,23 @@ class ReaderView : SurfaceView, Recyclable {
             if (nextPos != null)
                 return nextPos.pageMode != 0
         }
+        return true
+    }
+
+    /**
+     * Lays a page back that was being turned by a finger. Nothing else is drawn while [mCurrentAnimation] is set.
+     *
+     * @return false if there is no such page, or if it is already turning by itself.
+     */
+    private fun dropUnfinishedPageTurn(): Boolean {
+        if (!isAnimationUsed)
+            return false
+        synchronized(mAnimationLocker) {
+            if (!isAnimationUsed || isAnimationInProgress)
+                return false
+            mCurrentAnimation = null
+        }
+        asyncDrawPage()
         return true
     }
 
