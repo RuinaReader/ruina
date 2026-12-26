@@ -775,6 +775,7 @@ open class LibraryActivity : AppCompatActivity() {
                     applyWindowInsets()
                     setCurrentBook(path)
                     navController.navigate(readerRoute)
+                    describeLoadingBook(path)
                 }
 
                 mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
@@ -3100,6 +3101,7 @@ open class LibraryActivity : AppCompatActivity() {
         /** Longer than the opening animation, so most books are open by then. */
         private const val SLOW_BOOK_MS = 2_500L
         private const val COVER_TIMEOUT_MS = 250L
+        private const val LOADING_BEGINS_MS = 5_000L
         private const val STATE_STARTUP_DONE = "startupDone"
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
@@ -3318,6 +3320,17 @@ open class LibraryActivity : AppCompatActivity() {
         val covers = mBookCoverManager
         return withTimeoutOrNull(COVER_TIMEOUT_MS) { covers?.let { BookLooks.load(applicationContext, bookInfo, it, width) } }
             ?: BookLooks.bound(applicationContext, bookInfo, width)
+    }
+
+    /** For a book that is opened by its path alone: whoever waits for it wants to see which one it is. */
+    private fun describeLoadingBook(path: String) {
+        lifecycleScope.launch {
+            val book = mDBServiceAccessor.awaitFindBooksByPathName(path).firstOrNull() ?: return@launch
+            // Loading may begin a little later than this
+            withTimeoutOrNull(LOADING_BEGINS_MS) { snapshotFlow { readerViewModel.bookLoadingState.value.visible }.first { it } } ?: return@launch
+            readerViewModel.nameBookLoading(book.title, book.authors?.joinToString(", "))
+            if (readerViewModel.loadingBookLook.value == null) readerViewModel.loadingBookLook.value = findBookLook(book)
+        }
     }
 
     /** Shows how the book is taken from its shelf and opened, while the reader gets ready behind it. */

@@ -158,6 +158,13 @@ class ReaderViewModel(
         )
     }
 
+    /** What the library knows about the book, if that wasn't known when it began to load. */
+    fun nameBookLoading(title: String?, authors: String?) {
+        val current = _bookLoadingState.value
+        if (!current.visible) return
+        _bookLoadingState.value = current.copy(title = current.title ?: title, authors = current.authors ?: authors)
+    }
+
     fun completeBookLoading() {
         hideBookLoadingJob?.cancel()
         val current = _bookLoadingState.value

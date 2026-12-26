@@ -48,15 +48,20 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
 
     @Volatile
     private var title: StaticLayout? = null
+    /** What to say to those who have to wait, and after how many ms. Each takes the place of the one before. */
     @Volatile
-    private var note: StaticLayout? = null
+    private var notes: List<Pair<Float, StaticLayout>> = emptyList()
 
     fun prepare() {
         val width = min(book.width - book.dp(48f), book.dp(480f)).toInt()
         // The size of text that was chosen for the phone applies here too, within the room there is
         val scale = context.resources.configuration.fontScale.coerceIn(.85f, 1.3f)
         title = layOut(subject.title, R.font.literata_semibold, 20f * scale, light, width, 1)
-        note = layOut(subject.note, R.font.literata_regular, 14f * scale, quiet, width, 2)
+        notes = listOf(
+            NOTE_AFTER to subject.note,
+            SLOW_AFTER to context.getString(R.string.book_opening_slow),
+            VERY_SLOW_AFTER to context.getString(R.string.book_opening_very_slow)
+        ).mapNotNull { (after, text) -> layOut(text, R.font.literata_regular, 14f * scale, quiet, width, 2)?.let { after to it } }
     }
 
     @Suppress("DEPRECATION")
@@ -101,8 +106,12 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
         line.alpha = (255 * visible).toInt()
         canvas.drawRoundRect(left, y, left + width * shown.coerceIn(.02f, 1f), y + thickness, thickness, thickness, line)
         y += thickness + book.dp(16f)
-        // Only for those who have to wait
-        note?.let { draw(canvas, it, y, progress(waited, 1600f, 500f) * alpha) }
+        notes.forEachIndexed { i, (after, text) ->
+            val next = notes.getOrNull(i + 1)?.first
+            // One is gone before the next one comes
+            val leaving = if (next == null) 0f else progress(waited, next - NOTE_FADE, NOTE_FADE)
+            draw(canvas, text, y, progress(waited, after, NOTE_FADE) * (1f - leaving) * alpha)
+        }
     }
 
     private fun draw(canvas: Canvas, text: StaticLayout, top: Float, alpha: Float) {
@@ -116,5 +125,14 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
         var visible = color
         while (ColorUtils.calculateContrast(visible, ground) < 4.0) visible = mixColor(visible, 0xFFFFFFFF.toInt(), .15f)
         return visible
+    }
+
+    companion object {
+        private const val NOTE_AFTER = 1600f
+        private const val NOTE_FADE = 500f
+
+        /** Also for the loading screen of the reader. */
+        const val SLOW_AFTER = 5_000f
+        const val VERY_SLOW_AFTER = 20_000f
     }
 }

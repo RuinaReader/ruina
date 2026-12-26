@@ -911,6 +911,8 @@
 
     <!-- While a book is being opened -->
     <string name="book_opening_first_time">The first time takes a little longer.</string>
+    <string name="book_opening_slow">Long books can take a while, especially the first time.</string>
+    <string name="book_opening_very_slow">Still working on it. Next time it will be quicker.</string>
     <string name="book_opening_failed">This book can’t be opened</string>
     <string name="book_opening_failed_hint">The file may be damaged or incomplete.</string>
 
