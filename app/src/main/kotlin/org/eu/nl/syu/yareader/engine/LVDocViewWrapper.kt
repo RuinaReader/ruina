@@ -41,6 +41,7 @@ import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.reader.ReaderView
+import org.eu.nl.syu.yareader.reader.ScreenShape
 import org.eu.nl.syu.yareader.reader.Selection
 import java.util.Properties
 
@@ -733,6 +734,35 @@ class LVDocViewWrapper {
     }
 
     /**
+     * Tell where the screen is rounded or has a camera, the status bar keeps clear of that
+     * @param shape in the coordinates of the page image
+     */
+    fun setScreenShape(shape: ScreenShape) {
+        BackgroundThread.ensureBackground()
+        if (0L == mNativeDataPointer) {
+            log.error("Attempt to call a native function with an uninitialized object.")
+            return
+        }
+        synchronized(mSyncObject) {
+            setScreenShape_native(mNativeDataPointer, shape.cornerValues(), shape.cutoutValues())
+        }
+    }
+
+    /**
+     * Set the color that marks the open page in the status bar
+     */
+    fun setStatusAccentColor(color: Int) {
+        BackgroundThread.ensureBackground()
+        if (0L == mNativeDataPointer) {
+            log.error("Attempt to call a native function with an uninitialized object.")
+            return
+        }
+        synchronized(mSyncObject) {
+            setStatusAccentColor_native(mNativeDataPointer, color)
+        }
+    }
+
+    /**
      * Find all occurrences of text within a document
      * @param text search text
      * @param caseSensitivity case sensitive search
@@ -879,6 +909,9 @@ class LVDocViewWrapper {
         bottom: Int,
         allowPageHeaderOverlap: Boolean
     )
+
+    private external fun setScreenShape_native(instance: Long, corners: IntArray, cutouts: IntArray)
+    private external fun setStatusAccentColor_native(instance: Long, color: Int)
 
     private external fun findTextAll_native(
         instance: Long,

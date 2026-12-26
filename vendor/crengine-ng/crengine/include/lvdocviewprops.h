@@ -65,6 +65,17 @@
 #define PROP_SHOW_PAGE_COUNT      "window.status.pos.page.count"
 #define PROP_SHOW_PAGE_NUMBER     "window.status.pos.page.number"
 #define PROP_SHOW_BATTERY_PERCENT "window.status.battery.percent"
+// What the status bar shows, see lvstatusbar.h: names of items, separated by commas.
+// If none of the three is set, then the page header with the options above is used
+#define PROP_STATUS_ITEMS_LEFT          "window.status.items.left"
+#define PROP_STATUS_ITEMS_CENTER        "window.status.items.center"
+#define PROP_STATUS_ITEMS_RIGHT         "window.status.items.right"
+#define PROP_STATUS_PROGRESS_LINE       "window.status.progress.line"
+// The empty space around the text and how thick the line is, in percents of what is usual
+#define PROP_STATUS_THICKNESS           "window.status.thickness"
+#define PROP_STATUS_LINE_THICKNESS      "window.status.progress.thickness"
+#define PROP_STATUS_MARGIN_SIDE         "window.status.margin.side"
+#define PROP_STATUS_CHAPTER_LEFT_FORMAT "window.status.chapter.left.format" // "%d left"
 #define PROP_LANDSCAPE_PAGES      "window.landscape.pages"
 
 // Generic font families font faces

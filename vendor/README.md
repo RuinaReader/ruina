@@ -7,6 +7,12 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - Upstream: <https://gitlab.com/syulze/crengine-ng.git>
 - Commit: `28ed46f52da7be00a3630f8c7d26aae527b2191f`
 
+### Our changes
+
+- The status bar of the reader: `lvstatusbar.h` and `lvstatusbar.cpp`, used by `lvdocview.cpp` in place of the old page header as soon as one of the `window.status.items.*` properties is set. Its tests are in `tests_statusbar.cpp`.
+- The font of the page header is loaded as soon as its face or size changes, so that the pages are made for the right height.
+- With the 12-hour clock, midnight is 12:00 and not 0:00.
+
 ### Updating it
 
 Put our changes on top of the new upstream version in a clone, and copy the result back. From the top directory of this repository:

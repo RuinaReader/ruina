@@ -352,6 +352,24 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_applyPageInsets_1native
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    setScreenShape_native
+ * Signature: (J[I[I)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setScreenShape_1native
+        (JNIEnv *, jobject, jlong, jintArray, jintArray);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    setStatusAccentColor_native
+ * Signature: (JI)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setStatusAccentColor_1native
+        (JNIEnv *, jobject, jlong, jint);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    findTextAll_native
  * Signature: (JLjava/lang/String;ZI)[Lorg.eu.nl.syu.yareader/SearchResultItem;
  */

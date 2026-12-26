@@ -308,7 +308,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPageBitmap_1native(
       if (docview->getViewMode() == DVM_PAGES) {
           lUInt32 phi = docview->getPageHeaderInfo();
           int pageHeaderPos = docview->getPageheaderPosition();
-          if (pageHeaderPos != 0 && phi != 0) {
+          if (pageHeaderPos != 0 && docview->getPageHeaderHeight() > 0) {
               lvRect headerRc;
               docview->getPageHeaderRectangle(0, headerRc);
               int pageIndex = pdfView->getCurrentPage();
@@ -346,7 +346,6 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_resize_1native(
   auto *doc = wrapper->getDocView();
   LVDocViewCallbackJNIBridge callback(_env, doc, _this);
   doc->Resize(width, height);
-  wrapper->updateBatteryIcons();
   
 #ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
@@ -810,7 +809,6 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_applySettings_1native(
   // CRPropRef diff = oldProps ^ props;
   // CRPropRef unknown = doc->propsApply(diff);
   CRPropRef unknown = doc->propsApply(props);
-  wrapper->updateBatteryIcons();
   CRLog::trace("applySettings_native - done");
   return JNI_TRUE;
 }
@@ -1235,6 +1233,48 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_applyPageInsets_1native(
   auto *docView = wrapper->getDocView();
   lvInsets insets = lvInsets(left, top, right, bottom);
   docView->setPageInsets(insets, allowPageHeaderOverlap);
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    setScreenShape_native
+ * Signature: (J[I[I)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setScreenShape_1native(
+    JNIEnv *env, jobject, jlong instance, jintArray corners,
+    jintArray cutouts) {
+  std::vector<jint> cornerValues(env->GetArrayLength(corners));
+  env->GetIntArrayRegion(corners, 0, (jsize)cornerValues.size(),
+                         cornerValues.data());
+  std::vector<jint> cutoutValues(env->GetArrayLength(cutouts));
+  env->GetIntArrayRegion(cutouts, 0, (jsize)cutoutValues.size(),
+                         cutoutValues.data());
+  LVScreenShape shape;
+  for (size_t i = 0; i < LVScreenShape::CORNER_COUNT &&
+                     i * 3 + 2 < cornerValues.size();
+       i++) {
+    shape.corners[i].x = cornerValues[i * 3];
+    shape.corners[i].y = cornerValues[i * 3 + 1];
+    shape.corners[i].radius = cornerValues[i * 3 + 2];
+  }
+  for (size_t i = 0; i + 3 < cutoutValues.size(); i += 4)
+    shape.cutouts.push_back(lvRect(cutoutValues[i], cutoutValues[i + 1],
+                                   cutoutValues[i + 2], cutoutValues[i + 3]));
+  ((LVDocViewWrapperPrivate *)instance)->getDocView()->setScreenShape(shape);
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    setStatusAccentColor_native
+ * Signature: (JI)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setStatusAccentColor_1native(
+    JNIEnv *, jobject, jlong instance, jint color) {
+  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+  // The highest byte of a colour is its transparency in the engine
+  wrapper->getDocView()->setStatusAccentColor((lUInt32)color & 0xFFFFFF);
 }
 
 static ldomXPointerEx &moveXPtrLeftOrToSentenceStart(ldomXPointerEx &xptr,

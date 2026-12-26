@@ -42,6 +42,7 @@ set(CRENGINE_NG_SOURCES
     src/crhyphman.cpp
     src/crskin.cpp
     src/lvdocview.cpp
+    src/lvstatusbar.cpp
     src/lvpagesplitter.cpp
     src/lvtextfm.cpp
     src/lvrend.cpp

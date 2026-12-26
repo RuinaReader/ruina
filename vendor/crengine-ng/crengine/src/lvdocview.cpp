@@ -314,6 +314,7 @@ LVDocView::LVDocView(int bitsPerPixel, bool noDefaultDocument)
         , m_pagesVisibleOverride(0)
         , m_pageHeaderPos(PAGE_HEADER_POS_TOP)
         , m_pageHeaderInfo(PGHDR_PAGE_NUMBER | PGHDR_CLOCK | PGHDR_BATTERY | PGHDR_PAGE_COUNT | PGHDR_AUTHOR | PGHDR_TITLE)
+        , m_statusAccentColor(0xFF000000)
         , m_showCover(true)
         , m_decimalPointChar('.')
 #if CR_INTERNAL_PAGE_ORIENTATION == 1
@@ -648,6 +649,32 @@ void LVDocView::setPageInsets(lvInsets insets, bool allowPageHeaderOverlap) {
         updateLayout();
         REQUEST_RENDER("setPageInsets")
     }
+}
+
+void LVDocView::setScreenShape(const LVScreenShape& shape) {
+    LVLock lock(getMutex());
+    const int oldH = getPageHeaderHeight();
+    if (!m_statusBar.setScreenShape(shape))
+        return;
+    if (getPageHeaderHeight() != oldH) {
+        updatePageMargins();
+        REQUEST_RENDER("setScreenShape")
+    } else {
+        clearImageCache();
+    }
+}
+
+void LVDocView::setStatusAccentColor(lUInt32 color) {
+    if (m_statusAccentColor == color)
+        return;
+    m_statusAccentColor = color;
+    clearImageCache();
+}
+
+bool LVDocView::hasPageHeader() const {
+    if (PAGE_HEADER_POS_NONE == m_pageHeaderPos)
+        return false;
+    return m_statusBar.isConfigured() ? !m_statusBar.isEmpty() : 0 != m_pageHeaderInfo;
 }
 
 void LVDocView::setPageHeaderPosition(int pos) {
@@ -1554,12 +1581,12 @@ int LVDocView::GetFullHeight() {
 
 /// calculate page header height
 int LVDocView::getPageHeaderHeight() const {
-    if (PAGE_HEADER_POS_NONE == m_pageHeaderPos)
-        return 0;
-    if (0 == m_pageHeaderInfo)
+    if (!hasPageHeader())
         return 0;
     if (!m_infoFont)
         return 0;
+    if (m_statusBar.isConfigured())
+        return m_statusBar.getHeight(getStatusBarView(), m_infoFont);
     // Page header layout
     //---------------------------------------------------------------------------------------
     //                                                                                      |    header margin
@@ -1632,7 +1659,8 @@ lString32 LVDocView::getTimeString() const {
     tm* bt = localtime(&t);
     char str[8];
     if (m_props->getBoolDef(PROP_SHOW_TIME_12HOURS, false)) {
-        snprintf(str, 6, "%d:%02d", (bt->tm_hour > 12 ? bt->tm_hour % 12 : bt->tm_hour) & 0x0F, bt->tm_min & 0x3F);
+        // Midnight is 12 too
+        snprintf(str, 6, "%d:%02d", ((bt->tm_hour + 11) % 12 + 1) & 0x0F, bt->tm_min & 0x3F);
     } else {
         snprintf(str, 6, "%02d:%02d", bt->tm_hour & 0x1F, bt->tm_min & 0x3F);
     }
@@ -1983,6 +2011,10 @@ void LVDocView::setPageHeaderOverride(lString32 s) {
 /// draw page header to buffer
 void LVDocView::drawPageHeader(LVDrawBuf* drawbuf, const lvRect& headerRc,
                                int pageIndex, lUInt32 phi, int pageCount) {
+    if (m_statusBar.isConfigured() && m_pageHeaderOverride.empty()) {
+        drawStatusBar(drawbuf, headerRc, pageIndex, pageCount);
+        return;
+    }
     int w = GetWidth();
     int h = GetHeight();
     if (w > h)
@@ -2231,6 +2263,94 @@ void LVDocView::drawPageHeader(LVDrawBuf* drawbuf, const lvRect& headerRc,
     drawbuf->SetTextColor(getTextColor());
 }
 
+LVStatusBar::View LVDocView::getStatusBarView() const {
+    LVStatusBar::View view;
+    view.pageCount = getVisiblePageCount() == 2 ? 2 : 1;
+    for (int i = 0; i < view.pageCount; i++)
+        view.pages[i] = m_pageRects[i];
+    view.atTop = PAGE_HEADER_POS_BOTTOM != m_pageHeaderPos;
+    if (!m_allowPageHeaderOverlap)
+        view.inset = view.atTop ? m_pageInsets.top : m_pageInsets.bottom;
+    view.marginLeft = m_pageMargins.left;
+    view.marginRight = m_pageMargins.right;
+    return view;
+}
+
+void LVDocView::drawStatusBar(LVDrawBuf* drawbuf, const lvRect& pageRect, int pageIndex, int pageCount) {
+    const LVStatusBar::View view = getStatusBarView();
+    const int pageNumber = view.pageCount == 2 && pageRect.left >= view.pages[1].left ? 1 : 0;
+    const int lastPage = pageCount - 1;
+    // Of two pages, the second is the one that is read last
+    const int readPage = std::min(pageIndex - pageNumber + view.pageCount - 1, lastPage);
+    const double progress = lastPage > 0 ? std::max(readPage, 0) / (double)lastPage : 1;
+
+    LVStatusBar::Content content;
+    content.progress = progress;
+    content.texts[LVStatusBar::TITLE] = getTitle();
+    content.texts[LVStatusBar::AUTHOR] = getAuthors();
+    if (content.texts[LVStatusBar::TITLE].empty())
+        content.texts[LVStatusBar::TITLE] = m_doc_props->getStringDef(DOC_PROP_FILE_NAME);
+    content.texts[LVStatusBar::PAGE] << fmt::decimal(pageIndex + 1) << " / " << fmt::decimal(pageCount);
+    content.texts[LVStatusBar::PERCENT] << fmt::decimal((int)(progress * 100 + 0.5)) << "%";
+    if (m_statusBar.shows(LVStatusBar::CLOCK)) {
+        m_last_clock = getTimeString();
+        content.texts[LVStatusBar::CLOCK] = m_last_clock;
+    }
+    if (m_battery_state != CR_BATTERY_STATE_NO_BATTERY && m_battery_charge_level >= 0 && m_battery_charge_level <= 100) {
+        content.batteryLevel = m_battery_charge_level;
+        content.isCharging = m_battery_state == CR_BATTERY_STATE_CHARGING;
+        content.texts[LVStatusBar::BATTERY_PERCENT] << fmt::decimal(m_battery_charge_level) << "%";
+    }
+
+    LVPtrVector<LVTocItem, false> toc;
+    const bool needsChapter = m_statusBar.shows(LVStatusBar::CHAPTER) || m_statusBar.shows(LVStatusBar::CHAPTER_LEFT);
+    if (m_doc && (needsChapter || m_statusBar.showsChapterMarks()))
+        getFlatToc(toc);
+    if (needsChapter) {
+        int nextChapter = pageCount;
+        for (int i = 0; i < toc.length(); i++) {
+            const int start = toc[i]->getPage();
+            if (start < 0)
+                continue;
+            if (start > pageIndex) {
+                nextChapter = start;
+                break;
+            }
+            content.texts[LVStatusBar::CHAPTER] = toc[i]->getName();
+        }
+        lString32 left = m_props->getStringDef(PROP_STATUS_CHAPTER_LEFT_FORMAT, "%d");
+        left.replace(cs32("%d"), lString32::itoa(nextChapter - pageIndex - 1));
+        content.texts[LVStatusBar::CHAPTER_LEFT] = left;
+    }
+    if (m_statusBar.showsChapterMarks() && lastPage > 0) {
+        // Parts first, then chapters and so on, while the marks can still be told apart
+        const size_t maxMarks = GetWidth() / (m_infoFont->getSize() / 2 + 1);
+        std::set<int> starts;
+        for (int level = 1, isLast = 0; !isLast; level++) {
+            std::set<int> more(starts);
+            isLast = 1;
+            for (int i = 0; i < toc.length(); i++) {
+                if (toc[i]->getLevel() == level) {
+                    isLast = 0;
+                    if (toc[i]->getPage() > 0)
+                        more.insert(toc[i]->getPage());
+                }
+            }
+            if (more.size() > maxMarks)
+                break;
+            starts.swap(more);
+        }
+        for (std::set<int>::const_iterator it = starts.begin(); it != starts.end(); ++it)
+            content.chapters.push_back(*it / (double)lastPage);
+    }
+
+    LVStatusBar::Colors colors;
+    colors.ink = (m_statusColor != 0xFF000000 ? m_statusColor : getTextColor()) & 0xFFFFFF;
+    colors.paper = getBackgroundColor() & 0xFFFFFF;
+    colors.accent = m_statusAccentColor != 0xFF000000 ? m_statusAccentColor & 0xFFFFFF : colors.ink;
+    m_statusBar.draw(*drawbuf, view, pageNumber, content, m_infoFont, colors);
+}
+
 void LVDocView::drawPageTo(LVDrawBuf* drawbuf, LVRendPageInfo& page,
                            lvRect* pageRect, int pageCount, int basePage) {
     int start = page.start;
@@ -2258,7 +2378,15 @@ void LVDocView::drawPageTo(LVDrawBuf* drawbuf, LVRendPageInfo& page,
     clip.right = pageRect->left + pageRect->width();
     if (page.flags & RN_PAGE_TYPE_COVER)
         clip.top = pageRect->top + m_pageMargins.top;
-    if ((((m_pageHeaderPos != PAGE_HEADER_POS_NONE && m_pageHeaderInfo) || !m_pageHeaderOverride.empty()) && (page.flags & RN_PAGE_TYPE_NORMAL)) && getViewMode() == DVM_PAGES) {
+    if (m_statusBar.isConfigured() && m_pageHeaderOverride.empty()) {
+        if (hasPageHeader() && (page.flags & RN_PAGE_TYPE_NORMAL) && getViewMode() == DVM_PAGES) {
+            drawStatusBar(drawbuf, *pageRect, page.index, pageCount);
+            if (PAGE_HEADER_POS_TOP == m_pageHeaderPos) {
+                clip.top += getPageHeaderHeight();
+                clip.bottom += getPageHeaderHeight();
+            }
+        }
+    } else if ((((m_pageHeaderPos != PAGE_HEADER_POS_NONE && m_pageHeaderInfo) || !m_pageHeaderOverride.empty()) && (page.flags & RN_PAGE_TYPE_NORMAL)) && getViewMode() == DVM_PAGES) {
         lUInt32 phi = m_pageHeaderInfo;
         if (getVisiblePageCount() == 2) {
             if (page.index & 1) {
@@ -2533,7 +2661,8 @@ bool LVDocView::goToPage(int page, bool updatePosBookmark, bool regulateTwoPages
 
 /// returns true if time changed since clock has been last drawed
 bool LVDocView::isTimeChanged() {
-    if (m_pageHeaderPos != PAGE_HEADER_POS_NONE && m_pageHeaderInfo & PGHDR_CLOCK) {
+    const bool showsClock = m_statusBar.isConfigured() ? m_statusBar.shows(LVStatusBar::CLOCK) : (m_pageHeaderInfo & PGHDR_CLOCK) != 0;
+    if (m_pageHeaderPos != PAGE_HEADER_POS_NONE && showsClock) {
         bool res = (m_last_clock != getTimeString());
         if (res)
             clearImageCache();
@@ -3131,8 +3260,7 @@ void LVDocView::setRenderProps(int dx, int dy) {
     m_font_size = scaleFontSizeForDPI(m_requested_font_size);
     m_font = fontMan->GetFont(m_font_size, LVRendGetBaseFontWeight(),
                               false, DEFAULT_FONT_FAMILY, m_defaultFontFace);
-    m_infoFont = fontMan->GetFont(m_status_font_size, 400, false,
-                                  DEFAULT_FONT_FAMILY, m_statusFontFace);
+    updateInfoFont();
     if (!m_font || !m_infoFont)
         return;
 
@@ -3883,6 +4011,7 @@ void LVDocView::setStatusFontSize(int newSize) {
     m_status_font_size = newSize;
     if (oldSize != newSize) {
         propsGetCurrent()->setInt(PROP_STATUS_FONT_SIZE, m_status_font_size);
+        updateInfoFont();
         REQUEST_RENDER("setStatusFontSize")
     }
     //goToBookmark(_posBookmark);
@@ -3927,7 +4056,14 @@ void LVDocView::setDefaultFontFace(const lString8& newFace) {
 
 void LVDocView::setStatusFontFace(const lString8& newFace) {
     m_statusFontFace = newFace;
+    updateInfoFont();
     REQUEST_RENDER("setStatusFontFace")
+}
+
+/// The height of a page depends on this font, so it has to be there before the pages are rendered
+void LVDocView::updateInfoFont() {
+    m_infoFont = fontMan->GetFont(m_status_font_size, 400, false,
+                                  DEFAULT_FONT_FAMILY, m_statusFontFace);
 }
 
 void LVDocView::setMinFontSize(int size) {
@@ -7166,6 +7302,8 @@ CRPropRef LVDocView::propsApply(CRPropRef props) {
     CRLog::trace("LVDocView::propsApply( %d items )", props->getCount());
     CRPropRef unknown = LVCreatePropsContainer();
     bool needUpdateMargins = false;
+    bool needUpdateStatusBar = false;
+    const int oldHeaderHeight = getPageHeaderHeight();
     for (int i = 0; i < props->getCount(); i++) {
         lString8 name(props->getName(i));
         lString32 value = props->getValue(i);
@@ -7296,6 +7434,9 @@ CRPropRef LVDocView::propsApply(CRPropRef props) {
             }
         } else if (name == PROP_STATUS_FONT_FACE) {
             setStatusFontFace(UnicodeToUtf8(value));
+        } else if (LVStatusBar::isProperty(name)) {
+            m_props->setString(name.c_str(), value);
+            needUpdateStatusBar = true;
         } else if (name == PROP_STATUS_LINE || name == PROP_SHOW_TIME || name == PROP_SHOW_TITLE || name == PROP_SHOW_BATTERY || name == PROP_SHOW_BATTERY_PERCENT || name == PROP_STATUS_CHAPTER_MARKS || name == PROP_SHOW_POS_PERCENT || name == PROP_SHOW_PAGE_COUNT || name == PROP_SHOW_PAGE_NUMBER) {
             m_props->setString(name.c_str(), value);
             setStatusMode(m_props->getIntDef(PROP_STATUS_LINE, 1),
@@ -7307,6 +7448,7 @@ CRPropRef LVDocView::propsApply(CRPropRef props) {
                           m_props->getBoolDef(PROP_SHOW_POS_PERCENT, false),
                           m_props->getBoolDef(PROP_SHOW_PAGE_NUMBER, true),
                           m_props->getBoolDef(PROP_SHOW_PAGE_COUNT, true));
+            needUpdateStatusBar = true;
         } else if (name == PROP_FONT_SIZE) {
             int fontSize = props->getIntDef(PROP_FONT_SIZE, m_min_font_size);
             setFontSize(fontSize); //cr_font_sizes
@@ -7431,6 +7573,15 @@ CRPropRef LVDocView::propsApply(CRPropRef props) {
         // when creating the coming up document (and further documents
         // if the value is not re-set).
         m_props->setString(name.c_str(), value);
+    }
+    if (needUpdateStatusBar) {
+        m_statusBar.configure(m_props);
+        if (getPageHeaderHeight() != oldHeaderHeight)
+            REQUEST_RENDER("propsApply  status bar")
+        else
+            clearImageCache();
+        // Without a bar the text has to keep clear of the insets by itself
+        needUpdateMargins = true;
     }
     if (needUpdateMargins)
         updatePageMargins();

@@ -51,6 +51,7 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.WindowInsets
 import androidx.annotation.ColorInt
 import androidx.core.graphics.Insets
 import androidx.core.graphics.drawable.DrawableCompat
@@ -227,6 +228,10 @@ class ReaderView : SurfaceView, Recyclable {
     private var mLastRequestedHeight = 0
     private var mPageInsets = Insets.NONE
     private var mAllowPageHeaderOverlap = false
+    private var mLeftInWindow = 0
+    private var mTopInWindow = 0
+    private var mScreenShape = ScreenShape.PLAIN
+    private var mStatusAccentColor: Int? = null
     private var mFullscreen = false
     private var mDPI = 160
     private var mSurfaceCreated = false
@@ -2714,6 +2719,44 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
+    /** Tells where the page begins in the window: only there it can be cut off by the edges of the screen. */
+    fun setPositionInWindow(left: Int, top: Int) {
+        if (mLeftInWindow == left && mTopInWindow == top)
+            return
+        mLeftInWindow = left
+        mTopInWindow = top
+        updateScreenShape()
+    }
+
+    /** The colour of the ribbon in the status bar, which marks the open page. */
+    fun setStatusAccentColor(color: Int) {
+        if (mStatusAccentColor == color)
+            return
+        mStatusAccentColor = color
+        BackgroundThread.executeBackground {
+            mDoc.setStatusAccentColor(color)
+            invalidateImageCache()
+            asyncDrawPage()
+        }
+    }
+
+    private fun updateScreenShape() {
+        if (!isAttachedToWindow)
+            return
+        val shape = ScreenShape.ofWindow(this).movedBy(mLeftInWindow, mTopInWindow)
+        if (mScreenShape == shape)
+            return
+        mScreenShape = shape
+        // Otherwise the page is about to get another size, and is drawn then
+        val hasRightSize = mRenderWidth == width && mRenderHeight == height
+        BackgroundThread.executeBackground {
+            mDoc.setScreenShape(shape)
+            invalidateImageCache()
+            if (hasRightSize)
+                asyncDrawPage()
+        }
+    }
+
     /**
      * Change settings.
      *
@@ -2763,8 +2806,14 @@ class ReaderView : SurfaceView, Recyclable {
         props.remove(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)
         props.remove(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)
 
-        mShowBattery = props.getBool(PropNames.Engine.PROP_SHOW_BATTERY, true)
-        mShowTime = props.getBool(PropNames.Engine.PROP_SHOW_TIME, true)
+        val statusBar = StatusBarLayout.from(props::getProperty)
+        mShowBattery = StatusBarItem.BATTERY in statusBar || StatusBarItem.BATTERY_PERCENT in statusBar
+        mShowTime = StatusBarItem.CLOCK in statusBar
+        // Not saved: it changes with the language of the app
+        props.setProperty(
+            PropNames.Engine.PROP_STATUS_CHAPTER_LEFT_FORMAT,
+            context.getString(R.string.status_bar_chapter_left_format)
+        )
         val scrollMode = props.getInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1) == 0
         // Force use scroll animation in scroll view mode
         mForceUseAnimation = scrollMode
@@ -3915,6 +3964,7 @@ class ReaderView : SurfaceView, Recyclable {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         log.debug("onSizeChanged(): w=$w, h=$h")
         super.onSizeChanged(w, h, oldw, oldh)
+        updateScreenShape()
         if (mResizeAllowed) {
             BackgroundThread.postGUI({
                 if (mResizeAllowed) {
@@ -4013,6 +4063,16 @@ class ReaderView : SurfaceView, Recyclable {
             level,
             batteryState == BatteryState.Charging
         )
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateScreenShape()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        updateScreenShape()
+        return super.onApplyWindowInsets(insets)
     }
 
     override fun onDetachedFromWindow() {

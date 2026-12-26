@@ -439,6 +439,27 @@ object PropNames {
         // Show battery level in percents (if enabled) in running title: boolean
         const val PROP_SHOW_BATTERY_PERCENT = "window.status.battery.percent"
 
+        // What is at the left, in the centre and at the right of the running title: see StatusBarLayout.
+        // These replace the options above
+        const val PROP_STATUS_ITEMS_LEFT = "window.status.items.left"
+        const val PROP_STATUS_ITEMS_CENTER = "window.status.items.center"
+        const val PROP_STATUS_ITEMS_RIGHT = "window.status.items.right"
+
+        // Show a line with the read part of the book in running title: boolean
+        const val PROP_STATUS_PROGRESS_LINE = "window.status.progress.line"
+
+        // Thickness of the running title, that is the space around its text: integer, in percents of what is usual
+        const val PROP_STATUS_THICKNESS = "window.status.thickness"
+
+        // Thickness of the line in running title: integer, in percents of what is usual
+        const val PROP_STATUS_LINE_THICKNESS = "window.status.progress.thickness"
+
+        // Extra space at the left and right of the running title: integer, in pixels
+        const val PROP_STATUS_MARGIN_SIDE = "window.status.margin.side"
+
+        // How to say how many pages are left in the chapter: string with %d
+        const val PROP_STATUS_CHAPTER_LEFT_FORMAT = "window.status.chapter.left.format"
+
         // Visible page count in landscape mode: integer, only 1 or 2.
         const val PROP_LANDSCAPE_PAGES = "window.landscape.pages"
 

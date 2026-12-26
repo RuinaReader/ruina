@@ -48,6 +48,7 @@
 #include <lvtocitem.h>
 #include <ldomwordexlist.h>
 #include <lvpagesplitter.h>
+#include <lvstatusbar.h>
 #include <lvdrawbuf.h>
 #include <lvcolordrawbuf.h>
 #include <crhist.h>
@@ -373,6 +374,8 @@ private:
     int m_pagesVisibleOverride;
     int m_pageHeaderPos;
     lUInt32 m_pageHeaderInfo;
+    LVStatusBar m_statusBar;
+    lUInt32 m_statusAccentColor;
     bool m_showCover;
     LVRefVec<LVImageSource> m_headerIcons;
     LVRefVec<LVImageSource> m_batteryIcons;
@@ -430,6 +433,14 @@ private:
     void makeToc();
     /// updates page layout
     void updateLayout();
+    /// if there is something to show above or below the pages
+    bool hasPageHeader() const;
+    /// loads the font of the page header
+    void updateInfoFont();
+    /// describes the visible pages for the status bar
+    LVStatusBar::View getStatusBarView() const;
+    /// draws the status bar of a page. It replaces the page header if it was configured
+    void drawStatusBar(LVDrawBuf* drawBuf, const lvRect& pageRect, int pageIndex, int pageCount);
     /// parse document from m_stream
     bool ParseDocument();
     /// format of document from cache is known
@@ -720,6 +731,10 @@ public:
     }
     /// set page insets
     void setPageInsets(lvInsets insets, bool allowPageHeaderOverlap);
+    /// tells where the screen has rounded corners and cameras, so that the status bar keeps clear of them
+    void setScreenShape(const LVScreenShape& shape);
+    /// sets the color that marks the open page in the status bar
+    void setStatusAccentColor(lUInt32 color);
     /// returns page insets
     lvInsets getPageInsets() const {
         return m_pageInsets;
