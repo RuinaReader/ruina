@@ -305,6 +305,7 @@ fun ReaderScreen(
     var showReaderToc by remember { mutableStateOf(false) }
     var tocEntries by remember { mutableStateOf(emptyList<ReaderTocItemUi>()) }
     var tocCurrentPage by remember { mutableStateOf(-1) }
+    var tocPageCount by remember { mutableStateOf(-1) }
     var showReaderGo by remember { mutableStateOf(false) }
     var goCurrentPage by remember { mutableStateOf(-1) }
     var goPageCount by remember { mutableStateOf(-1) }
@@ -504,7 +505,10 @@ fun ReaderScreen(
         if (showReaderMenu || showReaderGo) chapters = onLoadChapters()
     }
     LaunchedEffect(showReaderToc) {
-        if (showReaderToc && tocCurrentPage <= 0) tocCurrentPage = onLoadPosition()?.first ?: -1
+        if (!showReaderToc) return@LaunchedEffect
+        val position = onLoadPosition()
+        if (tocCurrentPage <= 0) tocCurrentPage = position?.first ?: -1
+        tocPageCount = position?.second ?: -1
     }
 
     PaperScaffold(
@@ -842,6 +846,7 @@ fun ReaderScreen(
                     ReaderTocSheet(
                         entries = tocEntries,
                         currentPage = tocCurrentPage,
+                        pageCount = tocPageCount,
                         onSelectPage = { page ->
                             showReaderToc = false
                             onSelectTocPage(page)
