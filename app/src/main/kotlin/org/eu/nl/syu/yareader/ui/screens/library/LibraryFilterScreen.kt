@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.Handbook
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.ui.components.SearchField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
@@ -147,7 +147,7 @@ private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode
     val named = remember(choices, mode, encrypted, notEncrypted) {
         choices.map { item ->
             item to when (mode) {
-                SelectionMode.Language -> CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
+                SelectionMode.Language -> activeReaderEngine.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
                 SelectionMode.Encryption -> if (item.id == 1L) encrypted else notEncrypted
                 else -> item.name
             }

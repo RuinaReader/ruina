@@ -41,7 +41,7 @@ import org.eu.nl.syu.yareader.image.CoverImageUtils
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
@@ -3000,9 +3000,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookInfo.description = Utils.sanitizeHtmlText(rs.getStringWithNull(19))
         fileInfo.fingerprint = rs.getStringWithNull(20)
         bookInfo.isFileMissing = rs.getIntAllowNull(21, 0) != 0
-        bookInfo.domVersion = rs.getIntAllowNull(22, CREngineNGBinding.DOM_VERSION_CURRENT)
+        val defaultMode = activeReaderEngine.defaultRenderingMode
+        bookInfo.domVersion = rs.getIntAllowNull(22, defaultMode.domVersion)
         bookInfo.blockRenderingFlags =
-            rs.getIntAllowNull(23, CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB)
+            rs.getIntAllowNull(23, defaultMode.blockRenderingFlags)
         bookInfo.readingStatus = BookInfo.ReadingStatus.byOrdinal(rs.getInt(24))
         bookInfo.rating = rs.getInt(25)
         bookInfo.extraData = rs.getBlobWithNull(26)

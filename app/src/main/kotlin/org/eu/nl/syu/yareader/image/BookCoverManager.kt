@@ -40,7 +40,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.ReaderEngine
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
@@ -58,7 +58,7 @@ import androidx.core.graphics.drawable.toDrawable
 class BookCoverManager(
     private val context: Context,
     private val dbServiceAccessor: DBServiceAccessor,
-    internal val crEngineNGBinding: CREngineNGBinding
+    internal val engine: ReaderEngine
 ) {
 
     interface BookCoverDrawableResultCallback {
@@ -91,7 +91,7 @@ class BookCoverManager(
                             // Retrieve metadata for book at this path from engine
                             //  and save to DB
                             BackgroundThread.postBackground {
-                                val newBookInfo = crEngineNGBinding.getBookInfo(bookFilePath)
+                                val newBookInfo = engine.getBookInfo(bookFilePath)
                                 if (null != newBookInfo) {
                                     getBookCoverDrawable(
                                         newBookInfo,
@@ -158,7 +158,7 @@ class BookCoverManager(
                 override fun onResult(data: ByteArray?) {
                     if (null != data) {
                         BackgroundThread.postBackground {
-                            val bitmap = crEngineNGBinding.drawBookCover(
+                            val bitmap = engine.drawBookCover(
                                 data,
                                 maxWidth,
                                 maxHeight,
@@ -424,9 +424,9 @@ class BookCoverManager(
     ): ByteArray? {
         val pathName = bookInfo.fileInfo.pathNameWA ?: return null
         if (!pathName.contains("://") && !pathName.startsWith("stream:/")) {
-            var imgData = crEngineNGBinding.getBookCoverData(pathName)
-            if (imgData == null && pathName.lowercase().endsWith(".pdf") && crEngineNGBinding.isPdfSupportEnabled()) {
-                val pdfBitmap = crEngineNGBinding.getPdfCoverBitmap(pathName, maxWidth, maxHeight)
+            var imgData = engine.getBookCoverData(pathName)
+            if (imgData == null && pathName.lowercase().endsWith(".pdf") && engine.isPdfSupportEnabled()) {
+                val pdfBitmap = engine.getPdfCoverBitmap(pathName, maxWidth, maxHeight)
                 if (pdfBitmap != null)
                     imgData = bitmapToPng(pdfBitmap)
             }
@@ -442,9 +442,9 @@ class BookCoverManager(
         tmpFile ?: return null
 
         try {
-            var imgData = crEngineNGBinding.getBookCoverData(tmpFile.absolutePath)
-            if (imgData == null && tmpFile.name.lowercase().endsWith(".pdf") && crEngineNGBinding.isPdfSupportEnabled()) {
-                val pdfBitmap = crEngineNGBinding.getPdfCoverBitmap(
+            var imgData = engine.getBookCoverData(tmpFile.absolutePath)
+            if (imgData == null && tmpFile.name.lowercase().endsWith(".pdf") && engine.isPdfSupportEnabled()) {
+                val pdfBitmap = engine.getPdfCoverBitmap(
                     tmpFile.absolutePath,
                     maxWidth,
                     maxHeight

@@ -1611,7 +1611,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         isFullscreen = composeFullscreen,
                                         isBackHandlerEnabled = currentBackStackEntry?.destination?.hasRoute<ReaderRoute>() == true,
                                         searchDbServiceAccessor = mDBServiceAccessor,
-                                        searchDocView = mRouteReaderView?.lvDocViewWrapper,
+                                        searchDocView = mRouteReaderView?.engineDocument,
                                         searchBookInfo = readerViewModel.searchBookInfo.value,
                                         incognitoMode = incognitoMode,
                                         onSearchResultClick = { item ->
@@ -1738,10 +1738,10 @@ open class LibraryActivity : AppCompatActivity() {
                                         },
                                         onLoadChapters = {
                                             val readerView = mRouteReaderView
-                                            BackgroundThread.await { readerView?.lvDocViewWrapper?.getTOC() }?.let(::flattenTocItems).orEmpty()
+                                            BackgroundThread.await { readerView?.engineDocument?.getTOC() }?.let(::flattenTocItems).orEmpty()
                                         },
                                         onLoadPosition = {
-                                            val engine = mRouteReaderView?.lvDocViewWrapper
+                                            val engine = mRouteReaderView?.engineDocument
                                             BackgroundThread.await { engine?.getPositionProps(null) }?.let { Pair(it.pageNo + 1, it.pageCount) }
                                         },
                                         onRequestGoState = {
@@ -1849,7 +1849,7 @@ open class LibraryActivity : AppCompatActivity() {
 
                                             BackgroundThread.postBackground {
                                                 try {
-                                                    val images = readerView.lvDocViewWrapper.getDocumentImages()
+                                                    val images = readerView.engineDocument.getDocumentImages()
                                                     if (images.isNullOrEmpty()) {
                                                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                             readerViewModel.hideProgress()
@@ -2131,11 +2131,11 @@ open class LibraryActivity : AppCompatActivity() {
                 val bundledFonts = withContext(Dispatchers.IO) { ReaderFonts.install(applicationContext) }
                 val fontDirs = StorageEnumerator.storageEntries.map { File(it.path, "fonts") } + bundledFonts
                 BackgroundThread.await {
-                    leasedEngineObjects?.crEngineNGBinding?.setupEngineData(applicationContext, fontDirs)
+                    leasedEngineObjects?.engine?.setupEngineData(applicationContext, fontDirs)
                 }
                 ensureActive()
                 mEngineObjects = leasedEngineObjects
-                mBookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
+                mBookCoverManager = mEngineObjects?.engine?.let {
                     BookCoverManager(this@LibraryActivity, mDBServiceAccessor, it)
                 }
                 mEngineReady = true
@@ -2756,7 +2756,7 @@ open class LibraryActivity : AppCompatActivity() {
                 (uri.path?.lowercase()?.endsWith(".pdf") == true)
 
         if (isPdf) {
-            val pdfEnabled = mEngineObjects?.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+            val pdfEnabled = mEngineObjects?.engine?.isPdfSupportEnabled() ?: false
             if (!pdfEnabled) {
                 Toast.makeText(
                     this,
@@ -2930,7 +2930,7 @@ open class LibraryActivity : AppCompatActivity() {
         chapter: Int = -1
     ) {
         val requestPath = bookInfo.fileInfo.pathNameWA ?: bookInfo.fileInfo.pathName ?: ""
-        val pdfSupportEnabled = mEngineObjects?.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+        val pdfSupportEnabled = mEngineObjects?.engine?.isPdfSupportEnabled() ?: false
         readerViewModel.beginBookLoading(
             phase = ReaderViewModel.ReaderLoadingPhase.ResolvingSource,
             message = getString(R.string.loading),
@@ -3267,7 +3267,7 @@ open class LibraryActivity : AppCompatActivity() {
         lifecycleScope.launch {
             withTimeoutOrNull(PAGE_DRAWN_TIMEOUT_MS) {
                 // Page numbers only mean something now: they depend on the size of the screen and the text
-                val engine = readerView.lvDocViewWrapper
+                val engine = readerView.engineDocument
                 val current = BackgroundThread.await { engine.getPositionProps(null) }
                 val page = if (chapter >= 0) {
                     BackgroundThread.await { engine.getTOC() }?.let(::flattenTocItems)?.getOrNull(chapter)?.page
@@ -3358,7 +3358,7 @@ open class LibraryActivity : AppCompatActivity() {
         val readerView = mRouteReaderView?.takeIf { mRouteReaderLoadedPath != null } ?: return
         if (isIncognitoMode()) return
         lifecycleScope.launch {
-            val contents = BackgroundThread.await { readerView.lvDocViewWrapper.getTOC() } ?: return@launch
+            val contents = BackgroundThread.await { readerView.engineDocument.getTOC() } ?: return@launch
             val chapters = flattenTocItems(contents).map { BookOverviewChapterUi(it.page, it.title, it.level) }
             val path = mDBServiceAccessor.awaitCurrentBook()
             val book = mDBServiceAccessor.awaitFindBooksByPathName(path).firstOrNull() ?: return@launch
@@ -3385,7 +3385,7 @@ open class LibraryActivity : AppCompatActivity() {
             }
 
             override fun findQuote(found: (String?) -> Unit) {
-                BackgroundThread.postBackground { found(readerView.lvDocViewWrapper.getPageText(1200)) }
+                BackgroundThread.postBackground { found(readerView.engineDocument.getPageText(1200)) }
             }
 
             override fun loadLook(path: String, widthPx: Int, loaded: (BookLook?) -> Unit) {

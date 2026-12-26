@@ -40,7 +40,6 @@ import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.reader.ReaderCommand
-import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.reader.Selection
 import java.util.Properties
 
@@ -49,13 +48,7 @@ import java.util.Properties
  * All operations on this LVDocView instance must be performed on a special 'BackgroundThread' thread.
  */
 @org.eu.nl.syu.yareader.engine.UsedInJNI
-class LVDocViewWrapper {
-
-    enum class ContinuousOperationResult {
-        CR_DONE,    ///< operation is finished successfully
-        CR_TIMEOUT, ///< operation is incomplete - interrupted by timeout
-        CR_ERROR    ///< error while executing operation
-    }
+class LVDocViewWrapper : EngineDocument {
 
     // internal native data
     private var mNativeDataPointer: Long = 0
@@ -70,14 +63,14 @@ class LVDocViewWrapper {
     /**
      * Create new LVDocView instance.
      */
-    fun createDocView() {
+    override fun createDocView() {
         BackgroundThread.ensureBackground()
         synchronized(mSyncObject) {
             mNativeDataPointer = newLVDocView_native()
         }
     }
 
-    fun recycle() {
+    override fun recycle() {
         BackgroundThread.ensureBackground()
         synchronized(mSyncObject) {
             if (0L != mNativeDataPointer) {
@@ -94,11 +87,11 @@ class LVDocViewWrapper {
      *
      * @param docviewCallback is callback to set
      */
-    fun setDocViewCallback(docviewCallback: DocViewCallback?) {
+    override fun setDocViewCallback(docviewCallback: DocViewCallback?) {
         jni_docviewCallback = docviewCallback
     }
 
-    fun loadDocument(filename: String, metadataOnly: Boolean = false): Boolean {
+    override fun loadDocument(filename: String, metadataOnly: Boolean): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -109,10 +102,10 @@ class LVDocViewWrapper {
         }
     }
 
-    fun loadDocument(
+    override fun loadDocument(
         docBinaryData: ByteArray,
         streamName: String,
-        metadataOnly: Boolean = false
+        metadataOnly: Boolean
     ): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
@@ -129,7 +122,7 @@ class LVDocViewWrapper {
         }
     }
 
-    fun renderPageBitmap(bitmap: Bitmap, render_bpp: Byte): Boolean {
+    override fun renderPageBitmap(bitmap: Bitmap, render_bpp: Byte): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -145,7 +138,7 @@ class LVDocViewWrapper {
         return true
     }
 
-    fun resize(width: Int, height: Int): Boolean {
+    override fun resize(width: Int, height: Int): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -159,7 +152,7 @@ class LVDocViewWrapper {
         return true
     }
 
-    fun processCommand(command: Int, param: Int): Boolean {
+    override fun processCommand(command: ReaderCommand, param: Int): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -168,7 +161,7 @@ class LVDocViewWrapper {
         val start = System.currentTimeMillis()
         val res: Boolean
         synchronized(mSyncObject) {
-            res = processCommand_native(mNativeDataPointer, command, param)
+            res = processCommand_native(mNativeDataPointer, command.nativeId, param)
         }
         val duration = System.currentTimeMillis() - start
         if (duration > 50)
@@ -176,12 +169,12 @@ class LVDocViewWrapper {
         return res
     }
 
-    fun requestRender(): Boolean {
+    override fun requestRender(): Boolean {
         BackgroundThread.ensureBackground()
-        return processCommand(ReaderCommand.DCMD_REQUEST_RENDER.nativeId, 0)
+        return processCommand(ReaderCommand.DCMD_REQUEST_RENDER, 0)
     }
 
-    fun getCurrentPageBookmark(): Bookmark? {
+    override fun getCurrentPageBookmark(): Bookmark? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -197,7 +190,7 @@ class LVDocViewWrapper {
      *
      * @return null if there is no text, as in a PDF.
      */
-    fun getPageText(maxLength: Int): String? {
+    override fun getPageText(maxLength: Int): String? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -218,7 +211,7 @@ class LVDocViewWrapper {
      * For bookmarking 'extInfo' must be 'true' for more accurate result (y position).
      * @return position properties as a new object if successful, null otherwise.
      */
-    fun getPositionProps(xPath: String?, extInfo: Boolean = false): PositionProperties? {
+    override fun getPositionProps(xPath: String?, extInfo: Boolean): PositionProperties? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -229,7 +222,7 @@ class LVDocViewWrapper {
         }
     }
 
-    fun getAvgTextLineHeight(): Int {
+    override fun getAvgTextLineHeight(): Int {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -247,7 +240,7 @@ class LVDocViewWrapper {
      * @param delta
      * @return
      */
-    fun checkLink(x: Int, y: Int, delta: Int): String? {
+    override fun checkLink(x: Int, y: Int, delta: Int): String? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -265,7 +258,7 @@ class LVDocViewWrapper {
      * @param y is Y coordinate in document window
      * @return bookmark if point belongs to bookmark, null otherwise
      */
-    fun checkBookmark(x: Int, y: Int): Bookmark? {
+    override fun checkBookmark(x: Int, y: Int): Bookmark? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -287,7 +280,7 @@ class LVDocViewWrapper {
      * @param dstImage is to place found image to
      * @return true if point belongs to image
      */
-    fun getEmbeddedImage(x: Int, y: Int, dstImage: PageImageCache, render_bpp: Byte): Boolean {
+    override fun getEmbeddedImage(x: Int, y: Int, dstImage: PageImageCache, render_bpp: Byte): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -304,7 +297,7 @@ class LVDocViewWrapper {
      * @return array of DocumentImage with refName, width, height, and raw data,
      *         or null if no document is loaded
      */
-    fun getDocumentImages(): Array<DocumentImage>? {
+    override fun getDocumentImages(): Array<DocumentImage>? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -320,7 +313,7 @@ class LVDocViewWrapper {
      * @param link
      * @return
      */
-    fun goLink(link: String): Boolean {
+    override fun goLink(link: String): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -336,7 +329,7 @@ class LVDocViewWrapper {
      * @param xPath
      * @return
      */
-    fun goToPosition(xPath: String, saveToHistory: Boolean): Boolean {
+    override fun goToPosition(xPath: String, saveToHistory: Boolean): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -351,7 +344,7 @@ class LVDocViewWrapper {
      * Get engine settings
      * @param props object to save settings
      */
-    fun getSettings(props: Properties): Boolean {
+    override fun getSettings(props: Properties): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -366,7 +359,7 @@ class LVDocViewWrapper {
      * Apply settings
      * @param props settings to apply
      */
-    fun applySettings(props: Properties): Boolean {
+    override fun applySettings(props: Properties): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -385,9 +378,9 @@ class LVDocViewWrapper {
      * @param batteryCharger battery charger
      * @param chargeLevel battery charge level
      */
-    fun setBatteryState(
-        batteryState: ReaderView.BatteryState,
-        batteryCharger: ReaderView.BatteryCharger,
+    override fun setBatteryState(
+        batteryState: BatteryState,
+        batteryCharger: BatteryCharger,
         chargeLevel: Int
     ) {
         BackgroundThread.ensureBackground()
@@ -398,8 +391,8 @@ class LVDocViewWrapper {
         synchronized(mSyncObject) {
             setBatteryState_native(
                 mNativeDataPointer,
-                batteryState.code,
-                batteryCharger.code,
+                nativeCode(batteryState),
+                nativeCode(batteryCharger),
                 chargeLevel
             )
         }
@@ -409,7 +402,7 @@ class LVDocViewWrapper {
      * Checking if the time has changed since the clock was last drawn
      * @return true if time has changed, false otherwise.
      */
-    fun isTimeChanged(): Boolean {
+    override fun isTimeChanged(): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -425,7 +418,7 @@ class LVDocViewWrapper {
      * @param value true to set the scrolling mode, false to restore if it was previously changed
      * @return true if view mode is changed
      */
-    fun setForceScrollViewMode(value: Boolean): Boolean {
+    override fun setForceScrollViewMode(value: Boolean): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -436,20 +429,19 @@ class LVDocViewWrapper {
 
     /**
      * If document uses cache file, save all data to it.
-     * @return either CR_DONE, CR_TIMEOUT, CR_ERROR
      */
-    fun updateCache(timeout: Long): ContinuousOperationResult {
+    override fun updateCache(timeout: Long): CacheUpdateResult {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
-            return ContinuousOperationResult.CR_ERROR
+            return CacheUpdateResult.ERROR
         }
         synchronized(mSyncObject) {
             return when (updateCache_native(mNativeDataPointer, timeout)) {
-                0 -> ContinuousOperationResult.CR_DONE
-                1 -> ContinuousOperationResult.CR_TIMEOUT
-                2 -> ContinuousOperationResult.CR_ERROR
-                else -> ContinuousOperationResult.CR_ERROR
+                0 -> CacheUpdateResult.DONE
+                1 -> CacheUpdateResult.TIMEOUT
+                2 -> CacheUpdateResult.ERROR
+                else -> CacheUpdateResult.ERROR
             }
         }
     }
@@ -457,7 +449,7 @@ class LVDocViewWrapper {
     /**
      * Cancel document caching operation.
      */
-    fun cancelLongCachingOperation() {
+    override fun cancelLongCachingOperation() {
         // This function can be called from any thread
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -472,10 +464,10 @@ class LVDocViewWrapper {
      * @param info
      * @param updatePath
      */
-    fun updateBookInfo(
+    override fun updateBookInfo(
         info: BookInfo,
         updatePath: Boolean,
-        genresCollection: GenresCollection? = null
+        genresCollection: GenresCollection?
     ) {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
@@ -525,7 +517,7 @@ class LVDocViewWrapper {
      * @param title document's title
      * @param message document's body
      */
-    fun createDefaultDocument(title: String, message: String) {
+    override fun createDefaultDocument(title: String, message: String) {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -541,7 +533,7 @@ class LVDocViewWrapper {
      * @param imageData
      * @param tiled
      */
-    fun setPageBackgroundTexture(imageData: ByteArray?, tiled: Boolean) {
+    override fun setPageBackgroundTexture(imageData: ByteArray?, tiled: Boolean) {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -552,7 +544,7 @@ class LVDocViewWrapper {
         }
     }
 
-    fun getTOC(): DocumentTOCItem? {
+    override fun getTOC(): DocumentTOCItem? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -563,7 +555,7 @@ class LVDocViewWrapper {
         }
     }
 
-    fun canGoBack(): Boolean {
+    override fun canGoBack(): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -574,7 +566,7 @@ class LVDocViewWrapper {
         }
     }
 
-    fun getBookCoverData(): ByteArray? {
+    override fun getBookCoverData(): ByteArray? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -590,7 +582,7 @@ class LVDocViewWrapper {
      * @param selection selection object where the result will be written
      * @return true if the selection is found in the document and is not empty, otherwise false
      */
-    fun getSelection(selection: Selection): Boolean {
+    override fun getSelection(selection: Selection): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -609,7 +601,7 @@ class LVDocViewWrapper {
      * Gets the current selection.
      * @return selection object, or null if there is no current selection or an error occurred
      */
-    fun getSelection(): Selection? {
+    override fun getSelection(): Selection? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -634,13 +626,13 @@ class LVDocViewWrapper {
      * @param selection selection object where the result will be written (may be null if the result is not needed)
      * @return selection object, or null if there is no current selection or an error occurred
      */
-    fun selectText(
+    override fun selectText(
         startX: Int,
         startY: Int,
         endX: Int,
         endY: Int,
         stickyBounds: Boolean,
-        selection: Selection? = null
+        selection: Selection?
     ): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
@@ -656,7 +648,7 @@ class LVDocViewWrapper {
         }
     }
 
-    fun clearSelection() {
+    override fun clearSelection() {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -667,7 +659,7 @@ class LVDocViewWrapper {
         }
     }
 
-    fun docToWindowPoint(dst: Point, src: Point) {
+    override fun docToWindowPoint(dst: Point, src: Point) {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -682,7 +674,7 @@ class LVDocViewWrapper {
      * Sets bookmarks for the currently open document/book.
      * @param bookInfo book info with bookmarks that need to be set
      */
-    fun setBookmarks(bookInfo: BookInfo) {
+    override fun setBookmarks(bookInfo: BookInfo) {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -703,7 +695,7 @@ class LVDocViewWrapper {
      * Set decimal separator char.
      * @param decimalPointChar decimal separator char
      */
-    fun setDecimalPointChar(decimalPointChar: Char) {
+    override fun setDecimalPointChar(decimalPointChar: Char) {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -714,7 +706,7 @@ class LVDocViewWrapper {
         }
     }
 
-    fun applyPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean) {
+    override fun applyPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean) {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -741,7 +733,7 @@ class LVDocViewWrapper {
      *
      * If nothing is found, a non-null empty array is returned.
      */
-    fun findTextAll(
+    override fun findTextAll(
         text: String,
         caseSensitivity: Boolean,
         maxCount: Int
@@ -767,7 +759,7 @@ class LVDocViewWrapper {
      * Select search result item and scroll to it. Clears existing selection.
      * @param searchResultItem search result item
      */
-    fun selectSearchResult(searchResultItem: SearchResultItem): Boolean {
+    override fun selectSearchResult(searchResultItem: SearchResultItem): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -897,6 +889,20 @@ class LVDocViewWrapper {
 
     companion object {
         private val log = SRLog.create("doc")
+
+        // See CR_BATTERY_* in <crengine-ng>/include/lvdocview.h
+        private fun nativeCode(state: BatteryState): Int = when (state) {
+            BatteryState.NoBattery -> -2
+            BatteryState.Discharging -> -3
+            BatteryState.Charging -> -1
+        }
+
+        private fun nativeCode(charger: BatteryCharger): Int = when (charger) {
+            BatteryCharger.None -> 1
+            BatteryCharger.AC -> 2
+            BatteryCharger.USB -> 3
+            BatteryCharger.Wireless -> 4
+        }
     }
 
     init {

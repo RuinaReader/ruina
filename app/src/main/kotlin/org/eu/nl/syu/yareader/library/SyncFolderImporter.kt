@@ -32,7 +32,8 @@ import org.eu.nl.syu.yareader.db.awaitSaveBookCoverData
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.db.awaitUpdateMissingBooks
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.EngineDocument
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -86,7 +87,7 @@ class SyncFolderImporter(
                 path.substringBefore(FileInfo.ARC_SEPARATOR)
             }
         val skipEncrypted = skipsEncryptedBooks(context)
-        var docView: LVDocViewWrapper? = null
+        var docView: EngineDocument? = null
         try {
             for ((path, file) in files) {
                 if (listener.isStopRequested())
@@ -105,7 +106,7 @@ class SyncFolderImporter(
                     ItemStatus.PdfNotSupported
                 } else {
                     val view = docView ?: BackgroundThread.await {
-                        LVDocViewWrapper().apply { createDocView() }
+                        activeReaderEngine.createDocument().apply { createDocView() }
                     }.also { docView = it }
                     try {
                         importBook(view, file, path, isKnown, files.keys, encryption)
@@ -131,7 +132,7 @@ class SyncFolderImporter(
     }
 
     private suspend fun importBook(
-        docView: LVDocViewWrapper,
+        docView: EngineDocument,
         file: SyncFile,
         path: String,
         isKnown: Boolean,
@@ -163,7 +164,7 @@ class SyncFolderImporter(
         if (lastPath.isNotEmpty() && before.any { it.fileInfo.pathNameWA == lastPath }) dbServiceAccessor.awaitSetCurrentBook(newPath)
     }
 
-    private fun loadBook(docView: LVDocViewWrapper, data: ByteArray, path: String): LoadedBook? {
+    private fun loadBook(docView: EngineDocument, data: ByteArray, path: String): LoadedBook? {
         if (!docView.loadDocument(data, path, true))
             return null
         val info = BookInfo(path)

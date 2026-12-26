@@ -26,8 +26,10 @@
 package org.eu.nl.syu.yareader.reader
 
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.ReaderEngine
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 
 /**
  * Gives access to the rendering engine, starting it on first use.
@@ -40,7 +42,7 @@ class ReaderEngineObjectsAccessor {
 
     class EngineObjects {
         var isBackgroundThreadInitialized: Boolean = false
-        var crEngineNGBinding: CREngineNGBinding? = null
+        var engine: ReaderEngine? = null
     }
 
     companion object {
@@ -58,14 +60,16 @@ class ReaderEngineObjectsAccessor {
                 else
                     log.error("BackgroundThread bootstrap failed!")
             }
-            if (null == data.crEngineNGBinding)
-                data.crEngineNGBinding = CREngineNGBinding()
+            if (null == data.engine)
+                data.engine = activeReaderEngine.createEngine().apply {
+                    setLogLevel(ProgramLogging.currentEngineLevel().engineLevel)
+                }
             log.verbose("Build main application objects: leave...")
         }
 
         fun leaseEngineObjects(): EngineObjects {
             synchronized(mLocker) {
-                if (null == mData.crEngineNGBinding || !mData.isBackgroundThreadInitialized) {
+                if (null == mData.engine || !mData.isBackgroundThreadInitialized) {
                     initData(mData)
                 }
                 mInstanceCount++
@@ -75,7 +79,7 @@ class ReaderEngineObjectsAccessor {
 
         fun peekEngineObjects(): EngineObjects? {
             synchronized(mLocker) {
-                return if (null != mData.crEngineNGBinding) mData else null
+                return if (null != mData.engine) mData else null
             }
         }
 

@@ -72,7 +72,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.EngineRenderingMode
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
@@ -156,7 +157,7 @@ fun ReaderStyleSheet(
 private fun rememberFontFaces(): List<String> = remember {
     val engine = ReaderEngineObjectsAccessor.leaseEngineObjects()
     try {
-        engine.crEngineNGBinding?.getFontFaceList()?.toList().orEmpty()
+        engine.engine?.getFontFaceList()?.toList().orEmpty()
     } finally {
         ReaderEngineObjectsAccessor.releaseEngineObject(engine)
     }
@@ -283,7 +284,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
 
     val engineAcc = remember { ReaderEngineObjectsAccessor.leaseEngineObjects() }
     val fontFaces = remember(engineAcc) {
-        val faces = engineAcc.crEngineNGBinding?.getFontFaceList() ?: emptyArray()
+        val faces = engineAcc.engine?.getFontFaceList() ?: emptyArray()
         ReaderEngineObjectsAccessor.releaseEngineObject(engineAcc)
         faces.toList()
     }
@@ -294,8 +295,8 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
     val selectedFontIndex = fontFaces.indexOf(fontFace).coerceAtLeast(0)
 
     val fontWeight = props.getInt(PropNames.Engine.PROP_FONT_BASE_WEIGHT, 400)
-    val nativeWeights = remember(fontFace) { CREngineNGBinding.getAvailableFontWeight(fontFace).toList() }
-    val synthWeights = remember { CREngineNGBinding.getAvailableSynthFontWeight().toList() }
+    val nativeWeights = remember(fontFace) { activeReaderEngine.getAvailableFontWeight(fontFace).toList() }
+    val synthWeights = remember { activeReaderEngine.getAvailableSynthFontWeight().toList() }
     val mergedWeights = remember(nativeWeights, synthWeights) {
         val merged = ArrayList<Int>()
         var synthIdx = 0
@@ -526,7 +527,7 @@ private fun HeaderTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
 
     val engineAcc = remember { ReaderEngineObjectsAccessor.leaseEngineObjects() }
     val fontFaces = remember(engineAcc) {
-        val faces = engineAcc.crEngineNGBinding?.getFontFaceList() ?: emptyArray()
+        val faces = engineAcc.engine?.getFontFaceList() ?: emptyArray()
         ReaderEngineObjectsAccessor.releaseEngineObject(engineAcc)
         faces.toList()
     }
@@ -677,7 +678,7 @@ private fun LanguageTab(
     val context = LocalContext.current
     val legacyRendering = isLegacyRendering(props)
     val humanBookLanguage = remember(bookLanguage) {
-        CREngineNGBinding.getHumanReadableLocaleName(bookLanguage)
+        activeReaderEngine.getHumanReadableLocaleName(bookLanguage)
     }
 
     val supportMulti = props.getBool(PropNames.Engine.PROP_TEXTLANG_EMBEDDED_LANGS_ENABLED, true)
@@ -783,7 +784,7 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
     val embeddedStyles = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, true)
     val useByDefault = embeddedStylesDef >= 0
     val embeddedFonts = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS, true)
-    val legacyRendering = isLegacyRendering(props)
+    val legacyMode = activeReaderEngine.legacyRenderingMode
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -832,37 +833,23 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
             onCommit { setBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS, checked) }
         }
 
-        LabeledSwitch(
-            label = stringResource(R.string.legacy_rendering),
-            checked = legacyRendering
-        ) { checked ->
-            onCommit {
-                if (checked) {
-                    setInt(
-                        PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION,
-                        CREngineNGBinding.DOM_VERSION_LEGACY
-                    )
-                    setInt(
-                        PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,
-                        CREngineNGBinding.BLOCK_RENDERING_FLAGS_LEGACY
-                    )
-                } else {
-                    setInt(
-                        PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION,
-                        CREngineNGBinding.DOM_VERSION_CURRENT
-                    )
-                    setInt(
-                        PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,
-                        CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
-                    )
+        if (legacyMode != null) {
+            LabeledSwitch(
+                label = stringResource(R.string.legacy_rendering),
+                checked = isLegacyRendering(props)
+            ) { checked ->
+                val mode = if (checked) legacyMode else activeReaderEngine.defaultRenderingMode
+                onCommit {
+                    setInt(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION, mode.domVersion)
+                    setInt(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS, mode.blockRenderingFlags)
                 }
             }
-        }
 
-        Text(
-            text = stringResource(R.string._disables_support_for_multilingual_documents_the_float_property_ruby_and_mathml_elements_),
-            style = MaterialTheme.typography.bodySmall
-        )
+            Text(
+                text = stringResource(R.string._disables_support_for_multilingual_documents_the_float_property_ruby_and_mathml_elements_),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 }
 
@@ -1159,15 +1146,17 @@ private fun DiscreteNumberControl(
 }
 
 private fun isLegacyRendering(props: SRProperties): Boolean {
+    val provider = activeReaderEngine
+    val defaultMode = provider.defaultRenderingMode
     val flags = props.getInt(
         PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,
-        CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+        defaultMode.blockRenderingFlags
     )
     val dom = props.getInt(
         PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION,
-        CREngineNGBinding.DOM_VERSION_CURRENT
+        defaultMode.domVersion
     )
-    return flags == 0 || dom < 20180524
+    return provider.isLegacyRenderingMode(EngineRenderingMode(dom, flags))
 }
 
 private fun nearestIndex(array: FloatArray, value: Float): Int {

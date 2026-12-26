@@ -31,52 +31,52 @@ class PositionProperties() : Cloneable {
     // this position x-coordinate
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var x: Int = 0
-        private set
+        internal set
 
     // this position y-coordinate
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var y: Int = 0
-        private set
+        internal set
 
     // full document height
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var fullHeight: Int = 0
-        private set
+        internal set
 
     // page width
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var pageWidth: Int = 0
-        private set
+        internal set
 
     // page height
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var pageHeight: Int = 0
-        private set
+        internal set
 
     // Current page number (starting from 0)
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var pageNo: Int = 0
-        private set
+        internal set
 
     // Total page count
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var pageCount: Int = 0
-        private set
+        internal set
 
     // 1, 2 for page mode, 0 for scroll mode
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var pageMode: Int = 0
-        private set
+        internal set
 
     // number of non-whitespace characters per page
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var charCount: Int = 0
-        private set
+        internal set
 
     // number of images per page
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var imageCount: Int = 0
-        private set
+        internal set
 
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     constructor(v: PositionProperties) : this() {

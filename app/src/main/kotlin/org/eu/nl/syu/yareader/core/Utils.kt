@@ -65,7 +65,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.math.abs
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -639,7 +639,7 @@ object Utils {
     fun isFontAvailable(fontFace: String): Boolean {
         if (null == mFontFaceList) {
             val engineAcc = ReaderEngineObjectsAccessor.leaseEngineObjects()
-            mFontFaceList = engineAcc.crEngineNGBinding?.getFontFaceList()
+            mFontFaceList = engineAcc.engine?.getFontFaceList()
             ReaderEngineObjectsAccessor.releaseEngineObject(engineAcc)
         }
         if (mFontFaceList?.isEmpty() == false) {
@@ -834,8 +834,9 @@ object Utils {
                     }
                 }
                 // Set maximum supported DOM version & block rendering flags
-                newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
-                newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+                val defaultMode = activeReaderEngine.defaultRenderingMode
+                newBookInfo.domVersion = defaultMode.domVersion
+                newBookInfo.blockRenderingFlags = defaultMode.blockRenderingFlags
                 if (newBookInfo.fileInfo.fingerprint.isNullOrBlank()) {
                     val fingerprint = calcSHA256(file)
                     if (fingerprint.isNotBlank()) {
@@ -941,8 +942,9 @@ object Utils {
                     }
                 }
                 // Set maximum supported DOM version & block rendering flags
-                newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
-                newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+                val defaultMode = activeReaderEngine.defaultRenderingMode
+                newBookInfo.domVersion = defaultMode.domVersion
+                newBookInfo.blockRenderingFlags = defaultMode.blockRenderingFlags
                 if (newBookInfo.fileInfo.fingerprint.isNullOrBlank()) {
                     val fingerprint = calcSHA256(file)
                     if (fingerprint.isNotBlank()) {

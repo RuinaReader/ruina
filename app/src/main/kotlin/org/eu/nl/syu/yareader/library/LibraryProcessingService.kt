@@ -62,10 +62,10 @@ import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.reader.Bookmark
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.core.SRLog
@@ -680,7 +680,7 @@ class LibraryProcessingService : AbstractService("library") {
         var addedCount = 0
         var skippedCount = 0
         var canceled = false
-        var docViewInstance: LVDocViewWrapper? = null
+        var docViewInstance: EngineDocument? = null
 
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val sema = Object()
@@ -745,7 +745,7 @@ class LibraryProcessingService : AbstractService("library") {
                                 }
                                 val fileData = if (null == nativeFile) {
                                     //
-                                    // LVDocView requires a stream to be seek able to open,
+                                    // The engine requires a stream to be seek able to open,
                                     //  but the external stream from the Android intent is not seek able.
                                     //  So, we copy the data from this input stream into an byte array
                                     // TODO: For big files (for example, >= 100MB)
@@ -755,8 +755,8 @@ class LibraryProcessingService : AbstractService("library") {
                                     null
                                 if (null != nativeFile || null != fileData) {
                                     val docView = docViewInstance ?: run {
-                                        log.debug("Creating LVDocViewWrapper")
-                                        val created = LVDocViewWrapper().apply { createDocView() }
+                                        log.debug("Creating EngineDocument")
+                                        val created = activeReaderEngine.createDocument().apply { createDocView() }
                                         docViewInstance = created
                                         created
                                     }
@@ -1049,11 +1049,11 @@ class LibraryProcessingService : AbstractService("library") {
             }
         }
 
-        // Recycle LVDocViewWrapper
+        // Recycle EngineDocument
         docViewInstance?.let {
             synchronized(sema) {
                 BackgroundThread.postBackground {
-                    log.debug("Recycling LVDocViewWrapper")
+                    log.debug("Recycling EngineDocument")
                     it.recycle()
                     synchronized(sema) {
                         sema.notify()
@@ -1140,7 +1140,7 @@ class LibraryProcessingService : AbstractService("library") {
         for (file in files) {
             var isArchive = false
             if (file.lowercase().endsWith(".zip")) {
-                val arcItems = CREngineNGBinding.getArchiveItems(file)
+                val arcItems = activeReaderEngine.getArchiveItems(file)
                 if (arcItems.isNotEmpty()) {
                     // This is archive
                     for (item in arcItems) {
@@ -1212,7 +1212,7 @@ class LibraryProcessingService : AbstractService("library") {
         var addedCount = 0
         var skippedCount = 0
         var canceled = false
-        var docViewInstance: LVDocViewWrapper? = null
+        var docViewInstance: EngineDocument? = null
         val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
         val skipEncrypted = skipsEncryptedBooks(applicationContext)
 
@@ -1272,8 +1272,8 @@ class LibraryProcessingService : AbstractService("library") {
                                     }
                                 }
                                 val docView = docViewInstance ?: run {
-                                    log.debug("Creating LVDocViewWrapper")
-                                    val created = LVDocViewWrapper().apply { createDocView() }
+                                    log.debug("Creating EngineDocument")
+                                    val created = activeReaderEngine.createDocument().apply { createDocView() }
                                     docViewInstance = created
                                     created
                                 }
@@ -1517,11 +1517,11 @@ class LibraryProcessingService : AbstractService("library") {
             }
         }
 
-        // Recycle LVDocViewWrapper
+        // Recycle EngineDocument
         docViewInstance?.let {
             synchronized(sema) {
                 BackgroundThread.postBackground {
-                    log.debug("Recycling LVDocViewWrapper")
+                    log.debug("Recycling EngineDocument")
                     it.recycle()
                     synchronized(sema) {
                         sema.notify()
@@ -1741,9 +1741,9 @@ class LibraryProcessingService : AbstractService("library") {
         log.info("total files - ${fileList.size}; added - $addedCount; skipped - $skippedCount")
 
         if (addedCount > 0) {
-            // Register new fonts in CREngineNGBinding.
+            // Register new fonts in ReaderEngine.
             val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-            val registerRes = engineObjects.crEngineNGBinding?.initFontsFromDir(destFontsDir)
+            val registerRes = engineObjects.engine?.initFontsFromDir(destFontsDir)
             if (registerRes == true)
                 log.info("Successful registration of new fonts")
             else
@@ -1890,7 +1890,7 @@ class LibraryProcessingService : AbstractService("library") {
             val importer = SyncFolderImporter(
                 applicationContext,
                 mDBServiceAccessor,
-                engineObjects.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+                engineObjects.engine?.isPdfSupportEnabled() ?: false
             )
             val result = importer.import(treeUri, forceImport, listener)
             missingChanged = result.missingChanged
@@ -1931,7 +1931,7 @@ class LibraryProcessingService : AbstractService("library") {
         if (encryption.isEncrypted) return LibraryProcessingBinder.ItemStatus.Encrypted
         val isPdf = DocumentFormat.PDF == DocumentFormat.byExtension(fileName)
         val isPdfSupported = ReaderEngineObjectsAccessor.peekEngineObjects()
-            ?.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+            ?.engine?.isPdfSupportEnabled() ?: false
         return if (isPdf && !isPdfSupported)
             LibraryProcessingBinder.ItemStatus.PdfNotSupported
         else

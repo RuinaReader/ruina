@@ -71,10 +71,13 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Recyclable
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.BatteryCharger
+import org.eu.nl.syu.yareader.engine.BatteryState
+import org.eu.nl.syu.yareader.engine.CacheUpdateResult
 import org.eu.nl.syu.yareader.engine.DocViewCallback
+import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.EngineTask
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
@@ -148,14 +151,6 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
-    enum class BatteryCharger(val code: Int) {
-        None(1), AC(2), USB(3), Wireless(4)
-    }
-
-    enum class BatteryState(val code: Int) {
-        NoBattery(-2), Discharging(-3), Charging(-1)
-    }
-
     enum class BrightnessControlType {
         None,
         LeftEdge,
@@ -196,7 +191,7 @@ class ReaderView : SurfaceView, Recyclable {
     val pageInsets: Insets
         get() = mPageInsets
 
-    internal val lvDocViewWrapper: LVDocViewWrapper
+    internal val engineDocument: EngineDocument
         get() = mDoc
 
     // Hack: alternative insets for popups (API < 30)
@@ -207,7 +202,7 @@ class ReaderView : SurfaceView, Recyclable {
         }
 
     // private & internal properties
-    private val mDoc = LVDocViewWrapper()
+    private val mDoc = activeReaderEngine.createDocument()
     private lateinit var mGestureDetector: MyGestureDetector
     private var mInitialized = false
     private var mBookInfo: BookInfo? = null
@@ -216,9 +211,9 @@ class ReaderView : SurfaceView, Recyclable {
     private var mCurrentChapter: String? = null
     private var mLastSavedBookmark: Bookmark? = null
     private val mRenderBpp: Byte = 32
-    internal var mRenderWidth = MIN_RENDER_SIZE // internal document page width (LVDocView page render width)
+    internal var mRenderWidth = MIN_RENDER_SIZE // internal document page width (engine page render width)
         private set
-    internal var mRenderHeight = MIN_RENDER_SIZE // internal document page height (LVDocView page render height)
+    internal var mRenderHeight = MIN_RENDER_SIZE // internal document page height (engine page render height)
         private set
     private var mRequestedWidth = 0
     private var mRequestedHeight = 0
@@ -1606,7 +1601,7 @@ class ReaderView : SurfaceView, Recyclable {
                 return
             val startTime = Utils.uptime()
             val res = mDoc.updateCache(mmTimeout)
-            mmIsTimeout = res == LVDocViewWrapper.ContinuousOperationResult.CR_TIMEOUT
+            mmIsTimeout = res == CacheUpdateResult.TIMEOUT
             val duration = Utils.uptimeElapsed(startTime)
             if (!mmIsTimeout) {
                 log.info("updateCache is finished with result $res in $duration ms")
@@ -1642,7 +1637,7 @@ class ReaderView : SurfaceView, Recyclable {
             BackgroundThread.ensureBackground()
             val bookInfo = mBookInfo as BookInfo
             log.info("Loading document $mmPathNameWA")
-            mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK.nativeId, 0)
+            mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
             resizeBeforeLoading()
                 showProgress(0, R.string.progress_task_loading)
             var success = false
@@ -1651,7 +1646,7 @@ class ReaderView : SurfaceView, Recyclable {
                 isFromStream = true
                 // When loading from a memory stream, we don't yet have information about document flags
                 //  So let's skip them, this will be done after opening the document
-                // LVDocView requires a stream to be seekable to open,
+                // The engine requires a stream to be seekable to open,
                 //  but the external stream from the Android intent is not seekable.
                 //  So, we copy the data from this input stream into an byte array
                 // TODO: For big files (for example, >= 100MB)
@@ -1680,32 +1675,32 @@ class ReaderView : SurfaceView, Recyclable {
             } else {
                 // Firstly set document flags, DOM level, block rendering flags
                 mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_INTERNAL_STYLES.nativeId,
+                    ReaderCommand.DCMD_SET_INTERNAL_STYLES,
                     if (bookInfo.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG)) 0 else 1
                 )
                 mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_DOC_FONTS.nativeId,
+                    ReaderCommand.DCMD_SET_DOC_FONTS,
                     if (bookInfo.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG)) 0 else 1
                 )
                 mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_TEXT_FORMAT.nativeId,
+                    ReaderCommand.DCMD_SET_TEXT_FORMAT,
                     if (bookInfo.isFlagSet(BookInfo.DONT_REFLOW_TXT_FILES_FLAG)) 0 else 1
                 )
                 log.info("Processing DCMD_SET_REQUESTED_DOM_VERSION to ${bookInfo.domVersion}")
                 mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_REQUESTED_DOM_VERSION.nativeId,
+                    ReaderCommand.DCMD_SET_REQUESTED_DOM_VERSION,
                     bookInfo.domVersion
                 )
                 if (0 == bookInfo.domVersion) {
                     log.info("Processing DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS to 0")
                     mDoc.processCommand(
-                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS.nativeId,
+                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS,
                         0
                     )
                 } else {
                     log.info("Processing DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS to ${bookInfo.blockRenderingFlags}")
                     mDoc.processCommand(
-                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS.nativeId,
+                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS,
                         bookInfo.blockRenderingFlags
                     )
                 }
@@ -2141,13 +2136,13 @@ class ReaderView : SurfaceView, Recyclable {
                 if (props.haveProperty(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)) {
                     it.domVersion = props.getInt(
                         PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION,
-                        CREngineNGBinding.DOM_VERSION_CURRENT
+                        activeReaderEngine.defaultRenderingMode.domVersion
                     )
                 }
                 if (props.haveProperty(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)) {
                     it.blockRenderingFlags = props.getInt(
                         PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,
-                        CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+                        activeReaderEngine.defaultRenderingMode.blockRenderingFlags
                     )
                 }
                 val haveChanges: Boolean =
@@ -3065,8 +3060,8 @@ class ReaderView : SurfaceView, Recyclable {
                                 else
                                     newBookInfo.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
                                 // Set maximum supported DOM version & block rendering flags
-                                newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
-                                newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+                                newBookInfo.domVersion = activeReaderEngine.defaultRenderingMode.domVersion
+                                newBookInfo.blockRenderingFlags = activeReaderEngine.defaultRenderingMode.blockRenderingFlags
 
                                 // It is saved when the document is open: only then its fingerprint is known,
                                 //  so that the same book under another path does not get a second record
@@ -3104,8 +3099,8 @@ class ReaderView : SurfaceView, Recyclable {
         else
             bi.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
         // Set maximum supported DOM version & block rendering flags
-        bi.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
-        bi.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+        bi.domVersion = activeReaderEngine.defaultRenderingMode.domVersion
+        bi.blockRenderingFlags = activeReaderEngine.defaultRenderingMode.blockRenderingFlags
         BackgroundThread.postBackground {
             BackgroundThread.postEngineTask(LoadDocumentTask(bi, stream, doneRunnable, errorRunnable))
         }
@@ -3219,7 +3214,7 @@ class ReaderView : SurfaceView, Recyclable {
                 if (mBookOpened) {
                     mBookOpened = false
                     log.info("ReaderView().close() : closing current document")
-                    mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK.nativeId, 0)
+                    mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
                 }
             }
 
@@ -3512,9 +3507,9 @@ class ReaderView : SurfaceView, Recyclable {
             if (isPageView) {
                 // PAGES: one of next or prev pages requested, offset is specified as param
                 val cmd =
-                    if (off > 0) ReaderCommand.DCMD_PAGEDOWN.nativeId else ReaderCommand.DCMD_PAGEUP.nativeId
+                    if (off > 0) ReaderCommand.DCMD_PAGEDOWN else ReaderCommand.DCMD_PAGEUP
                 val cmd_post =
-                    if (off > 0) ReaderCommand.DCMD_PAGEUP.nativeId else ReaderCommand.DCMD_PAGEDOWN.nativeId
+                    if (off > 0) ReaderCommand.DCMD_PAGEUP else ReaderCommand.DCMD_PAGEDOWN
                 if (off < 0)
                     off = -off
                 if (mDoc.processCommand(cmd, off)) {
@@ -3556,7 +3551,7 @@ class ReaderView : SurfaceView, Recyclable {
             } else {
                 // SCROLL: next or prev page requested, with pixel offset specified
                 val y = currPos.y + off
-                if (mDoc.processCommand(ReaderCommand.DCMD_GO_POS.nativeId, y)) {
+                if (mDoc.processCommand(ReaderCommand.DCMD_GO_POS, y)) {
                     val nextPos = mDoc.getPositionProps(null)
                     var nextPosPageInCache: PageImageCache? = null
                     if (null != nextPos) {
@@ -3587,7 +3582,7 @@ class ReaderView : SurfaceView, Recyclable {
                         nextPosPageInCache = pic
                     }
                     // return back to prev position
-                    mDoc.processCommand(ReaderCommand.DCMD_GO_POS.nativeId, currPos.y)
+                    mDoc.processCommand(ReaderCommand.DCMD_GO_POS, currPos.y)
                     return nextPosPageInCache
                 }
             }
@@ -4402,7 +4397,7 @@ class ReaderView : SurfaceView, Recyclable {
 
             @Throws(Exception::class)
             override fun work() {
-                res = mDoc.processCommand(cmd.nativeId, param)
+                res = mDoc.processCommand(cmd, param)
                 if (res) {
                     when (cmd) {
                         ReaderCommand.DCMD_BEGIN,
@@ -4486,7 +4481,7 @@ class ReaderView : SurfaceView, Recyclable {
             ReaderCommand.DCMD_LINK_BACK,
             ReaderCommand.DCMD_LINK_FORWARD -> {
                 BackgroundThread.postBackground {
-                    val res: Boolean = mDoc.processCommand(cmd.nativeId, 0)
+                    val res: Boolean = mDoc.processCommand(cmd, 0)
                     BackgroundThread.postGUI {
                         if (res) {
                             // successful
@@ -5337,7 +5332,7 @@ class ReaderView : SurfaceView, Recyclable {
                 BackgroundThread.postEngineTask(object : EngineTask() {
                     override fun work() {
                         mDoc.processCommand(
-                            ReaderCommand.DCMD_SET_INTERNAL_STYLES.nativeId,
+                            ReaderCommand.DCMD_SET_INTERNAL_STYLES,
                             if (disableEmbeddedStyles) 0 else 1
                         )
                     }

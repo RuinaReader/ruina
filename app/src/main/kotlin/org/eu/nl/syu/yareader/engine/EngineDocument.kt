@@ -1,0 +1,312 @@
+/*
+ * YAReader - An open-source ebook reader
+ * Copyright (C) 2026 YAReader Contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.eu.nl.syu.yareader.engine
+
+import android.graphics.Bitmap
+import android.graphics.Point
+import androidx.core.graphics.Insets
+import org.eu.nl.syu.genrescollection.GenresCollection
+import org.eu.nl.syu.yareader.image.PageImageCache
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.DocumentImage
+import org.eu.nl.syu.yareader.models.DocumentTOCItem
+import org.eu.nl.syu.yareader.models.PositionProperties
+import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.reader.ReaderCommand
+import org.eu.nl.syu.yareader.reader.SearchResultItem
+import org.eu.nl.syu.yareader.reader.Selection
+import java.util.Properties
+
+/**
+ * One document opened by a reader engine: loading, layout, drawing, navigation, selection and search.
+ *
+ * Made by [ReaderEngineProvider.createDocument]. Unless stated otherwise, all functions must be called
+ * on the 'BackgroundThread' thread.
+ */
+interface EngineDocument {
+
+    /**
+     * Allocate the resources of the document. Must be called once before use;
+     * until then all other functions do nothing and report a failure.
+     */
+    fun createDocView()
+
+    /** Release the document. The object must not be used afterwards. */
+    fun recycle()
+
+    /**
+     * Set document callback.
+     * Since all operations on this document are performed on a special background thread,
+     * all functions in this callback will also be called on the same background thread.
+     *
+     * @param docviewCallback is callback to set
+     */
+    fun setDocViewCallback(docviewCallback: DocViewCallback?)
+
+    fun loadDocument(filename: String, metadataOnly: Boolean = false): Boolean
+
+    fun loadDocument(
+        docBinaryData: ByteArray,
+        streamName: String,
+        metadataOnly: Boolean = false
+    ): Boolean
+
+    fun renderPageBitmap(bitmap: Bitmap, render_bpp: Byte): Boolean
+
+    fun resize(width: Int, height: Int): Boolean
+
+    /**
+     * Execute a reader command.
+     * @return true if the command was executed, false if it failed or the engine does not support it
+     */
+    fun processCommand(command: ReaderCommand, param: Int): Boolean
+
+    fun requestRender(): Boolean
+
+    fun getCurrentPageBookmark(): Bookmark?
+
+    /**
+     * The text of the current page, one paragraph per line.
+     *
+     * @return null if there is no text, as in a PDF.
+     */
+    fun getPageText(maxLength: Int): String?
+
+    /**
+     * Get position properties by xPath.
+     *
+     * @param xPath   if not null, path to a specific document tag. Null is interpreted as the current position.
+     * @param extInfo Specifies whether the fields 'charCount' and 'imageCount' should be filed.
+     * For page turn command 'extInfo' must be 'false' for maximum speed.
+     * For bookmarking 'extInfo' must be 'true' for more accurate result (y position).
+     * @return position properties as a new object if successful, null otherwise.
+     */
+    fun getPositionProps(xPath: String?, extInfo: Boolean = false): PositionProperties?
+
+    fun getAvgTextLineHeight(): Int
+
+    /**
+     * Find a link near to specified window coordinates.
+     * @param x
+     * @param y
+     * @param delta
+     * @return
+     */
+    fun checkLink(x: Int, y: Int, delta: Int): String?
+
+    /**
+     * Check whether point of current document belongs to bookmark.
+     *
+     * @param x is X coordinate in document window
+     * @param y is Y coordinate in document window
+     * @return bookmark if point belongs to bookmark, null otherwise
+     */
+    fun checkBookmark(x: Int, y: Int): Bookmark?
+
+    /**
+     * Returns an image at the specified window coordinates.
+     *
+     * @param x is X coordinate in document window
+     * @param y is Y coordinate in document window
+     * @param dstImage is to place found image to
+     * @return true if point belongs to image
+     */
+    fun getEmbeddedImage(x: Int, y: Int, dstImage: PageImageCache, render_bpp: Byte): Boolean
+
+    /**
+     * Returns all images found in the currently loaded document.
+     *
+     * @return array of DocumentImage with refName, width, height, and raw data,
+     *         or null if no document is loaded
+     */
+    fun getDocumentImages(): Array<DocumentImage>?
+
+    /**
+     * Follow link.
+     * @param link
+     * @return
+     */
+    fun goLink(link: String): Boolean
+
+    /**
+     * Move the reading position.
+     * @param xPath position made by this engine, see [ReaderEngineProvider]
+     * @return false if the position is not found in the document
+     */
+    fun goToPosition(xPath: String, saveToHistory: Boolean): Boolean
+
+    /**
+     * Get engine settings
+     * @param props object to save settings
+     */
+    fun getSettings(props: Properties): Boolean
+
+    /**
+     * Apply settings
+     * @param props settings to apply, with the keys of [org.eu.nl.syu.yareader.settings.PropNames.Engine].
+     * The keys are named after crengine-ng, but every engine gets the same ones; unknown keys must be ignored.
+     */
+    fun applySettings(props: Properties): Boolean
+
+    /**
+     * Set battery state, type of battery charger, battery charge level.
+     * This is necessary to update the battery information in running title.
+     *
+     * @param batteryState battery state
+     * @param batteryCharger battery charger
+     * @param chargeLevel battery charge level
+     */
+    fun setBatteryState(
+        batteryState: BatteryState,
+        batteryCharger: BatteryCharger,
+        chargeLevel: Int
+    )
+
+    /**
+     * Checking if the time has changed since the clock was last drawn
+     * @return true if time has changed, false otherwise.
+     */
+    fun isTimeChanged(): Boolean
+
+    /**
+     * Sets the view mode for scrolling regardless of settings
+     * @param value true to set the scrolling mode, false to restore if it was previously changed
+     * @return true if view mode is changed
+     */
+    fun setForceScrollViewMode(value: Boolean): Boolean
+
+    /**
+     * If document uses cache file, save all data to it.
+     */
+    fun updateCache(timeout: Long): CacheUpdateResult
+
+    /**
+     * Cancel document caching operation. Can be called from any thread, also while [updateCache] runs,
+     * and must not wait for it.
+     */
+    fun cancelLongCachingOperation()
+
+    /**
+     * Fill book info fields using metadata from current book.
+     *
+     * Besides title, authors and so on, the engine must set `format` and `fileInfo.fingerprint`:
+     * "sha256:" and the hash of the file. Copies and moved files are recognised by it.
+     * After that it must call [BookInfo.reApplyExtraData].
+     *
+     * @param info
+     * @param updatePath also set the path, name, size and archive fields of `fileInfo`
+     * @param genresCollection to convert the genre codes of FB2 books to `genresIds`
+     */
+    fun updateBookInfo(
+        info: BookInfo,
+        updatePath: Boolean,
+        genresCollection: GenresCollection? = null
+    )
+
+    /**
+     * create empty document with specified message (e.g. to show errors)
+     * @param title document's title
+     * @param message document's body
+     */
+    fun createDefaultDocument(title: String, message: String)
+
+    /**
+     * Set background texture for this document
+     * @param imageData
+     * @param tiled
+     */
+    fun setPageBackgroundTexture(imageData: ByteArray?, tiled: Boolean)
+
+    fun getTOC(): DocumentTOCItem?
+
+    fun canGoBack(): Boolean
+
+    fun getBookCoverData(): ByteArray?
+
+    /**
+     * Gets the current selection.
+     * @param selection selection object where the result will be written
+     * @return true if the selection is found in the document and is not empty, otherwise false
+     */
+    fun getSelection(selection: Selection): Boolean
+
+    /**
+     * Gets the current selection.
+     * @return selection object, or null if there is no current selection or an error occurred
+     */
+    fun getSelection(): Selection?
+
+    /**
+     * Selects text in the specified rectangle.
+     * @param startX x coordinate of the start of the selection
+     * @param startY Y coordinate of the start of the selection
+     * @param endX x coordinate of the end of the selection
+     * @param endY y coordinate of the end of the selection
+     * @param stickyBounds selection bounds stick to word bounds
+     * @param selection selection object where the result will be written (may be null if the result is not needed)
+     * @return true if the text is selected, false otherwise
+     */
+    fun selectText(
+        startX: Int,
+        startY: Int,
+        endX: Int,
+        endY: Int,
+        stickyBounds: Boolean,
+        selection: Selection? = null
+    ): Boolean
+
+    fun clearSelection()
+
+    fun docToWindowPoint(dst: Point, src: Point)
+
+    /**
+     * Sets bookmarks for the currently open document/book.
+     * @param bookInfo book info with bookmarks that need to be set
+     */
+    fun setBookmarks(bookInfo: BookInfo)
+
+    /**
+     * Set decimal separator char.
+     * @param decimalPointChar decimal separator char
+     */
+    fun setDecimalPointChar(decimalPointChar: Char)
+
+    fun applyPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean)
+
+    /**
+     * Find all occurrences of text within a document
+     * @param text search text
+     * @param caseSensitivity case sensitive search
+     * @param maxCount maximum results count
+     * @return array of search result items, null if any errors occurred.
+     *
+     * If nothing is found, a non-null empty array is returned.
+     */
+    fun findTextAll(
+        text: String,
+        caseSensitivity: Boolean,
+        maxCount: Int
+    ): List<SearchResultItem>?
+
+    /**
+     * Select search result item and scroll to it. Clears existing selection.
+     * @param searchResultItem search result item
+     */
+    fun selectSearchResult(searchResultItem: SearchResultItem): Boolean
+}

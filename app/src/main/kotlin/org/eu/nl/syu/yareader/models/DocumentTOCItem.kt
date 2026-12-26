@@ -28,21 +28,26 @@ package org.eu.nl.syu.yareader.models
 @org.eu.nl.syu.yareader.engine.UsedInJNI
 class DocumentTOCItem {
 
-    // Main toc properties, filled in JNI
+    // Main toc properties, filled by the engine (crengine-ng does it in JNI)
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val level = 0
+    var level = 0
+        internal set
 
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val page = 0
+    var page = 0
+        internal set
 
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val percent = 0
+    var percent = 0
+        internal set
 
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val name: String? = null
+    var name: String? = null
+        internal set
 
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val path: String? = null
+    var path: String? = null
+        internal set
 
     // index at its parent
     internal var index = 0
@@ -79,7 +84,7 @@ class DocumentTOCItem {
             return null
         }
 
-    // creates an empty child item and adds it, used in JNI
+    // creates an empty child item and adds it, used by the engine
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     fun addEmptyChild(): DocumentTOCItem {
         if (mChildren == null)
@@ -133,9 +138,6 @@ class DocumentTOCItem {
 
         other as DocumentTOCItem
 
-        // Since level, page, percent, name, path are filled in JNI then
-        //  IDE can say something like this: condition 'level != other.level' is always false
-        //  this is a false warning
         if (level != other.level) return false
         if (page != other.page) return false
         if (percent != other.percent) return false

@@ -88,7 +88,7 @@ import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
 import org.eu.nl.syu.yareader.core.BackgroundThread
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.EngineFontFamily
 import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
@@ -504,9 +504,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun loadFontFamilies() {
         viewModelScope.launch(Dispatchers.IO) {
             val engineAcc = ReaderEngineObjectsAccessor.leaseEngineObjects()
-            val fonts = engineAcc.crEngineNGBinding?.getFontFaceList()?.toList() ?: emptyList()
-            val monoFonts = engineAcc.crEngineNGBinding?.getFontFaceListFiltered(
-                CREngineNGBinding.FontFamily.MONOSPACE,
+            val fonts = engineAcc.engine?.getFontFaceList()?.toList() ?: emptyList()
+            val monoFonts = engineAcc.engine?.getFontFaceListFiltered(
+                EngineFontFamily.MONOSPACE,
                 ""
             )?.toList() ?: emptyList()
             ReaderEngineObjectsAccessor.releaseEngineObject(engineAcc)

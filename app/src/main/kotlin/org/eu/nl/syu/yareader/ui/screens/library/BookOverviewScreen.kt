@@ -98,7 +98,8 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.EngineDocument
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
@@ -522,7 +523,7 @@ private suspend fun loadChapters(context: android.content.Context, book: BookInf
     val deferred = CompletableDeferred<List<BookOverviewChapterUi>>()
     BackgroundThread.postBackground(Runnable {
         try {
-            val wrapper = LVDocViewWrapper()
+            val wrapper = activeReaderEngine.createDocument()
             wrapper.createDocView()
             try {
                 val path = book.fileInfo.pathNameWA ?: run {
@@ -549,7 +550,7 @@ private suspend fun loadChapters(context: android.content.Context, book: BookInf
 }
 
 private fun loadOverviewMetadata(
-    wrapper: LVDocViewWrapper,
+    wrapper: EngineDocument,
     context: android.content.Context,
     fileInfo: FileInfo,
     path: String
