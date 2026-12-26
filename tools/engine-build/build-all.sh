@@ -28,13 +28,6 @@
 
 #set -x
 
-VERSION="0.9.13"
-SRCFILE="crengine-ng-${VERSION}.tar.bz2"
-SRCDIR="crengine-ng-${VERSION}"
-SRCURL="https://gitlab.com/syulze/crengine-ng/-/archive/${VERSION}/${SRCFILE}"
-SHA512="5289d045dd226b34747c70ca109eeee1d54d69309213d15bd788db554f76a1eefe7eb47f02bb91ea4a96a418e07b6c3df199ed26ff40800e6cdfdb93862f6a15"
-
-
 source ./make.conf
 
 ANDROID_TOOLCHAIN_PATH_BIN="${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/${ANDROID_NDK_HOST_TAG}/bin"
@@ -52,10 +45,10 @@ dump_log_tail()
 ANDROID_TOOLS_PATH_BIN="${ANDROID_NDK_ROOT}/prebuilt/${ANDROID_NDK_HOST_TAG}/bin:${ANDROID_CMAKE}/bin"
 export PATH="${ANDROID_TOOLCHAIN_PATH_BIN}:${ANDROID_TOOLS_PATH_BIN}:${PATH}"
 
-tmpd="./tmp"
 libs_prefix_base=`realpath ../../native-libs/prefix`
 target_dir_base=`realpath ../../native-libs`
-cre_source_dir=
+# See vendor/README.md
+cre_source_dir=`realpath ../../vendor/crengine-ng`
 
 die()
 {
@@ -143,145 +136,6 @@ _var_value_is_true()
 	return $ret
 }
 
-do_fetch()
-{
-	pushd "${tmpd}"
-	local exist=
-	local valid=
-	test -f "${SRCFILE}" && exist=y
-	if [ "x${exist}" != "xy" ]
-	then
-		curl -f -L -O ${SRCURL} || warn "Failed to fetch sources!"
-	fi
-	test -f "${SRCFILE}" && exist=y
-	if [ "x${exist}" = "xy" ]
-	then
-		# check sha512 summ
-		echo "${SHA512} *${SRCFILE}" > "${SRCFILE}.sha512"
-		shasum -c "${SRCFILE}.sha512" && valid=y
-		rm -f "${tmpd}/${SRCFILE}.sha512"
-	fi
-	if [ "x${valid}" != "xy" -a "x${exist}" = "xy" ]
-	then
-		rm -fv "${SRCFILE}"
-	fi
-	popd
-	test "x$valid" = "xy" && return 0 || return 1
-}
-
-do_prepare_git_source()
-{
-	if [ -z "${CRENGINE_NG_GIT_CLONE_DIR}" ]
-	then
-		return 1
-	fi
-
-	local clone_dir
-	clone_dir=`realpath -m "${CRENGINE_NG_GIT_CLONE_DIR}"`
-	if [ ! -d "${clone_dir}" ]
-	then
-		if [ -z "${CRENGINE_NG_GIT_URL}" ]
-		then
-			echo "CRENGINE_NG_GIT_URL is empty, cannot clone source"
-			return 1
-		fi
-		git clone "${CRENGINE_NG_GIT_URL}" "${clone_dir}" || return 1
-	else
-		# If directory exists but is not a git repo, only auto-clone if it is empty.
-		if [ ! -e "${clone_dir}/.git" ]
-		then
-			if [ -z "${CRENGINE_NG_GIT_URL}" ]
-			then
-				echo "${clone_dir} exists but is not a git repository and CRENGINE_NG_GIT_URL is empty"
-				return 1
-			fi
-			if [ -z "$(ls -A "${clone_dir}")" ]
-			then
-				rmdir "${clone_dir}" || return 1
-				git clone "${CRENGINE_NG_GIT_URL}" "${clone_dir}" || return 1
-			else
-				echo "${clone_dir} exists, is not a git repository, and is not empty"
-				return 1
-			fi
-		fi
-	fi
-
-	local repo_root
-	repo_root=$(git -C "${clone_dir}" rev-parse --show-toplevel 2>/dev/null) || return 1
-	if [ "x${repo_root}" != "x${clone_dir}" ]
-	then
-		echo "${clone_dir} does not point to its own git repository root"
-		return 1
-	fi
-
-	local remote="${CRENGINE_NG_GIT_REMOTE}"
-	local ref="${CRENGINE_NG_GIT_REF}"
-	[ -z "${remote}" ] && remote="origin"
-	[ -z "${ref}" ] && ref="main"
-
-	if _var_value_is_true "${CRENGINE_NG_GIT_CLONE_UPDATE}"
-	then
-		git -C "${clone_dir}" fetch "${remote}" || return 1
-	fi
-
-	git -C "${clone_dir}" checkout "${ref}" || return 1
-
-	mkdir -p "${tmpd}" || return 1
-	rm -rf "${tmpd}/${SRCDIR}"
-	ln -s "${clone_dir}" "${tmpd}/${SRCDIR}" || return 1
-
-	return 0
-}
-
-do_resolve_source_dir()
-{
-	local base="${tmpd}/${SRCDIR}"
-	if [ -f "${base}/CMakeLists.txt" ]
-	then
-		cre_source_dir="${base}"
-		return 0
-	fi
-	if [ -f "${base}/crengine/CMakeLists.txt" ]
-	then
-		cre_source_dir="${base}/crengine"
-		return 0
-	fi
-	if [ -f "${base}/crengine-ng/CMakeLists.txt" ]
-	then
-		cre_source_dir="${base}/crengine-ng"
-		return 0
-	fi
-	echo "Cannot locate CMakeLists.txt in source tree: ${base}"
-	return 1
-}
-
-do_unpack()
-{
-	local tar_verbose_opts=
-	local rm_verbose_opts=
-	if [ "x${verbose_mode}" = "xyes" ]
-	then
-		tar_verbose_opts="-v"
-		rm_verbose_opts="-v"
-	fi
-	pushd "$tmpd"
-	local ret=
-	test -f "${SRCDIR}" && exist=y
-	if [ ! -d "${SRCDIR}" ]
-	then
-		tar -xj ${tar_verbose_opts} -f ${SRCFILE}
-		ret=$?
-	else
-		ret=0
-	fi
-	if [ $ret -ne 0 ]
-	then
-		rm -rf ${rm_verbose_opts} ./${SRCDIR}
-	fi
-	popd
-	return $ret
-}
-
 do_clean()
 {
 	local rm_verbose_opts=
@@ -308,6 +162,11 @@ do_configure()
 {
 	local cmake_user_args=
 	cmake_user_args="${CRENGINE_CMAKE_EXTRA_ARGS}"
+	# CMake refuses a build directory that was made for a source tree at another place
+	if [ -f CMakeCache.txt ] && ! grep -qxF "CMAKE_HOME_DIRECTORY:INTERNAL=${cre_source_dir}" CMakeCache.txt
+	then
+		rm -rf CMakeCache.txt CMakeFiles
+	fi
 	# We cannot set CMAKE_FIND_ROOT_PATH_MODE_LIBRARY to "BOTH" 
 	# because there is a risk that libraries from the host system 
 	# will be found instead of the CMAKE_PREFIX_PATH path.
@@ -482,16 +341,7 @@ do_strip()
 	fi
 }
 
-mkdir -p "${tmpd}" || die "mkdir failed!"
-tmpd=`realpath ${tmpd}`
-if do_prepare_git_source
-then
-	echo "Using git source: ${tmpd}/${SRCDIR}"
-else
-	do_fetch || die "fetch failed!"
-	do_unpack || die "unpack failed"
-fi
-do_resolve_source_dir || die "source layout check failed"
+test -f "${cre_source_dir}/CMakeLists.txt" || die "The engine is missing: ${cre_source_dir}"
 echo "Using cmake source dir: ${cre_source_dir}"
 
 which ninja > /dev/null 2>&1 && have_ninja=yes

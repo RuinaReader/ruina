@@ -44,6 +44,18 @@ Tried, and not worth doing for speed:
 - Upgrading AGP and Gradle (9.5.3 / 9.9.4): within the noise.
 - Running the daemon with the C1 compiler only: slower once warm.
 
+## The engine
+
+The source of crengine-ng is in `vendor/crengine-ng` ([about this copy](vendor/README.md)). Gradle only links the finished library, so build it once, and again after each change in it:
+
+```bash
+cd tools/engine-build
+cp make.conf.example make.conf # once; set the paths of the Android SDK and NDK in it
+ARCH_LIST=arm64-v8a ./build-all.sh release
+```
+
+The libraries that it needs come from `tools/thirdparty-bldtool`. Without `ARCH_LIST` it is built for all four ABIs.
+
 ## Testing
 
 ```bash

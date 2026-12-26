@@ -5,10 +5,8 @@
 /image-debug
 /image-relwithdebinfo
 /make.conf
-/tmp
 *.log
 *.diff
 *.patch
 *.bak
 .DS_*
-/git-src
