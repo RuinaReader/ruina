@@ -292,6 +292,24 @@ class SyncMergeTest {
     }
 
     @Test
+    fun aTitleEditedBeforeTheFirstSyncWinsOverTheOneInTheFile() {
+        val file = About("Dune", listOf("Frank Herbert"))
+        val phone = Tester("phone", facts().copy(about = file.copy(series = "Dune", seriesNumber = 1)))
+        val tablet = Tester("tablet", facts().copy(about = file))
+        assertEquals(setOf(SyncQuestionField.About), SyncMerge.merge(tablet.book, phone.book).questions)
+        val onTablet = SyncMerge.edited(tablet.book.about, "tablet", phone.book.about, "phone", file)!!
+        val onPhone = SyncMerge.edited(phone.book.about, "phone", tablet.book.about, "tablet", file)!!
+        assertEquals("both come to the same result", onPhone, onTablet)
+        assertEquals("Dune", onTablet.value.series)
+        assertEquals(SyncMerge.Order.Newer, SyncMerge.compare(onTablet.versions, tablet.book.about.versions))
+        // One device may have settled it before the other has looked
+        val later = SyncMerge.merge(tablet.book, phone.book.copy(about = onPhone))
+        assertTrue(later.questions.isEmpty())
+        assertEquals("Dune", later.book.about.value.series)
+        assertNull("both edited: only the user knows", SyncMerge.edited(tablet.book.about, "tablet", phone.book.about, "phone", About("Der Wüstenplanet")))
+    }
+
+    @Test
     fun aThirdDeviceBringsNoOldNews() {
         val phone = Tester("phone", facts(1000, 500L))
         val tablet = Tester("tablet")

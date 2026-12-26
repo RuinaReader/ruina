@@ -168,6 +168,22 @@ object SyncMerge {
         return merged
     }
 
+    /**
+     * Two devices know the same book under another title or series, and neither has changed it since they talk to
+     * each other. One that says the same as the [file] has only read it there, so the user must have edited the other.
+     *
+     * @return null if that doesn't tell which one is right.
+     */
+    fun edited(mine: Stamped<About>, device: String, theirs: Stamped<About>, other: String, file: About): Stamped<About>? {
+        if (compare(mine.versions, theirs.versions) != Order.Same) return null
+        fun Stamped<About>.by(editor: String) = copy(versions = versions + (editor to (versions[editor] ?: 0L) + 1))
+        return when (file) {
+            mine.value -> theirs.by(other)
+            theirs.value -> mine.by(device)
+            else -> null
+        }
+    }
+
     /** What the user has decided: [chosen] instead of all that was known, on every device. */
     fun resolve(mine: BookState, chosen: BookState, others: Collection<BookState>, fields: Set<SyncQuestionField>, device: String, now: Long): BookState {
         fun <T> decide(field: SyncQuestionField, of: (BookState) -> Stamped<T>): Stamped<T> {

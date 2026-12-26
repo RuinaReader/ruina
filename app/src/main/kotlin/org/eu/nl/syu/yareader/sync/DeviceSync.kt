@@ -402,7 +402,11 @@ object DeviceSync {
                     merged = merged.copy(removed = SyncMerge.merge(merged, version.book).book.removed)
                     continue
                 }
-                val result = SyncMerge.merge(merged, version.book)
+                var result = SyncMerge.merge(merged, version.book)
+                if (SyncQuestionField.About in result.questions && !isOpen(book)) {
+                    BookFiles.about(context, book)?.let { SyncMerge.edited(merged.about, before.device, version.book.about, version.deviceId, it) }
+                        ?.let { result = SyncMerge.merge(merged.copy(about = it), version.book) }
+                }
                 merged = result.book
                 open.addAll(result.questions)
             }
