@@ -869,6 +869,23 @@
     <!-- Home -->
     <string name="home_also_open">Also open</string>
     <string name="home_this_week">This week</string>
+    <string name="home_new_books">New in your library</string>
+    <string name="home_new_books_summary">Books you haven’t started yet, newest first</string>
+    <string name="home_current_book">Current book</string>
+    <string name="home_passage">Lines from the page</string>
+    <string name="home_passage_summary">Where you stopped reading, next to the cover</string>
+    <string name="home_sync_status">Sync status</string>
+    <string name="home_sync_status_summary">When your other devices last had something new</string>
+    <string name="home_sync_status_off">Turn on sync under Your devices first</string>
+    <string name="home_below">Below the book</string>
+    <string name="home_below_summary">Drag to change the order.</string>
+    <string name="home_customize">Customize Home</string>
+    <string name="home_customize_summary">What it shows, and in which order</string>
+    <string name="sync_status_device">%1$s · %2$s</string>
+    <string name="sync_status_now">just now</string>
+    <string name="sync_status_alone">No other device yet</string>
+    <string name="sync_status_problem">Sync problem</string>
+    <string name="sync_status_description">Sync: %s</string>
     <string name="home_continue_reading">Continue reading</string>
     <string name="home_page_of">Page %1$d of %2$d</string>
     <string name="home_choose_book">Choose a book</string>

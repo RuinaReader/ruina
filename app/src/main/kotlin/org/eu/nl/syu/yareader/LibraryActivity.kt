@@ -47,6 +47,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.Color
@@ -162,6 +163,8 @@ import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.ui.screens.settings.HomeSettings
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
 import org.eu.nl.syu.yareader.ui.screens.OpenSourceLicensesScreen
@@ -934,6 +937,9 @@ open class LibraryActivity : AppCompatActivity() {
                                         navController.navigate(ROUTE_IMPORT)
                                     },
                                     onShowSyncQuestions = { navController.navigate(ROUTE_SYNC_QUESTIONS) },
+                                    homeLayout = effectiveSettings.getProperty(PropNames.App.HOME_LAYOUT),
+                                    onCustomizeHome = { navController.navigate(ROUTE_HOME_SETTINGS) },
+                                    onShowDevices = { navController.navigate(ROUTE_DEVICES) },
                                     onOpenBrowse = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_BROWSE")
                                         navController.navigate(ROUTE_BROWSE)
@@ -1339,6 +1345,28 @@ open class LibraryActivity : AppCompatActivity() {
                             }
                         }
 
+                        // Pages of the settings, for a way there without the others
+                        fun leaveSettingsPage() {
+                            mSettingsManager?.reloadSettings(true)
+                            viewModel.getSettingsManager().reloadSettings(true)
+                            navController.popBackStack()
+                        }
+                        composable(ROUTE_HOME_SETTINGS) {
+                            BackHandler(onBack = ::leaveSettingsPage)
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                HomeSettings(settingsViewModel, showIncognitoStrip, onBack = ::leaveSettingsPage)
+                            }
+                        }
+                        composable(ROUTE_DEVICES) {
+                            BackHandler(onBack = ::leaveSettingsPage)
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                DeviceSyncSettings(
+                                    settingsViewModel, showIncognitoStrip,
+                                    onShowQuestions = { navController.navigate(ROUTE_SYNC_QUESTIONS) },
+                                    onBack = ::leaveSettingsPage
+                                )
+                            }
+                        }
                         composable(ROUTE_SYNC_QUESTIONS) {
                             SyncQuestionsScreen(showIncognitoStrip = showIncognitoStrip, onBack = { navController.popBackStack() })
                         }
@@ -3088,6 +3116,8 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_ABOUT = "about"
         const val ROUTE_IMPORT = "import"
         const val ROUTE_SYNC_QUESTIONS = "syncQuestions"
+        const val ROUTE_HOME_SETTINGS = "homeSettings"
+        const val ROUTE_DEVICES = "devices"
         const val ROUTE_BROWSE = "browse"
         const val ROUTE_BOOK_INFO = "bookInfo"
         const val ROUTE_HISTORY = "history"
