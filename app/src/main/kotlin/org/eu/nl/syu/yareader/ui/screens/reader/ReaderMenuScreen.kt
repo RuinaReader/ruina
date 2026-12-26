@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.History
@@ -65,10 +66,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.extensions.ExtensionPlace
+import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
 import org.eu.nl.syu.yareader.ui.components.book.ChapterMark
 import org.eu.nl.syu.yareader.ui.components.book.PageScrubber
+import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
 
-private class ReaderMenuAction(val nameResId: Int, val icon: ImageVector, val onClick: () -> Unit)
+private class ReaderMenuAction(val name: String, val icon: ImageVector, val onClick: () -> Unit)
 
 /**
  * The menu of the reader: where you are in the book, the four things that are done most, and the
@@ -95,31 +99,35 @@ internal fun ReaderMenuScreen(
     onOpenLibrary: () -> Unit,
     onShowTapZones: () -> Unit,
     onSaveAllImages: () -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onExtensionAction: (ExtensionActionButton) -> Unit
 ) {
     val main = listOf(
-        ReaderMenuAction(R.string.action_toc, Icons.AutoMirrored.Outlined.FormatListBulleted, onToc),
-        ReaderMenuAction(R.string.reader_text_settings, Icons.Outlined.TextFormat, onStyle),
-        ReaderMenuAction(R.string.reader_add_bookmark, Icons.Outlined.BookmarkAdd, onNewBookmark),
-        ReaderMenuAction(R.string.action_read_aloud, Icons.Outlined.RecordVoiceOver, onTtsPlay)
+        ReaderMenuAction(stringResource(R.string.action_toc), Icons.AutoMirrored.Outlined.FormatListBulleted, onToc),
+        ReaderMenuAction(stringResource(R.string.reader_text_settings), Icons.Outlined.TextFormat, onStyle),
+        ReaderMenuAction(stringResource(R.string.reader_add_bookmark), Icons.Outlined.BookmarkAdd, onNewBookmark),
+        ReaderMenuAction(stringResource(R.string.action_read_aloud), Icons.Outlined.RecordVoiceOver, onTtsPlay)
     )
-    val others = listOf(
+    val others = listOfNotNull(
         listOf(
-            ReaderMenuAction(R.string.action_search, Icons.Outlined.Search, onSearch),
-            ReaderMenuAction(R.string.action_bookmarks, Icons.Outlined.Bookmarks, onBookmarks),
-            ReaderMenuAction(R.string.action_select_text, Icons.Outlined.SelectAll, onStartSelection),
-            ReaderMenuAction(R.string.action_toggle_fullscreen, Icons.Outlined.Fullscreen, onToggleFullscreen),
-            ReaderMenuAction(R.string.save_all_images, Icons.Outlined.PhotoLibrary, onSaveAllImages),
-            ReaderMenuAction(R.string.action_show_tap_zones, Icons.Outlined.TouchApp, onShowTapZones)
+            ReaderMenuAction(stringResource(R.string.action_search), Icons.Outlined.Search, onSearch),
+            ReaderMenuAction(stringResource(R.string.action_bookmarks), Icons.Outlined.Bookmarks, onBookmarks),
+            ReaderMenuAction(stringResource(R.string.action_select_text), Icons.Outlined.SelectAll, onStartSelection),
+            ReaderMenuAction(stringResource(R.string.action_toggle_fullscreen), Icons.Outlined.Fullscreen, onToggleFullscreen),
+            ReaderMenuAction(stringResource(R.string.save_all_images), Icons.Outlined.PhotoLibrary, onSaveAllImages),
+            ReaderMenuAction(stringResource(R.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones)
         ),
         listOf(
-            ReaderMenuAction(R.string.dlg_book_info, Icons.Outlined.Info, onBookInfo),
-            ReaderMenuAction(R.string.action_recent_books_list, Icons.Outlined.History, onRecentBooks),
-            ReaderMenuAction(R.string.action_open_book, Icons.Outlined.FolderOpen, onOpenBook),
-            ReaderMenuAction(R.string.action_open_library, Icons.AutoMirrored.Outlined.LibraryBooks, onOpenLibrary),
-            ReaderMenuAction(R.string.action_settings, Icons.Outlined.Settings, onOptions),
-            ReaderMenuAction(R.string.action_exit, Icons.AutoMirrored.Outlined.ExitToApp, onExit)
-        )
+            ReaderMenuAction(stringResource(R.string.dlg_book_info), Icons.Outlined.Info, onBookInfo),
+            ReaderMenuAction(stringResource(R.string.action_recent_books_list), Icons.Outlined.History, onRecentBooks),
+            ReaderMenuAction(stringResource(R.string.action_open_book), Icons.Outlined.FolderOpen, onOpenBook),
+            ReaderMenuAction(stringResource(R.string.action_open_library), Icons.AutoMirrored.Outlined.LibraryBooks, onOpenLibrary),
+            ReaderMenuAction(stringResource(R.string.action_settings), Icons.Outlined.Settings, onOptions),
+            ReaderMenuAction(stringResource(R.string.action_exit), Icons.AutoMirrored.Outlined.ExitToApp, onExit)
+        ),
+        rememberExtensionActions(ExtensionPlace.READER_MENU).takeIf { it.isNotEmpty() }?.map { button ->
+            ReaderMenuAction(button.title, Icons.Outlined.Extension) { onExtensionAction(button) }
+        }
     )
 
     Column(
@@ -168,7 +176,7 @@ private fun MainAction(action: ReaderMenuAction, modifier: Modifier) {
     ) {
         Icon(action.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
         Text(
-            text = stringResource(action.nameResId),
+            text = action.name,
             style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -189,6 +197,6 @@ private fun OtherAction(action: ReaderMenuAction, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Icon(action.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(action.nameResId), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(action.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

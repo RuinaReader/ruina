@@ -128,6 +128,7 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.screens.reader.DefinitionHistoryScreen
 import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.reader.ReaderView
+import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
 import java.text.SimpleDateFormat
@@ -285,6 +286,8 @@ fun ReaderScreen(
     onSelectionOpenDictionary: () -> Unit = {},
     onSelectionStickToWordBoundary: (Boolean) -> Unit = {},
     onSelectionClose: () -> Unit = {},
+    onSelectionExtensionAction: (ExtensionActionButton) -> Unit = {},
+    onExtensionAction: (ExtensionActionButton) -> Unit = {},
     onApplyStyleProps: (SRProperties) -> Unit = {},
     onCreateEngineView: ((android.content.Context) -> ReaderView)? = null,
     onAttachNativeHost: (FrameLayout) -> Unit = {},
@@ -798,6 +801,10 @@ fun ReaderScreen(
                         onExit = {
                             showReaderMenu = false
                             showExitConfirm = true
+                        },
+                        onExtensionAction = { button ->
+                            showReaderMenu = false
+                            onExtensionAction(button)
                         }
                     )
                 }
@@ -965,7 +972,8 @@ fun ReaderScreen(
                             onOpenDictionary = onSelectionOpenDictionary,
                             onCancel = onSelectionClose,
                             onHide = { selectionPanel = ReaderViewModel.SelectionPanel.Hidden },
-                            onStickToWordBoundary = onSelectionStickToWordBoundary
+                            onStickToWordBoundary = onSelectionStickToWordBoundary,
+                            onExtensionAction = onSelectionExtensionAction
                         )
                     }
                 }

@@ -20,13 +20,17 @@ package org.eu.nl.syu.yareader.library
 
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import androidx.core.net.toUri
 import java.io.File
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
@@ -35,9 +39,29 @@ import org.eu.nl.syu.yareader.settings.PropNames
 
 private val log = SRLog.create("encryption")
 
-/** Whether the user wants encrypted books to be left out when books are imported. */
-internal fun skipsEncryptedBooks(context: Context): Boolean =
-    Utils.parseBool(context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(PropNames.App.IMPORT_SKIP_ENCRYPTED, null), false)
+/**
+ * Whether the user wants encrypted books left out of the library. Only offered when no
+ * extension can remove encryption; otherwise the user is offered decryption instead.
+ */
+internal fun skipsEncryptedBooks(context: Context): Boolean {
+    val wanted = Utils.parseBool(
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(PropNames.App.IMPORT_SKIP_ENCRYPTED, null),
+        false
+    )
+    if (!wanted) return false
+    // The switch is only on screen while no extension can decrypt. Once one can, it is hidden, and a
+    // setting nobody can see must not quietly keep books out of the library.
+    val manager = ExtensionManager.get(context)
+    if (manager.extensions.value == null) {
+        check(Looper.myLooper() != Looper.getMainLooper()) { "extensions are not waited for on the main thread" }
+        runBlocking { manager.extensions.first { it != null } }
+    }
+    return manager.decryptableSchemes().isEmpty()
+}
+
+/** Whether the user wants encrypted books to be decrypted automatically when they are imported. */
+internal fun shouldAutoDecryptBooks(context: Context): Boolean =
+    Utils.parseBool(context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(PropNames.App.AUTO_DECRYPT_BOOKS, null), false)
 
 /**
  * Looks into the file of this book, which can take a moment.

@@ -313,6 +313,7 @@ private fun failureReason(status: ItemStatus): Int? = when (status) {
     ItemStatus.ReadFailed -> R.string.import_reason_read
     ItemStatus.SaveFailed -> R.string.import_reason_save
     ItemStatus.PdfNotSupported -> R.string.import_reason_pdf
+    ItemStatus.TicketFailed -> R.string.import_reason_ticket
     else -> null
 }
 

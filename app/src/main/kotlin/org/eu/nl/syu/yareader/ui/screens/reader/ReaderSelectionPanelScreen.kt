@@ -19,18 +19,22 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
@@ -53,6 +57,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.extensions.ExtensionPlace
+import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
+import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
 
 /**
  * What can be done with the words that are selected. It lies on the page like a slip of the same paper.
@@ -71,6 +78,7 @@ fun ReaderSelectionPanelScreen(
     onHide: () -> Unit,
     wholeWords: Boolean,
     onStickToWordBoundary: (Boolean) -> Unit,
+    onExtensionAction: (ExtensionActionButton) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tools = listOf(
@@ -93,6 +101,18 @@ fun ReaderSelectionPanelScreen(
                     for ((icon, label, action) in row) {
                         SelectionTool(icon, stringResource(label), Modifier.weight(1f)) {
                             action()
+                            onCancel()
+                        }
+                    }
+                }
+            }
+            val extensionActions = rememberExtensionActions(ExtensionPlace.SELECTION)
+            if (extensionActions.isNotEmpty()) {
+                // One row, however many there are: the panel lies on the page
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    for (button in extensionActions) {
+                        SelectionTool(Icons.Outlined.Extension, button.title, Modifier.width(112.dp)) {
+                            onExtensionAction(button)
                             onCancel()
                         }
                     }

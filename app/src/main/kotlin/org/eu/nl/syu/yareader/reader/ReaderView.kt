@@ -2615,6 +2615,17 @@ class ReaderView : SurfaceView, Recyclable {
         return mBookInfo
     }
 
+    /** A copy of the book as it is read now. The book itself only gets its position from time to time, or never in incognito mode. */
+    fun getBookInfoAtCurrentPage(): BookInfo? {
+        val book = BookInfo(mBookInfo ?: return null)
+        val position = mCurrentPageCache?.position ?: return book
+        val isAtEnd = position.pageCount > 0 && position.pageNo + 1 >= position.pageCount
+        book.setLastPosition((book.lastPosition ?: Bookmark().apply { type = Bookmark.TYPE_LAST_POSITION }).apply {
+            percent = if (isAtEnd) 10000 else position.percent
+        })
+        return book
+    }
+
     fun getTocSnapshot(): DocumentTOCItem? {
         BackgroundThread.ensureGUI()
         val tocReady = CountDownLatch(1)
@@ -5104,6 +5115,7 @@ class ReaderView : SurfaceView, Recyclable {
                 mSelectionStickyWordBoundaries = value
                 readerViewModel?.selectionWholeWords?.value = value
             },
+            getText = { mCurrentSelection?.text },
             onClose = { clearSelection() }
         )
         mCurrentSelection?.let {

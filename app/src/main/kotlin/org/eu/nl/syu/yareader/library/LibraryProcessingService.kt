@@ -38,6 +38,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -53,11 +54,15 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.extensions.ExtensionFulfillResult
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
@@ -75,6 +80,7 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.util.regex.Pattern
 
 
@@ -686,7 +692,9 @@ class LibraryProcessingService : AbstractService("library") {
         val sema = Object()
         val contentResolver = applicationContext.contentResolver
         val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
-        val skipEncrypted = skipsEncryptedBooks(applicationContext)
+
+        // A download ticket is redeemed first, and the book it stands for is imported in its place
+        val ticketFolders = redeemTickets(fileList)
 
         // Split file processing into several parts to reduce memory consumption (for book covers)
         if (fileList.isNotEmpty()) {
@@ -697,8 +705,30 @@ class LibraryProcessingService : AbstractService("library") {
                 // process each new file
                 val bookInfoToSave = ArrayList<BookInfo>()
                 val booksToSave = HashMap<BookInfo, DocfFileItem>()
+                val decryptedBookData = HashMap<DocfFileItem, ByteArray>()
+                val skipEncrypted = skipsEncryptedBooks(applicationContext)
                 val duplicatesToRemove = ArrayList<BookInfo>()
                 val bookCovers = HashMap<BookInfo, ByteArray>()
+                // Decrypted here and not in the loop below, which runs on BackgroundThread
+                val preDecrypted = decryptOnWorker(
+                    (partNo * MAX_PART_SIZE until minOf(fileList.size, (partNo + 1) * MAX_PART_SIZE))
+                        .map { fileList[it] }
+                        .filter { it.filePath.isNotEmpty() && it.status == LibraryProcessingBinder.ItemStatus.Unprocessed }
+                        .mapNotNull { item ->
+                            val nativeFile = Utils.getNativeFile(item.docFile, true)
+                            val basename = nativeFile?.name ?: item.docFile.name ?: ""
+                            if (!isImportCandidate(basename, exclPatterns)) return@mapNotNull null
+                            DecryptCandidate(
+                                key = item.filePath,
+                                // As the loop below does: by the uri, since the path may be a made-up one
+                                detect = { detectEncryption(applicationContext, item.docFile.uri) },
+                                read = {
+                                    if (nativeFile != null) Utils.readFromFile(nativeFile)
+                                    else Utils.readFromDocFile(contentResolver, item.docFile)
+                                }
+                            )
+                        }
+                )
                 synchronized(sema) {
                     BackgroundThread.postBackground {
                         for (j in 0 until MAX_PART_SIZE) {
@@ -717,19 +747,18 @@ class LibraryProcessingService : AbstractService("library") {
                                 log.info("Canceled")
                                 break
                             }
-                            // Check file extension & skip unsupported files
-                            val docType = DocumentFormat.byExtension(basename)
-                            if (null == docType || DocumentFormat.NONE == docType)
-                                item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-                            for (pattern in exclPatterns) {
-                                if (pattern.matcher(basename).matches())
-                                    item.status = LibraryProcessingBinder.ItemStatus.Excluded
+                            // Check file extension & skip unsupported files. A status set already,
+                            // such as that of a ticket that could not be redeemed, is kept.
+                            if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
+                                val docType = DocumentFormat.byExtension(basename)
+                                if (null == docType || DocumentFormat.NONE == docType)
+                                    item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
+                                for (pattern in exclPatterns) {
+                                    if (pattern.matcher(basename).matches())
+                                        item.status = LibraryProcessingBinder.ItemStatus.Excluded
+                                }
                             }
                             val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.docFile.uri) else null
-                            if (encryption != null && encryption.isEncrypted) {
-                                synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = encryption }
-                                if (skipEncrypted) item.status = LibraryProcessingBinder.ItemStatus.Encrypted
-                            }
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
                                 log.debug("Trying to open file ${item.filePath}")
@@ -753,6 +782,8 @@ class LibraryProcessingService : AbstractService("library") {
                                     Utils.readFromDocFile(contentResolver, item.docFile)
                                 } else
                                     null
+                                val decryptedData: ByteArray? = preDecrypted[item.filePath]
+                                val effectiveEncryption = if (decryptedData != null) BookEncryption.None else encryption
                                 if (null != nativeFile || null != fileData) {
                                     val docView = docViewInstance ?: run {
                                         log.debug("Creating LVDocViewWrapper")
@@ -760,7 +791,9 @@ class LibraryProcessingService : AbstractService("library") {
                                         docViewInstance = created
                                         created
                                     }
-                                    val openRes = if (null != nativeFile)
+                                    val openRes = if (decryptedData != null)
+                                        docView.loadDocument(decryptedData, item.filePath, true)
+                                    else if (null != nativeFile)
                                         docView.loadDocument(nativeFile.absolutePath, true)
                                     else if (null != fileData)
                                         docView.loadDocument(fileData, item.filePath, true)
@@ -770,19 +803,33 @@ class LibraryProcessingService : AbstractService("library") {
                                         log.debug("  successfully")
                                         val bookInfo = BookInfo(item.filePath)
                                         docView.updateBookInfo(bookInfo, true, genresCollection)
-                                        bookInfo.encryption = encryption
+                                        bookInfo.encryption = effectiveEncryption
+                                        if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
+                                            synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
+                                        }
+                                        if (skipEncrypted && effectiveEncryption.isEncrypted) {
+                                            // Nothing could take the encryption off, and the user doesn't want it
+                                            item.status = LibraryProcessingBinder.ItemStatus.Encrypted
+                                            skippedCount++
+                                        } else {
                                         item.status = LibraryProcessingBinder.ItemStatus.Ok
                                         addedCount++
                                         // Add book to save list
                                         booksToSave[bookInfo] = item
+                                        if (decryptedData != null)
+                                            decryptedBookData[item] = decryptedData
                                         // Add book info to save to DB
                                         bookInfoToSave.add(bookInfo)
                                         // Retrieve book cover
                                         docView.getBookCoverData()
                                             ?.let { bookCovers.put(bookInfo, it) }
+                                        }
                                     } else {
                                         log.debug("  failed")
-                                        item.status = openFailureStatus(basename, encryption)
+                                        if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
+                                            synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
+                                        }
+                                        item.status = openFailureStatus(basename, effectiveEncryption)
                                         skippedCount++
                                     }
                                 } else {
@@ -956,27 +1003,32 @@ class LibraryProcessingService : AbstractService("library") {
                     val destDir = getDir("books", MODE_PRIVATE)
                     for ((bi, file) in booksToSave) {
                         try {
-                            val inputStream = contentResolver.openInputStream(file.docFile.uri)
-                            if (null != inputStream) {
-                                val bookInfo = Utils.saveBookStreamToFile(destDir, bi, inputStream)
-                                if (null != bookInfo) {
-                                    log.info("data saved to $bookInfo")
-                                    bookInfoToSave.add(bookInfo)
-                                    val coverData = bookCovers[bi]
-                                    bookCovers.remove(bi)
-                                    coverData?.let { bookCovers[bookInfo] = it }
+                            val decrypted = decryptedBookData.remove(file)
+                            val bookInfo = if (decrypted != null) {
+                                Utils.saveBookDataToFile(destDir, bi, decrypted)
+                            } else {
+                                val inputStream = contentResolver.openInputStream(file.docFile.uri)
+                                if (null != inputStream) {
+                                    try {
+                                        Utils.saveBookStreamToFile(destDir, bi, inputStream)
+                                    } finally {
+                                        inputStream.close()
+                                    }
                                 } else {
-                                    bookCovers.remove(bi)
-                                    file.status = LibraryProcessingBinder.ItemStatus.Failed
-                                    log.error("${file.docFile.uri}: failed to save binary data to file")
-                                    skippedCount++
-                                    addedCount--
+                                    log.error("${file.docFile.uri}: failed to open stream data")
+                                    null
                                 }
-                                inputStream.close()
+                            }
+                            if (null != bookInfo) {
+                                log.info("data saved to $bookInfo")
+                                bookInfoToSave.add(bookInfo)
+                                val coverData = bookCovers[bi]
+                                bookCovers.remove(bi)
+                                coverData?.let { bookCovers[bookInfo] = it }
                             } else {
                                 bookCovers.remove(bi)
                                 file.status = LibraryProcessingBinder.ItemStatus.Failed
-                                log.error("${file.docFile.uri}: failed to open stream data")
+                                log.error("${file.docFile.uri}: failed to save binary data to file")
                                 skippedCount++
                                 addedCount--
                             }
@@ -1069,6 +1121,9 @@ class LibraryProcessingService : AbstractService("library") {
                 mStopRequested = false
             }
         }
+
+        // The books are copied into the library by now
+        for (folder in ticketFolders) folder.deleteRecursively()
 
         log.debug("document processing completed")
         notifyLibraryChanged(addedCount)
@@ -1212,7 +1267,6 @@ class LibraryProcessingService : AbstractService("library") {
         var canceled = false
         var docViewInstance: LVDocViewWrapper? = null
         val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
-        val skipEncrypted = skipsEncryptedBooks(applicationContext)
 
         // Split file processing into several parts to reduce memory consumption (for book covers)
         if (fileList.isNotEmpty()) {
@@ -1224,6 +1278,24 @@ class LibraryProcessingService : AbstractService("library") {
                 val bookInfoToSave = ArrayList<BookInfo>()
                 val duplicatesToRemove = ArrayList<BookInfo>()
                 val bookCovers = HashMap<BookInfo, ByteArray>()
+                // Decrypted copies written by this part, so the ones that turn out to be duplicates
+                // can be taken away again instead of being left in private storage
+                val decryptedPaths = HashSet<String>()
+                val skipEncrypted = skipsEncryptedBooks(applicationContext)
+                // Decrypted here and not in the loop below, which runs on BackgroundThread
+                val preDecrypted = decryptOnWorker(
+                    (partNo * MAX_PART_SIZE until minOf(fileList.size, (partNo + 1) * MAX_PART_SIZE))
+                        .map { fileList[it] }
+                        .filter { it.status == LibraryProcessingBinder.ItemStatus.Unprocessed }
+                        .filter { isImportCandidate(File(it.fileName).name, exclPatterns) }
+                        .map { item ->
+                            DecryptCandidate(
+                                key = item.fileName,
+                                detect = { detectEncryption(applicationContext, item.fileName) },
+                                read = { Utils.readFromFile(File(item.fileName)) }
+                            )
+                        }
+                )
                 synchronized(sema) {
                     BackgroundThread.postBackground {
                         for (j in 0 until MAX_PART_SIZE) {
@@ -1252,10 +1324,6 @@ class LibraryProcessingService : AbstractService("library") {
                                     item.status = LibraryProcessingBinder.ItemStatus.Excluded
                             }
                             val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.fileName) else null
-                            if (encryption != null && encryption.isEncrypted) {
-                                synchronized(mLocker) { mProcessStatus.encryptedItems[item.fileName] = encryption }
-                                if (skipEncrypted) item.status = LibraryProcessingBinder.ItemStatus.Encrypted
-                            }
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
                                 log.debug("Trying to open file ${item.fileName}")
@@ -1269,6 +1337,8 @@ class LibraryProcessingService : AbstractService("library") {
                                         )
                                     }
                                 }
+                                val decryptedData: ByteArray? = preDecrypted[item.fileName]
+                                val effectiveEncryption = if (decryptedData != null) BookEncryption.None else encryption
                                 val docView = docViewInstance ?: run {
                                     log.debug("Creating LVDocViewWrapper")
                                     val created = LVDocViewWrapper().apply { createDocView() }
@@ -1276,20 +1346,55 @@ class LibraryProcessingService : AbstractService("library") {
                                     created
                                 }
                                 // No CSS applied, we just need to check if the document can be opened
-                                if (docView.loadDocument(item.fileName, true)) {
-                                    log.debug("  successfully")
-                                    item.status = LibraryProcessingBinder.ItemStatus.Ok
-                                    addedCount++
-                                    // Add book info to save to DB
+                                val openRes = if (decryptedData != null)
+                                    docView.loadDocument(decryptedData, item.fileName, true)
+                                else
+                                    docView.loadDocument(item.fileName, true)
+                                if (openRes) {
                                     val bookInfo = BookInfo(item.fileName)
                                     docView.updateBookInfo(bookInfo, true, genresCollection)
-                                    bookInfo.encryption = encryption
-                                    bookInfoToSave.add(bookInfo)
-                                    // Retrieve book cover
-                                    docView.getBookCoverData()?.let { bookCovers.put(bookInfo, it) }
+                                    bookInfo.encryption = effectiveEncryption
+                                    var savedInfo: BookInfo? = bookInfo
+                                    if (decryptedData != null) {
+                                        val saved = Utils.saveBookDataToFile(
+                                            getDir("books", MODE_PRIVATE),
+                                            bookInfo.apply { this.encryption = BookEncryption.None },
+                                            decryptedData
+                                        )
+                                        if (saved != null) {
+                                            saved.encryption = BookEncryption.None
+                                            saved.fileInfo.pathNameWA?.let { decryptedPaths.add(it) }
+                                            savedInfo = saved
+                                        } else {
+                                            log.error("${item.fileName}: failed to save decrypted data to file")
+                                            item.status = LibraryProcessingBinder.ItemStatus.Failed
+                                            skippedCount++
+                                            savedInfo = null
+                                        }
+                                    } else if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
+                                        synchronized(mLocker) { mProcessStatus.encryptedItems[item.fileName] = effectiveEncryption }
+                                        if (skipEncrypted) {
+                                            // Nothing could take the encryption off, and the user doesn't want it
+                                            item.status = LibraryProcessingBinder.ItemStatus.Encrypted
+                                            skippedCount++
+                                            savedInfo = null
+                                        }
+                                    }
+                                    savedInfo?.let { info ->
+                                        log.debug("  successfully")
+                                        item.status = LibraryProcessingBinder.ItemStatus.Ok
+                                        addedCount++
+                                        // Add book info to save to DB
+                                        bookInfoToSave.add(info)
+                                        // Retrieve book cover
+                                        docView.getBookCoverData()?.let { bookCovers.put(info, it) }
+                                    }
                                 } else {
                                     log.debug("  failed")
-                                    item.status = openFailureStatus(basename, encryption)
+                                    if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
+                                        synchronized(mLocker) { mProcessStatus.encryptedItems[item.fileName] = effectiveEncryption }
+                                    }
+                                    item.status = openFailureStatus(basename, effectiveEncryption)
                                     skippedCount++
                                 }
                             } else {
@@ -1442,6 +1547,15 @@ class LibraryProcessingService : AbstractService("library") {
                         mProcessStatus.skippedCount = skippedCount
                     }
                     log.debug("Skipped $duplicatesCount duplicates")
+                }
+
+                // A decrypted copy whose book was already in the library was written for nothing
+                if (decryptedPaths.isNotEmpty()) {
+                    val kept = bookInfoToSave.mapNotNullTo(HashSet()) { it.fileInfo.pathNameWA }
+                    for (path in decryptedPaths) {
+                        if (path !in kept && File(path).delete())
+                            log.debug("removed the unneeded decrypted copy '$path'")
+                    }
                 }
 
                 if (duplicatesToRemove.isNotEmpty()) {
@@ -1917,6 +2031,149 @@ class LibraryProcessingService : AbstractService("library") {
     private fun notifyLibraryChanged(changedBooksCount: Int) {
         if (changedBooksCount > 0)
             mLibraryChanges.tryEmit(changedBooksCount)
+    }
+
+    /**
+     * Decrypts, on the calling worker thread, whichever of [candidates] an extension can decrypt.
+     *
+     * This must never run on [BackgroundThread]. An extension's script needs the main thread, and the
+     * main thread sometimes waits for BackgroundThread (the table of contents of the open book, for
+     * one), so waiting for a script there can freeze the app for good.
+     *
+     * @return the decrypted bytes, by the [DecryptCandidate.key] they came from.
+     */
+    private fun decryptOnWorker(candidates: List<DecryptCandidate>): Map<String, ByteArray> {
+        check(Looper.myLooper() != Looper.getMainLooper()) { "books are not decrypted on the main thread" }
+        val decrypted = HashMap<String, ByteArray>()
+        for (candidate in candidates) {
+            if (synchronized(mLocker) { mStopRequested }) break
+            val encryption = candidate.detect() ?: continue
+            if (!encryption.isEncrypted) continue
+            if (!canDecryptWithSavedKeys(applicationContext, encryption)) {
+                log.debug("'${candidate.key}' is ${encryption.name}: not decrypted, as that is off or no extension can")
+                continue
+            }
+            val data = try {
+                candidate.read()
+            } catch (e: Exception) {
+                log.error("cannot read '${candidate.key}' to decrypt it: $e")
+                null
+            } ?: continue
+            val plain = decryptBookWithSavedKeys(applicationContext, encryption, data)
+            if (plain == null) log.info("'${candidate.key}' could not be decrypted")
+            else decrypted[candidate.key] = plain
+        }
+        return decrypted
+    }
+
+    /**
+     * Swaps each download ticket in [fileList] for the book an extension redeems it for.
+     *
+     * The app knows nothing of any kind of ticket: a file is a ticket when the extension of its name
+     * is a kind that an installed extension declares in "fulfills". Runs on this worker thread, never
+     * on BackgroundThread, as redeeming waits for a script and for servers.
+     *
+     * @return folders of downloaded books, to delete once they are copied into the library.
+     */
+    private fun redeemTickets(fileList: MutableList<DocfFileItem>): List<File> {
+        check(Looper.myLooper() != Looper.getMainLooper()) { "tickets are not redeemed on the main thread" }
+        if (fileList.none { ticketKindOf(it) != null }) return emptyList()
+        val manager = ExtensionManager.get(applicationContext)
+        if (manager.extensions.value == null) runBlocking { manager.extensions.first { it != null } }
+        val kinds = manager.fulfillableKinds()
+        if (kinds.isEmpty()) return emptyList()
+        val folders = ArrayList<File>()
+        for (index in fileList.indices) {
+            if (synchronized(mLocker) { mStopRequested }) break
+            val item = fileList[index]
+            val kind = ticketKindOf(item)?.takeIf { it in kinds } ?: continue
+            synchronized(mLocker) { mProcessStatus.currentItem = item.filePath }
+            mProgressCallback?.let { mCallbackHandler?.post { it.onItemProcessing(item.filePath) } }
+            val folder = File(cacheDir, "tickets/${System.nanoTime()}").apply { mkdirs() }
+            folders.add(folder)
+            val book = redeemTicket(manager, kind, item, folder)
+            if (book == null) {
+                item.status = LibraryProcessingBinder.ItemStatus.TicketFailed
+                continue
+            }
+            fileList[index] = DocfFileItem(DocumentFile.fromFile(book), book.absolutePath, LibraryProcessingBinder.ItemStatus.Unprocessed)
+        }
+        return folders
+    }
+
+    /** @return the book the ticket stood for, in [folder], or null if no extension could get it. */
+    private fun redeemTicket(manager: ExtensionManager, kind: String, item: DocfFileItem, folder: File): File? {
+        val ticket = File(folder, "ticket")
+        val output = File(folder, "book")
+        try {
+            val copied = contentResolver.openInputStream(item.docFile.uri)?.use { source ->
+                ticket.outputStream().use { source.copyTo(it) }
+                true
+            } ?: false
+            if (!copied) return null
+        } catch (e: Exception) {
+            log.error("cannot read the ticket '${item.filePath}': $e")
+            return null
+        }
+        return when (val result = runBlocking { manager.fulfillBook(kind, ticket, output) }) {
+            is ExtensionFulfillResult.Success -> {
+                // The engine goes by the extension of the name, so the book is given a proper one
+                val name = bookFileName(result.suggestedName, output, item)
+                val book = File(folder, name)
+                if (output.renameTo(book)) book else null
+            }
+            is ExtensionFulfillResult.Failed -> {
+                log.info("${result.extensionId} could not redeem '${item.filePath}': ${result.reason}")
+                null
+            }
+            ExtensionFulfillResult.NotHandled -> null
+        }
+    }
+
+    /** What a redeemed book is called: the extension's suggestion if it makes sense, else the ticket's name. */
+    private fun bookFileName(suggested: String?, book: File, ticket: DocfFileItem): String {
+        val clean = suggested?.trim()?.takeIf { it.isNotEmpty() && '/' !in it && '\\' !in it && it != "." && it != ".." }
+        if (clean != null && DocumentFormat.byExtension(clean).let { it != null && it != DocumentFormat.NONE }) return clean
+        val base = (clean ?: ticket.docFile.name ?: "book").substringBeforeLast('.').ifEmpty { "book" }
+        val shape = try {
+            RandomAccessFile(book, "r").use { handle ->
+                bookShapeOf(ByteSource(handle.length()) { offset, count ->
+                    try {
+                        ByteArray(count).also { handle.seek(offset); handle.readFully(it) }
+                    } catch (_: Exception) {
+                        null
+                    }
+                })
+            }
+        } catch (_: Exception) {
+            null
+        }
+        return when (shape) {
+            BookShape.Mobipocket -> "$base.mobi"
+            else -> "$base.epub"
+        }
+    }
+
+    /** The kind of ticket a file would be, by the extension of its name, lowercased. */
+    private fun ticketKindOf(item: DocfFileItem): String? {
+        val name = Utils.getNativeFile(item.docFile, true)?.name ?: item.docFile.name ?: return null
+        val dot = name.lastIndexOf('.')
+        if (dot < 0 || dot == name.length - 1) return null
+        return name.substring(dot + 1).lowercase()
+    }
+
+    /** A file that may be decrypted, found again afterwards by [key]. */
+    private class DecryptCandidate(
+        val key: String,
+        val detect: () -> BookEncryption?,
+        val read: () -> ByteArray?
+    )
+
+    /** Whether the engine will be asked to open a file of this name at all. */
+    private fun isImportCandidate(basename: String, exclPatterns: List<Pattern>): Boolean {
+        val docType = DocumentFormat.byExtension(basename)
+        if (docType == null || DocumentFormat.NONE == docType) return false
+        return exclPatterns.none { it.matcher(basename).matches() }
     }
 
     /**
