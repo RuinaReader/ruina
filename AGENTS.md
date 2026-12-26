@@ -194,5 +194,15 @@ dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
 
 ## The engine
 
-The engine is cloned under `tools/crengine-ng-build/git-src/crengine-ng`, and should be verified to be up to date
+The app uses the reader engine only through the contracts in the `engine` package, so it can be swapped at build time.
+Exactly one engine is compiled into the app:
+
+- `ReaderEngineProvider`: entry point of an engine; `ReaderEngine`: fonts, metadata, covers; `EngineDocument`: one open book.
+- Each engine has a folder `app/src/engines/<id>/`: `kotlin/`, and if needed `cpp/CMakeLists.txt` and `proguard-rules.pro`.
+- App code uses `activeReaderEngine`. Never name classes of an engine (`CREngineNGBinding`, `LVDocViewWrapper`) in `app/src/main`.
+- To add an engine, follow [`ENGINES.md`](ENGINES.md). Update it when an interface or its use changes.
+- To build with it: `-PreaderEngine=<id>`, or `ORG_GRADLE_PROJECT_readerEngine=<id>` for `tools/dev-build.sh`. Default: `crengine-ng`.
+- Saved positions, bookmarks and rendering modes belong to the engine that made them; they are not converted, and the database does not record which engine that was.
+
+The default engine, crengine-ng, is cloned under `tools/crengine-ng-build/git-src/crengine-ng`, and should be verified to be up to date
 before usage or edits.
