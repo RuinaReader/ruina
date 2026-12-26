@@ -620,7 +620,7 @@ fun ReaderScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = onClose) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     },
                     actions = {
@@ -639,7 +639,7 @@ fun ReaderScreen(
                             ) {
                                 Icon(
                                     imageVector = if (batteryState.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
-                                    contentDescription = "Battery",
+                                    contentDescription = stringResource(R.string.status_battery),
                                     modifier = Modifier.padding(end = 2.dp)
                                 )
                                 Text(
@@ -649,10 +649,10 @@ fun ReaderScreen(
                             }
                         }
                         IconButton(onClick = { showReaderMenu = true }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menu")
+                            Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.action_menu))
                         }
                         IconButton(onClick = onOpenSearch) {
-                            Icon(Icons.Default.Search, contentDescription = "Search")
+                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
                         }
                     },
                     // The bar is a part of the paper

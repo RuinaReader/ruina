@@ -587,7 +587,7 @@ open class LibraryActivity : AppCompatActivity() {
         val ifaceLangTag = mSettingsManager?.properties?.getProperty(PropNames.App.LOCALE)
         ifaceLangTag?.let { setLanguage(it) }
 
-        startupViewModel.update(StartupPhase.LoadingSettings, "Loading settings", 20)
+        startupViewModel.update(StartupPhase.LoadingSettings, getString(R.string.startup_loading_settings), 20)
 
         enableEdgeToEdge()
         applyReaderCutoutModeSetting()
@@ -2151,7 +2151,7 @@ open class LibraryActivity : AppCompatActivity() {
                 log.error("startup sequence failed", e)
                 cachePreloadJob?.cancel()
                 releaseLeaseIfNotHandedOver()
-                startupViewModel.markFailed(e.message ?: "Unknown startup error")
+                startupViewModel.markFailed(e.message ?: getString(R.string.startup_unknown_error))
             }
         }
 
@@ -2568,7 +2568,7 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun buildReaderLoadErrorDetails(exception: Exception): String {
-        val reason = exception.message?.takeIf { it.isNotBlank() } ?: "No additional details"
+        val reason = exception.message?.takeIf { it.isNotBlank() } ?: getString(R.string.error_no_details)
         return "${exception::class.java.simpleName}: $reason"
     }
 

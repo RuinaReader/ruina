@@ -153,7 +153,7 @@ fun ReadingHistoryScreen(
                 windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }
             )
@@ -175,7 +175,7 @@ fun ReadingHistoryScreen(
                     weekOffset--
                     selectedDayStart = null
                 }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous week")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_week))
                 }
 
                 Text(
@@ -193,7 +193,7 @@ fun ReadingHistoryScreen(
                     },
                     enabled = weekOffset < 0
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next week")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.next_week))
                 }
             }
 

@@ -501,7 +501,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             ChapterSection(stringResource(R.string.settings_section_library))
             SwitchPreference(
                 title = stringResource(R.string.remember_library_filter),
-                summary = stringResource(R.string.remember_library_filter_summary),
                 checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, false),
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, if (it) "1" else "0")
@@ -509,7 +508,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.remember_library_search_query),
-                summary = stringResource(R.string.remember_library_search_query_summary),
                 checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, false),
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, if (it) "1" else "0")
@@ -517,7 +515,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.remember_library_last_tab),
-                summary = stringResource(R.string.remember_library_last_tab_summary),
                 checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, false),
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, if (it) "1" else "0")
@@ -525,7 +522,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.audiobooks_enabled_title),
-                summary = stringResource(R.string.audiobooks_enabled_summary),
                 checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -573,7 +569,6 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.ignore_reading_time_when_finished),
-                summary = stringResource(R.string.ignore_reading_time_when_finished_summary),
                 checked = properties.getBool(PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -760,7 +755,6 @@ private fun ControlsSettings(
             )
             SwitchPreference(
                 title = stringResource(R.string.tap_zones_keep_until_tapped),
-                summary = stringResource(R.string.tap_zones_keep_until_tapped_summary),
                 checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
             )
@@ -954,7 +948,7 @@ private fun RenderingSettings(
                 currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_ANTIALIASING),
                 entries = mapOf(
                     "0" to stringResource(R.string.disabled),
-                    "2" to "Gray",
+                    "2" to stringResource(R.string.antialiasing_gray),
                     "4" to "LCD RGB",
                     "5" to "LCD BGR"
                 ),

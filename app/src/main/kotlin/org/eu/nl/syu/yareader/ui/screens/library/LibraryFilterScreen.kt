@@ -55,6 +55,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.Handbook
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.ui.components.SearchField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
@@ -141,9 +142,25 @@ private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode
     var search by remember { mutableStateOf("") }
     LaunchedEffect(mode) { if (mode == SelectionMode.Genre) viewModel.loadGenreHandbookWithContext(context) }
 
-    val named = remember(choices, mode) {
+    val named = remember(choices, mode, context) {
         choices.map { item ->
-            item to if (mode == SelectionMode.Language) CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name } else item.name
+            val label = when (mode) {
+                SelectionMode.Language -> CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
+                SelectionMode.Status -> when (item.id.toInt()) {
+                    BookInfo.ReadingStatus.NONE.ordinal -> context.getString(R.string.unspecified)
+                    BookInfo.ReadingStatus.IN_READING.ordinal -> context.getString(R.string.in_reading)
+                    BookInfo.ReadingStatus.DONE.ordinal -> context.getString(R.string.finished_reading)
+                    BookInfo.ReadingStatus.PLANNED.ordinal -> context.getString(R.string.planned)
+                    else -> item.name
+                }
+                SelectionMode.Rating -> {
+                    val stars = item.id.toInt()
+                    if (stars <= 0) context.getString(R.string.unrated)
+                    else context.resources.getQuantityString(R.plurals.sync_question_rating, stars, stars)
+                }
+                else -> item.name
+            }
+            item to label
         }
     }
     val hasSearch = mode == SelectionMode.Genre || named.size > 12 || search.isNotEmpty()

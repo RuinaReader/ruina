@@ -171,9 +171,9 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
 
     val fontFace = props.getProperty(PropNames.Engine.PROP_FONT_FACE, "")
     val fontSizePx = props.getInt(PropNames.Engine.PROP_FONT_SIZE, -1)
-    val fontSizePt = Utils.convertUnits(fontSizePx.toFloat(), Utils.Units.PX, Utils.Units.PT)
+    val fontSizePt = fontSizePt(fontSizePx, 12f)
     val weight = props.getInt(PropNames.Engine.PROP_FONT_BASE_WEIGHT, 400)
-    val weightSuffix = if (weight == 400) "" else Utils.fontWeightToName(weight)
+    val weightSuffix = if (weight == 400) "" else ", ${weightName(weight, context)}"
     val desc = stringResource(R.string.format_font_spec, fontFace, number.format(fontSizePt)) + weightSuffix
 
     val currentTextColor = props.getColor(PropNames.Engine.PROP_FONT_COLOR, 0)
@@ -290,7 +290,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
 
     val fontFace = props.getProperty(PropNames.Engine.PROP_FONT_FACE, "")
     val fontSizePx = props.getInt(PropNames.Engine.PROP_FONT_SIZE, -1)
-    val fontSizePt = Utils.convertUnits(fontSizePx.toFloat(), Utils.Units.PX, Utils.Units.PT)
+    val fontSizePt = fontSizePt(fontSizePx, 12f)
     val selectedFontIndex = fontFaces.indexOf(fontFace).coerceAtLeast(0)
 
     val fontWeight = props.getInt(PropNames.Engine.PROP_FONT_BASE_WEIGHT, 400)
@@ -535,7 +535,7 @@ private fun HeaderTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
     val selectedFontIndex = fontFaces.indexOf(fontFace).coerceAtLeast(0)
 
     val sizePx = props.getInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, -1)
-    val sizePt = Utils.convertUnits(sizePx.toFloat(), Utils.Units.PX, Utils.Units.PT)
+    val sizePt = fontSizePt(sizePx, 10f)
     var sliderPt by remember(sizePt) {
         mutableFloatStateOf(
             sizePt.coerceIn(ReaderStyleLimits.MIN_STATUS_FONT_SIZE_PT, ReaderStyleLimits.MAX_STATUS_FONT_SIZE_PT)
@@ -727,7 +727,8 @@ private fun LanguageTab(
         if (legacyRendering) {
             Text(
                 text = stringResource(R.string._not_available_because_legacy_rendering_is_enabled_),
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -791,7 +792,8 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
     ) {
         Text(
             text = stringResource(R.string.following_options_apply_only_to_current_document_),
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         LabeledSwitch(
@@ -819,7 +821,10 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
                     }
                 }
             )
-            Text(text = stringResource(R.string.use_by_default_for_new_files))
+            Text(
+                text = stringResource(R.string.use_by_default_for_new_files),
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
 
         HorizontalDivider()
@@ -861,7 +866,8 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
 
         Text(
             text = stringResource(R.string._disables_support_for_multilingual_documents_the_float_property_ruby_and_mathml_elements_),
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -878,7 +884,11 @@ private fun LabeledSwitch(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, modifier = Modifier.weight(1f))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
         Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
@@ -910,7 +920,7 @@ private fun TextStepper(
                     .clickable(onClick = onDecrease),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = "-", style = MaterialTheme.typography.titleLarge)
+                Text(text = "-", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
             }
             Box(
                 modifier = Modifier
@@ -919,7 +929,7 @@ private fun TextStepper(
                     .clickable(onClick = onIncrease),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = "+", style = MaterialTheme.typography.titleLarge)
+                Text(text = "+", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium))
             }
         }
     }
@@ -934,7 +944,7 @@ private fun LabeledPalette(
     var showColorPicker by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -952,7 +962,7 @@ private fun LabeledPalette(
             ) {
                 Icon(
                     Icons.Default.Add,
-                    contentDescription = "Custom Color",
+                    contentDescription = stringResource(R.string.custom_color),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1088,7 +1098,7 @@ private fun LabeledEnumSelector(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
         Box {
             OutlinedButton(
                 onClick = { expanded = true },
@@ -1131,7 +1141,7 @@ private fun DiscreteNumberControl(
     var sliderValue by remember(nearest) { mutableFloatStateOf(nearest.toFloat()) }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
         Slider(
             value = sliderValue,
             onValueChange = {
@@ -1195,6 +1205,9 @@ private fun nearestValue(values: List<Int>, value: Int): Int {
     }
     return best
 }
+
+private fun fontSizePt(px: Int, defaultPt: Float): Float =
+    if (px > 0) Utils.convertUnits(px.toFloat(), Utils.Units.PX, Utils.Units.PT) else defaultPt
 
 private fun weightName(weight: Int, context: android.content.Context): String {
     return when (weight) {
