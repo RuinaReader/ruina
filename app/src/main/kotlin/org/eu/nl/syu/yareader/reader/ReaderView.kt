@@ -420,6 +420,10 @@ class ReaderView : SurfaceView, Recyclable {
 
     @Volatile
     private var bookReadingDuration = 0L
+
+    /** Something lies on the page: no time is counted, even if the window gets the focus back. */
+    @Volatile
+    private var mReadingTimerPaused = false
     private var mCurrentBackgroundInfo: SettingsManager.PageBackgroundInfo? = null
     private var mCurrentBackgroundColor: Int = 0
     private var mCanGoBack = false
@@ -5328,7 +5332,7 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun startBookReadingStats() {
-        if (isIncognitoMode()) return
+        if (mReadingTimerPaused || isIncognitoMode()) return
         if (!shouldTrackReadingTime()) return
         if (mBookReadingStartTime == 0L) {
             mBookReadingStartTime = mReaderReadingStatsHelper.startReading(mBookReadingStartTime)
@@ -5369,10 +5373,12 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     fun pauseReadingTimer() {
+        mReadingTimerPaused = true
         stopBookReadingStats()
     }
 
     fun resumeReadingTimer() {
+        mReadingTimerPaused = false
         startBookReadingStats()
     }
 

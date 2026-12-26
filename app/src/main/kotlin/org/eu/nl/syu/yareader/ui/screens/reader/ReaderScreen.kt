@@ -38,6 +38,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,6 +105,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.res.stringResource
@@ -1181,21 +1185,41 @@ private fun BrightnessIndicatorOverlay(
     }
 }
 
-/** Lies on the page and takes every touch, so that none of them turns it. */
+/** Lies on the page and takes every touch, so that none of them turns it. Only a tap goes on, and not a swipe. */
 @Composable
 private fun PausedOverlay(onResume: () -> Unit) {
     val resume by rememberUpdatedState(onResume)
+    val resumeLabel = stringResource(R.string.reading_paused_summary)
     BackHandler { resume() }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.scrim.copy(alpha = .4f))
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClickLabel = stringResource(R.string.reading_paused_summary),
-                onClick = { resume() }
-            ),
+            // Anything that ends on the same element is a click for clickable(), also a swipe for the system bars
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    var isTap = true
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.isConsumed || event.changes.size > 1 ||
+                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        ) isTap = false
+                        event.changes.forEach { it.consume() }
+                        if (!change.pressed) {
+                            if (isTap) resume()
+                            break
+                        }
+                    }
+                }
+            }
+            .semantics(mergeDescendants = true) {
+                onClick(resumeLabel) {
+                    resume()
+                    true
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
         Surface(
