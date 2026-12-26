@@ -244,6 +244,12 @@ class FileInfo : Parcelable {
             return if (moveToRemovedFolder(context, docFile)) DeleteResult.SUCCESS else DeleteResult.MOVE_FAILED
         }
 
+        // A copy that only the app can see: nobody else could ever delete it
+        val privateFolder = context.getDir("books", Context.MODE_PRIVATE).absolutePath + File.separator
+        val file = File((if (isArchive) archiveName else pathName).orEmpty())
+        if (file.absolutePath.startsWith(privateFolder))
+            return if (!file.exists() || file.delete()) DeleteResult.SUCCESS else DeleteResult.MOVE_FAILED
+
         val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
         
