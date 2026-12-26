@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.book.SHELF_RATIO
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
+import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
@@ -562,6 +563,8 @@ private fun CatalogBook(
         readFraction = if (series == null) book.readFraction else null,
         selected = isSelected,
         missing = rememberMissingMark(book.isGhostBook),
+        // On a series only if none of its books can be read
+        lock = rememberLockMark(series?.all { it.isEncrypted } ?: book.isEncrypted),
         modifier = Modifier
             .then(if (series == null) Modifier.bookPlace(book, cover, SHELF_RATIO) else Modifier)
             .combinedClickable(interactionSource = null, indication = LiftIndication, onClick = onClick, onLongClick = onLongClick)
@@ -603,7 +606,7 @@ private fun buildCatalogEntries(
         val visibleSeriesBooks = if (seriesName.isEmpty()) null else visibleGroups[seriesName].orEmpty()
         if (visibleSeriesBooks != null && visibleSeriesBooks.size > 1) {
             val seriesBooks = booksBySeries[seriesName].orEmpty()
-            val representative = seriesBooks.firstOrNull { !it.isGhostBook } ?: seriesBooks.firstOrNull() ?: book
+            val representative = seriesBooks.firstOrNull { !it.isGhostBook && !it.isEncrypted } ?: seriesBooks.firstOrNull { !it.isGhostBook } ?: seriesBooks.firstOrNull() ?: book
             if (listedSeries.add(seriesName)) {
                 entries.add(CatalogListEntry("series:$seriesName", representative, seriesBooks))
             }

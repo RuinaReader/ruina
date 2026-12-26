@@ -58,7 +58,9 @@ import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 import org.eu.nl.syu.yareader.models.DocumentFormat
@@ -95,6 +97,7 @@ class LibraryProcessingService : AbstractService("library") {
         var canceled: Boolean
         var currentItem: String
         var processedItems: MutableMap<String, LibraryProcessingBinder.ItemStatus>
+        var encryptedItems: MutableMap<String, BookEncryption>
         var percent: Int
         var addedCount: Int
         var skippedCount: Int
@@ -108,6 +111,7 @@ class LibraryProcessingService : AbstractService("library") {
             canceled = false
             currentItem = ""
             processedItems = HashMap()
+            encryptedItems = HashMap()
             percent = 0
             addedCount = 0
             skippedCount = 0
@@ -122,6 +126,7 @@ class LibraryProcessingService : AbstractService("library") {
             canceled = false
             currentItem = ""
             processedItems = HashMap()
+            encryptedItems = HashMap()
             percent = 0
             addedCount = 0
             skippedCount = 0
@@ -539,6 +544,7 @@ class LibraryProcessingService : AbstractService("library") {
                     mBusy,
                     mProcessStatus.currentItem,
                     HashMap(mProcessStatus.processedItems),
+                    HashMap(mProcessStatus.encryptedItems),
                     mProcessStatus.percent,
                     mProcessStatus.addedCount,
                     mProcessStatus.skippedCount,
@@ -680,6 +686,7 @@ class LibraryProcessingService : AbstractService("library") {
         val sema = Object()
         val contentResolver = applicationContext.contentResolver
         val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
+        val skipEncrypted = skipsEncryptedBooks(applicationContext)
 
         // Split file processing into several parts to reduce memory consumption (for book covers)
         if (fileList.isNotEmpty()) {
@@ -717,6 +724,11 @@ class LibraryProcessingService : AbstractService("library") {
                             for (pattern in exclPatterns) {
                                 if (pattern.matcher(basename).matches())
                                     item.status = LibraryProcessingBinder.ItemStatus.Excluded
+                            }
+                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.docFile.uri) else null
+                            if (encryption != null && encryption.isEncrypted) {
+                                synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = encryption }
+                                if (skipEncrypted) item.status = LibraryProcessingBinder.ItemStatus.Encrypted
                             }
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
@@ -758,6 +770,7 @@ class LibraryProcessingService : AbstractService("library") {
                                         log.debug("  successfully")
                                         val bookInfo = BookInfo(item.filePath)
                                         docView.updateBookInfo(bookInfo, true, genresCollection)
+                                        bookInfo.encryption = encryption
                                         item.status = LibraryProcessingBinder.ItemStatus.Ok
                                         addedCount++
                                         // Add book to save list
@@ -769,7 +782,7 @@ class LibraryProcessingService : AbstractService("library") {
                                             ?.let { bookCovers.put(bookInfo, it) }
                                     } else {
                                         log.debug("  failed")
-                                        item.status = openFailureStatus(basename)
+                                        item.status = openFailureStatus(basename, encryption)
                                         skippedCount++
                                     }
                                 } else {
@@ -1199,6 +1212,7 @@ class LibraryProcessingService : AbstractService("library") {
         var canceled = false
         var docViewInstance: LVDocViewWrapper? = null
         val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
+        val skipEncrypted = skipsEncryptedBooks(applicationContext)
 
         // Split file processing into several parts to reduce memory consumption (for book covers)
         if (fileList.isNotEmpty()) {
@@ -1237,6 +1251,11 @@ class LibraryProcessingService : AbstractService("library") {
                                 if (pattern.matcher(basename).matches())
                                     item.status = LibraryProcessingBinder.ItemStatus.Excluded
                             }
+                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.fileName) else null
+                            if (encryption != null && encryption.isEncrypted) {
+                                synchronized(mLocker) { mProcessStatus.encryptedItems[item.fileName] = encryption }
+                                if (skipEncrypted) item.status = LibraryProcessingBinder.ItemStatus.Encrypted
+                            }
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
                                 log.debug("Trying to open file ${item.fileName}")
@@ -1264,12 +1283,13 @@ class LibraryProcessingService : AbstractService("library") {
                                     // Add book info to save to DB
                                     val bookInfo = BookInfo(item.fileName)
                                     docView.updateBookInfo(bookInfo, true, genresCollection)
+                                    bookInfo.encryption = encryption
                                     bookInfoToSave.add(bookInfo)
                                     // Retrieve book cover
                                     docView.getBookCoverData()?.let { bookCovers.put(bookInfo, it) }
                                 } else {
                                     log.debug("  failed")
-                                    item.status = openFailureStatus(basename)
+                                    item.status = openFailureStatus(basename, encryption)
                                     skippedCount++
                                 }
                             } else {
@@ -1827,6 +1847,10 @@ class LibraryProcessingService : AbstractService("library") {
                 mProgressCallback?.let { mCallbackHandler?.post { it.onItemProcessing(path) } }
             }
 
+            override fun onEncryptedBook(path: String, encryption: BookEncryption) {
+                synchronized(mLocker) { mProcessStatus.encryptedItems[path] = encryption }
+            }
+
             override fun onBookFinished(
                 path: String,
                 status: LibraryProcessingBinder.ItemStatus
@@ -1898,7 +1922,8 @@ class LibraryProcessingService : AbstractService("library") {
     /**
      * @return status for a file that the engine could not open
      */
-    private fun openFailureStatus(fileName: String): LibraryProcessingBinder.ItemStatus {
+    private fun openFailureStatus(fileName: String, encryption: BookEncryption?): LibraryProcessingBinder.ItemStatus {
+        if (encryption.isEncrypted) return LibraryProcessingBinder.ItemStatus.Encrypted
         val isPdf = DocumentFormat.PDF == DocumentFormat.byExtension(fileName)
         val isPdfSupported = ReaderEngineObjectsAccessor.peekEngineObjects()
             ?.crEngineNGBinding?.isPdfSupportEnabled() ?: false

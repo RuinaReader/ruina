@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
@@ -90,7 +91,9 @@ class ReaderViewModel(
         val authors: String? = null,
         val format: String? = null,
         override val errorMessage: String? = null,
-        override val errorDetails: String? = null
+        override val errorDetails: String? = null,
+        /** Why the book can't be opened, if that is the reason. */
+        val encryption: BookEncryption? = null
     ) : LoadingUiState<ReaderLoadingPhase>
     {
         override val isComplete: Boolean
@@ -177,7 +180,7 @@ class ReaderViewModel(
         }
     }
 
-    fun failBookLoading(message: String, errorDetails: String? = null) {
+    fun failBookLoading(message: String, errorDetails: String? = null, encryption: BookEncryption? = null) {
         hideBookLoadingJob?.cancel()
         val current = _bookLoadingState.value
         _bookLoadingState.value = current.copy(
@@ -187,7 +190,8 @@ class ReaderViewModel(
             progress = 0,
             indeterminate = false,
             errorMessage = message,
-            errorDetails = errorDetails
+            errorDetails = errorDetails,
+            encryption = encryption
         )
     }
 

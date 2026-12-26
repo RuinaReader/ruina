@@ -103,6 +103,7 @@ import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
@@ -110,6 +111,7 @@ import org.eu.nl.syu.yareader.ui.components.book.StatusBarGround
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.overview.CoverPreviewDialog
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
@@ -147,13 +149,14 @@ fun BookOverviewScreen(
     val book = initialBookInfo
     val look by rememberBookLook(book, bookCoverManager, with(LocalDensity.current) { coverWidth.roundToPx() })
     val genresCollection by rememberGenresCollectionAsync(context)
-    val chapters by produceState<List<BookOverviewChapterUi>?>(null, book.id, book.fileInfo.pathNameWA, bookCoverManager) {
+    val chapters by produceState<List<BookOverviewChapterUi>?>(null, book.id, book.fileInfo.pathNameWA, book.isEncrypted, bookCoverManager) {
         // The covers come from the engine: without them it isn't there yet
-        if (bookCoverManager != null) value = loadCachedChapters(context, book, dbServiceAccessor)
+        if (book.isEncrypted) value = emptyList()
+        else if (bookCoverManager != null) value = loadCachedChapters(context, book, dbServiceAccessor)
     }
     val quoteVersion by LastBookSnapshot.quoteVersion.collectAsState()
-    val quote by produceState("", book.id, quoteVersion) {
-        value = withContext(Dispatchers.IO) {
+    val quote by produceState("", book.id, book.isEncrypted, quoteVersion) {
+        value = if (book.isEncrypted) "" else withContext(Dispatchers.IO) {
             LastBookSnapshot.readQuote(context, book)
         }
     }
@@ -223,6 +226,18 @@ fun BookOverviewScreen(
                         }
                     )
                 }
+                book.encryption?.takeIf { it.isEncrypted }?.let { encryption ->
+                    item {
+                        Column(modifier = Modifier.padding(start = side, end = side, top = 28.dp)) {
+                            BookSectionTitle(stringResource(R.string.encrypted_book_title))
+                            Text(
+                                text = encryption.message(context),
+                                modifier = Modifier.padding(top = 10.dp),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                    }
+                }
                 item { BookDescription(book.description.orEmpty(), Modifier.padding(start = side, end = side, top = 28.dp)) }
                 val genres = genresCollection?.let { buildGenreLabels(book, it) }.orEmpty()
                 if (genres.isNotEmpty()) {
@@ -289,6 +304,7 @@ private fun BookHeader(
                     look = look,
                     readFraction = book.readFraction,
                     missing = rememberMissingMark(book.isGhostBook),
+                    lock = rememberLockMark(book.isEncrypted),
                     modifier = Modifier
                         .width(coverWidth)
                         .bookPlace(book, look)

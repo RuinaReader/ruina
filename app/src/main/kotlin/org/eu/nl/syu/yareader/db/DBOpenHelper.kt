@@ -43,7 +43,7 @@ class DBOpenHelper(context: Context) :
 
         // If you change the database schema, you must increment the database version
         //  and update onUpgrade() method
-        const val DATABASE_VERSION = 18
+        const val DATABASE_VERSION = 19
 
         private val log = SRLog.create("dbhelper")
     }
@@ -277,6 +277,10 @@ class DBOpenHelper(context: Context) :
                     for (sql in DBContract.OverviewCacheTable.SQL_CREATE) {
                         if (execSQLIgnoringErrors(db, sql)) okCount++
                     }
+                }
+                if (oldVersion < 19) {
+                    totalCount++
+                    if (execSQLIgnoringErrors(db, "ALTER TABLE ${DBContract.BookTable.TABLE_NAME} ADD COLUMN ${DBContract.BookTable.COLUMN_NAME_ENCRYPTION} INTEGER")) okCount++
                 }
                 // Add here other database version variants
                 log.info("Successfully performed $okCount upgrade queries from $totalCount")

@@ -71,6 +71,14 @@ class BookInfo() : Parcelable {
     var isFileMissing: Boolean = false
 
     /**
+     * How the file is encrypted, null if it has not been looked at yet
+     */
+    var encryption: BookEncryption? = null
+
+    val isEncrypted: Boolean
+        get() = encryption.isEncrypted
+
+    /**
      * Book title
      */
     @org.eu.nl.syu.yareader.engine.UsedInJNI
@@ -211,6 +219,7 @@ class BookInfo() : Parcelable {
         id = bookInfo.id
         fileInfo = FileInfo(bookInfo.fileInfo)
         isFileMissing = bookInfo.isFileMissing
+        encryption = bookInfo.encryption
         title = bookInfo.title
         bookInfo.authors?.let { authors = HashSet<String>(it) }
         series = bookInfo.series
@@ -254,6 +263,7 @@ class BookInfo() : Parcelable {
         )
         fileInfo = fi ?: FileInfo("")
         isFileMissing = parcel.readByte().toInt() != 0
+        encryption = BookEncryption.byId(parcel.readInt().takeIf { it >= 0 })
         title = parcel.readString()
         val authorsRead = parcel.readString()
         val authorsArray = authorsRead?.split("|")
@@ -572,6 +582,7 @@ class BookInfo() : Parcelable {
         }
         dest.writeParcelable(fileInfo, flags)
         dest.writeByte(if (isFileMissing) 1 else 0)
+        dest.writeInt(encryption?.id ?: -1)
         dest.writeString(title)
         val authorsToWrite = StringBuilder()
         authors?.let {
@@ -641,6 +652,8 @@ class BookInfo() : Parcelable {
         if (fileInfo != obj.fileInfo)
             return false
         if (isFileMissing != obj.isFileMissing)
+            return false
+        if (encryption != obj.encryption)
             return false
         if (title != obj.title)
             return false

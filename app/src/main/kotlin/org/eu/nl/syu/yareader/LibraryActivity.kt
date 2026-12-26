@@ -135,12 +135,16 @@ import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.db.awaitBookList
+import org.eu.nl.syu.yareader.db.awaitSetBookEncryption
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.image.ImageExporter
+import org.eu.nl.syu.yareader.library.detectEncryption
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.DocumentFormat
+import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.navigation.AppNavigationEvent
 import org.eu.nl.syu.yareader.navigation.LibraryLaunchSource
 import org.eu.nl.syu.yareader.navigation.LibraryReturnTarget
@@ -260,6 +264,10 @@ open class LibraryActivity : AppCompatActivity() {
     private var mBookCoverManager by mutableStateOf<BookCoverManager?>(null)
     // The place in the table of contents to go to in the book that is being opened; -1 for none
     private var mPendingChapter = -1
+
+    /** The book that is known not to be encrypted. */
+    private var mReadableRoutePath: String? = null
+
     // When the reader was left; the library may still show how far the book was read before
     private var mReaderLeftAt = 0L
     // Covers the app while it starts; null when it doesn't (any more)
@@ -1993,7 +2001,17 @@ open class LibraryActivity : AppCompatActivity() {
                 if (it.resultCode == RESULT_OK) {
                     val uri = it.data?.data
                     uri?.let { fileUri ->
-                        loadDocumentFromUriIntoRouteReader(fileUri)
+                        lifecycleScope.launch {
+                            val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, fileUri) }
+                            if (encryption != null && encryption.isEncrypted) {
+                                // The book that is open stays open
+                                val dialog = MessageDialog(getString(R.string.encrypted_book_title), encryption.message(this@LibraryActivity))
+                                dialog.setButton(MessageDialog.StandardButtons.Close)
+                                dialog.showDialog(this@LibraryActivity)
+                            } else {
+                                loadDocumentFromUriIntoRouteReader(fileUri)
+                            }
+                        }
                     }
                 }
             }
@@ -2418,6 +2436,25 @@ open class LibraryActivity : AppCompatActivity() {
         readerView.doOnLayout {
             // The reader may have been closed, or asked for another book, in the meantime
             if (mRouteReaderView === readerView && mReaderRouteState.value?.filePath == route.filePath) {
+                checkAndLoadReaderRouteDocument(readerView, route)
+            }
+        }
+    }
+
+    /** A book that doesn't come from the library, or that was open last time, has not been looked at yet. */
+    private fun checkAndLoadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
+        if (route.filePath == mReadableRoutePath) {
+            loadReaderRouteDocument(readerView, route)
+            return
+        }
+        lifecycleScope.launch {
+            val path = normalizeReaderRoutePath(route.filePath)
+            val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, path) }
+            // The reader may have been closed, or asked for another book, in the meantime
+            if (mRouteReaderView !== readerView || mReaderRouteState.value?.filePath != route.filePath) return@launch
+            if (encryption != null && encryption.isEncrypted) {
+                readerViewModel.failBookLoading(getString(R.string.encrypted_book_title), encryption = encryption)
+            } else {
                 loadReaderRouteDocument(readerView, route)
             }
         }
@@ -2920,6 +2957,18 @@ open class LibraryActivity : AppCompatActivity() {
                 ) {
                     return@withContext BookOpenPreflightResult.Unsupported
                 }
+                // The file may have been replaced since it was added, so it is looked at again
+                if (bookInfo.encryption != BookEncryption.None) {
+                    val encryption = bookInfo.detectEncryption(this@LibraryActivity)
+                    val id = bookInfo.id
+                    if (encryption != null && encryption != bookInfo.encryption && id != null) {
+                        mDBServiceAccessor.awaitSetBookEncryption(id, encryption)
+                        if (encryption.isEncrypted || bookInfo.isEncrypted) libraryViewModel.requestLibraryRefresh()
+                    }
+                    val current = encryption ?: bookInfo.encryption
+                    if (current != null && current.isEncrypted)
+                        return@withContext BookOpenPreflightResult.Encrypted(current)
+                }
                 BookOpenPreflightResult.Ready(openUri)
             }
 
@@ -2943,6 +2992,13 @@ open class LibraryActivity : AppCompatActivity() {
                         R.string.unfortunately_this_file_type_is_not_supported
                     )
                     dialog.setButton(MessageDialog.StandardButtons.Ok)
+                    dialog.showDialog(this@LibraryActivity)
+                }
+
+                is BookOpenPreflightResult.Encrypted -> {
+                    readerViewModel.clearBookLoading()
+                    val dialog = MessageDialog(getString(R.string.encrypted_book_title), preflight.encryption.message(this@LibraryActivity))
+                    dialog.setButton(MessageDialog.StandardButtons.Close)
                     dialog.showDialog(this@LibraryActivity)
                 }
 
@@ -2988,6 +3044,7 @@ open class LibraryActivity : AppCompatActivity() {
                         format = bookInfo.format.name
                     )
 
+                    mReadableRoutePath = readerRoute.filePath
                     mReaderRouteState.value = readerRoute
                     mRouteReaderRestoreStartPos = bookmark?.startPos
                     applyWindowInsets()
@@ -3372,6 +3429,7 @@ open class LibraryActivity : AppCompatActivity() {
         data object Missing : BookOpenPreflightResult()
         data object NoPermission : BookOpenPreflightResult()
         data object Unsupported : BookOpenPreflightResult()
+        data class Encrypted(val encryption: BookEncryption) : BookOpenPreflightResult()
         data class Ready(val openUri: Uri) : BookOpenPreflightResult()
     }
 }

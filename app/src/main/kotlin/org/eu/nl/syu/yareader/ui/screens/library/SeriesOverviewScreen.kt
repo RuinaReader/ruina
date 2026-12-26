@@ -87,6 +87,7 @@ import org.eu.nl.syu.yareader.ui.components.book.drawCover
 import org.eu.nl.syu.yareader.ui.components.book.fillPast
 import org.eu.nl.syu.yareader.ui.components.book.hingeBrush
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
+import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
@@ -290,6 +291,7 @@ private fun SeriesBook(book: BookInfo, cover: ShelfCover, onClick: () -> Unit, o
         readFraction = book.readFraction,
         selected = false,
         missing = rememberMissingMark(book.isGhostBook),
+        lock = rememberLockMark(book.isEncrypted),
         modifier = Modifier
             .bookPlace(book, cover, SHELF_RATIO)
             .combinedClickable(
@@ -351,7 +353,7 @@ internal fun <T> booksAround(books: List<T>, front: T?): List<T> {
 
 /** The book that was begun, or else the first one after those that were finished; null if all were. */
 internal fun nextInSeries(books: List<BookInfo>): BookInfo? {
-    val open = books.filter { !it.isGhostBook }
+    val open = books.filter { !it.isGhostBook && !it.isEncrypted }
     open.firstOrNull { (it.readFraction ?: 0f) > 0f && !it.isFinished }?.let { return it }
     val last = open.indexOfLast { it.isFinished }
     return open.drop(last + 1).firstOrNull() ?: open.firstOrNull { !it.isFinished }

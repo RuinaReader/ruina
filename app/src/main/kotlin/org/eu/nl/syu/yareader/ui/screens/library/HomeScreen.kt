@@ -92,6 +92,7 @@ import org.eu.nl.syu.yareader.ui.components.book.StandingBook
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.Literata
@@ -123,7 +124,7 @@ internal fun HomeScreen(
     val alsoOpen = remember(recentBooks, book) {
         recentBooks.filter { other ->
             val read = other.readFraction ?: 0f
-            other.id != book?.id && read > 0f && read < .995f && !other.isGhostBook
+            other.id != book?.id && read > 0f && read < .995f && !other.isGhostBook && !other.isEncrypted
         }.take(12)
     }
 
@@ -211,8 +212,11 @@ private fun CurrentBook(
                     onClick = { onOpenBook(book) }
                 )
                 .semantics { contentDescription = book.title.orEmpty() }
-            if (book.isGhostBook) {
-                FlatBook(look, readFraction = null, modifier = bookModifier, missing = rememberMissingMark(true))
+            if (book.isGhostBook || book.isEncrypted) {
+                FlatBook(
+                    look, readFraction = null, modifier = bookModifier,
+                    missing = rememberMissingMark(book.isGhostBook), lock = rememberLockMark(book.isEncrypted)
+                )
             } else {
                 StandingBook(look = look, readFraction = book.readFraction, angle = { turn.value }, modifier = bookModifier)
             }

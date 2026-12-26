@@ -38,6 +38,7 @@ import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.image.CoverImageUtils
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
@@ -726,6 +727,16 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         }
     }
 
+    fun setBookEncryption(bookId: Long, encryption: BookEncryption): Boolean {
+        return try {
+            val cv = ContentValues().apply { put(DBContract.BookTable.COLUMN_NAME_ENCRYPTION, encryption.id) }
+            db.update(DBContract.BookTable.TABLE_NAME, cv, "${BaseColumns._ID}=?", arrayOf("$bookId")) > 0
+        } catch (e: Exception) {
+            log.error("setBookEncryption() failed", e)
+            false
+        }
+    }
+
     /**
      * Records which books have lost their file and which ones have it again.
      *
@@ -1015,6 +1026,14 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         addCategoryCondition(
                             "rating",
                             " ${DBContract.BookTable.COLUMN_NAME_RATING}=${filter.filterValue}"
+                        )
+                    }
+
+                    // 1 for encrypted books, 0 for all others
+                    DBService.BookFilterType.FilterEncrypted -> {
+                        addCategoryCondition(
+                            "encrypted",
+                            " IFNULL(${DBContract.BookTable.COLUMN_NAME_ENCRYPTION}, 0)${if (filter.filterValue == "1") "!=" else "="}0"
                         )
                     }
                 }
@@ -1953,6 +1972,12 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             )
             add(DBContract.BookTable.COLUMN_NAME_RATING, newValue.rating, oldValue.rating)
             add(DBContract.BookTable.COLUMN_NAME_EXTRA, newValue.extraData, oldValue.extraData)
+            // Who saves a book without having looked into its file doesn't know better
+            add(
+                DBContract.BookTable.COLUMN_NAME_ENCRYPTION,
+                (newValue.encryption ?: oldValue.encryption)?.id,
+                oldValue.encryption?.id
+            )
         }
 
         constructor(newValue: Bookmark, oldValue: Bookmark, bookId: Long) : this("bookmark") {
@@ -2981,6 +3006,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookInfo.readingStatus = BookInfo.ReadingStatus.byOrdinal(rs.getInt(24))
         bookInfo.rating = rs.getInt(25)
         bookInfo.extraData = rs.getBlobWithNull(26)
+        bookInfo.encryption = BookEncryption.byId(rs.getIntWithNull(27))
 
         val parts = FileInfo.splitArcName(filePath)
         if (null != parts[1]) {

@@ -96,6 +96,7 @@ import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
@@ -382,6 +383,7 @@ fun BookInfoScreen(
                         look = look,
                         readFraction = currentReadingPercentHundredths() / 10000f,
                         missing = rememberMissingMark(initialBookInfo.isGhostBook),
+                        lock = rememberLockMark(initialBookInfo.isEncrypted),
                         modifier = Modifier
                             .width(coverWidth)
                             .clickable(onClickLabel = stringResource(R.string.expand_book_cover)) { showCoverPreview = true }

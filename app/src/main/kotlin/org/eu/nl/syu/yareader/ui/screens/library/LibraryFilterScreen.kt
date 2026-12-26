@@ -74,6 +74,7 @@ private val SelectionMode.title: Int
         SelectionMode.Language -> R.string.language
         SelectionMode.Status -> R.string.reading_status
         SelectionMode.Rating -> R.string.rating
+        SelectionMode.Encryption -> R.string.filter_encryption
     }
 
 /** Which books are on the shelf. First what to choose by, then the choices. */
@@ -141,9 +142,15 @@ private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode
     var search by remember { mutableStateOf("") }
     LaunchedEffect(mode) { if (mode == SelectionMode.Genre) viewModel.loadGenreHandbookWithContext(context) }
 
-    val named = remember(choices, mode) {
+    val encrypted = stringResource(R.string.filter_encrypted)
+    val notEncrypted = stringResource(R.string.filter_not_encrypted)
+    val named = remember(choices, mode, encrypted, notEncrypted) {
         choices.map { item ->
-            item to if (mode == SelectionMode.Language) CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name } else item.name
+            item to when (mode) {
+                SelectionMode.Language -> CREngineNGBinding.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
+                SelectionMode.Encryption -> if (item.id == 1L) encrypted else notEncrypted
+                else -> item.name
+            }
         }
     }
     val hasSearch = mode == SelectionMode.Genre || named.size > 12 || search.isNotEmpty()
@@ -224,6 +231,7 @@ private fun countFiltersForMode(filters: DBService.BookFilters?, mode: Selection
         SelectionMode.Language -> listOf(DBService.BookFilterType.FilterLanguage)
         SelectionMode.Status -> listOf(DBService.BookFilterType.FilterStatus)
         SelectionMode.Rating -> listOf(DBService.BookFilterType.FilterRating)
+        SelectionMode.Encryption -> listOf(DBService.BookFilterType.FilterEncrypted)
     }
     return filters.count { it.filterField in types }
 }
@@ -243,6 +251,7 @@ private fun isItemSelectedForMode(
         SelectionMode.Language -> DBService.BookFilter(DBService.BookFilterType.FilterLanguage, item.name)
         SelectionMode.Status -> DBService.BookFilter(DBService.BookFilterType.FilterStatus, item.id.toString())
         SelectionMode.Rating -> DBService.BookFilter(DBService.BookFilterType.FilterRating, item.id.toString())
+        SelectionMode.Encryption -> DBService.BookFilter(DBService.BookFilterType.FilterEncrypted, item.id.toString())
     }
 
     return filters.any { it.filterField == probe.filterField && it.filterValue == probe.filterValue }

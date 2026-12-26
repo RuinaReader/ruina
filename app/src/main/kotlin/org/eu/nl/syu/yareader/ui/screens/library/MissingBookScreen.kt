@@ -88,6 +88,7 @@ import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
@@ -356,7 +357,7 @@ private fun ChooseCopy(
 private fun MissingBook(book: BookInfo, look: BookLook?, isFound: Boolean, message: String) {
     Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-            FlatBook(look, book.readFraction, Modifier.width(COVER_WIDTH), missing = rememberMissingMark(!isFound))
+            FlatBook(look, book.readFraction, Modifier.width(COVER_WIDTH), missing = rememberMissingMark(!isFound), lock = rememberLockMark(book.isEncrypted))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(text = book.name(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 val quiet = MaterialTheme.colorScheme.onSurfaceVariant

@@ -612,6 +612,13 @@ private fun SyncPage(
             onCheckedChange = { viewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, if (it) "1" else "0") }
         )
 
+        SwitchPreferenceSimple(
+            title = stringResource(R.string.import_skip_encrypted),
+            summary = stringResource(R.string.import_skip_encrypted_summary),
+            checked = properties.getBool(PropNames.App.IMPORT_SKIP_ENCRYPTED, false),
+            onCheckedChange = { viewModel.setSetting(PropNames.App.IMPORT_SKIP_ENCRYPTED, if (it) "1" else "0") }
+        )
+
         Button(
             onClick = { if (hasAllFilesAccess) onChangeLocation() else onRequestAllFilesAccess() },
             modifier = Modifier.padding(top = 12.dp)

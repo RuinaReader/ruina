@@ -24,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
@@ -385,6 +386,17 @@ suspend fun DBServiceAccessor.awaitRemoveMultipleBookInfo(
     binder.removeMultipleBookInfo(books.toList(), object : DBService.BooksOperationCallback {
         override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
             resumeIfActive(continuation, result.orEmpty())
+        }
+    })
+}
+
+suspend fun DBServiceAccessor.awaitSetBookEncryption(
+    bookId: Long,
+    encryption: BookEncryption
+): Boolean = awaitResult { binder, continuation ->
+    binder.setBookEncryption(bookId, encryption, object : DBService.BooleanResultCallback {
+        override fun onResult(result: Boolean) {
+            resumeIfActive(continuation, result)
         }
     })
 }

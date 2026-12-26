@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -129,21 +130,22 @@ private fun LoadingProgress(state: ReaderViewModel.ReaderLoadingUiState) {
 @Composable
 private fun LoadingFailure(state: ReaderViewModel.ReaderLoadingUiState) {
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val encryption = state.encryption
     Text(
-        text = stringResource(R.string.book_opening_failed),
+        text = stringResource(if (encryption == null) R.string.book_opening_failed else R.string.encrypted_book_title),
         modifier = Modifier.padding(top = 28.dp),
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.error,
         textAlign = TextAlign.Center
     )
     Text(
-        text = stringResource(R.string.book_opening_failed_hint),
+        text = encryption?.message(LocalContext.current) ?: stringResource(R.string.book_opening_failed_hint),
         modifier = Modifier.padding(top = 8.dp),
         style = MaterialTheme.typography.bodyMedium,
         textAlign = TextAlign.Center
     )
     // For a report; the message above it only repeats the address of the file
-    (state.errorDetails ?: state.errorMessage)?.let {
+    (state.errorDetails ?: state.errorMessage)?.takeIf { encryption == null }?.let {
         Text(
             text = it,
             modifier = Modifier.padding(top = 8.dp),
