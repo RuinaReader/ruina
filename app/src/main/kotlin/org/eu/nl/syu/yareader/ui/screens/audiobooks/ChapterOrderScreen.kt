@@ -20,22 +20,14 @@ package org.eu.nl.syu.yareader.ui.screens.audiobooks
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,16 +35,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -63,7 +51,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioChapter
@@ -71,8 +58,12 @@ import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.playback.AudioPlayer
+import org.eu.nl.syu.yareader.ui.components.ListReorder
+import org.eu.nl.syu.yareader.ui.components.ReorderHandle
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.components.rememberListReorder
+import org.eu.nl.syu.yareader.ui.components.reorderable
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
@@ -97,9 +88,6 @@ private fun OrderChapters(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
     var chapters by remember(book) { mutableStateOf(before) }
     var asksToSave by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
-    var held by remember { mutableStateOf<String?>(null) }
-    // How far the finger has carried the chapter away from its present place in the list
-    var offset by remember { mutableFloatStateOf(0f) }
     val isChanged = chapters != before
 
     fun move(from: Int, to: Int) {
@@ -122,38 +110,8 @@ private fun OrderChapters(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
 
     fun leave() = if (isChanged) asksToSave = true else onBack()
 
-    /** Changes places with the neighbour as soon as the chapter covers more than half of it. */
-    fun settle() {
-        val key = held ?: return
-        val shown = list.layoutInfo.visibleItemsInfo
-        val item = shown.firstOrNull { it.key == key } ?: return
-        val middle = item.offset + offset + item.size / 2f
-        val other = shown.firstOrNull { it.key != key && it.key is String && it.contentType == CHAPTER && middle > it.offset && middle < it.offset + it.size } ?: return
-        val from = chapters.indexOfFirst { it.uri == key }
-        val to = chapters.indexOfFirst { it.uri == other.key }
-        val isPast = if (to > from) middle > other.offset + other.size / 2f else middle < other.offset + other.size / 2f
-        if (!isPast) return
-        // The list keeps its first item in place, and must not follow it when that is the one that moves
-        val first = list.firstVisibleItemIndex
-        val firstOffset = list.firstVisibleItemScrollOffset
-        move(from, to)
-        offset += item.offset - if (to > from) other.offset + other.size - item.size else other.offset
-        list.requestScrollToItem(first, firstOffset)
-    }
-
-    LaunchedEffect(held) {
-        while (held != null) withFrameNanos { }.also {
-            val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == held } ?: return@also
-            val top = item.offset + offset
-            val room = list.layoutInfo.viewportEndOffset
-            val by = when {
-                top < room * .12f -> -14f
-                top + item.size > room * .9f -> 14f
-                else -> return@also
-            }
-            offset += list.scrollBy(by)
-            settle()
-        }
+    val reorder = rememberListReorder(list, CHAPTER) { key, target ->
+        move(chapters.indexOfFirst { it.uri == key }, chapters.indexOfFirst { it.uri == target })
     }
 
     BackHandler(onBack = ::leave)
@@ -185,25 +143,7 @@ private fun OrderChapters(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
             }
         ) {
             itemsIndexed(chapters, key = { _, it -> it.uri }, contentType = { _, _ -> CHAPTER }) { index, chapter ->
-                val isHeld = held == chapter.uri
-                OrderRow(
-                    index, chapter,
-                    isHeld = isHeld,
-                    modifier = if (isHeld) Modifier.zIndex(1f).graphicsLayer { translationY = offset } else Modifier.animateItem(),
-                    onHold = {
-                        offset = 0f
-                        held = chapter.uri
-                    },
-                    onDrag = {
-                        offset += it
-                        settle()
-                    },
-                    onLetGo = {
-                        held = null
-                        offset = 0f
-                    },
-                    onMove = { by -> move(index, index + by) }
-                )
+                OrderRow(index, chapter, reorder, reorderable(reorder, chapter.uri), onMove = { by -> move(index, index + by) })
             }
         }
     }
@@ -213,11 +153,8 @@ private fun OrderChapters(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
 private fun OrderRow(
     index: Int,
     chapter: AudioChapter,
-    isHeld: Boolean,
+    reorder: ListReorder,
     modifier: Modifier,
-    onHold: () -> Unit,
-    onDrag: (Float) -> Unit,
-    onLetGo: () -> Unit,
     onMove: (Int) -> Unit
 ) {
     val up = stringResource(R.string.audio_move_up)
@@ -225,7 +162,7 @@ private fun OrderRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(if (isHeld) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.background)
+            .background(if (reorder.isHeld(chapter.uri)) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.background)
             .heightIn(min = 58.dp)
             .semantics {
                 customActions = listOf(
@@ -245,17 +182,7 @@ private fun OrderRow(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        Box(
-            modifier = Modifier.size(48.dp).pointerInput(chapter.uri) {
-                detectDragGestures(onDragStart = { onHold() }, onDragEnd = onLetGo, onDragCancel = onLetGo) { change, by ->
-                    change.consume()
-                    onDrag(by.y)
-                }
-            },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Outlined.DragHandle, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        ReorderHandle(reorder, chapter.uri)
     }
 }
 

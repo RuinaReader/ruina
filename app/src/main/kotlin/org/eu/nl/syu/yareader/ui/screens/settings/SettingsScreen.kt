@@ -129,6 +129,7 @@ sealed class SettingsSubScreen(val key: String) {
     object Main : SettingsSubScreen("main")
     object General : SettingsSubScreen("general")
     object Appearance : SettingsSubScreen("appearance")
+    object Home : SettingsSubScreen("home")
     object Controls : SettingsSubScreen("controls")
     object BackupRestore : SettingsSubScreen("backup")
     object ExportReadingInfo : SettingsSubScreen("export")
@@ -143,7 +144,7 @@ sealed class SettingsSubScreen(val key: String) {
 
     companion object {
         private val all by lazy {
-            listOf(Main, General, Appearance, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, Debug, GenericFonts, KeyActions, Rendering, TTS) +
+            listOf(Main, General, Appearance, Home, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, Debug, GenericFonts, KeyActions, Rendering, TTS) +
                 SettingsManager.PressOrTapType.entries.map(::TapActions)
         }
 
@@ -210,7 +211,8 @@ fun SettingsScreen(
                     onBack = ::goBack
                 )
                 is SettingsSubScreen.General -> GeneralSettings(viewModel, showIncognitoStrip, ::goBack)
-                is SettingsSubScreen.Appearance -> AppearanceSettings(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.Appearance -> AppearanceSettings(viewModel, showIncognitoStrip, ::navigateTo, ::goBack)
+                is SettingsSubScreen.Home -> HomeSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.Controls -> ControlsSettings(viewModel, showIncognitoStrip, ::navigateTo, ::goBack)
                 is SettingsSubScreen.BackupRestore -> if (isReviewing) {
                     ReadingInfoImportReviewScreen(viewModel, showIncognitoStrip, ::goBack)
@@ -377,6 +379,7 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
     val app = stringResource(R.string.action_settings)
     val general = stringResource(R.string.general)
     val appearance = stringResource(R.string.appearance)
+    val home = stringResource(R.string.home_customize)
     val rendering = stringResource(R.string.rendering)
     val control = stringResource(R.string.control)
     val readAloud = stringResource(R.string.read_aloud)
@@ -439,6 +442,11 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
         entry(stringResource(R.string.cursive_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
         entry(stringResource(R.string.fantasy_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
         entry(stringResource(R.string.monospace_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
+
+        entry(stringResource(R.string.home_customize), stringResource(R.string.home_customize_summary), SettingsSubScreen.Home, appearance),
+        entry(stringResource(R.string.home_passage), stringResource(R.string.home_passage_summary), SettingsSubScreen.Home, appearance, home),
+        entry(stringResource(R.string.home_sync_status), stringResource(R.string.home_sync_status_summary), SettingsSubScreen.Home, appearance, home),
+        entry(stringResource(R.string.home_new_books), stringResource(R.string.home_new_books_summary), SettingsSubScreen.Home, appearance, home),
 
         entry(stringResource(R.string.double_tap_mode), SettingsSubScreen.Controls, control),
         entry(stringResource(R.string.long_tap_mode), SettingsSubScreen.Controls, control),
@@ -589,7 +597,12 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
 }
 
 @Composable
-private fun AppearanceSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
+private fun AppearanceSettings(
+    viewModel: SettingsViewModel,
+    showIncognitoStrip: Boolean,
+    onNavigate: (SettingsSubScreen) -> Unit,
+    onBack: () -> Unit
+) {
     val properties by viewModel.properties.collectAsState()
 
     ChapterScreen(stringResource(R.string.appearance), onBack, showIncognitoStrip = showIncognitoStrip) {
@@ -613,6 +626,12 @@ private fun AppearanceSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                     onSeedHexChange = { viewModel.setSetting(PropNames.App.CUSTOM_SEED_COLOR, it) }
                 )
             }
+
+            ClickablePreference(
+                title = stringResource(R.string.home_customize),
+                summary = stringResource(R.string.home_customize_summary),
+                onClick = { onNavigate(SettingsSubScreen.Home) }
+            )
 
             ListPreference(
                 title = stringResource(R.string.opening_animation),

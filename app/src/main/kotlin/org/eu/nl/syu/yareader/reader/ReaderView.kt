@@ -56,6 +56,7 @@ import androidx.core.graphics.Insets
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.minus
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.eu.nl.syu.yareader.helpers.ActivityControl
 import org.eu.nl.syu.yareader.helpers.OnCloseListener
 import org.eu.nl.syu.yareader.R
@@ -111,6 +112,7 @@ import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.concurrent.CountDownLatch
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 
@@ -418,6 +420,10 @@ class ReaderView : SurfaceView, Recyclable {
 
     @Volatile
     private var bookReadingDuration = 0L
+
+    /** Something lies on the page: no time is counted, even if the window gets the focus back. */
+    @Volatile
+    private var mReadingTimerPaused = false
     private var mCurrentBackgroundInfo: SettingsManager.PageBackgroundInfo? = null
     private var mCurrentBackgroundColor: Int = 0
     private var mCanGoBack = false
@@ -604,7 +610,9 @@ class ReaderView : SurfaceView, Recyclable {
             synchronized(mSurfaceLocker) {
                 mSurfaceCreated = true
             }
-            asyncDrawPage()
+            // Nobody holds the page any more, and the new surface is black until something is drawn
+            if (!dropUnfinishedPageTurn())
+                asyncDrawPage()
         }
 
         override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -622,11 +630,37 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private inner class GestureListener : MyGestureDetector.MyOnGestureListener {
+        // Read in the background too, where the pages of an animation are prepared
+        @Volatile
         private var mmInScrollEvent = false
         private var mmLastDir = 0
         private var mmScrollSpeedX = 0f
         private var mmScrollSpeedY = 0f
         private var mmInBrightnessControl = false
+        private var mmBeganAtEdge = false
+        private var mmPauseAsked = false
+
+        /** Swipes from the top or the bottom edge are meant for the system, and not for the page. */
+        private fun isAtScreenEdge(e: MotionEvent): Boolean {
+            val gestures = ViewCompat.getRootWindowInsets(this@ReaderView)
+                ?.getInsets(WindowInsetsCompat.Type.systemGestures()) ?: Insets.NONE
+            val least = (SCREEN_EDGE_DP * resources.displayMetrics.density).roundToInt()
+            val at = IntArray(2)
+            getLocationInWindow(at)
+            val y = at[1] + e.y
+            return y < max(gestures.top, least) || y >= rootView.height - max(gestures.bottom, least)
+        }
+
+        /** Only if the app is still there a moment later: the same swipe can also leave it. */
+        private fun askForPause() {
+            if (mmPauseAsked || mTTSIsActive || readerViewModel?.fullscreen != true)
+                return
+            mmPauseAsked = true
+            postDelayed({
+                if (hasWindowFocus() && isShown && mBookOpened)
+                    readerViewModel?.paused?.value = true
+            }, PAUSE_DELAY)
+        }
 
         private fun isInAllowedArea(e: MotionEvent): Boolean {
             return (e.x >= mHorizDeadIndent && e.x < (this@ReaderView.width - mHorizDeadIndent)) &&
@@ -716,6 +750,8 @@ class ReaderView : SurfaceView, Recyclable {
             // All other events should be preceded by this.
             // return false to ignore entire gesture
 
+            mmBeganAtEdge = isAtScreenEdge(e)
+            mmPauseAsked = false
             // Don't filter events by coordinates, since links processing will be broken
             if (mInStartSelectionMode) {
                 if (!mTextSelectionIsDraggingLeftHandle && !mTextSelectionIsDraggingRightHandle) {
@@ -833,6 +869,19 @@ class ReaderView : SurfaceView, Recyclable {
             return true
         }
 
+        override fun onCancel(e: MotionEvent) {
+            if (mmInBrightnessControl) {
+                stopBrightnessControl(e.x.toInt(), e.y.toInt())
+                mmInBrightnessControl = false
+            }
+            if (mmInScrollEvent) {
+                mmInScrollEvent = false
+                dropUnfinishedPageTurn()
+            }
+            if (mmBeganAtEdge && !mInStartSelectionMode && mCurrentSelection?.isNotEmpty != true)
+                askForPause()
+        }
+
         override fun onShowPress(e: MotionEvent) {
             // The user has performed a down MotionEvent and not performed a move or up yet.
             // This event is commonly used to provide visual feedback to the user to let them
@@ -909,6 +958,11 @@ class ReaderView : SurfaceView, Recyclable {
                     updateSelection(mSelectionStart, mSelectionEnd, true, false)
                     return true
                 }
+            }
+            if (mmBeganAtEdge) {
+                if (abs(dY) > abs(dX))
+                    askForPause()
+                return true
             }
             val prevInBrightnessControl = mmInBrightnessControl
             if (!mmInBrightnessControl)
@@ -1046,7 +1100,8 @@ class ReaderView : SurfaceView, Recyclable {
                             // to prepare pages image
                             BackgroundThread.postBackground {
                                 synchronized(mAnimationLocker) {
-                                    if (null == mCurrentAnimation) {
+                                    // When the finger is gone by now, nothing would ever end this animation
+                                    if (null == mCurrentAnimation && mmInScrollEvent) {
                                         val page1 = preparePageImage(0)
                                         // check cached page1
                                         if (page1?.bitmap == null || null == page1.position) {
@@ -3668,6 +3723,23 @@ class ReaderView : SurfaceView, Recyclable {
         return true
     }
 
+    /**
+     * Lays a page back that was being turned by a finger. Nothing else is drawn while [mCurrentAnimation] is set.
+     *
+     * @return false if there is no such page, or if it is already turning by itself.
+     */
+    private fun dropUnfinishedPageTurn(): Boolean {
+        if (!isAnimationUsed)
+            return false
+        synchronized(mAnimationLocker) {
+            if (!isAnimationUsed || isAnimationInProgress)
+                return false
+            mCurrentAnimation = null
+        }
+        asyncDrawPage()
+        return true
+    }
+
     internal fun asyncDrawPage(doneCallback: (() -> Unit)? = null) {
         if (!mInitialized)
             return
@@ -3934,6 +4006,8 @@ class ReaderView : SurfaceView, Recyclable {
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         if (visibility == VISIBLE) {
+            // Whoever comes back wants to read
+            readerViewModel?.paused?.value = false
             onReaderSurfaceBecameActive()
             registerBatteryReceiver()
         } else {
@@ -5258,7 +5332,7 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun startBookReadingStats() {
-        if (isIncognitoMode()) return
+        if (mReadingTimerPaused || isIncognitoMode()) return
         if (!shouldTrackReadingTime()) return
         if (mBookReadingStartTime == 0L) {
             mBookReadingStartTime = mReaderReadingStatsHelper.startReading(mBookReadingStartTime)
@@ -5299,10 +5373,12 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     fun pauseReadingTimer() {
+        mReadingTimerPaused = true
         stopBookReadingStats()
     }
 
     fun resumeReadingTimer() {
+        mReadingTimerPaused = false
         startBookReadingStats()
     }
 
@@ -5418,6 +5494,8 @@ class ReaderView : SurfaceView, Recyclable {
         private const val DONT_STRETCH_WHILE_DRAWING = true
         private const val CENTER_PAGE_INSTEAD_OF_RESIZING = true
         private const val SENSORS_THRESHOLD = 5
+        private const val SCREEN_EDGE_DP = 24
+        private const val PAUSE_DELAY = 400L
         private val TTS_SPEECH_RATE_VALUES = floatArrayOf(
             0.30f, 0.33f, 0.36f, 0.39f, 0.42f, 0.45f, 0.48f, 0.51f, 0.54f, 0.57f,
             0.60f, 0.63f, 0.66f, 0.69f, 0.72f, 0.75f, 0.78f, 0.81f, 0.84f, 0.87f,

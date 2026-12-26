@@ -94,6 +94,9 @@ fun LibraryScreen(
     onToggleIncognito: () -> Unit,
     onOpenImport: () -> Unit,
     onShowSyncQuestions: () -> Unit,
+    homeLayout: String?,
+    onCustomizeHome: () -> Unit,
+    onShowDevices: () -> Unit,
     onOpenBrowse: () -> Unit,
     onRefreshLibrary: () -> Unit,
     onOpenAudiobookOverview: (Long) -> Unit,
@@ -179,7 +182,10 @@ fun LibraryScreen(
                     onShowHistory = onShowHistory,
                     onShowBooks = { selectedTab = 1 },
                     onOpenImport = onOpenImport,
-                    onShowSyncQuestions = onShowSyncQuestions
+                    onShowSyncQuestions = onShowSyncQuestions,
+                    layout = remember(homeLayout) { HomeLayout.of(homeLayout) },
+                    onCustomize = onCustomizeHome,
+                    onShowDevices = onShowDevices
                 )
                 1 -> LibraryTabScreen(
                     activity = activity,

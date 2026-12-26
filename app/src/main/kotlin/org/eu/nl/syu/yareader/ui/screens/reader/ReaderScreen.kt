@@ -38,6 +38,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,6 +105,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.res.stringResource
@@ -301,6 +305,7 @@ fun ReaderScreen(
     var showReaderToc by remember { mutableStateOf(false) }
     var tocEntries by remember { mutableStateOf(emptyList<ReaderTocItemUi>()) }
     var tocCurrentPage by remember { mutableStateOf(-1) }
+    var tocPageCount by remember { mutableStateOf(-1) }
     var showReaderGo by remember { mutableStateOf(false) }
     var goCurrentPage by remember { mutableStateOf(-1) }
     var goPageCount by remember { mutableStateOf(-1) }
@@ -430,7 +435,8 @@ fun ReaderScreen(
     val tapZoneVisible = readerViewModel.tapZoneOverlayState.value.visible
     val shouldPauseTimer = showReaderMenu || showExitConfirm || showReaderToc || showReaderGo ||
             showReaderStyle || showReaderSelection || showReaderSearch ||
-            showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible || incognitoMode
+            showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible || incognitoMode ||
+            readerViewModel.paused.value
     LaunchedEffect(shouldPauseTimer) {
         if (shouldPauseTimer) {
             onPauseReadingTimer()
@@ -499,7 +505,10 @@ fun ReaderScreen(
         if (showReaderMenu || showReaderGo) chapters = onLoadChapters()
     }
     LaunchedEffect(showReaderToc) {
-        if (showReaderToc && tocCurrentPage <= 0) tocCurrentPage = onLoadPosition()?.first ?: -1
+        if (!showReaderToc) return@LaunchedEffect
+        val position = onLoadPosition()
+        if (tocCurrentPage <= 0) tocCurrentPage = position?.first ?: -1
+        tocPageCount = position?.second ?: -1
     }
 
     PaperScaffold(
@@ -717,6 +726,10 @@ fun ReaderScreen(
                     )
                 }
 
+                if (readerViewModel.paused.value) {
+                    PausedOverlay(onResume = { readerViewModel.paused.value = false })
+                }
+
             if (showReaderMenu) {
                 ModalBottomSheet(
                     onDismissRequest = { showReaderMenu = false },
@@ -833,6 +846,7 @@ fun ReaderScreen(
                     ReaderTocSheet(
                         entries = tocEntries,
                         currentPage = tocCurrentPage,
+                        pageCount = tocPageCount,
                         onSelectPage = { page ->
                             showReaderToc = false
                             onSelectTocPage(page)
@@ -1171,6 +1185,64 @@ private fun BrightnessIndicatorOverlay(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Lies on the page and takes every touch, so that none of them turns it. Only a tap goes on, and not a swipe. */
+@Composable
+private fun PausedOverlay(onResume: () -> Unit) {
+    val resume by rememberUpdatedState(onResume)
+    val resumeLabel = stringResource(R.string.reading_paused_summary)
+    BackHandler { resume() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = .4f))
+            // Anything that ends on the same element is a click for clickable(), also a swipe for the system bars
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    var isTap = true
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.isConsumed || event.changes.size > 1 ||
+                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        ) isTap = false
+                        event.changes.forEach { it.consume() }
+                        if (!change.pressed) {
+                            if (isTap) resume()
+                            break
+                        }
+                    }
+                }
+            }
+            .semantics(mergeDescendants = true) {
+                onClick(resumeLabel) {
+                    resume()
+                    true
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(text = stringResource(R.string.reading_paused), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = stringResource(R.string.reading_paused_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

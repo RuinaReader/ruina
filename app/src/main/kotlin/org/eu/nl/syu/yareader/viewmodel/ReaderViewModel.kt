@@ -158,6 +158,13 @@ class ReaderViewModel(
         )
     }
 
+    /** What the library knows about the book, if that wasn't known when it began to load. */
+    fun nameBookLoading(title: String?, authors: String?) {
+        val current = _bookLoadingState.value
+        if (!current.visible) return
+        _bookLoadingState.value = current.copy(title = current.title ?: title, authors = current.authors ?: authors)
+    }
+
     fun completeBookLoading() {
         hideBookLoadingJob?.cancel()
         val current = _bookLoadingState.value
@@ -214,6 +221,9 @@ class ReaderViewModel(
     // ── Fullscreen ──
 
     val fullscreenState = mutableStateOf(false)
+
+    /** The user reached for the bars of the system: no page is turned and no time counted until the next tap. */
+    val paused = mutableStateOf(false)
 
     /** Title of the open book, null until it is known. */
     val bookTitle = mutableStateOf<String?>(null)
@@ -479,6 +489,7 @@ class ReaderViewModel(
     fun resetPanelTokens() {
         hideAnimationJob?.cancel()
         clearBookLoading()
+        paused.value = false
         menuOpenRequestToken.value = 0
         tocOpenRequestToken.value = 0
         goOpenRequestToken.value = 0

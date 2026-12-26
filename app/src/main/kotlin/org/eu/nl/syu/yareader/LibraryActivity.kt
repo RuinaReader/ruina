@@ -47,6 +47,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.Color
@@ -105,6 +106,7 @@ import androidx.core.os.LocaleListCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavController
@@ -161,6 +163,8 @@ import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.ui.screens.settings.HomeSettings
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
 import org.eu.nl.syu.yareader.ui.screens.OpenSourceLicensesScreen
@@ -590,6 +594,7 @@ open class LibraryActivity : AppCompatActivity() {
         startupViewModel.update(StartupPhase.LoadingSettings, getString(R.string.startup_loading_settings), 20)
 
         enableEdgeToEdge()
+        keepInsetAnimationsFromCompose()
         applyReaderCutoutModeSetting()
 
         // The theme takes its colours from here
@@ -773,6 +778,7 @@ open class LibraryActivity : AppCompatActivity() {
                     applyWindowInsets()
                     setCurrentBook(path)
                     navController.navigate(readerRoute)
+                    describeLoadingBook(path)
                 }
 
                 mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
@@ -931,6 +937,9 @@ open class LibraryActivity : AppCompatActivity() {
                                         navController.navigate(ROUTE_IMPORT)
                                     },
                                     onShowSyncQuestions = { navController.navigate(ROUTE_SYNC_QUESTIONS) },
+                                    homeLayout = effectiveSettings.getProperty(PropNames.App.HOME_LAYOUT),
+                                    onCustomizeHome = { navController.navigate(ROUTE_HOME_SETTINGS) },
+                                    onShowDevices = { navController.navigate(ROUTE_DEVICES) },
                                     onOpenBrowse = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=$ROUTE_BROWSE")
                                         navController.navigate(ROUTE_BROWSE)
@@ -1336,6 +1345,28 @@ open class LibraryActivity : AppCompatActivity() {
                             }
                         }
 
+                        // Pages of the settings, for a way there without the others
+                        fun leaveSettingsPage() {
+                            mSettingsManager?.reloadSettings(true)
+                            viewModel.getSettingsManager().reloadSettings(true)
+                            navController.popBackStack()
+                        }
+                        composable(ROUTE_HOME_SETTINGS) {
+                            BackHandler(onBack = ::leaveSettingsPage)
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                HomeSettings(settingsViewModel, showIncognitoStrip, onBack = ::leaveSettingsPage)
+                            }
+                        }
+                        composable(ROUTE_DEVICES) {
+                            BackHandler(onBack = ::leaveSettingsPage)
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                DeviceSyncSettings(
+                                    settingsViewModel, showIncognitoStrip,
+                                    onShowQuestions = { navController.navigate(ROUTE_SYNC_QUESTIONS) },
+                                    onBack = ::leaveSettingsPage
+                                )
+                            }
+                        }
                         composable(ROUTE_SYNC_QUESTIONS) {
                             SyncQuestionsScreen(showIncognitoStrip = showIncognitoStrip, onBack = { navController.popBackStack() })
                         }
@@ -3085,6 +3116,8 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_ABOUT = "about"
         const val ROUTE_IMPORT = "import"
         const val ROUTE_SYNC_QUESTIONS = "syncQuestions"
+        const val ROUTE_HOME_SETTINGS = "homeSettings"
+        const val ROUTE_DEVICES = "devices"
         const val ROUTE_BROWSE = "browse"
         const val ROUTE_BOOK_INFO = "bookInfo"
         const val ROUTE_HISTORY = "history"
@@ -3098,6 +3131,7 @@ open class LibraryActivity : AppCompatActivity() {
         /** Longer than the opening animation, so most books are open by then. */
         private const val SLOW_BOOK_MS = 2_500L
         private const val COVER_TIMEOUT_MS = 250L
+        private const val LOADING_BEGINS_MS = 5_000L
         private const val STATE_STARTUP_DONE = "startupDone"
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
@@ -3126,6 +3160,19 @@ open class LibraryActivity : AppCompatActivity() {
             }
         }
         return resolved
+    }
+
+    /**
+     * While the system bars slide in or out, Compose takes no new insets until it hears that the animation has
+     * ended. Android 11 doesn't always say so, for example when the bars are wanted back while they still hide:
+     * the bars then cover the top and the bottom of the library. Without the animation it takes every new value.
+     */
+    private fun keepInsetAnimationsFromCompose() {
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.R) return
+        val callback = object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_STOP) {
+            override fun onProgress(insets: WindowInsetsCompat, runningAnimations: List<WindowInsetsAnimationCompat>) = insets
+        }
+        ViewCompat.setWindowInsetsAnimationCallback(findViewById(android.R.id.content), callback)
     }
 
     private fun applyWindowInsets() {
@@ -3303,6 +3350,17 @@ open class LibraryActivity : AppCompatActivity() {
         val covers = mBookCoverManager
         return withTimeoutOrNull(COVER_TIMEOUT_MS) { covers?.let { BookLooks.load(applicationContext, bookInfo, it, width) } }
             ?: BookLooks.bound(applicationContext, bookInfo, width)
+    }
+
+    /** For a book that is opened by its path alone: whoever waits for it wants to see which one it is. */
+    private fun describeLoadingBook(path: String) {
+        lifecycleScope.launch {
+            val book = mDBServiceAccessor.awaitFindBooksByPathName(path).firstOrNull() ?: return@launch
+            // Loading may begin a little later than this
+            withTimeoutOrNull(LOADING_BEGINS_MS) { snapshotFlow { readerViewModel.bookLoadingState.value.visible }.first { it } } ?: return@launch
+            readerViewModel.nameBookLoading(book.title, book.authors?.joinToString(", "))
+            if (readerViewModel.loadingBookLook.value == null) readerViewModel.loadingBookLook.value = findBookLook(book)
+        }
     }
 
     /** Shows how the book is taken from its shelf and opened, while the reader gets ready behind it. */

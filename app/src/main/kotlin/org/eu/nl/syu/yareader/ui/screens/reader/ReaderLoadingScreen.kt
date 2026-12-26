@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -47,6 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +59,7 @@ import kotlinx.coroutines.delay
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
+import org.eu.nl.syu.yareader.ui.screens.startup.OpeningCaption
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
@@ -124,6 +130,23 @@ private fun LoadingProgress(state: ReaderViewModel.ReaderLoadingUiState) {
     val progress by animateFloatAsState(state.progress / 100f, tween(400), label = "loading")
     val line = Modifier.padding(top = 28.dp).width(220.dp)
     if (state.indeterminate) LinearProgressIndicator(modifier = line) else LinearProgressIndicator(progress = { progress }, modifier = line)
+    // Whoever has to wait wants to know that something is still happening
+    var note by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        delay(OpeningCaption.SLOW_AFTER.toLong())
+        note = R.string.book_opening_slow
+        delay((OpeningCaption.VERY_SLOW_AFTER - OpeningCaption.SLOW_AFTER).toLong())
+        note = R.string.book_opening_very_slow
+    }
+    // Keeps its place from the start, so that nothing moves when it appears
+    Crossfade(note, modifier = Modifier.padding(top = 18.dp).heightIn(min = 44.dp).semantics { liveRegion = LiveRegionMode.Polite }, label = "note") {
+        Text(
+            text = it?.let { text -> stringResource(text) }.orEmpty(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
 }
 
 @Composable

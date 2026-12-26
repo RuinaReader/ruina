@@ -39,19 +39,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -94,6 +101,7 @@ import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsNotice
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncStatus
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -113,7 +121,10 @@ internal fun HomeScreen(
     onShowHistory: () -> Unit,
     onShowBooks: () -> Unit,
     onOpenImport: () -> Unit,
-    onShowSyncQuestions: () -> Unit
+    onShowSyncQuestions: () -> Unit,
+    layout: HomeLayout,
+    onCustomize: () -> Unit,
+    onShowDevices: () -> Unit
 ) {
     val currentBook by viewModel.currentBook.collectAsState()
     val recentBooks by viewModel.recentBooks.collectAsState()
@@ -128,32 +139,77 @@ internal fun HomeScreen(
             other.id != book?.id && read > 0f && read < .995f && !other.isGhostBook
         }.take(12)
     }
+    val showsNew = layout.shows(HomePart.NewBooks)
+    val newBooks = remember(allBooks, book, showsNew) {
+        if (!showsNew) return@remember emptyList()
+        // The database counts up
+        allBooks.filter { (it.readFraction ?: 0f) <= 0f && it.readingStatus != BookInfo.ReadingStatus.DONE && it.id != book?.id && !it.isGhostBook }
+            .sortedByDescending { it.id ?: 0L }.take(12)
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val side = if (wide) 40.dp else 20.dp
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            if (book != null) {
-                CurrentBook(book, bookCoverManager, wide, side, onOpenBook, onOpenBookInfo)
-            } else if (!isLoading && !isLibraryLoading) {
-                NoCurrentBook(hasBooks = allBooks.isNotEmpty(), side = side, onShowBooks = onShowBooks, onOpenImport = onOpenImport)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    // An empty library always says what to do
+                    if (!layout.shows(HomePart.CurrentBook) && (book != null || allBooks.isNotEmpty() || isLoading || isLibraryLoading)) {
+                        Spacer(Modifier.height(36.dp))
+                    } else if (book != null) {
+                        CurrentBook(book, bookCoverManager, wide, side, layout.shows(HomePart.Passage), onOpenBook, onOpenBookInfo)
+                    } else if (!isLoading && !isLibraryLoading) {
+                        NoCurrentBook(hasBooks = allBooks.isNotEmpty(), side = side, onShowBooks = onShowBooks, onOpenImport = onOpenImport)
+                    }
+                }
+                if (layout.shows(HomePart.SyncStatus)) {
+                    SyncStatus(onShowDevices, Modifier.align(Alignment.TopEnd).padding(end = if (wide) 20.dp else 8.dp))
+                }
             }
             SyncQuestionsNotice(onShowSyncQuestions, Modifier.padding(start = side, end = side, top = 24.dp))
-            if (alsoOpen.isNotEmpty()) {
-                SectionTitle(stringResource(R.string.home_also_open), Modifier.padding(start = side, end = side, top = 28.dp))
-                LazyRow(
-                    contentPadding = PaddingValues(start = side, end = side, top = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(if (wide) 24.dp else 16.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    items(alsoOpen, key = { it.id ?: it.fileInfo.pathNameWA ?: it.hashCode() }) { other ->
-                        SmallBook(other, bookCoverManager, if (wide) 150.dp else 112.dp, onOpenBook, onOpenBookInfo)
+            layout.movable.filter(layout::shows).forEach { part ->
+                key(part) {
+                    when (part) {
+                        HomePart.AlsoOpen -> BookRow(part, alsoOpen, bookCoverManager, wide, side, onOpenBook, onOpenBookInfo)
+                        HomePart.NewBooks -> BookRow(part, newBooks, bookCoverManager, wide, side, onOpenBook, onOpenBookInfo)
+                        HomePart.ThisWeek -> week?.let { reading ->
+                            ReadingWeekSection(reading, Modifier.padding(start = side - 12.dp, end = side - 12.dp, top = 28.dp), onShowHistory)
+                        }
+                        else -> Unit
                     }
                 }
             }
-            week?.let { reading ->
-                ReadingWeekSection(reading, Modifier.padding(horizontal = side - 12.dp, vertical = 28.dp), onShowHistory)
+            TextButton(
+                onClick = onCustomize,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp, bottom = 20.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+            ) {
+                Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.home_customize), modifier = Modifier.padding(start = 8.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun BookRow(
+    part: HomePart,
+    books: List<BookInfo>,
+    covers: BookCoverManager?,
+    wide: Boolean,
+    side: Dp,
+    onOpenBook: (BookInfo) -> Unit,
+    onOpenBookInfo: (BookInfo) -> Unit
+) {
+    if (books.isEmpty()) return
+    SectionTitle(stringResource(part.title), Modifier.padding(start = side, end = side, top = 28.dp))
+    LazyRow(
+        contentPadding = PaddingValues(start = side, end = side, top = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (wide) 24.dp else 16.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        items(books, key = { it.id ?: it.fileInfo.pathNameWA ?: it.hashCode() }) { book ->
+            SmallBook(book, covers, if (wide) 150.dp else 112.dp, onOpenBook, onOpenBookInfo)
         }
     }
 }
@@ -175,6 +231,7 @@ private fun CurrentBook(
     covers: BookCoverManager?,
     wide: Boolean,
     side: Dp,
+    showsPassage: Boolean,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit
 ) {
@@ -221,7 +278,7 @@ private fun CurrentBook(
             }
             Column(modifier = Modifier.weight(1f)) {
                 BookName(book, if (wide) 22f else 19f)
-                if (wide && quote.isNotEmpty()) {
+                if (wide && showsPassage && quote.isNotEmpty()) {
                     Quote(quote, 28f, Modifier.padding(top = 20.dp))
                 }
                 if (wide) ContinueRow(book, onOpenBook, Modifier.padding(top = 24.dp))
@@ -230,7 +287,7 @@ private fun CurrentBook(
     }
     if (!wide) {
         Column(modifier = Modifier.padding(horizontal = side)) {
-            if (quote.isNotEmpty()) Quote(quote, 22f, Modifier.padding(top = 12.dp))
+            if (showsPassage && quote.isNotEmpty()) Quote(quote, 22f, Modifier.padding(top = 12.dp))
             ContinueRow(book, onOpenBook, Modifier.padding(top = 18.dp))
         }
     }
@@ -301,12 +358,12 @@ private fun ContinueRow(book: BookInfo, onOpenBook: (BookInfo) -> Unit, modifier
 
 /** The papers of the last few books. */
 private object Endpapers {
-    private val papers = LruCache<Int, ImageBitmap>(8)
+    private val papers = LruCache<Int, ImageBitmap>(4)
 
     fun cached(colors: IntArray): ImageBitmap? = papers.get(colors.contentHashCode())
 
     suspend fun load(colors: IntArray, seed: Float): ImageBitmap = cached(colors) ?: withContext(Dispatchers.Default) {
-        MarbledPaper.paint(colors, seed, 200, 154).asImageBitmap().also { papers.put(colors.contentHashCode(), it) }
+        MarbledPaper.paint(colors, seed, 800, 616).asImageBitmap().also { papers.put(colors.contentHashCode(), it) }
     }
 }
 

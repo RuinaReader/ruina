@@ -47,6 +47,12 @@ public class MyGestureDetector {
      */
     public interface MyOnGestureListener extends GestureDetector.OnGestureListener, GestureDetector.OnDoubleTapListener {
         boolean onUp(MotionEvent e);
+
+        /**
+         * The gesture was taken away, for example by a swipe of the system. No onUp() follows.
+         */
+        default void onCancel(MotionEvent e) {
+        }
     }
 
     private int mTouchSlopSquare;
@@ -420,6 +426,9 @@ public class MyGestureDetector {
 
             case MotionEvent.ACTION_CANCEL:
                 cancel();
+                if (mListener instanceof MyOnGestureListener) {
+                    ((MyOnGestureListener) mListener).onCancel(ev);
+                }
                 break;
         }
 
