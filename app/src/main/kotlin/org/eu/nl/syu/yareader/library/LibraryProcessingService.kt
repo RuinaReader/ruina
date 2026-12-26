@@ -60,6 +60,7 @@ import org.eu.nl.syu.yareader.core.AbstractTask
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.engine.CREngineNGBinding
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -1805,7 +1806,6 @@ class LibraryProcessingService : AbstractService("library") {
             mProgressCallback?.let { mCallbackHandler?.post { it.onError(status) } }
         }
 
-        notifyProgress(-1, -1)
         synchronized(mLocker) {
             mProcessStatus.started = true
         }
@@ -1845,7 +1845,8 @@ class LibraryProcessingService : AbstractService("library") {
                     mProcessStatus.addedCount = added
                     mProcessStatus.skippedCount = skipped
                 }
-                notifyProgress(processedCount, totalCount)
+                // Nobody needs to hear about books that were there before
+                if (LibraryProcessingBinder.ItemStatus.SkippedCopy != status) notifyProgress(processedCount, totalCount)
                 mProgressCallback?.let {
                     mCallbackHandler?.post {
                         it.onItemProcessed(path, status)
@@ -1865,6 +1866,7 @@ class LibraryProcessingService : AbstractService("library") {
             )
             val result = importer.import(treeUri, forceImport, listener)
             missingChanged = result.missingChanged
+            if (result.isComplete && !result.isCanceled) SyncFolder.rememberSignature(applicationContext, result.signature)
             if (!result.isComplete)
                 reportError(LibraryProcessingBinder.ErrorStatus.NoPermissions)
             if (result.isCanceled) {
@@ -1891,8 +1893,11 @@ class LibraryProcessingService : AbstractService("library") {
     }
 
     private fun notifyLibraryChanged(changedBooksCount: Int) {
-        if (changedBooksCount > 0)
+        if (changedBooksCount > 0) {
             mLibraryChanges.tryEmit(changedBooksCount)
+            // Another device may already know something about the new books
+            DeviceSync.request(applicationContext)
+        }
     }
 
     /**

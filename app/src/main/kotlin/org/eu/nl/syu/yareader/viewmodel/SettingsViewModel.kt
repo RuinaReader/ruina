@@ -42,7 +42,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.FileObserver
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.os.Handler
@@ -109,7 +110,10 @@ import org.json.JSONObject
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
+import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.library.SyncFolderScanner
+import org.eu.nl.syu.yareader.library.SyncFolderWatcher
+import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
@@ -123,8 +127,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val importInProgress = AtomicBoolean(false)
 
     private companion object {
-        private const val FIRST_SYNC_CHECK_DELAY_MS = 15_000L
+        private const val FIRST_SYNC_CHECK_DELAY_MS = 5_000L
         private const val SYNC_CHECK_INTERVAL_MS = 5 * 60_000L
+        private const val MIN_SYNC_CHECK_INTERVAL_MS = 10_000L
         const val MAX_IMPORT_BYTES = 50L * 1024L * 1024L
     }
 
@@ -167,8 +172,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val syncRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private var syncMonitorJob: Job? = null
     private var syncPollJob: Job? = null
-    private var syncObserver: FileObserver? = null
-    private var syncDirectorySignature: String? = null
+    @Volatile
+    private var syncWatcher: SyncFolderWatcher? = null
+    @Volatile
+    private var lastSyncCheck = SystemClock.elapsedRealtime()
     private var programLoggingJob: Job? = null
     private var ttsBinder: TTSControlBinder? = null
     private var pendingImportBooks: List<BookInfo> = emptyList()
@@ -194,11 +201,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         libraryProcessingAccessor.bind()
         scheduleAutoBackup()
         startSyncMonitoring()
-
-        // Auto import on start if configured
-        if (_properties.value.getBool(PropNames.App.SYNC_AUTO_IMPORT, false)) {
-            syncNow()
-        }
     }
 
     private fun loadSettings() {
@@ -252,6 +254,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             scheduleAutoBackup()
         }
 
+        if (name == PropNames.App.SYNC_AUTO_IMPORT) {
+            restartSyncMonitoring()
+        }
+
         if (name == PropNames.App.SYNC_DIR) {
             restartSyncMonitoring()
             syncProgramLogging(newProps)
@@ -284,54 +290,55 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         restartSyncMonitoring()
     }
 
-    @Suppress("DEPRECATION")
+    /** Looks for new books by itself, unless the user has turned that off. */
     private fun restartSyncMonitoring() {
-        syncObserver?.stopWatching()
-        syncObserver = null
+        syncWatcher?.stop()
+        syncWatcher = null
         syncPollJob?.cancel()
         syncPollJob = null
-        syncDirectorySignature = null
 
+        val context = getApplication<Application>()
         val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "")
         if (syncDirUriString.isEmpty()) return
-
         val syncDirUri = runCatching { Uri.parse(syncDirUriString) }.getOrNull() ?: return
-        val nativeFile = Utils.getNativeFile(syncDirUri, true)
-        if (nativeFile != null && nativeFile.isDirectory) {
-            syncObserver = object : FileObserver(nativeFile.absolutePath, CLOSE_WRITE or MOVED_TO or CREATE or DELETE or MOVED_FROM) {
-                override fun onEvent(event: Int, path: String?) {
-                    requestSync(false)
-                }
-            }.also { it.startWatching() }
-        } else {
-            syncPollJob = viewModelScope.launch {
-                // Reading a large folder is slow: do not compete with the startup
-                delay(FIRST_SYNC_CHECK_DELAY_MS)
-                syncDirectorySignature = buildSyncSignature(syncDirUri)
-                while (true) {
-                    delay(SYNC_CHECK_INTERVAL_MS)
-                    val signature = buildSyncSignature(syncDirUri)
-                    if (signature.isNotEmpty() && syncDirectorySignature != null && signature != syncDirectorySignature) {
-                        syncDirectorySignature = signature
-                        requestSync(false)
-                    } else if (syncDirectorySignature == null && signature.isNotEmpty()) {
-                        syncDirectorySignature = signature
-                    }
-                }
+        val isAutomatic = _properties.value.getBool(PropNames.App.SYNC_AUTO_IMPORT, true)
+
+        syncPollJob = viewModelScope.launch(Dispatchers.IO) {
+            // Reading a large folder is slow: do not compete with the startup
+            delay(FIRST_SYNC_CHECK_DELAY_MS)
+            SyncFolder.path(context, syncDirUri)?.let { root ->
+                val watcher = SyncFolderWatcher(
+                    root,
+                    onBooksChanged = { if (isAutomatic) requestSync(false) },
+                    onStatusChanged = { DeviceSync.request(context) }
+                )
+                syncWatcher = watcher
+                watcher.start()
+                if (!isActive) watcher.stop()
+            }
+            // Not every change is reported: some storage does not support it, and none is while the app is closed
+            while (isAutomatic) {
+                checkSyncFolder(syncDirUri)
+                delay(SYNC_CHECK_INTERVAL_MS)
             }
         }
     }
 
-    private suspend fun buildSyncSignature(syncDirUri: Uri): String {
-        return withContext(Dispatchers.IO) {
-            val scan = runCatching {
-                SyncFolderScanner(getApplication<Application>().contentResolver).scan(syncDirUri)
-            }.getOrNull()
-            if (scan == null || !scan.isComplete) return@withContext ""
-            scan.books
-                .sortedBy { it.relativePath }
-                .joinToString("|") { "${it.relativePath}:${it.lastModified}:${it.size}" }
-        }
+    /** The app is in front again: something may have arrived while it was not running. */
+    fun onAppShown() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastSyncCheck < MIN_SYNC_CHECK_INTERVAL_MS) return
+        if (!_properties.value.getBool(PropNames.App.SYNC_AUTO_IMPORT, true)) return
+        val syncDirUriString = _properties.value.getProperty(PropNames.App.SYNC_DIR, "").ifEmpty { return }
+        viewModelScope.launch(Dispatchers.IO) { checkSyncFolder(Uri.parse(syncDirUriString)) }
+    }
+
+    private fun checkSyncFolder(syncDirUri: Uri) {
+        lastSyncCheck = SystemClock.elapsedRealtime()
+        val context = getApplication<Application>()
+        val scan = runCatching { SyncFolderScanner(context.contentResolver).scan(syncDirUri) }.getOrNull() ?: return
+        if (scan.isComplete && SyncFolderScanner.signatureOf(syncDirUri, scan.books) != SyncFolder.knownSignature(context))
+            requestSync(false)
     }
 
     private val syncForceImportRequested = AtomicBoolean(false)
@@ -1552,8 +1559,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     override fun onCleared() {
         super.onCleared()
-        syncObserver?.stopWatching()
         syncPollJob?.cancel()
+        syncWatcher?.stop()
         syncMonitorJob?.cancel()
         dbServiceAccessor.unbind()
         ttsControlServiceAccessor.unbind()

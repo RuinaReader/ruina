@@ -23,6 +23,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.models.DocumentFormat
+import java.security.MessageDigest
 
 /**
  * A book file found in the sync folder.
@@ -148,6 +149,15 @@ class SyncFolderScanner(private val contentResolver: ContentResolver) {
     }
 
     companion object {
+        /** Tells whether the books in the folder are still the same. */
+        fun signatureOf(treeUri: Uri, books: List<SyncFile>): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.update("$treeUri".toByteArray())
+            for (book in books.sortedBy { it.relativePath })
+                digest.update("|${book.relativePath}:${book.lastModified}:${book.size}".toByteArray())
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+
         private val log = SRLog.create("syncscan")
         private val COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,

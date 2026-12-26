@@ -310,7 +310,7 @@ fun ImportScreen(
             SyncFolder(
                 folderName = syncDir.ifEmpty { null }?.let(::folderName),
                 isPermissionGranted = permissionsGranted,
-                isAutoImportEnabled = settings.getBool(PropNames.App.SYNC_AUTO_IMPORT, false),
+                isAutoImportEnabled = settings.getBool(PropNames.App.SYNC_AUTO_IMPORT, true),
                 onAutoImportChanged = { settingsViewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, it.toString()) },
                 onRequestPermission = { requestAllFilesAccess() },
                 onSelectFolder = { syncFolderLauncher.launch(openFolderPicker) },
