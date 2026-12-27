@@ -664,6 +664,14 @@ void LVDocView::setScreenShape(const LVScreenShape& shape) {
     }
 }
 
+void LVDocView::setShownDetails(const lString32& title, const lString32& authors) {
+    if (m_shownTitle == title && m_shownAuthors == authors)
+        return;
+    m_shownTitle = title;
+    m_shownAuthors = authors;
+    clearImageCache();
+}
+
 void LVDocView::setStatusAccentColor(lUInt32 color) {
     if (m_statusAccentColor == color)
         return;
@@ -802,6 +810,8 @@ void LVDocView::Clear() {
             delete m_doc;
         m_doc = NULL;
         m_doc_props->clear();
+        m_shownTitle.clear();
+        m_shownAuthors.clear();
         if (!m_stream.isNull())
             m_stream.Clear();
         if (!m_container.isNull())
@@ -2286,8 +2296,8 @@ void LVDocView::drawStatusBar(LVDrawBuf* drawbuf, const lvRect& pageRect, int pa
 
     LVStatusBar::Content content;
     content.progress = progress;
-    content.texts[LVStatusBar::TITLE] = getTitle();
-    content.texts[LVStatusBar::AUTHOR] = getAuthors();
+    content.texts[LVStatusBar::TITLE] = m_shownTitle.empty() ? getTitle() : m_shownTitle;
+    content.texts[LVStatusBar::AUTHOR] = m_shownAuthors.empty() ? getAuthors() : m_shownAuthors;
     if (content.texts[LVStatusBar::TITLE].empty())
         content.texts[LVStatusBar::TITLE] = m_doc_props->getStringDef(DOC_PROP_FILE_NAME);
     content.texts[LVStatusBar::PAGE] << fmt::decimal(pageIndex + 1) << " / " << fmt::decimal(pageCount);

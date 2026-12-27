@@ -168,6 +168,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_applyPageInsets_1native)},
             {"setScreenShape_native",             "(J[I[I)V",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setScreenShape_1native)},
+            {"setShownDetails_native",            "(JLjava/lang/String;Ljava/lang/String;)V",
+                    reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setShownDetails_1native)},
             {"setStatusAccentColor_native",       "(JI)V",
                     reinterpret_cast<void *>(Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setStatusAccentColor_1native)},
             {"findTextAll_native",                "(JLjava/lang/String;ZI)[Lorg/eu/nl/syu/yareader/reader/SearchResultItem;",

@@ -298,6 +298,12 @@ interface EngineDocument {
      */
     fun setScreenShape(shape: ScreenShape)
 
+    /**
+     * Set what the status bar calls the book, until another one is loaded. If a text is empty, then what the
+     * file says is shown. The metadata of the document stay the same.
+     */
+    fun setShownDetails(title: String, authors: String)
+
     /** Set the color that marks the open page in the status bar. */
     fun setStatusAccentColor(color: Int)
 

@@ -376,6 +376,8 @@ private:
     lUInt32 m_pageHeaderInfo;
     LVStatusBar m_statusBar;
     lUInt32 m_statusAccentColor;
+    lString32 m_shownTitle;
+    lString32 m_shownAuthors;
     bool m_showCover;
     LVRefVec<LVImageSource> m_headerIcons;
     LVRefVec<LVImageSource> m_batteryIcons;
@@ -733,6 +735,8 @@ public:
     void setPageInsets(lvInsets insets, bool allowPageHeaderOverlap);
     /// tells where the screen has rounded corners and cameras, so that the status bar keeps clear of them
     void setScreenShape(const LVScreenShape& shape);
+    /// sets what the status bar calls this document. If empty, then what the document says is shown
+    void setShownDetails(const lString32& title, const lString32& authors);
     /// sets the color that marks the open page in the status bar
     void setStatusAccentColor(lUInt32 color);
     /// returns page insets

@@ -1267,6 +1267,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         },
                                         onInfoChanged = { updated ->
                                             EditedPositions.remember(this@LibraryActivity, loadedBookInfo, updated)
+                                            mRouteReaderView?.applyEditedBookInfo(updated)
                                             mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                                                 override fun run(binder: DBServiceBinder) {
                                                     binder.saveBookInfo(updated, object : DBService.BooleanResultCallback {

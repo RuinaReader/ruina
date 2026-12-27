@@ -344,6 +344,19 @@ class BookInfo() : Parcelable {
         extraData = parcel.createByteArray()
     }
 
+    /** Takes over what the user can change about a book, but nothing about its file or about the reading of it. */
+    fun copyDetailsFrom(other: BookInfo) {
+        title = other.title
+        authors = other.authors?.let { HashSet(it) }
+        series = other.series
+        seriesNumber = other.seriesNumber
+        keywords = other.keywords?.let { HashSet(it) }
+        genresIds = other.genresIds?.let { HashSet(it) }
+        unsupportedGenres = other.unsupportedGenres?.let { HashSet(it) }
+        language = other.language
+        description = other.description
+    }
+
     fun isFlagSet(flag: Int): Boolean {
         return (flags and flag) != 0
     }

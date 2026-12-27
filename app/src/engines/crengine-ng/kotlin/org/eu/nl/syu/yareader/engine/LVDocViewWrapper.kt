@@ -741,6 +741,20 @@ class LVDocViewWrapper : EngineDocument {
     }
 
     /**
+     * Set what the status bar calls the book, instead of what the file says
+     */
+    override fun setShownDetails(title: String, authors: String) {
+        BackgroundThread.ensureBackground()
+        if (0L == mNativeDataPointer) {
+            log.error("Attempt to call a native function with an uninitialized object.")
+            return
+        }
+        synchronized(mSyncObject) {
+            setShownDetails_native(mNativeDataPointer, title, authors)
+        }
+    }
+
+    /**
      * Set the color that marks the open page in the status bar
      */
     override fun setStatusAccentColor(color: Int) {
@@ -904,6 +918,7 @@ class LVDocViewWrapper : EngineDocument {
     )
 
     private external fun setScreenShape_native(instance: Long, corners: IntArray, cutouts: IntArray)
+    private external fun setShownDetails_native(instance: Long, title: String, authors: String)
     private external fun setStatusAccentColor_native(instance: Long, color: Int)
 
     private external fun findTextAll_native(

@@ -1807,10 +1807,10 @@ class ReaderView : SurfaceView, Recyclable {
                                     mmStartPos = null
                                     val initBookInfo = mBookInfo as BookInfo
                                     mBookInfo = bookInfo
-                                    // The database may not contain up-to-date data for some properties,
-                                    //  so we use the properties that were obtained when opening the document file.
-                                    mBookInfo?.authors = initBookInfo.authors
-                                    mBookInfo?.keywords = initBookInfo.keywords
+                                    // The database may not have some properties yet,
+                                    //  then we use those that were obtained when opening the document file.
+                                    if (bookInfo.authors.isNullOrEmpty()) bookInfo.authors = initBookInfo.authors
+                                    if (bookInfo.keywords.isNullOrEmpty()) bookInfo.keywords = initBookInfo.keywords
                                     mBookInfo?.lastPosition?.let {
                                         mmStartPos = it.startPos
                                         bookReadingDuration = it.readingTime
@@ -1821,6 +1821,7 @@ class ReaderView : SurfaceView, Recyclable {
                                     }
                                     applyPerDocumentPropertiesByEngine(initBookInfo, bookInfo)
                                     BackgroundThread.postBackground {
+                                        showBookDetails(bookInfo)
                                         if (null != mmStartPos) {
                                             log.info("Restoring position : $mmStartPos")
                                             restorePositionBackground(mmStartPos)
@@ -3244,42 +3245,25 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     /**
-     * Apply Book Info edits back into the live reader state.
-     *
-     * This keeps the in-memory copy aligned with manual metadata edits so a later
-     * reader save does not overwrite them with stale engine-derived values.
+     * Tells the reader that a book has been edited. If it is the open one, the reader has its own copy of all details
+     * and would save the old ones over the new ones.
      */
     fun applyEditedBookInfo(bookInfo: BookInfo) {
         val current = mBookInfo ?: return
-        current.title = bookInfo.title
-        current.authors = bookInfo.authors?.let { HashSet(it) }
-        current.series = bookInfo.series
-        current.seriesNumber = bookInfo.seriesNumber
-        current.keywords = bookInfo.keywords?.let { HashSet(it) }
-        current.language = bookInfo.language
-        current.description = bookInfo.description
+        if (current.id == null || current.id != bookInfo.id) return
+        current.copyDetailsFrom(bookInfo)
         current.readingStatus = bookInfo.readingStatus
         current.rating = bookInfo.rating
-        current.genresIds = bookInfo.genresIds?.let { HashSet(it) }
-        current.unsupportedGenres = bookInfo.unsupportedGenres?.let { HashSet(it) }
-
-        bookInfo.lastPosition?.let { editedLastPosition ->
-            current.lastPosition?.let { currentLastPosition ->
-                currentLastPosition.percent = editedLastPosition.percent
-                currentLastPosition.posText = editedLastPosition.posText
-                currentLastPosition.readingTime = editedLastPosition.readingTime
-                currentLastPosition.timeStamp = editedLastPosition.timeStamp
-                if (!editedLastPosition.startPos.isNullOrEmpty()) {
-                    currentLastPosition.startPos = editedLastPosition.startPos
-                }
-                if (!editedLastPosition.endPos.isNullOrEmpty()) {
-                    currentLastPosition.endPos = editedLastPosition.endPos
-                }
-                currentLastPosition.titleText = editedLastPosition.titleText
-            } ?: current.setLastPosition(Bookmark(editedLastPosition))
-            bookReadingDuration = editedLastPosition.readingTime
+        BackgroundThread.executeBackground {
+            showBookDetails(current)
+            invalidateImageCache()
+            asyncDrawPage()
         }
     }
+
+    /** The status bar shows what the library says about the book, which can differ from what is in the file. */
+    private fun showBookDetails(bookInfo: BookInfo) =
+        mDoc.setShownDetails(bookInfo.title.orEmpty(), BookInfo.formatAuthors(bookInfo.authors?.sorted()))
 
     /**
      * Save current open book to database.
@@ -4014,12 +3998,18 @@ class ReaderView : SurfaceView, Recyclable {
 
     /**
      * Gets information about the open book and stores it in mBookInfo.
+     *
+     * For a book of the library that is only what belongs to the file: its title and so on may have been edited since
+     * they were read from there.
      * @param updatePath also update book path components
      */
     private fun updateBookInfo(updatePath: Boolean) {
         BackgroundThread.ensureBackground()
         val bookInfo: BookInfo = mBookInfo ?: return
+        val stored = BookInfo(bookInfo)
         mDoc.updateBookInfo(bookInfo, updatePath, genresCollection)
+        if (stored.id != null && !stored.title.isNullOrBlank()) bookInfo.copyDetailsFrom(stored)
+        showBookDetails(bookInfo)
     }
 
     private fun scheduleUpdateCacheTask() {

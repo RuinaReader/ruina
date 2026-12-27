@@ -458,3 +458,46 @@ TEST(StatusBarInDocumentTests, textGivesWay) {
     view.propsApply(props);
     EXPECT_EQ(0, view.getPageHeaderHeight());
 }
+
+/// The reader may have edited the title in the library
+TEST(StatusBarInDocumentTests, showsTheTitleOfTheLibrary) {
+    lString8 css;
+    ASSERT_TRUE(LVLoadStylesheetFile(Utf8ToUnicode(CSS_DIR "fb2.css"), css));
+    LVDocView view(32, false);
+    view.setStyleSheet(css);
+    CRPropRef props = LVCreatePropsContainer();
+    props->setString(PROP_FONT_FACE, "FreeSerif");
+    props->setString(PROP_STATUS_FONT_FACE, "FreeSerif");
+    props->setInt(PROP_STATUS_FONT_SIZE, 20);
+    props->setInt(PROP_STATUS_LINE, 1);
+    props->setString(PROP_STATUS_ITEMS_LEFT, "title");
+    props->setBool(PROP_STATUS_PROGRESS_LINE, false);
+    view.propsApply(props);
+    view.Resize(600, 800);
+    ASSERT_TRUE(view.LoadDocument(TESTS_DATADIR "hello_fb2.fb2"));
+    const lString32 title = view.getTitle();
+    ASSERT_FALSE(title.empty());
+    const auto widthOfTitle = [&]() {
+        LVDocImageRef image = view.getPageImage(0);
+        LVDrawBuf* buf = image->getDrawBuf();
+        int res = 0;
+        for (int y = 0; y < view.getPageHeaderHeight(); y++) {
+            for (int x = 0; x < buf->GetWidth(); x++) {
+                if ((buf->GetPixel(x, y) & 0xFFFFFF) != (view.getBackgroundColor() & 0xFFFFFF))
+                    res = std::max(res, x);
+            }
+        }
+        return res;
+    };
+    const int before = widthOfTitle();
+    EXPECT_GT(before, 0);
+    view.setShownDetails(cs32("My own and much longer title"), lString32::empty_str);
+    EXPECT_NE(before, widthOfTitle());
+    EXPECT_EQ(title, view.getTitle()); // what is in the file stays the same
+    view.setShownDetails(lString32::empty_str, lString32::empty_str);
+    EXPECT_EQ(before, widthOfTitle());
+    // Another document starts with its own
+    view.setShownDetails(cs32("My own and much longer title"), lString32::empty_str);
+    ASSERT_TRUE(view.LoadDocument(TESTS_DATADIR "hello_fb2.fb2"));
+    EXPECT_EQ(before, widthOfTitle());
+}

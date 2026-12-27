@@ -361,6 +361,15 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setScreenShape_1native
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    setShownDetails_native
+ * Signature: (JLjava/lang/String;Ljava/lang/String;)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_setShownDetails_1native
+        (JNIEnv *, jobject, jlong, jstring, jstring);
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    setStatusAccentColor_native
  * Signature: (JI)V
  */
