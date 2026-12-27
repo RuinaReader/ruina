@@ -266,7 +266,6 @@ fun ReaderScreen(
     onToggleFullscreen: () -> Unit = {},
     onOpenBook: () -> Unit = {},
     onBookmarkGoBack: () -> Unit = {},
-    readerMenuButtonsPerLine: Int = 4,
     pageColor: Color = Color.White,
     inkColor: Color = Color.Black,
     statusBar: StatusBarLayout? = null,

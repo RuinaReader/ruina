@@ -487,7 +487,6 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
         entry(stringResource(R.string.touch_screen_actions_long_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG), control, stringResource(R.string.touch_screen_actions_long_tap)),
         entry(stringResource(R.string.show_tap_zones_on_open), SettingsSubScreen.Controls, control),
         entry(stringResource(R.string.tap_zones_keep_until_tapped), stringResource(R.string.tap_zones_keep_until_tapped_summary), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.reader_menu_buttons_per_line), stringResource(R.string.reader_menu_buttons_per_line_summary), SettingsSubScreen.Controls, control),
         entry(stringResource(R.string.keys_actions), SettingsSubScreen.KeyActions, control, keysActions),
 
         entry(stringResource(R.string.enable_program_logging), SettingsSubScreen.Debug, debug),
@@ -835,19 +834,6 @@ private fun ControlsSettings(
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
             )
             ChapterSection(stringResource(R.string.settings_section_menu))
-            ListPreference(
-                title = stringResource(R.string.reader_menu_buttons_per_line),
-                summary = stringResource(R.string.reader_menu_buttons_per_line_summary),
-                currentValue = properties.getProperty(PropNames.App.READER_MENU_BUTTONS_PER_LINE, "4"),
-                entries = mapOf(
-                    "2" to "2",
-                    "3" to "3",
-                    "4" to "4",
-                    "5" to "5",
-                    "6" to "6"
-                ),
-                onValueChange = { viewModel.setSetting(PropNames.App.READER_MENU_BUTTONS_PER_LINE, it) }
-            )
             ClickablePreference(
                 title = stringResource(R.string.keys_actions),
                 onClick = { onNavigate(SettingsSubScreen.KeyActions) }

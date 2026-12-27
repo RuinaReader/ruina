@@ -20,8 +20,6 @@
     <string name="reader_menu_section_navigation">Навигация</string>
     <string name="reader_menu_section_library">Библиотека</string>
     <string name="reader_menu_section_app">Приложение</string>
-    <string name="reader_menu_buttons_per_line">Кнопок в строке</string>
-    <string name="reader_menu_buttons_per_line_summary">Большие значения делают меню плотнее; меньшие оставляют больше пространства.</string>
     <string name="action_bookmarks">Закладки</string>
     <string name="add_bookmark_to_page">Закладка</string>
     <string name="dlg_book_info">Информация о книге</string>

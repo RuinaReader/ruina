@@ -38,9 +38,6 @@ object PropNames {
         // Toolbar location
         const val TOOLBAR_LOCATION = "app.toolbar.location"
 
-        // Reader menu buttons per row
-        const val READER_MENU_BUTTONS_PER_LINE = "app.reader.menu.buttons.per.line"
-
         // page orientation, possible values in SettingsManager.ScreenOrientation (use ordinal property)
         const val SCREEN_ORIENTATION = "app.screen.orientation"
 

@@ -21,8 +21,6 @@
     <string name="reader_menu_section_navigation">Navigation</string>
     <string name="reader_menu_section_library">Library</string>
     <string name="reader_menu_section_app">App</string>
-    <string name="reader_menu_buttons_per_line">Buttons per line</string>
-    <string name="reader_menu_buttons_per_line_summary">More buttons fit a narrower menu.</string>
     <string name="action_bookmarks">Bookmarks</string>
     <string name="bookmarks_empty_title">No bookmarks yet</string>
     <string name="bookmarks_empty_message">Mark a page of this book, and you will find it here.</string>
@@ -978,7 +976,7 @@
     <string name="settings_section_taps">Taps</string>
     <string name="settings_section_selection">Selected text</string>
     <string name="settings_section_zones">Tap zones</string>
-    <string name="settings_section_menu">Menu and keys</string>
+    <string name="settings_section_menu">Keys</string>
     <string name="tap_zones_single">Single tap</string>
     <string name="tap_zones_double">Double tap</string>
     <string name="tap_zones_long">Long press</string>

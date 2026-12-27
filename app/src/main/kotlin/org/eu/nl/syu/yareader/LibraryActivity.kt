@@ -1773,10 +1773,6 @@ open class LibraryActivity : AppCompatActivity() {
                                         onBookmarkGoBack = {
                                             mRouteReaderView?.goBackFromBookmark()
                                         },
-                                        readerMenuButtonsPerLine = effectiveSettings.getInt(
-                                            PropNames.App.READER_MENU_BUTTONS_PER_LINE,
-                                            4
-                                        ),
                                         pageColor = Color(
                                             effectiveSettings.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF) or 0xFF000000.toInt()
                                         ),
