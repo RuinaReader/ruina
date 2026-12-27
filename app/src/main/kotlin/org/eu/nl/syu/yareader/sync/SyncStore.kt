@@ -20,11 +20,13 @@ package org.eu.nl.syu.yareader.sync
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.library.SyncFolder
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 
 /**
  * The files in the folder that all devices share. How they get from one device to another is not our
@@ -83,6 +85,7 @@ interface SyncStore {
 /** With the path of the folder. A file appears under its name only when it is complete. */
 internal class FileStore(private val books: File) : SyncStore {
     private val status = File(books, SyncFolder.STATUS)
+    private val log = SRLog.create("syncstore")
 
     override fun list() = status.listFiles { file -> file.isFile && isOurs(file.name) }.orEmpty()
         .map { file -> SyncStore.Entry(file.name, "${file.lastModified()}:${file.length()}") { file.inputStream() } }
@@ -94,9 +97,29 @@ internal class FileStore(private val books: File) : SyncStore {
             it.write(content)
             it.fd.sync()
         }
-        if (!part.renameTo(File(status, name))) {
+        val file = File(status, name)
+        if (!part.renameTo(file)) {
             part.delete()
             throw IOException("cannot replace $name")
+        }
+        rewriteLastByte(file)
+    }
+
+    /**
+     * On newer versions of Android a program that watches the folder is not told that a file was replaced, only that
+     * one was written to. Syncthing would find the change an hour later, with its next look at the whole folder.
+     */
+    private fun rewriteLastByte(file: File) {
+        try {
+            RandomAccessFile(file, "rw").use {
+                if (it.length() == 0L) return
+                it.seek(it.length() - 1)
+                val last = it.read()
+                it.seek(it.length() - 1)
+                it.write(last)
+            }
+        } catch (e: IOException) {
+            log.error("$file is saved, but other programs may notice it late", e)
         }
     }
 

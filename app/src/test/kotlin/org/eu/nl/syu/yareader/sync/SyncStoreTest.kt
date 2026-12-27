@@ -44,6 +44,15 @@ class SyncStoreTest {
     }
 
     @Test
+    fun aReplacedFileIsComplete() {
+        val store = FileStore(temporary.root)
+        for (content in listOf("{\"name\":\"a long one\"}", "{}", "{\"name\":\"ж\"}", "")) {
+            store.write("0123456789abcdef.json", content.toByteArray())
+            assertEquals(content, store.list().single().read())
+        }
+    }
+
+    @Test
     fun picturesAreListedButAreNoStatusFiles() {
         val store = FileStore(temporary.root)
         val content = byteArrayOf(1, 2, 3)
