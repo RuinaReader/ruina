@@ -224,7 +224,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val newProps = SRProperties(current)
         newProps.setProperty(name, value)
         _properties.value = newProps
-        saveSettings(newProps)
+        // Only this one: the others may have been changed elsewhere since they were read
+        saveSettings(SRProperties().apply { setProperty(name, value) })
 
         if (name == SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER && value != "1") {
             getApplication<Application>()
