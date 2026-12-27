@@ -99,6 +99,21 @@ static int ScoreEpubCoverCandidate(const lString32& href, LVImageSourceRef img) 
     return score;
 }
 
+/// \return true if the list of properties, separated by spaces, has this one
+static bool HasEpubProperty(const lString32& properties, const lString32& name) {
+    const int len = properties.length();
+    int start = 0;
+    while (start < len) {
+        int end = start;
+        while (end < len && properties[end] > ' ')
+            end++;
+        if (end > start && properties.substr(start, end - start) == name)
+            return true;
+        start = end + 1;
+    }
+    return false;
+}
+
 struct EpubCoverManifestItem
 {
     lString32 href;
@@ -121,7 +136,7 @@ static LVStreamRef OpenBestEpubCoverCandidate(LVContainerRef arc,
             continue;
         if (!preferredId.empty() && item.id != preferredId)
             continue;
-        if (preferCoverProperty && item.properties != U"cover-image")
+        if (preferCoverProperty && !HasEpubProperty(item.properties, U"cover-image"))
             continue;
 
         lString32 coverFileName = LVCombinePaths(codeBase, item.href);
@@ -785,7 +800,7 @@ LVStreamRef GetEpubCoverpage(LVContainerRef arc) {
                 if (!item)
                     break;
                 lString32 properties = item->getAttributeValue("properties");
-                if (properties == U"cover-image") {
+                if (HasEpubProperty(properties, U"cover-image")) {
                     coverId = item->getAttributeValue("id");
                     if (!coverId.empty())
                         break;
@@ -1259,7 +1274,7 @@ bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
 
                 // NOTE: Yes, plural, not a typo... -_-"
                 lString32 props = item->getAttributeValue("properties");
-                if (!props.empty() && props == "cover-image") {
+                if (HasEpubProperty(props, U"cover-image")) {
                     lString32 id = item->getAttributeValue("id");
                     coverId = id;
                     // Can only be one (or none), we're done!

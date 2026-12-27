@@ -3,7 +3,7 @@
  *   Copyright (C) 2007-2009,2011-2015 Vadim Lopatin <coolreader.org@gmail.com>
  *   Copyright (C) 2012 Daniel Savard <daniels@xsoli.com>                  *
  *   Copyright (C) 2020,2021 poire-z <poire-z@users.noreply.github.com>    *
- *   Copyright (C) 2018,2020,2021 Aleksey Chernov <valexlin@gmail.com>     *
+ *   Copyright (C) 2018,2020,2021,2026 Aleksey Chernov <valexlin@gmail.com>*
  *                                                                         *
  *   This program is free software; you can redistribute it and/or         *
  *   modify it under the terms of the GNU General Public License           *
@@ -1798,7 +1798,9 @@ double CompareDblCharStats(const dbl_char_stat_t* stat1, const dbl_char_stat_t* 
 // external definition (cp_stats.cpp)
 extern cp_stat_t cp_stat_table[];
 
-int AutodetectCodePageUtf(const unsigned char* buf, int buf_size, char* cp_name, char* lang_name) {
+int AutodetectCodePageUtf(const unsigned char* buf, int buf_size, char* cp_name, int cp_name_sz, char* lang_name, int lang_name_sz) {
+    if (cp_name_sz < CPSTAT_CPNAME_MAXLEN || lang_name_sz < CPSTAT_LANGNAME_MAXLEN)
+        return 0;
     // checking byte order signatures
     if (buf[0] == 0xEF && buf[1] == 0xBB && buf[2] == 0xBF) {
         strcpy(cp_name, "utf-8"); // NOLINT: strcpy is fine with hardcoded string with len < 32
@@ -1865,7 +1867,7 @@ int rstrnstr(const unsigned char* buf, int buf_len, const char* pattern) {
     return -1;
 }
 
-bool detectXmlHtmlEncoding(const unsigned char* buf, int buf_len, char* html_enc_name) {
+bool detectXmlHtmlEncoding(const unsigned char* buf, int buf_len, char* html_enc_name, int html_enc_name_sz) {
     int xml_p = strnstr(buf, buf_len, "<?xml");
     int xml_end_p = strnstr(buf, buf_len, "?>");
     if (xml_p >= 0 && xml_end_p > xml_p) {
@@ -1875,7 +1877,7 @@ bool detectXmlHtmlEncoding(const unsigned char* buf, int buf_len, char* html_enc
             return false;
         enc_p += 10;
         int enc_end_p = strnstr(buf + enc_p, xml_end_p - enc_p, "\"");
-        if (enc_end_p < 0 || enc_end_p > 20)
+        if (enc_end_p < 0 || enc_end_p >= html_enc_name_sz)
             return false;
         strncpy(html_enc_name, (char*)(buf + enc_p), enc_end_p);
         html_enc_name[enc_end_p] = 0;
@@ -1895,7 +1897,7 @@ bool detectXmlHtmlEncoding(const unsigned char* buf, int buf_len, char* html_enc
             return false;
         charset_p += 8;
         int charset_end_p = strnstr(buf + meta_p + charset_p, meta_end_p - charset_p, "\"");
-        if (charset_end_p < 0)
+        if (charset_end_p < 0 || charset_end_p >= html_enc_name_sz)
             return false;
         strncpy(html_enc_name, (char*)(buf + meta_p + charset_p), charset_end_p);
         html_enc_name[charset_end_p] = 0;
@@ -1905,15 +1907,17 @@ bool detectXmlHtmlEncoding(const unsigned char* buf, int buf_len, char* html_enc
     return false;
 }
 
-int AutodetectCodePage(const unsigned char* buf, int buf_size, char* cp_name, char* lang_name, bool skipHtml) {
-    int res = AutodetectCodePageUtf(buf, buf_size, cp_name, lang_name);
+int AutodetectCodePage(const unsigned char* buf, int buf_size, char* cp_name, int cp_name_sz, char* lang_name, int lang_name_sz, bool hasTags) {
+    if (cp_name_sz < CPSTAT_CPNAME_MAXLEN || lang_name_sz < CPSTAT_LANGNAME_MAXLEN)
+        return 0;
+    int res = AutodetectCodePageUtf(buf, buf_size, cp_name, cp_name_sz, lang_name, lang_name_sz);
     if (res)
         return res;
     // use character statistics
     short char_stat[256];
     dbl_char_stat_t dbl_char_stat[DBL_CHAR_STAT_SIZE];
-    MakeCharStat(buf, buf_size, char_stat, skipHtml);
-    MakeDblCharStat(buf, buf_size, dbl_char_stat, DBL_CHAR_STAT_SIZE, skipHtml);
+    MakeCharStat(buf, buf_size, char_stat, hasTags);
+    MakeDblCharStat(buf, buf_size, dbl_char_stat, DBL_CHAR_STAT_SIZE, hasTags);
     int bestn = 0;
     double bestq = 0; //1000000;
     for (int i = 0; cp_stat_table[i].ch_stat; i++) {
@@ -1936,11 +1940,15 @@ int AutodetectCodePage(const unsigned char* buf, int buf_size, char* cp_name, ch
             bestq = q;
         }
     }
-    strcpy(cp_name, cp_stat_table[bestn].cp_name);     // NOLINT: strcpy is fine, all strings are len < 32
-    strcpy(lang_name, cp_stat_table[bestn].lang_name); // NOLINT
-    CRLog::debug("Detected codepage:%s lang:%s index:%d %s", cp_name, lang_name, bestn, skipHtml ? "(skipHtml)" : "");
-    if (skipHtml) {
-        if (detectXmlHtmlEncoding(buf, buf_size, cp_name)) {
+    strncpy(cp_name, cp_stat_table[bestn].cp_name, cp_name_sz);
+    cp_name[cp_name_sz - 1] = 0;
+    strncpy(lang_name, cp_stat_table[bestn].lang_name, lang_name_sz);
+    lang_name[lang_name_sz - 1] = 0;
+    CRLog::debug("Detected codepage:%s lang:%s index:%d %s", cp_name, lang_name, bestn, hasTags ? "(skipHtml)" : "");
+    if (hasTags) {
+        // TODO: Remove redundant parsing of the "charset" attribute,
+        //  as it is already handled in LVHTMLParser::CheckFormat()
+        if (detectXmlHtmlEncoding(buf, buf_size, cp_name, cp_name_sz)) {
             CRLog::debug("Encoding parsed from XML/HTML: %s", cp_name);
         }
     }

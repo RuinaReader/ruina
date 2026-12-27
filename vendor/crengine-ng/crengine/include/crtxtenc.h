@@ -2,7 +2,7 @@
  *   crengine-ng                                                           *
  *   Copyright (C) 2007,2008,2011,2012 Vadim Lopatin <coolreader.org@gmail.com>
  *   Copyright (C) 2012 Daniel Savard <daniels@xsoli.com>                  *
- *   Copyright (C) 2020 Aleksey Chernov <valexlin@gmail.com>               *
+ *   Copyright (C) 2020,2026 Aleksey Chernov <valexlin@gmail.com>          *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or         *
  *   modify it under the terms of the GNU General Public License           *
@@ -113,23 +113,27 @@ const char* langToLanguage(int lang);
     \param buf is buffer with text data to autodetect
     \param buf_size is size of data in buffer, bytes
     \param cp_name is buffer to store autodetected name of encoding, i.e. "utf-8", "windows-1251"
+    \param cp_name_sz is size of the cp_name, bytes
     \param lang_name is buffer to store autodetected name of language, i.e. "en", "ru"
+    \param lang_name_sz is size of the lang_name, bytes
+    \param hasTags if true, check charset in HTML/XML tags
 
     \return non-zero on success
 */
-int AutodetectCodePage(const unsigned char* buf, int buf_size, char* cp_name, char* lang_name, bool skipHtml);
+int AutodetectCodePage(const unsigned char* buf, int buf_size, char* cp_name, int cp_name_sz, char* lang_name, int lang_name_sz, bool hasTags);
 /**
     \brief Autodetects encoding of text data in buffer, only using ByteOrderMark or Utf-8 validity detection.
 
     \param buf is buffer with text data to autodetect
     \param buf_size is size of data in buffer, bytes
     \param cp_name is buffer to store autodetected name of encoding, i.e. "utf-8", "windows-1251"
+    \param cp_name_sz is size of the cp_name, bytes
     \param lang_name is buffer to store autodetected name of language, i.e. "en", "ru"
-    \param skipHtml if true, skip HTML/XML tags
+    \param lang_name_sz is size of the lang_name, bytes
 
     \return non-zero on success
 */
-int AutodetectCodePageUtf(const unsigned char* buf, int buf_size, char* cp_name, char* lang_name);
+int AutodetectCodePageUtf(const unsigned char* buf, int buf_size, char* cp_name, int cp_name_sz, char* lang_name, int lang_name_sz);
 
 bool hasXmlTags(const lUInt8* buf, int size);
 

@@ -76,7 +76,7 @@ vGet2DopInfo(FILE *pFile, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tDocpInfoLen);
+	aucBuffer = xmallocinfo(tDocpInfoLen);
 	if (!bReadBytes(aucBuffer, tDocpInfoLen, ulBeginDocpInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		return;
@@ -159,7 +159,7 @@ vGet2SepInfo(FILE *pFile, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tSectInfoLen);
+	aucBuffer = xmallocinfo(tSectInfoLen);
 	if (!bReadBytes(aucBuffer, tSectInfoLen, ulBeginSectInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		return;
@@ -201,7 +201,7 @@ vGet2SepInfo(FILE *pFile, const UCHAR *aucHeader)
 		tBytes = 1 + (size_t)ucGetByte(0, aucTmp);
 		NO_DBG_DEC(tBytes);
 		/* Read the bytes */
-		aucFpage = xmalloc(tBytes);
+		aucFpage = xmallocinfo(tBytes);
 		if (!bReadBytes(aucFpage, tBytes, aulSectPage[tIndex], pFile)) {
 			aucFpage = xfree(aucFpage);
 			continue;
@@ -239,7 +239,7 @@ vGet2HdrFtrInfo(FILE *pFile, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tHdrFtrInfoLen);
+	aucBuffer = xmallocinfo(tHdrFtrInfoLen);
 	if (!bReadBytes(aucBuffer, tHdrFtrInfoLen, ulBeginHdrFtrInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		return;
@@ -569,7 +569,7 @@ vGet2PapInfo(FILE *pFile, const UCHAR *aucHeader)
 	row_info_enum	eRowInfo;
 	USHORT	usParfFirstPage, usCount, usIstd;
 	UCHAR	ucStc;
-	UCHAR	aucFpage[BIG_BLOCK_SIZE];
+	UCHAR	aucFpage[FPAGE_BUFFER_SIZE] = { 0 };
 
 	fail(pFile == NULL || aucHeader == NULL);
 
@@ -582,7 +582,7 @@ vGet2PapInfo(FILE *pFile, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tParfInfoLen);
+	aucBuffer = xmallocinfo(tParfInfoLen);
 	if (!bReadBytes(aucBuffer, tParfInfoLen, ulBeginParfInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		return;
@@ -960,7 +960,7 @@ vGet2ChrInfo(FILE *pFile, int iWordVersion, const UCHAR *aucHeader)
 	int	iIndex, iIndex2, iRun, iFodo;
 	BOOL	bSuccess1, bSuccess2;
 	USHORT	usCharFirstPage, usCount, usIstd;
-	UCHAR	aucFpage[BIG_BLOCK_SIZE];
+	UCHAR	aucFpage[FPAGE_BUFFER_SIZE] = { 0 };
 
 	fail(pFile == NULL || aucHeader == NULL);
 	fail(iWordVersion != 1 && iWordVersion != 2);
@@ -974,7 +974,7 @@ vGet2ChrInfo(FILE *pFile, int iWordVersion, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tCharInfoLen);
+	aucBuffer = xmallocinfo(tCharInfoLen);
 	if (!bReadBytes(aucBuffer, tCharInfoLen, ulBeginCharInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		return;

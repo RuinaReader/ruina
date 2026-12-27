@@ -108,7 +108,7 @@ vGet0DopInfo(FILE *pFile, const UCHAR *aucHeader)
 	if (ulBeginSumdInfo < ulBeginNextBlock && ulBeginNextBlock != 0) {
 		/* There is a summary information block */
 		tLen = (size_t)(ulBeginNextBlock - ulBeginSumdInfo);
-		aucBuffer = xmalloc(tLen);
+		aucBuffer = xmallocinfo(tLen);
 		/* Read the summary information block */
 		if (bReadBytes(aucBuffer, tLen, ulBeginSumdInfo, pFile)) {
        			usOffset = usGetWord(12, aucBuffer);
@@ -195,7 +195,7 @@ vGet0SepInfo(FILE *pFile, const UCHAR *aucHeader)
 	/* Read the Section Descriptors */
 	tSectInfoLen = 10 * tSections;
 	NO_DBG_DEC(tSectInfoLen);
-	aucBuffer = xmalloc(tSectInfoLen);
+	aucBuffer = xmallocinfo(tSectInfoLen);
 	if (!bReadBytes(aucBuffer, tSectInfoLen, ulBeginSectInfo + 4, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		return;

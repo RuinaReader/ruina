@@ -44,6 +44,21 @@ xmalloc(size_t tSize)
 } /* end of xmalloc */
 
 /*
+ * xmallocinfo - Allocates dynamic memory for a table of the document
+ *
+ * The lengths and offsets in these tables come from the file, 16 bits each.
+ * With a damaged file they can point behind the end, what is there is zero.
+ */
+void *
+xmallocinfo(size_t tSize)
+{
+	if (tSize > (size_t)-1 - INFO_PADDING_SIZE) {
+		werr(1, szMessage);
+	}
+	return xcalloc(tSize + INFO_PADDING_SIZE, 1);
+} /* end of xmallocinfo */
+
+/*
  * xcalloc - Allocates and zeros dynamic memory
  *
  * See calloc(3), but unlike calloc(3) xcalloc does not return in case of error

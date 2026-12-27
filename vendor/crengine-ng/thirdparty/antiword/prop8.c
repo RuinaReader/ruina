@@ -91,7 +91,7 @@ aucFillInfoBuffer(FILE *pFile, const pps_type *pTable,
 		tBlockDepotLen = tBBDLen;
 		tBlockSize = BIG_BLOCK_SIZE;
 	}
-	aucBuffer = xmalloc(tInfoLen);
+	aucBuffer = xmallocinfo(tInfoLen);
 	if (!bReadBuffer(pFile, pTable->ulSB,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucBuffer, ulBeginInfo, tInfoLen)) {
@@ -288,7 +288,7 @@ vGet8SepInfo(FILE *pFile, const pps_info_type *pPPS,
 		tBytes = 2 + (size_t)usGetWord(0, aucTmp);
 		NO_DBG_DEC(tBytes);
 		/* Read the bytes */
-		aucFpage = xmalloc(tBytes);
+		aucFpage = xmallocinfo(tBytes);
 		if (!bReadBuffer(pFile, pPPS->tWordDocument.ulSB,
 				aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 				aucFpage, aulSectPage[tIndex], tBytes)) {
@@ -766,7 +766,7 @@ vGet8LstInfo(FILE *pFile, const pps_info_type *pPPS,
 		return;
 	}
 
-	aucLfoInfo = xmalloc(tLfoInfoLen);
+	aucLfoInfo = xmallocinfo(tLfoInfoLen);
 	if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucLfoInfo, ulBeginLfoInfo, tLfoInfoLen)) {
@@ -787,7 +787,7 @@ vGet8LstInfo(FILE *pFile, const pps_info_type *pPPS,
 		return;
 	}
 
-	aucLstfInfo = xmalloc(tLstfInfoLen);
+	aucLstfInfo = xmallocinfo(tLstfInfoLen);
 	if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucLstfInfo, ulBeginLstfInfo, tLstfInfoLen)) {
@@ -850,7 +850,7 @@ vGet8LstInfo(FILE *pFile, const pps_info_type *pPPS,
 			ulStart += sizeof(aucLvlfInfo);
 			tPapxLen = (size_t)ucGetByte(25, aucLvlfInfo);
 			if (tPapxLen != 0) {
-				aucPapx = xmalloc(tPapxLen);
+				aucPapx = xmallocinfo(tPapxLen);
 				/* Read the Papx */
 				if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 						aulBlockDepot, tBlockDepotLen,
@@ -888,7 +888,7 @@ vGet8LstInfo(FILE *pFile, const pps_info_type *pPPS,
 				continue;
 			}
 			tXstLen *= 2;	/* Length in chars to length in bytes */
-			aucXString = xmalloc(tXstLen);
+			aucXString = xmallocinfo(tXstLen);
 			/* Read the XString */
 			if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 					aulBlockDepot, tBlockDepotLen,
@@ -948,7 +948,7 @@ vGet8PapInfo(FILE *pFile, const pps_info_type *pPPS,
 	int	iIndex, iIndex2, iRun, iFodo, iLen;
 	row_info_enum	eRowInfo;
 	USHORT	usIstd;
-	UCHAR	aucFpage[BIG_BLOCK_SIZE];
+	UCHAR	aucFpage[FPAGE_BUFFER_SIZE] = { 0 };
 
 	fail(pFile == NULL || pPPS == NULL || aucHeader == NULL);
 	fail(aulBBD == NULL || aulSBD == NULL);
@@ -1414,7 +1414,7 @@ vGet8ChrInfo(FILE *pFile, const pps_info_type *pPPS,
 	size_t	tCharInfoLen, tOffset, tLen;
 	int	iIndex, iIndex2, iRun, iFodo, iLen;
 	USHORT	usIstd;
-	UCHAR	aucFpage[BIG_BLOCK_SIZE];
+	UCHAR	aucFpage[FPAGE_BUFFER_SIZE] = { 0 };
 
 	fail(pFile == NULL || pPPS == NULL || aucHeader == NULL);
 	fail(aulBBD == NULL || aulSBD == NULL);

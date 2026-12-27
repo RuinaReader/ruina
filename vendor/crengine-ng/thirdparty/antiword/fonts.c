@@ -557,7 +557,7 @@ vCreate2FontTable(FILE *pFile, int iWordVersion, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tFontInfoLen);
+	aucBuffer = xmallocinfo(tFontInfoLen);
 	if (!bReadBytes(aucBuffer, tFontInfoLen, ulBeginFontInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		(void)fclose(pFontTableFile);
@@ -699,7 +699,7 @@ vCreate6FontTable(FILE *pFile, ULONG ulStartBlock,
 	DBG_DEC(tFontInfoLen);
 	fail(tFontInfoLen < 9);
 
-	aucBuffer = xmalloc(tFontInfoLen);
+	aucBuffer = xmallocinfo(tFontInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginFontInfo, tFontInfoLen)) {
@@ -822,7 +822,7 @@ vCreate8FontTable(FILE *pFile, const pps_info_type *pPPS,
 		tBlockDepotLen = tBBDLen;
 		tBlockSize = BIG_BLOCK_SIZE;
 	}
-	aucBuffer = xmalloc(tFontInfoLen);
+	aucBuffer = xmallocinfo(tFontInfoLen);
 	if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucBuffer, ulBeginFontInfo, tFontInfoLen)) {

@@ -111,6 +111,7 @@ set(SRC_LIST
     tests_book_cover.cpp
     tests_doc_with_base64_img.cpp
     tests_string_funcs.cpp
+    tests_damaged_files.cpp
     tests_statusbar.cpp
 )
 

@@ -99,7 +99,7 @@ bGet6DocumentData(FILE *pFile, ULONG ulStartBlock,
 	tTextInfoLen = (size_t)ulGetLong(0x164, aucHeader);
 	DBG_DEC(tTextInfoLen);
 
-	aucBuffer = xmalloc(tTextInfoLen);
+	aucBuffer = xmallocinfo(tTextInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginTextInfo, tTextInfoLen)) {

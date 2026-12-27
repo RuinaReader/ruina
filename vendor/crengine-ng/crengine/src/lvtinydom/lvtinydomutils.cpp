@@ -345,19 +345,21 @@ ldomDocument* LVParseXMLStream(LVStreamRef stream,
     doc = new ldomDocument();
     doc->setDocFlags(0);
 
-    ldomDocumentWriter writer(doc);
-    doc->setNodeTypes(elem_table);
-    doc->setAttributeTypes(attr_table);
-    doc->setNameSpaceTypes(ns_table);
+    { // the writer uses the document until its end, so it has to be gone before the document is
+        ldomDocumentWriter writer(doc);
+        doc->setNodeTypes(elem_table);
+        doc->setAttributeTypes(attr_table);
+        doc->setNameSpaceTypes(ns_table);
 
-    /// FB2 format
-    LVFileFormatParser* parser = new LVXMLParser(stream, &writer);
-    if (parser->CheckFormat()) {
-        if (parser->Parse()) {
-            error = false;
+        /// FB2 format
+        LVFileFormatParser* parser = new LVXMLParser(stream, &writer);
+        if (parser->CheckFormat()) {
+            if (parser->Parse()) {
+                error = false;
+            }
         }
+        delete parser;
     }
-    delete parser;
     if (error) {
         delete doc;
         doc = NULL;
@@ -376,19 +378,21 @@ ldomDocument* LVParseHTMLStream(LVStreamRef stream,
     doc = new ldomDocument();
     doc->setDocFlags(0);
 
-    ldomDocumentWriterFilter writerFilter(doc, false, HTML_AUTOCLOSE_TABLE);
-    doc->setNodeTypes(elem_table);
-    doc->setAttributeTypes(attr_table);
-    doc->setNameSpaceTypes(ns_table);
+    { // the writer uses the document until its end, so it has to be gone before the document is
+        ldomDocumentWriterFilter writerFilter(doc, false, HTML_AUTOCLOSE_TABLE);
+        doc->setNodeTypes(elem_table);
+        doc->setAttributeTypes(attr_table);
+        doc->setNameSpaceTypes(ns_table);
 
-    /// FB2 format
-    LVFileFormatParser* parser = new LVHTMLParser(stream, &writerFilter);
-    if (parser->CheckFormat()) {
-        if (parser->Parse()) {
-            error = false;
+        /// FB2 format
+        LVFileFormatParser* parser = new LVHTMLParser(stream, &writerFilter);
+        if (parser->CheckFormat()) {
+            if (parser->Parse()) {
+                error = false;
+            }
         }
+        delete parser;
     }
-    delete parser;
     if (error) {
         delete doc;
         doc = NULL;

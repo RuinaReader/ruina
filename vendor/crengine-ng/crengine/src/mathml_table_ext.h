@@ -990,6 +990,8 @@ void MathML_fixupTableLayoutForRenderedWidths(lUInt16 nodeElementId, ldomNode* n
     // Get the table back as it was in getRenderedWidths(), from the passed void*
     getRenderedWidths_table* ptable = (getRenderedWidths_table*)tab;
     getRenderedWidths_table& table = *ptable;
+    if (table.empty() || table[0].empty()) // an element without content, like <msup></msup>
+        return;
 
     // Some MathML elements are set to be inline-table, and we might do some
     // internal re-ordering of rows and cells in the table rendering code via

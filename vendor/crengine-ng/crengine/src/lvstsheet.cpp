@@ -2865,7 +2865,8 @@ bool LVCssDeclaration::parse(const char*& decl, lUInt32 domVersionRequested, boo
                             tmp++;
                             len++;
                         }
-                        len = len + 1;
+                        if (*tmp == ')') // it can be missing at the end of the stylesheet
+                            len++;
                         str.clear();
                         str.append(decl, len);
                         decl += len;

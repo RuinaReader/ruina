@@ -94,7 +94,7 @@ vGet0FootnotesInfoAndText(FILE *pFile, const UCHAR *aucHeader)
 	DBG_DEC(tFootnotes);
 	tFootnoteInfoLen =  8 * tFootnotes;
 
-	aucBuffer = xmalloc(tFootnoteInfoLen);
+	aucBuffer = xmallocinfo(tFootnoteInfoLen);
 	if (!bReadBytes(aucBuffer,
 			tFootnoteInfoLen, ulBeginFootnoteInfo + 4, pFile)) {
 		aucBuffer = xfree(aucBuffer);
@@ -186,7 +186,7 @@ vGet2FootnotesInfo(FILE *pFile, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tFootnoteInfoLen);
+	aucBuffer = xmallocinfo(tFootnoteInfoLen);
 	if (!bReadBytes(aucBuffer,
 			tFootnoteInfoLen, ulBeginFootnoteInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
@@ -242,7 +242,7 @@ vGet2FootnotesText(FILE *pFile, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tFootnoteTextLen);
+	aucBuffer = xmallocinfo(tFootnoteTextLen);
 	if (!bReadBytes(aucBuffer,
 			tFootnoteTextLen, ulBeginFootnoteText, pFile)) {
 		aucBuffer = xfree(aucBuffer);
@@ -323,7 +323,7 @@ vGet6FootnotesInfo(FILE *pFile, ULONG ulStartBlock,
 		return;
 	}
 
-	aucBuffer = xmalloc(tFootnoteInfoLen);
+	aucBuffer = xmallocinfo(tFootnoteInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginFootnoteInfo, tFootnoteInfoLen)) {
@@ -384,7 +384,7 @@ vGet6FootnotesText(FILE *pFile, ULONG ulStartBlock,
 		return;
 	}
 
-	aucBuffer = xmalloc(tFootnoteTextLen);
+	aucBuffer = xmallocinfo(tFootnoteTextLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginFootnoteText, tFootnoteTextLen)) {
@@ -453,7 +453,7 @@ vGet6EndnotesInfo(FILE *pFile, ULONG ulStartBlock,
 		return;
 	}
 
-	aucBuffer = xmalloc(tEndnoteInfoLen);
+	aucBuffer = xmallocinfo(tEndnoteInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginEndnoteInfo, tEndnoteInfoLen)) {
@@ -545,7 +545,7 @@ vGet8FootnotesInfo(FILE *pFile, const pps_info_type *pPPS,
 		tBlockDepotLen = tBBDLen;
 		tBlockSize = BIG_BLOCK_SIZE;
 	}
-	aucBuffer = xmalloc(tFootnoteInfoLen);
+	aucBuffer = xmallocinfo(tFootnoteInfoLen);
 	if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucBuffer, ulBeginFootnoteInfo, tFootnoteInfoLen)) {
@@ -622,7 +622,7 @@ vGet8FootnotesText(FILE *pFile, const pps_info_type *pPPS,
 		tBlockDepotLen = tBBDLen;
 		tBlockSize = BIG_BLOCK_SIZE;
 	}
-	aucBuffer = xmalloc(tFootnoteTextLen);
+	aucBuffer = xmallocinfo(tFootnoteTextLen);
 	if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucBuffer, ulBeginFootnoteText, tFootnoteTextLen)) {
@@ -706,7 +706,7 @@ vGet8EndnotesInfo(FILE *pFile, const pps_info_type *pPPS,
 		tBlockDepotLen = tBBDLen;
 		tBlockSize = BIG_BLOCK_SIZE;
 	}
-	aucBuffer = xmalloc(tEndnoteInfoLen);
+	aucBuffer = xmallocinfo(tEndnoteInfoLen);
 	if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucBuffer, ulBeginEndnoteInfo, tEndnoteInfoLen)) {

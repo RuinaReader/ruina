@@ -162,7 +162,8 @@ void LVRendPageContext::newFlow(bool nonlinear) {
     if (nonlinear) {
         max_flow++;
         current_flow = max_flow;
-        page_list->setHasNonLinearFlows();
+        if (page_list) // there is none while a table cell or a float is laid out
+            page_list->setHasNonLinearFlows();
     } else {
         current_flow = 0;
     }

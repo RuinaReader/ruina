@@ -75,7 +75,7 @@ static inline lUInt8 dither_o8x8(int x, int y, lUInt8 v) {
 int* LVImageScaledDrawCallback::GenMap(int src_len, int dst_len) {
     int* map = new int[dst_len];
     for (int i = 0; i < dst_len; i++) {
-        map[i] = i * src_len / dst_len;
+        map[i] = (int)((lInt64)i * src_len / dst_len);
     }
     return map;
 }

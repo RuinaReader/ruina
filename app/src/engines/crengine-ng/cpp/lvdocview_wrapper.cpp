@@ -1556,6 +1556,8 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getDocumentImages_1native(
     // Set image data (raw bytes from stream)
     if (!ctx.images[i].stream.isNull()) {
       jbyteArray jData = env.streamToJByteArray(ctx.images[i].stream);
+      if (env_->ExceptionCheck()) // out of memory: let the caller see it
+        return nullptr;
       env_->SetObjectField(jimg, jf_data, jData);
       env_->DeleteLocalRef(jData);
     }

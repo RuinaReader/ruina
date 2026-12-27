@@ -49,41 +49,48 @@ void LVGifFrame::Draw(LVImageDecoderCallback* callback) {
     int background_color = m_pImage->m_background_color;
     int transparent_color = m_pImage->m_transparent_color;
     bool defined_transparent = m_pImage->defined_transparent_color;
-    lUInt32* pColorTable = GetColorTable();
-    int interlacePos = 0;
-    int interlaceTable[] = { 8, 0, 8, 4, 4, 2, 2, 1, 1, 1 }; // pairs: step, offset
-    int dy = interlaceTable[interlacePos];
-    int y = 0;
+    // Indexes in the file can be beyond the end of the color table, and there can be no table at all
+    lUInt32 colors[256] = { 0 };
+    const lUInt32* pColorTable = GetColorTable();
+    if (pColorTable) {
+        const int color_count = 1 << (m_flg_ltc ? m_bpp : m_pImage->m_bpp);
+        for (int i = 0; i < color_count && i < 256; i++)
+            colors[i] = pColorTable[i];
+    }
+    // Which row of the data has which line of the frame
+    int* rows = new int[m_cy];
+    if (m_flg_interlaced) {
+        static const int interlaceTable[] = { 8, 0, 8, 4, 4, 2, 2, 1 }; // pairs: step, offset
+        int row = 0;
+        for (int pass = 0; pass < 4; pass++) {
+            for (int i = interlaceTable[pass * 2 + 1]; i < m_cy; i += interlaceTable[pass * 2])
+                rows[i] = row++;
+        }
+    } else {
+        for (int i = 0; i < m_cy; i++)
+            rows[i] = i;
+    }
     for (int i = 0; i < h; i++) {
         for (int j = 0; j < w; j++) {
-            line[j] = pColorTable[background_color];
+            line[j] = colors[background_color];
         }
         if (i >= m_top && i < m_top + m_cy) {
-            unsigned char* p_line = m_buffer + (i - m_top) * m_cx;
+            unsigned char* p_line = m_buffer + rows[i - m_top] * m_cx;
             for (int x = 0; x < m_cx; x++) {
                 unsigned char b = p_line[x];
                 if (b != background_color) {
                     if (defined_transparent && b == transparent_color)
                         line[x + m_left] = 0xFF000000;
                     else
-                        line[x + m_left] = pColorTable[b];
+                        line[x + m_left] = colors[b];
                 } else if (defined_transparent && b == transparent_color) {
                     line[x + m_left] = 0xFF000000;
                 }
             }
         }
-        callback->OnLineDecoded(m_pImage, y, line);
-        if (m_flg_interlaced) {
-            y += dy;
-            if (y >= m_cy) {
-                interlacePos += 2;
-                dy = interlaceTable[interlacePos];
-                y = interlaceTable[interlacePos + 1];
-            }
-        } else {
-            y++;
-        }
+        callback->OnLineDecoded(m_pImage, i, line);
     }
+    delete[] rows;
     delete[] line;
     callback->OnEndDecode(m_pImage, false);
 }
@@ -161,7 +168,7 @@ int LVGifFrame::DecodeFromBuffer(unsigned char* buf, int buf_size, int& bytes_re
     stream_buffer = new unsigned char[stream_buffer_size + 3];
     // copy data to stream buffer
     int sb_index = 0;
-    for (i = 0; p[i];) {
+    for (i = 0; i < rest_buf_size && p[i];) {
         // next block
         int block_size = p[i];
         for (int j = 1; j <= block_size; j++) {

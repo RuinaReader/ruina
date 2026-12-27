@@ -107,7 +107,7 @@ bGet6DocumentText(FILE *pFile, BOOL bUsesUnicode, ULONG ulStartBlock,
 	tTextInfoLen = (size_t)ulGetLong(0x164, aucHeader);	/* lcbClx */
 	DBG_DEC(tTextInfoLen);
 
-	aucBuffer = xmalloc(tTextInfoLen);
+	aucBuffer = xmallocinfo(tTextInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginTextInfo, tTextInfoLen)) {
@@ -217,7 +217,7 @@ bGet8DocumentText(FILE *pFile, const pps_info_type *pPPS,
 		tBlockDepotLen = tBBDLen;
 		tBlockSize = BIG_BLOCK_SIZE;
 	}
-	aucBuffer = xmalloc(tTextInfoLen);
+	aucBuffer = xmallocinfo(tTextInfoLen);
 	if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucBuffer, ulBeginTextInfo, tTextInfoLen)) {

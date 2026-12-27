@@ -5,7 +5,7 @@
  *   Copyright (C) 2018 Yifei(Frank) ZHU <fredyifei@gmail.com>             *
  *   Copyright (C) 2020 NiLuJe <ninuje@gmail.com>                          *
  *   Copyright (C) 2019,2020 poire-z <poire-z@users.noreply.github.com>    *
- *   Copyright (C) 2020-2022 Aleksey Chernov <valexlin@gmail.com>          *
+ *   Copyright (C) 2020-2022,2026 Aleksey Chernov <valexlin@gmail.com>     *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or         *
  *   modify it under the terms of the GNU General Public License           *
@@ -588,6 +588,8 @@ private:
         for (int flag = 0x8000; flag; flag >>= 1) {
             if (!(_mobiExtraDataFlags & flag))
                 continue;
+            if (buf.length() < 2)
+                return; // nothing left to remove
             lInt32 n = buf[buf.length() - 1];
             if (flag == 1) {
                 n &= 3;
@@ -598,7 +600,7 @@ private:
                 if (n > 0) {
                     //CRLog::trace("block %d: removing %d bytes of multibyte character", index, n);
 
-                    for (int i = n; i > 0; i--) {
+                    for (int i = n; i > 0 && !buf.empty(); i--) {
                         n = buf[buf.length() - 1];
                         if (!(n & 0x80))
                             break;
@@ -828,6 +830,10 @@ public:
             _textSize = (lUInt32)-1;
             if (preamble.imageCount && container) {
                 for (int index = preamble.imageDataRecordStart; index < preamble.imageDataRecordStart + preamble.imageCount; index++) {
+                    if (index >= _records.length())
+                        break;
+                    if (_records[index].size <= 62)
+                        continue;
                     lUInt32 start = _records[index].offset + 62;
                     lUInt32 size = _records[index].size - 62;
                     if (start < fsize && start + size <= fsize) {
@@ -861,7 +867,10 @@ public:
             if (_compression == 1)
                 _compression = 0;
             _textSize = preamble.textLength;
-            _recordCount = preamble.firstNonBookIndex - 1;
+            if (preamble.firstNonBookIndex >= 2 && preamble.firstNonBookIndex <= (lUInt32)_records.length())
+                _recordCount = (int)preamble.firstNonBookIndex - 1;
+            else // damaged, or not known
+                _recordCount = preamble.recordCount;
             lUInt32 coverOffset = (lUInt32)-1;
             lUInt32 thumbOffset = 0;
             if (preamble.mobiFlags & 0x40) {
@@ -891,6 +900,8 @@ public:
                             cnv.rev(&recLen);
                         }
                         buf2.reset();
+                        if (recLen > fsize)
+                            break; // damaged
                         if (recLen > 8) {
                             lvpos_t nextPos = stream->GetPos() + recLen - 8;
                             //================================
@@ -921,9 +932,9 @@ public:
                 }
             }
             if (container) {
-                for (int index = preamble.firstImageIndex; index < _records.length(); index++) {
+                for (lUInt32 index = preamble.firstImageIndex; index < (lUInt32)_records.length(); index++) {
                     stream->SetPos(_records[index].offset);
-                    lUInt8 buf[256];
+                    lUInt8 buf[256] = { 0 };
                     stream->Read(buf, 16, NULL);
                     //CRLog::debug("Image record %d [%02x %02x %02x %02x %02x]", index, buf[0], buf[1], buf[2], buf[3], buf[4]);
                     const char* fmt = NULL;
@@ -937,7 +948,7 @@ public:
                         lString32 name = lString32(MOBI_IMAGE_NAME_PREFIX) + fmt::decimal((int)(index - preamble.firstImageIndex + 1));
                         //CRLog::debug("Adding image %s [%d] %s", LCSTR(name), _records[index].size, fmt);
                         container->addItem(new LVPDBRegionContainerItem(stream, this, name, _records[index].offset, _records[index].size));
-                        if ((unsigned)index == preamble.firstImageIndex + coverOffset) {
+                        if (index == preamble.firstImageIndex + coverOffset) {
                             m_doc_props->setString(DOC_PROP_COVER_FILE, name);
                             CRLog::trace("MOBI COVER: %s", LCSTR(name));
                         }
@@ -1233,7 +1244,7 @@ bool isCorrectUtf8Text(LVStreamRef& stream) {
     }
 
     int res = 0;
-    res = AutodetectCodePageUtf(buf, sz, enc_name, lang_name);
+    res = AutodetectCodePageUtf(buf, sz, enc_name, sizeof(enc_name), lang_name, sizeof(lang_name));
     delete[] buf;
     return res != 0;
 }

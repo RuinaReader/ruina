@@ -1,6 +1,7 @@
 /***************************************************************************
  *   crengine-ng                                                           *
  *   Copyright (C) 2007 Vadim Lopatin <coolreader.org@gmail.com>           *
+ *   Copyright (C) 2026 Aleksey Chernov <valexlin@gmail.com>               *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or         *
  *   modify it under the terms of the GNU General Public License           *
@@ -21,6 +22,9 @@
 #ifndef CP_STAT_H
 #define CP_STAT_H
 
+#define CPSTAT_CPNAME_MAXLEN   11
+#define CPSTAT_LANGNAME_MAXLEN 8
+
 typedef struct
 {
     unsigned char ch1;
@@ -39,8 +43,8 @@ typedef struct
 {
     const short* ch_stat;
     const dbl_char_stat_t* dbl_ch_stat;
-    const char* cp_name;
-    const char* lang_name;
+    const char cp_name[CPSTAT_CPNAME_MAXLEN];
+    const char lang_name[CPSTAT_LANGNAME_MAXLEN];
 } cp_stat_t;
 
 #endif // CP_STAT_H

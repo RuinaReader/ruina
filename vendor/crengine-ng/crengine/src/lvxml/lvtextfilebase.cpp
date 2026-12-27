@@ -2,7 +2,7 @@
  *   crengine-ng                                                           *
  *   Copyright (C) 2007-2009,2011,2012 Vadim Lopatin <coolreader.org@gmail.com>
  *   Copyright (C) 2010 Kirill Erofeev <erofeev.info@gmail.com>            *
- *   Copyright (C) 2018,2020 Aleksey Chernov <valexlin@gmail.com>          *
+ *   Copyright (C) 2018,2020,2026 Aleksey Chernov <valexlin@gmail.com>     *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or         *
  *   modify it under the terms of the GNU General Public License           *
@@ -428,6 +428,10 @@ int LVTextFileBase::ReadChars(lChar32* buf, int maxsize) {
         case ce_euc_jis: {
             // based on ICONV code, gbk.h
             for (; count < maxsize - 1; count++) {
+                if (m_buf_pos >= m_buf_len) {
+                    checkEof();
+                    return count;
+                }
                 lUInt16 ch = m_buf[m_buf_pos++];
                 lUInt16 res = 0;
                 if (ch < 0x80) {
@@ -674,9 +678,9 @@ bool LVTextFileBase::AutodetectEncoding(bool utfOnly) {
     int res = 0;
     bool hasTags = hasXmlTags(buf, sz);
     if (utfOnly)
-        res = AutodetectCodePageUtf(buf, sz, enc_name, lang_name);
+        res = AutodetectCodePageUtf(buf, sz, enc_name, sizeof(enc_name), lang_name, sizeof(lang_name));
     else
-        res = AutodetectCodePage(buf, sz, enc_name, lang_name, hasTags);
+        res = AutodetectCodePage(buf, sz, enc_name, sizeof(enc_name), lang_name, sizeof(lang_name), hasTags);
     delete[] buf;
     m_stream->SetPos(oldpos);
     if (res) {

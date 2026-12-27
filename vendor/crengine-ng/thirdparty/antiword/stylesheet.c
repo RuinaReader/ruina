@@ -229,7 +229,7 @@ vGet2Stylesheet(FILE *pFile, int iWordVersion, const UCHAR *aucHeader)
 	tStshInfoLen = (size_t)usGetWord(0x62, aucHeader); /* cbStshf */
 	NO_DBG_DEC(tStshInfoLen);
 
-	aucBuffer = xmalloc(tStshInfoLen);
+	aucBuffer = xmallocinfo(tStshInfoLen);
 	if (!bReadBytes(aucBuffer, tStshInfoLen, ulBeginStshInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		return;
@@ -432,7 +432,7 @@ vGet6Stylesheet(FILE *pFile, ULONG ulStartBlock,
 	tStshInfoLen = (size_t)ulGetLong(0x64, aucHeader); /* lcbStshf */
 	NO_DBG_DEC(tStshInfoLen);
 
-	aucBuffer = xmalloc(tStshInfoLen);
+	aucBuffer = xmallocinfo(tStshInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginStshInfo, tStshInfoLen)) {
@@ -458,6 +458,10 @@ vGet6Stylesheet(FILE *pFile, ULONG ulStartBlock,
 		     iIndex < (int)tStdCount;
 		     iIndex++, tOffset += 2 + tStdLen) {
 			NO_DBG_DEC(tOffset);
+			if (tOffset + 2 > tStshInfoLen) {
+				/* Damaged, there is no such record */
+				break;
+			}
 			tStdLen = (size_t)usGetWord(tOffset, aucBuffer);
 			NO_DBG_DEC(tStdLen);
 			if (abFilled[iIndex]) {
@@ -633,7 +637,7 @@ vGet8Stylesheet(FILE *pFile, const pps_info_type *pPPS,
 		tBlockDepotLen = tBBDLen;
 		tBlockSize = BIG_BLOCK_SIZE;
 	}
-	aucBuffer = xmalloc(tStshInfoLen);
+	aucBuffer = xmallocinfo(tStshInfoLen);
 	if (!bReadBuffer(pFile, pPPS->tTable.ulSB,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucBuffer, ulBeginStshInfo, tStshInfoLen)) {
@@ -659,6 +663,10 @@ vGet8Stylesheet(FILE *pFile, const pps_info_type *pPPS,
 		     iIndex < (int)tStdCount;
 		     iIndex++, tOffset += 2 + tStdLen) {
 			NO_DBG_DEC(tOffset);
+			if (tOffset + 2 > tStshInfoLen) {
+				/* Damaged, there is no such record */
+				break;
+			}
 			tStdLen = (size_t)usGetWord(tOffset, aucBuffer);
 			NO_DBG_DEC(tStdLen);
 			if (abFilled[iIndex]) {

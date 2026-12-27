@@ -405,7 +405,7 @@ pucAnalyseSummaryInfoHeader(FILE *pFile,
 	fail(ulOffset + tLength > ulSize);
 
 	/* Read the Summery Information */
-	aucBuffer = xmalloc(tLength);
+	aucBuffer = xmallocinfo(tLength);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBlockDepot, tBlockDepotLen, tBlockSize,
 			aucBuffer, ulOffset, tLength)) {
@@ -454,7 +454,7 @@ vSet0SummaryInfo(FILE *pFile, const UCHAR *aucHeader)
 		return;
 	}
 	tLen = (size_t)(ulBeginNextBlock - ulBeginSumdInfo);
-	aucBuffer = xmalloc(tLen);
+	aucBuffer = xmallocinfo(tLen);
 	/* Read the summary information block */
 	if (!bReadBytes(aucBuffer, tLen, ulBeginSumdInfo, pFile)) {
 		return;
@@ -541,7 +541,7 @@ vSet2SummaryInfo(FILE *pFile, int iWordVersion, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tSumdInfoLen);
+	aucBuffer = xmallocinfo(tSumdInfoLen);
 	if (!bReadBytes(aucBuffer, tSumdInfoLen, ulBeginSumdInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		return;
@@ -595,7 +595,7 @@ vSet2SummaryInfo(FILE *pFile, int iWordVersion, const UCHAR *aucHeader)
 		return;
 	}
 
-	aucBuffer = xmalloc(tDocpInfoLen);
+	aucBuffer = xmallocinfo(tDocpInfoLen);
 	if (!bReadBytes(aucBuffer, tDocpInfoLen, ulBeginDocpInfo, pFile)) {
 		aucBuffer = xfree(aucBuffer);
 		return;

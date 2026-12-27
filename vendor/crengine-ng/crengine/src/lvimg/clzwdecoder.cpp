@@ -122,6 +122,13 @@ CLZWDecoder::CLZWDecoder() {
     eoicode = 0;
     bits = 0;
     lastadd = 0;
+
+    // Damaged data can use a code before it was added
+    for (int i = 0; i < LSWDECODER_MAX_TABLE_SIZE; i++) {
+        str_table[i] = 0;
+        last_table[i] = 0;
+        str_nextchar[i] = -1;
+    }
 }
 
 void CLZWDecoder::Clear() {
@@ -162,6 +169,10 @@ void CLZWDecoder::Init(int sizecode) {
 
 int CLZWDecoder::Decode(int init_code_size) {
     int code, oldcode;
+
+    // The code size comes from the file, the tables are only big enough for this
+    if (init_code_size < 0 || init_code_size >= LSWDECODER_MAX_BITS)
+        return 0;
 
     Init(init_code_size);
 
