@@ -10,11 +10,6 @@
         <item>@string/bytecode</item>
         <item>@string/auto_hinting</item>
     </string-array>
-    <string-array name="header_location">
-        <item>@string/disabled</item>
-        <item>@string/page_header</item>
-        <item>@string/page_footer</item>
-    </string-array>
     <!--
     <string-array name="font_antialiasing" >
         <item>Disabled</item>

@@ -40,6 +40,7 @@ import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.reader.ReaderAction
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.reader.ReaderView
+import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import java.util.Locale
 
 
@@ -294,7 +295,9 @@ class SettingsManager(var context: Context) {
                 if (current == ThemeColor.DYNAMIC.code) putString(PropNames.App.THEME_COLOR, ThemeColor.BOOK.code)
             }
         }
-        val missing = ReadingDefaults.forDevice(context).filterKeys { !appPrefs.contains(it) }
+        val saved = SRProperties().apply { appPrefs.all.forEach { (key, value) -> setProperty(key, value?.toString() ?: "") } }
+        val statusBar = StatusBarLayout.fromSwitches { key -> if (saved.containsKey(key)) saved.getBool(key, true) else null }
+        val missing = (ReadingDefaults.forDevice(context) + statusBar.toProperties()).filterKeys { !appPrefs.contains(it) }
         if (missing.isNotEmpty()) {
             appPrefs.edit { missing.forEach { (key, value) -> putString(key, value) } }
         }

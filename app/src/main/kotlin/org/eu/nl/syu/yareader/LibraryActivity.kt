@@ -163,6 +163,7 @@ import org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.reader.ReaderView
+import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -1782,7 +1783,9 @@ open class LibraryActivity : AppCompatActivity() {
                                             effectiveSettings.getColor(PropNames.Engine.PROP_FONT_COLOR, 0) or 0xFF000000.toInt()
                                         ),
                                         // The engine shows it unless it is told not to
-                                        isPageHeaderShown = effectiveSettings.getInt(PropNames.Engine.PROP_STATUS_LINE, 1) != 0,
+                                        statusBar = StatusBarLayout.from(effectiveSettings::getProperty).takeIf {
+                                            effectiveSettings.getInt(PropNames.Engine.PROP_STATUS_LINE, 1) != 0
+                                        },
                                         onRequestTocSnapshot = {
                                             val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return@ReaderScreen null
                                             Pair(flattenTocItems(tocRoot), mRouteReaderView?.currentPageNumber() ?: -1)

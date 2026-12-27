@@ -33,3 +33,5 @@ ebooks
 /ui_idea
 /mplay
 .android
+# The engine used to be cloned and built here, now it is in vendor and tools/engine-build
+/tools/crengine-ng-build

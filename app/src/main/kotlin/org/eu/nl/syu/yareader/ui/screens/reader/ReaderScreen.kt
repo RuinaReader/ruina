@@ -25,6 +25,8 @@ import androidx.activity.compose.PredictiveBackHandler
 import android.app.Activity
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
@@ -136,6 +138,8 @@ import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ArrivalCard
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
+import org.eu.nl.syu.yareader.reader.StatusBarItem
+import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
 import java.text.SimpleDateFormat
@@ -264,7 +268,7 @@ fun ReaderScreen(
     readerMenuButtonsPerLine: Int = 4,
     pageColor: Color = Color.White,
     inkColor: Color = Color.Black,
-    isPageHeaderShown: Boolean = false,
+    statusBar: StatusBarLayout? = null,
     onRequestTocSnapshot: () -> Pair<List<ReaderTocItemUi>, Int>? = { null },
     onRequestGoState: () -> Pair<Int, Int>? = { null },
     onLoadChapters: suspend () -> List<ReaderTocItemUi> = { emptyList() },
@@ -636,15 +640,17 @@ fun ReaderScreen(
                         }
                     },
                     actions = {
-                        // The header of the page has them too
-                        if (!isPageHeaderShown && currentTime.isNotEmpty()) {
+                        // Not if the status bar of the page has them too
+                        if (statusBar?.contains(StatusBarItem.CLOCK) != true && currentTime.isNotEmpty()) {
                             Text(
                                 text = currentTime,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(end = 4.dp)
                             )
                         }
-                        if (!isPageHeaderShown && batteryState.level >= 0) {
+                        val pageShowsBattery = statusBar != null &&
+                            (StatusBarItem.BATTERY in statusBar || StatusBarItem.BATTERY_PERCENT in statusBar)
+                        if (!pageShowsBattery && batteryState.level >= 0) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(end = 4.dp)
@@ -678,6 +684,16 @@ fun ReaderScreen(
             }
         }
     ) { padding ->
+        // The page draws its status bar itself, in the colours of its paper
+        val ribbonColor = MaterialTheme.colorScheme.primary.toArgb()
+        val pageOffset = with(LocalDensity.current) {
+            val left = padding.calculateLeftPadding(LocalLayoutDirection.current).roundToPx()
+            IntOffset(left, padding.calculateTopPadding().roundToPx())
+        }
+        SideEffect {
+            readerViewModel.readerView?.setPositionInWindow(pageOffset.x, pageOffset.y)
+            readerViewModel.readerView?.setStatusAccentColor(ribbonColor)
+        }
         Box(Modifier.fillMaxSize()) {
             Surface(
             modifier = Modifier

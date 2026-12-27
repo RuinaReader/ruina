@@ -42,7 +42,7 @@ YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and
 - **Build flavors**: `default`, `gplay`, `fdroid`
   - `default` and `fdroid` include internal file manager (`ENABLE_INT_FM = true`)
   - `gplay` disables internal file manager (`ENABLE_INT_FM = false`)
-- **Crengine-NG**: Uses CREngine-NG native library for book rendering (stable binary builds)
+- **Crengine-NG**: Uses the CREngine-NG native library for book rendering, built from `vendor/crengine-ng`
 - **Key dependencies**: Jetpack Compose, Material3, Navigation Compose, Media3 (ExoPlayer)
 
 ## Major Features & Services
@@ -224,5 +224,11 @@ Exactly one engine is compiled into the app:
 - To build with it: `-PreaderEngine=<id>`, or `ORG_GRADLE_PROJECT_readerEngine=<id>` for `tools/dev-build.sh`. Default: `crengine-ng`.
 - Saved positions, bookmarks and rendering modes belong to the engine that made them; they are not converted, and the database does not record which engine that was.
 
-The default engine, crengine-ng, is cloned under `tools/crengine-ng-build/git-src/crengine-ng`, and should be verified to be up to date
-before usage or edits.
+The source of the default engine, crengine-ng, is in `vendor/crengine-ng`, a copy of upstream with changes of our own. Edit it there; see
+`vendor/README.md` for the upstream commit, how to update it, and how to run its tests.
+
+After a change in it, build it before the app (Gradle only links the result):
+
+```bash
+cd tools/engine-build && ARCH_LIST=arm64-v8a ./build-all.sh release
+```

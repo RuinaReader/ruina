@@ -29,6 +29,7 @@ import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.PositionProperties
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.ReaderCommand
+import org.eu.nl.syu.yareader.reader.ScreenShape
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.reader.Selection
 import java.util.Properties
@@ -288,6 +289,17 @@ interface EngineDocument {
     fun setDecimalPointChar(decimalPointChar: Char)
 
     fun applyPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean)
+
+    /**
+     * Tell where the screen is rounded or has a camera, so that the status bar keeps clear of that.
+     * An engine that draws no status bar can ignore it.
+     *
+     * @param shape in the coordinates of the page image
+     */
+    fun setScreenShape(shape: ScreenShape)
+
+    /** Set the color that marks the open page in the status bar. */
+    fun setStatusAccentColor(color: Int)
 
     /**
      * Find all occurrences of text within a document

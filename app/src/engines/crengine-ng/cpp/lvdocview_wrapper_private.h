@@ -55,8 +55,6 @@ public:
 
   int processCommand(int command, int param);
 
-  void updateBatteryIcons();
-
   ContinuousOperationResult updateCache(long timeout);
 
   void cancelLongCachingOperation();
@@ -85,8 +83,6 @@ private:
   LVPdfViewWrapperPrivate *pdfView;
 #endif
   CRPropRef m_props;
-  lUInt32 m_batteryIconColor;
-  int m_batteryIconSize;
   CRTimerUtil m_timeoutControl;
   bool m_forcedScrollViewMode;
   LVDocViewMode m_pendingViewMode;

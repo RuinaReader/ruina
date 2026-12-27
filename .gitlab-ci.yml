@@ -45,8 +45,8 @@ build-crengine:
   stage: build-deps
   needs: ["build-thirdparty"]
   script:
-    - cd $CI_PROJECT_DIR/tools/crengine-ng-build
-    - echo -e "ANDROID_HOME=/opt/android-sdk\nANDROID_NDK_ROOT=/opt/android-sdk/ndk/${ANDROID_NDK_VERSION}\nANDROID_CMAKE=/opt/android-sdk/cmake/${ANDROID_CMAKE_VERSION}\nANDROID_NDK_HOST_TAG=linux-x86_64\nMAKE_OPTS=\"-j$(nproc)\"\nANDROID_PAGE_SIZE_16K=OFF\nCRENGINE_CMAKE_EXTRA_ARGS=\"-DWITH_POPPLER=OFF\"\nCRENGINE_NG_GIT_URL=https://gitlab.com/syulze/crengine-ng.git\nCRENGINE_NG_GIT_REMOTE=origin\nCRENGINE_NG_GIT_REF=main\nCRENGINE_NG_GIT_CLONE_DIR=./git-src/crengine-ng\nCRENGINE_NG_GIT_CLONE_UPDATE=no" > make.conf
+    - cd $CI_PROJECT_DIR/tools/engine-build
+    - echo -e "ANDROID_HOME=/opt/android-sdk\nANDROID_NDK_ROOT=/opt/android-sdk/ndk/${ANDROID_NDK_VERSION}\nANDROID_CMAKE=/opt/android-sdk/cmake/${ANDROID_CMAKE_VERSION}\nANDROID_NDK_HOST_TAG=linux-x86_64\nMAKE_OPTS=\"-j$(nproc)\"\nANDROID_PAGE_SIZE_16K=OFF\nCRENGINE_CMAKE_EXTRA_ARGS=\"-DWITH_POPPLER=OFF\"" > make.conf
     - ARCH_LIST="arm64-v8a" ./build-all.sh debug --clean --verbose
   artifacts:
     paths:

@@ -157,7 +157,7 @@ build_pdf_dependencies() {
 
 build_crengine() {
     stage "build-crengine"
-    cd "${REPO_ROOT}/tools/crengine-ng-build"
+    cd "${REPO_ROOT}/tools/engine-build"
     local poppler_args="-DWITH_POPPLER=OFF"
     if feature_enabled pdf; then
         poppler_args="-DWITH_POPPLER=ON -DPOPPLER_CPP_INCLUDE_DIR=${REPO_ROOT}/native-libs/prefix/aarch64-linux-android/include -DPOPPLER_CPP_LIBRARY=${REPO_ROOT}/native-libs/prefix/aarch64-linux-android/lib/libpoppler-cpp.a -DPOPPLER_CORE_LIBRARY=${REPO_ROOT}/native-libs/prefix/aarch64-linux-android/lib/libpoppler.a"
@@ -170,11 +170,6 @@ ANDROID_NDK_HOST_TAG=linux-x86_64
 MAKE_OPTS="-j$(nproc)"
 ANDROID_PAGE_SIZE_16K=OFF
 CRENGINE_CMAKE_EXTRA_ARGS="${poppler_args}"
-CRENGINE_NG_GIT_URL=https://gitlab.com/syulze/crengine-ng.git
-CRENGINE_NG_GIT_REMOTE=origin
-CRENGINE_NG_GIT_REF=main
-CRENGINE_NG_GIT_CLONE_DIR=./git-src/crengine-ng
-CRENGINE_NG_GIT_CLONE_UPDATE=no
 EOF
     ARCH_LIST="arm64-v8a" ./build-all.sh debug --clean --verbose
 }
