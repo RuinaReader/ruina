@@ -2,7 +2,8 @@
 
 The "YAReader Contributors" copyright designation in the source files refers to the following individuals:
 
-* syulze <me@syu.nl.eu.org> - Lead Developer / Maintainer
+* syulze <git@syu.nl.eu.org> - Lead Developer / Maintainer
+* [Comodinoh](https://github.com/Comodinoh) - Developer
 
 ## Lineage & Acknowledgements
 

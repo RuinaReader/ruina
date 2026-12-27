@@ -1,6 +1,6 @@
 # YAReader
 
-YAReader is an open-source Android e-book reader built on a fork of [crengine-ng](https://gitlab.com/syulze/crengine-ng) for document rendering. It started as a fork of lxreader, which itself traces back to CoolReader (see [CONTRIBUTORS.md](CONTRIBUTORS.md)).
+YAReader is an open-source Android e-book reader built on [crengine-ng](https://gitlab.com/coolreader-ng/crengine-ng) for document rendering, with [changes of its own](vendor/README.md). It started as a fork of lxreader, which itself traces back to CoolReader (see [CONTRIBUTORS.md](CONTRIBUTORS.md)).
 
 ## Highlights
 
@@ -12,9 +12,7 @@ YAReader is an open-source Android e-book reader built on a fork of [crengine-ng
 
 ## Downloads
 
-CI currently builds a debug APK. Optimized release builds will follow once the app reaches a stable state.
-
-- GitLab Releases: check the sidebar, or [tap here](https://gitlab.com/syulze/yareader/-/releases).
+Betas are on the [releases page](https://github.com/syulze/yareader/releases). A stable release will follow. Most devices need the `arm64-v8a` file; take `universal` if that one doesn't install.
 
 ## Extensions
 
