@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.ui.components.book
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
@@ -84,7 +85,11 @@ import kotlin.math.sin
 @Immutable
 internal class BookLook(val cover: ImageBitmap, val edge: ImageBitmap, val colors: BookColors) {
     val aspectRatio: Float
-        get() = (cover.width / cover.height.toFloat()).coerceIn(.56f, .82f)
+        get() = (cover.width / cover.height.toFloat()).coerceIn(MIN_RATIO, .82f)
+
+    companion object {
+        const val MIN_RATIO = .56f
+    }
 }
 
 /** Covers come from [BookCoverManager], which keeps the bitmaps; this adds what is made from them. */
@@ -131,6 +136,31 @@ internal object BookLooks {
             }.also { extras.put(key(book), it) }
             BookLook(cover.asImageBitmap(), more.edge, more.colors).also { ready.put("${key(book)}|$width", it) }
         }
+    }
+
+    fun cachedPicture(key: String, width: Int): BookLook? = ready.get("$key|$width")
+
+    /** A picture that is no cover of a book, bound like one. [key] has to change with the picture. */
+    suspend fun loadPicture(key: String, width: Int, read: suspend () -> ByteArray?): BookLook? {
+        cachedPicture(key, width)?.let { return it }
+        val data = read() ?: return null
+        return withContext(worker) {
+            val cover = decode(data, width) ?: return@withContext null
+            val colors = BookColors.of(cover)
+            val edge = MarbledPaper.paint(colors.marble, colors.seed, EDGE_WIDTH, EDGE_HEIGHT)
+            BookLook(cover.asImageBitmap(), edge.asImageBitmap(), colors).also { ready.put("$key|$width", it) }
+        }
+    }
+
+    private fun decode(data: ByteArray, width: Int): Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, options)
+        if (options.outWidth <= 0) return null
+        options.inJustDecodeBounds = false
+        options.inSampleSize = 1
+        while (options.outWidth / (options.inSampleSize * 2) >= width) options.inSampleSize *= 2
+        val picture = BitmapFactory.decodeByteArray(data, 0, data.size, options) ?: return null
+        return Bitmap.createScaledBitmap(picture, width, (width * picture.height / picture.width).coerceAtLeast(1), true)
     }
 
     /** A plain binding with the title on it, for when there is no time to look for the cover. */

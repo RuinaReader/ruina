@@ -4008,7 +4008,10 @@ class ReaderView : SurfaceView, Recyclable {
         val bookInfo: BookInfo = mBookInfo ?: return
         val stored = BookInfo(bookInfo)
         mDoc.updateBookInfo(bookInfo, updatePath, genresCollection)
-        if (stored.id != null && !stored.title.isNullOrBlank()) bookInfo.copyDetailsFrom(stored)
+        if (stored.id != null) {
+            // Without a title the details were never read from the file, but the series may have been changed anyway
+            if (!stored.title.isNullOrBlank()) bookInfo.copyDetailsFrom(stored) else bookInfo.keepSeriesOf(stored)
+        }
         showBookDetails(bookInfo)
     }
 

@@ -30,6 +30,8 @@ package org.eu.nl.syu.yareader.ui.screens.library
  */
 
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.SeriesIcon
+import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.audio.naturalCompare
 import kotlin.math.roundToInt
 
@@ -71,6 +73,16 @@ fun groupBooksBySeries(books: List<BookInfo>): Map<String, List<BookInfo>> {
                 naturalCompare(a.title ?: "", b.title ?: "")
             }
         }
+}
+
+/** The book that stands for the series if nothing else was chosen: the first one that can be read. */
+internal fun List<BookInfo>.representative(): BookInfo? =
+    firstOrNull { !it.isGhostBook && !it.isEncrypted } ?: firstOrNull { !it.isGhostBook } ?: firstOrNull()
+
+/** The book whose cover was chosen for the series; null if none was, or if it is no longer in the series. */
+internal fun List<BookInfo>.chosenFor(icon: SeriesIcon?): BookInfo? {
+    val id = icon?.bookId ?: return null
+    return firstOrNull { it.id == id }
 }
 
 /**

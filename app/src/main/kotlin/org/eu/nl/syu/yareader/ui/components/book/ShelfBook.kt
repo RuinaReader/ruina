@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.components.book
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
@@ -67,6 +68,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -84,6 +86,30 @@ internal class ShelfCover(look: BookLook?) {
 @Composable
 internal fun rememberShelfCover(book: BookInfo, covers: BookCoverManager?, widthPx: Int): ShelfCover {
     val cover = remember(book.id, book.fileInfo.pathNameWA, book.title, widthPx) { ShelfCover(BookLooks.cached(book, widthPx)) }
+    LoadCover(cover, covers) { context, manager -> BookLooks.load(context, book, manager, widthPx) }
+    return cover
+}
+
+/**
+ * The picture that was chosen for a series.
+ *
+ * @param book is shown instead if the picture can't be read.
+ */
+@Composable
+internal fun rememberSeriesPicture(
+    seriesName: String, icon: SeriesIcon, book: BookInfo, covers: BookCoverManager?, widthPx: Int
+): ShelfCover {
+    val key = "series|$seriesName|${icon.changed}"
+    val cover = remember(key, widthPx) { ShelfCover(BookLooks.cachedPicture(key, widthPx)) }
+    LoadCover(cover, covers) { context, manager ->
+        BookLooks.loadPicture(key, widthPx) { manager.loadSeriesPicture(seriesName) }
+            ?: BookLooks.load(context, book, manager, widthPx)
+    }
+    return cover
+}
+
+@Composable
+private fun LoadCover(cover: ShelfCover, covers: BookCoverManager?, load: suspend (Context, BookCoverManager) -> BookLook?) {
     // Decided once: the effect has to stay when the cover arrives, because it also lets it appear
     val isMissing = remember(cover) { cover.look == null }
     if (isMissing && covers != null) {
@@ -91,12 +117,11 @@ internal fun rememberShelfCover(book: BookInfo, covers: BookCoverManager?, width
         LaunchedEffect(cover, covers) {
             if (cover.look == null) {
                 delay(COVER_DELAY)
-                cover.look = BookLooks.load(context, book, covers, widthPx)
+                cover.look = load(context, covers)
             }
             cover.shown.animateTo(1f, tween(180))
         }
     }
-    return cover
 }
 
 /**
@@ -164,22 +189,26 @@ private fun CacheDrawScope.drawShelf(
     lock: LockMark?
 ): DrawResult {
     val ground = size.width / SHELF_RATIO
-    val inset = if (behind.isEmpty()) 0f else 6.dp.toPx()
-    val width = size.width - inset * 2
+    val pile = if (behind.isEmpty()) null else PileLayout(size.width, density)
+    val inset = pile?.start ?: 0f
+    val width = pile?.width ?: size.width
     val hinge = hingeBrush(width - EDGE.toPx())
     val shade = Brush.verticalGradient(
         listOf(Color.Black.copy(alpha = .34f), Color.Transparent), startY = 0f, endY = 12.dp.toPx()
     )
     val ribbon = Path()
     return onDrawBehind {
-        behind.getOrNull(2)?.let { other ->
-            translate(inset - 4.dp.toPx()) {
-                rotate(-6f, Offset(width, ground)) { drawCover(other, width, ground, hinge, shade, blank) }
+        if (pile != null) {
+            behind.getOrNull(2)?.let { other ->
+                translate(inset + pile.left.shift) {
+                    rotate(pile.left.degrees, Offset(width, ground)) { drawCover(other, width, ground, hinge, shade, blank) }
+                }
             }
-        }
-        for (i in min(behind.lastIndex, 1) downTo 0) {
-            translate(inset + (i + 1) * 5.dp.toPx()) {
-                rotate((i + 1) * 4.5f, Offset(0f, ground)) { drawCover(behind[i], width, ground, hinge, shade, blank) }
+            for (i in min(behind.lastIndex, 1) downTo 0) {
+                val lean = pile.right[i]
+                translate(inset + lean.shift) {
+                    rotate(lean.degrees, Offset(0f, ground)) { drawCover(behind[i], width, ground, hinge, shade, blank) }
+                }
             }
         }
         val lift = if (selected) 1f else 0f

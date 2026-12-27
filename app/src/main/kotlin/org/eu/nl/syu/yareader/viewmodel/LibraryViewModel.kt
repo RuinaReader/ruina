@@ -42,25 +42,34 @@ import java.util.Calendar
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.library.LibraryProcessingService
+import org.eu.nl.syu.yareader.library.SeriesSuggestion
+import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.library.detectEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
+import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.awaitAddBooksToSeries
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
+import org.eu.nl.syu.yareader.db.awaitDisbandSeries
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
+import org.eu.nl.syu.yareader.db.awaitGroupIntoSeries
+import org.eu.nl.syu.yareader.db.awaitLoadSeriesIcons
 import org.eu.nl.syu.yareader.db.awaitPortBookInfo
 import org.eu.nl.syu.yareader.db.awaitRecentBooks
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBooksFromRecent
+import org.eu.nl.syu.yareader.db.awaitRenameSeries
+import org.eu.nl.syu.yareader.db.awaitSaveSeriesIcon
 import org.eu.nl.syu.yareader.db.awaitSearchBooks
 import org.eu.nl.syu.yareader.db.awaitSetBookEncryption
 import org.json.JSONArray
@@ -114,6 +123,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _allBooks = MutableStateFlow<List<BookInfo>>(emptyList())
     val allBooks: StateFlow<List<BookInfo>> = _allBooks.asStateFlow()
+
+    private val _seriesIcons = MutableStateFlow<Map<String, SeriesIcon>>(emptyMap())
+
+    /** What was chosen to stand for a series, by its name. The others are shown with their first book. */
+    val seriesIcons: StateFlow<Map<String, SeriesIcon>> = _seriesIcons.asStateFlow()
+
+    private val _seriesSuggestions = MutableStateFlow<List<SeriesSuggestion>>(emptyList())
+
+    /** Books that look like a series, about which the user has not decided yet. */
+    val seriesSuggestions: StateFlow<List<SeriesSuggestion>> = _seriesSuggestions.asStateFlow()
 
     private val _allAuthors = MutableStateFlow<Set<String>>(emptySet())
     val allAuthors: StateFlow<Set<String>> = _allAuthors.asStateFlow()
@@ -397,10 +416,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     catalogBooks
                 else
                     dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+                val seriesIcons = dbServiceAccessor.awaitLoadSeriesIcons()?.filterValues { !it.isDefault } ?: _seriesIcons.value
                 val homeCurrentBook = findCurrentBook()
                 val readingWeek = buildReadingWeek(dbServiceAccessor.awaitGlobalReadingHistory())
 
                 _recentBooks.value = recentBooks
+                _seriesIcons.value = seriesIcons
+                _seriesSuggestions.value = SeriesSuggestions.find(getApplication(), allBooks)
                 _catalogBooks.value = catalogBooks
                 _allBooks.value = allBooks
                 _allAuthors.value = allBooks.asSequence()
@@ -602,9 +624,54 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** If there already is a series called [newName], the books are added to it. */
+    fun renameSeries(name: String, newName: String, onComplete: (Boolean) -> Unit) =
+        changeSeries(onComplete) { dbServiceAccessor.awaitRenameSeries(name, newName) }
+
+    /** The books stay in the library, but they don't belong to a series any more. */
+    fun disbandSeries(name: String, onComplete: (Boolean) -> Unit) =
+        changeSeries(onComplete) { dbServiceAccessor.awaitDisbandSeries(name) }
+
+    /** The [books] leave the series they are in now. */
+    fun addToSeries(books: Collection<BookInfo>, name: String, onComplete: (Boolean) -> Unit) =
+        changeSeries(onComplete) { dbServiceAccessor.awaitAddBooksToSeries(books.mapNotNull { it.id }, name) }
+
+    /** @param numbers the number of each book, by its id. The books leave the series they are in now. */
+    fun createSeries(name: String, numbers: Map<Long, Int?>, onComplete: (Boolean) -> Unit) =
+        changeSeries(onComplete) { dbServiceAccessor.awaitGroupIntoSeries(name, numbers, canMove = true) }
+
+    fun acceptSeries(suggestion: SeriesSuggestion, onComplete: (Boolean) -> Unit) = changeSeries(onComplete) {
+        val numbers = suggestion.books.mapNotNull { (book, number) -> book.id?.let { it to number } }.toMap()
+        dbServiceAccessor.awaitGroupIntoSeries(suggestion.name, numbers, canMove = false)
+    }
+
+    /** It is not suggested again. */
+    fun declineSeries(suggestion: SeriesSuggestion) {
+        _seriesSuggestions.update { it - suggestion }
+        viewModelScope.launch(Dispatchers.IO) {
+            SeriesSuggestions.decline(getApplication(), suggestion)
+            // A refresh that has begun before may bring it back
+            refreshing.withLock { _seriesSuggestions.value = SeriesSuggestions.find(getApplication(), _allBooks.value) }
+        }
+    }
+
+    private fun changeSeries(onComplete: (Boolean) -> Unit, change: suspend () -> Boolean) {
+        viewModelScope.launch {
+            val isDone = DeviceSync.holdingAll(getApplication(), change)
+            // Whoever asks for the books of the series next must not get the old ones
+            refreshLibraryData()
+            onComplete(isDone)
+        }
+    }
+
+    /** @param bookId the book whose cover is used, or else the [picture]; the first book if both are null. */
+    fun setSeriesIcon(name: String, bookId: Long?, picture: ByteArray?, onComplete: (Boolean) -> Unit) =
+        changeSeries(onComplete) { dbServiceAccessor.awaitSaveSeriesIcon(name, bookId, picture, System.currentTimeMillis()) }
+
     /** What is kept about books apart from their records. */
     private suspend fun forgetBooks(books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
         LastBookSnapshot.forget(getApplication(), books)
+        SeriesSuggestions.forget(getApplication(), books)
         DeviceSync.onBooksRemoved(getApplication(), books)
         books.forEach { BookOverviewCache.forget(dbServiceAccessor, it) }
     }

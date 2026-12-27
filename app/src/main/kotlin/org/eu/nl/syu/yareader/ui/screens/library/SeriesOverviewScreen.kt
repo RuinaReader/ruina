@@ -45,13 +45,19 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -75,7 +81,9 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.BookInfo.Companion.formatAuthors
+import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
+import org.eu.nl.syu.yareader.ui.components.book.CoverButton
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.book.MISSING_COVER_ALPHA
 import org.eu.nl.syu.yareader.ui.components.book.SHELF_RATIO
@@ -89,6 +97,7 @@ import org.eu.nl.syu.yareader.ui.components.book.hingeBrush
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
+import org.eu.nl.syu.yareader.ui.components.book.rememberSeriesPicture
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
@@ -102,14 +111,17 @@ import kotlin.math.roundToInt
  * on a shelf of their own.
  *
  * @param seriesBooks in the order of the series; null while they are being looked up.
+ * @param icon what was chosen to stand for the series. It is in front then.
  */
 @Composable
 internal fun SeriesOverviewScreen(
     seriesName: String,
     seriesBooks: List<BookInfo>?,
+    icon: SeriesIcon?,
     bookCoverManager: BookCoverManager?,
     showIncognitoStrip: Boolean,
     onBack: () -> Unit,
+    onAction: (SeriesAction) -> Unit,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit
 ) {
@@ -122,10 +134,17 @@ internal fun SeriesOverviewScreen(
     val widthPx = with(LocalDensity.current) { coverWidth.roundToPx() }
     val books = seriesBooks.orEmpty()
     val next = remember(books) { nextInSeries(books) }
-    val front = next ?: books.firstOrNull()
+    val front = books.chosenFor(icon) ?: next ?: books.firstOrNull()
     val held = remember(books, front) { booksAround(books, front) }
-    val covers = held.map { key(it.id) { rememberShelfCover(it, bookCoverManager, widthPx) } }
-    val look = covers.getOrNull(held.indexOf(front))?.look
+    val inFront = held.indexOf(front)
+    var covers = held.map { key(it.id) { rememberShelfCover(it, bookCoverManager, widthPx) } }
+    var strengths = held.map { if (it.isGhostBook) MISSING_COVER_ALPHA else 1f }
+    if (icon != null && icon.isPicture && front != null) {
+        val picture = rememberSeriesPicture(seriesName, icon, front, bookCoverManager, widthPx)
+        covers = covers.take(inFront) + picture + covers.drop(inFront)
+        strengths = strengths.take(inFront) + 1f + strengths.drop(inFront)
+    }
+    val look = covers.getOrNull(inFront)?.look
 
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
         val side = if (isWide) 40.dp else 20.dp
@@ -148,7 +167,7 @@ internal fun SeriesOverviewScreen(
                         next = next,
                         isWide = isWide,
                         side = side,
-                        fan = { modifier -> BookFan(held, covers, held.indexOf(front), modifier) },
+                        fan = { modifier -> BookFan(strengths, covers, inFront, modifier) },
                         marble = look?.colors?.marble,
                         seed = look?.colors?.seed ?: 0f,
                         onOpenBook = onOpenBook
@@ -170,6 +189,26 @@ internal fun SeriesOverviewScreen(
             }
             if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
+            if (books.isNotEmpty()) {
+                SeriesMenu(
+                    onAction,
+                    Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = side - 8.dp, top = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeriesMenu(onAction: (SeriesAction) -> Unit, modifier: Modifier) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        CoverButton(Icons.Filled.MoreVert, stringResource(R.string.more), { isOpen = true })
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            SeriesMenuItems {
+                isOpen = false
+                onAction(it)
+            }
         }
     }
 }
@@ -307,7 +346,7 @@ private fun SeriesBook(book: BookInfo, cover: ShelfCover, onClick: () -> Unit, o
 
 /** Books held in a hand: they spread when they come into view. */
 @Composable
-private fun BookFan(books: List<BookInfo>, covers: List<ShelfCover>, front: Int, modifier: Modifier) {
+private fun BookFan(strengths: List<Float>, covers: List<ShelfCover>, front: Int, modifier: Modifier) {
     val spread = remember { Animatable(0f) }
     val isReady = covers.getOrNull(front)?.look != null
     LaunchedEffect(isReady) { if (isReady) spread.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
@@ -329,7 +368,7 @@ private fun BookFan(books: List<BookInfo>, covers: List<ShelfCover>, front: Int,
                         rotate(steps * step * spread.value, Offset(width / 2, ground + width * .75f)) {
                             drawCover(
                                 covers[i], width, ground, hinge, shade, blank,
-                                strength = if (books[i].isGhostBook) MISSING_COVER_ALPHA else 1f
+                                strength = strengths[i]
                             )
                         }
                     }

@@ -101,6 +101,15 @@ data class BookState(
     }
 }
 
+/** What the user has chosen to stand for a series: one of these. */
+@Serializable
+data class SeriesLook(
+    /** The fingerprint of the book whose cover it is. */
+    val book: String? = null,
+    /** The SHA-256 of a picture, which is in a file of its own. */
+    val picture: String? = null
+)
+
 /** What one device knows. Every device writes its own, and only reads those of the others. */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -110,7 +119,9 @@ data class DeviceState(
     val name: String,
     val updatedAt: Long = 0L,
     /** By fingerprint. */
-    val books: Map<String, BookState> = emptyMap()
+    val books: Map<String, BookState> = emptyMap(),
+    /** The icons of series, by name; null for one that has been taken away. */
+    val series: Map<String, Stamped<SeriesLook?>> = emptyMap()
 ) {
     companion object {
         /** Has to be raised when an older version of the app would misunderstand the file. */

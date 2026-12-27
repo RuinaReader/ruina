@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -153,16 +154,21 @@ internal fun StatusBarGround(isScrolled: () -> Boolean) {
 
 /** The way back, on top of whatever a screen begins with. */
 @Composable
-internal fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) =
+    CoverButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack, modifier)
+
+/** A button that can be seen on top of anything. */
+@Composable
+internal fun CoverButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FilledIconButton(
-        onClick = onBack,
+        onClick = onClick,
         modifier = modifier.size(48.dp),
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
             contentColor = MaterialTheme.colorScheme.onBackground
         )
     ) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+        Icon(icon, contentDescription = description)
     }
 }
 

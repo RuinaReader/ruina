@@ -771,6 +771,20 @@ class BookInfo() : Parcelable {
         }
     }
 
+    /**
+     * The user can rename and disband series, which the file knows nothing about. As long as it is the same
+     * file, what is [stored] in the library counts.
+     */
+    fun keepSeriesOf(stored: BookInfo) {
+        val fingerprint = fileInfo.fingerprint
+        if (fingerprint.isNullOrBlank() || fingerprint != stored.fileInfo.fingerprint) return
+        // A backup doesn't have to contain the series
+        val isFromBackup = stored.fileInfo.pathNameWA?.startsWith("restored://") == true
+        if (isFromBackup && stored.series.isNullOrBlank()) return
+        series = stored.series
+        seriesNumber = stored.seriesNumber
+    }
+
     fun reApplyExtraData() {
         doApplyExtraData()
     }

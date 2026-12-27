@@ -45,6 +45,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.awaitLoadSeriesPicture
 import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackBackgroundArgb
 import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackForegroundArgb
 import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackGlyph
@@ -277,6 +278,9 @@ class BookCoverManager(
             throw RuntimeException("postBookCoverDataQuery(): pathNameWA can't be null!")
         }
     }
+
+    /** The picture that was chosen for a series, null if there is none. */
+    suspend fun loadSeriesPicture(seriesName: String): ByteArray? = dbServiceAccessor.awaitLoadSeriesPicture(seriesName)
 
     companion object {
         private val log = SRLog.create("bcover")
