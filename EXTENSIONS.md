@@ -65,10 +65,7 @@ A `file` setting opens the file picker of the system and keeps a copy of the fil
 
 The copy is left out of the backup of Android, because such a file may be a private key. On a new phone the user chooses the file again. Removing the extension, and setting it back to how it was, delete the copy.
 
-An update that can reach servers the installed version could not deletes the copies too, and the
-install dialog names them first. Ids are not signed, so anyone can make a file that claims to be
-an update; a key chosen for one version is never handed to code that could send it somewhere new.
-Choose the files again only if you trust the new version with them.
+An update that gains new network reach deletes these copies and lists them in the install dialog. Because ids are unsigned, anyone can claim to be an update, so files chosen for one version are never handed to code with wider reach.
 
 ### Actions
 
@@ -145,7 +142,7 @@ Everything here works with `Uint8Array`. None of it reaches a file, the network 
 | `yareader.compress.inflateRaw(bytes)`, `.deflateRaw(bytes)` | Deflate without a header. `inflateRaw` gives `null` for data that isn't deflated. |
 | `yareader.files.read(key)` | What is in the file of a `file` setting, or `null`. |
 
-The browser's own `crypto.subtle` is not there: the page of the script has no origin of its own, which the browser asks for. That is why these functions are in the app.
+`crypto.subtle` is unavailable because the script page has no origin, so the app provides these functions instead.
 
 ### Removing encryption
 
@@ -193,20 +190,13 @@ For books in a zip, which EPUB is:
 
 `stored` writes the entry as it is, which an EPUB needs for its `mimetype`. Names with `..`, a backslash or a leading `/` are refused, and a zip that has one is not opened at all. `names()` also gives the folders, whose names end in `/`; add them with no bytes. `time` is in milliseconds since 1970 or `null`, and `entry(name).size` is the length unpacked.
 
-The app doesn't trust the answer. What comes back has to be a book of the same kind as the one that went in, an EPUB whose package document is there and parses or a Mobipocket file, and no longer look encrypted; anything else is thrown away. Even then the encrypted file is not deleted: it is put aside in the app's private storage, in `books/encrypted-originals`, because no check catches every wrong answer and that file can't be got again.
+The output is discarded unless it keeps the same format (a valid EPUB package document or Mobipocket file) and no longer looks encrypted. Even on success, the original is kept in private storage under `books/encrypted-originals`.
 
 A decrypting extension should be just as strict with itself. A key that is not the right one can pass the padding check of RSA by chance, and noise can inflate by chance too, so the sample answers `true` only when every resource that was said to be deflated inflates and every page parses.
 
 ### Redeeming a download ticket
 
-A shop or a library may hand out an `.acsm` instead of a book: a signed note saying your account
-may have one. An extension with the hook `fulfill`, the permission `network` and `"fulfills": ["acsm"]`
-is asked to turn it into the book.
-
-A file is a ticket when the extension of its name is a kind that an installed extension lists in
-`fulfills`: `"acsm"` takes files ending in `.acsm`. Tickets are redeemed when they are imported,
-and the book takes their place. The sync folder and linked folders never redeem one, because a
-ticket can usually be used once and those are read again and again.
+A ticket (such as `.acsm`) is a file whose extension matches an entry in an installed extension's `fulfills` list. Extensions with the `fulfill` hook and `network` permission redeem tickets during import, replacing the ticket with the book. Sync and linked folders skip redemption because tickets are usually single-use.
 
 ```js
 yareader.onFulfill(async (ticket) => {
@@ -249,10 +239,7 @@ only while an action or a `fulfill` hook is running, and reaches only the server
 | `fromTicket` | Only while a ticket is being redeemed, and only a server that the ticket itself names. |
 | `*` | Any server. The user is warned in so many words. |
 
-While a ticket is being redeemed, `fromTicket` lets every `fetch` of that extension reach the servers
-the ticket names, an action running at the same time included: the app can't tell which part of the
-script made a request. It never applies to another extension, or once the redeeming is over.
-`ticket.download` is tied to its own ticket.
+During redemption, `fromTicket` allows any concurrent `fetch` from that extension—including actions—to reach the ticket's servers, because the app can't attribute requests inside a script. It doesn't apply to other extensions or after redemption ends. `ticket.download` is scoped to its own ticket.
 
 The certificate of every server is checked, and a server whose certificate is not valid is not
 reached. Some shops are known to have such certificates, and they won't work.
@@ -262,12 +249,9 @@ are kept apart because `fetch` hands the answer to the script while a download o
 book. Every address is checked again after each redirect, and one inside a home or company network
 is always refused. No cookies are kept and nothing identifies you or your device.
 
-The app itself has no name for any of this: it never learns what an `.acsm` is, which server belongs
-to whom, or what a licence looks like.
-
 ### Limits
 
-- Scripts have no access to files or to other extensions, and no `localStorage`. They reach the network only with the permission `network`, and then only the servers in `hosts`, or for the file of a book in `downloads`. Without such an extension installed, nothing in YAReader uses the internet, but the app does hold the permission for it.
+- Scripts have no access to files, other extensions, or `localStorage`, and can only use the network with `network` permission (limited to `hosts` and `downloads`). YAReader holds `INTERNET` only for extensions.
 - `toast`, `showText`, `copy`, `share` and `openLink` only work while an action is running, 20 times for each action, with up to 100 000 characters. A toast is cut at 500 characters and a title at 200. Links can have 4000 characters.
 - `manifest.json` can have 256 KB, the script 1 MB, and all files together 10 MB.
 - Settings can be changed 200 times in one call, and 500 lines can be logged.
@@ -276,10 +260,9 @@ to whom, or what a licence looks like.
 - An action of an extension that may use the network has 120 seconds instead of 30.
 - Removing the encryption from one book may take 120 seconds. A book of more than 256 MB is refused, and so is a single read, entry or other call with more than 16 MB. A book may have 20 000 entries, and one run 500 000 calls that work with bytes.
 - The decrypted book may be a quarter larger than the encrypted one, plus 8 MB. `true` only counts when something was written and the writer was closed.
-- `toast`, `showText`, `copy`, `share` and `openLink` do nothing while the encryption is being removed; they are only for actions.
 - A script is stopped when it hasn't been used for two minutes, so keep what matters in `yareader.storage`.
 - The script runs in Android System WebView. Its version decides which JavaScript is understood: it is old on phones with Android 6 that don't get updates.
-- Before Android 8, scripts run in the process of the app. An endless loop then blocks all extensions until the app is started again, and a script that fills the memory ends the app.
+- Before Android 8, scripts run in the app process: an infinite loop blocks all extensions until restart, and exhausting memory crashes the app.
 - Settings and storage of extensions are not a part of YAReader's own backups. The backup of Android can have them.
 
 ## For developers of the app
@@ -292,4 +275,4 @@ The code is in `org.eu.nl.syu.yareader.extensions`:
 - `WebViewExtensionScript` and `assets/extensions/runtime.js` run the scripts. Scripts are not trusted: all checks that matter are on the Kotlin side.
 - `ExtensionToolkit` holds the cryptography and the packing, `ExtensionBookFile` the book that is being read and written, and `ExtensionDataCalls` checks every call that works with bytes.
 
-Everything about a particular kind of encryption, and about any one shop's or library's way of handing out books, belongs in an extension, never in the app. The app only knows that a book is encrypted, asks the extensions whether one of them removes that kind, and checks afterwards that what came back no longer looks encrypted. `samples/extensions/dedrm` and `samples/extensions/deacsm` are such extensions. `tools/test-dedrm.mjs` runs the first under Node against books it encrypts itself, and `tools/test-deacsm.mjs` checks the second's signing against the original it was ported from, hash for hash.
+Everything about a particular kind of encryption, and about any one shop's or library's way of handing out books, belongs in an extension, never in the app. The app only knows that a book is encrypted, asks the extensions whether one of them removes that kind, and checks afterwards that what came back no longer looks encrypted.

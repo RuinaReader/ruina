@@ -365,7 +365,7 @@ private fun DecryptBookDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = stringResource(R.string.decrypt_book_message, encryption.scheme ?: ""),
+                    text = stringResource(R.string.decrypt_book_message, encryption.scheme ?: "").replace("  ", " "),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(

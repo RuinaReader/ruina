@@ -139,7 +139,7 @@ To prepare the next page, the reader sends `DCMD_PAGEDOWN`, draws, and goes back
 | `DCMD_SELECT_FIRST_SENTENCE`, `..._NEXT_SENTENCE`, `..._PREV_SENTENCE` | Needed for text-to-speech. With `DCMD_SELECT_FLAG_DONT_CHANGE_POS` the page must not change |
 | `DCMD_CLOSE_BOOK` and the `DCMD_SET_...` above | See [Opening](#opening-and-drawing-a-page) |
 
-The other values of `ReaderCommand` are handled by the app or not used. The numbers in `nativeId` are those of crengine-ng, other engines can ignore them.
+Other `ReaderCommand` values are handled by the app or unused; `nativeId` values are crengine-ng–specific and can be ignored.
 
 ### Settings
 
@@ -224,7 +224,7 @@ Things to know:
 - **Load the library late**, as above, and not when `activeReaderEngine` is created.
 - **Names and R8.** Release builds rename classes. Native methods keep their names. Every other class, field or method that native code looks up by name must be marked `@UsedInJNI` or kept in `proguard-rules.pro`. The model classes of the app are already marked.
 - **Other compiled languages** (Rust, Go, Zig) work the same way: they only have to produce a `.so` file with JNI functions. The build starts CMake and nothing else, so either let CMake run the other compiler, or add `jniLibs/` to the build for finished `.so` files. No engine here does this yet.
-- **JavaScript** in a `WebView` fits badly: it answers asynchronously, and every page would have to be captured into a bitmap.
+- **JavaScript in a `WebView`** is a poor fit: calls are asynchronous and each page would need to be captured to a bitmap.
 - The build also passes `CRENGINE_NG_COMMON_PREFIX_PATH` to CMake. Other engines can ignore it, CMake only warns that it is not used.
 - The license of the engine must be compatible with GPL v3.
 
