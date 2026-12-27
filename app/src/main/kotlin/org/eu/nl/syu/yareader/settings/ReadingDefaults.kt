@@ -19,7 +19,9 @@
 package org.eu.nl.syu.yareader.settings
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.TypedValue
+import androidx.core.content.edit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -70,7 +72,17 @@ internal object ReadingDefaults {
             // breaks words by a rule of thumb ("wro-ught") and not by those of their language
             PropNames.Engine.PROP_TEXTLANG_EMBEDDED_LANGS_ENABLED to "1",
             // The engine would squeeze the spaces of a line to half their width before it breaks a word
-            PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT to "85"
+            PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT to "75",
+            // A pixel between the letters of a line with little text, or its spaces would be far too wide.
+            // Of the font size; with 2 it is still nothing at the usual sizes.
+            PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT to "3"
         )
+    }
+
+    /** Defaults are stored like a choice of the user. Before the letters could be spaced, this was the one for spaces. */
+    fun updateSpacing(saved: SharedPreferences) {
+        val spaces = PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT
+        if (!saved.contains(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT) && saved.all[spaces]?.toString() == "85")
+            saved.edit { remove(spaces) }
     }
 }

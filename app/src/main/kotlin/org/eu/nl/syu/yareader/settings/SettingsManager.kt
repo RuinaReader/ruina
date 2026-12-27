@@ -295,6 +295,7 @@ class SettingsManager(var context: Context) {
                 if (current == ThemeColor.DYNAMIC.code) putString(PropNames.App.THEME_COLOR, ThemeColor.BOOK.code)
             }
         }
+        ReadingDefaults.updateSpacing(appPrefs)
         val saved = SRProperties().apply { appPrefs.all.forEach { (key, value) -> setProperty(key, value?.toString() ?: "") } }
         val statusBar = StatusBarLayout.fromSwitches { key -> if (saved.containsKey(key)) saved.getBool(key, true) else null }
         val missing = (ReadingDefaults.forDevice(context) + statusBar.toProperties()).filterKeys { !appPrefs.contains(it) }

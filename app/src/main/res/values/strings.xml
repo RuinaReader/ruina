@@ -194,6 +194,7 @@
     <string name="specify_line_spacing">Specify line spacing</string>
     <string name="increase_line_spacing">Increase line spacing</string>
     <string name="minimum_space_width">Minimum space width</string>
+    <string name="max_letter_spacing">Looser letters in wide lines</string>
     <string name="reduce_the_minimum_space_width">Reduce the minimum space width</string>
     <string name="increase_minimum_space_width">Increase minimum space width</string>
     <string name="font_antialiasing">Font antialiasing</string>

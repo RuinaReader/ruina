@@ -478,6 +478,7 @@ private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
     val shapingIdx = if (shapingCode == 2) 1 else 0
 
     val minSpace = props.getInt(PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT, 75)
+    val maxLetterSpacing = props.getInt(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, 0)
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -514,6 +515,14 @@ private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
             valueDisplay = stringResource(R.string.format_number_percent, minSpace),
             values = (25..100).toList(),
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT, v) } }
+        )
+
+        DiscreteNumberControl(
+            label = stringResource(R.string.max_letter_spacing),
+            value = maxLetterSpacing,
+            valueDisplay = stringResource(R.string.format_number_percent, maxLetterSpacing),
+            values = (0..10).toList(),
+            onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, v) } }
         )
     }
 }
