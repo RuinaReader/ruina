@@ -5,7 +5,7 @@
  *   Copyright (C) 2018 Yifei(Frank) ZHU <fredyifei@gmail.com>             *
  *   Copyright (C) 2020 NiLuJe <ninuje@gmail.com>                          *
  *   Copyright (C) 2019,2020 poire-z <poire-z@users.noreply.github.com>    *
- *   Copyright (C) 2020-2022 Aleksey Chernov <valexlin@gmail.com>          *
+ *   Copyright (C) 2020-2022,2026 Aleksey Chernov <valexlin@gmail.com>     *
  *                                                                         *
  *   This program is free software; you can redistribute it and/or         *
  *   modify it under the terms of the GNU General Public License           *
@@ -1233,7 +1233,7 @@ bool isCorrectUtf8Text(LVStreamRef& stream) {
     }
 
     int res = 0;
-    res = AutodetectCodePageUtf(buf, sz, enc_name, lang_name);
+    res = AutodetectCodePageUtf(buf, sz, enc_name, sizeof(enc_name), lang_name, sizeof(lang_name));
     delete[] buf;
     return res != 0;
 }

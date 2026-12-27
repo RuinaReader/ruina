@@ -15597,6 +15597,7 @@ static const dbl_char_stat_t dbl_ch_stat_utf8_ro1[256] = {
     { 0xe2, 0x80, 0x0074 }, // 240..255
 };
 
+// NOTE: When updating this table, check and, if necessary, adjust the values of CPSTAT_CPNAME_MAXLEN and CPSTAT_LANGNAME_MAXLEN.
 cp_stat_t cp_stat_table[] = {
     { ch_stat_cp1251_ru1, dbl_ch_stat_cp1251_ru1, "cp1251", "ru" },
     { ch_stat_cp1251_ru6, dbl_ch_stat_cp1251_ru6, "cp1251", "ru" },
