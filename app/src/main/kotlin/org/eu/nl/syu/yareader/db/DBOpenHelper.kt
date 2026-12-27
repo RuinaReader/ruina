@@ -114,6 +114,20 @@ class DBOpenHelper(context: Context) :
         }
     }
 
+    /**
+     * Tables that nothing else depends on are created here, without a new database version: a new version
+     * could not be opened by older builds any more.
+     */
+    override fun onOpen(db: SQLiteDatabase?) {
+        super.onOpen(db)
+        try {
+            for (sql in DBContract.SeriesCoverTable.SQL_CREATE)
+                db?.execSQL(sql)
+        } catch (e: SQLException) {
+            log.error("onOpen(): SQL (CREATE) failed", e)
+        }
+    }
+
     private fun execSQLIgnoringErrors(db: SQLiteDatabase, sql: String): Boolean {
         var res = false
         try {

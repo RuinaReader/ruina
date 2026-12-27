@@ -32,13 +32,18 @@ import java.io.InputStream
  */
 interface SyncStore {
     class Entry(val name: String, val stamp: String, private val open: () -> InputStream?) {
-        fun read(): String? = open()?.use { it.readBytes().toString(Charsets.UTF_8) }
+        val isStatus: Boolean get() = STATUS_FILE.matches(name)
+
+        fun readBytes(): ByteArray? = open()?.use { it.readBytes() }
+        fun read(): String? = readBytes()?.toString(Charsets.UTF_8)
     }
 
+    /** The status files, and the pictures of series. */
     fun list(): List<Entry>
 
     @Throws(IOException::class)
-    fun write(name: String, text: String)
+    fun write(name: String, content: ByteArray)
+
     fun delete(name: String): Boolean
 
     /**
@@ -79,14 +84,14 @@ interface SyncStore {
 internal class FileStore(private val books: File) : SyncStore {
     private val status = File(books, SyncFolder.STATUS)
 
-    override fun list() = status.listFiles { file -> file.isFile && isStatusFile(file.name) }.orEmpty()
+    override fun list() = status.listFiles { file -> file.isFile && isOurs(file.name) }.orEmpty()
         .map { file -> SyncStore.Entry(file.name, "${file.lastModified()}:${file.length()}") { file.inputStream() } }
 
-    override fun write(name: String, text: String) {
+    override fun write(name: String, content: ByteArray) {
         if (!status.isDirectory && !status.mkdirs()) throw IOException("cannot create $status")
         val part = File(status, ".$name.tmp")
         part.outputStream().use {
-            it.write(text.toByteArray())
+            it.write(content)
             it.fd.sync()
         }
         if (!part.renameTo(File(status, name))) {
@@ -126,16 +131,17 @@ private class DocumentStore(private val context: Context, private val books: Doc
     private val resolver = context.contentResolver
 
     override fun list(): List<SyncStore.Entry> = books.findFile(SyncFolder.STATUS)?.listFiles().orEmpty().mapNotNull { file ->
-        val name = file.name?.takeIf(::isStatusFile) ?: return@mapNotNull null
+        val name = file.name?.takeIf(::isOurs) ?: return@mapNotNull null
         SyncStore.Entry(name, "${file.lastModified()}:${file.length()}") { resolver.openInputStream(file.uri) }
     }
 
-    override fun write(name: String, text: String) {
+    override fun write(name: String, content: ByteArray) {
+        val type = if (name.endsWith(".jpg")) "image/jpeg" else "application/json"
         val folder = books.findFile(SyncFolder.STATUS) ?: books.createDirectory(SyncFolder.STATUS)
             ?: throw IOException("cannot create the folder")
-        val file = folder.findFile(name) ?: folder.createFile("application/json", name) ?: throw IOException("cannot create $name")
+        val file = folder.findFile(name) ?: folder.createFile(type, name) ?: throw IOException("cannot create $name")
         val output = resolver.openOutputStream(file.uri, "wt") ?: throw IOException("cannot write $name")
-        output.use { it.write(text.toByteArray()) }
+        output.use { it.write(content) }
     }
 
     override fun delete(name: String) = books.findFile(SyncFolder.STATUS)?.findFile(name)?.delete() ?: false
@@ -161,6 +167,6 @@ private class DocumentStore(private val context: Context, private val books: Doc
 }
 
 /** Not the copies that a sync program makes when it finds two versions of a file. */
-private fun isStatusFile(name: String) = STATUS_FILE.matches(name)
+private fun isOurs(name: String) = STATUS_FILE.matches(name) || PictureName.parse(name) != null
 
 private val STATUS_FILE = Regex("[0-9a-f]{8,}\\.json")

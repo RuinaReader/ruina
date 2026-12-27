@@ -94,6 +94,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -194,6 +195,8 @@ import org.eu.nl.syu.yareader.ui.screens.library.MissingBookRoute
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookScreen
 import org.eu.nl.syu.yareader.ui.screens.library.groupBooksBySeries
 import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
+import org.eu.nl.syu.yareader.ui.screens.library.SeriesAction
+import org.eu.nl.syu.yareader.ui.screens.library.SeriesActionDialogs
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewRoute
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewScreen
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
@@ -1028,18 +1031,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     onRemoveBookFromRecent = { bookInfo ->
                                         libraryViewModel.removeBooksFromRecent(listOf(bookInfo))
                                     },
-                                    onDeleteBooks = { books ->
-                                        libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
-                                            if (result.infoDeleteFailed.isNotEmpty()) {
-                                                val dialog = MessageDialog(
-                                                    R.string.error,
-                                                    R.string.failed_to_delete_info_about_following_files_
-                                                )
-                                                dialog.setButton(MessageDialog.StandardButtons.Ok)
-                                                dialog.showDialog(this@LibraryActivity)
-                                            }
-                                        }
-                                    }
+                                    onDeleteBooks = { books -> deleteBooks(libraryViewModel, books) }
                                 )
 
                             }
@@ -1195,12 +1187,16 @@ open class LibraryActivity : AppCompatActivity() {
 
                         composable<SeriesOverviewRoute> { backStackEntry ->
                             val route = backStackEntry.toRoute<SeriesOverviewRoute>()
-                            val loadedSeriesBooks by produceState<List<BookInfo>?>(initialValue = null, route.seriesName, route.firstBookId) {
+                            // It can be renamed on its page
+                            var currentName by rememberSaveable { mutableStateOf(route.seriesName) }
+                            var action by rememberSaveable { mutableStateOf<SeriesAction?>(null) }
+                            val seriesIcons by libraryViewModel.seriesIcons.collectAsState()
+                            val loadedSeriesBooks by produceState<List<BookInfo>?>(initialValue = null, currentName, route.firstBookId) {
                                 value = withContext(Dispatchers.IO) {
                                     val firstBook = route.firstBookId?.takeIf { it > 0L }?.let { bookId ->
                                         mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()
                                     }
-                                    val seriesName = normalizeSeriesName(route.seriesName.ifEmpty { firstBook?.series.orEmpty() })
+                                    val seriesName = normalizeSeriesName(currentName.ifEmpty { firstBook?.series.orEmpty() })
                                     if (seriesName.isEmpty()) {
                                         emptyList()
                                     } else {
@@ -1209,12 +1205,26 @@ open class LibraryActivity : AppCompatActivity() {
                                     }
                                 }
                             }
+                            SeriesActionDialogs(
+                                action = action,
+                                seriesName = currentName,
+                                viewModel = libraryViewModel,
+                                bookCoverManager = mBookCoverManager,
+                                onDeleteBooks = { books -> deleteBooks(libraryViewModel, books) },
+                                onDismiss = { action = null },
+                                onDone = { newName ->
+                                    action = null
+                                    if (newName != null) currentName = newName else navController.popBackStack()
+                                }
+                            )
                             SeriesOverviewScreen(
-                                seriesName = route.seriesName,
+                                seriesName = currentName,
                                 seriesBooks = loadedSeriesBooks,
+                                icon = seriesIcons[currentName],
                                 bookCoverManager = mBookCoverManager,
                                 showIncognitoStrip = showIncognitoStrip,
                                 onBack = { navController.popBackStack() },
+                                onAction = { action = it },
                                 onOpenBook = { book ->
                                     if (book.isGhostBook(this@LibraryActivity)) {
                                         libraryViewModel.showMissingBook(book)
@@ -2658,6 +2668,16 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun normalizeReaderRoutePath(path: String): String {
         return if (path.startsWith("/stream:/")) path.removePrefix("/") else path
+    }
+
+    private fun deleteBooks(libraryViewModel: LibraryViewModel, books: Collection<BookInfo>) {
+        libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
+            if (result.infoDeleteFailed.isNotEmpty()) {
+                val dialog = MessageDialog(R.string.error, R.string.failed_to_delete_info_about_following_files_)
+                dialog.setButton(MessageDialog.StandardButtons.Ok)
+                dialog.showDialog(this)
+            }
+        }
     }
 
     private fun maybeShowTapZoneOverlay(readerView: ReaderView) {

@@ -961,6 +961,57 @@
     <string name="series_start_with">Start with book %1$d</string>
     <string name="series_book_number">Book %1$d</string>
     <string name="series_book_finished">Finished</string>
+    <string name="series_rename">Rename</string>
+    <string name="series_rename_title">Rename series</string>
+    <string name="series_merge">Merge</string>
+    <string name="series_merge_title">Merge the two series?</string>
+    <string name="series_merge_message">There already is a series called “%1$s”. The books of “%2$s” will be added to it.</string>
+    <string name="series_disband">Disband</string>
+    <string name="series_disband_title">Disband “%1$s”?</string>
+    <string name="series_disband_message">The books stay in your library, but they will no longer belong to a series or have a number in it.</string>
+    <string name="series_delete_title">Delete “%1$s”?</string>
+    <plurals name="series_delete_message">
+        <item quantity="one">The %1$d book in this series will be deleted from your library, with its bookmarks and reading history.</item>
+        <item quantity="other">All %1$d books in this series will be deleted from your library, with their bookmarks and reading history.</item>
+    </plurals>
+    <string name="series_icon">Change icon</string>
+    <string name="series_icon_title">Choose an icon</string>
+    <string name="series_icon_from_phone">Picture from phone</string>
+    <string name="series_icon_reset">Use default</string>
+    <string name="series_icon_position_title">Position the picture</string>
+    <string name="series_icon_position_hint">Drag to move it, pinch to zoom</string>
+    <string name="series_icon_zoom">Zoom</string>
+    <string name="series_icon_picture_failed">This picture can’t be opened</string>
+    <string name="series_new">New series</string>
+    <string name="series_new_create">Create</string>
+    <string name="series_new_created">“%1$s” was created</string>
+    <string name="series_new_taken_title">Add to this series?</string>
+    <string name="series_new_taken_message">There already is a series called “%1$s”. The selected books will be added to it.</string>
+    <string name="series_add_books">Add to series</string>
+    <plurals name="series_add_books_hint">
+        <item quantity="one">Choose the series for the selected book</item>
+        <item quantity="other">Choose the series for the %1$d selected books</item>
+    </plurals>
+    <string name="series_books_added">Added to “%1$s”</string>
+    <plurals name="series_found">
+        <item quantity="one">%1$d series found</item>
+        <item quantity="other">%1$d series found</item>
+    </plurals>
+    <plurals name="series_found_new">
+        <item quantity="one">%1$d book looks like the series “%2$s”</item>
+        <item quantity="other">%1$d books look like the series “%2$s”</item>
+    </plurals>
+    <plurals name="series_found_more">
+        <item quantity="one">%1$d book seems to belong to “%2$s”</item>
+        <item quantity="other">%1$d books seem to belong to “%2$s”</item>
+    </plurals>
+    <string name="series_found_open">Look at the books and decide</string>
+    <string name="series_found_title">Do these belong together?</string>
+    <string name="series_found_description">Found by their titles and file names. Nothing changes until you decide.</string>
+    <string name="series_found_accept">Make a series</string>
+    <string name="series_found_add">Add</string>
+    <string name="series_found_decline">No</string>
+    <string name="series_change_failed">The series could not be changed</string>
 
     <!-- Settings -->
     <string name="settings_search_hint">Search the settings</string>

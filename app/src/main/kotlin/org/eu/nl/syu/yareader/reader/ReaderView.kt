@@ -4019,7 +4019,9 @@ class ReaderView : SurfaceView, Recyclable {
     private fun updateBookInfo(updatePath: Boolean) {
         BackgroundThread.ensureBackground()
         val bookInfo: BookInfo = mBookInfo ?: return
+        val stored = if (null != bookInfo.id) BookInfo(bookInfo) else null
         mDoc.updateBookInfo(bookInfo, updatePath, genresCollection)
+        stored?.let { bookInfo.keepSeriesOf(it) }
     }
 
     private fun scheduleUpdateCacheTask() {

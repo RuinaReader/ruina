@@ -34,13 +34,28 @@ class SyncStoreTest {
     fun onlyStatusFilesAreListed() {
         val store = FileStore(temporary.root)
         assertTrue(store.list().isEmpty())
-        store.write("0123456789abcdef.json", "{}")
+        store.write("0123456789abcdef.json", "{}".toByteArray())
         val folder = File(temporary.root, SyncFolder.STATUS)
         File(folder, "0123456789abcdef.sync-conflict-20261226-101010-ABCDEFG.json").writeText("{}")
         File(folder, ".syncthing.0123456789abcdef.json.tmp").writeText("{")
         assertEquals(listOf("0123456789abcdef.json"), store.list().map { it.name })
         assertEquals("{}", store.list().single().read())
         assertTrue("nothing half-written may stay behind", folder.list()!!.none { it == ".0123456789abcdef.json.tmp" })
+    }
+
+    @Test
+    fun picturesAreListedButAreNoStatusFiles() {
+        val store = FileStore(temporary.root)
+        val content = byteArrayOf(1, 2, 3)
+        val name = PictureName("0123456789abcdef", SeriesIconExchange.hashOf(content))
+        store.write("0123456789abcdef.json", "{}".toByteArray())
+        store.write(name.toString(), content)
+        File(File(temporary.root, SyncFolder.STATUS), name.toString().replace(".jpg", ".sync-conflict-20261226-101010-ABCDEFG.jpg")).writeText("x")
+        val picture = store.list().single { !it.isStatus }
+        assertEquals(name, PictureName.parse(picture.name))
+        assertEquals(content.toList(), picture.readBytes()?.toList())
+        assertTrue(store.delete(picture.name))
+        assertEquals(listOf("0123456789abcdef.json"), store.list().map { it.name })
     }
 
     @Test

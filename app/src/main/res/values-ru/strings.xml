@@ -626,6 +626,67 @@
     <string name="series_start_with">Начать с книги %1$d</string>
     <string name="series_book_number">Книга %1$d</string>
     <string name="series_book_finished">Прочитано</string>
+    <string name="series_rename">Название</string>
+    <string name="series_rename_title">Переименовать серию</string>
+    <string name="series_merge">Объединить</string>
+    <string name="series_merge_title">Объединить две серии?</string>
+    <string name="series_merge_message">Серия «%1$s» уже есть. Книги серии «%2$s» будут добавлены в неё.</string>
+    <string name="series_disband">Распустить</string>
+    <string name="series_disband_title">Распустить «%1$s»?</string>
+    <string name="series_disband_message">Книги останутся в библиотеке, но больше не будут относиться к серии и иметь в ней номер.</string>
+    <string name="series_delete_title">Удалить «%1$s»?</string>
+    <plurals name="series_delete_message">
+        <item quantity="one">%1$d книга этой серии будет удалена из библиотеки вместе с закладками и историей чтения.</item>
+        <item quantity="few">%1$d книги этой серии будут удалены из библиотеки вместе с закладками и историей чтения.</item>
+        <item quantity="many">%1$d книг этой серии будут удалены из библиотеки вместе с закладками и историей чтения.</item>
+        <item quantity="other">%1$d книги этой серии будут удалены из библиотеки вместе с закладками и историей чтения.</item>
+    </plurals>
+    <string name="series_icon">Обложка</string>
+    <string name="series_icon_title">Выберите обложку</string>
+    <string name="series_icon_from_phone">Картинка с телефона</string>
+    <string name="series_icon_reset">По умолчанию</string>
+    <string name="series_icon_position_title">Расположите картинку</string>
+    <string name="series_icon_position_hint">Перетащите, чтобы сдвинуть; сведите пальцы, чтобы изменить масштаб</string>
+    <string name="series_icon_zoom">Масштаб</string>
+    <string name="series_icon_picture_failed">Не удалось открыть эту картинку</string>
+    <string name="series_new">Новая серия</string>
+    <string name="series_new_create">Создать</string>
+    <string name="series_new_created">Серия «%1$s» создана</string>
+    <string name="series_new_taken_title">Добавить в эту серию?</string>
+    <string name="series_new_taken_message">Серия «%1$s» уже есть. Выбранные книги будут добавлены в неё.</string>
+    <string name="series_add_books">Добавить в серию</string>
+    <plurals name="series_add_books_hint">
+        <item quantity="one">Выберите серию для %1$d выбранной книги</item>
+        <item quantity="few">Выберите серию для %1$d выбранных книг</item>
+        <item quantity="many">Выберите серию для %1$d выбранных книг</item>
+        <item quantity="other">Выберите серию для %1$d выбранных книг</item>
+    </plurals>
+    <string name="series_books_added">Добавлено в «%1$s»</string>
+    <plurals name="series_found">
+        <item quantity="one">Найдена %1$d серия</item>
+        <item quantity="few">Найдено %1$d серии</item>
+        <item quantity="many">Найдено %1$d серий</item>
+        <item quantity="other">Найдено %1$d серии</item>
+    </plurals>
+    <plurals name="series_found_new">
+        <item quantity="one">%1$d книга похожа на серию «%2$s»</item>
+        <item quantity="few">%1$d книги похожи на серию «%2$s»</item>
+        <item quantity="many">%1$d книг похожи на серию «%2$s»</item>
+        <item quantity="other">%1$d книги похожи на серию «%2$s»</item>
+    </plurals>
+    <plurals name="series_found_more">
+        <item quantity="one">%1$d книга, похоже, из серии «%2$s»</item>
+        <item quantity="few">%1$d книги, похоже, из серии «%2$s»</item>
+        <item quantity="many">%1$d книг, похоже, из серии «%2$s»</item>
+        <item quantity="other">%1$d книги, похоже, из серии «%2$s»</item>
+    </plurals>
+    <string name="series_found_open">Посмотрите на книги и решите</string>
+    <string name="series_found_title">Это одна серия?</string>
+    <string name="series_found_description">Найдено по названиям и именам файлов. Пока вы не решите, ничего не изменится.</string>
+    <string name="series_found_accept">Создать серию</string>
+    <string name="series_found_add">Добавить</string>
+    <string name="series_found_decline">Нет</string>
+    <string name="series_change_failed">Не удалось изменить серию</string>
 
     <!-- Settings -->
     <string name="settings_search_hint">Поиск по настройкам</string>
