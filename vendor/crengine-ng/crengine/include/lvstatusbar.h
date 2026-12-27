@@ -169,6 +169,9 @@ private:
     bool m_isConfigured;
     bool m_showsProgress;
     bool m_showsChapterMarks;
+    bool m_showsRibbon;
+    /// What is in the centre moves aside for a camera there. Otherwise the whole bar goes below it
+    bool m_goesBesideCamera;
     /// In percents, 100 is usual
     int m_thickness;
     int m_lineThickness;
@@ -185,6 +188,7 @@ private:
     Pieces makePieces(Slot slot, const Content& content, const LVFontRef& font) const;
     void fitPieces(Pieces* groups, int count, int room, int gap, const LVFontRef& font) const;
     static bool dropName(Pieces* groups, int count);
+    void moveCenterAside(Pieces* groups, int leftRoom, int rightRoom, int em) const;
     void drawPieces(LVDrawBuf& buf, const Pieces& pieces, int x, int baseline, const Content& content,
                     const LVFontRef& font, lUInt32 textColor, lUInt32 softColor) const;
     void drawProgress(LVDrawBuf& buf, const Row& row, int y, bool atTop, int em, double from, double to,

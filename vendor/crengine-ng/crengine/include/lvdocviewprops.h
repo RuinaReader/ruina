@@ -71,6 +71,8 @@
 #define PROP_STATUS_ITEMS_CENTER        "window.status.items.center"
 #define PROP_STATUS_ITEMS_RIGHT         "window.status.items.right"
 #define PROP_STATUS_PROGRESS_LINE       "window.status.progress.line"
+#define PROP_STATUS_PROGRESS_RIBBON     "window.status.progress.ribbon"
+#define PROP_STATUS_BESIDE_CAMERA       "window.status.beside.camera"
 // The empty space around the text and how thick the line is, in percents of what is usual
 #define PROP_STATUS_THICKNESS           "window.status.thickness"
 #define PROP_STATUS_LINE_THICKNESS      "window.status.progress.thickness"

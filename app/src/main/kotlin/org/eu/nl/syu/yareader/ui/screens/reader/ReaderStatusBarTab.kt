@@ -19,6 +19,8 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
 import android.graphics.Typeface
+import android.os.Build
+import android.view.View
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,6 +62,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -83,6 +86,7 @@ import kotlin.math.roundToInt
 
 /** Where the bar is, as the engine counts it: not at all, above the text or below it. */
 private val POSITIONS = listOf(R.string.status_bar_off, R.string.top, R.string.bottom)
+private const val POSITION_TOP = 1
 private const val POSITION_BOTTOM = 2
 
 /** Nobody can tell finer steps apart. */
@@ -151,6 +155,12 @@ internal fun ReaderStatusBarTab(
                 )
             }
         }
+        if (position == POSITION_TOP && layout.center.isNotEmpty() && hasCameraInTheMiddle(LocalView.current)) {
+            LabeledSwitch(
+                label = stringResource(R.string.status_bar_beside_camera),
+                checked = props.getBool(PropNames.Engine.PROP_STATUS_BESIDE_CAMERA, true)
+            ) { checked -> onCommit { setBool(PropNames.Engine.PROP_STATUS_BESIDE_CAMERA, checked) } }
+        }
         if (StatusBarItem.CLOCK in layout) {
             LabeledSwitch(
                 label = stringResource(R.string.status_bar_12_hours),
@@ -165,6 +175,10 @@ internal fun ReaderStatusBarTab(
                 label = stringResource(R.string.status_chapter_marks),
                 checked = props.getBool(PropNames.Engine.PROP_STATUS_CHAPTER_MARKS, true)
             ) { checked -> onCommit { setBool(PropNames.Engine.PROP_STATUS_CHAPTER_MARKS, checked) } }
+            LabeledSwitch(
+                label = stringResource(R.string.status_bar_progress_ribbon),
+                checked = props.getBool(PropNames.Engine.PROP_STATUS_PROGRESS_RIBBON, true)
+            ) { checked -> onCommit { setBool(PropNames.Engine.PROP_STATUS_PROGRESS_RIBBON, checked) } }
         }
         Sizes(props, hasLine, onCommit)
         if (fontFaces.isNotEmpty()) {
@@ -176,6 +190,15 @@ internal fun ReaderStatusBarTab(
                 onSelect = { onCommit { setProperty(PropNames.Engine.PROP_STATUS_FONT_FACE, fontFaces[it]) } }
             )
         }
+    }
+}
+
+/** As the engine sees it. Only there the bar has to go around it: from a camera at the side it keeps clear anyway. */
+private fun hasCameraInTheMiddle(view: View): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    val width = view.rootView.width
+    return view.display?.cutout?.boundingRects.orEmpty().any {
+        it.top <= 0 && it.right >= width / 3 && it.left <= width * 2 / 3
     }
 }
 
@@ -297,6 +320,8 @@ private fun BarPreview(
     val family = remember(face) { ReaderFonts.sample(context, face) ?: FontFamily(Typeface.create(face, Typeface.NORMAL)) }
     val isTwelveHours = props.getBool(PropNames.Engine.PROP_SHOW_TIME_12HOURS, false)
 
+    val hasRibbon = props.getBool(PropNames.Engine.PROP_STATUS_PROGRESS_RIBBON, true)
+
     val line = @Composable {
         if (hasLine) {
             Spacer(
@@ -306,7 +331,7 @@ private fun BarPreview(
                     val top = (size.height - stroke) / 2
                     drawRect(ink.copy(alpha = .28f), Offset(0f, top), Size(size.width, stroke))
                     drawRect(ink.copy(alpha = .7f), Offset(0f, top), Size(read, stroke))
-                    drawPath(ribbon(Offset(read, 0f), Size(4.dp.toPx(), size.height)), accent)
+                    if (hasRibbon) drawPath(ribbon(Offset(read, 0f), Size(4.dp.toPx(), size.height)), accent)
                 }
             )
         }

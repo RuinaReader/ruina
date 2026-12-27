@@ -200,6 +200,8 @@ LVStatusBar::LVStatusBar()
         : m_isConfigured(false)
         , m_showsProgress(true)
         , m_showsChapterMarks(true)
+        , m_showsRibbon(true)
+        , m_goesBesideCamera(true)
         , m_thickness(100)
         , m_lineThickness(100)
         , m_sideMargin(0) {
@@ -208,6 +210,7 @@ LVStatusBar::LVStatusBar()
 bool LVStatusBar::isProperty(const lString8& name) {
     static const char* const names[] = {
         PROP_STATUS_ITEMS_LEFT, PROP_STATUS_ITEMS_CENTER, PROP_STATUS_ITEMS_RIGHT, PROP_STATUS_PROGRESS_LINE,
+        PROP_STATUS_PROGRESS_RIBBON, PROP_STATUS_BESIDE_CAMERA,
         PROP_STATUS_THICKNESS, PROP_STATUS_LINE_THICKNESS, PROP_STATUS_MARGIN_SIDE, PROP_STATUS_CHAPTER_LEFT_FORMAT
     };
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
@@ -236,6 +239,8 @@ void LVStatusBar::configure(const CRPropRef& props) {
     }
     m_showsProgress = props->getBoolDef(PROP_STATUS_PROGRESS_LINE, true);
     m_showsChapterMarks = props->getBoolDef(PROP_STATUS_CHAPTER_MARKS, true);
+    m_showsRibbon = props->getBoolDef(PROP_STATUS_PROGRESS_RIBBON, true);
+    m_goesBesideCamera = props->getBoolDef(PROP_STATUS_BESIDE_CAMERA, true);
     m_sideMargin = std::max(props->getIntDef(PROP_STATUS_MARGIN_SIDE, 0), 0);
     m_thickness = std::min(std::max(props->getIntDef(PROP_STATUS_THICKNESS, 100), 0), 1000);
     m_lineThickness = std::min(std::max(props->getIntDef(PROP_STATUS_LINE_THICKNESS, 100), 10), 1000);
@@ -319,7 +324,7 @@ LVStatusBar::Row LVStatusBar::layOutPage(const View& view, int pageNumber, int e
             row.left = cutout.right + gap;
         } else if (cutout.left > page.right - third) {
             row.right = cutout.left - gap;
-        } else if (m_slots[CENTER].empty() && hasRoomBeside) {
+        } else if ((m_slots[CENTER].empty() || m_goesBesideCamera) && hasRoomBeside) {
             row.cutLeft = cutout.left - gap;
             row.cutRight = cutout.right + gap;
             cutDepth = depth;
@@ -491,6 +496,33 @@ bool LVStatusBar::dropName(Pieces* groups, int count) {
     return false;
 }
 
+/// Puts the centre next to the camera, at the side with fewer things. That depends on the settings and
+/// not on widths, or the title would jump from one side to the other between pages
+void LVStatusBar::moveCenterAside(Pieces* groups, int leftRoom, int rightRoom, int em) const {
+    if (groups[CENTER].empty())
+        return;
+    int fixedWidths[SLOT_COUNT] = { 0, 0, 0 };
+    for (int slot = 0; slot < SLOT_COUNT; slot++) {
+        for (size_t i = 0; i < groups[slot].size(); i++)
+            fixedWidths[slot] += groups[slot][i].gap + (groups[slot][i].canShrink() ? 0 : groups[slot][i].width);
+    }
+    const bool fitsLeft = fixedWidths[LEFT] + em + fixedWidths[CENTER] <= leftRoom;
+    const bool fitsRight = fixedWidths[RIGHT] + em + fixedWidths[CENTER] <= rightRoom;
+    bool goesLeft = m_slots[LEFT].size() <= m_slots[RIGHT].size();
+    if (fitsLeft != fitsRight)
+        goesLeft = fitsLeft;
+    Pieces& first = groups[goesLeft ? LEFT : CENTER];
+    Pieces& second = groups[goesLeft ? CENTER : RIGHT];
+    if (!first.empty() && !second.empty()) {
+        second[0].gap = scaled(em, 1.0);
+        second[0].hasDot = true;
+    }
+    Pieces all(first);
+    all.insert(all.end(), second.begin(), second.end());
+    groups[CENTER].clear();
+    groups[goesLeft ? LEFT : RIGHT].swap(all);
+}
+
 void LVStatusBar::drawPieces(LVDrawBuf& buf, const Pieces& pieces, int x, int baseline, const Content& content,
                              const LVFontRef& font, lUInt32 textColor, lUInt32 softColor) const {
     const int em = font->getSize();
@@ -545,7 +577,7 @@ void LVStatusBar::drawProgress(LVDrawBuf& buf, const Row& row, int y, bool atTop
             buf.FillRect(x, y, x + markWidth, y + height, x < readEnd ? readColor : unreadColor);
         }
     }
-    if (local >= 0 && local <= 1) {
+    if (m_showsRibbon && local >= 0 && local <= 1) {
         const double half = std::max(em * RIBBON_WIDTH, 4.0) / 2;
         drawRibbon(buf, std::min(std::max((double)readEnd, row.left + half), row.right - half), y, height, atTop, em, colors.accent);
     }
@@ -577,6 +609,7 @@ void LVStatusBar::draw(LVDrawBuf& buf, const View& view, int pageNumber, const C
     // Long names get what the rest leaves. Beside a camera each group has its own side of it
     const bool isCut = row.cutRight > row.cutLeft;
     if (isCut) {
+        moveCenterAside(pieces, row.cutLeft - row.left, row.right - row.cutRight, em);
         fitPieces(&pieces[LEFT], 1, row.cutLeft - row.left, gap, font);
         fitPieces(&pieces[RIGHT], 1, row.right - row.cutRight, gap, font);
     } else {

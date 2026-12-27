@@ -455,6 +455,12 @@ object PropNames {
         // Show a line with the read part of the book in running title: boolean
         const val PROP_STATUS_PROGRESS_LINE = "window.status.progress.line"
 
+        // Mark the open page on that line with a small ribbon: boolean
+        const val PROP_STATUS_PROGRESS_RIBBON = "window.status.progress.ribbon"
+
+        // If there is a camera in the middle, put what is in the centre next to it, instead of all below it: boolean
+        const val PROP_STATUS_BESIDE_CAMERA = "window.status.beside.camera"
+
         // Thickness of the running title, that is the space around its text: integer, in percents of what is usual
         const val PROP_STATUS_THICKNESS = "window.status.thickness"
 

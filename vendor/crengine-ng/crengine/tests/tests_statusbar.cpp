@@ -212,7 +212,9 @@ TEST_F(StatusBarTests, keepsClearOfCornersAndCamera) {
     };
     for (int atTop = 0; atTop < 2; atTop++) {
         for (int margin = 0; margin <= 50; margin += 25) {
-            for (size_t i = 0; i < sizeof(layouts) / sizeof(layouts[0]); i++) {
+            for (size_t n = 0; n < 2 * sizeof(layouts) / sizeof(layouts[0]); n++) {
+                const size_t i = n / 2;
+                m_props->setBool(PROP_STATUS_BESIDE_CAMERA, n % 2 != 0);
                 m_view.atTop = atTop != 0;
                 m_view.marginLeft = m_view.marginRight = margin;
                 setItems(layouts[i][0], layouts[i][1], layouts[i][2]);
@@ -252,6 +254,7 @@ TEST_F(StatusBarTests, staysWithinItsHeight) {
 
 TEST_F(StatusBarTests, centersTheTitle) {
     m_props->setBool(PROP_STATUS_PROGRESS_LINE, false);
+    m_props->setBool(PROP_STATUS_BESIDE_CAMERA, false);
     setItems("clock,battery,battery.percent", "title", "page");
     draw();
     // Between what is at the left and at the right, so without them
@@ -312,10 +315,56 @@ TEST_F(StatusBarTests, lineIsAsThickAsTheReaderLikes) {
 }
 
 TEST_F(StatusBarTests, needsNoRoomForTheCameraAtTheOtherEdge) {
+    m_props->setBool(PROP_STATUS_BESIDE_CAMERA, false);
     setItems("clock", "title", "page");
     const int withCamera = m_bar.getHeight(m_view, m_font);
     m_view.atTop = false;
     EXPECT_LT(m_bar.getHeight(m_view, m_font), withCamera);
+}
+
+/// The room at both sides of the camera is not left empty because of a title in the centre
+TEST_F(StatusBarTests, movesTheCenterBesideTheCamera) {
+    m_props->setBool(PROP_STATUS_PROGRESS_LINE, false);
+    m_content.texts[LVStatusBar::TITLE] = cs32("The Extraordinary and Entirely True History of the Lighthouse");
+    const lvRect& camera = m_shape.cutouts[0];
+    const lvRect left(0, 0, camera.left, HEIGHT);
+    const lvRect right(camera.right, 0, WIDTH, HEIGHT);
+    m_props->setBool(PROP_STATUS_BESIDE_CAMERA, false);
+    setItems("clock,battery,battery.percent", "", "page");
+    draw();
+    const lvRect clock = inkIn(left);
+    const lvRect page = inkIn(right);
+    setItems("clock,battery,battery.percent", "title", "page");
+    const int below = m_bar.getHeight(m_view, m_font);
+    m_props->setBool(PROP_STATUS_BESIDE_CAMERA, true);
+    setItems("clock,battery,battery.percent", "title", "page");
+    EXPECT_LT(m_bar.getHeight(m_view, m_font), below - 40);
+    draw();
+    EXPECT_EQ(0, hiddenInk());
+    EXPECT_LT(ink().top, camera.bottom);
+    // At the side with fewer things, and the others stay where they are
+    EXPECT_EQ(clock.right, inkIn(left).right);
+    EXPECT_LT(inkIn(right).left, page.left - 100);
+    EXPECT_EQ(page.right, inkIn(right).right);
+    setItems("clock", "title", "battery,battery.percent,page");
+    draw();
+    EXPECT_GT(inkIn(left).right, clock.right);
+    EXPECT_EQ(0, hiddenInk());
+}
+
+TEST_F(StatusBarTests, ribbonCanBeLeftOut) {
+    for (int shows = 0; shows < 2; shows++) {
+        m_props->setBool(PROP_STATUS_PROGRESS_RIBBON, shows != 0);
+        setItems("", "", "");
+        draw();
+        int count = 0;
+        const lvRect all = ink();
+        for (int y = all.top; y < all.bottom; y++) {
+            for (int x = all.left; x < all.right; x++)
+                count += (m_buf->GetPixel(x, y) & 0xFFFFFF) == ACCENT;
+        }
+        EXPECT_EQ(shows != 0, count > 0);
+    }
 }
 
 TEST_F(StatusBarTests, leavesOutTheAuthorWhenThereIsNoRoom) {
@@ -400,6 +449,7 @@ TEST(StatusBarInDocumentTests, textGivesWay) {
     LVScreenShape shape;
     shape.cutouts.push_back(lvRect(280, 0, 320, 60));
     props->setString(PROP_STATUS_ITEMS_CENTER, "page");
+    props->setBool(PROP_STATUS_BESIDE_CAMERA, false);
     view.propsApply(props);
     view.setScreenShape(shape);
     EXPECT_GT(view.getPageHeaderHeight(), larger);
