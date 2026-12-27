@@ -428,6 +428,10 @@ int LVTextFileBase::ReadChars(lChar32* buf, int maxsize) {
         case ce_euc_jis: {
             // based on ICONV code, gbk.h
             for (; count < maxsize - 1; count++) {
+                if (m_buf_pos >= m_buf_len) {
+                    checkEof();
+                    return count;
+                }
                 lUInt16 ch = m_buf[m_buf_pos++];
                 lUInt16 res = 0;
                 if (ch < 0x80) {

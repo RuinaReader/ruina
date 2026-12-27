@@ -358,7 +358,7 @@ bool ldomXPointer::getRect(lvRect& rect, bool extended, bool adjusted) const {
                                 lUInt16 w[512];
                                 lUInt8 flg[512];
                                 lString32 str = node->getText();
-                                if (offset == word->u.t.start && str.empty()) {
+                                if ((offset == word->u.t.start && str.empty()) || (int)word->u.t.start + (int)word->u.t.len > str.length()) {
                                     rect.left = word->x + rc.left + frmline->x;
                                     rect.top = rc.top + frmline->y;
                                     rect.right = rect.left + 1;
@@ -527,7 +527,7 @@ bool ldomXPointer::getRect(lvRect& rect, bool extended, bool adjusted) const {
                         //     <div><span> <a id="someId"/>Anciens </span> <b>...
                         // and offset=0, word->u.t.start=0, word->u.t.len=8 .
                         // We can just do as in the first 'if'.
-                        if (offset == word->u.t.start && str.empty()) {
+                        if ((offset == word->u.t.start && str.empty()) || (int)word->u.t.start + (int)word->u.t.len > str.length()) {
                             rect.left = word->x + rc.left + frmline->x;
                             rect.top = rc.top + frmline->y;
                             rect.right = rect.left + 1;
