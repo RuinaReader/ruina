@@ -138,6 +138,7 @@ import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ArrivalCard
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
+import org.eu.nl.syu.yareader.ui.components.KeepFullscreen
 import org.eu.nl.syu.yareader.reader.StatusBarItem
 import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
@@ -756,6 +757,7 @@ fun ReaderScreen(
                     properties = sheetProperties,
                     dragHandle = null
                 ) {
+                    KeepFullscreen(isFullscreen)
                     // The reader only knows its page while it holds a picture of it. The engine always knows
                     var position by remember { mutableStateOf(onRequestGoState()?.takeIf { it.second > 0 }) }
                     LaunchedEffect(Unit) { if (position == null) position = onLoadPosition() }
@@ -866,6 +868,7 @@ fun ReaderScreen(
 
             if (showReaderToc) {
                 ModalBottomSheet(onDismissRequest = { showReaderToc = false }, properties = sheetProperties) {
+                    KeepFullscreen(isFullscreen)
                     ReaderTocSheet(
                         entries = tocEntries,
                         currentPage = tocCurrentPage,
@@ -880,6 +883,7 @@ fun ReaderScreen(
 
             if (showReaderGo) {
                 ModalBottomSheet(onDismissRequest = { showReaderGo = false }, properties = sheetProperties) {
+                    KeepFullscreen(isFullscreen)
                     val scope = rememberCoroutineScope()
                     ReaderGoSheet(
                         currentPage = goCurrentPage,
@@ -923,6 +927,7 @@ fun ReaderScreen(
                     },
                     properties = sheetProperties
                 ) {
+                    KeepFullscreen(isFullscreen)
                     ReaderTtsSheet(
                         state = ttsState,
                         onPlayPause = onTtsPlay,
@@ -948,6 +953,7 @@ fun ReaderScreen(
                     scrimColor = Color.Transparent,
                     dragHandle = null
                 ) {
+                    KeepFullscreen(isFullscreen)
                     val snapshot = styleSnapshot
                     if (snapshot != null) {
                         // An edge, as the sheet has the colour of the page
