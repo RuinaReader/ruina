@@ -175,7 +175,8 @@ internal fun SeriesActionDialogs(
     val context = LocalContext.current
     val allBooks by viewModel.allBooks.collectAsState()
     val icons by viewModel.seriesIcons.collectAsState()
-    val library = remember(allBooks) { groupBooksBySeries(allBooks) }
+    // This is always in the composition, and grouping a large library takes a while
+    val library = remember(allBooks, action == null) { if (action == null) emptyMap() else groupBooksBySeries(allBooks) }
     val books = library[seriesName].orEmpty()
     var pictureUri by rememberSaveable { mutableStateOf<String?>(null) }
     val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->

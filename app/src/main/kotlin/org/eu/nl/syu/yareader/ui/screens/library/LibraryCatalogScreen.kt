@@ -274,7 +274,10 @@ fun LibraryCatalogScreen(
     // One series on its own can be changed as a whole
     val selectedSeries = selectedEntries.singleOrNull()?.seriesName
 
-    val hasSeriesToAddTo = remember(allBooks, selectedBooks) { seriesToAddTo(allBooks, selectedBooks).isNotEmpty() }
+    val hasSeriesToAddTo = remember(allBooks, selectedBooks) {
+        // Without a selection nobody asks, and this has to look at the whole library
+        selectedBooks.isNotEmpty() && seriesToAddTo(allBooks, selectedBooks).isNotEmpty()
+    }
 
     SeriesActionDialogs(
         action = seriesAction,
