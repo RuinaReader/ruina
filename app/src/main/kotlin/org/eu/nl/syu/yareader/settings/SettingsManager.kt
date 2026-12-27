@@ -307,32 +307,19 @@ class SettingsManager(var context: Context) {
         }
     }
 
-    private fun saveSettings(): Boolean {
-        val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        val oldProps = SRProperties()
-        for ((key, value) in appPrefs.all) {
-            oldProps.setProperty(key, value?.toString() ?: "")
-        }
-        val editor = appPrefs.edit()
-        var removedCount = 0
-        var changedCount = 0
-        // Find unused items to remove
-        for (oldKey in oldProps.keys) {
-            if (!properties.keys.contains(oldKey)) {
-                editor.remove(oldKey.toString())
-                removedCount++
-            }
-        }
-        // Set changed props
-        for (entry in properties.entries) {
-            if (oldProps.getProperty(entry.key.toString()) != properties.getProperty(entry.key.toString())) {
-                editor.putString(entry.key.toString(), entry.value.toString())
-                changedCount++
-            }
-        }
+    /**
+     * Saves only what is different from [old]. This may be an old copy: other parts of the app save settings on their own,
+     * and writing all of them would undo that.
+     */
+    private fun saveChanges(old: SRProperties, new: SRProperties): Boolean {
+        val changed = new.diff(old)
+        val removed = old.keys.filter { !new.containsKey(it) }
+        val editor = context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
+        for (key in removed) editor.remove(key.toString())
+        for ((key, value) in changed) editor.putString(key.toString(), value.toString())
         val res = editor.commit()
         if (res)
-            log.verbose("Settings saved, removed $removedCount items, changed $changedCount items")
+            log.verbose("Settings saved, removed ${removed.size} items, changed ${changed.size} items")
         else
             log.error("Failed to save settings")
         return res
@@ -349,7 +336,7 @@ class SettingsManager(var context: Context) {
             return
         val oldAppProperties: SRProperties = properties
         properties = SRProperties(newSettings)
-        saveSettings()
+        saveChanges(oldAppProperties, properties)
         if (notify)
             onSettingsChangeListener?.onSettingsChanged(properties, oldAppProperties)
     }
