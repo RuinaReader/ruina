@@ -66,11 +66,19 @@ void crSetFileToRemoveOnFatalError(const char* filename) {
 static struct sigaction old_sa[NSIG];
 
 void cr_sigaction(int signal, siginfo_t* info, void* reserved) {
-    CR_UNUSED2(info, reserved);
     if (file_to_remove_on_crash[0])
         unlink(file_to_remove_on_crash);
     CRLog::error("cr_sigaction(%d)", signal);
-    old_sa[signal].sa_handler(signal);
+    const struct sigaction& old = old_sa[signal];
+    if ((old.sa_flags & SA_SIGINFO) != 0 && old.sa_sigaction != NULL) {
+        // On Android this one writes the crash report, and it needs all three
+        old.sa_sigaction(signal, info, reserved);
+    } else if (old.sa_handler == SIG_DFL) {
+        // Our handler is gone already (SA_RESETHAND)
+        raise(signal);
+    } else if (old.sa_handler != SIG_IGN) {
+        old.sa_handler(signal);
+    }
 }
 #endif
 
@@ -83,7 +91,8 @@ void crSetSignalHandler() {
     struct sigaction handler;
     memset(&handler, 0, sizeof(handler));
     handler.sa_sigaction = cr_sigaction;
-    handler.sa_flags = SA_RESETHAND;
+    // SA_ONSTACK: after a stack overflow there is no other place to run
+    handler.sa_flags = SA_RESETHAND | SA_SIGINFO | SA_ONSTACK;
 #define CATCHSIG(X) sigaction(X, &handler, &old_sa[X])
     CATCHSIG(SIGILL);
     CATCHSIG(SIGABRT);
@@ -92,6 +101,9 @@ void crSetSignalHandler() {
     CATCHSIG(SIGSEGV);
     //CATCHSIG(SIGSTKFLT);
     CATCHSIG(SIGPIPE);
+    // Not a crash if the application ignores it, like all on Android do
+    if ((old_sa[SIGPIPE].sa_flags & SA_SIGINFO) == 0 && old_sa[SIGPIPE].sa_handler == SIG_IGN)
+        sigaction(SIGPIPE, &old_sa[SIGPIPE], NULL);
 #endif // _LINUX
 }
 
