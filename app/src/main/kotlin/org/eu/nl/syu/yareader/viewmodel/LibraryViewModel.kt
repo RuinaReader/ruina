@@ -29,11 +29,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -657,7 +660,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private fun changeSeries(onComplete: (Boolean) -> Unit, change: suspend () -> Boolean) {
         viewModelScope.launch {
-            val isDone = DeviceSync.holdingAll(getApplication(), change)
+            val isDone = DeviceSync.holdingAll(getApplication()) { change().also { _seriesChanges.tryEmit(Unit) } }
             // Whoever asks for the books of the series next must not get the old ones
             refreshLibraryData()
             onComplete(isDone)
@@ -692,5 +695,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         super.onCleared()
         dbServiceAccessor.unbind()
+    }
+
+    companion object {
+        private val _seriesChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+        /** Emits when the user has changed series, in whichever window of the app. */
+        val seriesChanges: SharedFlow<Unit> = _seriesChanges.asSharedFlow()
     }
 }

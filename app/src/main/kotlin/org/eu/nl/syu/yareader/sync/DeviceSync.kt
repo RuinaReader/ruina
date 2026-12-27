@@ -252,6 +252,10 @@ object DeviceSync {
         @Volatile
         var fingerprint: String? = null
 
+        /** The book isn't used any more, but is still being saved. */
+        @Volatile
+        internal var isBeingSaved = false
+
         internal fun isOf(book: BookInfo): Boolean {
             fingerprint?.let { return it == book.fileInfo.fingerprint }
             if (path.startsWith(ANY_BOOK)) return true // also an address like "content://…"
@@ -271,6 +275,7 @@ object DeviceSync {
     /** Call it on the main thread, after whoever used the book has begun to save it. */
     fun releaseWhenSaved(context: Context, hold: Hold) {
         val app = context.applicationContext
+        hold.isBeingSaved = true
         scope.launch {
             val database = DBServiceAccessor(app as ContextWrapper)
             try {
@@ -293,6 +298,8 @@ object DeviceSync {
     suspend fun <T> holdingAll(context: Context, change: suspend () -> T): T {
         val hold = hold(ANY_BOOK)
         try {
+            // A book that was closed just now is saved as it was before the change, so that has to come first
+            withTimeoutOrNull(SAVE_TIMEOUT_MS) { while (isAnyBeingSaved()) delay(SAVE_CHECK_MS) }
             return change()
         } finally {
             release(context.applicationContext, hold)
@@ -309,6 +316,8 @@ object DeviceSync {
 
     /** Books or series are being changed all at once, or were at any time since the exchange began. */
     private fun isLibraryHeld(): Boolean = synchronized(holds) { recentHolds.any { it.path == ANY_BOOK } }
+
+    private fun isAnyBeingSaved(): Boolean = synchronized(holds) { holds.any { it.isBeingSaved } }
 
     private fun openInReader(): Boolean = synchronized(holds) { holds.any { it.isReader } }
 
@@ -642,4 +651,5 @@ object DeviceSync {
     private const val ANY_BOOK = "content:"
     private const val REQUEST_DELAY_MS = 700L
     private const val SAVE_TIMEOUT_MS = 10_000L
+    private const val SAVE_CHECK_MS = 50L
 }

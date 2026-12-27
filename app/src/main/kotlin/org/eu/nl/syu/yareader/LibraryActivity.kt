@@ -2121,6 +2121,15 @@ open class LibraryActivity : AppCompatActivity() {
 
         Utils.retrieveAndUseDPI(this)
 
+        // Another window can show the library while a book is open in this one
+        lifecycleScope.launch {
+            LibraryViewModel.seriesChanges.collect {
+                val readerView = mRouteReaderView ?: return@collect
+                val bookId = readerView.getBookInfo()?.id ?: return@collect
+                mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()?.let(readerView::applyChangedSeries)
+            }
+        }
+
         lifecycleScope.launch {
             log.info("startup sequence begin")
             var cachePreloadJob: Job? = null

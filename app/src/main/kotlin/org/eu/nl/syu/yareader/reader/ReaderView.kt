@@ -3264,6 +3264,16 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
+    /**
+     * Tells the reader what the library says about the series of the open book now. It would save the old one again.
+     */
+    fun applyChangedSeries(stored: BookInfo) {
+        val current = mBookInfo ?: return
+        if (current.id == null || current.id != stored.id) return
+        current.series = stored.series
+        current.seriesNumber = stored.seriesNumber
+    }
+
     /** The status bar shows what the library says about the book, which can differ from what is in the file. */
     private fun showBookDetails(bookInfo: BookInfo) =
         mDoc.setShownDetails(bookInfo.title.orEmpty(), BookInfo.formatAuthors(bookInfo.authors?.sorted()))
