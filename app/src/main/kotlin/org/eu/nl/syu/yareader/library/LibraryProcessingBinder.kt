@@ -52,7 +52,10 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
         Excluded,
 
         /** Not added because it is encrypted. */
-        Encrypted
+        Encrypted,
+
+        /** A download ticket that no extension could redeem for its book. */
+        TicketFailed
     }
 
     enum class ErrorStatus {

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extensions_title">Расширения</string>
+    <string name="extensions_summary">Установка, включение и настройка дополнений .yarx</string>
+    <string name="extensions_install_from_file">Установить из файла</string>
+    <string name="extensions_install_from_file_summary">Выберите файл расширения .yarx на устройстве</string>
+    <string name="extensions_installed">Установленные</string>
+    <string name="extensions_empty_title">Нет установленных расширений</string>
+    <string name="extensions_empty_message">Расширения — это небольшие дополнения, которые работают с выделенным текстом, книгами или чтением вслух. Они хранятся в файлах с расширением .yarx.</string>
+    <string name="extensions_reading_file">Чтение расширения…</string>
+
+    <string name="extension_toggle_cd">Включить или отключить «%1$s»</string>
+    <string name="extension_version_author">%1$s · %2$s</string>
+    <string name="extension_install_title">Установить «%1$s»?</string>
+    <string name="extension_update_title">Обновить «%1$s»?</string>
+    <string name="extension_install_button">Установить</string>
+    <string name="extension_update_button">Обновить</string>
+    <string name="extension_update_version">Версия %1$s → %2$s</string>
+    <string name="extension_version_only">Версия %1$s</string>
+    <string name="extension_author">Автор: %1$s</string>
+    <string name="extension_abilities_heading">Что оно может делать</string>
+    <string name="extension_ability_new">Новое</string>
+    <string name="extension_ability_selection">Видеть выделенный вами текст</string>
+    <string name="extension_ability_book">Видеть сведения о книге и сколько вы прочитали</string>
+    <string name="extension_ability_speech">Видеть и изменять текст перед чтением вслух</string>
+    <string name="extension_ability_clipboard">Копировать текст в буфер обмена</string>
+    <string name="extension_ability_share">Делиться текстом с другими приложениями</string>
+    <string name="extension_ability_links">Открывать ссылки</string>
+    <string name="extension_ability_books">Читать зашифрованные книги и записывать расшифрованные копии</string>
+    <string name="extension_ability_tickets">Получать книги по файлам загрузки, например .acsm</string>
+    <string name="extension_ability_network">Пользоваться интернетом</string>
+    <string name="extension_ability_none">Работает только со своими настройками и действиями здесь</string>
+    <string name="extension_internet_note">Это расширение может пользоваться интернетом. Всё, что оно здесь видит, и файлы, выбранные в его настройках, оно может отправить на эти серверы:</string>
+    <string name="extension_downloads_note">Ещё оно может загрузить файл книги с перечисленных ниже серверов. Скрипт узнаёт только, удалось ли это, но в адресе запроса может передать им немного текста:</string>
+    <string name="extension_download_any">Любой сервер</string>
+    <string name="extension_internet_links_note">Кроме того, через открытую им ссылку текст может попасть на любой другой сайт.</string>
+    <string name="extension_host_any">Любой сервер в интернете</string>
+    <string name="extension_host_ticket">Сервер, указанный в файле, который вы открываете</string>
+    <string name="extension_host_below">Любой сервер внутри %1$s</string>
+    <string name="extension_no_internet_note">У этого расширения нет доступа к интернету.</string>
+    <string name="extension_no_internet_links_note">У этого расширения нет собственного доступа к интернету, но если разрешено открывать ссылки, через них текст может попасть на сайт.</string>
+    <string name="extension_trust_warning">Устанавливайте только те расширения, которым вы доверяете.</string>
+
+    <string name="extension_error_invalid_title">Неподходящее расширение</string>
+    <string name="extension_error_invalid_message">Этот файл не является расширением, которое может использовать YAReader.</string>
+    <string name="extension_error_read_title">Не удалось открыть файл</string>
+    <string name="extension_error_read_message">Не удалось прочитать файл расширения.</string>
+    <string name="extension_error_install_title">Не удалось установить расширение</string>
+    <string name="extension_error_install_message">Проверьте, достаточно ли свободного места на устройстве, и попробуйте ещё раз.</string>
+    <string name="extension_error_no_picker_title">Нет приложения для выбора файлов</string>
+    <string name="extension_error_no_picker_message">Установите файловый менеджер и попробуйте ещё раз.</string>
+
+    <string name="extension_enabled">Включено</string>
+    <string name="extension_section_settings">Настройки</string>
+    <string name="extension_section_actions">Действия</string>
+    <string name="extension_section_abilities">Что оно может делать</string>
+    <string name="extension_number_range">Допустимые значения: от %1$d до %2$d</string>
+    <string name="extension_number_invalid">Введите целое число от %1$d до %2$d</string>
+    <string name="extension_text_too_long">Текст не может быть длиннее %1$d символов</string>
+    <string name="extension_file_too_big">Файл не может быть больше %1$s</string>
+    <string name="extension_file_error">Не удалось сохранить файл.</string>
+    <string name="extension_file_clear_cd">Убрать файл «%1$s»</string>
+    <string name="extension_file_clear_error">Не удалось убрать файл.</string>
+    <string name="extension_save">Сохранить</string>
+    <string name="extension_reset_settings">Сбросить настройки</string>
+    <string name="extension_reset_settings_summary">Вернуть значения по умолчанию</string>
+    <string name="extension_reset_confirm_title">Сбросить настройки?</string>
+    <string name="extension_reset_confirm_message">Вернуть все настройки расширения «%1$s» к значениям по умолчанию?</string>
+    <string name="extension_remove">Удалить расширение</string>
+    <string name="extension_remove_confirm_title">Удалить расширение?</string>
+    <string name="extension_remove_confirm_message">Удалить «%1$s»? Его настройки и сохранённые данные также будут удалены.</string>
+    <string name="extension_text_copied">Скопировано</string>
+
+    <string name="extension_error_remove">Не удалось удалить расширение.</string>
+    <string name="extension_action_failed">Ошибка в расширении «%1$s»: %2$s</string>
+    <string name="extension_no_app">Для этого нет приложения</string>
+    <string name="extension_replace_title">Заменить «%1$s»?</string>
+    <string name="extension_replace_button">Заменить</string>
+    <string name="extension_replaced_by">Вместо него будет установлено «%1$s», которое получит его настройки и сохранённые данные.</string>
+    <string name="extension_files_dropped">Файлы, выбранные для %1$s, будут удалены, потому что эта версия может связываться с серверами, недоступными установленной. Выберите их снова, только если доверяете ей.</string>
+    <string name="extension_error_too_new">Для этого расширения нужна более новая версия YAReader.</string>
+    <string name="extension_error_no_webview">Для расширений нужен компонент Android System WebView, но он отсутствует или отключён.</string>
+</resources>

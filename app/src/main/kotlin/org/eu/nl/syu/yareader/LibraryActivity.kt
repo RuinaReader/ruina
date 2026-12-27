@@ -223,6 +223,7 @@ import org.eu.nl.syu.yareader.ui.screens.startup.StartupLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.startup.StartupOpening
 import org.eu.nl.syu.yareader.ui.screens.startup.TappedBook
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionMessageHost
 import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -1109,6 +1110,9 @@ open class LibraryActivity : AppCompatActivity() {
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openChapterFromBookOverview")
                                             openBookInReaderRoute(bookToOpen, navController, chapter = chapter)
                                         },
+                                        onBookDecrypted = {
+                                            libraryViewModel.requestLibraryRefresh()
+                                        },
                                         onDeleteBook = { bookToDelete ->
                                             libraryViewModel.deleteBooks(listOf(bookToDelete), saveBookInfo = false) { result ->
                                                 if (result.infoDeleteFailed.isNotEmpty()) {
@@ -1875,6 +1879,14 @@ open class LibraryActivity : AppCompatActivity() {
                                         onSelectionClose = {
                                             readerViewModel.selectionCallbacks.value?.onClose?.invoke()
                                         },
+                                        onSelectionExtensionAction = { button ->
+                                            readerViewModel.selectionCallbacks.value?.getText?.invoke()?.takeIf { it.isNotEmpty() }?.let { text ->
+                                                button.run(this@LibraryActivity, text = text, book = mRouteReaderView?.getBookInfoAtCurrentPage())
+                                            }
+                                        },
+                                        onExtensionAction = { button ->
+                                            button.run(this@LibraryActivity, book = mRouteReaderView?.getBookInfoAtCurrentPage())
+                                        },
                                         onSaveAllImages = {
                                             val readerView = mRouteReaderView ?: return@ReaderScreen
                                             val bookInfo = readerView.getBookInfo()
@@ -2006,6 +2018,7 @@ open class LibraryActivity : AppCompatActivity() {
                         }
                         }
                         MessageDialogHost()
+                        ExtensionMessageHost()
 
                         // Without the animation the closed book stays until there is something to see
                         if (showStartupOverlay || !mStartupSettled.value) {

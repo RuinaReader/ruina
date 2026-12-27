@@ -66,6 +66,20 @@ YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and
 - Realistic page flip animations in reader view
 - Custom animation system for e-reader experience
 
+### Extensions
+
+- User-installed `.yarx` packages add settings, buttons, speech changes, book decryption, and the
+  redeeming of download tickets such as Adobe `.acsm`
+- Scripts run in a sandboxed WebView; see `EXTENSIONS.md`
+- **No code for any particular DRM scheme or shop belongs in the app.** The app detects that a book
+  is encrypted and asks the extensions to remove it; the schemes live in `samples/extensions/dedrm`
+  and the Adobe protocol in `samples/extensions/deacsm`
+- The app holds `android.permission.INTERNET` **only** so that an extension declaring `network` can
+  use it. Nothing in the app itself makes a request. `runtime.js` strips the browser's own
+  interfaces from the page, because WebRTC ignores `blockNetworkLoads`
+- An extension must declare what it uses — `decrypts`, `fulfills`, `hosts`, `downloads` — and the
+  app enforces the declaration, so never add a fallback that treats an empty list as "everything"
+
 ### Dictionary & Language Support
 
 - Hyphenation support for multiple languages
@@ -142,6 +156,7 @@ org.eu.nl.syu.yareader/
 ├── backup/                # Backup/restore functionality
 ├── db/                    # Database services and contracts
 ├── dictionary/            # Hyphenation and language support
+├── extensions/            # Extension system, see EXTENSIONS.md
 ├── playback/              # Audio playback service (Media3/ExoPlayer)
 ├── reader/
 │   ├── helpers/           # Reader helper classes

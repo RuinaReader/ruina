@@ -403,6 +403,7 @@ class ReaderViewModel(
         val onOpenDefinitionHistory: () -> Unit,
         val onOpenDictionary: () -> Unit,
         val onStickToWordBoundary: (Boolean) -> Unit,
+        val getText: () -> String?,
         val onClose: () -> Unit
     )
 

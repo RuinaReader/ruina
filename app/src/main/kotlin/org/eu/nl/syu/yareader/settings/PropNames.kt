@@ -308,8 +308,11 @@ object PropNames {
         const val SYNC_BACKUP_COUNT = "app.sync.backup.count"
         const val SYNC_AUTO_IMPORT = "app.sync.auto.import"
 
-        // Leave out encrypted books when books are imported
+        // Leave out encrypted books when books are imported, if nothing can decrypt them
         const val IMPORT_SKIP_ENCRYPTED = "app.import.skip.encrypted"
+
+        // Decrypt encrypted books automatically when books are imported
+        const val AUTO_DECRYPT_BOOKS = "app.import.decrypt.encrypted"
         const val AUDIOBOOKS_ENABLED = "app.audiobooks.enabled"
         const val HOME_LAYOUT = "app.home.layout"
         const val ONBOARDING_COMPLETE = "app.onboarding.complete"

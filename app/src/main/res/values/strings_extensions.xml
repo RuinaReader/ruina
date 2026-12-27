@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extensions_title">Extensions</string>
+    <string name="extensions_summary">Install, turn on and configure .yarx add-ons</string>
+    <string name="extensions_install_from_file">Install from file</string>
+    <string name="extensions_install_from_file_summary">Choose a .yarx extension file from your device</string>
+    <string name="extensions_installed">Installed</string>
+    <string name="extensions_empty_title">No extensions installed</string>
+    <string name="extensions_empty_message">Extensions are small add-ons that can work with selected text, books, or reading aloud. They come as files ending in .yarx.</string>
+    <string name="extensions_reading_file">Reading extension…</string>
+
+    <string name="extension_toggle_cd">Enable or disable %1$s</string>
+    <string name="extension_version_author">%1$s · %2$s</string>
+    <string name="extension_install_title">Install %1$s?</string>
+    <string name="extension_update_title">Update %1$s?</string>
+    <string name="extension_install_button">Install</string>
+    <string name="extension_update_button">Update</string>
+    <string name="extension_update_version">Version %1$s → %2$s</string>
+    <string name="extension_version_only">Version %1$s</string>
+    <string name="extension_author">By %1$s</string>
+    <string name="extension_abilities_heading">What it can do</string>
+    <string name="extension_ability_new">New</string>
+    <string name="extension_ability_selection">See text you select</string>
+    <string name="extension_ability_book">See details of a book and how far you have read it</string>
+    <string name="extension_ability_speech">See and change text before it is read aloud</string>
+    <string name="extension_ability_clipboard">Copy text to the clipboard</string>
+    <string name="extension_ability_share">Share text with other apps</string>
+    <string name="extension_ability_links">Open links</string>
+    <string name="extension_ability_books">Read encrypted books and write decrypted copies</string>
+    <string name="extension_ability_tickets">Get books for download tickets, such as .acsm files</string>
+    <string name="extension_ability_network">Use the internet</string>
+    <string name="extension_ability_none">Only runs its own settings and actions here</string>
+    <string name="extension_internet_note">This extension can use the internet. Whatever it can see here, and the files you choose in its settings, it can also send to:</string>
+    <string name="extension_downloads_note">It can also download the file of a book from the servers below. The script only learns whether that worked, but the address it asks for can carry some text to them:</string>
+    <string name="extension_download_any">Any server</string>
+    <string name="extension_internet_links_note">A link that it opens may also carry text to any other website.</string>
+    <string name="extension_host_any">Any server on the internet</string>
+    <string name="extension_host_ticket">The server named in the file you are opening</string>
+    <string name="extension_host_below">Any server under %1$s</string>
+    <string name="extension_no_internet_note">This extension has no internet access.</string>
+    <string name="extension_no_internet_links_note">This extension has no internet access of its own, but with permission to open links, a link may carry text to a website.</string>
+    <string name="extension_trust_warning">Install only extensions from people you trust.</string>
+
+    <string name="extension_error_invalid_title">Invalid extension</string>
+    <string name="extension_error_invalid_message">This file isn\'t an extension that YAReader can use.</string>
+    <string name="extension_error_read_title">Couldn\'t open file</string>
+    <string name="extension_error_read_message">The extension file couldn\'t be read.</string>
+    <string name="extension_error_install_title">Couldn\'t install extension</string>
+    <string name="extension_error_install_message">Check whether there is enough free space on your device, then try again.</string>
+    <string name="extension_error_no_picker_title">No file picker</string>
+    <string name="extension_error_no_picker_message">No app on this device can pick a file.</string>
+
+    <string name="extension_enabled">Enabled</string>
+    <string name="extension_section_settings">Settings</string>
+    <string name="extension_section_actions">Actions</string>
+    <string name="extension_section_abilities">What it can do</string>
+    <string name="extension_number_range">Allowed range: %1$d to %2$d</string>
+    <string name="extension_number_invalid">Enter a whole number from %1$d to %2$d</string>
+    <string name="extension_text_too_long">Text can\'t be longer than %1$d characters</string>
+    <string name="extension_file_too_big">The file can\'t be bigger than %1$s</string>
+    <string name="extension_file_error">The file couldn\'t be saved.</string>
+    <string name="extension_file_clear_cd">Remove the file of “%1$s”</string>
+    <string name="extension_file_clear_error">The file couldn\'t be removed.</string>
+    <string name="extension_save">Save</string>
+    <string name="extension_reset_settings">Reset settings</string>
+    <string name="extension_reset_settings_summary">Restore default values</string>
+    <string name="extension_reset_confirm_title">Reset settings?</string>
+    <string name="extension_reset_confirm_message">Restore all settings of %1$s to their defaults?</string>
+    <string name="extension_remove">Remove extension</string>
+    <string name="extension_remove_confirm_title">Remove extension?</string>
+    <string name="extension_remove_confirm_message">Remove %1$s? Its settings and stored data will be deleted too.</string>
+    <string name="extension_text_copied">Copied</string>
+
+    <string name="extension_error_remove">The extension couldn\'t be removed.</string>
+    <string name="extension_action_failed">%1$s didn\'t work: %2$s</string>
+    <string name="extension_no_app">There is no app for this</string>
+    <string name="extension_replace_title">Replace %1$s?</string>
+    <string name="extension_replace_button">Replace</string>
+    <string name="extension_replaced_by">It is replaced by “%1$s”, which gets its settings and stored data.</string>
+    <string name="extension_files_dropped">The files you chose for %1$s will be deleted, because this version can reach servers that the installed one could not. Choose them again afterwards only if you trust it with them.</string>
+    <string name="extension_error_too_new">This extension needs a newer version of YAReader.</string>
+    <string name="extension_error_no_webview">Extensions need Android System WebView, which is missing or turned off.</string>
+</resources>

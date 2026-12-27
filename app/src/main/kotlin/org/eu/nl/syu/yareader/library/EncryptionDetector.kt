@@ -123,6 +123,64 @@ internal object EncryptionDetector {
     }
 }
 
+/** The kind of container a book is. Taking encryption off must never change it. */
+internal enum class BookShape { Epub, Mobipocket }
+
+/**
+ * Tells what kind of book a file is, by looking at the structure every reader needs rather than at
+ * the name. A file that is not a book at all gives null, which is the point: an extension hands back
+ * whatever it likes, and arbitrary bytes must not be mistaken for a decrypted book.
+ */
+internal fun bookShapeOf(file: ByteSource): BookShape? {
+    val start = file.read(0, minOf(file.size, 68L).toInt()) ?: return null
+    if (start.size >= 4 && start.u32le(0) == 0x04034b50L) {
+        val zip = ZipIndex.open(file) ?: return null
+        if ("META-INF/container.xml" !in zip) return null
+        // The container has to name a package document, and that document has to be in the book
+        val container = zip.read("META-INF/container.xml") ?: return null
+        val path = packagePathOf(container) ?: return null
+        if (path !in zip) return null
+        val opf = zip.read(path) ?: return null
+        if (!parsesAsXml(opf)) return null
+        return BookShape.Epub
+    }
+    if (start.size >= 68 && String(start, 60, 8, Charsets.ISO_8859_1) == "BOOKMOBI") return BookShape.Mobipocket
+    return null
+}
+
+/** @return the path of the package document named in META-INF/container.xml. */
+private fun packagePathOf(container: ByteArray): String? {
+    var found: String? = null
+    val handler = object : DefaultHandler() {
+        override fun startElement(uri: String?, localName: String, qName: String, attributes: Attributes) {
+            if (found == null && localName == "rootfile") {
+                found = attributes.getValue("full-path")?.trim()?.takeIf { it.isNotEmpty() }
+            }
+        }
+
+        override fun resolveEntity(publicId: String?, systemId: String?) = InputSource(StringReader(""))
+    }
+    return try {
+        SAXParserFactory.newInstance().apply { isNamespaceAware = true }
+            .newSAXParser().parse(ByteArrayInputStream(container), handler)
+        found
+    } catch (_: Exception) {
+        found
+    }
+}
+
+/** Noise does not parse, which is how a book written with the wrong key is caught. */
+private fun parsesAsXml(data: ByteArray): Boolean = try {
+    val handler = object : DefaultHandler() {
+        override fun resolveEntity(publicId: String?, systemId: String?) = InputSource(StringReader(""))
+    }
+    SAXParserFactory.newInstance().apply { isNamespaceAware = true }
+        .newSAXParser().parse(ByteArrayInputStream(data), handler)
+    true
+} catch (_: Exception) {
+    false
+}
+
 /** The table of contents of a ZIP archive. Unlike a stream it gives a small file without reading all before it. */
 internal class ZipIndex private constructor(private val file: ByteSource, private val entries: Map<String, Entry>) {
 
