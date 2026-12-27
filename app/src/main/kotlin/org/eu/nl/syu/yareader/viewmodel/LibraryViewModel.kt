@@ -28,6 +28,8 @@ import androidx.core.content.edit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,8 +42,10 @@ import java.util.Calendar
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.library.LibraryProcessingService
+import org.eu.nl.syu.yareader.library.detectEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
@@ -58,6 +62,7 @@ import org.eu.nl.syu.yareader.db.awaitRecentBooks
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBooksFromRecent
 import org.eu.nl.syu.yareader.db.awaitSearchBooks
+import org.eu.nl.syu.yareader.db.awaitSetBookEncryption
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -141,6 +146,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private val libraryRefreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val refreshing = Mutex()
+    private var encryptionCheck: Job? = null
+    private val encryptionTried = HashSet<Long>()
 
     init {
         dbServiceAccessor.bind()
@@ -405,10 +412,33 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 _bookmarkEntries.value = buildBookmarkEntries(allBooks)
                 _currentBook.value = homeCurrentBook
                 _readingWeek.value = readingWeek
+                checkEncryption(allBooks)
             } finally {
                 _isLoading.value = false
             }
             }
+        }
+    }
+
+    /** Looks into the files that were added before the library knew about encryption, each of them only once. */
+    private fun checkEncryption(books: Collection<BookInfo>) {
+        if (encryptionCheck?.isActive == true) return
+        val unchecked = books.filter { book ->
+            val id = book.id
+            book.encryption == null && !book.isFileMissing && id != null && id !in encryptionTried
+        }
+        if (unchecked.isEmpty()) return
+        encryptionCheck = viewModelScope.launch(Dispatchers.IO) {
+            var isAnyEncrypted = false
+            for (book in unchecked) {
+                ensureActive()
+                val id = book.id ?: continue
+                encryptionTried.add(id)
+                val encryption = book.detectEncryption(getApplication()) ?: continue
+                dbServiceAccessor.awaitSetBookEncryption(id, encryption)
+                if (encryption.isEncrypted) isAnyEncrypted = true
+            }
+            if (isAnyEncrypted) requestLibraryRefresh()
         }
     }
 

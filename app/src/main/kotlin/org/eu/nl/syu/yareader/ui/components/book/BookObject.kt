@@ -64,6 +64,8 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -251,7 +253,8 @@ internal fun FlatBook(
     readFraction: Float?,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
-    missing: MissingMark? = null
+    missing: MissingMark? = null,
+    lock: LockMark? = null
 ) {
     val shown = remember { Animatable(if (look == null) 0f else 1f) }
     LaunchedEffect(look != null) { if (look != null) shown.animateTo(1f, tween(220)) }
@@ -261,6 +264,7 @@ internal fun FlatBook(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(look?.aspectRatio ?: (2f / 3f))
+            .then(if (lock == null) Modifier else Modifier.semantics { stateDescription = lock.description })
             .drawWithCache {
                 val edge = 4.dp.toPx()
                 val cover = Size(size.width - edge, size.height - edge)
@@ -283,6 +287,7 @@ internal fun FlatBook(
                     drawRect(hinge, size = cover, alpha = alpha)
                     if (readFraction != null) drawRibbon(ribbon, cover, readFraction, Color(look.colors.accent), alpha)
                     missing?.draw(this, Offset(cover.width / 2, cover.height / 2), cover.width * .24f)
+                    lock?.draw(this, Offset.Zero, cover.width)
                     if (selected) drawRect(mark.copy(alpha = .42f), size = cover)
                 }
             },

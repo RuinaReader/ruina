@@ -1645,10 +1645,10 @@ class TTSControlService : AbstractService("tts") {
     ) {
         postRunnable {
             val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-            //engineObjects.crEngineNGBinding?.setupEngineData(this)
-            engineObjects.crEngineNGBinding?.let { crEngineNGBinding ->
+            //engineObjects.engine?.setupEngineData(this)
+            engineObjects.engine?.let { engine ->
                 val bookCoverManager =
-                    BookCoverManager(this, mDBServiceAccessor, crEngineNGBinding)
+                    BookCoverManager(this, mDBServiceAccessor, engine)
                 bookCoverManager.getBookCoverDrawable(
                     bookInfo,
                     MEDIA_COVER_WIDTH,
@@ -1910,6 +1910,7 @@ class TTSControlService : AbstractService("tts") {
         var res = false
         try {
             val ttsDir = File(filesDir, "tts")
+            ttsDir.mkdirs()
             val ttsDictFile = File(ttsDir, "dictionary.map")
             val outputStream = FileOutputStream(ttsDictFile)
             val objectOutputStream = ObjectOutputStream(outputStream)

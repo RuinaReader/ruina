@@ -31,7 +31,7 @@ import org.eu.nl.syu.yareader.db.awaitSaveTextSearchHistoryItem
 import org.eu.nl.syu.yareader.db.awaitTextSearchHistory
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,9 +55,9 @@ class SearchViewModel : ViewModel() {
     val searchNotFound = _searchNotFound.asStateFlow()
 
     private var dbServiceAccessor: DBServiceAccessor? = null
-    private var docView: LVDocViewWrapper? = null
+    private var docView: EngineDocument? = null
 
-    fun init(dbServiceAccessor: DBServiceAccessor?, docView: LVDocViewWrapper?) {
+    fun init(dbServiceAccessor: DBServiceAccessor?, docView: EngineDocument?) {
         this.dbServiceAccessor = dbServiceAccessor
         this.docView = docView
         loadHistory()

@@ -41,7 +41,7 @@ import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
 import org.eu.nl.syu.yareader.models.BookInfo
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
-class CREngineNGBinding {
+class CREngineNGBinding : ReaderEngine {
 
     enum class FontFamily(@org.eu.nl.syu.yareader.engine.UsedInJNI private val code: Int) {
         // In JNI, we cannot access the hidden "ordinal" field on all platforms,
@@ -66,7 +66,7 @@ class CREngineNGBinding {
      *
      * @param extraFontDirs folders with fonts besides the one of the application
      */
-    fun setupEngineData(ctx: Context?, extraFontDirs: List<File>) {
+    override fun setupEngineData(ctx: Context?, extraFontDirs: List<File>) {
         BackgroundThread.ensureBackground()
         if (mEngineDataReady)
             return
@@ -91,25 +91,25 @@ class CREngineNGBinding {
         mEngineDataReady = true
     }
 
-    fun initFontsFromDir(dir: File): Boolean {
+    override fun initFontsFromDir(dir: File): Boolean {
         return initFontsFromDir(dir.absolutePath)
     }
 
-    fun initFontsFromDir(dir: String): Boolean {
+    override fun initFontsFromDir(dir: String): Boolean {
         synchronized(mSyncObject) {
             return initFontsFromDir_native(dir)
         }
     }
 
-    fun getFontFaceList(): Array<String> {
+    override fun getFontFaceList(): Array<String> {
         synchronized(mSyncObject) {
             return getFontFaceList_native()
         }
     }
 
-    fun getFontFaceListFiltered(family: FontFamily, langTag: String): Array<String> {
+    override fun getFontFaceListFiltered(family: EngineFontFamily, langTag: String): Array<String> {
         synchronized(mSyncObject) {
-            return getFontFaceListFiltered_native(family, langTag)
+            return getFontFaceListFiltered_native(FontFamily.valueOf(family.name), langTag)
         }
     }
 
@@ -180,28 +180,28 @@ class CREngineNGBinding {
         return data
     }
 
-    fun getBookInfo(filePath: String): BookInfo? {
+    override fun getBookInfo(filePath: String): BookInfo? {
         BackgroundThread.ensureBackground()
         synchronized(mSyncObject) {
             return getBookInfo_native(filePath)
         }
     }
 
-    fun getBookCoverData(filePath: String): ByteArray? {
+    override fun getBookCoverData(filePath: String): ByteArray? {
         BackgroundThread.ensureBackground()
         synchronized(mSyncObject) {
             return getBookCoverData_native(filePath)
         }
     }
 
-    fun getPdfCoverBitmap(filePath: String, maxWidth: Int, maxHeight: Int): Bitmap? {
+    override fun getPdfCoverBitmap(filePath: String, maxWidth: Int, maxHeight: Int): Bitmap? {
         BackgroundThread.ensureBackground()
         synchronized(mSyncObject) {
             return getPdfCoverBitmap_native(filePath, maxWidth, maxHeight)
         }
     }
 
-    fun isPdfSupportEnabled(): Boolean {
+    override fun isPdfSupportEnabled(): Boolean {
         return isPdfSupportEnabled_native()
     }
 
@@ -221,7 +221,7 @@ class CREngineNGBinding {
      * @param bpp          is bits per pixel (specify <=8 for eink grayscale dithering)
      * @return Bitmap with cover
      */
-    fun drawBookCover(
+    override fun drawBookCover(
         data: ByteArray?,
         maxWidth: Int,
         maxHeight: Int,
@@ -258,7 +258,7 @@ class CREngineNGBinding {
         engineCleanup_native()
     }
 
-    fun setLogLevel(level: Int) {
+    override fun setLogLevel(level: Int) {
         setLogLevel_native(level)
     }
 

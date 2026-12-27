@@ -33,6 +33,7 @@ import android.os.IBinder
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
@@ -136,7 +137,8 @@ class DBService : AbstractService("db") {
         FilterKeywordId,
         FilterLanguage,
         FilterStatus,
-        FilterRating
+        FilterRating,
+        FilterEncrypted
     }
 
     enum class HandbookType {
@@ -1039,6 +1041,30 @@ class DBService : AbstractService("db") {
         })
         callback?.let {
             postTask(object : AbstractTask("markBookMissing.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(result) }
+                }
+            })
+        }
+    }
+
+    fun setBookEncryption(
+        bookId: Long,
+        encryption: BookEncryption,
+        callback: BooleanResultCallback? = null,
+        callerHandler: Handler
+    ) {
+        var result = false
+        postTask(object : AbstractTask("setBookEncryption") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { result = it.setBookEncryption(bookId, encryption) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("setBookEncryption.result") {
                 override fun work() {
                     sendTask(callerHandler) { it.onResult(result) }
                 }

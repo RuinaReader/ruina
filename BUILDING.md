@@ -25,6 +25,10 @@
 - For a release with several APKs, build them one after the other from the same commit: R8 is reused, so after the `arm64-v8a` one, `--abi arm64-v8a,armeabi-v7a,x86,x86_64` takes about 10 s. ABI splits are not needed for this.
 - Do not build next to a running emulator, there is not enough memory for both.
 
+### Reader engine
+
+One reader engine is compiled into the app, crengine-ng by default. Another one is chosen with `-PreaderEngine=<id>`, see [`ENGINES.md`](ENGINES.md).
+
 ### Build speed
 
 arm64 release build after a one-line change, on the development laptop (19 GB RAM), one run each, 2026-12-25:

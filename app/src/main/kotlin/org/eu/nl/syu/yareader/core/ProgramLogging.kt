@@ -59,7 +59,7 @@ object ProgramLogging {
         currentEngineLevelValue = level
         synchronized(lock) {
             runCatching {
-                ReaderEngineObjectsAccessor.peekEngineObjects()?.crEngineNGBinding?.setLogLevel(level.engineLevel)
+                ReaderEngineObjectsAccessor.peekEngineObjects()?.engine?.setLogLevel(level.engineLevel)
             }.onFailure {
                 log.warn("Unable to apply engine log level", it)
             }

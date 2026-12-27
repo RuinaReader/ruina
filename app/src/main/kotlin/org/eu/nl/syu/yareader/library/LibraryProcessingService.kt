@@ -58,13 +58,15 @@ import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.sync.DeviceSync
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.core.SRLog
@@ -96,6 +98,7 @@ class LibraryProcessingService : AbstractService("library") {
         var canceled: Boolean
         var currentItem: String
         var processedItems: MutableMap<String, LibraryProcessingBinder.ItemStatus>
+        var encryptedItems: MutableMap<String, BookEncryption>
         var percent: Int
         var addedCount: Int
         var skippedCount: Int
@@ -109,6 +112,7 @@ class LibraryProcessingService : AbstractService("library") {
             canceled = false
             currentItem = ""
             processedItems = HashMap()
+            encryptedItems = HashMap()
             percent = 0
             addedCount = 0
             skippedCount = 0
@@ -123,6 +127,7 @@ class LibraryProcessingService : AbstractService("library") {
             canceled = false
             currentItem = ""
             processedItems = HashMap()
+            encryptedItems = HashMap()
             percent = 0
             addedCount = 0
             skippedCount = 0
@@ -540,6 +545,7 @@ class LibraryProcessingService : AbstractService("library") {
                     mBusy,
                     mProcessStatus.currentItem,
                     HashMap(mProcessStatus.processedItems),
+                    HashMap(mProcessStatus.encryptedItems),
                     mProcessStatus.percent,
                     mProcessStatus.addedCount,
                     mProcessStatus.skippedCount,
@@ -675,12 +681,13 @@ class LibraryProcessingService : AbstractService("library") {
         var addedCount = 0
         var skippedCount = 0
         var canceled = false
-        var docViewInstance: LVDocViewWrapper? = null
+        var docViewInstance: EngineDocument? = null
 
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val sema = Object()
         val contentResolver = applicationContext.contentResolver
         val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
+        val skipEncrypted = skipsEncryptedBooks(applicationContext)
 
         // Split file processing into several parts to reduce memory consumption (for book covers)
         if (fileList.isNotEmpty()) {
@@ -719,6 +726,11 @@ class LibraryProcessingService : AbstractService("library") {
                                 if (pattern.matcher(basename).matches())
                                     item.status = LibraryProcessingBinder.ItemStatus.Excluded
                             }
+                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.docFile.uri) else null
+                            if (encryption != null && encryption.isEncrypted) {
+                                synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = encryption }
+                                if (skipEncrypted) item.status = LibraryProcessingBinder.ItemStatus.Encrypted
+                            }
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
                                 log.debug("Trying to open file ${item.filePath}")
@@ -734,7 +746,7 @@ class LibraryProcessingService : AbstractService("library") {
                                 }
                                 val fileData = if (null == nativeFile) {
                                     //
-                                    // LVDocView requires a stream to be seek able to open,
+                                    // The engine requires a stream to be seek able to open,
                                     //  but the external stream from the Android intent is not seek able.
                                     //  So, we copy the data from this input stream into an byte array
                                     // TODO: For big files (for example, >= 100MB)
@@ -744,8 +756,8 @@ class LibraryProcessingService : AbstractService("library") {
                                     null
                                 if (null != nativeFile || null != fileData) {
                                     val docView = docViewInstance ?: run {
-                                        log.debug("Creating LVDocViewWrapper")
-                                        val created = LVDocViewWrapper().apply { createDocView() }
+                                        log.debug("Creating EngineDocument")
+                                        val created = activeReaderEngine.createDocument().apply { createDocView() }
                                         docViewInstance = created
                                         created
                                     }
@@ -759,6 +771,7 @@ class LibraryProcessingService : AbstractService("library") {
                                         log.debug("  successfully")
                                         val bookInfo = BookInfo(item.filePath)
                                         docView.updateBookInfo(bookInfo, true, genresCollection)
+                                        bookInfo.encryption = encryption
                                         item.status = LibraryProcessingBinder.ItemStatus.Ok
                                         addedCount++
                                         // Add book to save list
@@ -770,7 +783,7 @@ class LibraryProcessingService : AbstractService("library") {
                                             ?.let { bookCovers.put(bookInfo, it) }
                                     } else {
                                         log.debug("  failed")
-                                        item.status = openFailureStatus(basename)
+                                        item.status = openFailureStatus(basename, encryption)
                                         skippedCount++
                                     }
                                 } else {
@@ -825,7 +838,9 @@ class LibraryProcessingService : AbstractService("library") {
                         var isDuplicate = false
                         for (j in 0 until i) {
                             val item = bookInfoToSave[j]
-                            if (item.fileInfo.fingerprint == bi.fileInfo.fingerprint) {
+                            if (!bi.fileInfo.fingerprint.isNullOrEmpty() &&
+                                item.fileInfo.fingerprint == bi.fileInfo.fingerprint
+                            ) {
                                 isDuplicate = true
                                 break
                             }
@@ -1035,11 +1050,11 @@ class LibraryProcessingService : AbstractService("library") {
             }
         }
 
-        // Recycle LVDocViewWrapper
+        // Recycle EngineDocument
         docViewInstance?.let {
             synchronized(sema) {
                 BackgroundThread.postBackground {
-                    log.debug("Recycling LVDocViewWrapper")
+                    log.debug("Recycling EngineDocument")
                     it.recycle()
                     synchronized(sema) {
                         sema.notify()
@@ -1126,7 +1141,7 @@ class LibraryProcessingService : AbstractService("library") {
         for (file in files) {
             var isArchive = false
             if (file.lowercase().endsWith(".zip")) {
-                val arcItems = CREngineNGBinding.getArchiveItems(file)
+                val arcItems = activeReaderEngine.getArchiveItems(file)
                 if (arcItems.isNotEmpty()) {
                     // This is archive
                     for (item in arcItems) {
@@ -1198,8 +1213,9 @@ class LibraryProcessingService : AbstractService("library") {
         var addedCount = 0
         var skippedCount = 0
         var canceled = false
-        var docViewInstance: LVDocViewWrapper? = null
+        var docViewInstance: EngineDocument? = null
         val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
+        val skipEncrypted = skipsEncryptedBooks(applicationContext)
 
         // Split file processing into several parts to reduce memory consumption (for book covers)
         if (fileList.isNotEmpty()) {
@@ -1238,6 +1254,11 @@ class LibraryProcessingService : AbstractService("library") {
                                 if (pattern.matcher(basename).matches())
                                     item.status = LibraryProcessingBinder.ItemStatus.Excluded
                             }
+                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.fileName) else null
+                            if (encryption != null && encryption.isEncrypted) {
+                                synchronized(mLocker) { mProcessStatus.encryptedItems[item.fileName] = encryption }
+                                if (skipEncrypted) item.status = LibraryProcessingBinder.ItemStatus.Encrypted
+                            }
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
                                 log.debug("Trying to open file ${item.fileName}")
@@ -1252,8 +1273,8 @@ class LibraryProcessingService : AbstractService("library") {
                                     }
                                 }
                                 val docView = docViewInstance ?: run {
-                                    log.debug("Creating LVDocViewWrapper")
-                                    val created = LVDocViewWrapper().apply { createDocView() }
+                                    log.debug("Creating EngineDocument")
+                                    val created = activeReaderEngine.createDocument().apply { createDocView() }
                                     docViewInstance = created
                                     created
                                 }
@@ -1265,12 +1286,13 @@ class LibraryProcessingService : AbstractService("library") {
                                     // Add book info to save to DB
                                     val bookInfo = BookInfo(item.fileName)
                                     docView.updateBookInfo(bookInfo, true, genresCollection)
+                                    bookInfo.encryption = encryption
                                     bookInfoToSave.add(bookInfo)
                                     // Retrieve book cover
                                     docView.getBookCoverData()?.let { bookCovers.put(bookInfo, it) }
                                 } else {
                                     log.debug("  failed")
-                                    item.status = openFailureStatus(basename)
+                                    item.status = openFailureStatus(basename, encryption)
                                     skippedCount++
                                 }
                             } else {
@@ -1326,7 +1348,9 @@ class LibraryProcessingService : AbstractService("library") {
                         var duplicate: BookInfo? = null
                         for (j in 0 until i) {
                             val item = bookInfoToSave[j]
-                            if (item.fileInfo.fingerprint == bi.fileInfo.fingerprint) {
+                            if (!bi.fileInfo.fingerprint.isNullOrEmpty() &&
+                                item.fileInfo.fingerprint == bi.fileInfo.fingerprint
+                            ) {
                                 duplicate = item
                                 break
                             }
@@ -1494,11 +1518,11 @@ class LibraryProcessingService : AbstractService("library") {
             }
         }
 
-        // Recycle LVDocViewWrapper
+        // Recycle EngineDocument
         docViewInstance?.let {
             synchronized(sema) {
                 BackgroundThread.postBackground {
-                    log.debug("Recycling LVDocViewWrapper")
+                    log.debug("Recycling EngineDocument")
                     it.recycle()
                     synchronized(sema) {
                         sema.notify()
@@ -1577,6 +1601,7 @@ class LibraryProcessingService : AbstractService("library") {
         }
 
         val destFontsDir = File(applicationContext.filesDir, "fonts")
+        destFontsDir.mkdirs()
         var addedCount = 0
         var skippedCount = 0
         var canceled = false
@@ -1717,9 +1742,9 @@ class LibraryProcessingService : AbstractService("library") {
         log.info("total files - ${fileList.size}; added - $addedCount; skipped - $skippedCount")
 
         if (addedCount > 0) {
-            // Register new fonts in CREngineNGBinding.
+            // Register new fonts in ReaderEngine.
             val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-            val registerRes = engineObjects.crEngineNGBinding?.initFontsFromDir(destFontsDir)
+            val registerRes = engineObjects.engine?.initFontsFromDir(destFontsDir)
             if (registerRes == true)
                 log.info("Successful registration of new fonts")
             else
@@ -1827,6 +1852,10 @@ class LibraryProcessingService : AbstractService("library") {
                 mProgressCallback?.let { mCallbackHandler?.post { it.onItemProcessing(path) } }
             }
 
+            override fun onEncryptedBook(path: String, encryption: BookEncryption) {
+                synchronized(mLocker) { mProcessStatus.encryptedItems[path] = encryption }
+            }
+
             override fun onBookFinished(
                 path: String,
                 status: LibraryProcessingBinder.ItemStatus
@@ -1862,7 +1891,7 @@ class LibraryProcessingService : AbstractService("library") {
             val importer = SyncFolderImporter(
                 applicationContext,
                 mDBServiceAccessor,
-                engineObjects.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+                engineObjects.engine?.isPdfSupportEnabled() ?: false
             )
             val result = importer.import(treeUri, forceImport, listener)
             missingChanged = result.missingChanged
@@ -1903,10 +1932,11 @@ class LibraryProcessingService : AbstractService("library") {
     /**
      * @return status for a file that the engine could not open
      */
-    private fun openFailureStatus(fileName: String): LibraryProcessingBinder.ItemStatus {
+    private fun openFailureStatus(fileName: String, encryption: BookEncryption?): LibraryProcessingBinder.ItemStatus {
+        if (encryption.isEncrypted) return LibraryProcessingBinder.ItemStatus.Encrypted
         val isPdf = DocumentFormat.PDF == DocumentFormat.byExtension(fileName)
         val isPdfSupported = ReaderEngineObjectsAccessor.peekEngineObjects()
-            ?.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+            ?.engine?.isPdfSupportEnabled() ?: false
         return if (isPdf && !isPdfSupported)
             LibraryProcessingBinder.ItemStatus.PdfNotSupported
         else

@@ -53,6 +53,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,6 +108,7 @@ internal fun rememberShelfCover(book: BookInfo, covers: BookCoverManager?, width
  * @param behind the covers that show from behind the first one, the nearest first. Two lean to the right;
  * a third one leans to the left, which makes a pile of three books and a longer series look different.
  * @param missing the mark on a book whose file is gone.
+ * @param lock the mark on a book that is encrypted.
  */
 @Composable
 internal fun ShelfBook(
@@ -116,14 +119,16 @@ internal fun ShelfBook(
     readFraction: Float?,
     selected: Boolean,
     modifier: Modifier = Modifier,
-    missing: MissingMark? = null
+    missing: MissingMark? = null,
+    lock: LockMark? = null
 ) {
     val blank = MaterialTheme.colorScheme.surfaceContainerHigh
     val mark = MaterialTheme.colorScheme.primary
     val check = MaterialTheme.colorScheme.onPrimary
     Column(
         modifier = modifier
-            .drawWithCache { drawShelf(cover, behind, readFraction, selected, blank, mark, check, missing) }
+            .drawWithCache { drawShelf(cover, behind, readFraction, selected, blank, mark, check, missing, lock) }
+            .then(if (lock == null) Modifier else Modifier.semantics { stateDescription = lock.description })
             .layout { measurable, constraints ->
                 val text = measurable.measure(constraints)
                 val top = (constraints.maxWidth / SHELF_RATIO).roundToInt() + 14.dp.roundToPx()
@@ -155,7 +160,8 @@ private fun CacheDrawScope.drawShelf(
     blank: Color,
     mark: Color,
     check: Color,
-    missing: MissingMark?
+    missing: MissingMark?,
+    lock: LockMark?
 ): DrawResult {
     val ground = size.width / SHELF_RATIO
     val inset = if (behind.isEmpty()) 0f else 6.dp.toPx()
@@ -183,6 +189,7 @@ private fun CacheDrawScope.drawShelf(
                 if (missing == null) 1f else MISSING_COVER_ALPHA
             )
             missing?.draw(this, Offset(width / 2, ground - width / (cover.look?.aspectRatio ?: DEFAULT_RATIO) / 2), width * .24f)
+            lock?.draw(this, Offset(0f, ground - width / (cover.look?.aspectRatio ?: DEFAULT_RATIO)), width)
             if (selected) drawCheck(width, ground, cover.look?.aspectRatio ?: DEFAULT_RATIO, mark, check)
         }
     }

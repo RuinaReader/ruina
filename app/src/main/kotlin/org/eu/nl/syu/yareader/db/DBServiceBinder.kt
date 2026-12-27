@@ -30,6 +30,7 @@ import android.os.Binder
 import android.os.Handler
 import android.os.Looper
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
@@ -155,6 +156,10 @@ class DBServiceBinder(val service: DBService) : Binder() {
 
     fun markBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
         service.markBookMissing(bookId, callback, callerHandler())
+    }
+
+    fun setBookEncryption(bookId: Long, encryption: BookEncryption, callback: DBService.BooleanResultCallback? = null) {
+        service.setBookEncryption(bookId, encryption, callback, callerHandler())
     }
 
     fun clearBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {

@@ -407,6 +407,7 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
         entry(backupRestore, SettingsSubScreen.BackupRestore, backupRestore),
         entry(debug, SettingsSubScreen.Debug, debug),
 
+        entry(stringResource(R.string.import_skip_encrypted), stringResource(R.string.import_skip_encrypted_summary), SettingsSubScreen.General, general, stringResource(R.string.settings_section_importing)),
         entry(stringResource(R.string.fullscreen_mode), SettingsSubScreen.General, general),
         entry(stringResource(R.string.remember_library_filter), stringResource(R.string.remember_library_filter_summary), SettingsSubScreen.General, general),
         entry(stringResource(R.string.reader_fullscreen_allow_cutout_overlap), stringResource(R.string.reader_fullscreen_allow_cutout_overlap_summary), SettingsSubScreen.General, general),
@@ -537,6 +538,13 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
                         if (it) "1" else "0"
                     )
                 }
+            )
+            ChapterSection(stringResource(R.string.settings_section_importing))
+            SwitchPreference(
+                title = stringResource(R.string.import_skip_encrypted),
+                summary = stringResource(R.string.import_skip_encrypted_summary),
+                checked = properties.getBool(PropNames.App.IMPORT_SKIP_ENCRYPTED, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.IMPORT_SKIP_ENCRYPTED, if (it) "1" else "0") }
             )
             ChapterSection(stringResource(R.string.settings_section_reading))
             SwitchPreference(

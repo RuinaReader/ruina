@@ -123,7 +123,7 @@ import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.PaperTheme
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.reader.ReaderTtsUiState
@@ -233,7 +233,7 @@ fun ReaderScreen(
     isFullscreen: Boolean = false,
     isBackHandlerEnabled: Boolean = true,
     searchDbServiceAccessor: DBServiceAccessor? = null,
-    searchDocView: LVDocViewWrapper? = null,
+    searchDocView: EngineDocument? = null,
     searchBookInfo: BookInfo? = null,
     incognitoMode: Boolean = false,
     onArrivalAnswer: (DeviceSync.Arrival, Boolean) -> Unit = { _, _ -> },
