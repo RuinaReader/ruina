@@ -54,7 +54,7 @@
     <string name="action_go_back">Back</string>
     <string name="return_to_page">Return to page</string>
     <string name="action_go_forward">Forward</string>
-    <string name="action_recent_books_list">Recent</string>
+    <string name="action_recent_books_list">Recent books</string>
     <string name="action_open_library">Library</string>
     <string name="action_open_book">Open book</string>
     <string name="action_read">Read</string>
@@ -157,8 +157,8 @@
     <!-- string name="background_color">Background color</string -->
     <!-- string name="open_background_color_selection_dialog">open the background color selection dialog</string -->
     <string name="background_image">Background image</string>
-    <string name="allow_embedded_document_styles">Embedded styles</string>
-    <string name="allow_embedded_document_fonts">Embedded fonts</string>
+    <string name="allow_embedded_document_styles">The book’s own style</string>
+    <string name="allow_embedded_document_fonts">The book’s own fonts</string>
     <string name="following_options_apply_only_to_current_document_">This book only</string>
     <string name="tab_common">Common</string>
     <string name="font_face">Font face</string>
@@ -474,7 +474,7 @@
     <string name="_disables_support_for_multilingual_documents_the_float_property_ruby_and_mathml_elements_">Disables multilingual text, floats, ruby, and MathML</string>
     <string name="_not_available_because_legacy_rendering_is_enabled_">Unavailable with legacy rendering</string>
     <string name="___files_installed_">(%d files installed)</string>
-    <string name="show_footnotes_at_bottom_of_page">Footnotes on page</string>
+    <string name="show_footnotes_at_bottom_of_page">Footnotes at bottom of page</string>
     <string name="copy_to_clipboard">Copy to clipboard</string>
     <string name="share">Share</string>
     <string name="translate">Translate</string>
@@ -626,7 +626,7 @@
     <string name="audiobooks_series_name">Series name</string>
     <string name="audiobooks_chapter_order">Chapter order</string>
     <string name="audiobooks_enabled_title">Audiobooks</string>
-    <string name="audiobooks_enabled_summary">Show the audiobooks library and related screens.</string>
+    <string name="audiobooks_enabled_summary">Browse and play audiobooks in their own tab</string>
     <string name="audiobooks_disabled_title">Audiobooks disabled</string>
     <string name="audiobooks_disabled_message">Enable audiobooks in settings or onboarding to show this library tab.</string>
     <string name="onboarding_audiobooks_title">Audiobooks</string>
@@ -640,7 +640,7 @@
     <string name="title_automatic_pause">Automatic pause</string>
     <string name="pause_when_device_is_stationary">Pause when device is stationary</string>
     <string name="after">After</string>
-    <string name="adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen">Edge brightness slide</string>
+    <string name="adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen">Slide along edge for brightness</string>
     <string name="left_edge">Left edge</string>
     <string name="right_edge">Right edge</string>
     <string name="use_by_default_for_new_files">Use by default for new files</string>
@@ -748,7 +748,7 @@
     <string name="remember_library_last_tab_summary">Restore the last active library tab after app restart.</string>
     <string name="appearance">Appearance</string>
     <string name="ignore_reading_time_when_finished">Ignore reading time when finished</string>
-    <string name="ignore_reading_time_when_finished_summary">Reading time will not be counted while a book is marked as finished</string>
+    <string name="ignore_reading_time_when_finished_summary">Doesn\'t count time in books marked as finished</string>
     <string name="reading_time_not_counted_book_finished">Reading time is not being counted because this book is marked as finished</string>
     <string name="onboarding">Onboarding</string>
     <string name="onboarding_setup">Setup</string>
@@ -779,13 +779,13 @@
     <string name="show_tap_zones_on_open">Show tap zones on reader open</string>
     <string name="show_tap_zones_on_open_summary">Display a brief overlay highlighting tap zones when the reader opens</string>
     <string name="tap_zones_keep_until_tapped">Keep tap zones until tapped</string>
-    <string name="tap_zones_keep_until_tapped_summary">Keep the tap zones overlay on screen until you tap to dismiss it</string>
+    <string name="tap_zones_keep_until_tapped_summary">Otherwise they fade after 3 seconds</string>
     <string name="tap_zone_overlay_title">Tap Zones</string>
     <string name="tap_zone_overlay_hint">Tap anywhere to dismiss</string>
     <string name="tap_zone_select_action">Select action for zone %d</string>
     <string name="zone_label">Zone %d</string>
     <string name="action_show_tap_zones">Tap zones</string>
-    <string name="save_all_images">Save images</string>
+    <string name="save_all_images">Save all images</string>
     <string name="saving_images">Saving images…</string>
     <string name="images_saved_successfully">Saved %d image(s) successfully</string>
     <string name="no_images_found">No images found in this book</string>
@@ -833,7 +833,7 @@
     <string name="import_reason_read">The file couldn\'t be read</string>
     <string name="import_reason_save">Couldn\'t be saved to the library</string>
     <string name="import_reason_pdf">This version of YAReader can\'t open PDF files</string>
-    <string name="import_reason_ticket">Couldn\'t redeem this download ticket.</string>
+    <string name="import_reason_ticket">The extension couldn\'t get this book</string>
     <string name="import_only_encrypted">Encrypted books weren\'t added</string>
     <string name="import_count_encrypted">Encrypted: %d</string>
     <string name="import_encrypted_added">Added, but YAReader can\'t open it</string>
@@ -907,7 +907,7 @@
 
     <!-- The menu and the text settings of the reader -->
     <string name="reader_text_settings">Text</string>
-    <string name="reader_add_bookmark">Bookmark</string>
+    <string name="reader_add_bookmark">Bookmark page</string>
     <string name="reader_paper_white">White</string>
     <string name="reader_paper_cream">Cream</string>
     <string name="reader_paper_sepia">Sepia</string>
@@ -932,7 +932,7 @@
     <string name="status_bar_chapter_left_format">%d left</string>
     <string name="status_bar_12_hours">12-hour clock</string>
     <string name="status_bar_progress_line">Progress line</string>
-    <string name="status_bar_progress_ribbon">Ribbon marker</string>
+    <string name="status_bar_progress_ribbon">Ribbon on progress line</string>
     <string name="status_bar_beside_camera">Move center next to camera</string>
     <string name="status_bar_text_size">Text size</string>
     <string name="status_bar_thickness">Bar height</string>
@@ -1044,7 +1044,7 @@
     <string name="decrypt_book_working">Decrypting…</string>
     <string name="decrypt_book_error_missing_key">The extension has no key for this book. Add one in Settings › Extensions.</string>
     <string name="decrypt_book_error_wrong_key">The extension\'s key can\'t open this book.</string>
-    <string name="decrypt_book_error_unsupported">Can\'t remove this encryption.</string>
+    <string name="decrypt_book_error_unsupported">This kind of encryption can\'t be removed.</string>
     <string name="decrypt_book_error_damaged">Couldn\'t decrypt this book. It may be damaged or too large.</string>
     <!-- A book in the library whose file is gone -->
     <string name="missing_book_title">Where did this book go?</string>
@@ -1124,9 +1124,9 @@
     <!-- Sync between devices -->
     <string name="device_sync_title">Your devices</string>
     <string name="device_sync_summary">Go on reading on another device</string>
-    <string name="device_sync_description">Syncs progress, bookmarks, notes, ratings, and reading time across devices. Conflicts ask you to choose.</string>
+    <string name="device_sync_description">Syncs your progress, bookmarks, notes, ratings, and reading time. If two devices don\'t match, you pick which one to keep.</string>
     <string name="device_sync_switch">Sync with my other devices</string>
-    <string name="device_sync_switch_summary">Moves app-only books into your book folder so other devices get them too.</string>
+    <string name="device_sync_switch_summary">Moves books saved inside the app to your book folder, so all your devices get them</string>
     <string name="device_sync_needs_folder">This is where your books and what you have read are shared from</string>
     <string name="device_sync_this_device">This device</string>
     <string name="device_sync_name">Name of this device</string>
@@ -1141,7 +1141,7 @@
     <string name="device_sync_problem_write">Couldn\'t write to the book folder. Is there enough space?</string>
     <string name="device_sync_problem_database">Something went wrong. Nothing was lost, and it is tried again next time.</string>
     <string name="device_sync_remove_title">Remove %s?</string>
-    <string name="device_sync_remove_text">Shared data stays on other devices. If still in use, it reappears automatically.</string>
+    <string name="device_sync_remove_text">Shared data stays on your other devices. If that device still syncs, it will show up here again.</string>
     <string name="device_sync_remove">Remove</string>
     <string name="device_sync_setup">How to set it up</string>
     <string name="device_sync_setup_text">YAReader doesn\'t go online itself. An app that keeps a folder the same on several devices, such as Syncthing, carries the files.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on the switch above on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>

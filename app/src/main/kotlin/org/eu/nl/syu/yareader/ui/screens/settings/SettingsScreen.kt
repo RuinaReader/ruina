@@ -563,6 +563,7 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.audiobooks_enabled_title),
+                summary = stringResource(R.string.audiobooks_enabled_summary),
                 checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -633,6 +634,7 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.ignore_reading_time_when_finished),
+                summary = stringResource(R.string.ignore_reading_time_when_finished_summary),
                 checked = properties.getBool(PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -830,6 +832,7 @@ private fun ControlsSettings(
             )
             SwitchPreference(
                 title = stringResource(R.string.tap_zones_keep_until_tapped),
+                summary = stringResource(R.string.tap_zones_keep_until_tapped_summary),
                 checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
             )
