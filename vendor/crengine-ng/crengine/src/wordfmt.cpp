@@ -45,6 +45,8 @@
 #endif
 #include "wordfmt.h"
 
+#include <setjmp.h>
+
 #ifdef _WIN32
 #if defined(_MSC_VER) || (defined(__MINGW64_VERSION_MAJOR) && defined(NO_OLDNAMES)) || (defined(__MINGW32__) && !defined(__MINGW64_VERSION_MAJOR) && !defined(_EMULATE_GLIBC))
 extern "C" {
@@ -87,6 +89,26 @@ static int usAfterIndent = 0;  /* Vertical indent after paragraph in twips */
 extern "C" {
 #include "antiword.h"
 }
+
+// Antiword calls exit() for a damaged document. Instead of that, go back to where the document
+// was given to it. The functions of this file that it calls have no objects with a destructor
+// while they call Antiword, longjmp() would skip these.
+static jmp_buf antiword_fatal_jmp;
+
+static void onAntiwordFatalError() {
+    longjmp(antiword_fatal_jmp, 1);
+}
+
+class AntiwordFatalGuard
+{
+public:
+    AntiwordFatalGuard() {
+        vSetFatalHandler(onAntiwordFatalError);
+    }
+    ~AntiwordFatalGuard() {
+        vSetFatalHandler(NULL);
+    }
+};
 
 static conversion_type eConversionType = conversion_unknown;
 static encoding_type eEncoding = encoding_neutral;
@@ -714,6 +736,11 @@ BOOL bTranslateImage(diagram_type* pDiag, FILE* pFile, BOOL bMinimalInformation,
 
 bool DetectWordFormat(LVStreamRef stream) {
     AntiwordStreamGuard file(stream);
+    AntiwordFatalGuard fatalGuard;
+    if (setjmp(antiword_fatal_jmp)) {
+        CRLog::error("Damaged Word document");
+        return false;
+    }
 
     setOptions();
 
@@ -737,6 +764,11 @@ bool DetectWordFormat(LVStreamRef stream) {
 
 bool ImportWordDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallback* progressCallback, CacheLoadingCallback* formatCallback) {
     AntiwordStreamGuard file(stream);
+    AntiwordFatalGuard fatalGuard;
+    if (setjmp(antiword_fatal_jmp)) {
+        CRLog::error("Damaged Word document");
+        return false;
+    }
 
     setOptions();
 
@@ -785,7 +817,14 @@ bool ImportWordDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
         return false;
     }
 
-    bResult = bWordDecryptor(file, lFilesize, pDiag);
+    if (setjmp(antiword_fatal_jmp)) {
+        CRLog::error("Damaged Word document");
+        // It did not get to where it does this
+        vFreeDocument();
+        bResult = FALSE;
+    } else {
+        bResult = bWordDecryptor(file, lFilesize, pDiag);
+    }
     vDestroyDiagram(pDiag);
 
     doc = NULL;

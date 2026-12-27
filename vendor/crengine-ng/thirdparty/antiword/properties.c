@@ -51,7 +51,9 @@ vGetPropertyInfo(FILE *pFile, const pps_info_type *pPPS,
 		    tOptions.eConversionType == conversion_pdf) {
 			vCreate0FontTable();
 		}
+#if CR3_ANTIWORD_PATCH!=1 /* nothing here uses it, and it believes every offset */
 		vSet0SummaryInfo(pFile, aucHeader);
+#endif
 		break;
 	case 1:
 	case 2:
@@ -75,7 +77,9 @@ vGetPropertyInfo(FILE *pFile, const pps_info_type *pPPS,
 		    tOptions.eConversionType == conversion_pdf) {
 			vCreate2FontTable(pFile, iWordVersion, aucHeader);
 		}
+#if CR3_ANTIWORD_PATCH!=1 /* nothing here uses it, and it believes every offset */
 		vSet2SummaryInfo(pFile, iWordVersion, aucHeader);
+#endif
 		break;
 	case 4:
 	case 5:
@@ -109,8 +113,10 @@ vGetPropertyInfo(FILE *pFile, const pps_info_type *pPPS,
 			vCreate6FontTable(pFile, pPPS->tWordDocument.ulSB,
 				aulBBD, tBBDLen, aucHeader);
 		}
+#if CR3_ANTIWORD_PATCH!=1 /* nothing here uses it, and it believes every offset */
 		vSet6SummaryInfo(pFile, pPPS,
 			aulBBD, tBBDLen, aulSBD, tSBDLen, aucHeader);
+#endif
 		break;
 	case 8:
 		vGet8LstInfo(pFile, pPPS,
@@ -142,8 +148,10 @@ vGetPropertyInfo(FILE *pFile, const pps_info_type *pPPS,
 			vCreate8FontTable(pFile, pPPS,
 				aulBBD, tBBDLen, aulSBD, tSBDLen, aucHeader);
 		}
+#if CR3_ANTIWORD_PATCH!=1 /* nothing here uses it, and it believes every offset */
 		vSet8SummaryInfo(pFile, pPPS,
 			aulBBD, tBBDLen, aulSBD, tSBDLen, aucHeader);
+#endif
 		break;
 	default:
 		DBG_DEC(iWordVersion);

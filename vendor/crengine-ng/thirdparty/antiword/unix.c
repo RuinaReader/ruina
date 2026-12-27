@@ -12,6 +12,19 @@
 #include "antiword.h"
 
 
+static fatal_handler_type	*pFatalHandler = NULL;
+
+/*
+ * vSetFatalHandler - set what is called for a fatal error
+ *
+ * The handler must not return.
+ */
+void
+vSetFatalHandler(fatal_handler_type *pHandler)
+{
+	pFatalHandler = pHandler;
+} /* end of vSetFatalHandler */
+
 /*
  * werr - write an error message and exit if needed
  */
@@ -24,6 +37,10 @@ werr(int iFatal, const char *szFormat, ...)
 	(void)vfprintf(stderr, szFormat, tArg);
 	va_end(tArg);
 	fprintf(stderr, "\n");
+	if (iFatal != 0 && pFatalHandler != NULL) {
+		/* A damaged document must not end the whole application */
+		pFatalHandler();
+	}
 	switch (iFatal) {
 	case 0:		/* The message is just a warning, so no exit */
 		return;

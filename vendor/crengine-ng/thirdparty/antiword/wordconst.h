@@ -24,6 +24,15 @@
 #define BIG_BLOCK_SIZE			512
 #define PROPERTY_SET_STORAGE_SIZE	128
 #define SMALL_BLOCK_SIZE		 64
+
+/*
+ * A formatted disk page is one big block, but the offsets and lengths in it
+ * come from the file and can point behind its end. What is there is zero.
+ */
+#define FPAGE_BUFFER_SIZE		(16 * BIG_BLOCK_SIZE)
+/* The same for the tables, see xmallocinfo() */
+#define INFO_PADDING_SIZE		0x20000
+
 /* Switch size of Depot use */
 #define MIN_SIZE_FOR_BBD_USE		0x1000
 /* Table sizes */

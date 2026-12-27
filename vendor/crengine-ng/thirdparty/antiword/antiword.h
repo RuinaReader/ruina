@@ -692,6 +692,8 @@ extern void	vStartOfParagraphTXT(diagram_type *, long);
 extern void	vEndOfParagraphTXT(diagram_type *, long);
 extern void	vEndOfPageTXT(diagram_type *, long);
 /* unix.c */
+typedef void	fatal_handler_type(void);
+extern void	vSetFatalHandler(fatal_handler_type *);
 extern void	werr(int, const char *, ...);
 #if !defined(__riscos)
 extern void	Hourglass_On(void);
@@ -728,7 +730,8 @@ extern int	iInitDocumentOLE(FILE *, long);
 /* wordwin.c */
 extern int	iInitDocumentWIN(FILE *, long);
 /* xmalloc.c */
-extern void 	*xmalloc(size_t);
+extern void	*xmalloc(size_t);
+extern void	*xmallocinfo(size_t);
 extern void	*xcalloc(size_t, size_t);
 extern void 	*xrealloc(void *, size_t);
 extern char	*xstrdup(const char *);

@@ -80,7 +80,7 @@ vGet6DopInfo(FILE *pFile, ULONG ulStartBlock,
 		return;
 	}
 
-	aucBuffer = xmalloc(tDocpInfoLen);
+	aucBuffer = xmallocinfo(tDocpInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginDocpInfo, tDocpInfoLen)) {
@@ -196,7 +196,7 @@ vGet6SepInfo(FILE *pFile, ULONG ulStartBlock,
 		return;
 	}
 
-	aucBuffer = xmalloc(tSectInfoLen);
+	aucBuffer = xmallocinfo(tSectInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginSectInfo, tSectInfoLen)) {
@@ -240,7 +240,7 @@ vGet6SepInfo(FILE *pFile, ULONG ulStartBlock,
 		tBytes = 2 + (size_t)usGetWord(0, aucTmp);
 		NO_DBG_DEC(tBytes);
 		/* Read the bytes */
-		aucFpage = xmalloc(tBytes);
+		aucFpage = xmallocinfo(tBytes);
 		if (!bReadBuffer(pFile, ulStartBlock,
 				aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 				aucFpage, aulSectPage[tIndex], tBytes)) {
@@ -284,7 +284,7 @@ vGet6HdrFtrInfo(FILE *pFile, ULONG ulStartBlock,
 		return;
 	}
 
-	aucBuffer = xmalloc(tHdrFtrInfoLen);
+	aucBuffer = xmallocinfo(tHdrFtrInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginHdrFtrInfo, tHdrFtrInfoLen)) {
@@ -601,7 +601,7 @@ vGet6PapInfo(FILE *pFile, ULONG ulStartBlock,
 	int	iFodo, iLen;
 	row_info_enum	eRowInfo;
 	USHORT	usParfFirstPage, usCount, usIstd;
-	UCHAR	aucFpage[BIG_BLOCK_SIZE];
+	UCHAR	aucFpage[FPAGE_BUFFER_SIZE] = { 0 };
 
 	fail(pFile == NULL || aucHeader == NULL);
 	fail(ulStartBlock > MAX_BLOCKNUMBER && ulStartBlock != END_OF_CHAIN);
@@ -616,7 +616,7 @@ vGet6PapInfo(FILE *pFile, ULONG ulStartBlock,
 		return;
 	}
 
-	aucBuffer = xmalloc(tParfInfoLen);
+	aucBuffer = xmallocinfo(tParfInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginParfInfo, tParfInfoLen)) {
@@ -1043,7 +1043,7 @@ vGet6ChrInfo(FILE *pFile, ULONG ulStartBlock,
 	size_t	tIndex, tIndex2, tRun;
 	int	iFodo, iLen;
 	USHORT	usCharFirstPage, usCount, usIstd;
-	UCHAR	aucFpage[BIG_BLOCK_SIZE];
+	UCHAR	aucFpage[FPAGE_BUFFER_SIZE] = { 0 };
 
 	fail(pFile == NULL || aucHeader == NULL);
 	fail(ulStartBlock > MAX_BLOCKNUMBER && ulStartBlock != END_OF_CHAIN);
@@ -1058,7 +1058,7 @@ vGet6ChrInfo(FILE *pFile, ULONG ulStartBlock,
 		return;
 	}
 
-	aucBuffer = xmalloc(tCharInfoLen);
+	aucBuffer = xmallocinfo(tCharInfoLen);
 	if (!bReadBuffer(pFile, ulStartBlock,
 			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
 			aucBuffer, ulBeginCharInfo, tCharInfoLen)) {
