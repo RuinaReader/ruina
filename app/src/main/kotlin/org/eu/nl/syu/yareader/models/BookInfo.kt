@@ -772,12 +772,14 @@ class BookInfo() : Parcelable {
     }
 
     /**
-     * The user can rename and disband series, which the file knows nothing about. As long as it is the same
-     * file, what is [stored] in the library counts.
+     * The user can edit titles and authors, and rename and disband series, which the file knows nothing about. As
+     * long as it is the same file, what is [stored] in the library counts.
      */
-    fun keepSeriesOf(stored: BookInfo) {
+    fun keepEditsOf(stored: BookInfo) {
         val fingerprint = fileInfo.fingerprint
         if (fingerprint.isNullOrBlank() || fingerprint != stored.fileInfo.fingerprint) return
+        if (!stored.title.isNullOrBlank()) title = stored.title
+        if (!stored.authors.isNullOrEmpty()) authors = stored.authors?.let { HashSet(it) }
         // A backup doesn't have to contain the series
         val isFromBackup = stored.fileInfo.pathNameWA?.startsWith("restored://") == true
         if (isFromBackup && stored.series.isNullOrBlank()) return

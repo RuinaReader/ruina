@@ -1948,10 +1948,13 @@ class ReaderView : SurfaceView, Recyclable {
                 if (null != current.id || current.fileInfo.pathNameWA != path)
                     return // already done, or another book is open now
                 current.id = stored.id
+                // The library may have known the file under another path, with a title or series that was edited there
+                current.copyDetailsFrom(stored)
                 for (i in 0 until stored.bookmarkCount)
                     current.addBookmark(Bookmark(stored.getBookmark(i)))
                 val position = stored.lastPosition
                 BackgroundThread.postBackground {
+                    showBookDetails(current)
                     if (stored.bookmarkCount > 0) {
                         mDoc.setBookmarks(current)
                         invalidateImageCache()
@@ -4010,7 +4013,7 @@ class ReaderView : SurfaceView, Recyclable {
         mDoc.updateBookInfo(bookInfo, updatePath, genresCollection)
         if (stored.id != null) {
             // Without a title the details were never read from the file, but the series may have been changed anyway
-            if (!stored.title.isNullOrBlank()) bookInfo.copyDetailsFrom(stored) else bookInfo.keepSeriesOf(stored)
+            if (!stored.title.isNullOrBlank()) bookInfo.copyDetailsFrom(stored) else bookInfo.keepEditsOf(stored)
         }
         showBookDetails(bookInfo)
     }

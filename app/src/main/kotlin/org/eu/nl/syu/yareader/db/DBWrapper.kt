@@ -2754,7 +2754,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             bookInfo.addBookmark(Bookmark(stored.getBookmark(i)))
         // The same path means that the user wants to have the file read again
         if (bookInfo.fileInfo.pathNameWA != stored.fileInfo.pathNameWA)
-            bookInfo.keepSeriesOf(stored)
+            bookInfo.keepEditsOf(stored)
     }
 
     private fun saveBookmark(bookId: Long, bm: Bookmark): Boolean {

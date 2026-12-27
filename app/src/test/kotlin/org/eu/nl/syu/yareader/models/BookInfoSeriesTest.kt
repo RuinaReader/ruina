@@ -34,7 +34,7 @@ class BookInfoSeriesTest {
     @Test
     fun aRenamedSeriesIsNotUndoneByTheFile() {
         val read = book("From the file", 1, "abc")
-        read.keepSeriesOf(book("Renamed", 2, "abc"))
+        read.keepEditsOf(book("Renamed", 2, "abc"))
         assertEquals("Renamed", read.series)
         assertEquals(2, read.seriesNumber)
     }
@@ -42,7 +42,7 @@ class BookInfoSeriesTest {
     @Test
     fun aDisbandedSeriesDoesNotComeBack() {
         val read = book("From the file", 1, "abc")
-        read.keepSeriesOf(book(null, null, "abc"))
+        read.keepEditsOf(book(null, null, "abc"))
         assertNull(read.series)
         assertNull(read.seriesNumber)
     }
@@ -51,7 +51,7 @@ class BookInfoSeriesTest {
     fun anotherFileBringsItsOwnSeries() {
         for (fingerprint in listOf("def", "", null)) {
             val read = book("From the file", 1, fingerprint)
-            read.keepSeriesOf(book("Renamed", 2, if (fingerprint == "def") "abc" else fingerprint))
+            read.keepEditsOf(book("Renamed", 2, if (fingerprint == "def") "abc" else fingerprint))
             assertEquals("From the file", read.series)
         }
     }
@@ -59,7 +59,25 @@ class BookInfoSeriesTest {
     @Test
     fun aBackupWithoutSeriesSaysNothingAboutThem() {
         val read = book("From the file", 1, "abc")
-        read.keepSeriesOf(book(null, null, "abc", "restored://abc"))
+        read.keepEditsOf(book(null, null, "abc", "restored://abc"))
         assertEquals("From the file", read.series)
+    }
+
+    @Test
+    fun anEditedTitleIsKeptToo() {
+        val read = book(null, null, "abc", "/books/moved.epub").apply {
+            title = "a_file_name"
+            authors = setOf("Unknown")
+        }
+        read.keepEditsOf(book(null, null, "abc").apply {
+            title = "My title"
+            authors = setOf("Ann")
+        })
+        assertEquals("My title", read.title)
+        assertEquals(setOf("Ann"), read.authors)
+        // A record without them says nothing about them
+        read.keepEditsOf(book(null, null, "abc"))
+        assertEquals("My title", read.title)
+        assertEquals(setOf("Ann"), read.authors)
     }
 }
