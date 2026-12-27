@@ -3,7 +3,7 @@
   "id": "org.eu.nl.syu.yareader.sample.speech",
   "name": { "en": "Smoother reading aloud", "ru": "Чтение вслух без помех" },
   "version": "1.0",
-  "author": "YAReader Contributors",
+  "author": "Ruina Contributors",
   "description": {
     "en": "Leaves out what only makes sense on paper when a book is read aloud.",
     "ru": "Пропускает при чтении вслух то, что имеет смысл только на бумаге."

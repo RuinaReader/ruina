@@ -1,6 +1,6 @@
-# YAReader Contributors
+# Ruina Contributors
 
-The "YAReader Contributors" copyright designation in the source files refers to the following individuals:
+The "Ruina Contributors" copyright designation in the source files ("YAReader Contributors" in older versions) refers to the following individuals:
 
 * syulze <git@syu.nl.eu.org> - Lead Developer / Maintainer
 * [Comodinoh](https://github.com/Comodinoh) - Developer

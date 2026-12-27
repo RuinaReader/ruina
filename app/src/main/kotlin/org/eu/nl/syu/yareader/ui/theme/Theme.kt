@@ -1,6 +1,6 @@
 /*
- * YAReader - An open-source ebook reader
- * Copyright (C) 2024-2026 YAReader Contributors
+ * Ruina - An open-source ebook reader
+ * Copyright (C) 2024-2026 Ruina Contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -202,7 +202,7 @@ private fun paperColorScheme(paper: Color, accent: Color): ColorScheme {
 val LocalIsDarkTheme = compositionLocalOf { false }
 
 @Composable
-fun YAReaderTheme(
+fun RuinaTheme(
     themeMode: SettingsManager.Theme = SettingsManager.Theme.DAYNIGHT,
     themeColorCode: String = SettingsManager.ThemeColor.DYNAMIC.code,
     customSeedHex: String = "FF000000",

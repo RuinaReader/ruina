@@ -1,7 +1,7 @@
 /*
- * YAReader - An open-source ebook reader
- * Copyright (C) 2024-2026 YAReader Contributors
- * Modified by YAReader Contributors.
+ * Ruina - An open-source ebook reader
+ * Copyright (C) 2024-2026 Ruina Contributors
+ * Modified by Ruina Contributors.
  *
  * book reader based on crengine-ng
  * Copyright (C) 2024 by Aleksey Chernov <valexlin@gmail.com>
@@ -228,7 +228,7 @@ import org.eu.nl.syu.yareader.ui.screens.startup.StartupOpening
 import org.eu.nl.syu.yareader.ui.screens.startup.TappedBook
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionMessageHost
-import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
+import org.eu.nl.syu.yareader.ui.theme.RuinaTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
@@ -896,7 +896,7 @@ open class LibraryActivity : AppCompatActivity() {
             }
 
             val bookTint by LastBookSnapshot.tint.collectAsState()
-            YAReaderTheme(
+            RuinaTheme(
                 themeMode = theme,
                 themeColorCode = themeColorCode,
                 customSeedHex = customSeedHex,

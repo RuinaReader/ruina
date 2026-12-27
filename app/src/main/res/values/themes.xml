@@ -110,7 +110,7 @@
     <style name="AppTheme.Black" parent="BaseAppTheme.Black">
     </style>
 
-    <style name="ThemeOverlay.YAReader.FullscreenDialog" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="ThemeOverlay.Ruina.FullscreenDialog" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowIsFloating">false</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>

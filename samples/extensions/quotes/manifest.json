@@ -3,7 +3,7 @@
   "id": "org.eu.nl.syu.yareader.sample.quotes",
   "name": { "en": "Quotes", "ru": "Цитаты" },
   "version": "1.0",
-  "author": "YAReader Contributors",
+  "author": "Ruina Contributors",
   "description": {
     "en": "Copies or shares selected text as a quote, with the book that it comes from.",
     "ru": "Копирует или отправляет выделенный текст как цитату с указанием книги."

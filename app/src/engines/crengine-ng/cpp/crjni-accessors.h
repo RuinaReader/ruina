@@ -1,7 +1,7 @@
 /*
- * YAReader - An open-source ebook reader
- * Copyright (C) 2024-2026 YAReader Contributors
- * Modified by YAReader Contributors.
+ * Ruina - An open-source ebook reader
+ * Copyright (C) 2024-2026 Ruina Contributors
+ * Modified by Ruina Contributors.
  *
  * book reader based on crengine-ng
  * Copyright (C) 2024 by Aleksey Chernov <valexlin@gmail.com>
