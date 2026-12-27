@@ -1214,7 +1214,11 @@ open class LibraryActivity : AppCompatActivity() {
                                 onDismiss = { action = null },
                                 onDone = { newName ->
                                     action = null
-                                    if (newName != null) currentName = newName else navController.popBackStack()
+                                    when {
+                                        newName != null -> currentName = newName
+                                        // It takes a moment, and the user may have left the page already
+                                        navController.currentBackStackEntry?.id == backStackEntry.id -> navController.popBackStack()
+                                    }
                                 }
                             )
                             SeriesOverviewScreen(
