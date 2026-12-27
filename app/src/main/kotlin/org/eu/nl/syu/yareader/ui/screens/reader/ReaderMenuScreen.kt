@@ -169,10 +169,10 @@ private fun MainAction(action: ReaderMenuAction, modifier: Modifier) {
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .clickable(role = Role.Button, onClick = action.onClick)
-            .heightIn(min = 88.dp)
             .padding(horizontal = 6.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+        // From the top, so that the icons stay in one row when only some of the names need two lines
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(action.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
         Text(
