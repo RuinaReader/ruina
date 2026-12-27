@@ -33,7 +33,7 @@ repo=$PWD
 git clone https://gitlab.com/syulze/crengine-ng.git /tmp/crengine-ng && cd /tmp/crengine-ng
 git checkout -b yareader <the commit above>
 rsync -a --delete --exclude=/.git "$repo/vendor/crengine-ng/" ./
-git add -A && git commit -m "Changes of YAReader"
+git add -A && git commit -m "Changes of Ruina"
 git rebase origin/main
 rsync -a --delete --exclude=/.git ./ "$repo/vendor/crengine-ng/"
 ```

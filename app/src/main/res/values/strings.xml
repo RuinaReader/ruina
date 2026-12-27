@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">YAReader</string>
+    <string name="app_name">Ruina</string>
     <string name="incognito_mode">Incognito mode</string>
     <string name="action_none">(No action)</string>
     <string name="action_repeat">(autorepeat)</string>
@@ -36,7 +36,7 @@
     <string name="confirm_exit_app">Are you sure you want to exit the app?</string>
     <string name="startup_database_timeout">Database service did not respond in time</string>
     <string name="startup_database_timeout_details">The app could not finish starting because the database service did not become ready within %1$d seconds.</string>
-    <string name="startup_database_newer">It was last used with a newer version of YAReader. Install that version, or one that is newer still, to open it.</string>
+    <string name="startup_database_newer">It was last used with a newer version of Ruina. Install that version, or one that is newer still, to open it.</string>
     <string name="startup_database_unreadable">The library file can’t be read: %1$s</string>
     <string name="startup_database_bind_failed">Database service could not be started</string>
     <string name="startup_database_bind_failed_details">The app could not connect to the database service.</string>
@@ -765,7 +765,7 @@
     <string name="onboarding_sync_select_dir">Select sync directory</string>
     <string name="onboarding_sync_selected">Sync directory: %s</string>
     <string name="onboarding_restore_legacy_title">Restore old data?</string>
-    <string name="onboarding_restore_legacy_message">An older YAReader folder was found. Restore a backup from it now?</string>
+    <string name="onboarding_restore_legacy_message">An older book folder was found. Restore a backup from it now?</string>
     <string name="onboarding_import_books_title">Import existing books?</string>
     <string name="onboarding_import_books_message">A legacy books folder was found. Import any existing book files now?</string>
     <string name="legacy_books_imported">Imported %d legacy book files</string>
@@ -811,14 +811,14 @@
     <string name="import_sync_folder_description">Books in this folder, and in any folder inside it, are added to your library.</string>
     <string name="import_other_ways">Other ways to add books</string>
     <string name="import_copy_folder_title">Copy a folder</string>
-    <string name="import_copy_folder_description">Copies every book in the folder into YAReader. %d copied so far.</string>
+    <string name="import_copy_folder_description">Copies every book in the folder into Ruina. %d copied so far.</string>
     <string name="import_copy_file_title">Copy one book</string>
-    <string name="import_copy_file_description">Copies a single file into YAReader.</string>
+    <string name="import_copy_file_description">Copies a single file into Ruina.</string>
     <string name="import_link_folder_title">Link a folder once</string>
     <string name="import_link_folder_description">Adds the books where they are, without copying. New books added later are not picked up.</string>
     <string name="import_fonts_title">Fonts</string>
     <string name="import_fonts_action_title">Add fonts</string>
-    <string name="import_fonts_action_description">Copies the fonts in a folder into YAReader. %d added so far.</string>
+    <string name="import_fonts_action_description">Copies the fonts in a folder into Ruina. %d added so far.</string>
     <string name="import_permission_needed">Needs access to all files. Tap to allow it.</string>
     <string name="import_running">Importing…</string>
     <string name="import_finished">Import finished</string>
@@ -833,17 +833,17 @@
     <string name="import_reason_damaged">Damaged, encrypted, or not a book</string>
     <string name="import_reason_read">The file couldn\'t be read</string>
     <string name="import_reason_save">Couldn\'t be saved to the library</string>
-    <string name="import_reason_pdf">This version of YAReader can\'t open PDF files</string>
+    <string name="import_reason_pdf">This version of Ruina can\'t open PDF files</string>
     <string name="import_reason_ticket">The extension couldn\'t get this book</string>
     <string name="import_only_encrypted">Encrypted books weren\'t added</string>
     <string name="import_count_encrypted">Encrypted: %d</string>
-    <string name="import_encrypted_added">Added, but YAReader can\'t open it</string>
+    <string name="import_encrypted_added">Added, but Ruina can\'t open it</string>
     <string name="import_encrypted_skipped">Not added</string>
     <string name="import_skip_encrypted">Skip encrypted books</string>
-    <string name="import_skip_encrypted_summary">YAReader can\'t open them without an extension</string>
+    <string name="import_skip_encrypted_summary">Ruina can\'t open them without an extension</string>
     <string name="import_auto_decrypt_books">Automatically decrypt books</string>
     <string name="import_auto_decrypt_books_summary">Decrypt books during import if an extension supports it</string>
-    <string name="import_error_folder">YAReader couldn\'t read this folder, or part of it. Choose the folder again to give it access.</string>
+    <string name="import_error_folder">Ruina couldn\'t read this folder, or part of it. Choose the folder again to give it access.</string>
     <string name="import_error_busy">Another import is already running. Wait for it to finish, then try again.</string>
     <string name="library_empty_title">No books yet</string>
     <string name="library_empty_message">Choose the folder where you keep your books, or add them one by one.</string>
@@ -1052,7 +1052,7 @@
     <string name="import_review_in_backup">In the backup</string>
 
     <!-- About, adding books, filters -->
-    <string name="about_lineage">YAReader grew out of LxReader, which goes back to CoolReader. It is free software under the GPLv3.</string>
+    <string name="about_lineage">Ruina grew out of LxReader, which goes back to CoolReader. It is free software under the GPLv3.</string>
     <string name="about_source_code">Source code</string>
     <string name="about_licenses_summary">The libraries and fonts this app is built with</string>
     <string name="import_change">Change</string>
@@ -1094,13 +1094,13 @@
     <string name="browse_hint">Tap a book to open it.</string>
     <string name="encrypted_book">Encrypted</string>
     <string name="encrypted_book_title">This book is encrypted</string>
-    <string name="encrypted_book_message">YAReader can\'t open encrypted books. Open it in the store or library app you got it from.</string>
-    <string name="encrypted_book_message_scheme">Encrypted with %s, which YAReader can\'t open. Open it in the store or library app you got it from.</string>
+    <string name="encrypted_book_message">Ruina can\'t open encrypted books. Open it in the store or library app you got it from.</string>
+    <string name="encrypted_book_message_scheme">Encrypted with %s, which Ruina can\'t open. Open it in the store or library app you got it from.</string>
     <string name="decrypt_book">Decrypt book</string>
     <string name="decrypt_book_title">Decrypt book</string>
     <string name="decrypt_book_message">An extension can remove %s encryption from this book. Your page, bookmarks, and history stay.</string>
     <string name="decrypt_book_keys_hint">If the extension needs a key, add it in Settings › Extensions.</string>
-    <string name="decrypt_book_needs_extension">YAReader can\'t remove encryption itself, but an extension can. Add one in Settings › Extensions.</string>
+    <string name="decrypt_book_needs_extension">Ruina can\'t remove encryption itself, but an extension can. Add one in Settings › Extensions.</string>
     <string name="decrypt_book_working">Decrypting…</string>
     <string name="decrypt_book_error_missing_key">The extension has no key for this book. Add one in Settings › Extensions.</string>
     <string name="decrypt_book_error_wrong_key">The extension\'s key can\'t open this book.</string>
@@ -1108,7 +1108,7 @@
     <string name="decrypt_book_error_damaged">Couldn\'t decrypt this book. It may be damaged or too large.</string>
     <!-- A book in the library whose file is gone -->
     <string name="missing_book_title">Where did this book go?</string>
-    <string name="missing_book_message">YAReader can’t find its file, so the book can’t be opened. Your page, bookmarks and history are safe.</string>
+    <string name="missing_book_message">Ruina can’t find its file, so the book can’t be opened. Your page, bookmarks and history are safe.</string>
     <plurals name="missing_book_bookmarks">
         <item quantity="one">%d bookmark</item>
         <item quantity="other">%d bookmarks</item>
@@ -1193,7 +1193,7 @@
     <string name="device_sync_other_devices">Other devices</string>
     <string name="device_sync_no_devices">None yet. Turn on sync on another device sharing this folder.</string>
     <string name="device_sync_last_change">Last change: %s</string>
-    <string name="device_sync_too_new">Has a newer version of YAReader. Update this device to sync with it.</string>
+    <string name="device_sync_too_new">Has a newer version of Ruina. Update this device to sync with it.</string>
     <string name="device_sync_now">Sync now</string>
     <string name="device_sync_running">Working…</string>
     <string name="device_sync_last_run">Last looked: %s</string>
@@ -1204,7 +1204,7 @@
     <string name="device_sync_remove_text">Shared data stays on your other devices. If that device still syncs, it will show up here again.</string>
     <string name="device_sync_remove">Remove</string>
     <string name="device_sync_setup">How to set it up</string>
-    <string name="device_sync_setup_text">YAReader doesn\'t go online itself. An app that keeps a folder the same on several devices, such as Syncthing, carries the files.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on the switch above on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>
+    <string name="device_sync_setup_text">Ruina doesn\'t go online itself. An app that keeps a folder the same on several devices, such as Syncthing, carries the files.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on the switch above on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>
 
     <plurals name="sync_questions_waiting">
         <item quantity="one">%d book needs your decision</item>

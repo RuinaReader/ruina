@@ -1,6 +1,6 @@
-# YAReader
+# Ruina
 
-YAReader is an open-source Android e-book reader built on [crengine-ng](https://gitlab.com/coolreader-ng/crengine-ng) for document rendering, with [changes of its own](vendor/README.md). It started as a fork of lxreader, which itself traces back to CoolReader (see [CONTRIBUTORS.md](CONTRIBUTORS.md)).
+Ruina is an open-source Android e-book reader built on [crengine-ng](https://gitlab.com/coolreader-ng/crengine-ng) for document rendering, with [changes of its own](vendor/README.md). It was called YAReader until December 2026, and started as a fork of lxreader, which itself traces back to CoolReader (see [CONTRIBUTORS.md](CONTRIBUTORS.md)).
 
 ## Highlights
 
@@ -12,7 +12,7 @@ YAReader is an open-source Android e-book reader built on [crengine-ng](https://
 
 ## Downloads
 
-Betas are on the [releases page](https://github.com/syulze/yareader/releases). A stable release will follow. Most devices need the `arm64-v8a` file; take `universal` if that one doesn't install.
+Betas are on the [releases page](https://github.com/syulze/ruina/releases). A stable release will follow. Most devices need the `arm64-v8a` file; take `universal` if that one doesn't install.
 
 ## Extensions
 

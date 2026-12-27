@@ -100,8 +100,8 @@ fun AboutScreen(
                 HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 ClickablePreference(
                     title = stringResource(R.string.about_source_code),
-                    summary = "github.com/syulze/yareader",
-                    onClick = { links.openUri("https://github.com/syulze/yareader") }
+                    summary = "github.com/syulze/ruina",
+                    onClick = { links.openUri("https://github.com/syulze/ruina") }
                 )
                 HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 ClickablePreference(

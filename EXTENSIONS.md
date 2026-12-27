@@ -1,6 +1,6 @@
 # Extensions
 
-Extensions add settings and functions to YAReader. They are installed in **Settings › Extensions › Install from file**.
+Extensions add settings and functions to Ruina. They are installed in **Settings › Extensions › Install from file**.
 
 An extension is a zip file with the ending `.yarx`. It has a `manifest.json` that says what it adds, and usually a script in JavaScript that does the work. Two complete ones are in [`samples/extensions`](samples/extensions):
 
@@ -251,7 +251,7 @@ is always refused. No cookies are kept and nothing identifies you or your device
 
 ### Limits
 
-- Scripts have no access to files, other extensions, or `localStorage`, and can only use the network with `network` permission (limited to `hosts` and `downloads`). YAReader holds `INTERNET` only for extensions.
+- Scripts have no access to files, other extensions, or `localStorage`, and can only use the network with `network` permission (limited to `hosts` and `downloads`). Ruina holds `INTERNET` only for extensions.
 - `toast`, `showText`, `copy`, `share` and `openLink` only work while an action is running, 20 times for each action, with up to 100 000 characters. A toast is cut at 500 characters and a title at 200. Links can have 4000 characters.
 - `manifest.json` can have 256 KB, the script 1 MB, and all files together 10 MB.
 - Settings can be changed 200 times in one call, and 500 lines can be logged.
@@ -263,7 +263,7 @@ is always refused. No cookies are kept and nothing identifies you or your device
 - A script is stopped when it hasn't been used for two minutes, so keep what matters in `yareader.storage`.
 - The script runs in Android System WebView. Its version decides which JavaScript is understood: it is old on phones with Android 6 that don't get updates.
 - Before Android 8, scripts run in the app process: an infinite loop blocks all extensions until restart, and exhausting memory crashes the app.
-- Settings and storage of extensions are not a part of YAReader's own backups. The backup of Android can have them.
+- Settings and storage of extensions are not a part of Ruina's own backups. The backup of Android can have them.
 
 ## For developers of the app
 

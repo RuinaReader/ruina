@@ -30,7 +30,7 @@ usage() {
     cat <<'EOF'
 Usage: tools/dev-build.sh [options]
 
-Build YAReader for a connected Android device/emulator (matching its ABI),
+Build Ruina for a connected Android device/emulator (matching its ABI),
 install with `adb install -r`, and optionally start the app.
 
 Options:

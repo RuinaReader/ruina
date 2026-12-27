@@ -37,7 +37,7 @@ const val EXTENSION_API_VERSION = 3
 open class ExtensionFormatException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** An extension for a newer version of the app. */
-class ExtensionTooNewException : ExtensionFormatException("it needs a newer version of YAReader")
+class ExtensionTooNewException : ExtensionFormatException("it needs a newer version of Ruina")
 
 /** A text of an extension, in one language or in several. */
 data class ExtensionText(private val byLanguage: Map<String, String>) {

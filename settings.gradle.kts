@@ -22,7 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "yareader"
+rootProject.name = "ruina"
 include(":app")
 include(":genrescollection")
 include(":mygesturedetector")

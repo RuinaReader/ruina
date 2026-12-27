@@ -30,7 +30,10 @@ object BackupFileNames {
     const val BACKUP_DIR_NAME = "backup"
     const val AUTO_BACKUP_DIR_NAME = "autobackup"
 
-    private const val PREFIX = "yareader"
+    private const val PREFIX = "ruina"
+
+    /** What the app was called before: its backups are still there. */
+    private const val OLD_PREFIX = "yareader"
     private const val DATE_PATTERN = "yyyy-MM-dd_HH-mm-ss"
 
     fun fileName(auto: Boolean = false, compressed: Boolean = true, date: Date = Date()): String {
@@ -94,5 +97,5 @@ object BackupFileNames {
         }.map { it.first }
     }
 
-    private val AUTO_BACKUP_NAME = Regex("${PREFIX}_(\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d)_auto( \\(\\d+\\))?(\\.json|\\.gz)+")
+    private val AUTO_BACKUP_NAME = Regex("(?:$PREFIX|$OLD_PREFIX)_(\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d)_auto( \\(\\d+\\))?(\\.json|\\.gz)+")
 }

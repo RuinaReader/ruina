@@ -34,6 +34,7 @@ class BackupFileNamesTest {
         assertTrue(BackupFileNames.isAutoBackupFileName(BackupFileNames.fileName(auto = true)))
         assertTrue(BackupFileNames.isAutoBackupFileName("yareader_2026-12-16_13-51-05_auto.json.gz.json"))
         assertTrue(BackupFileNames.isAutoBackupFileName("yareader_2026-04-02_22-16-04_auto (1).json"))
+        assertTrue(BackupFileNames.isAutoBackupFileName("ruina_2027-01-02_22-16-04_auto (1).json"))
     }
 
     @Test

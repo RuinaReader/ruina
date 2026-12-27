@@ -2,7 +2,9 @@
 
 ## Project Overview
 
-YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and Material3. It uses crengine-ng as the native rendering engine.
+Ruina is an Android e-book reader app built with Kotlin, Jetpack Compose, and Material3. It uses crengine-ng as the native rendering engine.
+
+The app was called YAReader until December 2026. **These keep the old name on purpose:** the application id and package `org.eu.nl.syu.yareader` (another id would be another app, without the user's library), the status folder `.yareader` of the sync, the id of the notification channel, and old names of backups and folders that must still be found.
 
 ## Build Commands
 

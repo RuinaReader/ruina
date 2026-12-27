@@ -42,7 +42,7 @@ import org.eu.nl.syu.yareader.models.isEncrypted
 private val log = SRLog.create("bookdecrypt")
 
 /**
- * YAReader itself cannot remove encryption from a book and holds no key. An extension can, if the
+ * Ruina itself cannot remove encryption from a book and holds no key. An extension can, if the
  * user has installed one; see EXTENSIONS.md. Everything here only moves bytes between the library
  * and whatever extension says it handles the scheme.
  */

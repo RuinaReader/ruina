@@ -42,7 +42,7 @@
     <string name="extension_trust_warning">Устанавливайте только те расширения, которым вы доверяете.</string>
 
     <string name="extension_error_invalid_title">Неподходящее расширение</string>
-    <string name="extension_error_invalid_message">Этот файл не является расширением, которое может использовать YAReader.</string>
+    <string name="extension_error_invalid_message">Этот файл не является расширением, которое может использовать Ruina.</string>
     <string name="extension_error_read_title">Не удалось открыть файл</string>
     <string name="extension_error_read_message">Не удалось прочитать файл расширения.</string>
     <string name="extension_error_install_title">Не удалось установить расширение</string>
@@ -78,6 +78,6 @@
     <string name="extension_replace_button">Заменить</string>
     <string name="extension_replaced_by">Вместо него будет установлено «%1$s», которое получит его настройки и сохранённые данные.</string>
     <string name="extension_files_dropped">Файлы, выбранные для %1$s, будут удалены, потому что эта версия может связываться с серверами, недоступными установленной. Выберите их снова, только если доверяете ей.</string>
-    <string name="extension_error_too_new">Для этого расширения нужна более новая версия YAReader.</string>
+    <string name="extension_error_too_new">Для этого расширения нужна более новая версия Ruina.</string>
     <string name="extension_error_no_webview">Для расширений нужен компонент Android System WebView, но он отсутствует или отключён.</string>
 </resources>

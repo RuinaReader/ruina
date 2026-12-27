@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">YAReader</string>
+    <string name="app_name">Ruina</string>
     <string name="incognito_mode">Режим инкогнито</string>
     <string name="action_none">(Нет действия)</string>
     <string name="action_repeat">(автоповтор)</string>
@@ -719,7 +719,7 @@
     <string name="import_review_in_backup">В копии</string>
 
     <!-- About, adding books, filters -->
-    <string name="about_lineage">YAReader вырос из LxReader, а тот восходит к CoolReader. Это свободная программа под лицензией GPLv3.</string>
+    <string name="about_lineage">Ruina вырос из LxReader, а тот восходит к CoolReader. Это свободная программа под лицензией GPLv3.</string>
     <string name="about_source_code">Исходный код</string>
     <string name="about_licenses_summary">Библиотеки и шрифты, на которых построено приложение</string>
     <string name="import_change">Изменить</string>

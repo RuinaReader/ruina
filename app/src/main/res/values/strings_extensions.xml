@@ -43,7 +43,7 @@
     <string name="extension_trust_warning">Install only extensions from people you trust.</string>
 
     <string name="extension_error_invalid_title">Invalid extension</string>
-    <string name="extension_error_invalid_message">YAReader can\'t use this file. It may be damaged or not an extension.</string>
+    <string name="extension_error_invalid_message">Ruina can\'t use this file. It may be damaged or not an extension.</string>
     <string name="extension_error_detail">Details for the author: %1$s</string>
     <string name="extension_error_read_title">Couldn\'t open file</string>
     <string name="extension_error_read_message">The extension file couldn\'t be read.</string>
@@ -81,6 +81,6 @@
     <string name="extension_replace_button">Replace</string>
     <string name="extension_replaced_by">“%1$s” will replace it and keep its settings and stored data.</string>
     <string name="extension_files_dropped">Files chosen for %1$s will be deleted because this version can reach servers the old one couldn\'t. Add them again only if you trust it with them.</string>
-    <string name="extension_error_too_new">This extension needs a newer version of YAReader.</string>
+    <string name="extension_error_too_new">This extension needs a newer version of Ruina.</string>
     <string name="extension_error_no_webview">Extensions need Android System WebView, which is missing or turned off.</string>
 </resources>

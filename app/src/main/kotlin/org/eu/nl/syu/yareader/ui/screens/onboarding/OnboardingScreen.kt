@@ -715,8 +715,8 @@ private fun SwitchPreferenceSimple(
 private fun resolveLegacyRoot(context: android.content.Context): File? {
     StorageEnumerator.scan(context)
     for (entry in StorageEnumerator.storageEntries) {
-        val root = File(entry.path, "YAReader")
-        if (root.exists() && root.isDirectory) return root
+        // The second one is what the app was called before
+        listOf("Ruina", "YAReader").map { File(entry.path, it) }.firstOrNull { it.isDirectory }?.let { return it }
     }
     return null
 }

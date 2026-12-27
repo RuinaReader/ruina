@@ -1,15 +1,15 @@
 # Reading on several devices
 
-YAReader can keep your books and everything you have read the same on all your devices: your place in each book, bookmarks and notes, reading status, ratings, reading time and history, edited titles, authors and series, and the icons you have chosen for series.
+Ruina can keep your books and everything you have read the same on all your devices: your place in each book, bookmarks and notes, reading status, ratings, reading time and history, edited titles, authors and series, and the icons you have chosen for series.
 
 It is off by default. Audiobook progress and the settings of the app are not shared.
 
 ## How it works
 
-YAReader doesn't go online. Another app keeps one folder the same on all devices, and YAReader reads and writes files in that folder:
+Ruina doesn't go online. Another app keeps one folder the same on all devices, and Ruina reads and writes files in that folder:
 
-- your books, in `YAReader/files`
-- one small status file for each device, in the hidden folder `YAReader/files/.yareader`, and next to it the pictures you have chosen for series
+- your books, in `Ruina/files`
+- one small status file for each device, in the hidden folder `Ruina/files/.yareader`, and next to it the pictures you have chosen for series
 
 Any app that keeps folders the same can do this. This guide uses [Syncthing](https://syncthing.net), which has no server in between: the files go straight from one device to another. Two devices therefore have to be switched on and connected at the same time for a while. A computer that is often on makes this easier, because it passes changes on.
 
@@ -29,15 +29,16 @@ On each Android device:
 
 ### 2. The folder
 
-Share **only `YAReader/files`**, not the `YAReader` folder around it. That one also holds the automatic backups, and your devices would delete each other's.
+Share **only `Ruina/files`**, not the `Ruina` folder around it. That one also holds the automatic backups, and your devices would delete each other's.
 
+- Its name doesn't matter. If yours is still called `YAReader`, as the app was before, keep it.
 - The folder ID has to be the same on all devices, and the type *Send & Receive*.
-- On Android the path is `~/YAReader/files`.
+- On Android the path is `~/Ruina/files`.
 - Under **File Versioning**, choose *Trash Can File Versioning* on every device. Files that were deleted or replaced by another device can then be recovered from `.stversions`.
 
 Start with the device that has the most books, wait until everything has arrived, then add the next one.
 
-### 3. YAReader
+### 3. Ruina
 
 On each device, close any open book and go to *Settings → Your devices*:
 
@@ -48,7 +49,7 @@ The other devices show up on the same page, usually within a minute.
 
 ## Using it
 
-**New books:** put them into `YAReader/files` on any device. Books that you open from another app, or copy with the import page, are moved there by YAReader when sync is on.
+**New books:** put them into `Ruina/files` on any device. Books that you open from another app, or copy with the import page, are moved there by Ruina when sync is on.
 
 **Reading on:** open the book on another device and it continues where you stopped. If the book is already open there, a notice offers **Go there** or **Stay here**.
 
@@ -62,9 +63,9 @@ The other devices show up on the same page, usually within a minute.
 
 - **Battery:** BasicSync pauses in battery saver mode and, on battery power, below 20 %. Its first page says whether it is running, and both can be changed there.
 - **Connection:** the web UI shows for each device whether it is connected. Both have to be on the same network, unless Syncthing's global discovery and relays are on. A firewall on the computer has to let port 22000 (TCP and UDP) and 21027 (UDP) through.
-- **YAReader:** *Settings → Your devices → Sync now* says what is wrong, if anything is.
-- **Files called `sync-conflict`:** two devices changed the same file. YAReader ignores such copies of its status files. For a book, compare the two and delete the one you don't want.
-- **Different copies of a book:** YAReader recognizes a book by the contents of its file, so it may be renamed. A converted or re-downloaded file with other contents is another book.
+- **Ruina:** *Settings → Your devices → Sync now* says what is wrong, if anything is.
+- **Files called `sync-conflict`:** two devices changed the same file. Ruina ignores such copies of its status files. For a book, compare the two and delete the one you don't want.
+- **Different copies of a book:** Ruina recognizes a book by the contents of its file, so it may be renamed. A converted or re-downloaded file with other contents is another book.
 - **A device you no longer use:** remove it under *Your devices*. What it has shared stays.
 
 ## For developers

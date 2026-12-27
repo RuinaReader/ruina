@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs the folder of a YAReader extension into a .yarx file.
+# Packs the folder of a Ruina extension into a .yarx file.
 # Usage: tools/pack-extension.sh samples/extensions/quotes [output.yarx]
 set -euo pipefail
 

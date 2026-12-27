@@ -590,7 +590,7 @@ class TTSControlService : AbstractService("tts") {
                         or PlaybackState.ACTION_SKIP_TO_NEXT
                         or PlaybackState.ACTION_SKIP_TO_PREVIOUS
             )
-        mMediaSession = MediaSession(this, "YAReader TTS").apply {
+        mMediaSession = MediaSession(this, "Ruina TTS").apply {
             setFlags(0)
             setCallback(mMediaSessionCallback)
             setPlaybackState(
@@ -1520,7 +1520,7 @@ class TTSControlService : AbstractService("tts") {
             }
         }
         if (title.isEmpty())
-            title = "YAReader"
+            title = "Ruina"
         val notification: Notification
         val notificationIntent = Intent(this, StartupActivity::class.java).apply {
             putExtra(LibraryActivity.EXTRA_PAGE_NO, 0)
@@ -1539,10 +1539,10 @@ class TTSControlService : AbstractService("tts") {
             if (!mChannelCreated) {
                 val channel = NotificationChannel(
                     NOTIFICATION_CHANNEL_ID,
-                    "YAReader TTS",
+                    "Ruina TTS",
                     NotificationManager.IMPORTANCE_DEFAULT
                 )
-                channel.description = "YAReader TTS control"
+                channel.description = "Ruina TTS control"
                 channel.enableLights(false)
                 channel.enableVibration(false)
                 channel.setSound(null, null)
