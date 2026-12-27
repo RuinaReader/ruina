@@ -121,9 +121,14 @@ object SeriesDetector {
 
     /** @param isFile then a number alone means nothing: "scan 2" */
     internal fun read(text: String, isFile: Boolean = false): Guess? {
-        val match = MARKED.find(text) ?: (if (isFile) null else BARE.find(text)) ?: return null
-        val number = numberOf(match.groupValues.drop(2).first { it.isNotEmpty() }) ?: return null
-        val before = match.groupValues[1].trim()
+        // Asked about every book each time the library is loaded, and most titles have no number at all
+        if (text.length > MAX_LENGTH || (text.none(Char::isDigit) && !WRITTEN_MARK.containsMatchIn(text))) return null
+        val marked = MARKED.find(text)
+        val bare = if (marked != null || isFile) null else
+            BARE.findAll(text).firstOrNull { match -> (0 until match.range.first).any { text[it].isLetter() } }
+        val digits = marked?.groupValues?.drop(2)?.first { it.isNotEmpty() } ?: bare?.groupValues?.get(1) ?: return null
+        val number = numberOf(digits) ?: return null
+        val before = (marked?.groupValues?.get(1) ?: text.substring(0, bare!!.range.first)).trim()
         // "The Chamber of Secrets (Harry Potter, #2)"
         val open = maxOf(before.lastIndexOf('('), before.lastIndexOf('['))
         val whole = if (open > maxOf(before.lastIndexOf(')'), before.lastIndexOf(']'))) before.substring(open + 1).trim() else before
@@ -180,6 +185,9 @@ object SeriesDetector {
         "book", "volume", "vol", "part", "chapter", "untitled", "unknown", "document", "file", "scan", "image", "img", "page", "lecture", "the"
     )
 
+    /** Whatever is longer is no title, and could keep the expressions busy for seconds. */
+    private const val MAX_LENGTH = 500
+
     private const val NUMBER = "\\d{1,3}(?:[.,]\\d{1,2})?(?![\\p{L}\\p{N}])"
     private const val MARK = "volumes?|volumen|volumul|vol\\.?|book|bk\\.?|part|pt\\.?|tome|tomo|tom|band|bd\\.?|teil|libro|livre|cartea|partea|" +
         "том|книга|кн\\.?|часть"
@@ -193,7 +201,12 @@ object SeriesDetector {
     private val MARKED = Regex(
         "^(.+?)$GAP(?<![\\p{L}\\p{N}])(?:(?:$MARK)\\s*(?:[#№]\\s*)?($NUMBER|$WRITTEN)|v\\.?($NUMBER)|[#№]\\s*($NUMBER))", RegexOption.IGNORE_CASE
     )
-    private val BARE = Regex("^(.*?\\p{L}.*?),?\\s+($NUMBER)(?=\\s*(?:$|[:(\\[]|[-–—]\\s))")
+
+    /** Without digits: "Book One". */
+    private val WRITTEN_MARK = Regex("(?<![\\p{L}\\p{N}])(?:$MARK)\\s*(?:[#№]\\s*)?$WRITTEN", RegexOption.IGNORE_CASE)
+
+    /** A number alone, after something with a letter in it. That is not part of the expression, which would take far longer. */
+    private val BARE = Regex(",?\\s+($NUMBER)(?=\\s*(?:$|[:(\\[]|[-–—]\\s))")
     private val PART = Regex(":\\s+|\\s[-–—]\\s+")
     private val EXTENSION = Regex("(?:\\.fb2)?\\.\\p{L}[\\p{L}\\p{N}]{1,4}$", RegexOption.IGNORE_CASE)
 

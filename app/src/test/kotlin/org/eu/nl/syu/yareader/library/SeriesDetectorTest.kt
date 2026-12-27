@@ -65,6 +65,20 @@ class SeriesDetectorTest {
     }
 
     @Test
+    fun aNumberNeedsANameBeforeIt() {
+        assertEquals("Area 51 Files|2.0", read("Area 51 Files, 2"))
+        assertEquals("7 Days|3.0", read("7 Days 3"))
+        assertNull(read("12 30"))
+    }
+
+    /** A file can say anything about its title, and this must not keep the library from being shown. */
+    @Test(timeout = 5000)
+    fun aTitleWithoutEnd() {
+        for (part in listOf("word ", " ", " -", "Vol. ", "1 "))
+            assertNull(read("a" + part.repeat(20_000)))
+    }
+
+    @Test
     fun aRealSeries() {
         val books = (15 downTo 1).map {
             val authors = listOf("Natsu Hyuuga", "Touko Shino", "Kevin Steinbach")

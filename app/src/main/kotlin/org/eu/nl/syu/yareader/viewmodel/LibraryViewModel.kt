@@ -425,9 +425,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
                 _recentBooks.value = recentBooks
                 _seriesIcons.value = seriesIcons
-                _seriesSuggestions.value = SeriesSuggestions.find(getApplication(), allBooks)
                 _catalogBooks.value = catalogBooks
                 _allBooks.value = allBooks
+                // The books don't have to wait for this
+                _seriesSuggestions.value = SeriesSuggestions.find(getApplication(), allBooks)
                 _allAuthors.value = allBooks.asSequence()
                     .flatMap { it.authors.orEmpty().asSequence() }
                     .map { it.trim() }
