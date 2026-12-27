@@ -607,6 +607,9 @@ open class LibraryActivity : AppCompatActivity() {
         startupViewModel.update(StartupPhase.LoadingSettings, getString(R.string.startup_loading_settings), 20)
 
         enableEdgeToEdge()
+        // The screens make room for the keyboard. Without this the system may also push the whole window up
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         keepInsetAnimationsFromCompose()
         applyReaderCutoutModeSetting()
 
