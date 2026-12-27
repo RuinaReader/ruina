@@ -461,14 +461,15 @@ object PropNames {
         // If there is a camera in the middle, put what is in the centre next to it, instead of all below it: boolean
         const val PROP_STATUS_BESIDE_CAMERA = "window.status.beside.camera"
 
-        // Thickness of the running title, that is the space around its text: integer, in percents of what is usual
-        const val PROP_STATUS_THICKNESS = "window.status.thickness"
+        // Height of the running title, that is the space above and below its text: integer, in percents of what is usual
+        const val PROP_STATUS_HEIGHT = "window.status.thickness"
 
         // Thickness of the line in running title: integer, in percents of what is usual
         const val PROP_STATUS_LINE_THICKNESS = "window.status.progress.thickness"
 
-        // Extra space at the left and right of the running title: integer, in pixels
-        const val PROP_STATUS_MARGIN_SIDE = "window.status.margin.side"
+        // Widths of the text and of the line in running title: integer, in percents of the space between the margins
+        const val PROP_STATUS_TEXT_WIDTH = "window.status.text.width"
+        const val PROP_STATUS_LINE_WIDTH = "window.status.progress.width"
 
         // How to say how many pages are left in the chapter: string with %d
         const val PROP_STATUS_CHAPTER_LEFT_FORMAT = "window.status.chapter.left.format"

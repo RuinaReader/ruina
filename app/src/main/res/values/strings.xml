@@ -937,9 +937,10 @@
     <string name="status_bar_progress_ribbon">Bookmark on the line</string>
     <string name="status_bar_beside_camera">Next to the camera</string>
     <string name="status_bar_text_size">Text size</string>
-    <string name="status_bar_thickness">Thickness</string>
+    <string name="status_bar_text_width">Width of the text</string>
+    <string name="status_bar_height">Height</string>
+    <string name="status_bar_line_width">Width of the line</string>
     <string name="status_bar_line_thickness">Thickness of the line</string>
-    <string name="status_bar_side_margin">Distance from the sides</string>
     <string name="incognito_mode_summary">What you read now is not remembered</string>
     <string name="onboarding_chapter">Chapter %1$d</string>
     <string name="reader_own_style">The book’s own style</string>

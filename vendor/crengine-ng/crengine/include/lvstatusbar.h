@@ -161,6 +161,7 @@ public:
     /// A part of ink on paper, but never so little that it is hard to read
     static lUInt32 legibleTone(lUInt32 ink, lUInt32 paper, double part);
 private:
+    struct Span;
     struct Row;
     struct Piece;
     typedef std::vector<Piece> Pieces;
@@ -173,16 +174,18 @@ private:
     /// What is in the centre moves aside for a camera there. Otherwise the whole bar goes below it
     bool m_goesBesideCamera;
     /// In percents, 100 is usual
-    int m_thickness;
+    int m_height;
     int m_lineThickness;
-    /// Added to what the shape of the screen needs, in pixels
-    int m_sideMargin;
+    /// In percents of the space between the margins. The shape of the screen may leave less
+    int m_textWidth;
+    int m_lineWidth;
     LVScreenShape m_shape;
 
-    int padding(int em, double part) const;
     int lineThickness(int em) const;
     int lineHeight(int em) const;
-    Row layOutPage(const View& view, int pageNumber, int em) const;
+    Row placePage(const View& view, int pageNumber, int em, int heightPercent) const;
+    Row place(const View& view, int pageNumber, int em, int heightPercent) const;
+    Span roomAt(const View& view, int pageNumber, int em, int offset) const;
     Row layOut(const View& view, int pageNumber, int em) const;
     int cornerEnd(LVScreenShape::Corner corner, int y, bool isTop, bool isLeft) const;
     Pieces makePieces(Slot slot, const Content& content, const LVFontRef& font) const;
@@ -191,7 +194,7 @@ private:
     void moveCenterAside(Pieces* groups, int leftRoom, int rightRoom, int em) const;
     void drawPieces(LVDrawBuf& buf, const Pieces& pieces, int x, int baseline, const Content& content,
                     const LVFontRef& font, lUInt32 textColor, lUInt32 softColor) const;
-    void drawProgress(LVDrawBuf& buf, const Row& row, int y, bool atTop, int em, double from, double to,
+    void drawProgress(LVDrawBuf& buf, const Span& line, int y, bool atTop, int em, double from, double to,
                       const Content& content, const Colors& colors) const;
 };
 
