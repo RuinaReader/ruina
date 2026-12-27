@@ -81,6 +81,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.StartupActivity
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileInputStream
@@ -92,6 +93,7 @@ import java.io.ObjectOutputStream
 import java.util.Locale
 import java.util.Timer
 import java.util.TimerTask
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
 /**
@@ -352,6 +354,12 @@ class TTSControlService : AbstractService("tts") {
         }
     }
 
+    @Volatile
+    private var mIsEnding = false
+
+    /** Counts how often reading aloud was paused or stopped. */
+    private val mInterruptions = AtomicInteger()
+
     override fun onCreate() {
         log.debug("onCreate")
         super.onCreate()
@@ -503,6 +511,7 @@ class TTSControlService : AbstractService("tts") {
             }
 
             override fun onPause() {
+                mInterruptions.incrementAndGet()
                 stopUtterance_impl(null)
                 synchronized(mLocker) {
                     mState = State.PAUSED
@@ -535,6 +544,7 @@ class TTSControlService : AbstractService("tts") {
             }
 
             override fun onStop() {
+                mInterruptions.incrementAndGet()
                 stopUtterance_impl(null)
                 synchronized(mLocker) {
                     mState = State.STOPPED
@@ -688,6 +698,9 @@ class TTSControlService : AbstractService("tts") {
 
     override fun onDestroy() {
         log.debug("onDestroy")
+        // The end of the service thread is awaited below, on the thread that extensions need
+        mIsEnding = true
+        ExtensionManager.get(applicationContext).cancelSpeechChange()
         mVolumeSettingsContentObserver?.let { observer ->
             applicationContext.contentResolver.unregisterContentObserver(observer)
         }
@@ -1189,6 +1202,7 @@ class TTSControlService : AbstractService("tts") {
     fun initTTS(engine: String?, listener: OnTTSCreatedListener?) {
         postTask(object : AbstractTask("initTTS") {
             override fun work() {
+                ExtensionManager.get(applicationContext).prepareSpeech()
                 initTTS_impl(engine, listener)
             }
         })
@@ -1214,9 +1228,13 @@ class TTSControlService : AbstractService("tts") {
     fun say(utterance: String?, callback: BooleanResultCallback?, handler: Handler?) {
         postTask(object : AbstractTask("say") {
             override fun work() {
-                mCurrentUtterance = preprocessUtterance(utterance)
+                // The dictionary of the user has the last word
+                val interruptions = mInterruptions.get()
+                mCurrentUtterance = preprocessUtterance(utterance?.let { if (mIsEnding) it else ExtensionManager.get(applicationContext).changeSpeechBlocking(it) })
                 var result: Boolean
-                mMediaSessionCallback?.onPlay()
+                // Extensions can take a while, and reading aloud may have been paused or stopped since then
+                if (interruptions == mInterruptions.get())
+                    mMediaSessionCallback?.onPlay()
                 synchronized(mLocker) {
                     result = State.PLAYING == mState
                 }
@@ -1645,10 +1663,10 @@ class TTSControlService : AbstractService("tts") {
     ) {
         postRunnable {
             val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-            //engineObjects.crEngineNGBinding?.setupEngineData(this)
-            engineObjects.crEngineNGBinding?.let { crEngineNGBinding ->
+            //engineObjects.engine?.setupEngineData(this)
+            engineObjects.engine?.let { engine ->
                 val bookCoverManager =
-                    BookCoverManager(this, mDBServiceAccessor, crEngineNGBinding)
+                    BookCoverManager(this, mDBServiceAccessor, engine)
                 bookCoverManager.getBookCoverDrawable(
                     bookInfo,
                     MEDIA_COVER_WIDTH,
@@ -1910,6 +1928,7 @@ class TTSControlService : AbstractService("tts") {
         var res = false
         try {
             val ttsDir = File(filesDir, "tts")
+            ttsDir.mkdirs()
             val ttsDictFile = File(ttsDir, "dictionary.map")
             val outputStream = FileOutputStream(ttsDictFile)
             val objectOutputStream = ObjectOutputStream(outputStream)

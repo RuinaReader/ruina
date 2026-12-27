@@ -13,7 +13,7 @@ val LICENSES: List<LicenseEntry> = listOf(
     LicenseEntry("poppler", "Poppler (poppler / poppler-cpp)", "GNU General Public License v2+", "gpl-2.0.html"),
     LicenseEntry("crengine-ng", "crengine-ng", "GNU General Public License v2+", "gpl-2.0.html"),
     LicenseEntry("antiword", "antiword", "GNU General Public License v2+", "gpl-2.0.html"),
-    LicenseEntry("apache_components", "Android Jetpack / Material / Flexbox / Kotlin coroutines", "Apache License 2.0", "Apache-2.0-license.html"),
+    LicenseEntry("apache_components", "Android Jetpack / Material / Kotlin coroutines", "Apache License 2.0", "Apache-2.0-license.html"),
     LicenseEntry("freetype", "FreeType", "FreeType Project License / GPLv2+", "freetype-license.html"),
     LicenseEntry("freetype_ftl", "FreeType (FTL variant)", "FreeType Project License (FTL)", "FTL.html"),
     LicenseEntry("harfbuzz", "HarfBuzz", "Old MIT", "harfbuzz-4-old-mit-license.html"),
@@ -32,5 +32,6 @@ val LICENSES: List<LicenseEntry> = listOf(
     LicenseEntry("xxhash", "xxHash", "BSD", "xxhash-bsd-license.html"),
     LicenseEntry("fontconfig", "fontconfig / fc-lang", "MIT", "fontconfig-mit-license.html"),
     LicenseEntry("ebgaramond", "EB Garamond", "OFL-1.1", "ebgaramond-ofl-1.1.html"),
-    LicenseEntry("literata", "Literata", "OFL-1.1", "literata-ofl-1.1.html")
+    LicenseEntry("literata", "Literata", "OFL-1.1", "literata-ofl-1.1.html"),
+    LicenseEntry("urw-base35", "URW++ base 35 fonts", "AGPL-3.0", "urw-base35-agpl-3.0.html")
 )

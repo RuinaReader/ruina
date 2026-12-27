@@ -22,10 +22,9 @@ import android.content.Context
 import androidx.annotation.WorkerThread
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.AssetFiles
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
 import java.io.File
-import java.io.IOException
 
 /** The fonts that come with the app, for the pages of books. */
 internal object ReaderFonts {
@@ -37,7 +36,6 @@ internal object ReaderFonts {
         ReadingDefaults.BOOK_FONT to "EBGaramond-Regular.ttf"
     )
     val names: Set<String> get() = SAMPLES.keys
-    private val log = SRLog.create("readerfonts")
 
     /** The system doesn't know the fonts of the app by their names. Null if [face] isn't one of them. */
     fun sample(context: Context, face: String): FontFamily? =
@@ -45,22 +43,5 @@ internal object ReaderFonts {
 
     /** The engine only reads fonts from files, so they are copied out of the app once. */
     @WorkerThread
-    fun install(context: Context): File {
-        val folder = File(context.filesDir, "reader-fonts")
-        try {
-            folder.mkdirs()
-            val updated = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-            for (name in context.assets.list(ASSETS).orEmpty()) {
-                val file = File(folder, name)
-                context.assets.open("$ASSETS/$name").use { input ->
-                    if (file.lastModified() < updated || file.length() != input.available().toLong()) {
-                        file.outputStream().use { input.copyTo(it) }
-                    }
-                }
-            }
-        } catch (e: IOException) {
-            log.error("can't install the fonts of the app", e)
-        }
-        return folder
-    }
+    fun install(context: Context): File = AssetFiles.install(context, ASSETS, "reader-fonts")
 }

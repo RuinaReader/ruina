@@ -25,6 +25,8 @@ import androidx.activity.compose.PredictiveBackHandler
 import android.app.Activity
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
@@ -48,10 +50,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -123,7 +127,7 @@ import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.PaperTheme
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.reader.ReaderTtsUiState
@@ -135,6 +139,10 @@ import org.eu.nl.syu.yareader.ui.screens.SearchScreen
 import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ArrivalCard
+import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
+import org.eu.nl.syu.yareader.ui.components.KeepFullscreen
+import org.eu.nl.syu.yareader.reader.StatusBarItem
+import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
 import java.text.SimpleDateFormat
@@ -233,7 +241,7 @@ fun ReaderScreen(
     isFullscreen: Boolean = false,
     isBackHandlerEnabled: Boolean = true,
     searchDbServiceAccessor: DBServiceAccessor? = null,
-    searchDocView: LVDocViewWrapper? = null,
+    searchDocView: EngineDocument? = null,
     searchBookInfo: BookInfo? = null,
     incognitoMode: Boolean = false,
     onArrivalAnswer: (DeviceSync.Arrival, Boolean) -> Unit = { _, _ -> },
@@ -260,10 +268,9 @@ fun ReaderScreen(
     onToggleFullscreen: () -> Unit = {},
     onOpenBook: () -> Unit = {},
     onBookmarkGoBack: () -> Unit = {},
-    readerMenuButtonsPerLine: Int = 4,
     pageColor: Color = Color.White,
     inkColor: Color = Color.Black,
-    isPageHeaderShown: Boolean = false,
+    statusBar: StatusBarLayout? = null,
     onRequestTocSnapshot: () -> Pair<List<ReaderTocItemUi>, Int>? = { null },
     onRequestGoState: () -> Pair<Int, Int>? = { null },
     onLoadChapters: suspend () -> List<ReaderTocItemUi> = { emptyList() },
@@ -293,6 +300,8 @@ fun ReaderScreen(
     onSelectionOpenDictionary: () -> Unit = {},
     onSelectionStickToWordBoundary: (Boolean) -> Unit = {},
     onSelectionClose: () -> Unit = {},
+    onSelectionExtensionAction: (ExtensionActionButton) -> Unit = {},
+    onExtensionAction: (ExtensionActionButton) -> Unit = {},
     onApplyStyleProps: (SRProperties) -> Unit = {},
     onCreateEngineView: ((android.content.Context) -> ReaderView)? = null,
     onAttachNativeHost: (FrameLayout) -> Unit = {},
@@ -633,15 +642,17 @@ fun ReaderScreen(
                         }
                     },
                     actions = {
-                        // The header of the page has them too
-                        if (!isPageHeaderShown && currentTime.isNotEmpty()) {
+                        // Not if the status bar of the page has them too
+                        if (statusBar?.contains(StatusBarItem.CLOCK) != true && currentTime.isNotEmpty()) {
                             Text(
                                 text = currentTime,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(end = 4.dp)
                             )
                         }
-                        if (!isPageHeaderShown && batteryState.level >= 0) {
+                        val pageShowsBattery = statusBar != null &&
+                            (StatusBarItem.BATTERY in statusBar || StatusBarItem.BATTERY_PERCENT in statusBar)
+                        if (!pageShowsBattery && batteryState.level >= 0) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(end = 4.dp)
@@ -675,6 +686,16 @@ fun ReaderScreen(
             }
         }
     ) { padding ->
+        // The page draws its status bar itself, in the colours of its paper
+        val ribbonColor = MaterialTheme.colorScheme.primary.toArgb()
+        val pageOffset = with(LocalDensity.current) {
+            val left = padding.calculateLeftPadding(LocalLayoutDirection.current).roundToPx()
+            IntOffset(left, padding.calculateTopPadding().roundToPx())
+        }
+        SideEffect {
+            readerViewModel.readerView?.setPositionInWindow(pageOffset.x, pageOffset.y)
+            readerViewModel.readerView?.setStatusAccentColor(ribbonColor)
+        }
         Box(Modifier.fillMaxSize()) {
             Surface(
             modifier = Modifier
@@ -737,6 +758,7 @@ fun ReaderScreen(
                     properties = sheetProperties,
                     dragHandle = null
                 ) {
+                    KeepFullscreen(isFullscreen)
                     // The reader only knows its page while it holds a picture of it. The engine always knows
                     var position by remember { mutableStateOf(onRequestGoState()?.takeIf { it.second > 0 }) }
                     LaunchedEffect(Unit) { if (position == null) position = onLoadPosition() }
@@ -815,6 +837,10 @@ fun ReaderScreen(
                         onExit = {
                             showReaderMenu = false
                             showExitConfirm = true
+                        },
+                        onExtensionAction = { button ->
+                            showReaderMenu = false
+                            onExtensionAction(button)
                         }
                     )
                 }
@@ -843,6 +869,7 @@ fun ReaderScreen(
 
             if (showReaderToc) {
                 ModalBottomSheet(onDismissRequest = { showReaderToc = false }, properties = sheetProperties) {
+                    KeepFullscreen(isFullscreen)
                     ReaderTocSheet(
                         entries = tocEntries,
                         currentPage = tocCurrentPage,
@@ -857,6 +884,7 @@ fun ReaderScreen(
 
             if (showReaderGo) {
                 ModalBottomSheet(onDismissRequest = { showReaderGo = false }, properties = sheetProperties) {
+                    KeepFullscreen(isFullscreen)
                     val scope = rememberCoroutineScope()
                     ReaderGoSheet(
                         currentPage = goCurrentPage,
@@ -900,6 +928,7 @@ fun ReaderScreen(
                     },
                     properties = sheetProperties
                 ) {
+                    KeepFullscreen(isFullscreen)
                     ReaderTtsSheet(
                         state = ttsState,
                         onPlayPause = onTtsPlay,
@@ -925,16 +954,19 @@ fun ReaderScreen(
                     scrimColor = Color.Transparent,
                     dragHandle = null
                 ) {
+                    KeepFullscreen(isFullscreen)
                     val snapshot = styleSnapshot
                     if (snapshot != null) {
-                        // An edge, as the sheet has the colour of the page
+                        // An edge, as the sheet has the colour of the page. It goes on below the sheet, also behind the
+                        // navigation bar, so that the round corners at its end are never seen
                         val edge = MaterialTheme.colorScheme.outlineVariant
+                        val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 56.dp
                         Box(
                             modifier = Modifier.drawBehind {
                                 val corner = CornerRadius(28.dp.toPx())
                                 drawRoundRect(
                                     color = edge,
-                                    size = Size(size.width, size.height + corner.y),
+                                    size = Size(size.width, size.height + below.toPx()),
                                     cornerRadius = corner,
                                     style = Stroke(2.dp.toPx())
                                 )
@@ -983,7 +1015,8 @@ fun ReaderScreen(
                             onOpenDictionary = onSelectionOpenDictionary,
                             onCancel = onSelectionClose,
                             onHide = { selectionPanel = ReaderViewModel.SelectionPanel.Hidden },
-                            onStickToWordBoundary = onSelectionStickToWordBoundary
+                            onStickToWordBoundary = onSelectionStickToWordBoundary,
+                            onExtensionAction = onSelectionExtensionAction
                         )
                     }
                 }

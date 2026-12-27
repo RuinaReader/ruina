@@ -14,6 +14,13 @@ val gitCommitCount = providers.exec {
     output.trim().toIntOrNull() ?: 0
 }!!
 
+// The reader engine: the name of a folder in src/engines. Only this one is compiled into the app.
+val readerEngine = providers.gradleProperty("readerEngine").getOrElse("crengine-ng")
+val readerEngineDir = file("src/engines/$readerEngine")
+require(readerEngine.isNotBlank() && readerEngineDir.isDirectory) {
+    "Unknown reader engine '$readerEngine', available: ${file("src/engines").list()?.sorted()}"
+}
+
 android {
     namespace = "org.eu.nl.syu.yareader"
     compileSdk = 36
@@ -37,6 +44,9 @@ android {
         applicationId = "org.eu.nl.syu.yareader"
         minSdk = 23
         targetSdk = 35
+
+        // Rules of the engine, added to the ones of the build type
+        file("$readerEngineDir/proguard-rules.pro").takeIf { it.exists() }?.let { proguardFiles(it) }
 
         if (!abiFilterProp.isNullOrEmpty()) {
             ndk {
@@ -158,10 +168,15 @@ android {
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path("src/main/cpp/CMakeLists.txt")
-            //version = "3.31.6"
+    sourceSets.getByName("main").kotlin.directories.add("$readerEngineDir/kotlin")
+
+    // An engine without native code has no CMakeLists.txt
+    file("$readerEngineDir/cpp/CMakeLists.txt").takeIf { it.exists() }?.let { cmakeLists ->
+        externalNativeBuild {
+            cmake {
+                path(cmakeLists)
+                //version = "3.31.6"
+            }
         }
     }
 
@@ -196,12 +211,9 @@ kotlin {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.activity.ktx)
-    implementation(libs.androidx.fragment.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
-    implementation(libs.androidx.savedstate.ktx)
-    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.fragment)
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.work.runtime)
 
     // documentfile
     implementation(libs.androidx.documentfile)
@@ -214,7 +226,6 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.animation)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
@@ -231,7 +242,6 @@ dependencies {
     implementation(libs.androidx.media3.session)
 
     // Third-party
-    implementation(libs.coil.compose)
     implementation(libs.kotlinx.serialization.json)
 
     // Local project modules stay exactly like this!

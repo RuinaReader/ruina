@@ -33,8 +33,10 @@ import android.os.IBinder
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.audio.AudioSeries
@@ -68,6 +70,11 @@ class DBService : AbstractService("db") {
 
     interface BookCoverDataResultCallback {
         fun onResult(data: ByteArray?)
+    }
+
+    interface SeriesIconsLoadingCallback {
+        /** @param icons null if they could not be read */
+        fun onSeriesIconsLoaded(icons: Map<String, SeriesIcon>?)
     }
 
     interface OverviewCacheRecordLoadingCallback {
@@ -136,7 +143,8 @@ class DBService : AbstractService("db") {
         FilterKeywordId,
         FilterLanguage,
         FilterStatus,
-        FilterRating
+        FilterRating,
+        FilterEncrypted
     }
 
     enum class HandbookType {
@@ -952,6 +960,7 @@ class DBService : AbstractService("db") {
                             for (book in books) {
                                 resultMap[book] = null != it.removeBookInfo(book)
                             }
+                            it.forgetIconsOfEmptySeries()
                             result = resultMap
                         }
                     } ?: throw RuntimeException("Database connection is null")
@@ -1039,6 +1048,30 @@ class DBService : AbstractService("db") {
         })
         callback?.let {
             postTask(object : AbstractTask("markBookMissing.result") {
+                override fun work() {
+                    sendTask(callerHandler) { it.onResult(result) }
+                }
+            })
+        }
+    }
+
+    fun setBookEncryption(
+        bookId: Long,
+        encryption: BookEncryption,
+        callback: BooleanResultCallback? = null,
+        callerHandler: Handler
+    ) {
+        var result = false
+        postTask(object : AbstractTask("setBookEncryption") {
+            override fun work() {
+                synchronized(mLocker) {
+                    mDB?.let { result = it.setBookEncryption(bookId, encryption) }
+                        ?: throw RuntimeException("Database connection is null")
+                }
+            }
+        })
+        callback?.let {
+            postTask(object : AbstractTask("setBookEncryption.result") {
                 override fun work() {
                     sendTask(callerHandler) { it.onResult(result) }
                 }
@@ -1784,6 +1817,53 @@ class DBService : AbstractService("db") {
                 }
             })
         }
+    }
+
+    internal fun renameSeries(name: String, newName: String, callback: BooleanResultCallback, callerHandler: Handler) =
+        postSeriesTask("renameSeries", false, callerHandler, { it.renameSeries(name, newName) }, callback::onResult)
+
+    internal fun disbandSeries(name: String, callback: BooleanResultCallback, callerHandler: Handler) =
+        postSeriesTask("disbandSeries", false, callerHandler, { it.disbandSeries(name) }, callback::onResult)
+
+    internal fun saveSeriesIcon(
+        name: String, bookId: Long?, picture: ByteArray?, changed: Long, callback: BooleanResultCallback, callerHandler: Handler
+    ) = postSeriesTask("saveSeriesIcon", false, callerHandler, { it.saveSeriesIcon(name, bookId, picture, changed) }, callback::onResult)
+
+    internal fun loadSeriesIcons(callback: SeriesIconsLoadingCallback, callerHandler: Handler) =
+        postSeriesTask("loadSeriesIcons", null, callerHandler, {
+            // Books can leave a series in many ways, and not all of them know about icons
+            it.forgetIconsOfEmptySeries()
+            it.loadSeriesIcons()
+        }, callback::onSeriesIconsLoaded)
+
+    internal fun groupIntoSeries(
+        name: String, numbers: Map<Long, Int?>, canMove: Boolean, callback: BooleanResultCallback, callerHandler: Handler
+    ) =
+        postSeriesTask("groupIntoSeries", false, callerHandler, { it.groupIntoSeries(name, numbers, canMove) }, callback::onResult)
+
+    internal fun addBooksToSeries(bookIds: Collection<Long>, name: String, callback: BooleanResultCallback, callerHandler: Handler) =
+        postSeriesTask("addBooksToSeries", false, callerHandler, { it.addBooksToSeries(bookIds, name) }, callback::onResult)
+
+    internal fun loadSeriesPicture(name: String, callback: BookCoverDataResultCallback, callerHandler: Handler) =
+        postSeriesTask("loadSeriesPicture", null, callerHandler, { it.loadSeriesPicture(name) }, callback::onResult)
+
+    /** @param default the result if [work] fails */
+    private fun <T> postSeriesTask(
+        name: String, default: T, callerHandler: Handler, work: (DBWrapper) -> T, onResult: (T) -> Unit
+    ) {
+        var res = default
+        postTask(object : AbstractTask(name) {
+            override fun work() {
+                synchronized(mLocker) {
+                    res = work(mDB ?: throw RuntimeException("Database connection is null"))
+                }
+            }
+        })
+        postTask(object : AbstractTask("$name.result") {
+            override fun work() {
+                sendTask(callerHandler) { onResult(res) }
+            }
+        })
     }
 
     companion object {

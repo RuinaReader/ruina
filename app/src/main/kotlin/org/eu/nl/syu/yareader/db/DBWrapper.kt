@@ -38,11 +38,13 @@ import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.image.CoverImageUtils
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
@@ -726,6 +728,16 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         }
     }
 
+    fun setBookEncryption(bookId: Long, encryption: BookEncryption): Boolean {
+        return try {
+            val cv = ContentValues().apply { put(DBContract.BookTable.COLUMN_NAME_ENCRYPTION, encryption.id) }
+            db.update(DBContract.BookTable.TABLE_NAME, cv, "${BaseColumns._ID}=?", arrayOf("$bookId")) > 0
+        } catch (e: Exception) {
+            log.error("setBookEncryption() failed", e)
+            false
+        }
+    }
+
     /**
      * Records which books have lost their file and which ones have it again.
      *
@@ -798,6 +810,12 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     " SET ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=?" +
                     " WHERE ${DBContract.ReadingSessionTable.COLUMN_NAME_BOOK_ID}=?",
                 arrayOf<Any>(targetBookId, sourceBookId)
+            )
+            // Its cover may stand for its series
+            db.execSQL(
+                "UPDATE ${DBContract.SeriesCoverTable.TABLE_NAME} SET ${DBContract.SeriesCoverTable.COLUMN_NAME_BOOK}=?" +
+                    ", ${DBContract.SeriesCoverTable.COLUMN_NAME_CHANGED}=? WHERE ${DBContract.SeriesCoverTable.COLUMN_NAME_BOOK}=?",
+                arrayOf<Any>(targetBookId, System.currentTimeMillis(), sourceBookId)
             )
             val wasCurrent = getCurrentBook().let { it.isNotEmpty() && it == source.fileInfo.pathNameWA }
             if (removeBookInfo(source) == null) return false
@@ -1015,6 +1033,14 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         addCategoryCondition(
                             "rating",
                             " ${DBContract.BookTable.COLUMN_NAME_RATING}=${filter.filterValue}"
+                        )
+                    }
+
+                    // 1 for encrypted books, 0 for all others
+                    DBService.BookFilterType.FilterEncrypted -> {
+                        addCategoryCondition(
+                            "encrypted",
+                            " IFNULL(${DBContract.BookTable.COLUMN_NAME_ENCRYPTION}, 0)${if (filter.filterValue == "1") "!=" else "="}0"
                         )
                     }
                 }
@@ -1587,6 +1613,233 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         return id
     }
 
+    /** To the user, names that only differ in the spaces around them are one series. */
+    private fun findSeriesIds(name: String): List<Long> {
+        val wanted = name.trim()
+        return mSeriesHandbook.filter { it.name.trim() == wanted }.map { it.id }
+    }
+
+    private fun changeSeries(what: String, change: () -> Boolean): Boolean {
+        var res = false
+        db.beginTransaction()
+        try {
+            res = change()
+            if (res) db.setTransactionSuccessful()
+        } catch (e: SQLException) {
+            log.error("$what() failed", e)
+            res = false
+        } finally {
+            db.endTransaction()
+        }
+        mSeriesHandbook.clear()
+        loadSeriesHandbook(mSeriesHandbook)
+        return res
+    }
+
+    /**
+     * Give a series another name. If there already is a series of that name, the books are added to it,
+     * and it keeps its icon.
+     */
+    fun renameSeries(name: String, newName: String): Boolean {
+        val target = newName.trim()
+        if (target.isEmpty()) return false
+        if (target == name.trim()) return true
+        val sources = findSeriesIds(name)
+        val targets = findSeriesIds(target)
+        val kept = targets.firstOrNull() ?: sources.firstOrNull() ?: return false
+        return changeSeries("renameSeries") {
+            // A name can be left over from a series that has no books any more. That one has no say in the icon
+            val iconFrom = if (hasBooks(targets)) targets else sources
+            val all = sources + targets
+            val icon = findSeriesWithIcon(iconFrom)
+            db.delete(
+                DBContract.SeriesCoverTable.TABLE_NAME,
+                "${DBContract.SeriesCoverTable.COLUMN_NAME_SERIES} IN (${all.filter { it != icon }.joinToString()})",
+                null
+            )
+            if (icon != null) {
+                val moved = ContentValues().apply { put(DBContract.SeriesCoverTable.COLUMN_NAME_SERIES, kept) }
+                db.update(
+                    DBContract.SeriesCoverTable.TABLE_NAME, moved,
+                    "${DBContract.SeriesCoverTable.COLUMN_NAME_SERIES}=$icon", null
+                )
+            }
+            val others = all.filter { it != kept }.joinToString()
+            db.update(
+                DBContract.BookTable.TABLE_NAME,
+                ContentValues().apply { put(DBContract.BookTable.COLUMN_NAME_SERIES, kept) },
+                "${DBContract.BookTable.COLUMN_NAME_SERIES} IN ($others)", null
+            )
+            db.delete(DBContract.SeriesTable.TABLE_NAME, "${BaseColumns._ID} IN ($others)", null)
+            db.update(
+                DBContract.SeriesTable.TABLE_NAME,
+                ContentValues().apply { put(DBContract.SeriesTable.COLUMN_NAME_NAME, target) },
+                "${BaseColumns._ID}=$kept", null
+            ) == 1
+        }
+    }
+
+    /** The books of the series stay, but they don't belong to a series any more. */
+    fun disbandSeries(name: String): Boolean {
+        val ids = findSeriesIds(name).joinToString()
+        if (ids.isEmpty()) return false
+        return changeSeries("disbandSeries") {
+            db.update(
+                DBContract.BookTable.TABLE_NAME,
+                ContentValues().apply {
+                    putNull(DBContract.BookTable.COLUMN_NAME_SERIES)
+                    putNull(DBContract.BookTable.COLUMN_NAME_SERIES_NUMBER)
+                },
+                "${DBContract.BookTable.COLUMN_NAME_SERIES} IN ($ids)", null
+            )
+            // Its icon goes with it
+            db.delete(DBContract.SeriesTable.TABLE_NAME, "${BaseColumns._ID} IN ($ids)", null) > 0
+        }
+    }
+
+    /**
+     * Choose what stands for a series: the cover of a book or a picture, or its first book again if both are null.
+     * @param changed when that was decided, which may have been on another device
+     */
+    fun saveSeriesIcon(name: String, bookId: Long?, picture: ByteArray?, changed: Long): Boolean {
+        val ids = findSeriesIds(name)
+        if (ids.isEmpty()) return false
+        return changeSeries("saveSeriesIcon") {
+            db.delete(
+                DBContract.SeriesCoverTable.TABLE_NAME,
+                "${DBContract.SeriesCoverTable.COLUMN_NAME_SERIES} IN (${ids.joinToString()})", null
+            )
+            db.insertOrThrow(DBContract.SeriesCoverTable.TABLE_NAME, null, ContentValues().apply {
+                put(DBContract.SeriesCoverTable.COLUMN_NAME_SERIES, ids.first())
+                put(DBContract.SeriesCoverTable.COLUMN_NAME_BOOK, bookId)
+                put(DBContract.SeriesCoverTable.COLUMN_NAME_PICTURE, if (bookId == null) picture else null)
+                put(DBContract.SeriesCoverTable.COLUMN_NAME_CHANGED, changed)
+            })
+            true
+        }
+    }
+
+    /**
+     * Put books into a series, which is created if there is none of that name.
+     *
+     * @param numbers the number of each book in the series, by the id of the book
+     * @param canMove whether books may leave the series they are in; otherwise those stay there
+     */
+    fun groupIntoSeries(name: String, numbers: Map<Long, Int?>, canMove: Boolean): Boolean {
+        val clean = name.trim()
+        if (clean.isEmpty() || numbers.isEmpty()) return false
+        val existing = findSeriesIds(clean).firstOrNull()
+        return changeSeries("groupIntoSeries") {
+            val series = existing ?: db.insertOrThrow(
+                DBContract.SeriesTable.TABLE_NAME, null,
+                ContentValues().apply { put(DBContract.SeriesTable.COLUMN_NAME_NAME, clean) }
+            )
+            for ((book, number) in numbers) {
+                db.update(
+                    DBContract.BookTable.TABLE_NAME,
+                    ContentValues().apply {
+                        put(DBContract.BookTable.COLUMN_NAME_SERIES, series)
+                        put(DBContract.BookTable.COLUMN_NAME_SERIES_NUMBER, number)
+                    },
+                    "${BaseColumns._ID}=$book" + if (canMove) "" else " AND ${DBContract.BookTable.COLUMN_NAME_SERIES} IS NULL", null
+                )
+            }
+            true
+        }
+    }
+
+    /**
+     * Put books into a series that exists already. They have no number in it, except for those that belong
+     * to it anyway.
+     */
+    fun addBooksToSeries(bookIds: Collection<Long>, name: String): Boolean {
+        val ids = findSeriesIds(name)
+        if (ids.isEmpty() || bookIds.isEmpty()) return false
+        val series = DBContract.BookTable.COLUMN_NAME_SERIES
+        return changeSeries("addBooksToSeries") {
+            db.update(
+                DBContract.BookTable.TABLE_NAME,
+                ContentValues().apply {
+                    put(series, ids.first())
+                    putNull(DBContract.BookTable.COLUMN_NAME_SERIES_NUMBER)
+                },
+                "${BaseColumns._ID} IN (${bookIds.joinToString()}) AND ($series IS NULL OR $series NOT IN (${ids.joinToString()}))", null
+            )
+            true
+        }
+    }
+
+    /** The icons that were chosen, by the name of the series; null if they can't be read. */
+    fun loadSeriesIcons(): Map<String, SeriesIcon>? {
+        val icons = HashMap<String, SeriesIcon>()
+        try {
+            db.rawQuery(
+                "SELECT ${DBContract.SeriesCoverTable.COLUMN_NAME_SERIES}" +
+                        ", ${DBContract.SeriesCoverTable.COLUMN_NAME_BOOK}" +
+                        ", ${DBContract.SeriesCoverTable.COLUMN_NAME_PICTURE} IS NOT NULL" +
+                        ", ${DBContract.SeriesCoverTable.COLUMN_NAME_CHANGED}" +
+                        " FROM ${DBContract.SeriesCoverTable.TABLE_NAME}", null
+            ).use { rs ->
+                while (rs.moveToNext()) {
+                    val name = mSeriesHandbook.getById(rs.getLong(0))?.name?.trim() ?: continue
+                    icons[name] = SeriesIcon(rs.getLongWithNull(1), rs.getInt(2) != 0, rs.getLong(3))
+                }
+            }
+        } catch (e: SQLException) {
+            log.error("loadSeriesIcons() failed", e)
+            return null
+        }
+        return icons
+    }
+
+    /** The picture that was chosen for a series, null if there is none. */
+    fun loadSeriesPicture(name: String): ByteArray? {
+        val icon = findSeriesWithIcon(findSeriesIds(name)) ?: return null
+        return try {
+            db.rawQuery(
+                "SELECT ${DBContract.SeriesCoverTable.COLUMN_NAME_PICTURE} FROM ${DBContract.SeriesCoverTable.TABLE_NAME}" +
+                        " WHERE ${DBContract.SeriesCoverTable.COLUMN_NAME_SERIES}=$icon", null
+            ).use { rs -> if (rs.moveToFirst()) rs.getBlobWithNull(0) else null }
+        } catch (e: SQLException) {
+            log.error("loadSeriesPicture() failed", e)
+            null
+        }
+    }
+
+    /** After books were deleted: if the series is imported again some day, it starts without an icon. */
+    fun forgetIconsOfEmptySeries() {
+        fun readIds(sql: String) = db.rawQuery(sql, null).use { rs -> buildList { while (rs.moveToNext()) add(rs.getLong(0)) } }
+        fun nameOf(id: Long) = mSeriesHandbook.getById(id)?.name?.trim()
+        try {
+            val withIcon = readIds("SELECT ${DBContract.SeriesCoverTable.COLUMN_NAME_SERIES} FROM ${DBContract.SeriesCoverTable.TABLE_NAME}")
+            if (withIcon.isEmpty()) return
+            // By name: the books can be in another series whose name only differs in the spaces around it
+            val used = readIds(
+                "SELECT DISTINCT ${DBContract.BookTable.COLUMN_NAME_SERIES} FROM ${DBContract.BookTable.TABLE_NAME}" +
+                        " WHERE ${DBContract.BookTable.COLUMN_NAME_SERIES} IS NOT NULL"
+            ).mapTo(HashSet(), ::nameOf)
+            val unused = withIcon.filter { id -> nameOf(id)?.let { it !in used } == true }
+            if (unused.isNotEmpty()) db.delete(
+                DBContract.SeriesCoverTable.TABLE_NAME,
+                "${DBContract.SeriesCoverTable.COLUMN_NAME_SERIES} IN (${unused.joinToString()})", null
+            )
+        } catch (e: SQLException) {
+            log.error("forgetIconsOfEmptySeries() failed", e)
+        }
+    }
+
+    private fun hasBooks(seriesIds: List<Long>): Boolean = DatabaseUtils.longForQuery(
+        db,
+        "SELECT COUNT(*) FROM ${DBContract.BookTable.TABLE_NAME}" +
+                " WHERE ${DBContract.BookTable.COLUMN_NAME_SERIES} IN (${seriesIds.joinToString()})",
+        null
+    ) > 0
+
+    private fun findSeriesWithIcon(seriesIds: List<Long>): Long? = db.rawQuery(
+        "SELECT ${DBContract.SeriesCoverTable.COLUMN_NAME_SERIES} FROM ${DBContract.SeriesCoverTable.TABLE_NAME}" +
+                " WHERE ${DBContract.SeriesCoverTable.COLUMN_NAME_SERIES} IN (${seriesIds.joinToString()}) LIMIT 1", null
+    ).use { rs -> if (rs.moveToFirst()) rs.getLong(0) else null }
+
     private fun getAuthorId(authorName: String?, allowInsert: Boolean = true): Long? {
         if (authorName == null || authorName.trim().isEmpty())
             return null
@@ -1953,6 +2206,12 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             )
             add(DBContract.BookTable.COLUMN_NAME_RATING, newValue.rating, oldValue.rating)
             add(DBContract.BookTable.COLUMN_NAME_EXTRA, newValue.extraData, oldValue.extraData)
+            // Who saves a book without having looked into its file doesn't know better
+            add(
+                DBContract.BookTable.COLUMN_NAME_ENCRYPTION,
+                (newValue.encryption ?: oldValue.encryption)?.id,
+                oldValue.encryption?.id
+            )
         }
 
         constructor(newValue: Bookmark, oldValue: Bookmark, bookId: Long) : this("bookmark") {
@@ -2493,6 +2752,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             stored.lastPosition?.let { bookInfo.setLastPosition(Bookmark(it)) }
         for (i in 0 until stored.bookmarkCount)
             bookInfo.addBookmark(Bookmark(stored.getBookmark(i)))
+        // The same path means that the user wants to have the file read again
+        if (bookInfo.fileInfo.pathNameWA != stored.fileInfo.pathNameWA)
+            bookInfo.keepEditsOf(stored)
     }
 
     private fun saveBookmark(bookId: Long, bm: Bookmark): Boolean {
@@ -2975,12 +3237,14 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookInfo.description = Utils.sanitizeHtmlText(rs.getStringWithNull(19))
         fileInfo.fingerprint = rs.getStringWithNull(20)
         bookInfo.isFileMissing = rs.getIntAllowNull(21, 0) != 0
-        bookInfo.domVersion = rs.getIntAllowNull(22, CREngineNGBinding.DOM_VERSION_CURRENT)
+        val defaultMode = activeReaderEngine.defaultRenderingMode
+        bookInfo.domVersion = rs.getIntAllowNull(22, defaultMode.domVersion)
         bookInfo.blockRenderingFlags =
-            rs.getIntAllowNull(23, CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB)
+            rs.getIntAllowNull(23, defaultMode.blockRenderingFlags)
         bookInfo.readingStatus = BookInfo.ReadingStatus.byOrdinal(rs.getInt(24))
         bookInfo.rating = rs.getInt(25)
         bookInfo.extraData = rs.getBlobWithNull(26)
+        bookInfo.encryption = BookEncryption.byId(rs.getIntWithNull(27))
 
         val parts = FileInfo.splitArcName(filePath)
         if (null != parts[1]) {

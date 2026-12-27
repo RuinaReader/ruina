@@ -44,6 +44,7 @@ import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
@@ -72,6 +73,7 @@ fun ImportProgressScreen(
     var completed by remember { mutableStateOf(false) }
     var currentTaskNameResId by remember { mutableStateOf(initialTaskNameResId) }
     var results by remember { mutableStateOf<Map<String, ItemStatus>>(emptyMap()) }
+    var encrypted by remember { mutableStateOf<Map<String, BookEncryption>>(emptyMap()) }
 
     val currentOnStartProcessing by rememberUpdatedState(onStartProcessing)
 
@@ -117,9 +119,10 @@ fun ImportProgressScreen(
             override fun onDone() {
                 libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                     override fun run(binder: LibraryProcessingBinder) {
-                        val items = binder.getProcessStatus().processedItems
+                        val status = binder.getProcessStatus()
                         BackgroundThread.postGUI {
-                            results = items
+                            encrypted = status.encryptedItems
+                            results = status.processedItems
                             completed = true
                         }
                     }
@@ -158,7 +161,10 @@ fun ImportProgressScreen(
                         progressSkippedCount = status.skippedCount
                         progressTotalFiles = status.totalFiles
                         currentItem = status.currentItem
-                        if (status.completed) results = status.processedItems
+                        if (status.completed) {
+                            encrypted = status.encryptedItems
+                            results = status.processedItems
+                        }
                     }
                 }
             }
@@ -173,7 +179,7 @@ fun ImportProgressScreen(
         }
     }
 
-    val outcome = remember(results) { ImportOutcome(results) }
+    val outcome = remember(results, encrypted) { ImportOutcome(results, encrypted) }
     ChapterScreen(
         title = stringResource(if (completed) outcome.title(errorResId) else currentTaskNameResId ?: R.string.import_running),
         onBack = if (completed) onClose else onBack,
@@ -234,7 +240,9 @@ private fun ImportProgress(processed: Int, total: Int, percent: Int, name: Strin
     }
 }
 
-private class ImportOutcome(results: Map<String, ItemStatus>) {
+private class EncryptedItem(val name: String, val encryption: BookEncryption, val isAdded: Boolean)
+
+private class ImportOutcome(results: Map<String, ItemStatus>, encryptedItems: Map<String, BookEncryption>) {
     val added = results.values.count { it == ItemStatus.Ok }
     val updated = results.values.count { it == ItemStatus.Updated }
     val known = results.values.count { it == ItemStatus.SkippedCopy }
@@ -242,12 +250,22 @@ private class ImportOutcome(results: Map<String, ItemStatus>) {
     /** The names of the files that could not be added, and why. */
     val failures = results.mapNotNull { (path, status) -> failureReason(status)?.let { displayFileName(path) to it } }.sortedBy { it.first }
 
+    /** Those of them that were in the library before are not told of again. */
+    val encrypted = encryptedItems.mapNotNull { (path, encryption) ->
+        when (results[path]) {
+            ItemStatus.Ok, ItemStatus.Updated -> EncryptedItem(displayFileName(path), encryption, isAdded = true)
+            ItemStatus.Encrypted -> EncryptedItem(displayFileName(path), encryption, isAdded = false)
+            else -> null
+        }
+    }.sortedBy { it.name }
+
     @StringRes
     fun title(@StringRes errorResId: Int?): Int = when {
         errorResId == R.string.canceled -> R.string.import_stopped
         added + updated > 0 -> R.string.import_finished
         errorResId == null && known > 0 -> R.string.import_nothing_new
         errorResId != null || failures.isNotEmpty() -> R.string.import_not_finished
+        encrypted.isNotEmpty() -> R.string.import_only_encrypted
         else -> R.string.import_nothing_found
     }
 }
@@ -265,17 +283,27 @@ private fun LazyListScope.importOutcome(outcome: ImportOutcome) {
             style = MaterialTheme.typography.bodyLarge
         )
     }
+    if (outcome.encrypted.isNotEmpty()) {
+        item { ChapterSection(stringResource(R.string.import_count_encrypted, outcome.encrypted.size)) }
+        items(outcome.encrypted) { book ->
+            val state = stringResource(if (book.isAdded) R.string.import_encrypted_added else R.string.import_encrypted_skipped)
+            ImportedFile(book.name, listOfNotNull(book.encryption.scheme, state).joinToString(" · "))
+        }
+    }
     if (outcome.failures.isEmpty()) return
     item { ChapterSection(stringResource(R.string.import_count_failed, outcome.failures.size)) }
-    items(outcome.failures) { (name, reason) ->
-        Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp)) {
-            Text(name, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = stringResource(reason),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    items(outcome.failures) { (name, reason) -> ImportedFile(name, stringResource(reason)) }
+}
+
+@Composable
+private fun ImportedFile(name: String, state: String) {
+    Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp)) {
+        Text(name, style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = state,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -285,6 +313,7 @@ private fun failureReason(status: ItemStatus): Int? = when (status) {
     ItemStatus.ReadFailed -> R.string.import_reason_read
     ItemStatus.SaveFailed -> R.string.import_reason_save
     ItemStatus.PdfNotSupported -> R.string.import_reason_pdf
+    ItemStatus.TicketFailed -> R.string.import_reason_ticket
     else -> null
 }
 

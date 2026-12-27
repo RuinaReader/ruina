@@ -38,9 +38,6 @@ object PropNames {
         // Toolbar location
         const val TOOLBAR_LOCATION = "app.toolbar.location"
 
-        // Reader menu buttons per row
-        const val READER_MENU_BUTTONS_PER_LINE = "app.reader.menu.buttons.per.line"
-
         // page orientation, possible values in SettingsManager.ScreenOrientation (use ordinal property)
         const val SCREEN_ORIENTATION = "app.screen.orientation"
 
@@ -307,6 +304,12 @@ object PropNames {
         const val SYNC_BACKUP_FREQUENCY = "app.sync.backup.frequency"
         const val SYNC_BACKUP_COUNT = "app.sync.backup.count"
         const val SYNC_AUTO_IMPORT = "app.sync.auto.import"
+
+        // Leave out encrypted books when books are imported, if nothing can decrypt them
+        const val IMPORT_SKIP_ENCRYPTED = "app.import.skip.encrypted"
+
+        // Decrypt encrypted books automatically when books are imported
+        const val AUTO_DECRYPT_BOOKS = "app.import.decrypt.encrypted"
         const val AUDIOBOOKS_ENABLED = "app.audiobooks.enabled"
         const val HOME_LAYOUT = "app.home.layout"
         const val ONBOARDING_COMPLETE = "app.onboarding.complete"
@@ -439,6 +442,34 @@ object PropNames {
 
         // Show battery level in percents (if enabled) in running title: boolean
         const val PROP_SHOW_BATTERY_PERCENT = "window.status.battery.percent"
+
+        // What is at the left, in the centre and at the right of the running title: see StatusBarLayout.
+        // These replace the options above
+        const val PROP_STATUS_ITEMS_LEFT = "window.status.items.left"
+        const val PROP_STATUS_ITEMS_CENTER = "window.status.items.center"
+        const val PROP_STATUS_ITEMS_RIGHT = "window.status.items.right"
+
+        // Show a line with the read part of the book in running title: boolean
+        const val PROP_STATUS_PROGRESS_LINE = "window.status.progress.line"
+
+        // Mark the open page on that line with a small ribbon: boolean
+        const val PROP_STATUS_PROGRESS_RIBBON = "window.status.progress.ribbon"
+
+        // If there is a camera in the middle, put what is in the centre next to it, instead of all below it: boolean
+        const val PROP_STATUS_BESIDE_CAMERA = "window.status.beside.camera"
+
+        // Height of the running title, that is the space above and below its text: integer, in percents of what is usual
+        const val PROP_STATUS_HEIGHT = "window.status.thickness"
+
+        // Thickness of the line in running title: integer, in percents of what is usual
+        const val PROP_STATUS_LINE_THICKNESS = "window.status.progress.thickness"
+
+        // Widths of the text and of the line in running title: integer, in percents of the space between the margins
+        const val PROP_STATUS_TEXT_WIDTH = "window.status.text.width"
+        const val PROP_STATUS_LINE_WIDTH = "window.status.progress.width"
+
+        // How to say how many pages are left in the chapter: string with %d
+        const val PROP_STATUS_CHAPTER_LEFT_FORMAT = "window.status.chapter.left.format"
 
         // Visible page count in landscape mode: integer, only 1 or 2.
         const val PROP_LANDSCAPE_PAGES = "window.landscape.pages"

@@ -101,6 +101,38 @@ object DBContract {
     }
 
     /**
+     * What stands for a series in the library: the cover of one of its books, or a picture.
+     * Series that are not in this table are shown with their first book. So are those with neither of the two: there
+     * the user has decided that, which is worth telling other devices.
+     */
+    object SeriesCoverTable {
+        const val TABLE_NAME = "series_cover"
+
+        // Foreign key to the series
+        const val COLUMN_NAME_SERIES = "series"
+
+        // Foreign key to the book whose cover is used, null if it is another icon
+        const val COLUMN_NAME_BOOK = "book"
+
+        // The picture, null if it is another icon
+        const val COLUMN_NAME_PICTURE = "picture"
+
+        // When it was chosen (timestamp in milliseconds)
+        const val COLUMN_NAME_CHANGED = "changed"
+
+        private const val SQL_CREATE_TABLE =
+            "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
+                    "$COLUMN_NAME_SERIES INTEGER PRIMARY KEY NOT NULL REFERENCES ${SeriesTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE, " +
+                    "$COLUMN_NAME_BOOK INTEGER REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE, " +
+                    "$COLUMN_NAME_PICTURE BLOB, " +
+                    "$COLUMN_NAME_CHANGED INTEGER NOT NULL" +
+                    ")"
+        private const val SQL_CREATE_BOOK_INDEX =
+            "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_BOOK}_idx ON $TABLE_NAME($COLUMN_NAME_BOOK)"
+        val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_BOOK_INDEX)
+    }
+
+    /**
      * List of keywords
      */
     object KeywordTable : BaseColumns {
@@ -205,6 +237,9 @@ object DBContract {
         // File availability flag. 0 = present, 1 = missing/unavailable.
         const val COLUMN_NAME_FILE_MISSING = "file_missing"
 
+        // How the file is encrypted: the id of a BookEncryption. NULL = not checked yet, 0 = not encrypted.
+        const val COLUMN_NAME_ENCRYPTION = "encryption"
+
         // Specific DOM version for this book.
         const val COLUMN_NAME_DOMVERSION = "domVersion"
 
@@ -243,7 +278,8 @@ object DBContract {
                     "$COLUMN_NAME_RENDFLAGS INTEGER, " +
                     "$COLUMN_NAME_STATUS INTEGER DEFAULT 0, " +
                     "$COLUMN_NAME_RATING INTEGER DEFAULT 0, " +
-                    "$COLUMN_NAME_EXTRA BLOB" +
+                    "$COLUMN_NAME_EXTRA BLOB, " +
+                    "$COLUMN_NAME_ENCRYPTION INTEGER" +
                     ")"
         private const val SQL_CREATE_FILEPATH_INDEX =
             "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_FILEPATH}_idx ON $TABLE_NAME($COLUMN_NAME_FILEPATH)"
@@ -308,6 +344,7 @@ object DBContract {
                 ", $COLUMN_NAME_STATUS" +
                 ", $COLUMN_NAME_RATING" +
                 ", $COLUMN_NAME_EXTRA" +
+                ", $COLUMN_NAME_ENCRYPTION" +
                 " FROM $TABLE_NAME" +
                 " LEFT JOIN ${SeriesTable.TABLE_NAME} ON ${SeriesTable.TABLE_NAME}.${BaseColumns._ID}=$TABLE_NAME.$COLUMN_NAME_SERIES" +
                 " LEFT JOIN ${DirectoryTable.TABLE_NAME} ON ${DirectoryTable.TABLE_NAME}.${BaseColumns._ID}=$TABLE_NAME.$COLUMN_NAME_DIRECTORY"

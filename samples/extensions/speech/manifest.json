@@ -1,0 +1,36 @@
+{
+  "api": 1,
+  "id": "org.eu.nl.syu.yareader.sample.speech",
+  "name": { "en": "Smoother reading aloud", "ru": "Чтение вслух без помех" },
+  "version": "1.0",
+  "author": "YAReader Contributors",
+  "description": {
+    "en": "Leaves out what only makes sense on paper when a book is read aloud.",
+    "ru": "Пропускает при чтении вслух то, что имеет смысл только на бумаге."
+  },
+  "main": "main.js",
+  "settings": [
+    {
+      "type": "switch",
+      "key": "notes",
+      "title": { "en": "Skip note numbers", "ru": "Пропускать номера сносок" },
+      "summary": { "en": "Such as [12]", "ru": "Например, [12]" },
+      "default": true
+    },
+    {
+      "type": "switch",
+      "key": "links",
+      "title": { "en": "Shorten web addresses", "ru": "Сокращать веб-адреса" },
+      "summary": { "en": "Only the name of the website is read", "ru": "Читается только имя сайта" },
+      "default": true
+    },
+    {
+      "type": "text",
+      "key": "words",
+      "title": { "en": "Say it differently", "ru": "Произносить иначе" },
+      "summary": { "en": "One in each line, such as: Dr. = Doctor", "ru": "По одному в строке, например: г. = год" },
+      "multiline": true
+    }
+  ],
+  "hooks": ["speech"]
+}

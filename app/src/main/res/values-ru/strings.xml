@@ -20,8 +20,6 @@
     <string name="reader_menu_section_navigation">Навигация</string>
     <string name="reader_menu_section_library">Библиотека</string>
     <string name="reader_menu_section_app">Приложение</string>
-    <string name="reader_menu_buttons_per_line">Кнопок в строке</string>
-    <string name="reader_menu_buttons_per_line_summary">Большие значения делают меню плотнее; меньшие оставляют больше пространства.</string>
     <string name="action_bookmarks">Закладки</string>
     <string name="add_bookmark_to_page">Закладка</string>
     <string name="dlg_book_info">Информация о книге</string>
@@ -193,20 +191,15 @@
     <string name="decrease_font_size">Уменьшить размер шрифта</string>
     <string name="specify_font_size">Указать размер шрифта</string>
     <string name="increase_font_size">Увеличить размер шрифта</string>
-    <string name="location">Положение</string>
-    <string name="header_location">Положение колонтитула</string>
     <string name="fast_rendering">Быстрый рендеринг</string>
     <string name="full_features">Пол­но­функ­ци­о­наль­ный</string>
     <string name="disabled">Отключено</string>
     <string name="bytecode">Байткод</string>
     <string name="auto_hinting">Автохинтинг</string>
-    <string name="page_header">Наверху страницы</string>
-    <string name="page_footer">Внизу страницы</string>
     <string name="status_title">Заголовок</string>
     <string name="status_chapter_marks">Отметки глав</string>
     <string name="status_time">Время</string>
     <string name="status_position_percent">Позиция (%)</string>
-    <string name="status_position_page">Позиция (#)</string>
     <string name="status_battery">Батарея</string>
     <string name="status_battery_percent">Батарея (%)</string>
     <string name="title_activity_settings">Настройки</string>
@@ -588,6 +581,7 @@
     <!-- The menu and the text settings of the reader -->
     <string name="reader_text_settings">Текст</string>
     <string name="reader_add_bookmark">Закладка</string>
+    <string name="reader_see_bookmarks">Закладки</string>
     <string name="reader_paper_white">Белая</string>
     <string name="reader_paper_cream">Кремовая</string>
     <string name="reader_paper_sepia">Сепия</string>
@@ -601,8 +595,22 @@
     <string name="reader_tab_colors">Цвета</string>
     <string name="reader_tab_font">Шрифт</string>
     <string name="reader_tab_rendering">Отрисовка</string>
-    <string name="reader_tab_header">Заголовок</string>
+    <string name="reader_tab_header">Строка состояния</string>
     <string name="reader_tab_document">Документ</string>
+    <string name="status_bar_off">Выкл.</string>
+    <string name="status_bar_center">Центр</string>
+    <string name="status_bar_chapter">Глава</string>
+    <string name="status_bar_page">Страница</string>
+    <string name="status_bar_percent">Прочитано (%)</string>
+    <string name="status_bar_chapter_left">Страниц до конца главы</string>
+    <string name="status_bar_chapter_left_format">ещё %d</string>
+    <string name="status_bar_12_hours">12-часовой формат</string>
+    <string name="status_bar_progress_line">Линия прогресса</string>
+    <string name="status_bar_text_size">Размер текста</string>
+    <string name="status_bar_text_width">Ширина текста</string>
+    <string name="status_bar_height">Высота</string>
+    <string name="status_bar_line_width">Ширина линии</string>
+    <string name="status_bar_line_thickness">Толщина линии</string>
     <string name="incognito_mode_summary">То, что вы сейчас читаете, не запоминается</string>
     <string name="onboarding_chapter">Глава %1$d</string>
     <string name="reader_own_style">Собственный стиль книги</string>
@@ -618,6 +626,67 @@
     <string name="series_start_with">Начать с книги %1$d</string>
     <string name="series_book_number">Книга %1$d</string>
     <string name="series_book_finished">Прочитано</string>
+    <string name="series_rename">Название</string>
+    <string name="series_rename_title">Переименовать серию</string>
+    <string name="series_merge">Объединить</string>
+    <string name="series_merge_title">Объединить две серии?</string>
+    <string name="series_merge_message">Серия «%1$s» уже есть. Книги серии «%2$s» будут добавлены в неё.</string>
+    <string name="series_disband">Распустить</string>
+    <string name="series_disband_title">Распустить «%1$s»?</string>
+    <string name="series_disband_message">Книги останутся в библиотеке, но больше не будут относиться к серии и иметь в ней номер.</string>
+    <string name="series_delete_title">Удалить «%1$s»?</string>
+    <plurals name="series_delete_message">
+        <item quantity="one">%1$d книга этой серии будет удалена из библиотеки вместе с закладками и историей чтения.</item>
+        <item quantity="few">%1$d книги этой серии будут удалены из библиотеки вместе с закладками и историей чтения.</item>
+        <item quantity="many">%1$d книг этой серии будут удалены из библиотеки вместе с закладками и историей чтения.</item>
+        <item quantity="other">%1$d книги этой серии будут удалены из библиотеки вместе с закладками и историей чтения.</item>
+    </plurals>
+    <string name="series_icon">Обложка</string>
+    <string name="series_icon_title">Выберите обложку</string>
+    <string name="series_icon_from_phone">Картинка с телефона</string>
+    <string name="series_icon_reset">По умолчанию</string>
+    <string name="series_icon_position_title">Расположите картинку</string>
+    <string name="series_icon_position_hint">Перетащите, чтобы сдвинуть; сведите пальцы, чтобы изменить масштаб</string>
+    <string name="series_icon_zoom">Масштаб</string>
+    <string name="series_icon_picture_failed">Не удалось открыть эту картинку</string>
+    <string name="series_new">Новая серия</string>
+    <string name="series_new_create">Создать</string>
+    <string name="series_new_created">Серия «%1$s» создана</string>
+    <string name="series_new_taken_title">Добавить в эту серию?</string>
+    <string name="series_new_taken_message">Серия «%1$s» уже есть. Выбранные книги будут добавлены в неё.</string>
+    <string name="series_add_books">Добавить в серию</string>
+    <plurals name="series_add_books_hint">
+        <item quantity="one">Выберите серию для %1$d выбранной книги</item>
+        <item quantity="few">Выберите серию для %1$d выбранных книг</item>
+        <item quantity="many">Выберите серию для %1$d выбранных книг</item>
+        <item quantity="other">Выберите серию для %1$d выбранных книг</item>
+    </plurals>
+    <string name="series_books_added">Добавлено в «%1$s»</string>
+    <plurals name="series_found">
+        <item quantity="one">Найдена %1$d серия</item>
+        <item quantity="few">Найдено %1$d серии</item>
+        <item quantity="many">Найдено %1$d серий</item>
+        <item quantity="other">Найдено %1$d серии</item>
+    </plurals>
+    <plurals name="series_found_new">
+        <item quantity="one">%1$d книга похожа на серию «%2$s»</item>
+        <item quantity="few">%1$d книги похожи на серию «%2$s»</item>
+        <item quantity="many">%1$d книг похожи на серию «%2$s»</item>
+        <item quantity="other">%1$d книги похожи на серию «%2$s»</item>
+    </plurals>
+    <plurals name="series_found_more">
+        <item quantity="one">%1$d книга, похоже, из серии «%2$s»</item>
+        <item quantity="few">%1$d книги, похоже, из серии «%2$s»</item>
+        <item quantity="many">%1$d книг, похоже, из серии «%2$s»</item>
+        <item quantity="other">%1$d книги, похоже, из серии «%2$s»</item>
+    </plurals>
+    <string name="series_found_open">Посмотрите на книги и решите</string>
+    <string name="series_found_title">Это одна серия?</string>
+    <string name="series_found_description">Найдено по названиям и именам файлов. Пока вы не решите, ничего не изменится.</string>
+    <string name="series_found_accept">Создать серию</string>
+    <string name="series_found_add">Добавить</string>
+    <string name="series_found_decline">Нет</string>
+    <string name="series_change_failed">Не удалось изменить серию</string>
 
     <!-- Settings -->
     <string name="settings_search_hint">Поиск по настройкам</string>

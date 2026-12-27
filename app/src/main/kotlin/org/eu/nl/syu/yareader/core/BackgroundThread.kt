@@ -186,6 +186,11 @@ class BackgroundThread private constructor() : Thread() {
                 }
             }
 
+        /** Whether the calling thread is this one. */
+        @JvmStatic
+        val isCurrent: Boolean
+            get() = isBackgroundThread
+
         /**
          * Throws exception if not in background thread.
          */

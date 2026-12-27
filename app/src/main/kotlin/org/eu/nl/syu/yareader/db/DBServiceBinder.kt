@@ -30,6 +30,7 @@ import android.os.Binder
 import android.os.Handler
 import android.os.Looper
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
@@ -155,6 +156,10 @@ class DBServiceBinder(val service: DBService) : Binder() {
 
     fun markBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
         service.markBookMissing(bookId, callback, callerHandler())
+    }
+
+    fun setBookEncryption(bookId: Long, encryption: BookEncryption, callback: DBService.BooleanResultCallback? = null) {
+        service.setBookEncryption(bookId, encryption, callback, callerHandler())
     }
 
     fun clearBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
@@ -567,6 +572,54 @@ class DBServiceBinder(val service: DBService) : Binder() {
 
     fun saveAudiobookSeries(series: AudioSeries, callback: DBService.LongResultCallback? = null) {
         service.saveAudiobookSeries(series, callback, callerHandler())
+    }
+
+    /**
+     * Give a series another name. If there already is a series of that name, both become one.
+     */
+    fun renameSeries(name: String, newName: String, callback: DBService.BooleanResultCallback) {
+        service.renameSeries(name, newName, callback, callerHandler())
+    }
+
+    /**
+     * Take all books out of a series, which is gone after that.
+     */
+    fun disbandSeries(name: String, callback: DBService.BooleanResultCallback) {
+        service.disbandSeries(name, callback, callerHandler())
+    }
+
+    /**
+     * Choose what stands for a series in the library
+     * @param bookId the book whose cover is used
+     * @param picture an image to use instead. If both are null, the first book is used
+     * @param changed when that was decided
+     */
+    fun saveSeriesIcon(name: String, bookId: Long?, picture: ByteArray?, changed: Long, callback: DBService.BooleanResultCallback) {
+        service.saveSeriesIcon(name, bookId, picture, changed, callback, callerHandler())
+    }
+
+    /**
+     * Put books into a series, which is created if there is none of that name.
+     * @param numbers the number of each book in the series, by the id of the book
+     * @param canMove whether books may leave the series they are in; otherwise those stay there
+     */
+    fun groupIntoSeries(name: String, numbers: Map<Long, Int?>, canMove: Boolean, callback: DBService.BooleanResultCallback) {
+        service.groupIntoSeries(name, numbers, canMove, callback, callerHandler())
+    }
+
+    /**
+     * Put books into a series that exists already. Those that come from elsewhere have no number in it.
+     */
+    fun addBooksToSeries(bookIds: Collection<Long>, name: String, callback: DBService.BooleanResultCallback) {
+        service.addBooksToSeries(bookIds, name, callback, callerHandler())
+    }
+
+    fun loadSeriesIcons(callback: DBService.SeriesIconsLoadingCallback) {
+        service.loadSeriesIcons(callback, callerHandler())
+    }
+
+    fun loadSeriesPicture(name: String, callback: DBService.BookCoverDataResultCallback) {
+        service.loadSeriesPicture(name, callback, callerHandler())
     }
 
 }

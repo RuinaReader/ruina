@@ -23,10 +23,21 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/../.." && pwd)"
 cache_root="${LOCAL_CI_CACHE_DIR:-${HOME:-${repo_root}/.cache}/yareader-local-ci}"
 repo_root="${LOCAL_CI_REPO_ROOT:-${repo_root}}"
-poppler_version="${LOCAL_CI_POPPLER_VERSION:-26.04.0}"
+# 26.05.0 fixed CVE-2026-10118, a crafted PDF could write outside the memory. It needs CMake 3.28,
+# Ubuntu 22.04 only has 3.22.
+cmake_version="$(cmake --version | sed -n '1s/[^0-9]*//p')"
+if [ "$(printf '%s\n' 3.28 "${cmake_version}" | sort -V | head -n 1)" = "3.28" ]; then
+    default_poppler_version=26.12.0
+    libopenjpeg=OFF
+else
+    default_poppler_version=26.04.0
+    libopenjpeg=none
+    echo "[build-poppler] WARNING: CMake ${cmake_version} is too old for a Poppler without CVE-2026-10118, using ${default_poppler_version}" >&2
+fi
+poppler_version="${LOCAL_CI_POPPLER_VERSION:-${default_poppler_version}}"
 poppler_url="${LOCAL_CI_POPPLER_URL:-https://poppler.freedesktop.org/poppler-${poppler_version}.tar.xz}"
 source_dir="${cache_root}/sources/poppler-${poppler_version}"
-build_dir="${cache_root}/build/poppler-${poppler_version}"
+build_dir="${cache_root}/build/poppler-${poppler_version}-${LOCAL_CI_POPPLER_ABI:-arm64-v8a}"
 triplet="${LOCAL_CI_POPPLER_TRIPLET:-aarch64-linux-android}"
 abi="${LOCAL_CI_POPPLER_ABI:-arm64-v8a}"
 android_home="${ANDROID_HOME:-/opt/android-sdk}"
@@ -84,7 +95,9 @@ cmake -S "${source_dir}" -B "${build_dir}" -G Ninja \
     -DENABLE_GTK_DOC=OFF \
     -DENABLE_LCMS=OFF \
     -DENABLE_LIBCURL=OFF \
-    -DENABLE_LIBOPENJPEG=none \
+    -DENABLE_LIBOPENJPEG="${libopenjpeg}" \
+    -DENABLE_BROTLI=OFF \
+    -DENABLE_HARFBUZZ=OFF \
     -DENABLE_LIBTIFF=OFF \
     -DENABLE_NSS3=OFF \
     -DENABLE_PGP_SIGNATURES=OFF \

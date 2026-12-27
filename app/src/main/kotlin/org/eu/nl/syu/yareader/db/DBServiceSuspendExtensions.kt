@@ -25,8 +25,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.audio.AudioSeries
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
@@ -412,6 +414,17 @@ suspend fun DBServiceAccessor.awaitRemoveMultipleBookInfo(
     })
 }
 
+suspend fun DBServiceAccessor.awaitSetBookEncryption(
+    bookId: Long,
+    encryption: BookEncryption
+): Boolean = awaitResult { binder, continuation ->
+    binder.setBookEncryption(bookId, encryption, object : DBService.BooleanResultCallback {
+        override fun onResult(result: Boolean) {
+            resumeIfActive(continuation, result)
+        }
+    })
+}
+
 suspend fun DBServiceAccessor.awaitPortBookInfo(
     sourceBookId: Long,
     targetBookId: Long
@@ -483,5 +496,39 @@ suspend fun DBServiceAccessor.awaitSaveReadingSession(session: ReadingSession): 
             override fun onResult(result: Boolean) {
                 resumeIfActive(continuation, result)
             }
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitRenameSeries(name: String, newName: String): Boolean =
+    awaitResult { binder, continuation -> binder.renameSeries(name, newName, resuming(continuation)) }
+
+suspend fun DBServiceAccessor.awaitDisbandSeries(name: String): Boolean =
+    awaitResult { binder, continuation -> binder.disbandSeries(name, resuming(continuation)) }
+
+suspend fun DBServiceAccessor.awaitSaveSeriesIcon(name: String, bookId: Long?, picture: ByteArray?, changed: Long): Boolean =
+    awaitResult { binder, continuation -> binder.saveSeriesIcon(name, bookId, picture, changed, resuming(continuation)) }
+
+private fun resuming(continuation: CancellableContinuation<Boolean>) = object : DBService.BooleanResultCallback {
+    override fun onResult(result: Boolean) = resumeIfActive(continuation, result)
+}
+
+suspend fun DBServiceAccessor.awaitGroupIntoSeries(name: String, numbers: Map<Long, Int?>, canMove: Boolean): Boolean =
+    awaitResult { binder, continuation -> binder.groupIntoSeries(name, numbers, canMove, resuming(continuation)) }
+
+suspend fun DBServiceAccessor.awaitAddBooksToSeries(bookIds: Collection<Long>, name: String): Boolean =
+    awaitResult { binder, continuation -> binder.addBooksToSeries(bookIds, name, resuming(continuation)) }
+
+/** @return null if they could not be read. */
+suspend fun DBServiceAccessor.awaitLoadSeriesIcons(): Map<String, SeriesIcon>? =
+    awaitResult { binder, continuation ->
+        binder.loadSeriesIcons(object : DBService.SeriesIconsLoadingCallback {
+            override fun onSeriesIconsLoaded(icons: Map<String, SeriesIcon>?) = resumeIfActive(continuation, icons)
+        })
+    }
+
+suspend fun DBServiceAccessor.awaitLoadSeriesPicture(name: String): ByteArray? =
+    awaitResult { binder, continuation ->
+        binder.loadSeriesPicture(name, object : DBService.BookCoverDataResultCallback {
+            override fun onResult(data: ByteArray?) = resumeIfActive(continuation, data)
         })
     }

@@ -49,11 +49,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -69,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,6 +94,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.R
@@ -98,11 +102,20 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.EngineDocument
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.extensions.ExtensionPlace
 import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.library.BookDecryptOutcome
+import org.eu.nl.syu.yareader.library.DecryptFailure
+import org.eu.nl.syu.yareader.library.canDecryptBooks
+import org.eu.nl.syu.yareader.library.decryptLibraryBook
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
@@ -110,8 +123,10 @@ import org.eu.nl.syu.yareader.ui.components.book.StatusBarGround
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.overview.CoverPreviewDialog
+import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
@@ -139,26 +154,30 @@ fun BookOverviewScreen(
     onShowBookmarks: (BookInfo) -> Unit,
     onOpenChapter: (BookInfo, Int) -> Unit,
     onDeleteBook: (BookInfo) -> Unit,
-    dbServiceAccessor: DBServiceAccessor? = null
+    dbServiceAccessor: DBServiceAccessor? = null,
+    onBookDecrypted: (BookInfo) -> Unit = {}
 ) {
     val context = LocalContext.current
     val isWide = LocalConfiguration.current.screenWidthDp >= 600
     val coverWidth = if (isWide) 260.dp else 148.dp
-    val book = initialBookInfo
+    var decryptedBook by remember(initialBookInfo.id, initialBookInfo.fileInfo.pathNameWA) { mutableStateOf<BookInfo?>(null) }
+    val book = decryptedBook ?: initialBookInfo
     val look by rememberBookLook(book, bookCoverManager, with(LocalDensity.current) { coverWidth.roundToPx() })
     val genresCollection by rememberGenresCollectionAsync(context)
-    val chapters by produceState<List<BookOverviewChapterUi>?>(null, book.id, book.fileInfo.pathNameWA, bookCoverManager) {
+    val chapters by produceState<List<BookOverviewChapterUi>?>(null, book.id, book.fileInfo.pathNameWA, book.isEncrypted, bookCoverManager) {
         // The covers come from the engine: without them it isn't there yet
-        if (bookCoverManager != null) value = loadCachedChapters(context, book, dbServiceAccessor)
+        if (book.isEncrypted) value = emptyList()
+        else if (bookCoverManager != null) value = loadCachedChapters(context, book, dbServiceAccessor)
     }
     val quoteVersion by LastBookSnapshot.quoteVersion.collectAsState()
-    val quote by produceState("", book.id, quoteVersion) {
-        value = withContext(Dispatchers.IO) {
+    val quote by produceState("", book.id, book.isEncrypted, quoteVersion) {
+        value = if (book.isEncrypted) "" else withContext(Dispatchers.IO) {
             LastBookSnapshot.readQuote(context, book)
         }
     }
     var showCoverPreview by rememberSaveable(book.id) { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var showDecryptDialog by rememberSaveable(book.id, book.fileInfo.pathNameWA) { mutableStateOf(false) }
 
     PredictiveBackHandler(enabled = isCurrentScreen) { progress ->
         progress.collect { }
@@ -194,6 +213,20 @@ fun BookOverviewScreen(
         ) {}
     }
 
+    val encryption = book.encryption?.takeIf { it.isEncrypted }
+    if (showDecryptDialog && encryption != null) {
+        DecryptBookDialog(
+            book = book,
+            encryption = encryption,
+            dbServiceAccessor = dbServiceAccessor,
+            onDismiss = { showDecryptDialog = false },
+            onDecrypted = { saved ->
+                decryptedBook = saved
+                onBookDecrypted(saved)
+            }
+        )
+    }
+
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
         val side = if (isWide) 40.dp else 20.dp
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -214,6 +247,7 @@ fun BookOverviewScreen(
                         onOpenBook = { onOpenBook(book) },
                         tools = {
                             BookTools(
+                                book = book,
                                 onShowBookmarks = { onShowBookmarks(book) },
                                 onShowHistory = { onShowReadingHistory(book) },
                                 onEdit = { onEditBookInfo(book) },
@@ -222,6 +256,36 @@ fun BookOverviewScreen(
                             )
                         }
                     )
+                }
+                book.encryption?.takeIf { it.isEncrypted }?.let { bookEncryption ->
+                    item {
+                        // Re-read once the extensions have been loaded, which takes a moment at start
+                        val installed by ExtensionManager.get(context).extensions.collectAsState()
+                        val canDecrypt = remember(installed, bookEncryption) { canDecryptBooks(context, bookEncryption) }
+                        Column(modifier = Modifier.padding(start = side, end = side, top = 28.dp)) {
+                            BookSectionTitle(stringResource(R.string.encrypted_book_title))
+                            Text(
+                                text = bookEncryption.message(context),
+                                modifier = Modifier.padding(top = 10.dp),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            if (canDecrypt) {
+                                Button(
+                                    onClick = { showDecryptDialog = true },
+                                    modifier = Modifier.padding(top = 14.dp)
+                                ) {
+                                    Text(stringResource(R.string.decrypt_book))
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.decrypt_book_needs_extension),
+                                    modifier = Modifier.padding(top = 10.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
                 item { BookDescription(book.description.orEmpty(), Modifier.padding(start = side, end = side, top = 28.dp)) }
                 val genres = genresCollection?.let { buildGenreLabels(book, it) }.orEmpty()
@@ -260,6 +324,98 @@ fun BookOverviewScreen(
     }
 }
 
+@Composable
+private fun DecryptBookDialog(
+    book: BookInfo,
+    encryption: BookEncryption,
+    dbServiceAccessor: DBServiceAccessor?,
+    onDismiss: () -> Unit,
+    onDecrypted: (BookInfo) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isDecrypting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<DecryptFailure?>(null) }
+
+    fun startDecryption() {
+        if (dbServiceAccessor == null) {
+            error = DecryptFailure.Damaged
+            return
+        }
+        error = null
+        isDecrypting = true
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                decryptLibraryBook(context, dbServiceAccessor, book)
+            }
+            isDecrypting = false
+            when (outcome) {
+                is BookDecryptOutcome.Success -> {
+                    onDecrypted(outcome.book)
+                    onDismiss()
+                }
+                is BookDecryptOutcome.Failure -> error = outcome.reason
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isDecrypting) onDismiss() },
+        title = { Text(stringResource(R.string.decrypt_book_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.decrypt_book_message, encryption.scheme ?: "").replace("  ", " "),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = stringResource(R.string.decrypt_book_keys_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (isDecrypting) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.height(20.dp).width(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            text = stringResource(R.string.decrypt_book_working),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+                error?.let { reason ->
+                    Text(
+                        text = stringResource(when (reason) {
+                            DecryptFailure.NoExtension -> R.string.decrypt_book_needs_extension
+                            DecryptFailure.MissingKey -> R.string.decrypt_book_error_missing_key
+                            DecryptFailure.WrongKey -> R.string.decrypt_book_error_wrong_key
+                            DecryptFailure.Unsupported -> R.string.decrypt_book_error_unsupported
+                            DecryptFailure.Damaged -> R.string.decrypt_book_error_damaged
+                        }),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !isDecrypting, onClick = { startDecryption() }) {
+                Text(stringResource(R.string.decrypt_book))
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !isDecrypting, onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
 /** The book lies half on its own endpaper. */
 @Composable
 private fun BookHeader(
@@ -278,8 +434,8 @@ private fun BookHeader(
     Column {
         Box {
             Endpaper(
-                look?.colors?.marble, look?.colors?.seed ?: 0f, strength = 1f, isFading = false,
-                modifier = Modifier.fillMaxWidth().height(band)
+                look?.colors?.marble, look?.colors?.seed ?: 0f,
+                modifier = Modifier.fillMaxWidth().height(band + ENDPAPER_TAIL)
             )
             Row(
                 modifier = Modifier.padding(start = side, end = side, top = band - overlap),
@@ -289,6 +445,7 @@ private fun BookHeader(
                     look = look,
                     readFraction = book.readFraction,
                     missing = rememberMissingMark(book.isGhostBook),
+                    lock = rememberLockMark(book.isEncrypted),
                     modifier = Modifier
                         .width(coverWidth)
                         .bookPlace(book, look)
@@ -365,6 +522,7 @@ private fun ReadButton(book: BookInfo, onOpenBook: () -> Unit, modifier: Modifie
 
 @Composable
 private fun BookTools(
+    book: BookInfo,
     onShowBookmarks: () -> Unit,
     onShowHistory: () -> Unit,
     onEdit: () -> Unit,
@@ -372,6 +530,8 @@ private fun BookTools(
     onDelete: () -> Unit
 ) {
     var showMore by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val extensionActions = rememberExtensionActions(ExtensionPlace.BOOK)
     Row(modifier = Modifier.fillMaxWidth()) {
         BookTool(Icons.Outlined.BookmarkBorder, stringResource(R.string.action_bookmarks), onShowBookmarks, Modifier.weight(1f))
         BookTool(Icons.Outlined.History, stringResource(R.string.action_history), onShowHistory, Modifier.weight(1f))
@@ -387,6 +547,16 @@ private fun BookTools(
                         onShowCover()
                     }
                 )
+                for (button in extensionActions) {
+                    DropdownMenuItem(
+                        text = { Text(button.title) },
+                        leadingIcon = { Icon(Icons.Outlined.Extension, contentDescription = null) },
+                        onClick = {
+                            showMore = false
+                            button.run(context, book = book)
+                        }
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
                     leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
@@ -506,7 +676,7 @@ private suspend fun loadChapters(context: android.content.Context, book: BookInf
     val deferred = CompletableDeferred<List<BookOverviewChapterUi>>()
     BackgroundThread.postBackground(Runnable {
         try {
-            val wrapper = LVDocViewWrapper()
+            val wrapper = activeReaderEngine.createDocument()
             wrapper.createDocView()
             try {
                 val path = book.fileInfo.pathNameWA ?: run {
@@ -533,7 +703,7 @@ private suspend fun loadChapters(context: android.content.Context, book: BookInf
 }
 
 private fun loadOverviewMetadata(
-    wrapper: LVDocViewWrapper,
+    wrapper: EngineDocument,
     context: android.content.Context,
     fileInfo: FileInfo,
     path: String

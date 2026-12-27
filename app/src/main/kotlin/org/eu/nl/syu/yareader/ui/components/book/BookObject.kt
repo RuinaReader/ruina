@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.ui.components.book
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
@@ -64,6 +65,8 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -82,7 +85,11 @@ import kotlin.math.sin
 @Immutable
 internal class BookLook(val cover: ImageBitmap, val edge: ImageBitmap, val colors: BookColors) {
     val aspectRatio: Float
-        get() = (cover.width / cover.height.toFloat()).coerceIn(.56f, .82f)
+        get() = (cover.width / cover.height.toFloat()).coerceIn(MIN_RATIO, .82f)
+
+    companion object {
+        const val MIN_RATIO = .56f
+    }
 }
 
 /** Covers come from [BookCoverManager], which keeps the bitmaps; this adds what is made from them. */
@@ -129,6 +136,31 @@ internal object BookLooks {
             }.also { extras.put(key(book), it) }
             BookLook(cover.asImageBitmap(), more.edge, more.colors).also { ready.put("${key(book)}|$width", it) }
         }
+    }
+
+    fun cachedPicture(key: String, width: Int): BookLook? = ready.get("$key|$width")
+
+    /** A picture that is no cover of a book, bound like one. [key] has to change with the picture. */
+    suspend fun loadPicture(key: String, width: Int, read: suspend () -> ByteArray?): BookLook? {
+        cachedPicture(key, width)?.let { return it }
+        val data = read() ?: return null
+        return withContext(worker) {
+            val cover = decode(data, width) ?: return@withContext null
+            val colors = BookColors.of(cover)
+            val edge = MarbledPaper.paint(colors.marble, colors.seed, EDGE_WIDTH, EDGE_HEIGHT)
+            BookLook(cover.asImageBitmap(), edge.asImageBitmap(), colors).also { ready.put("$key|$width", it) }
+        }
+    }
+
+    private fun decode(data: ByteArray, width: Int): Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, options)
+        if (options.outWidth <= 0) return null
+        options.inJustDecodeBounds = false
+        options.inSampleSize = 1
+        while (options.outWidth / (options.inSampleSize * 2) >= width) options.inSampleSize *= 2
+        val picture = BitmapFactory.decodeByteArray(data, 0, data.size, options) ?: return null
+        return Bitmap.createScaledBitmap(picture, width, (width * picture.height / picture.width).coerceAtLeast(1), true)
     }
 
     /** A plain binding with the title on it, for when there is no time to look for the cover. */
@@ -251,7 +283,8 @@ internal fun FlatBook(
     readFraction: Float?,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
-    missing: MissingMark? = null
+    missing: MissingMark? = null,
+    lock: LockMark? = null
 ) {
     val shown = remember { Animatable(if (look == null) 0f else 1f) }
     LaunchedEffect(look != null) { if (look != null) shown.animateTo(1f, tween(220)) }
@@ -261,6 +294,7 @@ internal fun FlatBook(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(look?.aspectRatio ?: (2f / 3f))
+            .then(if (lock == null) Modifier else Modifier.semantics { stateDescription = lock.description })
             .drawWithCache {
                 val edge = 4.dp.toPx()
                 val cover = Size(size.width - edge, size.height - edge)
@@ -283,6 +317,7 @@ internal fun FlatBook(
                     drawRect(hinge, size = cover, alpha = alpha)
                     if (readFraction != null) drawRibbon(ribbon, cover, readFraction, Color(look.colors.accent), alpha)
                     missing?.draw(this, Offset(cover.width / 2, cover.height / 2), cover.width * .24f)
+                    lock?.draw(this, Offset.Zero, cover.width)
                     if (selected) drawRect(mark.copy(alpha = .42f), size = cover)
                 }
             },

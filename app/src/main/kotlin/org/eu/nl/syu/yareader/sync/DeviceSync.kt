@@ -52,6 +52,7 @@ import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
+import org.eu.nl.syu.yareader.db.awaitLoadSeriesIcons
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRestoreReadingInfo
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
@@ -59,6 +60,7 @@ import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
+import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import java.io.File
 import java.io.IOException
@@ -112,7 +114,8 @@ object DeviceSync {
         val seen: String = "",
         val lastRun: Long = 0L,
         /** [books] contains something that the other devices can't know yet. */
-        val isUnshared: Boolean = false
+        val isUnshared: Boolean = false,
+        val icons: IconMemory = IconMemory()
     )
 
     private class Answer(val fingerprint: String, val deviceId: String)
@@ -196,7 +199,12 @@ object DeviceSync {
     fun removeDevice(context: Context, id: String) {
         val app = context.applicationContext
         scope.launch {
-            mutex.withLock { openStore(app)?.delete(fileName(id)) }
+            mutex.withLock {
+                openStore(app)?.let { store ->
+                    store.delete(fileName(id))
+                    store.list().filter { PictureName.parse(it.name)?.device == id }.forEach { store.delete(it.name) }
+                }
+            }
             run(app, isForced = true)
         }
     }
@@ -244,9 +252,13 @@ object DeviceSync {
         @Volatile
         var fingerprint: String? = null
 
+        /** The book isn't used any more, but is still being saved. */
+        @Volatile
+        internal var isBeingSaved = false
+
         internal fun isOf(book: BookInfo): Boolean {
             fingerprint?.let { return it == book.fileInfo.fingerprint }
-            if (path.startsWith("content:")) return true
+            if (path.startsWith(ANY_BOOK)) return true // also an address like "content://…"
             fun String.clean() = removePrefix("file://").removePrefix("/").substringBefore(FileInfo.ARC_SEPARATOR)
             return path.clean() == book.fileInfo.pathNameWA?.clean()
         }
@@ -263,6 +275,7 @@ object DeviceSync {
     /** Call it on the main thread, after whoever used the book has begun to save it. */
     fun releaseWhenSaved(context: Context, hold: Hold) {
         val app = context.applicationContext
+        hold.isBeingSaved = true
         scope.launch {
             val database = DBServiceAccessor(app as ContextWrapper)
             try {
@@ -278,6 +291,21 @@ object DeviceSync {
         }
     }
 
+    /**
+     * Changes many books at once in the database. An exchange that is running has read them before, and would
+     * put back what it knows. Call it on the main thread.
+     */
+    suspend fun <T> holdingAll(context: Context, change: suspend () -> T): T {
+        val hold = hold(ANY_BOOK)
+        try {
+            // A book that was closed just now is saved as it was before the change, so that has to come first
+            withTimeoutOrNull(SAVE_TIMEOUT_MS) { while (isAnyBeingSaved()) delay(SAVE_CHECK_MS) }
+            return change()
+        } finally {
+            release(context.applicationContext, hold)
+        }
+    }
+
     private fun release(context: Context, hold: Hold) {
         synchronized(holds) { holds.remove(hold) }
         if (hold.isReader) _arrival.value = null
@@ -285,6 +313,11 @@ object DeviceSync {
     }
 
     private fun isOpen(book: BookInfo): Boolean = synchronized(holds) { recentHolds.any { it.isOf(book) } }
+
+    /** Books or series are being changed all at once, or were at any time since the exchange began. */
+    private fun isLibraryHeld(): Boolean = synchronized(holds) { recentHolds.any { it.path == ANY_BOOK } }
+
+    private fun isAnyBeingSaved(): Boolean = synchronized(holds) { holds.any { it.isBeingSaved } }
 
     private fun openInReader(): Boolean = synchronized(holds) { holds.any { it.isReader } }
 
@@ -305,7 +338,7 @@ object DeviceSync {
                     problem = Problem.NoFolder
                 } else {
                     val files = store.list()
-                    val seen = files.filter { it.name != fileName(before.device) }.sortedBy { it.name }.joinToString("|") { "${it.name}:${it.stamp}" }
+                    val seen = files.filter { !it.name.startsWith(before.device) }.sortedBy { it.name }.joinToString("|") { "${it.name}:${it.stamp}" }
                     val hasOwnFile = files.any { it.name == fileName(before.device) }
                     // The questions are not kept, so the first look after the start is always a complete one
                     val isKnown = onlyIfNews && hasOwnFile && !before.isUnshared && seen == before.seen && _state.value.lastRun != 0L
@@ -350,7 +383,7 @@ object DeviceSync {
         val devices = ArrayList<Device>()
         val others = ArrayList<DeviceState>()
         for (file in files) {
-            if (file.name == own) continue
+            if (file.name == own || !file.isStatus) continue
             try {
                 val text = file.read() ?: continue
                 val device = SyncJson.decodeFromString<DeviceHeader>(text)
@@ -365,9 +398,19 @@ object DeviceSync {
         others.sortBy { it.device }
 
         val sessions = database.awaitGlobalReadingHistory().groupBy { it.bookId }
+        val icons = database.awaitLoadSeriesIcons()
         val bookList = database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
         val known = HashMap(before.books)
         val records = HashMap(before.records)
+        val iconExchange = SeriesIconExchange(database, store, files, before.device, ::isLibraryHeld)
+        var iconMemory = before.icons
+        // Without any books or icons they could not be read, rather than that there are none
+        if (icons != null && bookList.isNotEmpty()) {
+            val seriesBefore = before.books.filterValues { !it.removed.value }.mapValues { (_, book) -> normalizeSeriesName(book.about.value.series) }
+            iconMemory = iconExchange.look(iconMemory, seriesBefore, icons, bookList, System.currentTimeMillis())
+            // If a series gets another name below, its picture is gone from the database
+            iconExchange.writePictures(iconMemory)
+        }
         val questions = ArrayList<Question>()
         val newSessions = ArrayList<ReadingInfoBackup.ReadingHistoryEntry>()
         var arrival: Arrival? = null
@@ -489,14 +532,30 @@ object DeviceSync {
             changed++
         }
 
-        val isNews = isForced || before.isUnshared || known != before.books
-        val memory = before.copy(books = known, records = records, seen = seen, lastRun = now, isUnshared = isNews)
+        if (icons != null && bookList.isNotEmpty()) {
+            var booksNow = bookList
+            if (changed > 0) {
+                // The books may belong to other series now
+                val iconsNow = database.awaitLoadSeriesIcons()
+                booksNow = database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+                if (iconsNow != null && booksNow.isNotEmpty())
+                    iconMemory = iconExchange.look(iconMemory, SeriesIconExchange.seriesOf(bookList), iconsNow, booksNow, now)
+            }
+            iconMemory = iconExchange.take(iconMemory, booksNow, others)
+            changed += iconExchange.changed
+        }
+
+        val isNews = isForced || before.isUnshared || known != before.books || iconMemory.shared != before.icons.shared
+        val memory = before.copy(books = known, records = records, seen = seen, lastRun = now, isUnshared = isNews, icons = iconMemory)
         // First what is remembered: a file that is ahead of it would look like a change made by nobody
         keep(context, memory)
+        iconExchange.writePictures(iconMemory)
         if (isNews) {
-            store.write(own, SyncJson.encodeToString(DeviceState.serializer(), DeviceState(device = memory.device, name = memory.name, updatedAt = now, books = known)))
+            val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, books = known, series = iconMemory.shared)
+            store.write(own, SyncJson.encodeToString(DeviceState.serializer(), state).toByteArray())
             keep(context, memory.copy(isUnshared = false))
         }
+        iconExchange.deleteOldPictures(iconMemory)
         log.info("${others.size} other devices, ${bookList.size} books, $changed changed here, ${questions.size} questions")
         _arrival.value = arrival?.takeIf { openInReader() }
         _state.update { it.copy(devices = devices.sortedBy { device -> device.name.lowercase() }, questions = questions, lastRun = now) }
@@ -588,6 +647,9 @@ object DeviceSync {
     private data class DeviceHeader(val format: Int = DeviceState.FORMAT, val device: String, val name: String, val updatedAt: Long = 0L)
 
     const val MAX_NAME_LENGTH = 40
+    /** The address of a book of which it isn't known yet which one it is, so it could be any. */
+    private const val ANY_BOOK = "content:"
     private const val REQUEST_DELAY_MS = 700L
     private const val SAVE_TIMEOUT_MS = 10_000L
+    private const val SAVE_CHECK_MS = 50L
 }

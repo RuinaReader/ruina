@@ -40,6 +40,7 @@ import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.reader.ReaderAction
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.reader.ReaderView
+import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import java.util.Locale
 
 
@@ -294,7 +295,10 @@ class SettingsManager(var context: Context) {
                 if (current == ThemeColor.DYNAMIC.code) putString(PropNames.App.THEME_COLOR, ThemeColor.BOOK.code)
             }
         }
-        val missing = ReadingDefaults.forDevice(context).filterKeys { !appPrefs.contains(it) }
+        ReadingDefaults.updateSpacing(appPrefs)
+        val saved = SRProperties().apply { appPrefs.all.forEach { (key, value) -> setProperty(key, value?.toString() ?: "") } }
+        val statusBar = StatusBarLayout.fromSwitches { key -> if (saved.containsKey(key)) saved.getBool(key, true) else null }
+        val missing = (ReadingDefaults.forDevice(context) + statusBar.toProperties()).filterKeys { !appPrefs.contains(it) }
         if (missing.isNotEmpty()) {
             appPrefs.edit { missing.forEach { (key, value) -> putString(key, value) } }
         }
@@ -429,7 +433,6 @@ class SettingsManager(var context: Context) {
             PropNames.App.FULLSCREEN to "0",
             PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP to "0",
             PropNames.App.TOOLBAR_LOCATION to "${PropNames.App.TOOLBAR_LOCATION_TOP}",
-            PropNames.App.READER_MENU_BUTTONS_PER_LINE to "4",
             PropNames.App.SCREEN_ORIENTATION to "${ScreenOrientation.SYSTEM_SENSOR.ordinal}",
             PropNames.Engine.PROP_LANDSCAPE_PAGES to "2",
             PropNames.Engine.PROP_FALLBACK_FONT_FACES to "Noto Color Emoji; Droid Sans Fallback; Noto Sans CJK SC; Noto Sans Arabic UI; Noto Sans Devanagari UI; FreeSans; FreeSerif; Noto Serif; Noto Sans; Arial Unicode MS",
@@ -455,6 +458,7 @@ class SettingsManager(var context: Context) {
             PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF to "-1",
             PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED to "1",
             PropNames.App.AUDIOBOOKS_ENABLED to "1",
+            PropNames.App.AUTO_DECRYPT_BOOKS to "0",
             PropNames.App.SYNC_DIR to "",
             PropNames.App.SYNC_AUTO_IMPORT to "1",
             PropNames.App.SYNC_BACKUP_FREQUENCY to "0",

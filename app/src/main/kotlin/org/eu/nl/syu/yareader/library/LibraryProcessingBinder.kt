@@ -28,6 +28,7 @@ package org.eu.nl.syu.yareader.library
 import android.net.Uri
 import android.os.Binder
 import android.os.Handler
+import org.eu.nl.syu.yareader.models.BookEncryption
 
 /**
  * Class used for the client Binder.  Because we know this service always
@@ -48,7 +49,13 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
         SaveFailed,
         PdfNotSupported,
         SkippedCopy,
-        Excluded
+        Excluded,
+
+        /** Not added because it is encrypted. */
+        Encrypted,
+
+        /** A download ticket that no extension could redeem for its book. */
+        TicketFailed
     }
 
     enum class ErrorStatus {
@@ -93,6 +100,8 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
         val isBusy: Boolean,
         val currentItem: String,
         val processedItems: Map<String, ItemStatus>,
+        /** The encrypted ones among the [processedItems], whether they were added or not. */
+        val encryptedItems: Map<String, BookEncryption>,
         val percent: Int,
         val addedCount: Int,
         val skippedCount: Int,
@@ -106,6 +115,7 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
             false,
             false,
             "",
+            HashMap(),
             HashMap(),
             0,
             0,

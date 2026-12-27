@@ -48,7 +48,7 @@ import java.text.NumberFormat
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -59,7 +59,7 @@ import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
 @Composable
 fun SearchScreen(
     dbServiceAccessor: DBServiceAccessor?,
-    docView: LVDocViewWrapper?,
+    docView: EngineDocument?,
     bookInfo: BookInfo?,
     onNavigateBack: () -> Unit,
     onSearchResultClick: (SearchResultItem) -> Unit,

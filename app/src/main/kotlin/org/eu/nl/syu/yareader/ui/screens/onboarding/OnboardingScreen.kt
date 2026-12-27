@@ -102,6 +102,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -112,7 +113,6 @@ import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.TapActionsEditor
 import org.eu.nl.syu.yareader.ui.screens.settings.ThemeSamples
-import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 private data class LegacyBackupItem(
@@ -456,7 +456,6 @@ private fun Chapter(number: Int, title: String, subtitle: String, content: @Comp
     ) {
         Endpaper(
             BookColors.HOUSE.marble, 2f,
-            strength = if (LocalIsDarkTheme.current) .5f else .75f,
             modifier = Modifier.fillMaxWidth().height(170.dp)
         )
         Column(
@@ -611,6 +610,28 @@ private fun SyncPage(
             checked = properties.getBool(PropNames.App.SYNC_AUTO_IMPORT, true),
             onCheckedChange = { viewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, if (it) "1" else "0") }
         )
+
+        // As in the settings: decrypting is only offered when an extension can do it
+        val importContext = LocalContext.current
+        val extensionsForImport by ExtensionManager.get(importContext).extensions.collectAsState()
+        val canDecryptOnImport = remember(extensionsForImport) {
+            ExtensionManager.get(importContext).decryptableSchemes().isNotEmpty()
+        }
+        if (canDecryptOnImport) {
+            SwitchPreferenceSimple(
+                title = stringResource(R.string.import_auto_decrypt_books),
+                summary = stringResource(R.string.import_auto_decrypt_books_summary),
+                checked = properties.getBool(PropNames.App.AUTO_DECRYPT_BOOKS, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.AUTO_DECRYPT_BOOKS, if (it) "1" else "0") }
+            )
+        } else {
+            SwitchPreferenceSimple(
+                title = stringResource(R.string.import_skip_encrypted),
+                summary = stringResource(R.string.import_skip_encrypted_summary),
+                checked = properties.getBool(PropNames.App.IMPORT_SKIP_ENCRYPTED, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.IMPORT_SKIP_ENCRYPTED, if (it) "1" else "0") }
+            )
+        }
 
         Button(
             onClick = { if (hasAllFilesAccess) onChangeLocation() else onRequestAllFilesAccess() },

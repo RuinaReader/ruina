@@ -35,7 +35,7 @@ import java.io.File
 import java.util.zip.ZipEntry
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.settings.PropNames
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
@@ -143,8 +143,8 @@ class FileInfo : Parcelable {
                 isArchive = true
                 try {
                     arcSize = arc.length()
-                    val entries: ArrayList<ZipEntry> =
-                        CREngineNGBinding.getArchiveItems(archiveName)
+                    val entries: List<ZipEntry> =
+                        activeReaderEngine.getArchiveItems(archiveName)
                     for (entry in entries) {
                         val name = entry.name
                         if (!entry.isDirectory && this.pathName == name) {

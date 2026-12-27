@@ -56,6 +56,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Palette
@@ -105,6 +106,8 @@ import java.util.Locale
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.extensions.ExtensionSetting
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -118,6 +121,8 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionDetailsScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionsScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.theme.Literata
@@ -141,14 +146,22 @@ sealed class SettingsSubScreen(val key: String) {
     object KeyActions : SettingsSubScreen("keys")
     object Rendering : SettingsSubScreen("rendering")
     object TTS : SettingsSubScreen("tts")
+    object Extensions : SettingsSubScreen("extensions")
+    data class ExtensionDetails(val id: String) : SettingsSubScreen(PREFIX + id) {
+        companion object {
+            const val PREFIX = "extension."
+        }
+    }
 
     companion object {
         private val all by lazy {
-            listOf(Main, General, Appearance, Home, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, Debug, GenericFonts, KeyActions, Rendering, TTS) +
+            listOf(Main, General, Appearance, Home, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, Debug, GenericFonts, KeyActions, Rendering, TTS, Extensions) +
                 SettingsManager.PressOrTapType.entries.map(::TapActions)
         }
 
-        fun of(key: String): SettingsSubScreen = all.firstOrNull { it.key == key } ?: Main
+        fun of(key: String): SettingsSubScreen =
+            if (key.startsWith(ExtensionDetails.PREFIX)) ExtensionDetails(key.removePrefix(ExtensionDetails.PREFIX))
+            else all.firstOrNull { it.key == key } ?: Main
     }
 }
 
@@ -228,6 +241,8 @@ fun SettingsScreen(
                 is SettingsSubScreen.KeyActions -> KeyActionsSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.Rendering -> RenderingSettings(viewModel, showIncognitoStrip, ::navigateTo, ::goBack)
                 is SettingsSubScreen.TTS -> TTSSettings(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.Extensions -> ExtensionsScreen(showIncognitoStrip, { navigateTo(SettingsSubScreen.ExtensionDetails(it)) }, ::goBack)
+                is SettingsSubScreen.ExtensionDetails -> ExtensionDetailsScreen(screen.id, showIncognitoStrip, ::goBack)
             }
         }
     }
@@ -265,6 +280,7 @@ private val SETTINGS_PARTS = listOf(
     SettingsPart(SettingsSubScreen.Controls, Icons.Outlined.TouchApp, R.string.control, R.string.settings_control_summary),
     SettingsPart(SettingsSubScreen.TTS, Icons.Outlined.Headphones, R.string.read_aloud, R.string.settings_read_aloud_summary),
     SettingsPart(SettingsSubScreen.DeviceSync, Icons.Outlined.Devices, R.string.device_sync_title, R.string.device_sync_summary),
+    SettingsPart(SettingsSubScreen.Extensions, Icons.Outlined.Extension, R.string.extensions_title, R.string.extensions_summary),
     SettingsPart(SettingsSubScreen.BackupRestore, Icons.Outlined.Sync, R.string.category_backup_restore, R.string.settings_backup_summary),
     SettingsPart(SettingsSubScreen.Debug, Icons.Outlined.BugReport, R.string.title_debug, R.string.settings_debug_summary)
 )
@@ -391,6 +407,12 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
     val bookmarks = stringResource(R.string.bookmarks_title)
     val deviceSync = stringResource(R.string.device_sync_title)
     val dictionaries = stringResource(R.string.dictionaries)
+    val extensions = stringResource(R.string.extensions_title)
+    val installedExtensions by ExtensionManager.get(LocalContext.current).extensions.collectAsState()
+    val searchContext = LocalContext.current
+    val canDecryptForSearch = remember(installedExtensions) {
+        ExtensionManager.get(searchContext).decryptableSchemes().isNotEmpty()
+    }
 
     fun path(vararg parts: String) = listOf(app, *parts)
     fun entry(title: String, target: SettingsSubScreen, vararg parts: String) =
@@ -405,8 +427,14 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
         entry(control, SettingsSubScreen.Controls, control),
         entry(readAloud, SettingsSubScreen.TTS, readAloud),
         entry(backupRestore, SettingsSubScreen.BackupRestore, backupRestore),
+        entry(extensions, stringResource(R.string.extensions_summary), SettingsSubScreen.Extensions, extensions),
         entry(debug, SettingsSubScreen.Debug, debug),
 
+        entry(
+            if (canDecryptForSearch) stringResource(R.string.import_auto_decrypt_books) else stringResource(R.string.import_skip_encrypted),
+            if (canDecryptForSearch) stringResource(R.string.import_auto_decrypt_books_summary) else stringResource(R.string.import_skip_encrypted_summary),
+            SettingsSubScreen.General, general, stringResource(R.string.settings_section_importing)
+        ),
         entry(stringResource(R.string.fullscreen_mode), SettingsSubScreen.General, general),
         entry(stringResource(R.string.remember_library_filter), stringResource(R.string.remember_library_filter_summary), SettingsSubScreen.General, general),
         entry(stringResource(R.string.reader_fullscreen_allow_cutout_overlap), stringResource(R.string.reader_fullscreen_allow_cutout_overlap_summary), SettingsSubScreen.General, general),
@@ -459,7 +487,6 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
         entry(stringResource(R.string.touch_screen_actions_long_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG), control, stringResource(R.string.touch_screen_actions_long_tap)),
         entry(stringResource(R.string.show_tap_zones_on_open), SettingsSubScreen.Controls, control),
         entry(stringResource(R.string.tap_zones_keep_until_tapped), stringResource(R.string.tap_zones_keep_until_tapped_summary), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.reader_menu_buttons_per_line), stringResource(R.string.reader_menu_buttons_per_line_summary), SettingsSubScreen.Controls, control),
         entry(stringResource(R.string.keys_actions), SettingsSubScreen.KeyActions, control, keysActions),
 
         entry(stringResource(R.string.enable_program_logging), SettingsSubScreen.Debug, debug),
@@ -497,7 +524,13 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
         entry(stringResource(R.string.key_camera), SettingsSubScreen.KeyActions, control, keysActions),
 
         entry(stringResource(R.string.keys_actions_long_press), SettingsSubScreen.KeyActions, control, keysActionsLongPress)
-    )
+    ) + installedExtensions.orEmpty().flatMap { extension ->
+        val name = extension.manifest.name.get()
+        val target = SettingsSubScreen.ExtensionDetails(extension.id)
+        listOf(SettingsSearchEntry(name, extension.manifest.description?.get(), path(extensions, name), target)) +
+            extension.manifest.settings.filterIsInstance<ExtensionSetting.Keyed>()
+                .map { SettingsSearchEntry(it.title.get(), it.summary?.get(), path(extensions, name), target) }
+    }
 }
 
 @Composable
@@ -530,6 +563,7 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.audiobooks_enabled_title),
+                summary = stringResource(R.string.audiobooks_enabled_summary),
                 checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -538,6 +572,29 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
                     )
                 }
             )
+            ChapterSection(stringResource(R.string.settings_section_importing))
+            // Decrypting is only worth offering when an extension can actually do it; without
+            // one, the useful choice is whether such books are added at all
+            val importContext = LocalContext.current
+            val extensionsForImport by ExtensionManager.get(importContext).extensions.collectAsState()
+            val canDecryptOnImport = remember(extensionsForImport) {
+                ExtensionManager.get(importContext).decryptableSchemes().isNotEmpty()
+            }
+            if (canDecryptOnImport) {
+                SwitchPreference(
+                    title = stringResource(R.string.import_auto_decrypt_books),
+                    summary = stringResource(R.string.import_auto_decrypt_books_summary),
+                    checked = properties.getBool(PropNames.App.AUTO_DECRYPT_BOOKS, false),
+                    onCheckedChange = { viewModel.setSetting(PropNames.App.AUTO_DECRYPT_BOOKS, if (it) "1" else "0") }
+                )
+            } else {
+                SwitchPreference(
+                    title = stringResource(R.string.import_skip_encrypted),
+                    summary = stringResource(R.string.import_skip_encrypted_summary),
+                    checked = properties.getBool(PropNames.App.IMPORT_SKIP_ENCRYPTED, false),
+                    onCheckedChange = { viewModel.setSetting(PropNames.App.IMPORT_SKIP_ENCRYPTED, if (it) "1" else "0") }
+                )
+            }
             ChapterSection(stringResource(R.string.settings_section_reading))
             SwitchPreference(
                 title = stringResource(R.string.fullscreen_mode),
@@ -577,6 +634,7 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             )
             SwitchPreference(
                 title = stringResource(R.string.ignore_reading_time_when_finished),
+                summary = stringResource(R.string.ignore_reading_time_when_finished_summary),
                 checked = properties.getBool(PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -774,23 +832,11 @@ private fun ControlsSettings(
             )
             SwitchPreference(
                 title = stringResource(R.string.tap_zones_keep_until_tapped),
+                summary = stringResource(R.string.tap_zones_keep_until_tapped_summary),
                 checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
             )
             ChapterSection(stringResource(R.string.settings_section_menu))
-            ListPreference(
-                title = stringResource(R.string.reader_menu_buttons_per_line),
-                summary = stringResource(R.string.reader_menu_buttons_per_line_summary),
-                currentValue = properties.getProperty(PropNames.App.READER_MENU_BUTTONS_PER_LINE, "4"),
-                entries = mapOf(
-                    "2" to "2",
-                    "3" to "3",
-                    "4" to "4",
-                    "5" to "5",
-                    "6" to "6"
-                ),
-                onValueChange = { viewModel.setSetting(PropNames.App.READER_MENU_BUTTONS_PER_LINE, it) }
-            )
             ClickablePreference(
                 title = stringResource(R.string.keys_actions),
                 onClick = { onNavigate(SettingsSubScreen.KeyActions) }

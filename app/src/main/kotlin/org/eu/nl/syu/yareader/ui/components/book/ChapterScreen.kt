@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -63,7 +64,6 @@ import androidx.compose.ui.unit.max
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
-import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 
 /** The space beside the text of a chapter. What goes from edge to edge brings its own. */
 internal val CHAPTER_MARGIN = 28.dp
@@ -120,7 +120,6 @@ private fun ChapterTitle(title: String, subtitle: String?, side: Dp, marble: Int
     Column(modifier = Modifier.padding(bottom = 12.dp)) {
         Endpaper(
             marble, seed,
-            strength = if (LocalIsDarkTheme.current) .5f else .75f,
             modifier = Modifier
                 .fillPast(side)
                 .fillMaxWidth()
@@ -153,16 +152,21 @@ internal fun StatusBarGround(isScrolled: () -> Boolean) {
 
 /** The way back, on top of whatever a screen begins with. */
 @Composable
-internal fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) =
+    CoverButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack, modifier)
+
+/** A button that can be seen on top of anything. */
+@Composable
+internal fun CoverButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FilledIconButton(
-        onClick = onBack,
+        onClick = onClick,
         modifier = modifier.size(48.dp),
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
             contentColor = MaterialTheme.colorScheme.onBackground
         )
     ) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+        Icon(icon, contentDescription = description)
     }
 }
 

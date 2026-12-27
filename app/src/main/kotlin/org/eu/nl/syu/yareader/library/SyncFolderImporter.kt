@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.library
 
 import android.content.Context
 import android.net.Uri
+import java.io.File
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
@@ -32,11 +33,14 @@ import org.eu.nl.syu.yareader.db.awaitSaveBookCoverData
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.db.awaitUpdateMissingBooks
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.EngineDocument
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.models.isEncrypted
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -55,6 +59,7 @@ class SyncFolderImporter(
         fun isStopRequested(): Boolean
         fun onBooksFound(count: Int)
         fun onBookStarted(path: String)
+        fun onEncryptedBook(path: String, encryption: BookEncryption)
         fun onBookFinished(path: String, status: ItemStatus)
     }
 
@@ -66,6 +71,7 @@ class SyncFolderImporter(
     class Result(val isComplete: Boolean, val isCanceled: Boolean, val missingChanged: Int = 0, val signature: String = "")
 
     private class LoadedBook(val info: BookInfo, val cover: ByteArray?)
+    private data class ImportResult(val status: ItemStatus, val encryption: BookEncryption? = null)
 
     /**
      * @param forceImport read again the books that are already in the library
@@ -77,40 +83,50 @@ class SyncFolderImporter(
         listener.onBooksFound(files.size)
 
         // For a book inside an archive, the library stores the path of the archive and of the book in it
-        val knownPaths = dbServiceAccessor.awaitLoadBookPaths()
+        val libraryPaths = dbServiceAccessor.awaitLoadBookPaths()
+        val knownPaths = libraryPaths
             .mapTo(HashSet()) {
                 // Old records may start with "/stream:/"
                 val path = if (it.startsWith("/$STREAM_PREFIX")) it.drop(1) else it
                 path.substringBefore(FileInfo.ARC_SEPARATOR)
             }
-        var docView: LVDocViewWrapper? = null
+        // Encrypted files whose decrypted book is in the library already. Reading one again would only
+        // decrypt it again, or add the encrypted book beside the decrypted one.
+        val decryptedSources = DecryptedSources.stillInLibrary(context, libraryPaths)
+        var docView: EngineDocument? = null
         try {
             for ((path, file) in files) {
                 if (listener.isStopRequested())
                     return Result(scan.isComplete, true)
                 listener.onBookStarted(path)
-                val isKnown = path in knownPaths
-                val status = if (isKnown && !forceImport) {
-                    ItemStatus.SkippedCopy
+                val isDecryptedSource = path in decryptedSources
+                val isKnown = path in knownPaths || isDecryptedSource
+                // Not even when asked to read everything again: its book is the decrypted copy, and a
+                // new one would be a second book without the reading position of the first
+                val isRead = !isKnown || (forceImport && !isDecryptedSource)
+                val encryption = if (isRead) detectEncryption(context, file.uri) else null
+                val result = if (!isRead) {
+                    ImportResult(ItemStatus.SkippedCopy)
                 } else if (DocumentFormat.PDF == DocumentFormat.byExtension(file.name) && !isPdfSupported) {
-                    ItemStatus.PdfNotSupported
+                    ImportResult(ItemStatus.PdfNotSupported, encryption)
                 } else {
                     val view = docView ?: BackgroundThread.await {
-                        LVDocViewWrapper().apply { createDocView() }
+                        activeReaderEngine.createDocument().apply { createDocView() }
                     }.also { docView = it }
                     try {
-                        importBook(view, file, path, isKnown, files.keys)
+                        importBook(view, file, path, isKnown, files.keys, encryption)
                     } catch (e: Exception) {
                         if (e is CancellationException)
                             throw e
                         log.error("cannot import '$path'", e)
-                        ItemStatus.Failed
+                        ImportResult(ItemStatus.Failed, encryption)
                     } catch (e: OutOfMemoryError) {
                         log.error("'$path' is too big for the memory of this device: ${file.size} bytes")
-                        ItemStatus.ReadFailed
+                        ImportResult(ItemStatus.ReadFailed, encryption)
                     }
                 }
-                listener.onBookFinished(path, status)
+                result.encryption?.takeIf { it.isEncrypted }?.let { listener.onEncryptedBook(path, it) }
+                listener.onBookFinished(path, result.status)
             }
         } finally {
             docView?.let { BackgroundThread.await { it.recycle() } }
@@ -122,27 +138,68 @@ class SyncFolderImporter(
     }
 
     private suspend fun importBook(
-        docView: LVDocViewWrapper,
+        docView: EngineDocument,
         file: SyncFile,
         path: String,
         isKnown: Boolean,
-        foundPaths: Set<String>
-    ): ItemStatus {
+        foundPaths: Set<String>,
+        encryption: BookEncryption?
+    ): ImportResult {
         if (file.size > Int.MAX_VALUE)
-            return ItemStatus.ReadFailed
+            return ImportResult(ItemStatus.ReadFailed, encryption)
+        if (encryption != null && encryption.isEncrypted && skipsEncryptedBooks(context) &&
+            !canDecryptWithSavedKeys(context, encryption)
+        ) {
+            // Known to be skipped before a byte of it is read: nothing could decrypt it
+            return ImportResult(ItemStatus.Encrypted, encryption)
+        }
         val data = Utils.readFromUri(context.contentResolver, file.uri, file.size.toInt())
-            ?: return ItemStatus.ReadFailed
-        val book = BackgroundThread.await { loadBook(docView, data, path) }
-            ?: return ItemStatus.Failed
+            ?: return ImportResult(ItemStatus.ReadFailed, encryption)
+        var effectiveEncryption = encryption
+        var bookData = data
+        if (encryption != null && encryption.isEncrypted) {
+            val decrypted = decryptBookWithSavedKeys(context, encryption, data)
+            if (decrypted != null) {
+                bookData = decrypted
+                effectiveEncryption = BookEncryption.None
+            }
+        }
+        if (effectiveEncryption.isEncrypted && skipsEncryptedBooks(context)) {
+            // Nothing could take the encryption off, and the user doesn't want it
+            return ImportResult(ItemStatus.Encrypted, effectiveEncryption)
+        }
+        val book = BackgroundThread.await { loadBook(docView, bookData, path) }
+            ?: return ImportResult(
+                if (effectiveEncryption.isEncrypted) ItemStatus.Encrypted else ItemStatus.Failed,
+                effectiveEncryption
+            )
+        val isDecrypted = bookData !== data
         val sameBooks = if (isKnown) emptyList() else findSameBooks(book.info)
         if (sameBooks.any { isFileInPlace(it, foundPaths) })
-            return ItemStatus.SkippedCopy
+            return ImportResult(ItemStatus.SkippedCopy, effectiveEncryption)
         // If the file was moved, the database recognizes it and keeps the reading data
-        if (!dbServiceAccessor.awaitSaveBookInfo(book.info))
-            return ItemStatus.SaveFailed
-        if (sameBooks.isNotEmpty()) followLastBook(sameBooks, book.info)
-        book.cover?.let { dbServiceAccessor.awaitSaveBookCoverData(book.info, it) }
-        return if (isKnown || sameBooks.isNotEmpty()) ItemStatus.Updated else ItemStatus.Ok
+        var info = book.info
+        info.encryption = effectiveEncryption
+        if (isDecrypted) {
+            val saved = Utils.saveBookDataToFile(
+                context.getDir("books", Context.MODE_PRIVATE),
+                info,
+                bookData
+            ) ?: return ImportResult(ItemStatus.SaveFailed, encryption)
+            saved.encryption = BookEncryption.None
+            info = saved
+        }
+        if (!dbServiceAccessor.awaitSaveBookInfo(info)) {
+            if (isDecrypted) info.fileInfo.pathNameWA?.let { File(it).delete() }
+            return ImportResult(ItemStatus.SaveFailed, info.encryption)
+        }
+        if (isDecrypted) info.fileInfo.pathNameWA?.let { DecryptedSources.record(context, path, it) }
+        if (sameBooks.isNotEmpty()) followLastBook(sameBooks, info)
+        book.cover?.let { dbServiceAccessor.awaitSaveBookCoverData(info, it) }
+        return ImportResult(
+            if (isKnown || sameBooks.isNotEmpty()) ItemStatus.Updated else ItemStatus.Ok,
+            info.encryption
+        )
     }
 
     /** The book that is read now is remembered by its path. */
@@ -152,7 +209,7 @@ class SyncFolderImporter(
         if (lastPath.isNotEmpty() && before.any { it.fileInfo.pathNameWA == lastPath }) dbServiceAccessor.awaitSetCurrentBook(newPath)
     }
 
-    private fun loadBook(docView: LVDocViewWrapper, data: ByteArray, path: String): LoadedBook? {
+    private fun loadBook(docView: EngineDocument, data: ByteArray, path: String): LoadedBook? {
         if (!docView.loadDocument(data, path, true))
             return null
         val info = BookInfo(path)

@@ -42,7 +42,7 @@ YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and
 - **Build flavors**: `default`, `gplay`, `fdroid`
   - `default` and `fdroid` include internal file manager (`ENABLE_INT_FM = true`)
   - `gplay` disables internal file manager (`ENABLE_INT_FM = false`)
-- **Crengine-NG**: Uses CREngine-NG native library for book rendering (stable binary builds)
+- **Crengine-NG**: Uses the CREngine-NG native library for book rendering, built from `vendor/crengine-ng`
 - **Key dependencies**: Jetpack Compose, Material3, Navigation Compose, Media3 (ExoPlayer)
 
 ## Major Features & Services
@@ -65,6 +65,19 @@ YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and
 
 - Realistic page flip animations in reader view
 - Custom animation system for e-reader experience
+
+### Extensions
+
+- User-installed `.yarx` packages add settings, buttons, speech changes, book decryption, and the
+  redeeming of download tickets such as Adobe `.acsm`
+- Scripts run in a sandboxed WebView; see `EXTENSIONS.md`
+- **No code for any particular DRM scheme or shop belongs in the app.** The app detects that a book
+  is encrypted and asks the extensions to remove it. Extensions for a scheme or a shop are not a part of this repository
+- The app holds `android.permission.INTERNET` **only** so that an extension declaring `network` can
+  use it. Nothing in the app itself makes a request. `runtime.js` strips the browser's own
+  interfaces from the page, because WebRTC ignores `blockNetworkLoads`
+- An extension must declare what it uses — `decrypts`, `fulfills`, `hosts`, `downloads` — and the
+  app enforces the declaration, so never add a fallback that treats an empty list as "everything"
 
 ### Dictionary & Language Support
 
@@ -142,6 +155,7 @@ org.eu.nl.syu.yareader/
 ├── backup/                # Backup/restore functionality
 ├── db/                    # Database services and contracts
 ├── dictionary/            # Hyphenation and language support
+├── extensions/            # Extension system, see EXTENSIONS.md
 ├── playback/              # Audio playback service (Media3/ExoPlayer)
 ├── reader/
 │   ├── helpers/           # Reader helper classes
@@ -199,5 +213,21 @@ Read "For developers" in `docs/device-sync.md` before changing anything in `sync
 
 ## The engine
 
-The engine is cloned under `tools/crengine-ng-build/git-src/crengine-ng`, and should be verified to be up to date
-before usage or edits.
+The app uses the reader engine only through the contracts in the `engine` package, so it can be swapped at build time.
+Exactly one engine is compiled into the app:
+
+- `ReaderEngineProvider`: entry point of an engine; `ReaderEngine`: fonts, metadata, covers; `EngineDocument`: one open book.
+- Each engine has a folder `app/src/engines/<id>/`: `kotlin/`, and if needed `cpp/CMakeLists.txt` and `proguard-rules.pro`.
+- App code uses `activeReaderEngine`. Never name classes of an engine (`CREngineNGBinding`, `LVDocViewWrapper`) in `app/src/main`.
+- To add an engine, follow [`ENGINES.md`](ENGINES.md). Update it when an interface or its use changes.
+- To build with it: `-PreaderEngine=<id>`, or `ORG_GRADLE_PROJECT_readerEngine=<id>` for `tools/dev-build.sh`. Default: `crengine-ng`.
+- Saved positions, bookmarks and rendering modes belong to the engine that made them; they are not converted, and the database does not record which engine that was.
+
+The source of the default engine, crengine-ng, is in `vendor/crengine-ng`, a copy of upstream with changes of our own. Edit it there; see
+`vendor/README.md` for the upstream commit, how to update it, and how to run its tests.
+
+After a change in it, build it before the app (Gradle only links the result):
+
+```bash
+cd tools/engine-build && ARCH_LIST=arm64-v8a ./build-all.sh release
+```

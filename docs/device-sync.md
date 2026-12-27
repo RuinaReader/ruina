@@ -1,6 +1,6 @@
 # Reading on several devices
 
-YAReader can keep your books and everything you have read the same on all your devices: your place in each book, bookmarks and notes, reading status, ratings, reading time and history, and edited titles, authors and series.
+YAReader can keep your books and everything you have read the same on all your devices: your place in each book, bookmarks and notes, reading status, ratings, reading time and history, edited titles, authors and series, and the icons you have chosen for series.
 
 It is off by default. Audiobook progress and the settings of the app are not shared.
 
@@ -9,7 +9,7 @@ It is off by default. Audiobook progress and the settings of the app are not sha
 YAReader doesn't go online. Another app keeps one folder the same on all devices, and YAReader reads and writes files in that folder:
 
 - your books, in `YAReader/files`
-- one small status file for each device, in the hidden folder `YAReader/files/.yareader`
+- one small status file for each device, in the hidden folder `YAReader/files/.yareader`, and next to it the pictures you have chosen for series
 
 Any app that keeps folders the same can do this. This guide uses [Syncthing](https://syncthing.net), which has no server in between: the files go straight from one device to another. Two devices therefore have to be switched on and connected at the same time for a while. A computer that is often on makes this easier, because it passes changes on.
 
@@ -54,6 +54,8 @@ The other devices show up on the same page, usually within a minute.
 
 **When devices disagree:** if you read the same book on two devices while they were apart, Home says that a book needs your decision. You see what each device knows, with the latest already selected. Your answer counts for all devices. A page or two apart is not worth a question, bookmarks from both are kept, and two versions of a note are joined.
 
+**Icons of series:** if you choose different ones on two devices, the later choice counts everywhere. An icon that is the cover of a book shows up once that book has arrived.
+
 **Deleting a book** also deletes its file on the other devices. If you have read it there, you are asked whether to keep your place and notes.
 
 ## If something doesn't arrive
@@ -77,18 +79,20 @@ The code is in `sync/` (`app/src/main/kotlin/org/eu/nl/syu/yareader/sync`):
 | `BookFiles.kt` | What a book file says about itself, to tell which device has edited it |
 | `DeviceSync.kt` | One exchange: read, find changes, merge, save, write; also questions and holds |
 | `PrivateBooks.kt` | Moves books that only the app can see to the shared folder |
+| `SeriesIconSync.kt` | The icons of series: their rules, and their part in an exchange |
 | `SyncStore.kt` | Access to the shared folder |
 
 New books are noticed by `library/SyncFolderWatcher.kt`.
 
 What has to stay true:
 
-- **A device writes only its own status file.** That is why the files never conflict.
+- **A device writes only its own files.** That is why they never conflict. Pictures are called `<device>-<SHA-256>.jpg`; each device that shows one has its own copy and deletes no other.
 - **Both devices must come to the same result on their own.** Nothing in `SyncMerge` may depend on which one is asking.
 - **Time doesn't decide what is newer.** Every value has a version for each device that has changed it. If neither side contains the other's version, both changed it independently. The time only breaks ties and is shown to the user.
-- **A book in use is left alone.** The reader and the edit page save the whole book as they know it and would overwrite changes. They take `DeviceSync.hold()` and give it back when they have saved. Any new code that keeps a `BookInfo` and saves it later has to do the same.
-- **Never publish a deletion because something couldn't be read.** A missing book or an empty history means "unknown". Only an explicit removal by the user counts as one.
+- **A saved file must be noticed.** On newer versions of Android a program that watches the folder isn't told when a file is replaced. `FileStore.write` therefore writes the last byte once more; without that, Syncthing finds the change up to an hour later.
+- **A book in use is left alone.** The reader and the edit page save the whole book as they know it and would overwrite changes. They take `DeviceSync.hold()` and give it back when they have saved. Any new code that keeps a `BookInfo` and saves it later has to do the same. A change of many books directly in the database, like renaming a series, or of the icon of a series goes into `DeviceSync.holdingAll()`.
+- **Never publish a deletion because something couldn't be read.** A missing book or an empty history means "unknown". Only an explicit removal by the user counts as one. In the same way a series without a row in `series_cover` says nothing about its icon; going back to the default icon is a row of its own. An icon whose book or picture hasn't arrived is remembered as pending (`IconMemory.shown` differs from `shared`).
 - **What is remembered about other devices stays in `noBackupFilesDir`.** With a restored backup, two devices would have the same id.
 - **Raise `DeviceState.FORMAT`** only if an older app would misunderstand the file. Unknown fields are ignored, so new optional ones don't need it.
 
-The tests are `SyncMergeTest` and `SyncStoreTest`. For anything beyond the rules, test with two emulators and a folder that is copied between them, and with a release build as well: it strips unused code.
+The tests are `SyncMergeTest`, `SeriesIconRulesTest` and `SyncStoreTest`. For anything beyond the rules, test with two emulators and a folder that is copied between them, and with a release build as well: it strips unused code.

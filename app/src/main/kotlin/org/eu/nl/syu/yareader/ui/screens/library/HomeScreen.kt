@@ -99,11 +99,13 @@ import org.eu.nl.syu.yareader.ui.components.book.StandingBook
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
+import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsNotice
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncStatus
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -136,14 +138,14 @@ internal fun HomeScreen(
     val alsoOpen = remember(recentBooks, book) {
         recentBooks.filter { other ->
             val read = other.readFraction ?: 0f
-            other.id != book?.id && read > 0f && read < .995f && !other.isGhostBook
+            other.id != book?.id && read > 0f && read < .995f && !other.isGhostBook && !other.isEncrypted
         }.take(12)
     }
     val showsNew = layout.shows(HomePart.NewBooks)
     val newBooks = remember(allBooks, book, showsNew) {
         if (!showsNew) return@remember emptyList()
         // The database counts up
-        allBooks.filter { (it.readFraction ?: 0f) <= 0f && it.readingStatus != BookInfo.ReadingStatus.DONE && it.id != book?.id && !it.isGhostBook }
+        allBooks.filter { (it.readFraction ?: 0f) <= 0f && it.readingStatus != BookInfo.ReadingStatus.DONE && it.id != book?.id && !it.isGhostBook && !it.isEncrypted }
             .sortedByDescending { it.id ?: 0L }.take(12)
     }
 
@@ -271,8 +273,11 @@ private fun CurrentBook(
                     onClick = { onOpenBook(book) }
                 )
                 .semantics { contentDescription = book.title.orEmpty() }
-            if (book.isGhostBook) {
-                FlatBook(look, readFraction = null, modifier = bookModifier, missing = rememberMissingMark(true))
+            if (book.isGhostBook || book.isEncrypted) {
+                FlatBook(
+                    look, readFraction = null, modifier = bookModifier,
+                    missing = rememberMissingMark(book.isGhostBook), lock = rememberLockMark(book.isEncrypted)
+                )
             } else {
                 StandingBook(look = look, readFraction = book.readFraction, angle = { turn.value }, modifier = bookModifier)
             }
@@ -367,14 +372,16 @@ private object Endpapers {
     }
 }
 
-/** Marbled paper; if [isFading], it goes over into the background of the screen. */
+/** How far the paper behind a book reaches below the place where it would end without fading. */
+internal val ENDPAPER_TAIL = 44.dp
+
+/** Marbled paper that goes over into the background of the screen. A book in its colors still has to stand out from it. */
 @Composable
 internal fun Endpaper(
     colors: IntArray?,
     seed: Float,
-    strength: Float,
     modifier: Modifier = Modifier,
-    isFading: Boolean = true
+    strength: Float = if (LocalIsDarkTheme.current) .5f else .75f
 ) {
     val paper by produceState(colors?.let { Endpapers.cached(it) }, colors, seed) {
         value = colors?.let { Endpapers.load(it, seed) }
@@ -394,7 +401,7 @@ internal fun Endpaper(
                     image, srcOffset = IntOffset.Zero, srcSize = part,
                     dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = strength * shown.value
                 )
-                if (isFading) drawRect(fade)
+                drawRect(fade)
             }
         }
     )

@@ -72,7 +72,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.EngineRenderingMode
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
@@ -144,7 +145,7 @@ fun ReaderStyleSheet(
                 1 -> FontTab(props = props, onCommit = ::commit)
                 2 -> IndentsTab(props = props, onCommit = ::commit)
                 3 -> OtherTab(props = props, onCommit = ::commit)
-                4 -> HeaderTab(props = props, onCommit = ::commit)
+                4 -> ReaderStatusBarTab(props = props, fontFaces = fontFaces, onCommit = ::commit)
                 5 -> LanguageTab(props = props, bookLanguage = bookLanguage, onCommit = ::commit)
                 6 -> DocumentTab(props = props, onCommit = ::commit)
             }
@@ -156,7 +157,7 @@ fun ReaderStyleSheet(
 private fun rememberFontFaces(): List<String> = remember {
     val engine = ReaderEngineObjectsAccessor.leaseEngineObjects()
     try {
-        engine.crEngineNGBinding?.getFontFaceList()?.toList().orEmpty()
+        engine.engine?.getFontFaceList()?.toList().orEmpty()
     } finally {
         ReaderEngineObjectsAccessor.releaseEngineObject(engine)
     }
@@ -283,7 +284,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
 
     val engineAcc = remember { ReaderEngineObjectsAccessor.leaseEngineObjects() }
     val fontFaces = remember(engineAcc) {
-        val faces = engineAcc.crEngineNGBinding?.getFontFaceList() ?: emptyArray()
+        val faces = engineAcc.engine?.getFontFaceList() ?: emptyArray()
         ReaderEngineObjectsAccessor.releaseEngineObject(engineAcc)
         faces.toList()
     }
@@ -294,8 +295,8 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
     val selectedFontIndex = fontFaces.indexOf(fontFace).coerceAtLeast(0)
 
     val fontWeight = props.getInt(PropNames.Engine.PROP_FONT_BASE_WEIGHT, 400)
-    val nativeWeights = remember(fontFace) { CREngineNGBinding.getAvailableFontWeight(fontFace).toList() }
-    val synthWeights = remember { CREngineNGBinding.getAvailableSynthFontWeight().toList() }
+    val nativeWeights = remember(fontFace) { activeReaderEngine.getAvailableFontWeight(fontFace).toList() }
+    val synthWeights = remember { activeReaderEngine.getAvailableSynthFontWeight().toList() }
     val mergedWeights = remember(nativeWeights, synthWeights) {
         val merged = ArrayList<Int>()
         var synthIdx = 0
@@ -477,6 +478,7 @@ private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
     val shapingIdx = if (shapingCode == 2) 1 else 0
 
     val minSpace = props.getInt(PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT, 75)
+    val maxLetterSpacing = props.getInt(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, 0)
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -514,157 +516,14 @@ private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
             values = (25..100).toList(),
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT, v) } }
         )
-    }
-}
 
-@Composable
-private fun HeaderTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
-    val context = LocalContext.current
-    val number = remember { java.text.NumberFormat.getNumberInstance(SettingsManager.activeLang.locale) }
-    number.minimumFractionDigits = 0
-    number.maximumFractionDigits = 1
-
-    val engineAcc = remember { ReaderEngineObjectsAccessor.leaseEngineObjects() }
-    val fontFaces = remember(engineAcc) {
-        val faces = engineAcc.crEngineNGBinding?.getFontFaceList() ?: emptyArray()
-        ReaderEngineObjectsAccessor.releaseEngineObject(engineAcc)
-        faces.toList()
-    }
-
-    val fontFace = props.getProperty(PropNames.Engine.PROP_STATUS_FONT_FACE, "")
-    val selectedFontIndex = fontFaces.indexOf(fontFace).coerceAtLeast(0)
-
-    val sizePx = props.getInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, -1)
-    val sizePt = fontSizePt(sizePx, 10f)
-    var sliderPt by remember(sizePt) {
-        mutableFloatStateOf(
-            sizePt.coerceIn(ReaderStyleLimits.MIN_STATUS_FONT_SIZE_PT, ReaderStyleLimits.MAX_STATUS_FONT_SIZE_PT)
+        DiscreteNumberControl(
+            label = stringResource(R.string.max_letter_spacing),
+            value = maxLetterSpacing,
+            valueDisplay = stringResource(R.string.format_number_percent, maxLetterSpacing),
+            values = (0..10).toList(),
+            onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, v) } }
         )
-    }
-
-    val statusCode = props.getInt(PropNames.Engine.PROP_STATUS_LINE, 1)
-    val statusIdx = when (statusCode) {
-        0 -> 0
-        1 -> 1
-        2 -> 2
-        else -> 1
-    }
-
-    val locationLabels = stringArrayResource(R.array.header_location).toList()
-    val showBattery = props.getBool(PropNames.Engine.PROP_SHOW_BATTERY, true)
-
-    Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        LabeledEnumSelector(
-            label = stringResource(R.string.font_face),
-            selectedIndex = selectedFontIndex,
-            labels = if (fontFaces.isEmpty()) listOf(fontFace) else fontFaces,
-            onSelect = { idx ->
-                if (idx in fontFaces.indices) {
-                    onCommit { setProperty(PropNames.Engine.PROP_STATUS_FONT_FACE, fontFaces[idx]) }
-                }
-            }
-        )
-
-        Text(text = stringResource(R.string.size), style = MaterialTheme.typography.labelLarge)
-        Slider(
-            value = sliderPt,
-            onValueChange = {
-                sliderPt = it
-                onCommit {
-                    setInt(
-                        PropNames.Engine.PROP_STATUS_FONT_SIZE,
-                        Utils.convertUnits(it, Utils.Units.PT, Utils.Units.PX).roundToInt()
-                    )
-                }
-            },
-            valueRange = ReaderStyleLimits.MIN_STATUS_FONT_SIZE_PT..ReaderStyleLimits.MAX_STATUS_FONT_SIZE_PT
-        )
-        TextStepper(
-            valueText = stringResource(R.string.format_font_size_str_pt, number.format(sizePt)),
-            onDecrease = {
-                var px = props.getInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, -1)
-                if (px == -1) {
-                    px = Utils.convertUnits(10f, Utils.Units.PT, Utils.Units.PX).toInt()
-                }
-                if (Utils.convertUnits(px.toFloat(), Utils.Units.PX, Utils.Units.PT) > ReaderStyleLimits.MIN_STATUS_FONT_SIZE_PT) {
-                    onCommit { setInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, px - 1) }
-                }
-            },
-            onIncrease = {
-                var px = props.getInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, -1)
-                if (px == -1) {
-                    px = Utils.convertUnits(10f, Utils.Units.PT, Utils.Units.PX).toInt()
-                }
-                if (Utils.convertUnits(px.toFloat(), Utils.Units.PX, Utils.Units.PT) < ReaderStyleLimits.MAX_STATUS_FONT_SIZE_PT) {
-                    onCommit { setInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, px + 1) }
-                }
-            }
-        )
-
-        LabeledEnumSelector(
-            label = stringResource(R.string.location),
-            selectedIndex = statusIdx,
-            labels = locationLabels,
-            onSelect = { idx ->
-                val code = when (idx) {
-                    0 -> 0
-                    1 -> 1
-                    2 -> 2
-                    else -> 1
-                }
-                onCommit { setInt(PropNames.Engine.PROP_STATUS_LINE, code) }
-            }
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ChipToggleRow(
-                label = stringResource(R.string.status_chapter_marks),
-                checked = props.getBool(PropNames.Engine.PROP_STATUS_CHAPTER_MARKS, true)
-            ) { checked ->
-                onCommit { setBool(PropNames.Engine.PROP_STATUS_CHAPTER_MARKS, checked) }
-            }
-            ChipToggleRow(
-                label = stringResource(R.string.status_time),
-                checked = props.getBool(PropNames.Engine.PROP_SHOW_TIME, true)
-            ) { checked ->
-                onCommit { setBool(PropNames.Engine.PROP_SHOW_TIME, checked) }
-            }
-            ChipToggleRow(
-                label = stringResource(R.string.status_position_percent),
-                checked = props.getBool(PropNames.Engine.PROP_SHOW_POS_PERCENT, true)
-            ) { checked ->
-                onCommit { setBool(PropNames.Engine.PROP_SHOW_POS_PERCENT, checked) }
-            }
-            ChipToggleRow(
-                label = stringResource(R.string.status_position_page),
-                checked = props.getBool(PropNames.Engine.PROP_SHOW_PAGE_COUNT, true)
-            ) { checked ->
-                onCommit {
-                    setBool(PropNames.Engine.PROP_SHOW_PAGE_NUMBER, checked)
-                    setBool(PropNames.Engine.PROP_SHOW_PAGE_COUNT, checked)
-                }
-            }
-            ChipToggleRow(
-                label = stringResource(R.string.status_battery),
-                checked = showBattery
-            ) { checked ->
-                onCommit { setBool(PropNames.Engine.PROP_SHOW_BATTERY, checked) }
-            }
-            if (showBattery) {
-                ChipToggleRow(
-                    label = stringResource(R.string.status_battery_percent),
-                    checked = props.getBool(PropNames.Engine.PROP_SHOW_BATTERY_PERCENT, true)
-                ) { checked ->
-                    onCommit { setBool(PropNames.Engine.PROP_SHOW_BATTERY_PERCENT, checked) }
-                }
-            }
-        }
     }
 }
 
@@ -677,7 +536,7 @@ private fun LanguageTab(
     val context = LocalContext.current
     val legacyRendering = isLegacyRendering(props)
     val humanBookLanguage = remember(bookLanguage) {
-        CREngineNGBinding.getHumanReadableLocaleName(bookLanguage)
+        activeReaderEngine.getHumanReadableLocaleName(bookLanguage)
     }
 
     val supportMulti = props.getBool(PropNames.Engine.PROP_TEXTLANG_EMBEDDED_LANGS_ENABLED, true)
@@ -784,7 +643,7 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
     val embeddedStyles = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, true)
     val useByDefault = embeddedStylesDef >= 0
     val embeddedFonts = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS, true)
-    val legacyRendering = isLegacyRendering(props)
+    val legacyMode = activeReaderEngine.legacyRenderingMode
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -837,43 +696,29 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
             onCommit { setBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS, checked) }
         }
 
-        LabeledSwitch(
-            label = stringResource(R.string.legacy_rendering),
-            checked = legacyRendering
-        ) { checked ->
-            onCommit {
-                if (checked) {
-                    setInt(
-                        PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION,
-                        CREngineNGBinding.DOM_VERSION_LEGACY
-                    )
-                    setInt(
-                        PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,
-                        CREngineNGBinding.BLOCK_RENDERING_FLAGS_LEGACY
-                    )
-                } else {
-                    setInt(
-                        PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION,
-                        CREngineNGBinding.DOM_VERSION_CURRENT
-                    )
-                    setInt(
-                        PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,
-                        CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
-                    )
+        if (legacyMode != null) {
+            LabeledSwitch(
+                label = stringResource(R.string.legacy_rendering),
+                checked = isLegacyRendering(props)
+            ) { checked ->
+                val mode = if (checked) legacyMode else activeReaderEngine.defaultRenderingMode
+                onCommit {
+                    setInt(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION, mode.domVersion)
+                    setInt(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS, mode.blockRenderingFlags)
                 }
             }
-        }
 
-        Text(
-            text = stringResource(R.string._disables_support_for_multilingual_documents_the_float_property_ruby_and_mathml_elements_),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+            Text(
+                text = stringResource(R.string._disables_support_for_multilingual_documents_the_float_property_ruby_and_mathml_elements_),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
 @Composable
-private fun LabeledSwitch(
+internal fun LabeledSwitch(
     label: String,
     checked: Boolean,
     enabled: Boolean = true,
@@ -1080,12 +925,7 @@ private fun ColorSlider(label: String, value: Int, onValueChange: (Int) -> Unit)
 }
 
 @Composable
-private fun ChipToggleRow(label: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
-    FilterChip(selected = checked, onClick = { onToggle(!checked) }, label = { Text(label) })
-}
-
-@Composable
-private fun LabeledEnumSelector(
+internal fun LabeledEnumSelector(
     label: String,
     selectedIndex: Int,
     labels: List<String>,
@@ -1169,15 +1009,17 @@ private fun DiscreteNumberControl(
 }
 
 private fun isLegacyRendering(props: SRProperties): Boolean {
+    val provider = activeReaderEngine
+    val defaultMode = provider.defaultRenderingMode
     val flags = props.getInt(
         PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,
-        CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+        defaultMode.blockRenderingFlags
     )
     val dom = props.getInt(
         PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION,
-        CREngineNGBinding.DOM_VERSION_CURRENT
+        defaultMode.domVersion
     )
-    return flags == 0 || dom < 20180524
+    return provider.isLegacyRenderingMode(EngineRenderingMode(dom, flags))
 }
 
 private fun nearestIndex(array: FloatArray, value: Float): Int {

@@ -9,6 +9,8 @@
         android:smallScreens="true"
         android:xlargeScreens="true" />
 
+    <!-- Only for extensions that declare the permission "network" in their manifest.json. The app itself makes no requests -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- For audiobooks while the screen is off -->
@@ -33,6 +35,14 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme.DayNight">
+
+        <!-- WebView only runs the scripts of extensions. It has nothing to report and no website to check -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+        <meta-data
+            android:name="android.webkit.WebView.EnableSafeBrowsing"
+            android:value="false" />
 
         <activity
             android:name=".StartupActivity"

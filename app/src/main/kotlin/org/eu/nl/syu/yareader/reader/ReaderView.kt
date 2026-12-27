@@ -51,6 +51,7 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.WindowInsets
 import androidx.annotation.ColorInt
 import androidx.core.graphics.Insets
 import androidx.core.graphics.drawable.DrawableCompat
@@ -72,10 +73,13 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Recyclable
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.engine.CREngineNGBinding
+import org.eu.nl.syu.yareader.engine.BatteryCharger
+import org.eu.nl.syu.yareader.engine.BatteryState
+import org.eu.nl.syu.yareader.engine.CacheUpdateResult
 import org.eu.nl.syu.yareader.engine.DocViewCallback
+import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.EngineTask
-import org.eu.nl.syu.yareader.engine.LVDocViewWrapper
+import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
@@ -150,14 +154,6 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
-    enum class BatteryCharger(val code: Int) {
-        None(1), AC(2), USB(3), Wireless(4)
-    }
-
-    enum class BatteryState(val code: Int) {
-        NoBattery(-2), Discharging(-3), Charging(-1)
-    }
-
     enum class BrightnessControlType {
         None,
         LeftEdge,
@@ -198,7 +194,7 @@ class ReaderView : SurfaceView, Recyclable {
     val pageInsets: Insets
         get() = mPageInsets
 
-    internal val lvDocViewWrapper: LVDocViewWrapper
+    internal val engineDocument: EngineDocument
         get() = mDoc
 
     // Hack: alternative insets for popups (API < 30)
@@ -209,7 +205,7 @@ class ReaderView : SurfaceView, Recyclable {
         }
 
     // private & internal properties
-    private val mDoc = LVDocViewWrapper()
+    private val mDoc = activeReaderEngine.createDocument()
     private lateinit var mGestureDetector: MyGestureDetector
     private var mInitialized = false
     private var mBookInfo: BookInfo? = null
@@ -218,9 +214,9 @@ class ReaderView : SurfaceView, Recyclable {
     private var mCurrentChapter: String? = null
     private var mLastSavedBookmark: Bookmark? = null
     private val mRenderBpp: Byte = 32
-    internal var mRenderWidth = MIN_RENDER_SIZE // internal document page width (LVDocView page render width)
+    internal var mRenderWidth = MIN_RENDER_SIZE // internal document page width (engine page render width)
         private set
-    internal var mRenderHeight = MIN_RENDER_SIZE // internal document page height (LVDocView page render height)
+    internal var mRenderHeight = MIN_RENDER_SIZE // internal document page height (engine page render height)
         private set
     private var mRequestedWidth = 0
     private var mRequestedHeight = 0
@@ -229,6 +225,10 @@ class ReaderView : SurfaceView, Recyclable {
     private var mLastRequestedHeight = 0
     private var mPageInsets = Insets.NONE
     private var mAllowPageHeaderOverlap = false
+    private var mLeftInWindow = 0
+    private var mTopInWindow = 0
+    private var mScreenShape = ScreenShape.PLAIN
+    private var mStatusAccentColor: Int? = null
     private var mFullscreen = false
     private var mDPI = 160
     private var mSurfaceCreated = false
@@ -1661,7 +1661,7 @@ class ReaderView : SurfaceView, Recyclable {
                 return
             val startTime = Utils.uptime()
             val res = mDoc.updateCache(mmTimeout)
-            mmIsTimeout = res == LVDocViewWrapper.ContinuousOperationResult.CR_TIMEOUT
+            mmIsTimeout = res == CacheUpdateResult.TIMEOUT
             val duration = Utils.uptimeElapsed(startTime)
             if (!mmIsTimeout) {
                 log.info("updateCache is finished with result $res in $duration ms")
@@ -1697,7 +1697,7 @@ class ReaderView : SurfaceView, Recyclable {
             BackgroundThread.ensureBackground()
             val bookInfo = mBookInfo as BookInfo
             log.info("Loading document $mmPathNameWA")
-            mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK.nativeId, 0)
+            mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
             resizeBeforeLoading()
                 showProgress(0, R.string.progress_task_loading)
             var success = false
@@ -1706,7 +1706,7 @@ class ReaderView : SurfaceView, Recyclable {
                 isFromStream = true
                 // When loading from a memory stream, we don't yet have information about document flags
                 //  So let's skip them, this will be done after opening the document
-                // LVDocView requires a stream to be seekable to open,
+                // The engine requires a stream to be seekable to open,
                 //  but the external stream from the Android intent is not seekable.
                 //  So, we copy the data from this input stream into an byte array
                 // TODO: For big files (for example, >= 100MB)
@@ -1735,32 +1735,32 @@ class ReaderView : SurfaceView, Recyclable {
             } else {
                 // Firstly set document flags, DOM level, block rendering flags
                 mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_INTERNAL_STYLES.nativeId,
+                    ReaderCommand.DCMD_SET_INTERNAL_STYLES,
                     if (bookInfo.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG)) 0 else 1
                 )
                 mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_DOC_FONTS.nativeId,
+                    ReaderCommand.DCMD_SET_DOC_FONTS,
                     if (bookInfo.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG)) 0 else 1
                 )
                 mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_TEXT_FORMAT.nativeId,
+                    ReaderCommand.DCMD_SET_TEXT_FORMAT,
                     if (bookInfo.isFlagSet(BookInfo.DONT_REFLOW_TXT_FILES_FLAG)) 0 else 1
                 )
                 log.info("Processing DCMD_SET_REQUESTED_DOM_VERSION to ${bookInfo.domVersion}")
                 mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_REQUESTED_DOM_VERSION.nativeId,
+                    ReaderCommand.DCMD_SET_REQUESTED_DOM_VERSION,
                     bookInfo.domVersion
                 )
                 if (0 == bookInfo.domVersion) {
                     log.info("Processing DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS to 0")
                     mDoc.processCommand(
-                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS.nativeId,
+                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS,
                         0
                     )
                 } else {
                     log.info("Processing DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS to ${bookInfo.blockRenderingFlags}")
                     mDoc.processCommand(
-                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS.nativeId,
+                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS,
                         bookInfo.blockRenderingFlags
                     )
                 }
@@ -1807,10 +1807,10 @@ class ReaderView : SurfaceView, Recyclable {
                                     mmStartPos = null
                                     val initBookInfo = mBookInfo as BookInfo
                                     mBookInfo = bookInfo
-                                    // The database may not contain up-to-date data for some properties,
-                                    //  so we use the properties that were obtained when opening the document file.
-                                    mBookInfo?.authors = initBookInfo.authors
-                                    mBookInfo?.keywords = initBookInfo.keywords
+                                    // The database may not have some properties yet,
+                                    //  then we use those that were obtained when opening the document file.
+                                    if (bookInfo.authors.isNullOrEmpty()) bookInfo.authors = initBookInfo.authors
+                                    if (bookInfo.keywords.isNullOrEmpty()) bookInfo.keywords = initBookInfo.keywords
                                     mBookInfo?.lastPosition?.let {
                                         mmStartPos = it.startPos
                                         bookReadingDuration = it.readingTime
@@ -1821,6 +1821,7 @@ class ReaderView : SurfaceView, Recyclable {
                                     }
                                     applyPerDocumentPropertiesByEngine(initBookInfo, bookInfo)
                                     BackgroundThread.postBackground {
+                                        showBookDetails(bookInfo)
                                         if (null != mmStartPos) {
                                             log.info("Restoring position : $mmStartPos")
                                             restorePositionBackground(mmStartPos)
@@ -1947,10 +1948,13 @@ class ReaderView : SurfaceView, Recyclable {
                 if (null != current.id || current.fileInfo.pathNameWA != path)
                     return // already done, or another book is open now
                 current.id = stored.id
+                // The library may have known the file under another path, with a title or series that was edited there
+                current.copyDetailsFrom(stored)
                 for (i in 0 until stored.bookmarkCount)
                     current.addBookmark(Bookmark(stored.getBookmark(i)))
                 val position = stored.lastPosition
                 BackgroundThread.postBackground {
+                    showBookDetails(current)
                     if (stored.bookmarkCount > 0) {
                         mDoc.setBookmarks(current)
                         invalidateImageCache()
@@ -2198,13 +2202,13 @@ class ReaderView : SurfaceView, Recyclable {
                 if (props.haveProperty(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)) {
                     it.domVersion = props.getInt(
                         PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION,
-                        CREngineNGBinding.DOM_VERSION_CURRENT
+                        activeReaderEngine.defaultRenderingMode.domVersion
                     )
                 }
                 if (props.haveProperty(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)) {
                     it.blockRenderingFlags = props.getInt(
                         PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,
-                        CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+                        activeReaderEngine.defaultRenderingMode.blockRenderingFlags
                     )
                 }
                 val haveChanges: Boolean =
@@ -2672,6 +2676,17 @@ class ReaderView : SurfaceView, Recyclable {
         return mBookInfo
     }
 
+    /** A copy of the book as it is read now. The book itself only gets its position from time to time, or never in incognito mode. */
+    fun getBookInfoAtCurrentPage(): BookInfo? {
+        val book = BookInfo(mBookInfo ?: return null)
+        val position = mCurrentPageCache?.position ?: return book
+        val isAtEnd = position.pageCount > 0 && position.pageNo + 1 >= position.pageCount
+        book.setLastPosition((book.lastPosition ?: Bookmark().apply { type = Bookmark.TYPE_LAST_POSITION }).apply {
+            percent = if (isAtEnd) 10000 else position.percent
+        })
+        return book
+    }
+
     fun getTocSnapshot(): DocumentTOCItem? {
         BackgroundThread.ensureGUI()
         val tocReady = CountDownLatch(1)
@@ -2771,6 +2786,44 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
+    /** Tells where the page begins in the window: only there it can be cut off by the edges of the screen. */
+    fun setPositionInWindow(left: Int, top: Int) {
+        if (mLeftInWindow == left && mTopInWindow == top)
+            return
+        mLeftInWindow = left
+        mTopInWindow = top
+        updateScreenShape()
+    }
+
+    /** The colour of the ribbon in the status bar, which marks the open page. */
+    fun setStatusAccentColor(color: Int) {
+        if (mStatusAccentColor == color)
+            return
+        mStatusAccentColor = color
+        BackgroundThread.executeBackground {
+            mDoc.setStatusAccentColor(color)
+            invalidateImageCache()
+            asyncDrawPage()
+        }
+    }
+
+    private fun updateScreenShape() {
+        if (!isAttachedToWindow)
+            return
+        val shape = ScreenShape.ofWindow(this).movedBy(mLeftInWindow, mTopInWindow)
+        if (mScreenShape == shape)
+            return
+        mScreenShape = shape
+        // Otherwise the page is about to get another size, and is drawn then
+        val hasRightSize = mRenderWidth == width && mRenderHeight == height
+        BackgroundThread.executeBackground {
+            mDoc.setScreenShape(shape)
+            invalidateImageCache()
+            if (hasRightSize)
+                asyncDrawPage()
+        }
+    }
+
     /**
      * Change settings.
      *
@@ -2820,8 +2873,14 @@ class ReaderView : SurfaceView, Recyclable {
         props.remove(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)
         props.remove(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)
 
-        mShowBattery = props.getBool(PropNames.Engine.PROP_SHOW_BATTERY, true)
-        mShowTime = props.getBool(PropNames.Engine.PROP_SHOW_TIME, true)
+        val statusBar = StatusBarLayout.from(props::getProperty)
+        mShowBattery = StatusBarItem.BATTERY in statusBar || StatusBarItem.BATTERY_PERCENT in statusBar
+        mShowTime = StatusBarItem.CLOCK in statusBar
+        // Not saved: it changes with the language of the app
+        props.setProperty(
+            PropNames.Engine.PROP_STATUS_CHAPTER_LEFT_FORMAT,
+            context.getString(R.string.status_bar_chapter_left_format)
+        )
         val scrollMode = props.getInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1) == 0
         // Force use scroll animation in scroll view mode
         mForceUseAnimation = scrollMode
@@ -3122,8 +3181,8 @@ class ReaderView : SurfaceView, Recyclable {
                                 else
                                     newBookInfo.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
                                 // Set maximum supported DOM version & block rendering flags
-                                newBookInfo.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
-                                newBookInfo.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+                                newBookInfo.domVersion = activeReaderEngine.defaultRenderingMode.domVersion
+                                newBookInfo.blockRenderingFlags = activeReaderEngine.defaultRenderingMode.blockRenderingFlags
 
                                 // It is saved when the document is open: only then its fingerprint is known,
                                 //  so that the same book under another path does not get a second record
@@ -3161,8 +3220,8 @@ class ReaderView : SurfaceView, Recyclable {
         else
             bi.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
         // Set maximum supported DOM version & block rendering flags
-        bi.domVersion = CREngineNGBinding.DOM_VERSION_CURRENT
-        bi.blockRenderingFlags = CREngineNGBinding.BLOCK_RENDERING_FLAGS_WEB
+        bi.domVersion = activeReaderEngine.defaultRenderingMode.domVersion
+        bi.blockRenderingFlags = activeReaderEngine.defaultRenderingMode.blockRenderingFlags
         BackgroundThread.postBackground {
             BackgroundThread.postEngineTask(LoadDocumentTask(bi, stream, doneRunnable, errorRunnable))
         }
@@ -3189,42 +3248,43 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     /**
-     * Apply Book Info edits back into the live reader state.
+     * Tells the reader that a book has been edited. If it is the open one, the reader has its own copy of all details
+     * and would save the old ones over the new ones.
      *
-     * This keeps the in-memory copy aligned with manual metadata edits so a later
-     * reader save does not overwrite them with stale engine-derived values.
+     * @param before the book as it was when the editing began. Its reading time goes on counting here, so it is only
+     *   taken over if the user has changed it. The edit page knows it in whole seconds.
      */
-    fun applyEditedBookInfo(bookInfo: BookInfo) {
+    fun applyEditedBookInfo(bookInfo: BookInfo, before: BookInfo?) {
         val current = mBookInfo ?: return
-        current.title = bookInfo.title
-        current.authors = bookInfo.authors?.let { HashSet(it) }
-        current.series = bookInfo.series
-        current.seriesNumber = bookInfo.seriesNumber
-        current.keywords = bookInfo.keywords?.let { HashSet(it) }
-        current.language = bookInfo.language
-        current.description = bookInfo.description
+        if (current.id == null || current.id != bookInfo.id) return
+        val time = bookInfo.lastPosition?.readingTime ?: 0L
+        if (abs(time - (before?.lastPosition?.readingTime ?: 0L)) >= 1000L) {
+            bookReadingDuration = time
+            current.updateReadingTime(time)
+        }
+        current.copyDetailsFrom(bookInfo)
         current.readingStatus = bookInfo.readingStatus
         current.rating = bookInfo.rating
-        current.genresIds = bookInfo.genresIds?.let { HashSet(it) }
-        current.unsupportedGenres = bookInfo.unsupportedGenres?.let { HashSet(it) }
-
-        bookInfo.lastPosition?.let { editedLastPosition ->
-            current.lastPosition?.let { currentLastPosition ->
-                currentLastPosition.percent = editedLastPosition.percent
-                currentLastPosition.posText = editedLastPosition.posText
-                currentLastPosition.readingTime = editedLastPosition.readingTime
-                currentLastPosition.timeStamp = editedLastPosition.timeStamp
-                if (!editedLastPosition.startPos.isNullOrEmpty()) {
-                    currentLastPosition.startPos = editedLastPosition.startPos
-                }
-                if (!editedLastPosition.endPos.isNullOrEmpty()) {
-                    currentLastPosition.endPos = editedLastPosition.endPos
-                }
-                currentLastPosition.titleText = editedLastPosition.titleText
-            } ?: current.setLastPosition(Bookmark(editedLastPosition))
-            bookReadingDuration = editedLastPosition.readingTime
+        BackgroundThread.executeBackground {
+            showBookDetails(current)
+            invalidateImageCache()
+            asyncDrawPage()
         }
     }
+
+    /**
+     * Tells the reader what the library says about the series of the open book now. It would save the old one again.
+     */
+    fun applyChangedSeries(stored: BookInfo) {
+        val current = mBookInfo ?: return
+        if (current.id == null || current.id != stored.id) return
+        current.series = stored.series
+        current.seriesNumber = stored.seriesNumber
+    }
+
+    /** The status bar shows what the library says about the book, which can differ from what is in the file. */
+    private fun showBookDetails(bookInfo: BookInfo) =
+        mDoc.setShownDetails(bookInfo.title.orEmpty(), BookInfo.formatAuthors(bookInfo.authors?.sorted()))
 
     /**
      * Save current open book to database.
@@ -3276,7 +3336,7 @@ class ReaderView : SurfaceView, Recyclable {
                 if (mBookOpened) {
                     mBookOpened = false
                     log.info("ReaderView().close() : closing current document")
-                    mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK.nativeId, 0)
+                    mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
                 }
             }
 
@@ -3569,9 +3629,9 @@ class ReaderView : SurfaceView, Recyclable {
             if (isPageView) {
                 // PAGES: one of next or prev pages requested, offset is specified as param
                 val cmd =
-                    if (off > 0) ReaderCommand.DCMD_PAGEDOWN.nativeId else ReaderCommand.DCMD_PAGEUP.nativeId
+                    if (off > 0) ReaderCommand.DCMD_PAGEDOWN else ReaderCommand.DCMD_PAGEUP
                 val cmd_post =
-                    if (off > 0) ReaderCommand.DCMD_PAGEUP.nativeId else ReaderCommand.DCMD_PAGEDOWN.nativeId
+                    if (off > 0) ReaderCommand.DCMD_PAGEUP else ReaderCommand.DCMD_PAGEDOWN
                 if (off < 0)
                     off = -off
                 if (mDoc.processCommand(cmd, off)) {
@@ -3613,7 +3673,7 @@ class ReaderView : SurfaceView, Recyclable {
             } else {
                 // SCROLL: next or prev page requested, with pixel offset specified
                 val y = currPos.y + off
-                if (mDoc.processCommand(ReaderCommand.DCMD_GO_POS.nativeId, y)) {
+                if (mDoc.processCommand(ReaderCommand.DCMD_GO_POS, y)) {
                     val nextPos = mDoc.getPositionProps(null)
                     var nextPosPageInCache: PageImageCache? = null
                     if (null != nextPos) {
@@ -3644,7 +3704,7 @@ class ReaderView : SurfaceView, Recyclable {
                         nextPosPageInCache = pic
                     }
                     // return back to prev position
-                    mDoc.processCommand(ReaderCommand.DCMD_GO_POS.nativeId, currPos.y)
+                    mDoc.processCommand(ReaderCommand.DCMD_GO_POS, currPos.y)
                     return nextPosPageInCache
                 }
             }
@@ -3959,12 +4019,21 @@ class ReaderView : SurfaceView, Recyclable {
 
     /**
      * Gets information about the open book and stores it in mBookInfo.
+     *
+     * For a book of the library that is only what belongs to the file: its title and so on may have been edited since
+     * they were read from there.
      * @param updatePath also update book path components
      */
     private fun updateBookInfo(updatePath: Boolean) {
         BackgroundThread.ensureBackground()
         val bookInfo: BookInfo = mBookInfo ?: return
+        val stored = BookInfo(bookInfo)
         mDoc.updateBookInfo(bookInfo, updatePath, genresCollection)
+        if (stored.id != null) {
+            // Without a title the details were never read from the file, but the series may have been changed anyway
+            if (!stored.title.isNullOrBlank()) bookInfo.copyDetailsFrom(stored) else bookInfo.keepEditsOf(stored)
+        }
+        showBookDetails(bookInfo)
     }
 
     private fun scheduleUpdateCacheTask() {
@@ -3989,6 +4058,7 @@ class ReaderView : SurfaceView, Recyclable {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         log.debug("onSizeChanged(): w=$w, h=$h")
         super.onSizeChanged(w, h, oldw, oldh)
+        updateScreenShape()
         if (mResizeAllowed) {
             BackgroundThread.postGUI({
                 if (mResizeAllowed) {
@@ -4089,6 +4159,16 @@ class ReaderView : SurfaceView, Recyclable {
             level,
             batteryState == BatteryState.Charging
         )
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateScreenShape()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        updateScreenShape()
+        return super.onApplyWindowInsets(insets)
     }
 
     override fun onDetachedFromWindow() {
@@ -4478,7 +4558,7 @@ class ReaderView : SurfaceView, Recyclable {
 
             @Throws(Exception::class)
             override fun work() {
-                res = mDoc.processCommand(cmd.nativeId, param)
+                res = mDoc.processCommand(cmd, param)
                 if (res) {
                     when (cmd) {
                         ReaderCommand.DCMD_BEGIN,
@@ -4562,7 +4642,7 @@ class ReaderView : SurfaceView, Recyclable {
             ReaderCommand.DCMD_LINK_BACK,
             ReaderCommand.DCMD_LINK_FORWARD -> {
                 BackgroundThread.postBackground {
-                    val res: Boolean = mDoc.processCommand(cmd.nativeId, 0)
+                    val res: Boolean = mDoc.processCommand(cmd, 0)
                     BackgroundThread.postGUI {
                         if (res) {
                             // successful
@@ -5180,6 +5260,7 @@ class ReaderView : SurfaceView, Recyclable {
                 mSelectionStickyWordBoundaries = value
                 readerViewModel?.selectionWholeWords?.value = value
             },
+            getText = { mCurrentSelection?.text },
             onClose = { clearSelection() }
         )
         mCurrentSelection?.let {
@@ -5415,7 +5496,7 @@ class ReaderView : SurfaceView, Recyclable {
                 BackgroundThread.postEngineTask(object : EngineTask() {
                     override fun work() {
                         mDoc.processCommand(
-                            ReaderCommand.DCMD_SET_INTERNAL_STYLES.nativeId,
+                            ReaderCommand.DCMD_SET_INTERNAL_STYLES,
                             if (disableEmbeddedStyles) 0 else 1
                         )
                     }

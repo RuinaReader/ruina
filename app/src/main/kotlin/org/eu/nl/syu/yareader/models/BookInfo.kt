@@ -71,6 +71,14 @@ class BookInfo() : Parcelable {
     var isFileMissing: Boolean = false
 
     /**
+     * How the file is encrypted, null if it has not been looked at yet
+     */
+    var encryption: BookEncryption? = null
+
+    val isEncrypted: Boolean
+        get() = encryption.isEncrypted
+
+    /**
      * Book title
      */
     @org.eu.nl.syu.yareader.engine.UsedInJNI
@@ -211,6 +219,7 @@ class BookInfo() : Parcelable {
         id = bookInfo.id
         fileInfo = FileInfo(bookInfo.fileInfo)
         isFileMissing = bookInfo.isFileMissing
+        encryption = bookInfo.encryption
         title = bookInfo.title
         bookInfo.authors?.let { authors = HashSet<String>(it) }
         series = bookInfo.series
@@ -254,6 +263,7 @@ class BookInfo() : Parcelable {
         )
         fileInfo = fi ?: FileInfo("")
         isFileMissing = parcel.readByte().toInt() != 0
+        encryption = BookEncryption.byId(parcel.readInt().takeIf { it >= 0 })
         title = parcel.readString()
         val authorsRead = parcel.readString()
         val authorsArray = authorsRead?.split("|")
@@ -332,6 +342,19 @@ class BookInfo() : Parcelable {
         )
         bookmarks = parcel.createTypedArrayList(Bookmark.CREATOR) ?: ArrayList()
         extraData = parcel.createByteArray()
+    }
+
+    /** Takes over what the user can change about a book, but nothing about its file or about the reading of it. */
+    fun copyDetailsFrom(other: BookInfo) {
+        title = other.title
+        authors = other.authors?.let { HashSet(it) }
+        series = other.series
+        seriesNumber = other.seriesNumber
+        keywords = other.keywords?.let { HashSet(it) }
+        genresIds = other.genresIds?.let { HashSet(it) }
+        unsupportedGenres = other.unsupportedGenres?.let { HashSet(it) }
+        language = other.language
+        description = other.description
     }
 
     fun isFlagSet(flag: Int): Boolean {
@@ -572,6 +595,7 @@ class BookInfo() : Parcelable {
         }
         dest.writeParcelable(fileInfo, flags)
         dest.writeByte(if (isFileMissing) 1 else 0)
+        dest.writeInt(encryption?.id ?: -1)
         dest.writeString(title)
         val authorsToWrite = StringBuilder()
         authors?.let {
@@ -641,6 +665,8 @@ class BookInfo() : Parcelable {
         if (fileInfo != obj.fileInfo)
             return false
         if (isFileMissing != obj.isFileMissing)
+            return false
+        if (encryption != obj.encryption)
             return false
         if (title != obj.title)
             return false
@@ -743,6 +769,22 @@ class BookInfo() : Parcelable {
                 log.error(e.toString())
             }
         }
+    }
+
+    /**
+     * The user can edit titles and authors, and rename and disband series, which the file knows nothing about. As
+     * long as it is the same file, what is [stored] in the library counts.
+     */
+    fun keepEditsOf(stored: BookInfo) {
+        val fingerprint = fileInfo.fingerprint
+        if (fingerprint.isNullOrBlank() || fingerprint != stored.fileInfo.fingerprint) return
+        if (!stored.title.isNullOrBlank()) title = stored.title
+        if (!stored.authors.isNullOrEmpty()) authors = stored.authors?.let { HashSet(it) }
+        // A backup doesn't have to contain the series
+        val isFromBackup = stored.fileInfo.pathNameWA?.startsWith("restored://") == true
+        if (isFromBackup && stored.series.isNullOrBlank()) return
+        series = stored.series
+        seriesNumber = stored.seriesNumber
     }
 
     fun reApplyExtraData() {

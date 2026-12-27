@@ -94,6 +94,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -137,12 +138,16 @@ import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.db.awaitBookList
+import org.eu.nl.syu.yareader.db.awaitSetBookEncryption
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.image.ImageExporter
+import org.eu.nl.syu.yareader.library.detectEncryption
+import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.DocumentFormat
+import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.navigation.AppNavigationEvent
 import org.eu.nl.syu.yareader.navigation.LibraryLaunchSource
 import org.eu.nl.syu.yareader.navigation.LibraryReturnTarget
@@ -159,6 +164,7 @@ import org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.reader.ReaderView
+import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -189,6 +195,8 @@ import org.eu.nl.syu.yareader.ui.screens.library.MissingBookRoute
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookScreen
 import org.eu.nl.syu.yareader.ui.screens.library.groupBooksBySeries
 import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
+import org.eu.nl.syu.yareader.ui.screens.library.SeriesAction
+import org.eu.nl.syu.yareader.ui.screens.library.SeriesActionDialogs
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewRoute
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewScreen
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
@@ -219,6 +227,7 @@ import org.eu.nl.syu.yareader.ui.screens.startup.StartupLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.startup.StartupOpening
 import org.eu.nl.syu.yareader.ui.screens.startup.TappedBook
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionMessageHost
 import org.eu.nl.syu.yareader.ui.theme.YAReaderTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -267,6 +276,10 @@ open class LibraryActivity : AppCompatActivity() {
     private var mBookCoverManager by mutableStateOf<BookCoverManager?>(null)
     // The place in the table of contents to go to in the book that is being opened; -1 for none
     private var mPendingChapter = -1
+
+    /** The book that is known not to be encrypted. */
+    private var mReadableRoutePath: String? = null
+
     // When the reader was left; the library may still show how far the book was read before
     private var mReaderLeftAt = 0L
     // Covers the app while it starts; null when it doesn't (any more)
@@ -594,6 +607,9 @@ open class LibraryActivity : AppCompatActivity() {
         startupViewModel.update(StartupPhase.LoadingSettings, getString(R.string.startup_loading_settings), 20)
 
         enableEdgeToEdge()
+        // The screens make room for the keyboard. Without this the system may also push the whole window up
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         keepInsetAnimationsFromCompose()
         applyReaderCutoutModeSetting()
 
@@ -1018,18 +1034,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     onRemoveBookFromRecent = { bookInfo ->
                                         libraryViewModel.removeBooksFromRecent(listOf(bookInfo))
                                     },
-                                    onDeleteBooks = { books ->
-                                        libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
-                                            if (result.infoDeleteFailed.isNotEmpty()) {
-                                                val dialog = MessageDialog(
-                                                    R.string.error,
-                                                    R.string.failed_to_delete_info_about_following_files_
-                                                )
-                                                dialog.setButton(MessageDialog.StandardButtons.Ok)
-                                                dialog.showDialog(this@LibraryActivity)
-                                            }
-                                        }
-                                    }
+                                    onDeleteBooks = { books -> deleteBooks(libraryViewModel, books) }
                                 )
 
                             }
@@ -1100,6 +1105,9 @@ open class LibraryActivity : AppCompatActivity() {
                                         onOpenChapter = { bookToOpen, chapter ->
                                             NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openChapterFromBookOverview")
                                             openBookInReaderRoute(bookToOpen, navController, chapter = chapter)
+                                        },
+                                        onBookDecrypted = {
+                                            libraryViewModel.requestLibraryRefresh()
                                         },
                                         onDeleteBook = { bookToDelete ->
                                             libraryViewModel.deleteBooks(listOf(bookToDelete), saveBookInfo = false) { result ->
@@ -1182,12 +1190,16 @@ open class LibraryActivity : AppCompatActivity() {
 
                         composable<SeriesOverviewRoute> { backStackEntry ->
                             val route = backStackEntry.toRoute<SeriesOverviewRoute>()
-                            val loadedSeriesBooks by produceState<List<BookInfo>?>(initialValue = null, route.seriesName, route.firstBookId) {
+                            // It can be renamed on its page
+                            var currentName by rememberSaveable { mutableStateOf(route.seriesName) }
+                            var action by rememberSaveable { mutableStateOf<SeriesAction?>(null) }
+                            val seriesIcons by libraryViewModel.seriesIcons.collectAsState()
+                            val loadedSeriesBooks by produceState<List<BookInfo>?>(initialValue = null, currentName, route.firstBookId) {
                                 value = withContext(Dispatchers.IO) {
                                     val firstBook = route.firstBookId?.takeIf { it > 0L }?.let { bookId ->
                                         mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()
                                     }
-                                    val seriesName = normalizeSeriesName(route.seriesName.ifEmpty { firstBook?.series.orEmpty() })
+                                    val seriesName = normalizeSeriesName(currentName.ifEmpty { firstBook?.series.orEmpty() })
                                     if (seriesName.isEmpty()) {
                                         emptyList()
                                     } else {
@@ -1196,12 +1208,30 @@ open class LibraryActivity : AppCompatActivity() {
                                     }
                                 }
                             }
+                            SeriesActionDialogs(
+                                action = action,
+                                seriesName = currentName,
+                                viewModel = libraryViewModel,
+                                bookCoverManager = mBookCoverManager,
+                                onDeleteBooks = { books -> deleteBooks(libraryViewModel, books) },
+                                onDismiss = { action = null },
+                                onDone = { newName ->
+                                    action = null
+                                    when {
+                                        newName != null -> currentName = newName
+                                        // It takes a moment, and the user may have left the page already
+                                        navController.currentBackStackEntry?.id == backStackEntry.id -> navController.popBackStack()
+                                    }
+                                }
+                            )
                             SeriesOverviewScreen(
-                                seriesName = route.seriesName,
+                                seriesName = currentName,
                                 seriesBooks = loadedSeriesBooks,
+                                icon = seriesIcons[currentName],
                                 bookCoverManager = mBookCoverManager,
                                 showIncognitoStrip = showIncognitoStrip,
                                 onBack = { navController.popBackStack() },
+                                onAction = { action = it },
                                 onOpenBook = { book ->
                                     if (book.isGhostBook(this@LibraryActivity)) {
                                         libraryViewModel.showMissingBook(book)
@@ -1254,6 +1284,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         },
                                         onInfoChanged = { updated ->
                                             EditedPositions.remember(this@LibraryActivity, loadedBookInfo, updated)
+                                            mRouteReaderView?.applyEditedBookInfo(updated, loadedBookInfo)
                                             mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
                                                 override fun run(binder: DBServiceBinder) {
                                                     binder.saveBookInfo(updated, object : DBService.BooleanResultCallback {
@@ -1649,7 +1680,7 @@ open class LibraryActivity : AppCompatActivity() {
                                         isFullscreen = composeFullscreen,
                                         isBackHandlerEnabled = currentBackStackEntry?.destination?.hasRoute<ReaderRoute>() == true,
                                         searchDbServiceAccessor = mDBServiceAccessor,
-                                        searchDocView = mRouteReaderView?.lvDocViewWrapper,
+                                        searchDocView = mRouteReaderView?.engineDocument,
                                         searchBookInfo = readerViewModel.searchBookInfo.value,
                                         incognitoMode = incognitoMode,
                                         onArrivalAnswer = ::answerArrival,
@@ -1759,10 +1790,6 @@ open class LibraryActivity : AppCompatActivity() {
                                         onBookmarkGoBack = {
                                             mRouteReaderView?.goBackFromBookmark()
                                         },
-                                        readerMenuButtonsPerLine = effectiveSettings.getInt(
-                                            PropNames.App.READER_MENU_BUTTONS_PER_LINE,
-                                            4
-                                        ),
                                         pageColor = Color(
                                             effectiveSettings.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF) or 0xFF000000.toInt()
                                         ),
@@ -1770,17 +1797,19 @@ open class LibraryActivity : AppCompatActivity() {
                                             effectiveSettings.getColor(PropNames.Engine.PROP_FONT_COLOR, 0) or 0xFF000000.toInt()
                                         ),
                                         // The engine shows it unless it is told not to
-                                        isPageHeaderShown = effectiveSettings.getInt(PropNames.Engine.PROP_STATUS_LINE, 1) != 0,
+                                        statusBar = StatusBarLayout.from(effectiveSettings::getProperty).takeIf {
+                                            effectiveSettings.getInt(PropNames.Engine.PROP_STATUS_LINE, 1) != 0
+                                        },
                                         onRequestTocSnapshot = {
                                             val tocRoot = mRouteReaderView?.getTocSnapshot() ?: return@ReaderScreen null
                                             Pair(flattenTocItems(tocRoot), mRouteReaderView?.currentPageNumber() ?: -1)
                                         },
                                         onLoadChapters = {
                                             val readerView = mRouteReaderView
-                                            BackgroundThread.await { readerView?.lvDocViewWrapper?.getTOC() }?.let(::flattenTocItems).orEmpty()
+                                            BackgroundThread.await { readerView?.engineDocument?.getTOC() }?.let(::flattenTocItems).orEmpty()
                                         },
                                         onLoadPosition = {
-                                            val engine = mRouteReaderView?.lvDocViewWrapper
+                                            val engine = mRouteReaderView?.engineDocument
                                             BackgroundThread.await { engine?.getPositionProps(null) }?.let { Pair(it.pageNo + 1, it.pageCount) }
                                         },
                                         onRequestGoState = {
@@ -1867,6 +1896,14 @@ open class LibraryActivity : AppCompatActivity() {
                                         onSelectionClose = {
                                             readerViewModel.selectionCallbacks.value?.onClose?.invoke()
                                         },
+                                        onSelectionExtensionAction = { button ->
+                                            readerViewModel.selectionCallbacks.value?.getText?.invoke()?.takeIf { it.isNotEmpty() }?.let { text ->
+                                                button.run(this@LibraryActivity, text = text, book = mRouteReaderView?.getBookInfoAtCurrentPage())
+                                            }
+                                        },
+                                        onExtensionAction = { button ->
+                                            button.run(this@LibraryActivity, book = mRouteReaderView?.getBookInfoAtCurrentPage())
+                                        },
                                         onSaveAllImages = {
                                             val readerView = mRouteReaderView ?: return@ReaderScreen
                                             val bookInfo = readerView.getBookInfo()
@@ -1888,7 +1925,7 @@ open class LibraryActivity : AppCompatActivity() {
 
                                             BackgroundThread.postBackground {
                                                 try {
-                                                    val images = readerView.lvDocViewWrapper.getDocumentImages()
+                                                    val images = readerView.engineDocument.getDocumentImages()
                                                     if (images.isNullOrEmpty()) {
                                                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                             readerViewModel.hideProgress()
@@ -1909,7 +1946,9 @@ open class LibraryActivity : AppCompatActivity() {
                                                             Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
                                                         }
                                                     }
-                                                } catch (e: Exception) {
+                                                } catch (e: Throwable) {
+                                                    // All images are in memory at once, a big comic may not fit
+                                                    if (e !is Exception && e !is OutOfMemoryError) throw e
                                                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                         readerViewModel.hideProgress()
                                                         Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
@@ -1998,6 +2037,7 @@ open class LibraryActivity : AppCompatActivity() {
                         }
                         }
                         MessageDialogHost()
+                        ExtensionMessageHost()
 
                         // Without the animation the closed book stays until there is something to see
                         if (showStartupOverlay || !mStartupSettled.value) {
@@ -2040,7 +2080,17 @@ open class LibraryActivity : AppCompatActivity() {
                 if (it.resultCode == RESULT_OK) {
                     val uri = it.data?.data
                     uri?.let { fileUri ->
-                        loadDocumentFromUriIntoRouteReader(fileUri)
+                        lifecycleScope.launch {
+                            val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, fileUri) }
+                            if (encryption != null && encryption.isEncrypted) {
+                                // The book that is open stays open
+                                val dialog = MessageDialog(getString(R.string.encrypted_book_title), encryption.message(this@LibraryActivity))
+                                dialog.setButton(MessageDialog.StandardButtons.Close)
+                                dialog.showDialog(this@LibraryActivity)
+                            } else {
+                                loadDocumentFromUriIntoRouteReader(fileUri)
+                            }
+                        }
                     }
                 }
             }
@@ -2079,6 +2129,15 @@ open class LibraryActivity : AppCompatActivity() {
         )
 
         Utils.retrieveAndUseDPI(this)
+
+        // Another window can show the library while a book is open in this one
+        lifecycleScope.launch {
+            LibraryViewModel.seriesChanges.collect {
+                val readerView = mRouteReaderView ?: return@collect
+                val bookId = readerView.getBookInfo()?.id ?: return@collect
+                mDBServiceAccessor.awaitFindBooks(BookInfo().apply { id = bookId }).firstOrNull()?.let(readerView::applyChangedSeries)
+            }
+        }
 
         lifecycleScope.launch {
             log.info("startup sequence begin")
@@ -2160,11 +2219,11 @@ open class LibraryActivity : AppCompatActivity() {
                 val bundledFonts = withContext(Dispatchers.IO) { ReaderFonts.install(applicationContext) }
                 val fontDirs = StorageEnumerator.storageEntries.map { File(it.path, "fonts") } + bundledFonts
                 BackgroundThread.await {
-                    leasedEngineObjects?.crEngineNGBinding?.setupEngineData(applicationContext, fontDirs)
+                    leasedEngineObjects?.engine?.setupEngineData(applicationContext, fontDirs)
                 }
                 ensureActive()
                 mEngineObjects = leasedEngineObjects
-                mBookCoverManager = mEngineObjects?.crEngineNGBinding?.let {
+                mBookCoverManager = mEngineObjects?.engine?.let {
                     BookCoverManager(this@LibraryActivity, mDBServiceAccessor, it)
                 }
                 mEngineReady = true
@@ -2468,6 +2527,25 @@ open class LibraryActivity : AppCompatActivity() {
         readerView.doOnLayout {
             // The reader may have been closed, or asked for another book, in the meantime
             if (mRouteReaderView === readerView && mReaderRouteState.value?.filePath == route.filePath) {
+                checkAndLoadReaderRouteDocument(readerView, route)
+            }
+        }
+    }
+
+    /** A book that doesn't come from the library, or that was open last time, has not been looked at yet. */
+    private fun checkAndLoadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
+        if (route.filePath == mReadableRoutePath) {
+            loadReaderRouteDocument(readerView, route)
+            return
+        }
+        lifecycleScope.launch {
+            val path = normalizeReaderRoutePath(route.filePath)
+            val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, path) }
+            // The reader may have been closed, or asked for another book, in the meantime
+            if (mRouteReaderView !== readerView || mReaderRouteState.value?.filePath != route.filePath) return@launch
+            if (encryption != null && encryption.isEncrypted) {
+                readerViewModel.failBookLoading(getString(R.string.encrypted_book_title), encryption = encryption)
+            } else {
                 loadReaderRouteDocument(readerView, route)
             }
         }
@@ -2605,6 +2683,16 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun normalizeReaderRoutePath(path: String): String {
         return if (path.startsWith("/stream:/")) path.removePrefix("/") else path
+    }
+
+    private fun deleteBooks(libraryViewModel: LibraryViewModel, books: Collection<BookInfo>) {
+        libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
+            if (result.infoDeleteFailed.isNotEmpty()) {
+                val dialog = MessageDialog(R.string.error, R.string.failed_to_delete_info_about_following_files_)
+                dialog.setButton(MessageDialog.StandardButtons.Ok)
+                dialog.showDialog(this)
+            }
+        }
     }
 
     private fun maybeShowTapZoneOverlay(readerView: ReaderView) {
@@ -2772,7 +2860,7 @@ open class LibraryActivity : AppCompatActivity() {
                 (uri.path?.lowercase()?.endsWith(".pdf") == true)
 
         if (isPdf) {
-            val pdfEnabled = mEngineObjects?.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+            val pdfEnabled = mEngineObjects?.engine?.isPdfSupportEnabled() ?: false
             if (!pdfEnabled) {
                 Toast.makeText(
                     this,
@@ -2948,7 +3036,7 @@ open class LibraryActivity : AppCompatActivity() {
         chapter: Int = -1
     ) {
         val requestPath = bookInfo.fileInfo.pathNameWA ?: bookInfo.fileInfo.pathName ?: ""
-        val pdfSupportEnabled = mEngineObjects?.crEngineNGBinding?.isPdfSupportEnabled() ?: false
+        val pdfSupportEnabled = mEngineObjects?.engine?.isPdfSupportEnabled() ?: false
         readerViewModel.beginBookLoading(
             phase = ReaderViewModel.ReaderLoadingPhase.ResolvingSource,
             message = getString(R.string.loading),
@@ -2975,6 +3063,18 @@ open class LibraryActivity : AppCompatActivity() {
                 ) {
                     return@withContext BookOpenPreflightResult.Unsupported
                 }
+                // The file may have been replaced since it was added, so it is looked at again
+                if (bookInfo.encryption != BookEncryption.None) {
+                    val encryption = bookInfo.detectEncryption(this@LibraryActivity)
+                    val id = bookInfo.id
+                    if (encryption != null && encryption != bookInfo.encryption && id != null) {
+                        mDBServiceAccessor.awaitSetBookEncryption(id, encryption)
+                        if (encryption.isEncrypted || bookInfo.isEncrypted) libraryViewModel.requestLibraryRefresh()
+                    }
+                    val current = encryption ?: bookInfo.encryption
+                    if (current != null && current.isEncrypted)
+                        return@withContext BookOpenPreflightResult.Encrypted(current)
+                }
                 BookOpenPreflightResult.Ready(openUri)
             }
 
@@ -2998,6 +3098,13 @@ open class LibraryActivity : AppCompatActivity() {
                         R.string.unfortunately_this_file_type_is_not_supported
                     )
                     dialog.setButton(MessageDialog.StandardButtons.Ok)
+                    dialog.showDialog(this@LibraryActivity)
+                }
+
+                is BookOpenPreflightResult.Encrypted -> {
+                    readerViewModel.clearBookLoading()
+                    val dialog = MessageDialog(getString(R.string.encrypted_book_title), preflight.encryption.message(this@LibraryActivity))
+                    dialog.setButton(MessageDialog.StandardButtons.Close)
                     dialog.showDialog(this@LibraryActivity)
                 }
 
@@ -3043,6 +3150,7 @@ open class LibraryActivity : AppCompatActivity() {
                         format = bookInfo.format.name
                     )
 
+                    mReadableRoutePath = readerRoute.filePath
                     mReaderRouteState.value = readerRoute
                     mRouteReaderRestoreStartPos = bookmark?.startPos
                     applyWindowInsets()
@@ -3302,7 +3410,7 @@ open class LibraryActivity : AppCompatActivity() {
         lifecycleScope.launch {
             withTimeoutOrNull(PAGE_DRAWN_TIMEOUT_MS) {
                 // Page numbers only mean something now: they depend on the size of the screen and the text
-                val engine = readerView.lvDocViewWrapper
+                val engine = readerView.engineDocument
                 val current = BackgroundThread.await { engine.getPositionProps(null) }
                 val page = if (chapter >= 0) {
                     BackgroundThread.await { engine.getTOC() }?.let(::flattenTocItems)?.getOrNull(chapter)?.page
@@ -3404,7 +3512,7 @@ open class LibraryActivity : AppCompatActivity() {
         val readerView = mRouteReaderView?.takeIf { mRouteReaderLoadedPath != null } ?: return
         if (isIncognitoMode()) return
         lifecycleScope.launch {
-            val contents = BackgroundThread.await { readerView.lvDocViewWrapper.getTOC() } ?: return@launch
+            val contents = BackgroundThread.await { readerView.engineDocument.getTOC() } ?: return@launch
             val chapters = flattenTocItems(contents).map { BookOverviewChapterUi(it.page, it.title, it.level) }
             val path = mDBServiceAccessor.awaitCurrentBook()
             val book = mDBServiceAccessor.awaitFindBooksByPathName(path).firstOrNull() ?: return@launch
@@ -3431,7 +3539,7 @@ open class LibraryActivity : AppCompatActivity() {
             }
 
             override fun findQuote(found: (String?) -> Unit) {
-                BackgroundThread.postBackground { found(readerView.lvDocViewWrapper.getPageText(1200)) }
+                BackgroundThread.postBackground { found(readerView.engineDocument.getPageText(1200)) }
             }
 
             override fun loadLook(path: String, widthPx: Int, loaded: (BookLook?) -> Unit) {
@@ -3475,6 +3583,7 @@ open class LibraryActivity : AppCompatActivity() {
         data object Missing : BookOpenPreflightResult()
         data object NoPermission : BookOpenPreflightResult()
         data object Unsupported : BookOpenPreflightResult()
+        data class Encrypted(val encryption: BookEncryption) : BookOpenPreflightResult()
         data class Ready(val openUri: Uri) : BookOpenPreflightResult()
     }
 }

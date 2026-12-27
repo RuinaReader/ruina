@@ -16,6 +16,10 @@ CI currently builds a debug APK. Optimized release builds will follow once the a
 
 - GitLab Releases: check the sidebar, or [tap here](https://gitlab.com/syulze/yareader/-/releases).
 
+## Extensions
+
+Extensions add settings and functions to the app. How to write one is described in [`EXTENSIONS.md`](EXTENSIONS.md).
+
 ## Building
 
 Build, test, and local CI instructions can be found in [`BUILDING.md`](BUILDING.md).
