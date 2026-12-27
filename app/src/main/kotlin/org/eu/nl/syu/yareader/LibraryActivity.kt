@@ -1431,22 +1431,26 @@ open class LibraryActivity : AppCompatActivity() {
                         }
 
                         composable(LibraryRoutes.Settings) {
+                            fun leaveSettings() {
+                                log.debug("settings: reloading settings and popping route")
+                                mSettingsManager?.reloadSettings(true)
+                                viewModel.getSettingsManager().reloadSettings(true)
+                                NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.Settings}")
+                                if (!navController.popBackStack()) {
+                                    navController.navigate(LibraryRoutes.Library) {
+                                        popUpTo(LibraryRoutes.Library) { inclusive = false }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                            // The way back of the system has to apply the settings too. The screen goes back between its
+                            // own pages by itself
+                            BackHandler(onBack = ::leaveSettings)
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 SettingsScreen(
                                     viewModel = settingsViewModel,
                                     showIncognitoStrip = showIncognitoStrip,
-                                    onBack = {
-                                        log.debug("settings.onBack(): reloading settings and popping route")
-                                        mSettingsManager?.reloadSettings(true)
-                                        viewModel.getSettingsManager().reloadSettings(true)
-                                        NavigationCoordinator.traceUiEvent("LibraryActivity", "backFrom=${LibraryRoutes.Settings}")
-                                        if (!navController.popBackStack()) {
-                                            navController.navigate(LibraryRoutes.Library) {
-                                                popUpTo(LibraryRoutes.Library) { inclusive = false }
-                                                launchSingleTop = true
-                                            }
-                                        }
-                                    }
+                                    onBack = ::leaveSettings
                                 )
                             }
                         }
