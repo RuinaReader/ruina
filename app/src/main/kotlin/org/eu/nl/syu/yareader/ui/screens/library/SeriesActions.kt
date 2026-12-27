@@ -52,7 +52,6 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -119,6 +118,8 @@ import org.eu.nl.syu.yareader.image.PictureLoader
 import org.eu.nl.syu.yareader.library.SeriesDetector
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.SeriesIcon
+import org.eu.nl.syu.yareader.ui.components.Choice
+import org.eu.nl.syu.yareader.ui.components.ChoiceBlock
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
 import org.eu.nl.syu.yareader.ui.components.book.rememberSeriesPicture
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
@@ -240,61 +241,63 @@ internal fun SeriesActionDialogs(
             onDismiss = onDismiss,
             onConfirm = { viewModel.disbandSeries(seriesName) { finish(it, null) } }
         )
-        SeriesAction.Delete -> ConfirmDialog(
-            title = stringResource(R.string.series_delete_title, seriesName),
-            text = pluralStringResource(R.plurals.series_delete_message, books.size, books.size),
-            confirm = stringResource(R.string.delete),
+        SeriesAction.Delete -> DeleteSeriesDialog(
+            seriesName = seriesName,
+            bookCount = books.size,
             onDismiss = onDismiss,
-            onConfirm = {
+            onDisband = { viewModel.disbandSeries(seriesName) { finish(it, null) } },
+            onDelete = {
                 onDeleteBooks(books)
                 onDone(null)
-            },
-            isReady = books.isNotEmpty(),
-            isDestructive = true,
-            // Whoever only wants to take the books apart may look for it here
-            alternative = stringResource(R.string.series_delete_disband),
-            onAlternative = { viewModel.disbandSeries(seriesName) { finish(it, null) } }
+            }
         )
     }
 }
 
-/** @param alternative a safer way to what the user may have meant, as the button that stands out most. */
+/** Offers to disband the series first, because whoever only wants to ungroup the books may look for that under Delete. */
+@Composable
+private fun DeleteSeriesDialog(
+    seriesName: String, bookCount: Int, onDismiss: () -> Unit, onDisband: () -> Unit, onDelete: () -> Unit
+) {
+    // Until it is done the dialog is still there, but it must not be done twice
+    var isDecided by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.series_delete_title, seriesName)) },
+        text = { Text(pluralStringResource(R.plurals.series_delete_message, bookCount, bookCount)) },
+        confirmButton = {
+            ChoiceBlock(
+                Choice(stringResource(R.string.series_delete_disband), colors.primary, colors.onPrimary, !isDecided) {
+                    isDecided = true
+                    onDisband()
+                },
+                Choice(
+                    pluralStringResource(R.plurals.series_delete_books, bookCount, bookCount),
+                    colors.errorContainer, colors.onErrorContainer, !isDecided && bookCount > 0
+                ) {
+                    isDecided = true
+                    onDelete()
+                },
+                Choice(stringResource(R.string.cancel), colors.onSurface.copy(alpha = .12f), colors.onSurface, onClick = onDismiss)
+            )
+        }
+    )
+}
+
 @Composable
 private fun ConfirmDialog(
-    title: String,
-    text: String,
-    confirm: String,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    isReady: Boolean = true,
-    isDestructive: Boolean = false,
-    alternative: String? = null,
-    onAlternative: () -> Unit = {}
+    title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit, isReady: Boolean = true
 ) {
     // Until it is done the dialog is still there, but it must not be done twice
     var isConfirmed by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text(text)
-                if (alternative != null) {
-                    FilledTonalButton(
-                        enabled = !isConfirmed,
-                        onClick = {
-                            isConfirmed = true
-                            onAlternative()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(alternative, textAlign = TextAlign.Center) }
-                }
-            }
-        },
+        text = { Text(text) },
         confirmButton = {
             TextButton(
                 enabled = isReady && !isConfirmed,
-                colors = if (isDestructive) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error) else ButtonDefaults.textButtonColors(),
                 onClick = {
                     isConfirmed = true
                     onConfirm()
