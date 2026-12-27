@@ -50,10 +50,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -955,14 +957,16 @@ fun ReaderScreen(
                     KeepFullscreen(isFullscreen)
                     val snapshot = styleSnapshot
                     if (snapshot != null) {
-                        // An edge, as the sheet has the colour of the page
+                        // An edge, as the sheet has the colour of the page. It goes on below the sheet, also behind the
+                        // navigation bar, so that the round corners at its end are never seen
                         val edge = MaterialTheme.colorScheme.outlineVariant
+                        val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 56.dp
                         Box(
                             modifier = Modifier.drawBehind {
                                 val corner = CornerRadius(28.dp.toPx())
                                 drawRoundRect(
                                     color = edge,
-                                    size = Size(size.width, size.height + corner.y),
+                                    size = Size(size.width, size.height + below.toPx()),
                                     cornerRadius = corner,
                                     style = Stroke(2.dp.toPx())
                                 )
