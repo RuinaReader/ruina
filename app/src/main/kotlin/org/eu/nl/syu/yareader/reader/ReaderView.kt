@@ -3250,10 +3250,18 @@ class ReaderView : SurfaceView, Recyclable {
     /**
      * Tells the reader that a book has been edited. If it is the open one, the reader has its own copy of all details
      * and would save the old ones over the new ones.
+     *
+     * @param before the book as it was when the editing began. Its reading time goes on counting here, so it is only
+     *   taken over if the user has changed it. The edit page knows it in whole seconds.
      */
-    fun applyEditedBookInfo(bookInfo: BookInfo) {
+    fun applyEditedBookInfo(bookInfo: BookInfo, before: BookInfo?) {
         val current = mBookInfo ?: return
         if (current.id == null || current.id != bookInfo.id) return
+        val time = bookInfo.lastPosition?.readingTime ?: 0L
+        if (abs(time - (before?.lastPosition?.readingTime ?: 0L)) >= 1000L) {
+            bookReadingDuration = time
+            current.updateReadingTime(time)
+        }
         current.copyDetailsFrom(bookInfo)
         current.readingStatus = bookInfo.readingStatus
         current.rating = bookInfo.rating
