@@ -87,6 +87,10 @@ If `GITLAB_RELEASE_TAG` is unset or empty, the runner defaults to `<commit-count
 For `--release`, set `GITLAB_JOB_TOKEN` only when running inside GitLab CI, or set `GITLAB_PRIVATE_TOKEN` for local runs using a GitLab personal, project, or group access token with `api` scope.
 Use `--features pdf` or `LOCAL_CI_FEATURES=pdf` to build Poppler and enable PDF support in crengine-ng.
 
+## GitLab CI
+
+Pushing a commit builds nothing, to save CI minutes. GitLab builds when a release tag is pushed, or when you choose *Build > Pipelines > Run pipeline*. For everything else, build locally.
+
 ## CI Image
 
 `tools/build-and-push-ci-image.sh` builds the custom Android CI image from `tools/local-ci/Containerfile`.
