@@ -935,9 +935,10 @@
     <string name="status_bar_progress_ribbon">Ribbon on progress line</string>
     <string name="status_bar_beside_camera">Move center next to camera</string>
     <string name="status_bar_text_size">Text size</string>
-    <string name="status_bar_thickness">Bar height</string>
+    <string name="status_bar_text_width">Text width</string>
+    <string name="status_bar_height">Bar height</string>
+    <string name="status_bar_line_width">Line width</string>
     <string name="status_bar_line_thickness">Line thickness</string>
-    <string name="status_bar_side_margin">Side margins</string>
     <string name="incognito_mode_summary">What you read now is not remembered</string>
     <string name="onboarding_chapter">Chapter %1$d</string>
     <string name="reader_own_style">The book’s own style</string>

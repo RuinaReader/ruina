@@ -56,6 +56,8 @@ static const double RIBBON_WIDTH = 0.3;
 static const double RIBBON_LENGTH = 0.25;
 static const double BATTERY_WIDTH = 1.25;
 static const double BATTERY_HEIGHT = 0.62;
+/// In percents, see PROP_STATUS_HEIGHT
+static const int USUAL_HEIGHT = 100;
 /// Text beside a camera needs room for this many letters at each side of it
 static const int MIN_GROUP_EMS = 8;
 /// A name that has to be shorter than this can't be recognised
@@ -63,6 +65,11 @@ static const int MIN_NAME_EMS = 9;
 
 static int scaled(int em, double part, int minimum = 0) {
     return std::max(minimum, (int)lround(em * part));
+}
+
+/// The empty space above or below the text
+static int padding(int em, double part, int heightPercent) {
+    return scaled(em, part * heightPercent / 100);
 }
 
 // ------------------------------------------------------------------------- colours
@@ -202,16 +209,18 @@ LVStatusBar::LVStatusBar()
         , m_showsChapterMarks(true)
         , m_showsRibbon(true)
         , m_goesBesideCamera(true)
-        , m_thickness(100)
+        , m_height(USUAL_HEIGHT)
         , m_lineThickness(100)
-        , m_sideMargin(0) {
+        , m_textWidth(100)
+        , m_lineWidth(100) {
 }
 
 bool LVStatusBar::isProperty(const lString8& name) {
     static const char* const names[] = {
         PROP_STATUS_ITEMS_LEFT, PROP_STATUS_ITEMS_CENTER, PROP_STATUS_ITEMS_RIGHT, PROP_STATUS_PROGRESS_LINE,
         PROP_STATUS_PROGRESS_RIBBON, PROP_STATUS_BESIDE_CAMERA,
-        PROP_STATUS_THICKNESS, PROP_STATUS_LINE_THICKNESS, PROP_STATUS_MARGIN_SIDE, PROP_STATUS_CHAPTER_LEFT_FORMAT
+        PROP_STATUS_HEIGHT, PROP_STATUS_LINE_THICKNESS, PROP_STATUS_TEXT_WIDTH, PROP_STATUS_LINE_WIDTH,
+        PROP_STATUS_CHAPTER_LEFT_FORMAT
     };
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         if (name == names[i])
@@ -241,9 +250,10 @@ void LVStatusBar::configure(const CRPropRef& props) {
     m_showsChapterMarks = props->getBoolDef(PROP_STATUS_CHAPTER_MARKS, true);
     m_showsRibbon = props->getBoolDef(PROP_STATUS_PROGRESS_RIBBON, true);
     m_goesBesideCamera = props->getBoolDef(PROP_STATUS_BESIDE_CAMERA, true);
-    m_sideMargin = std::max(props->getIntDef(PROP_STATUS_MARGIN_SIDE, 0), 0);
-    m_thickness = std::min(std::max(props->getIntDef(PROP_STATUS_THICKNESS, 100), 0), 1000);
+    m_height = std::min(std::max(props->getIntDef(PROP_STATUS_HEIGHT, USUAL_HEIGHT), 0), 1000);
     m_lineThickness = std::min(std::max(props->getIntDef(PROP_STATUS_LINE_THICKNESS, 100), 10), 1000);
+    m_textWidth = std::min(std::max(props->getIntDef(PROP_STATUS_TEXT_WIDTH, 100), 10), 100);
+    m_lineWidth = std::min(std::max(props->getIntDef(PROP_STATUS_LINE_WIDTH, 100), 10), 100);
 }
 
 bool LVStatusBar::setScreenShape(const LVScreenShape& shape) {
@@ -267,24 +277,32 @@ bool LVStatusBar::shows(Item item) const {
 
 // ------------------------------------------------------------------------- layout
 
-/// Where the text of the bar goes on one page
+/// From the left to the right
+struct LVStatusBar::Span
+{
+    int left;
+    int right;
+    int width() const {
+        return right - left;
+    }
+};
+
+/// Where the text of the bar and its line go on one page
 struct LVStatusBar::Row
 {
     /// Between the edge of the page and the text
     int offset;
     /// Between the edge of the page and the line that shows the progress
     int lineOffset;
-    int left;
-    int right;
+    /// What the shape of the screen leaves for the text
+    Span room;
+    /// What the reader wants of it
+    Span text;
+    Span line;
     /// What a camera takes out of the middle; empty if cutLeft == cutRight
     int cutLeft;
     int cutRight;
 };
-
-/// The empty space at one side of the text
-int LVStatusBar::padding(int em, double part) const {
-    return scaled(em, part * m_thickness / 100);
-}
 
 int LVStatusBar::lineThickness(int em) const {
     return m_lineThickness == 100 ? scaled(em, LINE_THICKNESS, 2) : scaled(em, LINE_THICKNESS * m_lineThickness / 100, 1);
@@ -302,28 +320,42 @@ int LVStatusBar::cornerEnd(LVScreenShape::Corner corner, int y, bool isTop, bool
     return isLeft ? (int)ceil(corner.x - dx) : (int)floor(corner.x + dx);
 }
 
-LVStatusBar::Row LVStatusBar::layOutPage(const View& view, int pageNumber, int em) const {
+static bool isAtLeft(const lvRect& cutout, const lvRect& page) {
+    return cutout.right < page.left + page.width() / 3;
+}
+
+static bool isAtRight(const lvRect& cutout, const lvRect& page) {
+    return cutout.left > page.right - page.width() / 3;
+}
+
+/// If the cutout is at the same edge of the page as the bar, how far it reaches into the page
+static int depthOf(const lvRect& cutout, const lvRect& page, bool atTop) {
+    const bool isAtThisEdge = atTop ? cutout.top <= page.top : cutout.bottom >= page.bottom;
+    if (!isAtThisEdge)
+        return 0;
+    return atTop ? cutout.bottom - page.top : page.bottom - cutout.top;
+}
+
+/// How far from the edge the text and the line are, and what is cut out of the middle. Not how wide they are
+LVStatusBar::Row LVStatusBar::placePage(const View& view, int pageNumber, int em, int heightPercent) const {
     const lvRect& page = view.pages[pageNumber];
     const int height = scaled(em, ABOVE_BASELINE) + scaled(em, BELOW_BASELINE);
     const int gap = scaled(em, 0.5);
-    Row row;
-    row.offset = view.inset + padding(em, EDGE_PADDING);
-    row.left = page.left + view.marginLeft;
-    row.right = page.right - view.marginRight;
-    row.cutLeft = row.cutRight = 0;
+    int left = page.left + view.marginLeft;
+    int right = page.right - view.marginRight;
+    Row row = Row();
+    row.offset = view.inset + padding(em, EDGE_PADDING, heightPercent);
     int cutDepth = 0;
     for (size_t i = 0; i < m_shape.cutouts.size(); i++) {
         const lvRect& cutout = m_shape.cutouts[i];
-        const bool isAtThisEdge = view.atTop ? cutout.top <= page.top : cutout.bottom >= page.bottom;
-        const int depth = view.atTop ? cutout.bottom - page.top : page.bottom - cutout.top;
-        if (!isAtThisEdge || depth <= row.offset || cutout.right <= row.left || cutout.left >= row.right)
+        const int depth = depthOf(cutout, page, view.atTop);
+        if (depth <= row.offset || cutout.right <= left || cutout.left >= right)
             continue;
-        const int third = page.width() / 3;
-        const bool hasRoomBeside = cutout.left - row.left >= MIN_GROUP_EMS * em && row.right - cutout.right >= MIN_GROUP_EMS * em;
-        if (cutout.right < page.left + third) {
-            row.left = cutout.right + gap;
-        } else if (cutout.left > page.right - third) {
-            row.right = cutout.left - gap;
+        const bool hasRoomBeside = cutout.left - left >= MIN_GROUP_EMS * em && right - cutout.right >= MIN_GROUP_EMS * em;
+        if (isAtLeft(cutout, page)) {
+            left = cutout.right + gap;
+        } else if (isAtRight(cutout, page)) {
+            right = cutout.left - gap;
         } else if ((m_slots[CENTER].empty() || m_goesBesideCamera) && hasRoomBeside) {
             row.cutLeft = cutout.left - gap;
             row.cutRight = cutout.right + gap;
@@ -336,20 +368,36 @@ LVStatusBar::Row LVStatusBar::layOutPage(const View& view, int pageNumber, int e
         row.offset = std::max(row.offset, (depth - height) / 2);
     }
     // The text can go around a camera, but not the line
-    row.lineOffset = std::max(row.offset + height + padding(em, LINE_GAP), cutDepth);
+    row.lineOffset = std::max(row.offset + height + padding(em, LINE_GAP, heightPercent), cutDepth);
     return row;
 }
 
-LVStatusBar::Row LVStatusBar::layOut(const View& view, int pageNumber, int em) const {
-    Row row = layOutPage(view, pageNumber, em);
-    // Two pages have their text at the same height
+/// The same, but two pages have their text at the same height
+LVStatusBar::Row LVStatusBar::place(const View& view, int pageNumber, int em, int heightPercent) const {
+    Row row = placePage(view, pageNumber, em, heightPercent);
     for (int i = 0; i < view.pageCount; i++) {
-        const Row other = layOutPage(view, i, em);
+        const Row other = placePage(view, i, em, heightPercent);
         row.offset = std::max(row.offset, other.offset);
         row.lineOffset = std::max(row.lineOffset, other.lineOffset);
     }
+    return row;
+}
+
+/// What the margins, the corners, and cameras near a corner leave for something this far from the edge of the page
+LVStatusBar::Span LVStatusBar::roomAt(const View& view, int pageNumber, int em, int offset) const {
     const lvRect& page = view.pages[pageNumber];
-    const int y = view.atTop ? page.top + row.offset : page.bottom - row.offset;
+    const int gap = scaled(em, 0.5);
+    Span room = { page.left + view.marginLeft, page.right - view.marginRight };
+    for (size_t i = 0; i < m_shape.cutouts.size(); i++) {
+        const lvRect& cutout = m_shape.cutouts[i];
+        if (depthOf(cutout, page, view.atTop) <= offset || cutout.right <= room.left || cutout.left >= room.right)
+            continue;
+        if (isAtLeft(cutout, page))
+            room.left = cutout.right + gap;
+        else if (isAtRight(cutout, page))
+            room.right = cutout.left - gap;
+    }
+    const int y = view.atTop ? page.top + offset : page.bottom - offset;
     const int clearance = scaled(em, EDGE_PADDING);
     for (int i = 0; i < LVScreenShape::CORNER_COUNT; i++) {
         const LVScreenShape::Corner& corner = m_shape.corners[i];
@@ -360,15 +408,42 @@ LVStatusBar::Row LVStatusBar::layOut(const View& view, int pageNumber, int em) c
             continue;
         const int end = cornerEnd(corner, y, isTop, isLeft);
         if (isLeft)
-            row.left = std::max(row.left, end + clearance);
+            room.left = std::max(room.left, end + clearance);
         else
-            row.right = std::min(row.right, end - clearance);
+            room.right = std::min(room.right, end - clearance);
     }
-    if (pageNumber == 0)
-        row.left += m_sideMargin;
-    if (pageNumber == view.pageCount - 1)
-        row.right -= m_sideMargin;
-    row.right = std::max(row.right, row.left);
+    room.right = std::max(room.right, room.left);
+    return room;
+}
+
+LVStatusBar::Row LVStatusBar::layOut(const View& view, int pageNumber, int em) const {
+    const lvRect& page = view.pages[pageNumber];
+    int total = 0;
+    for (int i = 0; i < view.pageCount; i++)
+        total += std::max(view.pages[i].width() - view.marginLeft - view.marginRight, 0);
+    // Over two pages the bar is one, so only its outer ends move
+    const auto narrowed = [&](Span span, int percent) {
+        const int inset = total * (100 - percent) / 200;
+        if (pageNumber == 0)
+            span.left = std::max(span.left, page.left + view.marginLeft + inset);
+        if (pageNumber == view.pageCount - 1)
+            span.right = std::min(span.right, page.right - view.marginRight - inset);
+        span.right = std::max(span.right, span.left);
+        return span;
+    };
+
+    Row row = place(view, pageNumber, em, m_height);
+    // There is more room further from round corners, but a higher bar must not become wider. So the line has the
+    // room of the lowest bar. The text would lose too much by that, and only has that of the usual one
+    const int textOffset = place(view, pageNumber, em, std::min(m_height, USUAL_HEIGHT)).offset;
+    const int lineOffset = place(view, pageNumber, em, 0).lineOffset;
+    row.room = roomAt(view, pageNumber, em, std::min(textOffset, row.offset));
+    row.text = narrowed(row.room, m_textWidth);
+    row.line = narrowed(roomAt(view, pageNumber, em, std::min(lineOffset, row.lineOffset)), m_lineWidth);
+    if (row.cutRight > row.cutLeft) {
+        row.text.left = std::min(row.text.left, std::max(row.room.left, row.cutLeft - MIN_GROUP_EMS * em));
+        row.text.right = std::max(row.text.right, std::min(row.room.right, row.cutRight + MIN_GROUP_EMS * em));
+    }
     return row;
 }
 
@@ -379,7 +454,7 @@ int LVStatusBar::getHeight(const View& view, const LVFontRef& font) const {
     const Row row = layOut(view, 0, em);
     const int end = m_showsProgress ? row.lineOffset + lineHeight(em)
                                     : row.offset + scaled(em, ABOVE_BASELINE) + scaled(em, BELOW_BASELINE);
-    return end - view.inset + padding(em, PAGE_PADDING);
+    return end - view.inset + padding(em, PAGE_PADDING, m_height);
 }
 
 // ------------------------------------------------------------------------- text
@@ -551,35 +626,35 @@ void LVStatusBar::drawPieces(LVDrawBuf& buf, const Pieces& pieces, int x, int ba
 
 // ------------------------------------------------------------------------- drawing
 
-void LVStatusBar::drawProgress(LVDrawBuf& buf, const Row& row, int y, bool atTop, int em, double from, double to,
+void LVStatusBar::drawProgress(LVDrawBuf& buf, const Span& line, int y, bool atTop, int em, double from, double to,
                                const Content& content, const Colors& colors) const {
     const int thickness = lineThickness(em);
     const int height = lineHeight(em);
-    const int width = row.right - row.left;
+    const int width = line.width();
     if (width <= 0 || to <= from)
         return;
     const lUInt32 readColor = mixColors(colors.ink, colors.paper, READ_TONE);
     const lUInt32 unreadColor = mixColors(colors.ink, colors.paper, SOFT_TONE);
     // This page may only show a part of the line: the left or the right half
     const double local = (content.progress - from) / (to - from);
-    const int readEnd = row.left + (int)lround(std::min(std::max(local, 0.0), 1.0) * width);
+    const int readEnd = line.left + (int)lround(std::min(std::max(local, 0.0), 1.0) * width);
     // Chapters begin at a longer mark, like the longer edges of the scrubber
     const int lineTop = y + (height - thickness) / 2;
-    buf.FillRect(row.left, lineTop, readEnd, lineTop + thickness, readColor);
-    buf.FillRect(readEnd, lineTop, row.right, lineTop + thickness, unreadColor);
+    buf.FillRect(line.left, lineTop, readEnd, lineTop + thickness, readColor);
+    buf.FillRect(readEnd, lineTop, line.right, lineTop + thickness, unreadColor);
     if (showsChapterMarks()) {
         const int markWidth = scaled(em, LINE_THICKNESS * 2 / 3, 1);
         for (size_t i = 0; i < content.chapters.size(); i++) {
             const double at = (content.chapters[i] - from) / (to - from);
             if (at < 0 || at > 1)
                 continue;
-            const int x = row.left + (int)lround(at * (width - markWidth));
+            const int x = line.left + (int)lround(at * (width - markWidth));
             buf.FillRect(x, y, x + markWidth, y + height, x < readEnd ? readColor : unreadColor);
         }
     }
     if (m_showsRibbon && local >= 0 && local <= 1) {
         const double half = std::max(em * RIBBON_WIDTH, 4.0) / 2;
-        drawRibbon(buf, std::min(std::max((double)readEnd, row.left + half), row.right - half), y, height, atTop, em, colors.accent);
+        drawRibbon(buf, std::min(std::max((double)readEnd, line.left + half), line.right - half), y, height, atTop, em, colors.accent);
     }
 }
 
@@ -607,18 +682,33 @@ void LVStatusBar::draw(LVDrawBuf& buf, const View& view, int pageNumber, const C
         pieces[RIGHT] = makePieces(RIGHT, content, font);
 
     // Long names get what the rest leaves. Beside a camera each group has its own side of it
+    Span text = row.text;
     const bool isCut = row.cutRight > row.cutLeft;
     if (isCut) {
-        moveCenterAside(pieces, row.cutLeft - row.left, row.right - row.cutRight, em);
-        fitPieces(&pieces[LEFT], 1, row.cutLeft - row.left, gap, font);
-        fitPieces(&pieces[RIGHT], 1, row.right - row.cutRight, gap, font);
+        moveCenterAside(pieces, row.cutLeft - text.left, text.right - row.cutRight, em);
+        fitPieces(&pieces[LEFT], 1, row.cutLeft - text.left, gap, font);
+        fitPieces(&pieces[RIGHT], 1, text.right - row.cutRight, gap, font);
     } else {
-        fitPieces(pieces, SLOT_COUNT, row.right - row.left, gap, font);
+        fitPieces(pieces, SLOT_COUNT, text.width(), gap, font);
     }
     int widths[SLOT_COUNT] = { 0, 0, 0 };
     for (int slot = 0; slot < SLOT_COUNT; slot++) {
         for (size_t i = 0; i < pieces[slot].size(); i++)
             widths[slot] += pieces[slot][i].gap + pieces[slot][i].width;
+    }
+    // Things like the clock can't be shortened. Rather than over each other they go outside of the width that was set
+    if (isCut) {
+        text.left = std::max(row.room.left, std::min(text.left, row.cutLeft - widths[LEFT]));
+        text.right = std::min(row.room.right, std::max(text.right, row.cutRight + widths[RIGHT]));
+    } else {
+        int needed = 0;
+        for (int slot = 0; slot < SLOT_COUNT; slot++)
+            needed += widths[slot] > 0 ? widths[slot] + (needed > 0 ? gap : 0) : 0;
+        if (needed > text.width()) {
+            text.left = std::max(row.room.left, text.left - (needed - text.width()) / 2);
+            text.right = std::min(row.room.right, text.left + needed);
+            text.left = std::max(row.room.left, text.right - needed);
+        }
     }
 
     LVDrawStateSaver saver(buf);
@@ -627,19 +717,19 @@ void LVStatusBar::draw(LVDrawBuf& buf, const View& view, int pageNumber, const C
     const lUInt32 textColor = legibleTone(colors.ink, colors.paper, TEXT_TONE);
     const lUInt32 softColor = mixColors(colors.ink, colors.paper, 0.5);
     const int baseline = textTop + above;
-    const int rightStart = row.right - widths[RIGHT];
+    const int rightStart = text.right - widths[RIGHT];
     // In the centre of the page, unless one of the others is in the way
     int centerStart = (page.left + page.right - widths[CENTER]) / 2;
-    const int centerEnd = pieces[RIGHT].empty() ? row.right : rightStart - gap;
+    const int centerEnd = pieces[RIGHT].empty() ? text.right : rightStart - gap;
     centerStart = std::min(centerStart, centerEnd - widths[CENTER]);
-    centerStart = std::max(centerStart, pieces[LEFT].empty() ? row.left : row.left + widths[LEFT] + gap);
-    drawPieces(buf, pieces[LEFT], row.left, baseline, content, font, textColor, softColor);
+    centerStart = std::max(centerStart, pieces[LEFT].empty() ? text.left : text.left + widths[LEFT] + gap);
+    drawPieces(buf, pieces[LEFT], text.left, baseline, content, font, textColor, softColor);
     drawPieces(buf, pieces[CENTER], centerStart, baseline, content, font, textColor, softColor);
     drawPieces(buf, pieces[RIGHT], rightStart, baseline, content, font, textColor, softColor);
 
     if (m_showsProgress) {
         const int y = view.atTop ? page.top + row.lineOffset : page.bottom - row.lineOffset - lineHeight(em);
-        drawProgress(buf, row, y, view.atTop, em, pageNumber / (double)view.pageCount, (pageNumber + 1) / (double)view.pageCount,
+        drawProgress(buf, row.line, y, view.atTop, em, pageNumber / (double)view.pageCount, (pageNumber + 1) / (double)view.pageCount,
                      content, colors);
     }
 }

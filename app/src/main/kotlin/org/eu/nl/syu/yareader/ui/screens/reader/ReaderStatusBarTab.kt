@@ -61,7 +61,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -91,6 +90,7 @@ private const val POSITION_BOTTOM = 2
 
 /** Nobody can tell finer steps apart. */
 private const val THICKNESS_STEP = 25
+private const val WIDTH_STEP = 5
 
 @get:StringRes
 private val StatusBarSlot.nameResId: Int
@@ -221,23 +221,23 @@ private fun Sizes(props: SRProperties, hasLine: Boolean, onCommit: (SRProperties
         }
     )
     PercentSlider(
-        R.string.status_bar_thickness, PropNames.Engine.PROP_STATUS_THICKNESS,
-        ReaderStyleLimits.STATUS_THICKNESS_PERCENT, props, onCommit
+        R.string.status_bar_text_width, PropNames.Engine.PROP_STATUS_TEXT_WIDTH,
+        ReaderStyleLimits.STATUS_TEXT_WIDTH_PERCENT, WIDTH_STEP, props, onCommit
+    )
+    PercentSlider(
+        R.string.status_bar_height, PropNames.Engine.PROP_STATUS_HEIGHT,
+        ReaderStyleLimits.STATUS_HEIGHT_PERCENT, THICKNESS_STEP, props, onCommit
     )
     if (hasLine) {
         PercentSlider(
+            R.string.status_bar_line_width, PropNames.Engine.PROP_STATUS_LINE_WIDTH,
+            ReaderStyleLimits.STATUS_LINE_WIDTH_PERCENT, WIDTH_STEP, props, onCommit
+        )
+        PercentSlider(
             R.string.status_bar_line_thickness, PropNames.Engine.PROP_STATUS_LINE_THICKNESS,
-            ReaderStyleLimits.STATUS_LINE_THICKNESS_PERCENT, props, onCommit
+            ReaderStyleLimits.STATUS_LINE_THICKNESS_PERCENT, THICKNESS_STEP, props, onCommit
         )
     }
-    val maxMargin = with(LocalDensity.current) { ReaderStyleLimits.MAX_STATUS_MARGIN_DP.dp.toPx() }
-    SizeSlider(
-        label = stringResource(R.string.status_bar_side_margin),
-        value = props.getInt(PropNames.Engine.PROP_STATUS_MARGIN_SIDE, 0).toFloat(),
-        range = 0f..maxMargin,
-        describe = { stringResource(R.string.format_number_px, it.roundToInt()) },
-        onSet = { onCommit { setInt(PropNames.Engine.PROP_STATUS_MARGIN_SIDE, it.roundToInt()) } }
-    )
 }
 
 @Composable
@@ -245,10 +245,11 @@ private fun PercentSlider(
     @StringRes labelResId: Int,
     property: String,
     range: IntRange,
+    step: Int,
     props: SRProperties,
     onCommit: (SRProperties.() -> Unit) -> Unit
 ) {
-    fun rounded(value: Float) = (value / THICKNESS_STEP).roundToInt() * THICKNESS_STEP
+    fun rounded(value: Float) = (value / step).roundToInt() * step
     SizeSlider(
         label = stringResource(labelResId),
         value = props.getInt(property, 100).toFloat(),

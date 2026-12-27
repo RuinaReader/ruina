@@ -73,10 +73,12 @@
 #define PROP_STATUS_PROGRESS_LINE       "window.status.progress.line"
 #define PROP_STATUS_PROGRESS_RIBBON     "window.status.progress.ribbon"
 #define PROP_STATUS_BESIDE_CAMERA       "window.status.beside.camera"
-// The empty space around the text and how thick the line is, in percents of what is usual
-#define PROP_STATUS_THICKNESS           "window.status.thickness"
+// The empty space above and below the text and how thick the line is, in percents of what is usual
+#define PROP_STATUS_HEIGHT              "window.status.thickness"
 #define PROP_STATUS_LINE_THICKNESS      "window.status.progress.thickness"
-#define PROP_STATUS_MARGIN_SIDE         "window.status.margin.side"
+// In percents of the space between the margins of the page
+#define PROP_STATUS_TEXT_WIDTH          "window.status.text.width"
+#define PROP_STATUS_LINE_WIDTH          "window.status.progress.width"
 #define PROP_STATUS_CHAPTER_LEFT_FORMAT "window.status.chapter.left.format" // "%d left"
 #define PROP_LANDSCAPE_PAGES      "window.landscape.pages"
 

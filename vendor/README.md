@@ -12,6 +12,7 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - The status bar of the reader: `lvstatusbar.h` and `lvstatusbar.cpp`, used by `lvdocview.cpp` in place of the old page header as soon as one of the `window.status.items.*` properties is set. Its tests are in `tests_statusbar.cpp`.
 - `LVDocView::setShownDetails` lets the app say which title and authors the status bar shows.
 - In the status bar, what is in the centre moves next to a camera there (`window.status.beside.camera`), and the ribbon on its line can be left out (`window.status.progress.ribbon`).
+- The text of the status bar and its line have their own widths (`window.status.text.width`, `window.status.progress.width`), and a higher bar (`window.status.thickness`) makes neither of them wider than usual.
 - The font of the page header is loaded as soon as its face or size changes, so that the pages are made for the right height.
 - With the 12-hour clock, midnight is 12:00 and not 0:00.
 

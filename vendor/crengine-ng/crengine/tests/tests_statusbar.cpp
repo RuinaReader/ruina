@@ -212,8 +212,9 @@ TEST_F(StatusBarTests, keepsClearOfCornersAndCamera) {
     };
     for (int atTop = 0; atTop < 2; atTop++) {
         for (int margin = 0; margin <= 50; margin += 25) {
-            for (size_t n = 0; n < 2 * sizeof(layouts) / sizeof(layouts[0]); n++) {
-                const size_t i = n / 2;
+            for (size_t n = 0; n < 6 * sizeof(layouts) / sizeof(layouts[0]); n++) {
+                const size_t i = n / 6;
+                m_props->setInt(PROP_STATUS_HEIGHT, (int)(n / 2 % 3) * 100);
                 m_props->setBool(PROP_STATUS_BESIDE_CAMERA, n % 2 != 0);
                 m_view.atTop = atTop != 0;
                 m_view.marginLeft = m_view.marginRight = margin;
@@ -270,23 +271,35 @@ TEST_F(StatusBarTests, alignsWithTheText) {
     EXPECT_EQ(WIDTH - m_view.marginRight, drawn.right);
 }
 
-TEST_F(StatusBarTests, addsTheMarginsOfTheReader) {
-    setItems("title", "", "page");
-    m_props->setInt(PROP_STATUS_MARGIN_SIDE, 30);
-    m_bar.configure(m_props);
-    draw();
-    EXPECT_EQ(m_view.marginLeft + 30, ink().left);
-    EXPECT_EQ(WIDTH - m_view.marginRight - 30, ink().right);
+TEST_F(StatusBarTests, textAndLineHaveTheirOwnWidths) {
+    const int room = WIDTH - m_view.marginLeft - m_view.marginRight;
+    static const int percents[][2] = { { 100, 100 }, { 100, 40 }, { 70, 100 }, { 80, 60 } };
+    m_bar.setScreenShape(LVScreenShape()); // corners may leave less
+    m_props->setBool(PROP_STATUS_CHAPTER_MARKS, false);
+    m_props->setBool(PROP_STATUS_PROGRESS_RIBBON, false);
+    for (int i = 0; i < 4; i++) {
+        m_props->setInt(PROP_STATUS_TEXT_WIDTH, percents[i][0]);
+        m_props->setInt(PROP_STATUS_LINE_WIDTH, percents[i][1]);
+        setItems("title", "", "page");
+        draw();
+        // The line is the last thing in the bar
+        const lvRect all = ink();
+        const lvRect line = inkIn(lvRect(0, all.bottom - 1, WIDTH, all.bottom));
+        const lvRect text = inkIn(lvRect(0, 0, WIDTH, all.bottom - 8));
+        EXPECT_NEAR(room * percents[i][0] / 100, text.width(), 4) << i;
+        EXPECT_NEAR(room * percents[i][1] / 100, line.width(), 1) << i;
+        EXPECT_NEAR(WIDTH / 2, (line.left + line.right) / 2, 1) << i;
+    }
 }
 
-TEST_F(StatusBarTests, isAsThickAsTheReaderLikes) {
+TEST_F(StatusBarTests, isAsHighAsTheReaderLikes) {
     setItems("clock", "title", "page");
     static const int percents[] = { 0, 100, 200, 400 };
     for (int atTop = 0; atTop < 2; atTop++) {
         m_view.atTop = atTop != 0;
         int previous = 0;
         for (int i = 0; i < 4; i++) {
-            m_props->setInt(PROP_STATUS_THICKNESS, percents[i]);
+            m_props->setInt(PROP_STATUS_HEIGHT, percents[i]);
             m_bar.configure(m_props);
             const int height = m_bar.getHeight(m_view, m_font);
             EXPECT_GT(height, previous) << percents[i];
@@ -320,6 +333,67 @@ TEST_F(StatusBarTests, needsNoRoomForTheCameraAtTheOtherEdge) {
     const int withCamera = m_bar.getHeight(m_view, m_font);
     m_view.atTop = false;
     EXPECT_LT(m_bar.getHeight(m_view, m_font), withCamera);
+}
+
+/// Even though there is more room further from the round corners, or below a camera next to one
+TEST_F(StatusBarTests, higherBarHasTheSameWidths) {
+    static const int percents[] = { 0, 100, 200, 400 };
+    m_view.marginLeft = m_view.marginRight = 0;
+    for (int hasCornerCamera = 0; hasCornerCamera < 2; hasCornerCamera++) {
+        m_shape.cutouts.clear();
+        if (hasCornerCamera)
+            m_shape.cutouts.push_back(lvRect(90, 0, 140, 60));
+        m_bar.setScreenShape(m_shape);
+        for (int atTop = 0; atTop < 2; atTop++) {
+            m_view.atTop = atTop != 0;
+            lvRect lines[4];
+            lvRect texts[4];
+            for (int i = 0; i < 4; i++) {
+                m_props->setInt(PROP_STATUS_HEIGHT, percents[i]);
+                m_props->setBool(PROP_STATUS_PROGRESS_LINE, true);
+                setItems("", "", "");
+                draw();
+                lines[i] = ink();
+                EXPECT_EQ(0, hiddenInk()) << percents[i];
+                m_props->setBool(PROP_STATUS_PROGRESS_LINE, false);
+                setItems("clock", "", "page");
+                draw();
+                texts[i] = ink();
+                EXPECT_EQ(0, hiddenInk()) << percents[i];
+            }
+            for (int i = 1; i < 4; i++) {
+                EXPECT_EQ(lines[0].left, lines[i].left) << percents[i];
+                EXPECT_EQ(lines[0].right, lines[i].right) << percents[i];
+            }
+            // Below the usual height the corners may leave less
+            for (int i = 2; i < 4; i++) {
+                EXPECT_EQ(texts[1].left, texts[i].left) << percents[i];
+                EXPECT_EQ(texts[1].right, texts[i].right) << percents[i];
+            }
+        }
+    }
+}
+
+/// Things that can't be shortened don't cover each other or the camera in a narrow bar
+TEST_F(StatusBarTests, narrowTextStaysReadable) {
+    m_props->setBool(PROP_STATUS_PROGRESS_LINE, false);
+    for (int hasCamera = 0; hasCamera < 2; hasCamera++) {
+        if (!hasCamera)
+            m_shape.cutouts.clear();
+        else
+            m_shape.cutouts.push_back(lvRect(515, 0, 566, 94));
+        m_bar.setScreenShape(m_shape);
+        int groups[2];
+        for (int i = 0; i < 2; i++) {
+            m_props->setInt(PROP_STATUS_TEXT_WIDTH, i == 0 ? 100 : 10);
+            setItems("clock,battery,battery.percent", "", "page,percent,chapter.left");
+            draw();
+            const lvRect drawn = ink();
+            EXPECT_EQ(0, hiddenInk());
+            groups[i] = countGroups(drawn.top, drawn.bottom, 12);
+        }
+        EXPECT_EQ(groups[0], groups[1]);
+    }
 }
 
 /// The room at both sides of the camera is not left empty because of a title in the centre

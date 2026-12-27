@@ -31,7 +31,8 @@ object ReaderStyleLimits {
     // Smaller can't be read, and larger is a title and not a status bar
     const val MIN_STATUS_FONT_SIZE_PT = 4f
     const val MAX_STATUS_FONT_SIZE_PT = 12f
-    val STATUS_THICKNESS_PERCENT = 0..400
+    val STATUS_HEIGHT_PERCENT = 0..400
     val STATUS_LINE_THICKNESS_PERCENT = 25..500
-    const val MAX_STATUS_MARGIN_DP = 64
+    val STATUS_TEXT_WIDTH_PERCENT = 30..100
+    val STATUS_LINE_WIDTH_PERCENT = 10..100
 }
