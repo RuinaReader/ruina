@@ -144,7 +144,7 @@ internal fun HomeScreen(
     val newBooks = remember(allBooks, book, showsNew) {
         if (!showsNew) return@remember emptyList()
         // The database counts up
-        allBooks.filter { (it.readFraction ?: 0f) <= 0f && it.readingStatus != BookInfo.ReadingStatus.DONE && it.id != book?.id && !it.isGhostBook }
+        allBooks.filter { (it.readFraction ?: 0f) <= 0f && it.readingStatus != BookInfo.ReadingStatus.DONE && it.id != book?.id && !it.isGhostBook && !it.isEncrypted }
             .sortedByDescending { it.id ?: 0L }.take(12)
     }
 
