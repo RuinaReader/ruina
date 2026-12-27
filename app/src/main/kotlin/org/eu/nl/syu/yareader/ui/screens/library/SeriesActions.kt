@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -248,24 +249,52 @@ internal fun SeriesActionDialogs(
                 onDeleteBooks(books)
                 onDone(null)
             },
-            isReady = books.isNotEmpty()
+            isReady = books.isNotEmpty(),
+            isDestructive = true,
+            // Whoever only wants to take the books apart may look for it here
+            alternative = stringResource(R.string.series_delete_disband),
+            onAlternative = { viewModel.disbandSeries(seriesName) { finish(it, null) } }
         )
     }
 }
 
+/** @param alternative a safer way to what the user may have meant, as the button that stands out most. */
 @Composable
 private fun ConfirmDialog(
-    title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit, isReady: Boolean = true
+    title: String,
+    text: String,
+    confirm: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    isReady: Boolean = true,
+    isDestructive: Boolean = false,
+    alternative: String? = null,
+    onAlternative: () -> Unit = {}
 ) {
     // Until it is done the dialog is still there, but it must not be done twice
     var isConfirmed by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text(text)
+                if (alternative != null) {
+                    FilledTonalButton(
+                        enabled = !isConfirmed,
+                        onClick = {
+                            isConfirmed = true
+                            onAlternative()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(alternative, textAlign = TextAlign.Center) }
+                }
+            }
+        },
         confirmButton = {
             TextButton(
                 enabled = isReady && !isConfirmed,
+                colors = if (isDestructive) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error) else ButtonDefaults.textButtonColors(),
                 onClick = {
                     isConfirmed = true
                     onConfirm()

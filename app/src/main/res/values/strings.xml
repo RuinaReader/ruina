@@ -973,6 +973,7 @@
         <item quantity="one">%1$d book will be deleted, with its file, bookmarks and reading history.</item>
         <item quantity="other">%1$d books will be deleted, with their files, bookmarks and reading history.</item>
     </plurals>
+    <string name="series_delete_disband">Keep books, just disband</string>
     <string name="series_icon">Change icon</string>
     <string name="series_icon_title">Choose an icon</string>
     <string name="series_icon_from_phone">Choose a picture</string>
