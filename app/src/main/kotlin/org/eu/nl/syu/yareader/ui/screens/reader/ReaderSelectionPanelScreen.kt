@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.ui.screens.reader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -109,11 +110,15 @@ fun ReaderSelectionPanelScreen(
             val extensionActions = rememberExtensionActions(ExtensionPlace.SELECTION)
             if (extensionActions.isNotEmpty()) {
                 // One row, however many there are: the panel lies on the page
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    for (button in extensionActions) {
-                        SelectionTool(Icons.Outlined.Extension, button.title, Modifier.width(112.dp)) {
-                            onExtensionAction(button)
-                            onCancel()
+                BoxWithConstraints {
+                    // Below the others. If there are more, a part of the next one shows that the row goes on
+                    val width = if (extensionActions.size <= 3) maxWidth / 3 else maxWidth / 3.4f
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        for (button in extensionActions) {
+                            SelectionTool(Icons.Outlined.Extension, button.title, Modifier.width(width), maxLines = 2) {
+                                onExtensionAction(button)
+                                onCancel()
+                            }
                         }
                     }
                 }
@@ -140,7 +145,7 @@ fun ReaderSelectionPanelScreen(
 }
 
 @Composable
-private fun SelectionTool(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun SelectionTool(icon: ImageVector, label: String, modifier: Modifier, maxLines: Int = 1, onClick: () -> Unit) {
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
@@ -150,6 +155,6 @@ private fun SelectionTool(icon: ImageVector, label: String, modifier: Modifier, 
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     }
 }

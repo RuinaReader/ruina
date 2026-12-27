@@ -356,7 +356,7 @@ internal fun ExtensionDetailsScreen(
                         }
                     }
                 ) {
-                    Text(stringResource(R.string.delete))
+                    Text(stringResource(R.string.extension_remove_button))
                 }
             },
             dismissButton = {

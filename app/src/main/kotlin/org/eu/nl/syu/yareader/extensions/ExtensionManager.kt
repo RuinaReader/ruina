@@ -273,7 +273,7 @@ class ExtensionManager private constructor(private val context: Context) {
                 withScript(extensionId) { it.runAction(actionId, input) }
             } catch (e: ExtensionScriptException) {
                 log.error("$extensionId: action $actionId failed", e)
-                Toast.makeText(context, texts().getString(R.string.extension_action_failed, name, messageOf(e)), Toast.LENGTH_LONG).show()
+                _message.value = ExtensionMessage(name, texts().getString(R.string.extension_action_failed), messageOf(e).orEmpty())
             }
         }
     }

@@ -72,7 +72,7 @@
     <string name="extension_text_copied">Скопировано</string>
 
     <string name="extension_error_remove">Не удалось удалить расширение.</string>
-    <string name="extension_action_failed">Ошибка в расширении «%1$s»: %2$s</string>
+    <string name="extension_action_failed">Ошибка в расширении</string>
     <string name="extension_no_app">Для этого нет приложения</string>
     <string name="extension_replace_title">Заменить «%1$s»?</string>
     <string name="extension_replace_button">Заменить</string>

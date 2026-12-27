@@ -72,8 +72,7 @@ YAReader is an Android e-book reader app built with Kotlin, Jetpack Compose, and
   redeeming of download tickets such as Adobe `.acsm`
 - Scripts run in a sandboxed WebView; see `EXTENSIONS.md`
 - **No code for any particular DRM scheme or shop belongs in the app.** The app detects that a book
-  is encrypted and asks the extensions to remove it; the schemes live in `samples/extensions/dedrm`
-  and the Adobe protocol in `samples/extensions/deacsm`
+  is encrypted and asks the extensions to remove it. Extensions for a scheme or a shop are not a part of this repository
 - The app holds `android.permission.INTERNET` **only** so that an extension declaring `network` can
   use it. Nothing in the app itself makes a request. `runtime.js` strips the browser's own
   interfaces from the page, because WebRTC ignores `blockNetworkLoads`

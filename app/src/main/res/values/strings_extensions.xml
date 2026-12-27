@@ -29,6 +29,7 @@
     <string name="extension_ability_books">Read encrypted books and write decrypted copies</string>
     <string name="extension_ability_tickets">Get books for download tickets, such as .acsm files</string>
     <string name="extension_ability_network">Use the internet</string>
+    <string name="extension_uses_internet">Can use the internet</string>
     <string name="extension_ability_none">Only runs its own settings and actions here</string>
     <string name="extension_internet_note">This extension can use the internet. Whatever it can see here, and the files you choose in its settings, it can also send to:</string>
     <string name="extension_downloads_note">It can also download the file of a book from the servers below. The script only learns whether that worked, but the address it asks for can carry some text to them:</string>
@@ -42,7 +43,8 @@
     <string name="extension_trust_warning">Install only extensions from people you trust.</string>
 
     <string name="extension_error_invalid_title">Invalid extension</string>
-    <string name="extension_error_invalid_message">This file isn\'t an extension that YAReader can use.</string>
+    <string name="extension_error_invalid_message">This file isn\'t an extension that YAReader can use. It may be damaged, or it may be something else.</string>
+    <string name="extension_error_detail">For the author of the extension: %1$s</string>
     <string name="extension_error_read_title">Couldn\'t open file</string>
     <string name="extension_error_read_message">The extension file couldn\'t be read.</string>
     <string name="extension_error_install_title">Couldn\'t install extension</string>
@@ -67,12 +69,13 @@
     <string name="extension_reset_confirm_title">Reset settings?</string>
     <string name="extension_reset_confirm_message">Restore all settings of %1$s to their defaults?</string>
     <string name="extension_remove">Remove extension</string>
+    <string name="extension_remove_button">Remove</string>
     <string name="extension_remove_confirm_title">Remove extension?</string>
     <string name="extension_remove_confirm_message">Remove %1$s? Its settings and stored data will be deleted too.</string>
     <string name="extension_text_copied">Copied</string>
 
     <string name="extension_error_remove">The extension couldn\'t be removed.</string>
-    <string name="extension_action_failed">%1$s didn\'t work: %2$s</string>
+    <string name="extension_action_failed">That didn\'t work</string>
     <string name="extension_no_app">There is no app for this</string>
     <string name="extension_replace_title">Replace %1$s?</string>
     <string name="extension_replace_button">Replace</string>

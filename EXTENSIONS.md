@@ -6,8 +6,6 @@ An extension is a zip file with the ending `.yarx`. It has a `manifest.json` tha
 
 - `quotes` copies and shares selected text as a quote, with settings for its look
 - `speech` changes sentences before they are read aloud
-- `dedrm` removes the encryption from books that you own, with your own key
-- `deacsm` redeems an Adobe `.acsm` download ticket for the book it stands for
 
 Pack a folder with `tools/pack-extension.sh samples/extensions/quotes`.
 

@@ -19,9 +19,15 @@
 package org.eu.nl.syu.yareader.ui.screens.settings.extensions
 
 import android.content.ActivityNotFoundException
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,12 +37,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -262,57 +269,25 @@ internal fun ExtensionsScreen(
         }
     }
 
-    ChapterScreen(
-        title = stringResource(R.string.extensions_title),
-        onBack = onBack,
-        showIncognitoStrip = showIncognitoStrip
-    ) {
-        val currentExtensions = extensions
-        if (currentExtensions == null) {
-            item(key = "loading") {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-            return@ChapterScreen
-        }
-
-        item(key = "install") {
-            ClickablePreference(
-                title = stringResource(R.string.extensions_install_from_file),
-                summary = stringResource(R.string.extensions_install_from_file_summary),
-                enabled = !isPickerOpen && step == null,
-                onClick = ::openFilePicker
-            )
-        }
-
-        if (currentExtensions.isEmpty()) {
-            item(key = "empty") {
-                EmptyExtensionsState(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = CHAPTER_MARGIN, vertical = 32.dp)
-                )
-            }
+    val asking = step as? ExtensionInstallViewModel.Step.Asking
+    AnimatedContent(
+        targetState = asking?.offer,
+        transitionSpec = {
+            val side = if (targetState != null) 1 else -1
+            slideInHorizontally(tween(220)) { it * side } togetherWith slideOutHorizontally(tween(220)) { -it * side }
+        },
+        label = "extension offer"
+    ) { offer ->
+        if (offer != null) {
+            ExtensionOfferPage(offer, asking?.isInstalling == true, showIncognitoStrip, installer::install, installer::cancel)
         } else {
-            item(key = "installed_header") {
-                ChapterSection(stringResource(R.string.extensions_installed))
-            }
-            items(currentExtensions, key = { it.id }) { extension ->
-                ExtensionRow(
-                    extension = extension,
-                    onOpen = { onOpen(extension.id) },
-                    onCheckedChange = { enabled -> manager.setEnabled(extension.id, enabled) }
-                )
-            }
+            ExtensionList(extensions, isPickerOpen || step != null, showIncognitoStrip, ::openFilePicker, onOpen, manager::setEnabled, onBack)
         }
     }
 
     when (val current = step) {
-        null -> Unit
+        // The offer has a page of its own
+        null, is ExtensionInstallViewModel.Step.Asking -> Unit
         is ExtensionInstallViewModel.Step.Reading -> AlertDialog(
             onDismissRequest = installer::cancel,
             properties = DialogProperties(dismissOnClickOutside = false),
@@ -332,20 +307,86 @@ internal fun ExtensionsScreen(
                 TextButton(onClick = installer::cancel) { Text(stringResource(R.string.cancel)) }
             }
         )
-        is ExtensionInstallViewModel.Step.Asking -> ExtensionOfferDialog(
-            offer = current.offer,
-            isInstalling = current.isInstalling,
-            onConfirm = installer::install,
-            onDismiss = installer::cancel
-        )
         is ExtensionInstallViewModel.Step.Failed -> AlertDialog(
             onDismissRequest = installer::cancel,
             title = { Text(stringResource(current.title)) },
-            text = current.message?.let { { Text(listOfNotNull(stringResource(it), current.detail).joinToString("\n\n")) } },
+            text = current.message?.let { message ->
+                {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(message))
+                        current.detail?.let {
+                            Text(
+                                text = stringResource(R.string.extension_error_detail, it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = installer::cancel) { Text(stringResource(R.string.close)) }
             }
         )
+    }
+}
+
+@Composable
+private fun ExtensionList(
+    extensions: List<InstalledExtension>?,
+    isInstalling: Boolean,
+    showIncognitoStrip: Boolean,
+    onInstall: () -> Unit,
+    onOpen: (extensionId: String) -> Unit,
+    onSetEnabled: (extensionId: String, isEnabled: Boolean) -> Unit,
+    onBack: () -> Unit
+) {
+    ChapterScreen(
+        title = stringResource(R.string.extensions_title),
+        onBack = onBack,
+        showIncognitoStrip = showIncognitoStrip
+    ) {
+        if (extensions == null) {
+            item(key = "loading") {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+            return@ChapterScreen
+        }
+
+        item(key = "install") {
+            ClickablePreference(
+                title = stringResource(R.string.extensions_install_from_file),
+                summary = stringResource(R.string.extensions_install_from_file_summary),
+                enabled = !isInstalling,
+                onClick = onInstall
+            )
+        }
+
+        if (extensions.isEmpty()) {
+            item(key = "empty") {
+                EmptyExtensionsState(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CHAPTER_MARGIN, vertical = 32.dp)
+                )
+            }
+        } else {
+            item(key = "installed_header") {
+                ChapterSection(stringResource(R.string.extensions_installed))
+            }
+            items(extensions, key = { it.id }) { extension ->
+                ExtensionRow(
+                    extension = extension,
+                    onOpen = { onOpen(extension.id) },
+                    onCheckedChange = { enabled -> onSetEnabled(extension.id, enabled) }
+                )
+            }
+        }
     }
 }
 
@@ -415,6 +456,21 @@ private fun ExtensionRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (ExtensionPermission.NETWORK in manifest.permissions) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Language,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.extension_uses_internet),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
         }
         Switch(
             checked = extension.isEnabled,
@@ -424,12 +480,14 @@ private fun ExtensionRow(
     }
 }
 
+/** What an extension is and can do, before it is installed. */
 @Composable
-private fun ExtensionOfferDialog(
+private fun ExtensionOfferPage(
     offer: ExtensionOffer,
     isInstalling: Boolean,
+    showIncognitoStrip: Boolean,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onBack: () -> Unit
 ) {
     val manifest = offer.manifest
     val installed = offer.installed
@@ -438,106 +496,79 @@ private fun ExtensionOfferDialog(
     val author = manifest.author?.takeIf { it.isNotBlank() }
     // The id is the same, but it may still be something else
     val isOther = installed != null && (installed.name != manifest.name || installed.author != manifest.author)
+    val isReplacing = installed != null && (isOther || installed.version == manifest.version)
+    val version = if (installed != null && installed.version != manifest.version) {
+        stringResource(R.string.extension_update_version, installed.version, manifest.version)
+    } else {
+        stringResource(R.string.extension_version_only, manifest.version)
+    }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(
-                    when {
-                        installed == null -> R.string.extension_install_title
-                        isOther || installed.version == manifest.version -> R.string.extension_replace_title
-                        else -> R.string.extension_update_title
-                    },
-                    installed?.name?.get() ?: name
-                )
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+    BackHandler(onBack = onBack)
+    ChapterScreen(
+        title = stringResource(
+            when {
+                installed == null -> R.string.extension_install_title
+                isReplacing -> R.string.extension_replace_title
+                else -> R.string.extension_update_title
+            },
+            installed?.name?.get() ?: name
+        ),
+        subtitle = listOfNotNull(version, author?.let { stringResource(R.string.extension_author, it) }).joinToString(" · "),
+        onBack = onBack,
+        showIncognitoStrip = showIncognitoStrip,
+        bar = {
+            Row(
+                modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (isOther) {
+                TextButton(enabled = !isInstalling, onClick = onBack) { Text(stringResource(R.string.cancel)) }
+                Button(enabled = !isInstalling, onClick = onConfirm, shape = MaterialTheme.shapes.small) {
+                    if (isInstalling) {
+                        CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp).size(16.dp), strokeWidth = 2.dp)
+                    }
                     Text(
-                        text = stringResource(R.string.extension_replaced_by, name),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        stringResource(
+                            when {
+                                installed == null -> R.string.extension_install_button
+                                isReplacing -> R.string.extension_replace_button
+                                else -> R.string.extension_update_button
+                            }
+                        )
                     )
                 }
-                // Not a choice: a button for it could be pressed without reading, and the files would go where the key can
-                if (offer.droppedFiles.isNotEmpty()) {
-                    Text(
-                        text = stringResource(
-                            R.string.extension_files_dropped,
-                            offer.droppedFiles.joinToString(", ") { "“${it.title.get()}”" }
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                Text(
-                    text = if (installed != null) {
-                        stringResource(R.string.extension_update_version, installed.version, manifest.version)
-                    } else {
-                        stringResource(R.string.extension_version_only, manifest.version)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (author != null) {
-                    Text(
-                        text = stringResource(R.string.extension_author, author),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.extension_abilities_heading),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                ExtensionAbilitiesList(manifest = manifest, previous = installed)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = stringResource(R.string.extension_trust_warning),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                // Below what the extension can do, so that a long text can't hide that
-                if (description != null) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !isInstalling, onClick = onConfirm) {
-                if (isInstalling) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.padding(end = 8.dp).size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                }
-                Text(
-                    stringResource(
-                        when {
-                            installed == null -> R.string.extension_install_button
-                            isOther || installed.version == manifest.version -> R.string.extension_replace_button
-                            else -> R.string.extension_update_button
-                        }
-                    )
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !isInstalling, onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
             }
         }
+    ) {
+        if (isOther) {
+            item(key = "other") { OfferText(stringResource(R.string.extension_replaced_by, name), isWarning = true) }
+        }
+        // Not a choice: a button for it could be pressed without reading, and the files would go where the key can
+        if (offer.droppedFiles.isNotEmpty()) {
+            item(key = "files") {
+                val files = offer.droppedFiles.joinToString(", ") { "“${it.title.get()}”" }
+                OfferText(stringResource(R.string.extension_files_dropped, files), isWarning = true)
+            }
+        }
+        item(key = "abilities_header") { ChapterSection(stringResource(R.string.extension_abilities_heading)) }
+        item(key = "abilities") {
+            ExtensionAbilitiesList(manifest, installed, Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 4.dp))
+        }
+        item(key = "trust") {
+            HorizontalDivider(Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            OfferText(stringResource(R.string.extension_trust_warning))
+        }
+        // Below what the extension can do, so that a long text can't hide that
+        if (description != null) item(key = "description") { OfferText(description) }
+    }
+}
+
+@Composable
+private fun OfferText(text: String, isWarning: Boolean = false) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 6.dp),
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
