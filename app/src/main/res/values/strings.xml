@@ -908,7 +908,9 @@
 
     <!-- The menu and the text settings of the reader -->
     <string name="reader_text_settings">Text</string>
-    <string name="reader_add_bookmark">Bookmark page</string>
+    <!-- Two buttons of one menu: the first adds one, and has to fit in one line. The second shows them all -->
+    <string name="reader_add_bookmark">Bookmark</string>
+    <string name="reader_see_bookmarks">See bookmarks</string>
     <string name="reader_paper_white">White</string>
     <string name="reader_paper_cream">Cream</string>
     <string name="reader_paper_sepia">Sepia</string>

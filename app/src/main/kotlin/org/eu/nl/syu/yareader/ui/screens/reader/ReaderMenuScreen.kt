@@ -111,7 +111,7 @@ internal fun ReaderMenuScreen(
     val others = listOfNotNull(
         listOf(
             ReaderMenuAction(stringResource(R.string.action_search), Icons.Outlined.Search, onSearch),
-            ReaderMenuAction(stringResource(R.string.action_bookmarks), Icons.Outlined.Bookmarks, onBookmarks),
+            ReaderMenuAction(stringResource(R.string.reader_see_bookmarks), Icons.Outlined.Bookmarks, onBookmarks),
             ReaderMenuAction(stringResource(R.string.action_select_text), Icons.Outlined.SelectAll, onStartSelection),
             ReaderMenuAction(stringResource(R.string.action_toggle_fullscreen), Icons.Outlined.Fullscreen, onToggleFullscreen),
             ReaderMenuAction(stringResource(R.string.save_all_images), Icons.Outlined.PhotoLibrary, onSaveAllImages),

@@ -581,6 +581,7 @@
     <!-- The menu and the text settings of the reader -->
     <string name="reader_text_settings">Текст</string>
     <string name="reader_add_bookmark">Закладка</string>
+    <string name="reader_see_bookmarks">Закладки</string>
     <string name="reader_paper_white">Белая</string>
     <string name="reader_paper_cream">Кремовая</string>
     <string name="reader_paper_sepia">Сепия</string>
