@@ -42,6 +42,10 @@ LVSvgImageSource::~LVSvgImageSource() { }
 
 void LVSvgImageSource::Compact() { }
 
+// The size of the image comes from the file, so it can be anything
+#define SVG_MAX_SIDE        1000000.0f
+#define SVG_MAX_BITMAP_SIZE 0x20000000 // 512 MB
+
 bool LVSvgImageSource::CheckPattern(const lUInt8* buf, int len) {
     // check for <?xml or <svg
     if (len > 5 && buf[0] == '<' && buf[1] == '?' &&
@@ -91,6 +95,13 @@ int LVSvgImageSource::DecodeFromBuffer(unsigned char* buf, int buf_size, LVImage
         return res;
     }
 
+    // Written so that NaN is refused too
+    if (!(image->width >= 0 && image->width <= SVG_MAX_SIDE && image->height >= 0 && image->height <= SVG_MAX_SIDE)) {
+        CRLog::error("SVG: wrong image size.");
+        nsvgDelete(image);
+        return res;
+    }
+
     w = (int)image->width;
     h = (int)image->height;
     // The rasterizer (while antialiasing?) has a tendency to eat the last
@@ -99,6 +110,13 @@ int LVSvgImageSource::DecodeFromBuffer(unsigned char* buf, int buf_size, LVImage
     // offsets of 1 in nsvgRasterize
     w += 2;
     h += 2;
+    if (callback && _width > 0 && _height > 0 && (w != _width || h != _height)) {
+        // The caller has prepared everything for the size that it was told before. For some damaged
+        // images nanosvg finds another one each time.
+        CRLog::error("SVG: the image size has changed.");
+        nsvgDelete(image);
+        return res;
+    }
     _width = w;
     _height = h;
 
@@ -123,7 +141,9 @@ int LVSvgImageSource::DecodeFromBuffer(unsigned char* buf, int buf_size, LVImage
         if (rast == NULL) {
             CRLog::error("SVG: could not init rasterizer.");
         } else {
-            img = (unsigned char*)malloc(w * h * 4);
+            const lUInt64 img_size = (lUInt64)w * (lUInt64)h * 4;
+            if (img_size <= SVG_MAX_BITMAP_SIZE)
+                img = (unsigned char*)malloc((size_t)img_size);
             if (img == NULL) {
                 CRLog::error("SVG: could not alloc image buffer.");
             } else {

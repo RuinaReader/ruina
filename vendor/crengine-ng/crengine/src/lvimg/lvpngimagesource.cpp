@@ -31,6 +31,8 @@
 #include <crlog.h>
 
 #include <png.h>
+#include <stdint.h>
+#include <stdlib.h>
 
 static void lvpng_error_func(png_structp png, png_const_charp msg) {
     CRLog::error("libpng: %s", msg);
@@ -64,6 +66,8 @@ bool LVPngImageSource::Decode(LVImageDecoderCallback* callback) {
     bool res = false;
     png_structp png_ptr = NULL;
     png_infop info_ptr = NULL;
+    // volatile: it is changed after setjmp() and needed after longjmp()
+    png_bytep* volatile image = NULL;
     _stream->SetPos(0);
     png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING,
                                      (png_voidp)this, lvpng_error_func, lvpng_warning_func);
@@ -73,6 +77,7 @@ bool LVPngImageSource::Decode(LVImageDecoderCallback* callback) {
     if (setjmp(png_jmpbuf(png_ptr))) {
         _width = 0;
         _height = 0;
+        free(image);
         if (png_ptr) {
             png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
         }
@@ -149,11 +154,11 @@ bool LVPngImageSource::Decode(LVImageDecoderCallback* callback) {
 
         png_set_interlace_handling(png_ptr);
         png_read_update_info(png_ptr, info_ptr); //update after set
-        png_bytep* image = NULL;
         size_t rowbytes = png_get_rowbytes(png_ptr, info_ptr);
         size_t index_size = sizeof(png_bytep) * height;
-        image = (png_bytep*)malloc(index_size            // array of pointers
-                                   + height * rowbytes); // image data
+        if (height <= SIZE_MAX / (sizeof(png_bytep) + rowbytes))
+            image = (png_bytep*)malloc(index_size            // array of pointers
+                                       + height * rowbytes); // image data
         if (image) {
             for (size_t y = 0; y < height; y++)
                 image[y] = (png_bytep)image + index_size + y * rowbytes;
