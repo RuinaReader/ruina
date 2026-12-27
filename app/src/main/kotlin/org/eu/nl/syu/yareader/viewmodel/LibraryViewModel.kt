@@ -608,7 +608,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
 
             viewModelScope.launch {
-                val result = dbServiceAccessor.awaitRemoveMultipleBookInfo(deletedBooks)
+                // Whoever still has one of them to save, the reader or an exchange with other devices, would bring it back
+                val result = DeviceSync.holdingAll(getApplication()) { dbServiceAccessor.awaitRemoveMultipleBookInfo(deletedBooks) }
                 forgetBooks(deletedBooks)
                 val infoDeleteFailed = ArrayList<BookInfo>()
                 result.forEach { (book, removed) ->
