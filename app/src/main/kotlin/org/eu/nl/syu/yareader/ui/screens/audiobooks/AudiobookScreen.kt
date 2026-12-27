@@ -76,6 +76,7 @@ import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
 import org.eu.nl.syu.yareader.ui.screens.library.BookDescription
 import org.eu.nl.syu.yareader.ui.screens.library.BookSectionTitle
 import org.eu.nl.syu.yareader.ui.screens.library.BookTool
+import org.eu.nl.syu.yareader.ui.screens.library.ENDPAPER_TAIL
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
@@ -146,7 +147,7 @@ fun AudiobookScreen(
                 LazyColumn(state = state, modifier = Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = PaddingValues(bottom = 40.dp)) {
                     item {
                         Box {
-                            Endpaper(look?.colors?.marble, look?.colors?.seed ?: 0f, strength = 1f, isFading = false, modifier = Modifier.fillMaxWidth().height(band))
+                            Endpaper(look?.colors?.marble, look?.colors?.seed ?: 0f, modifier = Modifier.fillMaxWidth().height(band + ENDPAPER_TAIL))
                             Row(
                                 modifier = Modifier.padding(start = side, end = side, top = band - overlap),
                                 horizontalArrangement = Arrangement.spacedBy(if (isWide) 36.dp else 20.dp)

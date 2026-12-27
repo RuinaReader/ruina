@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.max
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
-import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 
 /** The space beside the text of a chapter. What goes from edge to edge brings its own. */
 internal val CHAPTER_MARGIN = 28.dp
@@ -121,7 +120,6 @@ private fun ChapterTitle(title: String, subtitle: String?, side: Dp, marble: Int
     Column(modifier = Modifier.padding(bottom = 12.dp)) {
         Endpaper(
             marble, seed,
-            strength = if (LocalIsDarkTheme.current) .5f else .75f,
             modifier = Modifier
                 .fillPast(side)
                 .fillMaxWidth()

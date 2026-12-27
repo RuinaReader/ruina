@@ -105,6 +105,7 @@ import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsNotice
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncStatus
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -371,14 +372,16 @@ private object Endpapers {
     }
 }
 
-/** Marbled paper; if [isFading], it goes over into the background of the screen. */
+/** How far the paper behind a book reaches below the place where it would end without fading. */
+internal val ENDPAPER_TAIL = 44.dp
+
+/** Marbled paper that goes over into the background of the screen. A book in its colors still has to stand out from it. */
 @Composable
 internal fun Endpaper(
     colors: IntArray?,
     seed: Float,
-    strength: Float,
     modifier: Modifier = Modifier,
-    isFading: Boolean = true
+    strength: Float = if (LocalIsDarkTheme.current) .5f else .75f
 ) {
     val paper by produceState(colors?.let { Endpapers.cached(it) }, colors, seed) {
         value = colors?.let { Endpapers.load(it, seed) }
@@ -398,7 +401,7 @@ internal fun Endpaper(
                     image, srcOffset = IntOffset.Zero, srcSize = part,
                     dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = strength * shown.value
                 )
-                if (isFading) drawRect(fade)
+                drawRect(fade)
             }
         }
     )

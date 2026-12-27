@@ -230,12 +230,12 @@ private fun SeriesHeader(
     Column(modifier = Modifier.padding(bottom = if (isWide) 18.dp else 10.dp)) {
         Box {
             Endpaper(
-                marble, seed, strength = 1f, isFading = false,
+                marble, seed,
                 // As wide as the screen, although the shelf has margins
                 modifier = Modifier
                     .fillPast(side)
                     .fillMaxWidth()
-                    .height(band)
+                    .height(band + ENDPAPER_TAIL)
             )
             if (isWide) {
                 Row(modifier = Modifier.padding(top = band - 200.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {

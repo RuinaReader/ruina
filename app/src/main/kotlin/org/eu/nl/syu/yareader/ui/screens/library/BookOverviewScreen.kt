@@ -434,8 +434,8 @@ private fun BookHeader(
     Column {
         Box {
             Endpaper(
-                look?.colors?.marble, look?.colors?.seed ?: 0f, strength = 1f, isFading = false,
-                modifier = Modifier.fillMaxWidth().height(band)
+                look?.colors?.marble, look?.colors?.seed ?: 0f,
+                modifier = Modifier.fillMaxWidth().height(band + ENDPAPER_TAIL)
             )
             Row(
                 modifier = Modifier.padding(start = side, end = side, top = band - overlap),

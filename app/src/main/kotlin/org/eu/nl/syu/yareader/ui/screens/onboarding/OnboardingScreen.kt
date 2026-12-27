@@ -113,7 +113,6 @@ import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.TapActionsEditor
 import org.eu.nl.syu.yareader.ui.screens.settings.ThemeSamples
-import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 private data class LegacyBackupItem(
@@ -457,7 +456,6 @@ private fun Chapter(number: Int, title: String, subtitle: String, content: @Comp
     ) {
         Endpaper(
             BookColors.HOUSE.marble, 2f,
-            strength = if (LocalIsDarkTheme.current) .5f else .75f,
             modifier = Modifier.fillMaxWidth().height(170.dp)
         )
         Column(
