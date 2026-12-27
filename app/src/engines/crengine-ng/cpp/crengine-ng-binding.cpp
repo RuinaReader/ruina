@@ -355,6 +355,20 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_isPdfSupportEnabled_1native
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    setPdfFontDir_native
+ * Signature: (Ljava/lang/String;)V
+ */
+JNIEXPORT void JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setPdfFontDir_1native(
+    JNIEnv *_env, jobject, jstring jdir) {
+#ifdef CR_HAS_POPPLER
+  CRJNIEnv env(_env);
+  LVPdfView::SetFontDir(env.fromJavaString(jdir));
+#endif
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    drawBookCover_native
  * Signature:
  * ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Landroid/graphics/Bitmap;

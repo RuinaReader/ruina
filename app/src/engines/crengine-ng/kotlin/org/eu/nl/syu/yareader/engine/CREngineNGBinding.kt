@@ -31,6 +31,7 @@ import android.os.Build
 import java.io.File
 import java.util.regex.Pattern
 import java.util.zip.ZipEntry
+import org.eu.nl.syu.yareader.core.AssetFiles
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Triplet
@@ -88,6 +89,8 @@ class CREngineNGBinding : ReaderEngine {
         }
         for (dir in extraFontDirs)
             initFontsFromDir(dir)
+        if (ctx != null && isPdfSupportEnabled())
+            setPdfFontDir_native(AssetFiles.install(ctx, "pdf-fonts", "pdf-fonts").absolutePath)
         mEngineDataReady = true
     }
 
@@ -282,6 +285,9 @@ class CREngineNGBinding : ReaderEngine {
         maxHeight: Int
     ): Bitmap?
     private external fun isPdfSupportEnabled_native(): Boolean
+
+    /** The folder with the standard fonts, which a PDF may use without having them in it. */
+    private external fun setPdfFontDir_native(dir: String)
     private external fun drawBookCover_native(
         data: ByteArray?,
         maxWidth: Int,

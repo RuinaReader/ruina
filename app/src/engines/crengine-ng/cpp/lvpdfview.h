@@ -46,6 +46,13 @@ public:
   ~LVPdfView();
 
   /**
+   * Set the folder with the 14 standard fonts, for text in fonts that are not in
+   * the PDF file. Without them such text is not drawn at all.
+   * Only has an effect on documents that are opened while no other one is open.
+   */
+  static void SetFontDir(const lString32 &dir);
+
+  /**
    * Open a PDF file from the file-system.
    * Returns true on success.
    */

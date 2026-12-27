@@ -32,7 +32,14 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string>
 #include <vector>
+
+// Only the headers of the C++ interface of Poppler are installed, and that has no function for this
+class GlobalParams {
+public:
+  static void setFontDir(const std::string &fontDir);
+};
 
 struct LVPdfView::Impl {
   poppler::document *doc;
@@ -134,6 +141,10 @@ struct LVPdfView::Impl {
 };
 
 LVPdfView::LVPdfView() { m_impl = new Impl(); }
+
+void LVPdfView::SetFontDir(const lString32 &dir) {
+  GlobalParams::setFontDir(UnicodeToUtf8(dir).c_str());
+}
 
 LVPdfView::~LVPdfView() { delete m_impl; }
 

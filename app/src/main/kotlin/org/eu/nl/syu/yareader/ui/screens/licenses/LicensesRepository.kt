@@ -32,5 +32,6 @@ val LICENSES: List<LicenseEntry> = listOf(
     LicenseEntry("xxhash", "xxHash", "BSD", "xxhash-bsd-license.html"),
     LicenseEntry("fontconfig", "fontconfig / fc-lang", "MIT", "fontconfig-mit-license.html"),
     LicenseEntry("ebgaramond", "EB Garamond", "OFL-1.1", "ebgaramond-ofl-1.1.html"),
-    LicenseEntry("literata", "Literata", "OFL-1.1", "literata-ofl-1.1.html")
+    LicenseEntry("literata", "Literata", "OFL-1.1", "literata-ofl-1.1.html"),
+    LicenseEntry("urw-base35", "URW++ base 35 fonts", "AGPL-3.0", "urw-base35-agpl-3.0.html")
 )
