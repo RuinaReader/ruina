@@ -122,7 +122,9 @@ jbyteArray CRJNIEnv::streamToJByteArray(LVStreamRef stream) {
   lvsize_t sz = stream->GetSize();
   if (sz > 0 && sz <= (lvsize_t)std::numeric_limits<jsize>::max()) {
     jbyteArray array = env->NewByteArray((jsize)sz);
-    if (array != nullptr) {
+    if (array == nullptr)
+      return NULL; // out of memory, the exception is pending
+    {
       lUInt8 *array_data = (lUInt8 *)env->GetByteArrayElements(array, 0);
       if (array_data != nullptr) {
         lvsize_t bytesRead = 0;

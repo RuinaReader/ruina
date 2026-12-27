@@ -1943,7 +1943,9 @@ open class LibraryActivity : AppCompatActivity() {
                                                             Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
                                                         }
                                                     }
-                                                } catch (e: Exception) {
+                                                } catch (e: Throwable) {
+                                                    // All images are in memory at once, a big comic may not fit
+                                                    if (e !is Exception && e !is OutOfMemoryError) throw e
                                                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                         readerViewModel.hideProgress()
                                                         Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()

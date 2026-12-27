@@ -239,9 +239,7 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getBookInfo_1native(
         env->GetMethodID(pjc_BookInfo, "<init>", "(Ljava/lang/String;)V");
     jbookinfo = env->NewObject(pjc_BookInfo, pjm_BookInfo_Ctor, jpath);
     // Get metadata & set to object
-    if (env.updateBookInfo(jbookinfo, doc, false)) {
-      jbookinfo = env->NewGlobalRef(jbookinfo);
-    } else {
+    if (!env.updateBookInfo(jbookinfo, doc, false)) {
       env->DeleteLocalRef(jbookinfo);
       jbookinfo = nullptr;
     }
@@ -382,9 +380,14 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawBookCover_1native(
     CRLog::debug("drawBookCover_native(): cover image from array");
     stream = env.jbyteArrayToStream(jdata);
     if (!stream.isNull()) {
+      // Null for a damaged image, then a cover with the title is drawn
       image = LVCreateStreamImageSource(stream);
-      width = image->GetWidth();
-      height = image->GetHeight();
+      if (!image.isNull()) {
+        width = image->GetWidth();
+        height = image->GetHeight();
+        if (width <= 0 || height <= 0)
+          image.Clear();
+      }
     }
   }
   if (image.isNull()) {
