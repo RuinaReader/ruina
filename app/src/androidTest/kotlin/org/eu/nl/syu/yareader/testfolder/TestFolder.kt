@@ -29,7 +29,7 @@ import org.eu.nl.syu.yareader.settings.PropNames
 /** The library folder of a test. The app reaches it only through Android's document files, as one that the user has chosen. */
 class TestFolder(private val context: Context) {
 
-    private val tree: Uri = DocumentsContract.buildTreeDocumentUri("org.eu.nl.syu.yareader.testfolder", TestFolderProvider.ROOT)
+    val tree: Uri = DocumentsContract.buildTreeDocumentUri("org.eu.nl.syu.yareader.testfolder", TestFolderProvider.ROOT)
     private val control: Uri = Uri.parse("content://org.eu.nl.syu.yareader.testfolder.control")
     private val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -59,7 +59,8 @@ class TestFolder(private val context: Context) {
 
     private fun root() = DocumentFile.fromTreeUri(context, tree)!!
 
-    fun write(path: String, bytes: ByteArray) {
+    fun write(path: String, bytes: ByteArray, replace: Boolean = false) {
+        if (replace) delete(path)
         var folder = root()
         for (name in path.split('/').dropLast(1)) folder = folder.findFile(name) ?: folder.createDirectory(name)!!
         val file = folder.createFile("application/octet-stream", path.substringAfterLast('/'))!!
@@ -74,6 +75,10 @@ class TestFolder(private val context: Context) {
     }
 
     private fun find(path: String): Uri = path.split('/').fold(root()) { folder, name -> folder.findFile(name)!! }.uri
+
+    fun delete(path: String) {
+        check(DocumentsContract.deleteDocument(context.contentResolver, find(path)))
+    }
 
     fun read(path: String): ByteArray = context.contentResolver.openInputStream(find(path))!!.use { it.readBytes() }
 
