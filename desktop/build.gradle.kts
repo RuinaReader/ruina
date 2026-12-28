@@ -29,6 +29,11 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.sqlite.bundled.jvm)
 
+    implementation(libs.dbus.java.core)
+    runtimeOnly(libs.dbus.java.transport.unixsocket)
+    // dbus-java wants a logger, and complains on the terminal without one
+    runtimeOnly(libs.slf4j.nop)
+
     testImplementation(libs.junit)
 }
 
