@@ -96,20 +96,25 @@ fun ImportProgressScreen(
     DisposableEffect(libraryProcessingAccessor) {
         val handler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
         
+        // Something else was going on already, so that this import is not begun
+        var isRefused = false
+
         val progressCallback = object : LibraryProcessingBinder.ProcessingProgressCallback {
-            override fun onStarted() {
-                completed = false
-            }
+            // What was copied into the folder of the books is found there by the automatic search, which begins right
+            // after the import and would report to this page that there is nothing new
+            private var isOver = false
+
+            override fun onStarted() {}
 
             override fun onItemProcessing(item: String) {
-                completed = false
+                if (isOver) return
                 currentItem = item
             }
 
             override fun onItemProcessed(item: String, status: LibraryProcessingBinder.ItemStatus) {}
 
             override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) {
-                completed = false
+                if (isOver) return
                 progressPercent = percent
                 progressAddedCount = addedCount
                 progressSkippedCount = skippedCount
@@ -117,6 +122,8 @@ fun ImportProgressScreen(
             }
 
             override fun onDone() {
+                if (isOver) return
+                isOver = true
                 libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                     override fun run(binder: LibraryProcessingBinder) {
                         val status = binder.getProcessStatus()
@@ -130,6 +137,9 @@ fun ImportProgressScreen(
             }
 
             override fun onError(errorStatus: LibraryProcessingBinder.ErrorStatus) {
+                if (isOver) return
+                // Busy with this import: it is the automatic search that is told so
+                if (errorStatus == LibraryProcessingBinder.ErrorStatus.Busy && !isRefused) return
                 errorResId = when (errorStatus) {
                     LibraryProcessingBinder.ErrorStatus.None -> null
                     LibraryProcessingBinder.ErrorStatus.Busy -> R.string.import_error_busy
@@ -143,7 +153,9 @@ fun ImportProgressScreen(
         libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
             override fun run(binder: LibraryProcessingBinder) {
                 binder.registerProgressCallback(progressCallback, handler)
-                currentOnStartProcessing?.invoke()
+                val start = currentOnStartProcessing
+                isRefused = start != null && binder.isBusy()
+                start?.invoke()
                 val status = binder.getProcessStatus()
                 BackgroundThread.postGUI {
                     val isActive = status.isBusy || (status.started && !status.completed)
