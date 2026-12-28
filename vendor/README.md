@@ -18,6 +18,7 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - Damaged and malicious books no longer crash the app or write outside of the memory: SVG, GIF and PNG images, MOBI, Word (`antiword` called `exit()`), FB2 notes, MathML, CSS, EUC-JP text. Tests are in `tests_damaged_files.cpp`.
 - `detectXmlHtmlEncoding()` checks the length of `charset=`: commit `054956e7` of [crengine-ng](https://gitlab.com/coolreader-ng/crengine-ng), where our upstream comes from.
 - An EPUB cover is also found when `cover-image` is not the only property of its item.
+- `LVDocView::LoadDocument` can be told which file of an archive to open. Test: `tests_archive_entry.cpp`.
 - After a crash the engine calls the handler of the system correctly, so that Android writes a crash report.
 
 ### Left out on purpose

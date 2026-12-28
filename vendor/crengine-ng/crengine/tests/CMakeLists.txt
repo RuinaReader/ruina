@@ -112,6 +112,7 @@ set(SRC_LIST
     tests_doc_with_base64_img.cpp
     tests_string_funcs.cpp
     tests_damaged_files.cpp
+    tests_archive_entry.cpp
     tests_statusbar.cpp
 )
 

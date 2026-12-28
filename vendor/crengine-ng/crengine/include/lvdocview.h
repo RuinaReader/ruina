@@ -466,7 +466,7 @@ protected:
     /// get document rectangle for specified cursor position, returns false if not visible
     bool getCursorDocRect(ldomXPointer ptr, lvRect& rc);
     /// load document from stream (internal)
-    bool loadDocumentInt(LVStreamRef stream, bool metadataOnly = false);
+    bool loadDocumentInt(LVStreamRef stream, bool metadataOnly = false, const lString32& entryInArchive = lString32::empty_str);
     /// get section bounds for specific root node and specific section depth level, in 1/100 of percent
     void getSectionBoundsInt(LVArray<int>& bounds, ldomNode* node, lUInt16 section_id, int target_level, int level);
     /// draws coverpage to image buffer
@@ -1093,7 +1093,10 @@ public:
     /// load document from file
     bool LoadDocument(const lChar32* fname, bool metadataOnly = false);
     /// load document from stream
-    bool LoadDocument(LVStreamRef stream, const lChar32* contentPath, bool metadataOnly = false);
+    /// @param entryInArchive which file of an archive to open, for all formats. Fails if it isn't there.
+    /// Without it, that is index.html or else the first suitable file.
+    bool LoadDocument(LVStreamRef stream, const lChar32* contentPath, bool metadataOnly = false,
+                      const lChar32* entryInArchive = nullptr);
 
     /// save last file position
     void savePosition();

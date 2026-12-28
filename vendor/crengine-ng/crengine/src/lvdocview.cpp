@@ -4574,7 +4574,7 @@ bool LVDocView::LoadDocument(const lChar32* fname, bool metadataOnly) {
     return false;
 }
 
-bool LVDocView::LoadDocument(LVStreamRef stream, const lChar32* contentPath, bool metadataOnly) {
+bool LVDocView::LoadDocument(LVStreamRef stream, const lChar32* contentPath, bool metadataOnly, const lChar32* entryInArchive) {
     if (stream.isNull() || !contentPath || !contentPath[0])
         return false;
 
@@ -4606,7 +4606,7 @@ bool LVDocView::LoadDocument(LVStreamRef stream, const lChar32* contentPath, boo
         m_props->setInt(PROP_RENDER_BLOCK_RENDERING_FLAGS, BLOCK_RENDERING_FLAGS_LEGACY);
     }
 
-    if (loadDocumentInt(stream, metadataOnly)) {
+    if (loadDocumentInt(stream, metadataOnly, lString32(entryInArchive))) {
         m_filename = LVGetAbsolutePath(fileNameFromDocProps(m_doc_props));
         if (convertBookmarks) {
             record->convertBookmarks(m_doc, newDOMVersion);
@@ -4718,7 +4718,7 @@ void LVDocView::createDefaultDocument(lString32 title, lString32 message) {
 }
 
 /// load document from stream
-bool LVDocView::loadDocumentInt(LVStreamRef stream, bool metadataOnly) {
+bool LVDocView::loadDocumentInt(LVStreamRef stream, bool metadataOnly, const lString32& entryInArchive) {
     m_swapDone = false;
 
     setRenderProps(0, 0); // to allow apply styles and rend method while loading
@@ -5109,8 +5109,26 @@ bool LVDocView::loadDocumentInt(LVStreamRef stream, bool metadataOnly) {
             }
             CRLog::debug("In archive found %d suitable files", eligibleCount);
             lString32 fn;
-            lvsize_t packSize;
-            if (defHtml.empty()) {
+            lvsize_t packSize = 0;
+            if (!entryInArchive.empty()) {
+                lString32 wanted = entryInArchive;
+                LVReplacePathSeparator(wanted, U'/');
+                for (int i = 0; i < m_arc->GetObjectCount(); i++) {
+                    const LVContainerItemInfo* item = m_arc->GetObjectInfo(i);
+                    if (!item || item->IsContainer())
+                        continue;
+                    lString32 name(item->GetName());
+                    lString32 cmpName = name;
+                    LVReplacePathSeparator(cmpName, U'/');
+                    if (cmpName == wanted) {
+                        fn = name;
+                        packSize = item->GetPackSize();
+                        // It can be of any format
+                        repeat_recursively = true;
+                        break;
+                    }
+                }
+            } else if (defHtml.empty()) {
                 fn = firstGood;
                 packSize = firstGoodPackSize;
             } else {
