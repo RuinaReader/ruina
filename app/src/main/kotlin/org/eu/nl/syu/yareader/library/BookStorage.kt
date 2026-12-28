@@ -230,6 +230,13 @@ class BookStorage(
         return if (inside == null) BookAddress(Place.OnDevice(file.path)) else BookAddress.inLibrary(inside)
     }
 
+    /** The same as [address], written so that it also means something to other devices if it is in the library folder. */
+    fun portable(address: BookAddress): BookAddress {
+        val place = address.place
+        // Of an archive in the library folder only one book is known, and the engine chooses it
+        return if (place is Place.OnDevice && address.entryInArchive == null) addressOf(File(place.path)) else address
+    }
+
     /** Whether it is a copy that belongs to the app. */
     fun isOwn(address: BookAddress): Boolean = (address.place as? Place.OnDevice)?.let { ownPath(File(it.path)) } != null
 

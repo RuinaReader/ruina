@@ -52,7 +52,6 @@ interface ActivityControl {
         actionsListener: BookmarkEditActionsListener
     )
 
-    fun saveDataToFile(bookInfo: BookInfo, data: ByteArray): BookInfo?
     fun lockOrientation()
     fun unlockOrientation()
     fun openSettings(fragmentClassName: String? = null)

@@ -85,9 +85,16 @@ import org.eu.nl.syu.yareader.image.BitmapAllocator
 import org.eu.nl.syu.yareader.image.BitmapTarget
 import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.image.bitmap
-import org.eu.nl.syu.yareader.library.isBookFileExists
+import org.eu.nl.syu.yareader.library.BookHandle
+import org.eu.nl.syu.yareader.library.BookStorage
+import org.eu.nl.syu.yareader.library.FileState
+import org.eu.nl.syu.yareader.library.OpenResult
+import org.eu.nl.syu.yareader.library.addOwnCopy
+import org.eu.nl.syu.yareader.library.bookStorage
+import org.eu.nl.syu.yareader.library.hasFileOf
 import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.library.updateBookInfo
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -101,6 +108,9 @@ import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.awaitFindBooks
+import org.eu.nl.syu.yareader.db.awaitLoadBookInfo
+import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.reader.helpers.ImageViewer
 import org.eu.nl.syu.yareader.reader.helpers.ReaderAnimationMathHelper
 import org.eu.nl.syu.yareader.reader.helpers.ReaderAnimationStateHelper
@@ -117,10 +127,18 @@ import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
 import org.eu.nl.syu.yareader.ui.screens.settings.nameResId
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import androidx.core.content.ContextCompat
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.concurrent.CountDownLatch
@@ -193,6 +211,8 @@ class ReaderView : SurfaceView, Recyclable {
     private var mInitialized = false
     private var mBookInfo: BookInfo? = null
     private var mBookOpened = false
+    private val mLoadingScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var mLoading: Job? = null
     private var mToc: DocumentTOCItem? = null
     private var mCurrentChapter: String? = null
     private var mLastSavedBookmark: Bookmark? = null
@@ -1668,247 +1688,220 @@ class ReaderView : SurfaceView, Recyclable {
         }
     } // class UpdateCacheTask
 
-    private inner class LoadDocumentTask(
-        bookInfo: BookInfo,
-        private val mmInputStream: InputStream?,
-        private val mmDoneRunnable: Runnable?,
-        private val mmErrorRunnable: ((Exception) -> Unit)?
-    ) : EngineTask() {
-        private val mmPathNameWA: String
-        private var mmDocBinaryData: ByteArray? = null
-        private var mmStartPos: String? = null
+    /**
+     * Opens a book. If another one is being opened, that is given up.
+     *
+     * @param address where it is, or was when somebody has looked last
+     * @param bookId of the library. Then it is found also if its file has been moved in the meantime.
+     * @param onAnotherBook the file isn't the one that the library knows, so from now on it could be any book. Until this
+     * was called, or everything is done, only the book that was asked for is in use.
+     * @param onFailed with a [NoFileException] if there is no file to open
+     */
+    fun loadBook(
+        address: BookAddress,
+        bookId: Long? = null,
+        onAnotherBook: () -> Unit = {},
+        onDone: () -> Unit = {},
+        onFailed: (Exception) -> Unit = {}
+    ) {
+        BackgroundThread.ensureGUI()
+        log.info("loadBook($address, id=$bookId)")
+        saveCurrentBookInfo()
+        mLoading?.cancel()
+        mLoading = mLoadingScope.launch {
+            try {
+                val stored = findStored(address, bookId)
+                val place = stored?.fileInfo?.address ?: withContext(Dispatchers.IO) { context.bookStorage.portable(address) }
+                if (mBookOpened && mBookInfo?.fileInfo?.address == place) {
+                    log.debug("trying to load already opened document, skipping")
+                    onDone()
+                    asyncDrawPage()
+                    return@launch
+                }
+                val startPos = open(place, stored ?: awaitDatabase().awaitLoadBookInfo(FileInfo(place.toText())), onAnotherBook)
+                showLoaded(startPos)
+                onDone()
+                saveLoaded(startPos)
+            } catch (e: Exception) {
+                // If it was given up, the reader already belongs to another book, or it is gone
+                ensureActive()
+                log.error("cannot open '$address'", e)
+                showLoadingFailed(address)
+                onFailed(e)
+            }
+        }
+    }
 
-        override fun work() {
-            BackgroundThread.ensureBackground()
-            val bookInfo = mBookInfo as BookInfo
-            log.info("Loading document $mmPathNameWA")
+    private fun awaitDatabase(): DBServiceAccessor = dbServiceAcc ?: throw IOException("there is no database")
+
+    private suspend fun findStored(address: BookAddress, bookId: Long?): BookInfo? {
+        val database = awaitDatabase()
+        return bookId?.let { id -> database.awaitFindBooks(BookInfo().apply { this.id = id }).firstOrNull { it.id == id } }
+            ?: database.awaitLoadBookInfo(FileInfo(address.toText()))
+    }
+
+    /** Runs on the thread of the engine. After it, this is still the book that is to be opened. */
+    private suspend fun <T> withEngine(block: () -> T): T = BackgroundThread.await(block).also { currentCoroutineContext().ensureActive() }
+
+    /**
+     * Opens the file and finds out which book it is. That one is [mBookInfo] afterwards.
+     *
+     * @return the place in it where the user has stopped reading
+     */
+    private suspend fun open(address: BookAddress, stored: BookInfo?, onAnotherBook: () -> Unit): String? {
+        val storage = context.bookStorage
+        val asked = stored?.let(::BookInfo) ?: newBook(address)
+        if (asked.notReadingYet) useDefaultStyles(asked)
+        // Between opening the file and the "try" nothing may interrupt this, or it would never be closed
+        val file = BackgroundThread.await {
+            val result = storage.open(address)
+            // The book that was open has been saved, and nothing is to be saved before it is known which one this is
+            mBookOpened = false
+            mBookInfo = asked
             mDoc.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
-            resizeBeforeLoading()
-                showProgress(0, R.string.progress_task_loading)
-            var success = false
-            var isFromStream = false
-            if (null != mmInputStream) {
-                isFromStream = true
-                // When loading from a memory stream, we don't yet have information about document flags
-                //  So let's skip them, this will be done after opening the document
-                // The engine requires a stream to be seekable to open,
-                //  but the external stream from the Android intent is not seekable.
-                //  So, we copy the data from this input stream into an byte array
-                // TODO: For big files (for example, >= 100MB)
-                //  save this stream to temporary file instead of byte array
-                val outputStream = ByteArrayOutputStream()
-                var copyOk = false
-                try {
-                    val buf = ByteArray(4096)
-                    var readBytes: Int
-                    while (true) {
-                        readBytes = mmInputStream.read(buf)
-                        if (readBytes > 0)
-                            outputStream.write(buf, 0, readBytes)
-                        else
-                            break
-                    }
-                    copyOk = true
-                    mmInputStream.close()
-                } catch (e1: IOException) {
-                    log.error("I/O error while copying content from input stream to buffer. Interrupted.")
-                } catch (e2: OutOfMemoryError) {
-                    log.error("Out of memory while copying content from input stream to buffer. Interrupted.")
-                }
-                if (copyOk)
-                    mmDocBinaryData = outputStream.toByteArray()
-            } else {
-                // Firstly set document flags, DOM level, block rendering flags
-                mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_INTERNAL_STYLES,
-                    if (bookInfo.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG)) 0 else 1
-                )
-                mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_DOC_FONTS,
-                    if (bookInfo.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG)) 0 else 1
-                )
-                mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_TEXT_FORMAT,
-                    if (bookInfo.isFlagSet(BookInfo.DONT_REFLOW_TXT_FILES_FLAG)) 0 else 1
-                )
-                log.info("Processing DCMD_SET_REQUESTED_DOM_VERSION to ${bookInfo.domVersion}")
-                mDoc.processCommand(
-                    ReaderCommand.DCMD_SET_REQUESTED_DOM_VERSION,
-                    bookInfo.domVersion
-                )
-                if (0 == bookInfo.domVersion) {
-                    log.info("Processing DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS to 0")
-                    mDoc.processCommand(
-                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS,
-                        0
-                    )
-                } else {
-                    log.info("Processing DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS to ${bookInfo.blockRenderingFlags}")
-                    mDoc.processCommand(
-                        ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS,
-                        bookInfo.blockRenderingFlags
-                    )
-                }
+            when (result) {
+                is OpenResult.Opened -> result.book
+                is OpenResult.NotThere -> throw NoFileException(address, FileState.NOT_THERE)
+                is OpenResult.NoAccess -> throw NoFileException(address, FileState.NO_ACCESS)
+                is OpenResult.Failed -> throw result.cause
             }
-            if (isFromStream) {
-                mmDocBinaryData?.let {
-                    success = mDoc.loadDocument(it, mmPathNameWA)
+        }
+        try {
+            currentCoroutineContext().ensureActive()
+            val read = newBook(address)
+            withEngine {
+                loadFile(file, address, asked)
+                mDoc.updateBookInfo(read, address, file.name, genresCollection)
+            }
+            val book: BookInfo
+            if (OpenedBook.isToBeFound(address, stored, read)) {
+                onAnotherBook()
+                val found = awaitDatabase().awaitFindBooks(read)
+                val known = withContext(Dispatchers.IO) { OpenedBook.choose(found, storage::hasFileOf) }
+                book = when {
+                    known != null -> known
+                    // Nobody has scanned the library folder since it was put there
+                    stored == null && address.isInLibrary -> read
+                    else -> addCopy(storage, file, read)
+                }
+                log.info("'$address' is '${book.fileInfo.pathNameWA}'")
+                OpenedBook.fillIn(book, read)
+                if (!OpenedBook.isShownAlike(book, asked)) {
+                    // What another app gives can't always be read twice
+                    if (address.place is BookAddress.Place.FromOutside) applyPerDocumentPropertiesByEngine(asked, book)
+                    else withEngine { loadFile(file, address, book) }
                 }
             } else {
-                success = mDoc.loadDocument(mmPathNameWA)
+                book = asked
+                withEngine { updateBookInfo(book, address, file.name) }
+                if (address.isInLibrary) OpenedBook.fillIn(book, read)
             }
-            if (success) {
-                mDoc.setBookmarks(bookInfo)
-                // get title, authors, genres, language, etc.
-                log.verbose("updating loaded book info")
-                updateBookInfo(mmPathNameWA)
+            return withEngine {
+                mBookInfo = book
+                bookReadingDuration = book.lastPosition?.readingTime ?: 0L
+                mBookReadingStartTime = 0L
+                mDoc.setBookmarks(book)
+                showBookDetails(book)
                 mCanGoBack = mDoc.canGoBack()
-                // Reapply settings to:
-                //  set main text language for enhanced rendering (PROP_TEXTLANG_MAIN_LANG), etc...
-                val currSettings = SRProperties(mSettings)
-                applySettings(currSettings)
+                // Some of them depend on the book, such as the language of its text
+                applySettings(SRProperties(mSettings))
                 mDoc.requestRender()
                 mToc = mDoc.getTOC()
-                if (null == mmDocBinaryData) {
-                    log.info("Document $mmPathNameWA is loaded successfully")
-                    if (mmStartPos != null) {
-                        log.info("Restoring position : $mmStartPos")
-                        restorePositionBackground(mmStartPos)
-                    }
-                    updateCurrentPositionStatus()
+                val startPos = book.lastPosition?.startPos
+                restorePositionBackground(startPos)
+                updateCurrentPositionStatus()
+                startPos
+            }
+        } finally {
+            file.close()
+        }
+    }
+
+    @Throws(IOException::class)
+    private fun loadFile(file: BookHandle, address: BookAddress, look: BookInfo) {
+        BackgroundThread.ensureBackground()
+        resizeBeforeLoading()
+        showProgress(0, R.string.progress_task_loading)
+        setLook(look)
+        val isLoaded = try {
+            mDoc.loadDocument(file, address)
+        } catch (e: OutOfMemoryError) {
+            throw IOException("The book is too big for the memory of this device", e)
+        }
+        if (!isLoaded) throw IOException("Cannot read document")
+    }
+
+    /** The engine has to know that before it opens the book. */
+    private fun setLook(book: BookInfo) {
+        mDoc.processCommand(ReaderCommand.DCMD_SET_INTERNAL_STYLES, if (book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG)) 0 else 1)
+        mDoc.processCommand(ReaderCommand.DCMD_SET_DOC_FONTS, if (book.isFlagSet(BookInfo.DONT_USE_DOCUMENT_FONTS_FLAG)) 0 else 1)
+        mDoc.processCommand(ReaderCommand.DCMD_SET_TEXT_FORMAT, if (book.isFlagSet(BookInfo.DONT_REFLOW_TXT_FILES_FLAG)) 0 else 1)
+        mDoc.processCommand(ReaderCommand.DCMD_SET_REQUESTED_DOM_VERSION, book.domVersion)
+        mDoc.processCommand(ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS, if (book.domVersion == 0) 0 else book.blockRenderingFlags)
+    }
+
+    private fun newBook(address: BookAddress) = BookInfo(address.toText()).apply {
+        domVersion = ReaderEngines.active.defaultRenderingMode.domVersion
+        blockRenderingFlags = ReaderEngines.active.defaultRenderingMode.blockRenderingFlags
+        useDefaultStyles(this)
+    }
+
+    private fun useDefaultStyles(book: BookInfo) {
+        val areUsed = mSettings.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1) != 0
+        book.flags = if (areUsed) book.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv() else book.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
+    }
+
+    /** The library knows a copy as soon as there is one, or there is none. */
+    private suspend fun addCopy(storage: BookStorage, file: BookHandle, read: BookInfo): BookInfo = withContext(NonCancellable) {
+        val copy = withContext(Dispatchers.IO) { storage.addOwnCopy(read, file.stream(), file.parts().size.takeIf { it > 0 }) }
+        if (copy != null) {
+            copy.updateAccess()
+            if (awaitDatabase().awaitSaveBookInfo(copy)) return@withContext copy
+            withContext(Dispatchers.IO) { copy.fileInfo.address?.let(storage::undoAdd) }
+        }
+        activityControl?.showToast(R.string.failed_to_save_memory_stream)
+        throw IOException("Failed to save a copy of the book")
+    }
+
+    private fun showLoaded(startPos: String?) {
+        log.debug("the book is open, at $startPos")
+        mBookOpened = true
+        // Loading has set the clock back: without this, nothing counted until a menu had been opened
+        if (hasWindowFocus()) startBookReadingStats()
+        // TODO: set book cover as screensaver on e-ink
+        asyncDrawPage()
+    }
+
+    private fun saveLoaded(startPos: String?) = BackgroundThread.postBackground {
+        val infoToSave = mBookInfo?.let { BookInfo(it) } ?: return@postBackground
+        infoToSave.updateAccess()
+        dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
+            override fun run(binder: DBServiceBinder) {
+                if (isIncognitoMode()) return
+                if (null != infoToSave.id) {
+                    binder.saveBookInfo(infoToSave)
                 } else {
-                    log.info("Stream $mmPathNameWA loaded successfully")
-                    // In this case, we are delegating part of the work to the database service,
-                    // which is running on a different thread, so we need to tell the task handler about it.
-                    setTaskRequireWait()
-                    convertDocBinaryDataToFile(
-                        bookInfo,
-                        mmDocBinaryData!!,
-                        object : DBService.BookInfoLoadingCallback {
-                            override fun onBooksInfoLoaded(bookInfo: BookInfo?) {
-                                if (null != bookInfo) {
-                                    // Now we have all info about document file
-                                    //  we can apply document flags & other options
-                                    mmStartPos = null
-                                    val initBookInfo = mBookInfo as BookInfo
-                                    mBookInfo = bookInfo
-                                    // The database may not have some properties yet,
-                                    //  then we use those that were obtained when opening the document file.
-                                    if (bookInfo.authors.isNullOrEmpty()) bookInfo.authors = initBookInfo.authors
-                                    if (bookInfo.keywords.isNullOrEmpty()) bookInfo.keywords = initBookInfo.keywords
-                                    mBookInfo?.lastPosition?.let {
-                                        mmStartPos = it.startPos
-                                        bookReadingDuration = it.readingTime
-                                        mBookReadingStartTime = 0L
-                                    } ?: run {
-                                        bookReadingDuration = 0
-                                        mBookReadingStartTime = 0L
-                                    }
-                                    applyPerDocumentPropertiesByEngine(initBookInfo, bookInfo)
-                                    BackgroundThread.postBackground {
-                                        showBookDetails(bookInfo)
-                                        if (null != mmStartPos) {
-                                            log.info("Restoring position : $mmStartPos")
-                                            restorePositionBackground(mmStartPos)
-                                        }
-                                        updateCurrentPositionStatus()
-                                        // this task is done in another thread
-                                        setTaskDone()
-                                        log.debug("LoadDocumentTask, find/create book for stream completed successfully")
-                                    }
-                                } else {
-                                    // this task is done in another thread
-                                    setTaskDone()
-                                    throw RuntimeException("Failed to convert stream $mBookInfo to file")
-                                }
-                            }
-                        })
-                }
-            } else {
-                log.error("Error occurred while trying to load document $mmPathNameWA")
-                throw IOException("Cannot read document")
-            }
-        }
-
-        override fun done() {
-            BackgroundThread.ensureGUI()
-            log.debug("LoadDocumentTask, book download completed successfully")
-            mBookOpened = true
-            // Loading has set the clock back: without this, nothing counted until a menu had been opened
-            if (hasWindowFocus()) startBookReadingStats()
-            // TODO: set book cover as screensaver on e-ink
-            asyncDrawPage()
-            //mActivity.showReader()
-            mmDoneRunnable?.run()
-            BackgroundThread.postBackground {
-                val infoToSave = mBookInfo?.let { BookInfo(it) } ?: return@postBackground
-                infoToSave.updateAccess()
-                dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        if (!isIncognitoMode()) {
-                            if (null != infoToSave.id) {
-                                binder.saveBookInfo(infoToSave)
-                            } else {
-                                binder.saveBookInfo(infoToSave, object : DBService.BooleanResultCallback {
-                                    override fun onResult(result: Boolean) {
-                                        if (result)
-                                            adoptStoredBookInfo(binder, infoToSave, null == mmStartPos)
-                                    }
-                                })
-                            }
-                            infoToSave.fileInfo.pathNameWA?.let {
-                                binder.setCurrentBook(
-                                    it,
-                                    Utils.timeStamp()
-                                )
-                            }
+                    binder.saveBookInfo(infoToSave, object : DBService.BooleanResultCallback {
+                        override fun onResult(result: Boolean) {
+                            if (result) adoptStoredBookInfo(binder, infoToSave, null == startPos)
                         }
-                    }
-                })
+                    })
+                }
+                infoToSave.fileInfo.pathNameWA?.let { binder.setCurrentBook(it, Utils.timeStamp()) }
             }
-        }
+        })
+    }
 
-        override fun fail(e: Exception) {
-            BackgroundThread.ensureGUI()
-            close()
-            log.verbose("LoadDocumentTask failed for $mmPathNameWA", e)
-            val failedPath = mBookInfo!!.fileInfo.pathNameWA
-            mBookInfo = null
-            mBookOpened = false
-            mCanGoBack = false
-            val errorTitle = context.resources.getString(R.string.error)
-            val errorString = context.resources.getString(R.string.error_while_opening, failedPath)
-            BackgroundThread.executeBackground {
-                mDoc.createDefaultDocument(
-                    errorTitle,
-                    errorString
-                )
-                mDoc.requestRender()
-                asyncDrawPage()
-            }
-            mmErrorRunnable?.let {
-                log.error("LoadDocumentTask: Calling error handler")
-                it.invoke(e)
-            }
-        }
-
-        init {
-            val name = bookInfo.fileInfo.pathNameWA
-            if (name != null)
-                mmPathNameWA = name
-            else
-                throw RuntimeException("LoadDocumentTask: fileInfo can't be null or empty!")
-            mBookInfo = BookInfo(bookInfo)
-            bookInfo.lastPosition?.let {
-                mmStartPos = it.startPos
-                bookReadingDuration = it.readingTime
-                mBookReadingStartTime = 0L
-            } ?: run {
-                bookReadingDuration = 0
-                mBookReadingStartTime = 0L
-            }
-            log.verbose("LoadDocumentTask : book info $mBookInfo")
-            log.verbose("LoadDocumentTask : last position = $mmStartPos")
+    private fun showLoadingFailed(address: BookAddress) {
+        mBookOpened = false
+        mBookInfo = null
+        mCanGoBack = false
+        val title = context.resources.getString(R.string.error)
+        val text = context.resources.getString(R.string.error_while_opening, address.toText())
+        BackgroundThread.executeBackground {
+            mDoc.createDefaultDocument(title, text)
+            mDoc.requestRender()
+            asyncDrawPage()
         }
     }
 
@@ -1950,73 +1943,6 @@ class ReaderView : SurfaceView, Recyclable {
                         restorePositionBackground(position.startPos)
                     }
                 }
-            }
-        })
-    }
-
-    @Throws(RuntimeException::class)
-    private fun convertDocBinaryDataToFile(
-        bookInfo: BookInfo,
-        docBinaryData: ByteArray,
-        foundCallback: DBService.BookInfoLoadingCallback
-    ) {
-        BackgroundThread.ensureBackground()
-        // Find existing book in DB with the same fingerprint
-        //  or by book metadata (if fingerprint not specified)
-        //  or save this byte array as file
-        dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.findBooks(bookInfo, object : DBService.BookSearchCallback {
-                    override fun onBooksFound(books: Collection<BookInfo>?) {
-                        var existsBook: BookInfo? = null
-                        var moreRecentBook: BookInfo? = null
-                        books?.let {
-                            for (book in it) {
-                                if (null == existsBook && book.isBookFileExists) {
-                                    existsBook = book
-                                }
-                                if ((book.lastPosition?.percent
-                                        ?: 0) > (moreRecentBook?.lastPosition?.percent ?: 0)
-                                )
-                                    moreRecentBook = book
-                            }
-                        }
-                        val bi: BookInfo = if (null != existsBook) {
-                            log.info("existing book found: $existsBook")
-                            val existingBookInfo = requireNotNull(existsBook)
-                            val existingBook = BookInfo(existingBookInfo)
-                            moreRecentBook?.let {
-                                existingBook.setBookmarks(it.allBookmarks)
-                            }
-                            existingBook
-                        } else {
-                            // save docBinaryData to file
-                            //  and create `bi`
-                            val savedBi = activityControl?.saveDataToFile(bookInfo, docBinaryData)
-                            if (null != savedBi) {
-                                log.info("Created new book file: $savedBi")
-                                val savedBook = BookInfo(savedBi)
-                                savedBook.updateAccess()
-                                val allowEmbeddedStylesDef = mSettings.getInt(
-                                    PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF,
-                                    -1
-                                )
-                                savedBook.flags = if (0 == allowEmbeddedStylesDef)
-                                    savedBook.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
-                                else
-                                    savedBook.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
-                                val biToSave = BookInfo(savedBook)
-                                binder.saveBookInfo(biToSave)
-                                savedBook
-                            } else {
-                                log.error("Failed to save document memory buffer to file!")
-                                activityControl?.showToast(R.string.failed_to_save_memory_stream)
-                                throw RuntimeException("Failed to save document memory buffer to file!")
-                            }
-                        }
-                        foundCallback.onBooksInfoLoaded(bi)
-                    }
-                })
             }
         })
     }
@@ -3098,123 +3024,6 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
-    fun loadDocument(
-        fileName: String,
-        doneRunnable: Runnable? = null,
-        errorRunnable: ((Exception) -> Unit)? = null
-    ): Boolean {
-        BackgroundThread.ensureGUI()
-        log.info("loadDocument($fileName)")
-        return loadDocument(FileInfo(fileName), doneRunnable, errorRunnable)
-    }
-
-    fun loadDocument(
-        stream: InputStream,
-        streamName: String,
-        doneRunnable: Runnable? = null,
-        errorRunnable: ((Exception) -> Unit)? = null
-    ): Boolean {
-        BackgroundThread.ensureGUI()
-        log.info("loadDocument($streamName)")
-        return loadDocument(stream, FileInfo(streamName), doneRunnable, errorRunnable)
-    }
-
-    fun loadDocument(
-        fileInfo: FileInfo,
-        doneRunnable: Runnable?,
-        errorRunnable: ((Exception) -> Unit)?
-    ): Boolean {
-        log.verbose("loadDocument(file: ${fileInfo.pathNameWA})")
-        saveCurrentBookInfo()
-        mBookInfo?.let {
-            if (mBookOpened && it.fileInfo.pathNameWA == fileInfo.pathNameWA) {
-                log.debug("trying to load already opened document, skipping")
-                doneRunnable?.run()
-                asyncDrawPage()
-                return false
-            }
-        }
-        dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.loadBookInfo(fileInfo, object : DBService.BookInfoLoadingCallback {
-                    override fun onBooksInfoLoaded(bookInfo: BookInfo?) {
-                        BackgroundThread.postBackground {
-                            val bi: BookInfo = if (bookInfo?.isBookFileExists == true) {
-                                // file found in DB & exists
-                                val loadedBookInfo = BookInfo(requireNotNull(bookInfo))
-                                if (loadedBookInfo.notReadingYet) {
-                                    log.debug("Book found, but not reading yet, applying embedded styles flags if required...")
-                                    val allowEmbeddedStylesDef = mSettings.getInt(
-                                        PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF,
-                                        -1
-                                    )
-                                    loadedBookInfo.flags = if (0 == allowEmbeddedStylesDef)
-                                        loadedBookInfo.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
-                                    else
-                                        loadedBookInfo.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
-                                }
-                                loadedBookInfo
-                            } else {
-                                // file omitted in DB or not exists
-                                val newBookInfo = BookInfo(fileInfo)
-                                val allowEmbeddedStylesDef = mSettings.getInt(
-                                    PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF,
-                                    -1
-                                )
-                                newBookInfo.flags = if (0 == allowEmbeddedStylesDef)
-                                    newBookInfo.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
-                                else
-                                    newBookInfo.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
-                                // Set maximum supported DOM version & block rendering flags
-                                newBookInfo.domVersion = ReaderEngines.active.defaultRenderingMode.domVersion
-                                newBookInfo.blockRenderingFlags = ReaderEngines.active.defaultRenderingMode.blockRenderingFlags
-
-                                // It is saved when the document is open: only then its fingerprint is known,
-                                //  so that the same book under another path does not get a second record
-                                newBookInfo
-                            }
-                            BackgroundThread.postEngineTask(LoadDocumentTask(bi, null, doneRunnable, errorRunnable))
-                        }
-                    }
-                })
-            }
-        })
-        return true
-    }
-
-    fun loadDocument(
-        stream: InputStream,
-        fileInfo: FileInfo,
-        doneRunnable: Runnable? = null,
-        errorRunnable: ((Exception) -> Unit)? = null
-    ): Boolean {
-        log.verbose("loadDocument(stream: ${fileInfo.pathNameWA})")
-        saveCurrentBookInfo()
-        // When the document is opened from the stream at this moment,
-        // we do not know the real path to the file, since it will be
-        // changed after the successful opening of the document,
-        // so here we cannot compare the path to the document currently
-        // open with the fileInfo argument.
-        // TODO: calculate fingerprint for this memory stream to
-        //  find existing file in DB
-        val bi = BookInfo(fileInfo)
-        val allowEmbeddedStylesDef =
-            mSettings.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1)
-        bi.flags = if (0 == allowEmbeddedStylesDef)
-            bi.flags or BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG
-        else
-            bi.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
-        // Set maximum supported DOM version & block rendering flags
-        bi.domVersion = ReaderEngines.active.defaultRenderingMode.domVersion
-        bi.blockRenderingFlags = ReaderEngines.active.defaultRenderingMode.blockRenderingFlags
-        BackgroundThread.postBackground {
-            BackgroundThread.postEngineTask(LoadDocumentTask(bi, stream, doneRunnable, errorRunnable))
-        }
-        return true
-    }
-
-
-
     fun updateReadingTimeInBookInfo() {
         if (mBookOpened) {
             updateBookReadingStats()
@@ -3310,6 +3119,7 @@ class ReaderView : SurfaceView, Recyclable {
     fun close() {
         BackgroundThread.ensureGUI()
         log.info("ReaderView.close() is called")
+        mLoading?.cancel()
         if (!mBookOpened)
             return
         closeImageViewer()
@@ -3985,22 +3795,19 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     /**
-     * Gets information about the open book and stores it in mBookInfo.
+     * Fills in what the engine knows about the open book.
      *
      * For a book of the library that is only what belongs to the file: its title and so on may have been edited since
      * they were read from there.
-     * @param address where the book was opened
      */
-    private fun updateBookInfo(address: String) {
+    private fun updateBookInfo(bookInfo: BookInfo, address: BookAddress, fileName: String) {
         BackgroundThread.ensureBackground()
-        val bookInfo: BookInfo = mBookInfo ?: return
         val stored = BookInfo(bookInfo)
-        mDoc.updateBookInfo(bookInfo, address, genresCollection)
+        mDoc.updateBookInfo(bookInfo, address, fileName, genresCollection)
         if (stored.id != null) {
             // Without a title the details were never read from the file, but the series may have been changed anyway
             if (!stored.title.isNullOrBlank()) bookInfo.copyDetailsFrom(stored) else bookInfo.keepEditsOf(stored)
         }
-        showBookDetails(bookInfo)
     }
 
     private fun scheduleUpdateCacheTask() {
@@ -5517,6 +5324,7 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     override fun recycle() {
+        mLoadingScope.cancel()
         unregisterBatteryReceiver()
         mAnimationThread.shutdown()
         // Pages are rendered on this thread: do not take the bitmaps away in the middle of it

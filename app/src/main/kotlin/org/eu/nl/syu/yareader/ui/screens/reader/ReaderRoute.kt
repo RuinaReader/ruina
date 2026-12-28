@@ -34,8 +34,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 @Parcelize
 data class ReaderRoute(
-    /** Absolute path to the book file (EPUB, FB2, etc.) */
+    /** The address of the book as the library writes it, or that of a file */
     val filePath: String,
+
+    /** Of the library; with it, the book is also found if its file has been moved */
+    val bookId: Long? = null,
     
     /** Reading position (page number or offset) */
     val pageNo: Int = 0,

@@ -27,7 +27,8 @@ import org.junit.Test
 /** Sync must leave a book alone that is in use, also while it isn't known yet which one that is. */
 class HoldTest {
 
-    private fun book(address: String, fingerprint: String) = BookInfo().apply {
+    private fun book(address: String, fingerprint: String, id: Long? = null) = BookInfo().apply {
+        this.id = id
         fileInfo.address = BookAddress.parse(address)
         fileInfo.fingerprint = fingerprint
     }
@@ -53,7 +54,7 @@ class HoldTest {
         for (hold in listOf(DeviceSync.Hold(null, isReader = true), hold("content://com.example/document/1"))) {
             assertTrue(hold.isOf(library))
             assertTrue(hold.isOf(other))
-            hold.fingerprint = "b"
+            hold.becomes(other)
             assertFalse(hold.isOf(library))
             assertTrue(hold.isOf(other))
         }
@@ -63,6 +64,29 @@ class HoldTest {
     fun theWholeLibrary() {
         val hold = DeviceSync.Hold(null, isReader = false, isWholeLibrary = true)
         assertTrue(hold.isOf(library))
+        assertTrue(hold.isOf(other))
+    }
+
+    @Test
+    fun aBookThatWasMovedOrChanged() {
+        val hold = DeviceSync.Hold(BookAddress.parse("/app/0820651.epub"), isReader = true, bookId = 7)
+        // It is in the library folder by now
+        assertTrue(hold.isOf(book("stream:/files/book.epub", "a", id = 7)))
+        assertFalse(hold.isOf(book("stream:/files/book.epub", "a", id = 8)))
+        // The library doesn't know yet that its contents are others
+        hold.becomes(book("/app/0820651.epub", "new", id = 7))
+        assertTrue(hold.isOf(book("/app/0820651.epub", "a", id = 7)))
+        assertFalse(hold.isOf(other))
+    }
+
+    @Test
+    fun aFileThatIsAnotherBook() {
+        val hold = hold("stream:/files/book.epub")
+        hold.becomesUnknown()
+        assertTrue(hold.isOf(library))
+        assertTrue(hold.isOf(other))
+        hold.becomes(other)
+        assertFalse(hold.isOf(library))
         assertTrue(hold.isOf(other))
     }
 }

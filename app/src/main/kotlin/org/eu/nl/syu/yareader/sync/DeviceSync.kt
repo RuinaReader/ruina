@@ -246,14 +246,21 @@ object DeviceSync {
      * stored about it and would overwrite any change, so nothing is changed until it is released.
      *
      * @param address null as long as it isn't known which book of the library it is: then it could be any.
+     * @param bookId of the library, if it is known
      */
     class Hold internal constructor(
         private val address: BookAddress?,
         internal val isReader: Boolean,
         internal val isWholeLibrary: Boolean = false,
+        bookId: Long? = null,
     ) {
+        private class Known(val id: Long?, val fingerprint: String?)
+
         @Volatile
-        var fingerprint: String? = null
+        private var known: Known? = bookId?.let { Known(it, null) }
+
+        @Volatile
+        private var isAnyBook = false
 
         /** The book isn't used any more, but is still being saved. */
         @Volatile
@@ -261,15 +268,28 @@ object DeviceSync {
 
         internal fun isOf(book: BookInfo): Boolean {
             if (isWholeLibrary) return true
-            fingerprint?.let { return it == book.fileInfo.fingerprint }
+            // The library may still have another fingerprint for it, or have it at another place by now
+            known?.id?.let { if (it == book.id) return true }
+            known?.fingerprint?.let { return it == book.fileInfo.fingerprint }
             // What another app has given may well be a file of the library
-            if (address == null || address.place is BookAddress.Place.FromOutside) return true
+            if (isAnyBook || address == null || address.place is BookAddress.Place.FromOutside) return true
             return address.file == book.fileInfo.address?.file
+        }
+
+        /** Now it is known which one it is. */
+        fun becomes(book: BookInfo) {
+            known = Known(book.id, book.fileInfo.fingerprint?.ifEmpty { null })
+        }
+
+        /** It isn't the book that it seemed to be. Until it [becomes] another one, it could be any. */
+        fun becomesUnknown() {
+            isAnyBook = true
+            known = null
         }
     }
 
     /** Call it on the main thread, before the book is loaded. */
-    fun hold(address: BookAddress?, isReader: Boolean = false): Hold = Hold(address, isReader).also(::add)
+    fun hold(address: BookAddress?, isReader: Boolean = false, bookId: Long? = null): Hold = Hold(address, isReader, bookId = bookId).also(::add)
 
     private fun add(hold: Hold) {
         synchronized(holds) {

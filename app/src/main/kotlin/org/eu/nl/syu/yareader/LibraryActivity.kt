@@ -152,15 +152,12 @@ import org.eu.nl.syu.yareader.image.ImageExporter
 import org.eu.nl.syu.yareader.image.engineFolders
 import org.eu.nl.syu.yareader.library.detectEncryption
 import org.eu.nl.syu.yareader.library.FileState
-import org.eu.nl.syu.yareader.library.addOwnCopy
 import org.eu.nl.syu.yareader.library.bookStorage
-import org.eu.nl.syu.yareader.library.getReadableUri
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.DocumentFormat
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.models.normalizeSeriesName
 import org.eu.nl.syu.yareader.navigation.AppNavigationEvent
@@ -177,6 +174,7 @@ import org.eu.nl.syu.yareader.ui.components.MessageDialog
 import org.eu.nl.syu.yareader.ui.components.MessageDialogHost
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
+import org.eu.nl.syu.yareader.reader.NoFileException
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.reader.ReaderView
@@ -253,8 +251,6 @@ import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.StartupViewModel
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
 import java.util.UUID
 import androidx.core.net.toUri
 import com.google.android.material.color.DynamicColors
@@ -426,10 +422,6 @@ open class LibraryActivity : AppCompatActivity() {
             isNew: Boolean,
             actionsListener: BookmarkEditActionsListener
         ) {
-        }
-
-        override fun saveDataToFile(bookInfo: BookInfo, data: ByteArray): BookInfo? {
-            return bookStorage.addOwnCopy(bookInfo, data.inputStream(), data.size.toLong())
         }
 
         override fun lockOrientation() = Unit
@@ -792,27 +784,12 @@ open class LibraryActivity : AppCompatActivity() {
 
                 fun isReadableRoutePath(path: String): Boolean {
                     if (path.isEmpty()) return false
-                    if (BookAddress.parse(path).isInLibrary) return true
-                    val uri = path.toUri()
-                    return when (uri.scheme) {
-                        "content" -> {
-                            try {
-                                contentResolver.openInputStream(uri)?.use { true } ?: false
-                            } catch (_: Exception) {
-                                false
-                            }
-                        }
-
-                        "file" -> {
-                            val p = uri.path
-                            !p.isNullOrEmpty() && File(p).canRead()
-                        }
-
-                        else -> File(path).canRead()
-                    }
+                    val address = addressOfRoute(path)
+                    // Looking into the library folder takes a while, and the reader can explain it if the book isn't there
+                    return address.isInLibrary || bookStorage.find(address) == FileState.FOUND
                 }
 
-                fun openReaderRoute(path: String) {
+                fun openReaderRoute(path: String, bookId: Long? = null) {
                     // The database answers asynchronously: navigating a closed screen crashes.
                     if (isFinishing || isDestroyed) {
                         log.info("startup-last-book: activity is closing; not opening the reader")
@@ -820,6 +797,7 @@ open class LibraryActivity : AppCompatActivity() {
                     }
                     val readerRoute = ReaderRoute(
                         filePath = path,
+                        bookId = bookId,
                         pageNo = 0,
                         readerSessionId = currentReaderSessionId(),
                         returnTarget = navContextViewModel.returnTarget.name
@@ -844,10 +822,10 @@ open class LibraryActivity : AppCompatActivity() {
                                     log.info("startup-last-book: current book unreadable; loading recent books")
                                     binder.loadRecentBooks(1, object : DBService.BooksLoadingCallback {
                                         override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                                            val recentPath = books?.firstOrNull()?.fileInfo?.pathName ?: ""
+                                            val recentPath = books?.firstOrNull()?.fileInfo?.pathNameWA ?: ""
                                             log.info("startup-last-book: recentPath='${recentPath.take(120)}' books=${books?.size ?: 0}")
                                             if (isReadableRoutePath(recentPath)) {
-                                                openReaderRoute(recentPath)
+                                                openReaderRoute(recentPath, books?.firstOrNull()?.id)
                                             } else {
                                                 log.warn("startup-last-book: no readable path found for last-book startup")
                                             }
@@ -1288,7 +1266,7 @@ open class LibraryActivity : AppCompatActivity() {
                             val route = backStackEntry.toRoute<BookInfoRoute>()
                             // It saves the whole book as it was when the screen was opened
                             DisposableEffect(route.filePath) {
-                                val hold = DeviceSync.hold(addressOfRoute(route.filePath))
+                                val hold = DeviceSync.hold(addressOfRoute(route.filePath), bookId = route.bookId)
                                 onDispose { DeviceSync.releaseWhenSaved(this@LibraryActivity, hold) }
                             }
                             val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId) {
@@ -2367,8 +2345,7 @@ open class LibraryActivity : AppCompatActivity() {
         val existing = mRouteReaderView
         if (existing != null) {
             (existing.parent as? ViewGroup)?.removeView(existing)
-            val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
-            if (mRouteReaderLoadedPath != route.filePath && mRouteReaderLoadedPath != normalizedRoutePath) {
+            if (mRouteReaderLoadedPath != route.filePath) {
                 loadReaderRouteDocumentWhenMeasured(existing, route)
             } else if (!mRouteReaderRestoreStartPos.isNullOrEmpty()) {
                 existing.restorePosition(mRouteReaderRestoreStartPos)
@@ -2455,8 +2432,7 @@ open class LibraryActivity : AppCompatActivity() {
             } else {
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:nativeHostReuse")
             }
-            val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
-            if (mRouteReaderLoadedPath != route.filePath && mRouteReaderLoadedPath != normalizedRoutePath) {
+            if (mRouteReaderLoadedPath != route.filePath) {
                 loadReaderRouteDocumentWhenMeasured(existingReaderView, route)
             } else if (!mRouteReaderRestoreStartPos.isNullOrEmpty()) {
                 existingReaderView.restorePosition(mRouteReaderRestoreStartPos)
@@ -2589,32 +2565,27 @@ open class LibraryActivity : AppCompatActivity() {
     /** A book that doesn't come from the library, or that was open last time, has not been looked at yet. */
     private fun checkAndLoadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
         if (route.filePath == mReadableRoutePath) {
-            loadReaderRouteDocument(readerView, route, null)
+            loadReaderRouteDocument(readerView, route)
             return
         }
         lifecycleScope.launch {
-            val address = addressOfRoute(route.filePath)
-            val (encryption, libraryUri) = withContext(Dispatchers.IO) {
-                val uri = if (address.isInLibrary) FileInfo(address.toNormalText()).getReadableUri(this@LibraryActivity) else null
-                detectEncryption(this@LibraryActivity, address) to uri
-            }
+            val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, addressOfRoute(route.filePath)) }
             // The reader may have been closed, or asked for another book, in the meantime
             if (mRouteReaderView !== readerView || mReaderRouteState.value?.filePath != route.filePath) return@launch
             if (encryption != null && encryption.isEncrypted) {
                 readerViewModel.failBookLoading(getString(R.string.encrypted_book_title), encryption = encryption)
             } else {
-                loadReaderRouteDocument(readerView, route, libraryUri)
+                loadReaderRouteDocument(readerView, route)
             }
         }
     }
 
-    /** @param streamRouteUri where the file is, if the route is that of a book in the library folder. */
-    private fun loadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute, streamRouteUri: Uri?) {
+    private fun loadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
         val restoreStartPos = mRouteReaderRestoreStartPos
         mRouteReaderRestoreStartPos = null
-        val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
-        holdReaderBook(DeviceSync.hold(addressOfRoute(route.filePath), isReader = true))
-        val routeUri = normalizedRoutePath.toUri()
+        val address = addressOfRoute(route.filePath)
+        val hold = DeviceSync.hold(address, isReader = true, bookId = route.bookId)
+        holdReaderBook(hold)
         // As the library knows it, until the book has been read
         readerViewModel.bookTitle.value = readerViewModel.bookLoadingState.value.title
         readerViewModel.updateBookLoading(
@@ -2622,106 +2593,49 @@ open class LibraryActivity : AppCompatActivity() {
             message = getString(R.string.loading),
             progress = 50,
             indeterminate = true,
-            filePath = normalizedRoutePath
+            filePath = route.filePath
         )
-        if (streamRouteUri == null && BookAddress.parse(normalizedRoutePath).isInLibrary) {
-            explainMissingFile(normalizedRoutePath)
-            return
-        }
-        log.info(
-            "loadReaderRouteDocument(): routePath='$normalizedRoutePath', routeUri=$routeUri, streamRouteUri=$streamRouteUri"
-        )
-        if (routeUri.scheme == "content" || streamRouteUri != null) {
-            val contentUri = if (routeUri.scheme == "content") routeUri else streamRouteUri!!
-            val streamName = contentUri.lastPathSegment?.substringAfterLast('/')
-                ?: routeUri.lastPathSegment?.substringAfterLast('/')
-                ?: "route_document"
-            try {
-                val stream = contentResolver.openInputStream(contentUri)
-                if (stream != null) {
-                    readerView.loadDocument(
-                        stream,
-                        streamName,
-                        doneRunnable = {
-                            mRouteReaderLoadedPath = route.filePath
-                            readerView.restorePosition(restoreStartPos)
-                            NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:content")
-                            maybeShowTapZoneOverlay(readerView)
-                            readerViewModel.bookTitle.value = readerView.getBookInfo()?.title
-                            finishBookLoading(readerView)
-                        },
-                        errorRunnable = { exception ->
-                            NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:content")
-                            readerViewModel.failBookLoading(
-                                getString(R.string.error_while_opening, normalizedRoutePath),
-                                buildReaderLoadErrorDetails(exception)
-                            )
-                        }
-                    )
-                } else {
-                    readerViewModel.failBookLoading(
-                        getString(R.string.error_while_opening, normalizedRoutePath),
-                        "No readable stream was available for the selected content URI."
-                    )
-                }
-            } catch (_: Exception) {
-                NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadException:content")
-                log.error("loadReaderRouteDocument(): failed to open content URI for path='${normalizedRoutePath.take(120)}' uri=$streamRouteUri")
-                readerViewModel.failBookLoading(
-                    getString(R.string.error_while_opening, normalizedRoutePath),
-                    "Failed to open the selected content URI."
-                )
-            }
-            return
-        }
-
-        val docPath = when (routeUri.scheme) {
-            "file" -> routeUri.path
-            else -> normalizedRoutePath
-        }
-        if (docPath.isNullOrEmpty()) {
-            readerViewModel.failBookLoading(
-                getString(R.string.error_while_opening, normalizedRoutePath),
-                "Resolved document path was empty."
-            )
-            return
-        }
-
-        readerView.loadDocument(
-            docPath,
-            doneRunnable = {
-                mRouteReaderLoadedPath = normalizedRoutePath
+        readerView.loadBook(
+            address,
+            route.bookId,
+            onAnotherBook = hold::becomesUnknown,
+            onDone = {
+                mRouteReaderLoadedPath = route.filePath
                 readerView.restorePosition(restoreStartPos)
-                NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:file")
+                NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded")
                 maybeShowTapZoneOverlay(readerView)
                 readerViewModel.updateBookLoading(
                     phase = ReaderViewModel.ReaderLoadingPhase.RenderingFirstPage,
                     message = getString(R.string.loading),
                     progress = 100,
                     indeterminate = false,
-                    filePath = normalizedRoutePath
+                    filePath = route.filePath
                 )
                 readerViewModel.bookTitle.value = readerView.getBookInfo()?.title
                 finishBookLoading(readerView)
             },
-            errorRunnable = { exception ->
-                NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:file")
-                readerViewModel.failBookLoading(
-                    getString(R.string.error_while_opening, normalizedRoutePath),
-                    buildReaderLoadErrorDetails(exception)
-                )
+            onFailed = { exception ->
+                NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed")
+                if (exception is NoFileException) explainMissingFile(route, exception) else failBookLoading(address, exception)
             }
         )
     }
 
-    /** The book was read here last time, but its file is gone. The library still knows it and can help. */
-    private fun explainMissingFile(path: String) {
+    private fun failBookLoading(address: BookAddress, exception: Exception) =
+        readerViewModel.failBookLoading(errorWhileOpening(address), buildReaderLoadErrorDetails(exception))
+
+    private fun errorWhileOpening(address: BookAddress) =
+        getString(R.string.error_while_opening, (address.place as? BookAddress.Place.InLibrary)?.path ?: address.toText())
+
+    /** The book was read here last time, but its file is gone or out of reach. If the library still knows it, that can help. */
+    private fun explainMissingFile(route: ReaderRoute, reason: NoFileException) {
         lifecycleScope.launch {
-            val book = mDBServiceAccessor.awaitFindBooksByPathName(path).firstOrNull()
-            // The reader was left in the meantime
-            if (mReaderRouteState.value == null) return@launch
+            val book = route.bookId?.let { id -> mDBServiceAccessor.awaitFindBooks(BookInfo().apply { this.id = id }).firstOrNull { it.id == id } }
+                ?: mDBServiceAccessor.awaitFindBooksByPathName(addressOfRoute(route.filePath).toText()).firstOrNull()
+            // The reader was left in the meantime, or has another book
+            if (mReaderRouteState.value?.filePath != route.filePath) return@launch
             if (book == null) {
-                readerViewModel.failBookLoading(getString(R.string.error_while_opening, path), getString(R.string.file_not_found, path.substringAfterLast('/')))
+                readerViewModel.failBookLoading(errorWhileOpening(reason.address), getString(R.string.file_not_found, route.filePath.substringAfterLast('/')))
             } else {
                 closeReaderRoute(openLibraryFallback = true)
                 libraryViewModel.showMissingBook(book)
@@ -2739,8 +2653,6 @@ open class LibraryActivity : AppCompatActivity() {
         val uri = path.toUri()
         return BookAddress.parse(if (uri.scheme == "file") uri.path.orEmpty() else path)
     }
-
-    private fun normalizeReaderRoutePath(path: String): String = BookAddress.parse(path).toNormalText()
 
     private fun deleteBooks(libraryViewModel: LibraryViewModel, books: Collection<BookInfo>) {
         libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
@@ -2908,7 +2820,6 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun loadDocumentFromUriIntoRouteReader(uri: Uri) {
         val readerView = mRouteReaderView ?: return
-        holdReaderBook(DeviceSync.hold(null, isReader = true))
         val displayName = queryDisplayNameFromUri(uri)
         val mimeType = contentResolver.getType(uri)?.lowercase()
         val isPdf =
@@ -2926,56 +2837,22 @@ open class LibraryActivity : AppCompatActivity() {
                 ).show()
                 return
             }
-            val tmpFile = copyUriToCache(uri, displayName ?: "opened_document.pdf") ?: return
-            val absPath = tmpFile.absolutePath
-            mRouteReaderLoadedPath = absPath
-            readerView.loadDocument(
-                absPath,
-                doneRunnable = {
-                    NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:filePickerPdf")
-                    mReaderHold?.fingerprint = readerView.getBookInfo()?.fileInfo?.fingerprint
-                },
-                errorRunnable = { exception ->
-                    NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:filePickerPdf")
-                    readerViewModel.failBookLoading(
-                        getString(R.string.error_while_opening, absPath),
-                        buildReaderLoadErrorDetails(exception)
-                    )
-                }
-            )
-            return
         }
 
-        try {
-            val inputStream: InputStream = contentResolver.openInputStream(uri)
-                ?: throw RuntimeException("failed to get stream from URI $uri")
-            val streamName =
-                displayName
-                    ?: (uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotEmpty() })
-                    ?: "opened_document"
-            mRouteReaderLoadedPath = uri.toString()
-            readerView.loadDocument(
-                inputStream,
-                streamName,
-                doneRunnable = {
-                    NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:filePickerContent")
-                    mReaderHold?.fingerprint = readerView.getBookInfo()?.fileInfo?.fingerprint
-                },
-                errorRunnable = { exception ->
-                    NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:filePickerContent")
-                    readerViewModel.failBookLoading(
-                        getString(R.string.error_while_opening, uri.toString()),
-                        buildReaderLoadErrorDetails(exception)
-                    )
-                }
-            )
-        } catch (_: Exception) {
-            NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadException:filePicker")
-            readerViewModel.failBookLoading(
-                getString(R.string.error_while_opening, uri.toString()),
-                "Failed to open the selected file URI."
-            )
-        }
+        val address = if (uri.scheme == "file") BookAddress(BookAddress.Place.OnDevice(uri.path.orEmpty())) else BookAddress(BookAddress.Place.FromOutside(uri.toString()))
+        holdReaderBook(DeviceSync.hold(null, isReader = true))
+        mRouteReaderLoadedPath = uri.toString()
+        readerView.loadBook(
+            address,
+            onDone = {
+                NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded:filePicker")
+                readerView.getBookInfo()?.let { mReaderHold?.becomes(it) }
+            },
+            onFailed = { exception ->
+                NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed:filePicker")
+                failBookLoading(address, exception)
+            }
+        )
     }
 
     private fun queryDisplayNameFromUri(uri: Uri): String? {
@@ -2986,22 +2863,6 @@ open class LibraryActivity : AppCompatActivity() {
                     if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
                 }
         } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun copyUriToCache(uri: Uri, fileNameHint: String): File? {
-        val safeName = fileNameHint.replace("/", "_").replace("\\", "_")
-        val outFile = File(cacheDir, "open_${Utils.timeStamp()}_${safeName}")
-        return try {
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(outFile).use { output ->
-                    input.copyTo(output)
-                }
-            } ?: return null
-            outFile
-        } catch (_: Exception) {
-            outFile.delete()
             null
         }
     }
@@ -3110,8 +2971,7 @@ open class LibraryActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val preflight = withContext(Dispatchers.IO) {
                 val address = bookInfo.fileInfo.address
-                val openUri = bookInfo.fileInfo.getReadableUri(this@LibraryActivity)
-                if (address == null || openUri == null || bookStorage.find(address) != FileState.FOUND) {
+                if (address == null || bookStorage.find(address) != FileState.FOUND) {
                     return@withContext BookOpenPreflightResult.Missing
                 }
                 if (
@@ -3132,7 +2992,7 @@ open class LibraryActivity : AppCompatActivity() {
                     if (current != null && current.isEncrypted)
                         return@withContext BookOpenPreflightResult.Encrypted(current)
                 }
-                BookOpenPreflightResult.Ready(openUri)
+                BookOpenPreflightResult.Ready
             }
 
             when (preflight) {
@@ -3158,9 +3018,8 @@ open class LibraryActivity : AppCompatActivity() {
                     dialog.showDialog(this@LibraryActivity)
                 }
 
-                is BookOpenPreflightResult.Ready -> {
+                BookOpenPreflightResult.Ready -> {
                     playBookOpening(bookInfo)
-                    val openUri = preflight.openUri
                     log.debug(
                         "openBookInReaderRoute(): returnTarget=${navContextViewModel.returnTarget}, " +
                             "readerSessionId=${navContextViewModel.readerSessionId}"
@@ -3170,7 +3029,7 @@ open class LibraryActivity : AppCompatActivity() {
                         message = getString(R.string.loading),
                         progress = 10,
                         indeterminate = true,
-                        filePath = openUri.toString(),
+                        filePath = requestPath,
                         title = bookInfo.title,
                         authors = bookInfo.authors?.joinToString(", "),
                         format = bookInfo.format.name
@@ -3182,7 +3041,8 @@ open class LibraryActivity : AppCompatActivity() {
                     bookmark?.let { readerViewModel.focusBookmark(it) }
 
                     val readerRoute = ReaderRoute(
-                        filePath = openUri.toString(),
+                        filePath = requestPath,
+                        bookId = bookInfo.id,
                         pageNo = 0,
                         readerSessionId = currentReaderSessionId(),
                         returnTarget = navContextViewModel.returnTarget.name,
@@ -3194,7 +3054,7 @@ open class LibraryActivity : AppCompatActivity() {
                         message = getString(R.string.loading),
                         progress = 35,
                         indeterminate = true,
-                        filePath = openUri.toString(),
+                        filePath = requestPath,
                         title = bookInfo.title,
                         authors = bookInfo.authors?.joinToString(", "),
                         format = bookInfo.format.name
@@ -3204,8 +3064,7 @@ open class LibraryActivity : AppCompatActivity() {
                     mReaderRouteState.value = readerRoute
                     mRouteReaderRestoreStartPos = bookmark?.startPos
                     applyWindowInsets()
-                    // As the library knows it: the address of the file can't be found again by the home screen
-                    setCurrentBook(bookInfo.fileInfo.pathNameWA ?: openUri.toString())
+                    setCurrentBook(requestPath)
                     NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.Reader}")
                     navController.navigate(readerRoute)
                 }
@@ -3442,7 +3301,7 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun finishBookLoading(readerView: ReaderView) {
-        mReaderHold?.fingerprint = readerView.getBookInfo()?.fileInfo?.fingerprint
+        readerView.getBookInfo()?.let { mReaderHold?.becomes(it) }
         DeviceSync.request(this)
         val chapter = mPendingChapter
         mPendingChapter = -1
@@ -3665,7 +3524,7 @@ open class LibraryActivity : AppCompatActivity() {
         data object Missing : BookOpenPreflightResult()
         data object Unsupported : BookOpenPreflightResult()
         data class Encrypted(val encryption: BookEncryption) : BookOpenPreflightResult()
-        data class Ready(val openUri: Uri) : BookOpenPreflightResult()
+        data object Ready : BookOpenPreflightResult()
     }
 }
 
