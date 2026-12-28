@@ -92,7 +92,7 @@ object PropNames {
         // Boolean value
         const val TAP_ZONES_KEEP_UNTIL_TAPPED = "app.controls.tap.zones.keep.until.tapped"
 
-        // Brightness control with a swipe gesture, possible values in ReaderView.BrightnessControlType (use ordinal property)
+        // Brightness control with a swipe gesture, possible values in BrightnessControlType (use ordinal property)
         const val FLICK_BACKLIGHT_CONTROL = "app.screen.backlight.control.flick"
 
         // Currently unused: warm backlight brightness control with a swipe gesture (if available)
@@ -193,7 +193,7 @@ object PropNames {
         // Average animation frame generation time
         const val VIEW_ANIM_DURATION = "app.view.anim.duration"
 
-        // Page flip animation type: possible values in ReaderView.PageAnimationType (use ordinal property)
+        // Page flip animation type: possible values in PageAnimationType (use ordinal property)
         const val PAGE_ANIM_TYPE = "app.view.anim.type"
 
         // Continuous program logging

@@ -27,10 +27,8 @@ package org.eu.nl.syu.yareader.reader
 
 data class ReaderAction constructor(
     val id: String,
-    val nameResId: Int,
     val cmd: ReaderCommand,
     val param: Int,
-    val iconId: Int = 0,
     var canRepeat: Boolean = false,
     var mayAssignOnKey: Boolean = true,
     var mayAssignOnTap: Boolean = true,

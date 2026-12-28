@@ -157,6 +157,7 @@ import org.eu.nl.syu.yareader.navigation.NavigationCoordinator
 import org.eu.nl.syu.yareader.navigation.ReaderStartupMode
 import org.eu.nl.syu.yareader.navigation.StartupDecision
 import org.eu.nl.syu.yareader.navigation.StartupRouteResolver
+import org.eu.nl.syu.yareader.settings.androidSettings
 import org.eu.nl.syu.yareader.ui.components.AppStatusBar
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.ui.components.MessageDialog
@@ -224,6 +225,7 @@ import org.eu.nl.syu.yareader.ui.components.book.BookPlaces
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewChapterUi
 import org.eu.nl.syu.yareader.ui.screens.library.EditedPositions
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
+import org.eu.nl.syu.yareader.ui.screens.settings.themeId
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.screens.startup.StartupLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.startup.StartupOpening
@@ -586,7 +588,7 @@ open class LibraryActivity : AppCompatActivity() {
         if (!readerSessionId.isNullOrBlank()) {
             mFallbackReaderSessionId = readerSessionId
         }
-        mSettingsManager = SettingsManager(this, object : SettingsManager.OnSettingsChangeListener {
+        mSettingsManager = androidSettings(this, object : SettingsManager.OnSettingsChangeListener {
             override fun onSettingsChanged(props: SRProperties, oldProps: SRProperties?) {
                 // Firstly apply this activity options
                 val changedProps = if (oldProps != null) props.diff(oldProps) else props

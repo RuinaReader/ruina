@@ -118,6 +118,7 @@ import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
+import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
@@ -674,7 +675,7 @@ private fun AppearanceSettings(
             ListPreference(
                 title = stringResource(R.string.theme_color_palette),
                 currentValue = themeColor,
-                entries = SettingsManager.SUPPORTED_THEME_COLORS.associate { it.code to stringResource(it.nameResId) },
+                entries = SUPPORTED_THEME_COLORS.associate { it.code to stringResource(it.nameResId) },
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME_COLOR, it) }
             )
 

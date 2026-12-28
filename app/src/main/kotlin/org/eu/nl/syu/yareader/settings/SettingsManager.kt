@@ -25,30 +25,20 @@
 
 package org.eu.nl.syu.yareader.settings
 
-import android.content.Context
-import android.content.pm.ActivityInfo
-import android.os.Build
-import android.view.KeyEvent
-import androidx.annotation.RequiresApi
-import androidx.core.content.edit
-import org.eu.nl.syu.yareader.BuildConfig
-import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
+import org.eu.nl.syu.yareader.core.AppInfo
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.reader.ReaderAction
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
-import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import java.util.Locale
 
 
-class SettingsManager(var context: Context) {
-
-    constructor(context: Context, changeListener: OnSettingsChangeListener)
-            : this(context) {
-        onSettingsChangeListener = changeListener
-    }
+class SettingsManager(
+    private val store: KeyValueStore,
+    private val screen: ScreenUnits,
+    private val onSettingsChangeListener: OnSettingsChangeListener? = null
+) {
 
     interface OnSettingsChangeListener {
         fun onSettingsChanged(props: SRProperties, oldProps: SRProperties?)
@@ -84,10 +74,10 @@ class SettingsManager(var context: Context) {
         }
     }
 
-    enum class Lang(val code: String, val nameResId: Int) {
-        SYSTEM("system", R.string.as_in_the_system),
-        EN("en", R.string.options_app_locale_en),
-        RU("ru", R.string.options_app_locale_ru);
+    enum class Lang(val code: String) {
+        SYSTEM("system"),
+        EN("en"),
+        RU("ru");
 
         val langTag: String
             get() {
@@ -161,48 +151,48 @@ class SettingsManager(var context: Context) {
          */
     }
 
-    enum class Theme(val themeId: Int, val nameResId: Int) {
-        @RequiresApi(Build.VERSION_CODES.Q)
-        DAYNIGHT(R.style.AppTheme_DayNight, R.string.options_app_ui_theme_day_night),
-        LIGHT(R.style.AppTheme_Light, R.string.options_app_ui_theme_light),
-        DARK(R.style.AppTheme_Dark, R.string.options_app_ui_theme_dark)
+    enum class Theme {
+        /** As the system, which can do this since Android 10 */
+        DAYNIGHT,
+        LIGHT,
+        DARK
     }
 
-    enum class ThemeColor(val code: String, val nameResId: Int) {
+    enum class ThemeColor(val code: String) {
         /** From the cover of the book that is being read */
-        BOOK("book", R.string.book_colors),
-        DYNAMIC("dynamic", R.string.dynamic_colors),
-        DEFAULT("default", R.string.default_colors),
-        CUSTOM("custom", R.string.custom_colors)
+        BOOK("book"),
+        DYNAMIC("dynamic"),
+        DEFAULT("default"),
+        CUSTOM("custom")
     }
 
-    enum class OpeningAnimation(val code: String, val nameResId: Int) {
+    enum class OpeningAnimation(val code: String) {
         /** The story when the app starts with the library, and every book that is opened */
-        ALL("all", R.string.opening_animation_all),
+        ALL("all"),
 
         /** Only books that are opened: the library is there at once */
-        BOOKS("books", R.string.opening_animation_books),
-        OFF("off", R.string.opening_animation_off);
+        BOOKS("books"),
+        OFF("off");
 
         companion object {
             fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: ALL
         }
     }
 
-    enum class LoggingLevel(val code: Int, val nameResId: Int, val priority: Int, val engineLevel: Int) {
-        OFF(0, R.string.logging_level_off, SRLog.ASSERT, 0),
-        ERROR(1, R.string.logging_level_error, SRLog.ERROR, 1),
-        WARN(2, R.string.logging_level_warn, SRLog.WARN, 2),
-        INFO(3, R.string.logging_level_info, SRLog.INFO, 3),
-        DEBUG(4, R.string.logging_level_debug, SRLog.DEBUG, 4),
-        VERBOSE(5, R.string.logging_level_verbose, SRLog.VERBOSE, 5);
+    enum class LoggingLevel(val code: Int, val priority: Int, val engineLevel: Int) {
+        OFF(0, SRLog.ASSERT, 0),
+        ERROR(1, SRLog.ERROR, 1),
+        WARN(2, SRLog.WARN, 2),
+        INFO(3, SRLog.INFO, 3),
+        DEBUG(4, SRLog.DEBUG, 4),
+        VERBOSE(5, SRLog.VERBOSE, 5);
 
         companion object {
             /**
              * Each line has a cost, and the engine writes hundreds of them when a book is opened.
              */
             val DEFAULT: LoggingLevel
-                get() = if (BuildConfig.DEBUG) VERBOSE else WARN
+                get() = if (AppInfo.current.isDebug) VERBOSE else WARN
 
             fun fromCode(code: String?): LoggingLevel? {
                 val parsed = code?.toIntOrNull() ?: return null
@@ -211,30 +201,25 @@ class SettingsManager(var context: Context) {
         }
     }
 
-    enum class ScreenOrientation(val code: Int, val nameResId: Int) {
+    /** Settings hold the number of the entry: new ones go to the end. [code] is that of Android. */
+    enum class ScreenOrientation(val code: Int) {
         // "portrait", ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        PORTRAIT(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, R.string.portrait),
+        PORTRAIT(1),
 
         // "landscape", ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        LANDSCAPE(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, R.string.landscape),
+        LANDSCAPE(0),
 
         // reversePortrait, ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
-        PORTRAIT_REVERSE(
-            ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT,
-            R.string.reverse_portrait
-        ),
+        PORTRAIT_REVERSE(9),
 
         // "reverseLandscape", ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-        LANDSCAPE_REVERSE(
-            ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
-            R.string.reverse_landscape
-        ),
+        LANDSCAPE_REVERSE(8),
 
         // "fullSensor", ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-        SENSOR(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, R.string.by_sensor),
+        SENSOR(10),
 
         // "fullUser", ActivityInfo.SCREEN_ORIENTATION_FULL_USER, default
-        SYSTEM_SENSOR(ActivityInfo.SCREEN_ORIENTATION_FULL_USER, R.string.by_system);
+        SYSTEM_SENSOR(13);
 
         companion object {
             @JvmStatic
@@ -268,7 +253,6 @@ class SettingsManager(var context: Context) {
         }
     }
 
-    var onSettingsChangeListener: OnSettingsChangeListener? = null
     var properties = SRProperties()
         private set
 
@@ -281,24 +265,19 @@ class SettingsManager(var context: Context) {
     }
 
     private fun loadSettings() {
-        val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        SettingsPrefs.migrateSharedPreferences(appPrefs)
-        if (!appPrefs.contains(SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED)) {
+        SettingsPrefs.migrate(store)
+        if (SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED !in store) {
             // The system colours used to be what you got without choosing: start with those of the book, once
-            val current = appPrefs.getString(PropNames.App.THEME_COLOR, null)
-            appPrefs.edit {
-                putString(SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED, "1")
-                if (current == ThemeColor.DYNAMIC.code) putString(PropNames.App.THEME_COLOR, ThemeColor.BOOK.code)
-            }
+            val changes = hashMapOf(SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED to "1")
+            if (store.getString(PropNames.App.THEME_COLOR) == ThemeColor.DYNAMIC.code)
+                changes[PropNames.App.THEME_COLOR] = ThemeColor.BOOK.code
+            store.change(changes)
         }
-        ReadingDefaults.updateSpacing(appPrefs)
-        val saved = SRProperties().apply { appPrefs.all.forEach { (key, value) -> setProperty(key, value?.toString() ?: "") } }
+        ReadingDefaults.updateSpacing(store)
+        val saved = SRProperties().apply { store.all.forEach { (key, value) -> setProperty(key, value?.toString() ?: "") } }
         val statusBar = StatusBarLayout.fromSwitches { key -> if (saved.containsKey(key)) saved.getBool(key, true) else null }
-        val missing = (ReadingDefaults.forDevice(context) + statusBar.toProperties()).filterKeys { !appPrefs.contains(it) }
-        if (missing.isNotEmpty()) {
-            appPrefs.edit { missing.forEach { (key, value) -> putString(key, value) } }
-        }
-        for ((key, value) in appPrefs.all) {
+        store.change((ReadingDefaults.forScreen(screen) + statusBar.toProperties()).filterKeys { it !in store })
+        for ((key, value) in store.all) {
             properties.setProperty(key, value?.toString() ?: "")
         }
     }
@@ -310,10 +289,9 @@ class SettingsManager(var context: Context) {
     private fun saveChanges(old: SRProperties, new: SRProperties): Boolean {
         val changed = new.diff(old)
         val removed = old.keys.filter { !new.containsKey(it) }
-        val editor = context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
-        for (key in removed) editor.remove(key.toString())
-        for ((key, value) in changed) editor.putString(key.toString(), value.toString())
-        val res = editor.commit()
+        val res = store.change(
+            removed.associate { it.toString() to null } + changed.entries.associate { (key, value) -> key.toString() to value.toString() }
+        )
         if (res)
             log.verbose("Settings saved, removed ${removed.size} items, changed ${changed.size} items")
         else
@@ -422,7 +400,7 @@ class SettingsManager(var context: Context) {
             PropNames.Engine.PROP_PAGE_VIEW_MODE to "1",
             PropNames.Engine.PROP_FOOTNOTES to "1",
             PropNames.Engine.PROP_HIGHLIGHT_COMMENT_BOOKMARKS to "1",
-            PropNames.App.PAGE_ANIM_TYPE to "${ReaderView.PageAnimationType.Slide.ordinal}",
+            PropNames.App.PAGE_ANIM_TYPE to "${PageAnimationType.Slide.ordinal}",
             PropNames.App.DOUBLE_TAP_SELECTION to "0",
             PropNames.App.DOUBLE_TAP_ACTIONS to "0",
             PropNames.App.LONG_TAP_SELECTION to "1",
@@ -430,13 +408,13 @@ class SettingsManager(var context: Context) {
             PropNames.App.KEY_ACTIONS_ENABLE_VOLUME_KEYS to "1",
             PropNames.App.KEY_ACTIONS_HANDLE_LONG_PRESS to "0",
             PropNames.App.SCREEN_BACKLIGHT to "-1",
-            PropNames.App.FLICK_BACKLIGHT_CONTROL to "${ReaderView.BrightnessControlType.None.ordinal}",
+            PropNames.App.FLICK_BACKLIGHT_CONTROL to "${BrightnessControlType.None.ordinal}",
             PropNames.App.LOGGING_ALWAYS to "0",
             PropNames.App.LOGGING_LEVEL to "${LoggingLevel.DEFAULT.code}",
             PropNames.App.LOGGING_FILE_ENABLED to "0",
             PropNames.App.NIGHT_MODE to "0",
             PropNames.App.INCOGNITO_MODE to "0",
-            PropNames.App.DICTIONARY to ExtDictionaryRegistry.DEFAULT.id,
+            PropNames.App.DICTIONARY to "GoogleTranslate",
             PropNames.App.STARTUP_ACTION to "0",
             PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF to "-1",
             PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED to "1",
@@ -488,43 +466,43 @@ class SettingsManager(var context: Context) {
             "${PropNames.App.TAP_ZONE_ACTIONS_TAP_BASE}double.8" to ReaderActionRegistry.NONE.id,
         )
         val KEY_ACTIONS_ST = mapOf(
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_DPAD_CENTER}" to ReaderActionRegistry.RECENT_BOOKS.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_DPAD_UP}" to ReaderActionRegistry.PAGE_UP.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_DPAD_DOWN}" to ReaderActionRegistry.PAGE_DOWN.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_DPAD_LEFT}" to ReaderActionRegistry.PAGE_UP.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_DPAD_RIGHT}" to ReaderActionRegistry.PAGE_DOWN.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_VOLUME_UP}" to ReaderActionRegistry.PAGE_UP.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_VOLUME_DOWN}" to ReaderActionRegistry.PAGE_DOWN.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_MENU}" to ReaderActionRegistry.READER_MENU.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_CAMERA}" to ReaderActionRegistry.NONE.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_SEARCH}" to ReaderActionRegistry.SEARCH.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_PAGE_UP}" to ReaderActionRegistry.PAGE_UP.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_PAGE_DOWN}" to ReaderActionRegistry.PAGE_DOWN.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_8}" to ReaderActionRegistry.PAGE_DOWN.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_2}" to ReaderActionRegistry.PAGE_UP.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${KeyEvent.KEYCODE_ESCAPE}" to ReaderActionRegistry.PAGE_DOWN.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.CENTER}" to ReaderActionRegistry.RECENT_BOOKS.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.UP}" to ReaderActionRegistry.PAGE_UP.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.DOWN}" to ReaderActionRegistry.PAGE_DOWN.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.LEFT}" to ReaderActionRegistry.PAGE_UP.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.RIGHT}" to ReaderActionRegistry.PAGE_DOWN.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.VOLUME_UP}" to ReaderActionRegistry.PAGE_UP.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.VOLUME_DOWN}" to ReaderActionRegistry.PAGE_DOWN.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.MENU}" to ReaderActionRegistry.READER_MENU.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.CAMERA}" to ReaderActionRegistry.NONE.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.SEARCH}" to ReaderActionRegistry.SEARCH.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.PAGE_UP}" to ReaderActionRegistry.PAGE_UP.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.PAGE_DOWN}" to ReaderActionRegistry.PAGE_DOWN.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.DIGIT_8}" to ReaderActionRegistry.PAGE_DOWN.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.DIGIT_2}" to ReaderActionRegistry.PAGE_UP.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}${Keys.ESCAPE}" to ReaderActionRegistry.PAGE_DOWN.id,
         )
         val KEY_ACTIONS_LT = mapOf(
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_DPAD_CENTER}" to ReaderActionRegistry.BOOKMARKS.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_DPAD_UP}" to ReaderActionRegistry.PAGE_UP_10.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_DPAD_DOWN}" to ReaderActionRegistry.PAGE_DOWN_10.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_DPAD_LEFT}" to ReaderActionRegistry.REPEAT.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_DPAD_RIGHT}" to ReaderActionRegistry.REPEAT.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_VOLUME_UP}" to ReaderActionRegistry.PAGE_UP_10.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_VOLUME_DOWN}" to ReaderActionRegistry.PAGE_DOWN_10.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_MENU}" to ReaderActionRegistry.STYLE.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_CAMERA}" to ReaderActionRegistry.NONE.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_SEARCH}" to ReaderActionRegistry.TOGGLE_SELECTION_MODE.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_PAGE_UP}" to ReaderActionRegistry.NONE.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_PAGE_DOWN}" to ReaderActionRegistry.NONE.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_8}" to ReaderActionRegistry.PAGE_DOWN_10.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_2}" to ReaderActionRegistry.PAGE_UP_10.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${KeyEvent.KEYCODE_ESCAPE}" to ReaderActionRegistry.REPEAT.id
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.CENTER}" to ReaderActionRegistry.BOOKMARKS.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.UP}" to ReaderActionRegistry.PAGE_UP_10.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.DOWN}" to ReaderActionRegistry.PAGE_DOWN_10.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.LEFT}" to ReaderActionRegistry.REPEAT.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.RIGHT}" to ReaderActionRegistry.REPEAT.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.VOLUME_UP}" to ReaderActionRegistry.PAGE_UP_10.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.VOLUME_DOWN}" to ReaderActionRegistry.PAGE_DOWN_10.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.MENU}" to ReaderActionRegistry.STYLE.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.CAMERA}" to ReaderActionRegistry.NONE.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.SEARCH}" to ReaderActionRegistry.TOGGLE_SELECTION_MODE.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.PAGE_UP}" to ReaderActionRegistry.NONE.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.PAGE_DOWN}" to ReaderActionRegistry.NONE.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.DIGIT_8}" to ReaderActionRegistry.PAGE_DOWN_10.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.DIGIT_2}" to ReaderActionRegistry.PAGE_UP_10.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}long.${Keys.ESCAPE}" to ReaderActionRegistry.REPEAT.id
         )
         val KEY_ACTIONS_DT = mapOf(
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}double.${KeyEvent.KEYCODE_MENU}" to ReaderActionRegistry.OPTIONS.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}double.${KeyEvent.KEYCODE_PAGE_UP}" to ReaderActionRegistry.NONE.id,
-            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}double.${KeyEvent.KEYCODE_PAGE_DOWN}" to ReaderActionRegistry.NONE.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}double.${Keys.MENU}" to ReaderActionRegistry.OPTIONS.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}double.${Keys.PAGE_UP}" to ReaderActionRegistry.NONE.id,
+            "${PropNames.App.KEY_ACTIONS_PRESS_BASE}double.${Keys.PAGE_DOWN}" to ReaderActionRegistry.NONE.id,
         )
         val TTS = mapOf(
             PropNames.App.TTS_ENGINE to "com.google.android.tts",
@@ -620,19 +598,6 @@ class SettingsManager(var context: Context) {
             PageBackgroundInfo("bg_paper2_portrait", resource = "backgrounds/bg_paper2_portrait.jpg")
         )
         val BACKGROUND_NONE = PageBackgroundInfo("id:none")
-
-        val SUPPORTED_THEMES = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-            arrayOf(Theme.DAYNIGHT, Theme.LIGHT, Theme.DARK)
-        else
-            arrayOf(Theme.LIGHT, Theme.DARK)
-
-        val SUPPORTED_THEME_COLORS = listOfNotNull(
-            ThemeColor.BOOK,
-            // The system has colours of its own since Android 12
-            ThemeColor.DYNAMIC.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
-            ThemeColor.DEFAULT,
-            ThemeColor.CUSTOM
-        )
 
         val SUPPORTED_LANGUAGES = arrayOf(Lang.SYSTEM, Lang.RU, Lang.EN)
 

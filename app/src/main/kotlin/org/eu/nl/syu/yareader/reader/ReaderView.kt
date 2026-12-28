@@ -87,6 +87,8 @@ import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.PositionProperties
+import org.eu.nl.syu.yareader.settings.BrightnessControlType
+import org.eu.nl.syu.yareader.settings.PageAnimationType
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SRProperties
@@ -105,6 +107,8 @@ import org.eu.nl.syu.yareader.tts.OnTTSStatusListener
 import org.eu.nl.syu.yareader.tts.TTSControlBinder
 import org.eu.nl.syu.yareader.tts.TTSControlService
 import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
+import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
+import org.eu.nl.syu.yareader.ui.screens.settings.nameResId
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
@@ -139,32 +143,6 @@ class ReaderView : SurfaceView, Recyclable {
     constructor(context: Context?, attrs: AttributeSet?, defStyleAttr: Int, defStyleRes: Int) :
             super(context, attrs, defStyleAttr, defStyleRes) {
         setup()
-    }
-
-    enum class PageAnimationType {
-        None, Paper, Slide, VertSlide;
-
-        companion object {
-            fun byOrdinal(ord: Int): PageAnimationType {
-                if (ord >= 0 && ord < entries.size)
-                    return entries[ord]
-                return None
-            }
-        }
-    }
-
-    enum class BrightnessControlType {
-        None,
-        LeftEdge,
-        RightEdge;
-
-        companion object {
-            fun byOrdinal(ord: Int): BrightnessControlType {
-                if (ord >= 0 && ord < entries.size)
-                    return entries[ord]
-                return None
-            }
-        }
     }
 
     // public properties

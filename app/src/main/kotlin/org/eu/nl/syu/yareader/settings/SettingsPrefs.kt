@@ -18,69 +18,35 @@
 
 package org.eu.nl.syu.yareader.settings
 
-import android.content.Context
-import android.content.SharedPreferences
-import androidx.core.content.edit
-import java.util.LinkedHashSet
-import org.eu.nl.syu.yareader.BuildConfig
+import org.eu.nl.syu.yareader.core.AppInfo
 import org.eu.nl.syu.yareader.core.SRLog
 
 object SettingsPrefs {
     private val log = SRLog.create("settings.prefs")
 
-    fun persistProperties(context: Context, properties: SRProperties) {
-        val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        appPrefs.edit {
-            for (entry in properties.entries) {
-                putString(normalizeKey(entry.key.toString()), entry.value.toString())
-            }
-        }
-    }
-
-    fun persistTypedPreferences(context: Context, properties: java.util.Properties) {
-        val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        appPrefs.edit {
-            for ((key, value) in properties) {
-                putString(normalizeKey(key.toString()), value.toString())
-            }
-        }
-    }
-
     fun normalizeKey(key: String): String {
         return legacyKeyMap[key] ?: key
     }
 
-    fun migrateSharedPreferences(sharedPreferences: SharedPreferences): Boolean {
-        val currentValues = sharedPreferences.all
-        var changed = false
-        val editor = sharedPreferences.edit()
-        val migratedKeys = ArrayList<String>()
-
+    /** Gives old settings their present names. */
+    fun migrate(store: KeyValueStore) {
+        val current = store.all
+        val changes = HashMap<String, Any?>()
         for ((legacyKey, canonicalKey) in legacyKeyMap) {
-            val legacyValue = currentValues[legacyKey] ?: continue
-            if (!currentValues.containsKey(canonicalKey)) {
-                editor.putAny(canonicalKey, legacyValue)
-            }
-            editor.remove(legacyKey)
-            migratedKeys.add("$legacyKey->$canonicalKey")
-            changed = true
+            val legacyValue = current[legacyKey] ?: continue
+            if (canonicalKey !in current) changes[canonicalKey] = legacyValue
+            changes[legacyKey] = null
         }
+        if (changes.isNotEmpty())
+            log.info("old names of settings changed: ${changes.keys.joinToString()}")
 
         // Everything used to be logged by default. The default is stored as if the user had chosen it.
-        if (!BuildConfig.DEBUG && !currentValues.containsKey(PREF_KEY_LOGGING_DEFAULT_LOWERED)) {
-            if ("${SettingsManager.LoggingLevel.VERBOSE.code}" == currentValues[PropNames.App.LOGGING_LEVEL]?.toString())
-                editor.putString(PropNames.App.LOGGING_LEVEL, "${SettingsManager.LoggingLevel.DEFAULT.code}")
-            editor.putString(PREF_KEY_LOGGING_DEFAULT_LOWERED, "1")
-            changed = true
+        if (!AppInfo.current.isDebug && PREF_KEY_LOGGING_DEFAULT_LOWERED !in current) {
+            if ("${SettingsManager.LoggingLevel.VERBOSE.code}" == current[PropNames.App.LOGGING_LEVEL]?.toString())
+                changes[PropNames.App.LOGGING_LEVEL] = "${SettingsManager.LoggingLevel.DEFAULT.code}"
+            changes[PREF_KEY_LOGGING_DEFAULT_LOWERED] = "1"
         }
-
-        if (migratedKeys.isNotEmpty()) {
-            log.info("migrateSharedPreferences(): migrated ${migratedKeys.size} legacy keys: ${migratedKeys.joinToString()}")
-        } else {
-            log.verbose("migrateSharedPreferences(): no legacy keys found")
-        }
-
-        return if (changed) editor.commit() else false
+        store.change(changes)
     }
 
     private const val PREF_KEY_LOGGING_DEFAULT_LOWERED = "app.logging.default.lowered"
@@ -304,20 +270,5 @@ object SettingsPrefs {
             "pref_library_sort_desc" to PREF_KEY_LIBRARY_SORT_DESC,
             "pref_onboarding_complete" to PREF_KEY_ONBOARDING_COMPLETE,
         )
-    }
-
-    private fun SharedPreferences.Editor.putAny(key: String, value: Any?) {
-        when (value) {
-            null -> remove(key)
-            is Boolean -> putBoolean(key, value)
-            is Int -> putInt(key, value)
-            is Long -> putLong(key, value)
-            is Float -> putFloat(key, value)
-            is Set<*> -> {
-                val values = value.filterIsInstance<String>().toCollection(LinkedHashSet())
-                putStringSet(key, values)
-            }
-            else -> putString(key, value.toString())
-        }
     }
 }

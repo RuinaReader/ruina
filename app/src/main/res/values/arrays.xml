@@ -63,7 +63,7 @@
         <item>@string/pseudo_page_flip</item>
     </string-array>
     <string-array name="page_flip_anim_values">
-        <!-- Strictly only values from ReaderView.PageAnimationType.ordinal are allowed!  -->
+        <!-- Strictly only values from PageAnimationType.ordinal are allowed!  -->
         <item>0</item>
         <item>2</item>
         <item>3</item>

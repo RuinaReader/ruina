@@ -30,6 +30,7 @@ import org.eu.nl.syu.yareader.navigation.StartupRouteResolver
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.settings.androidSettings
 
 class StartupActivity : LibraryActivity() {
 
@@ -58,7 +59,7 @@ class StartupActivity : LibraryActivity() {
             return
         }
 
-        val settingsManager = SettingsManager(this)
+        val settingsManager = androidSettings(this)
         val startupAction = settingsManager.properties.getInt(PropNames.App.STARTUP_ACTION, 0)
         log.info(
             "onCreate(): startupAction=$startupAction, intentAction=${intent?.action}, " +

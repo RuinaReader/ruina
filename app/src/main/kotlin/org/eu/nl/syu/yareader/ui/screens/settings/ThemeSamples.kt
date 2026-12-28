@@ -50,7 +50,7 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
 @Composable
 internal fun ThemeSamples(current: String?, onSelect: (SettingsManager.Theme) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier = modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        for (theme in SettingsManager.SUPPORTED_THEMES) {
+        for (theme in SUPPORTED_THEMES) {
             ThemeSample(theme, current == theme.name, { onSelect(theme) }, Modifier.weight(1f).widthIn(max = 150.dp))
         }
     }

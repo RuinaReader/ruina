@@ -27,12 +27,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.settings.androidSettings
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application), SettingsManager.OnSettingsChangeListener {
 
-    private val settingsManager = SettingsManager(application, this)
+    private val settingsManager = androidSettings(application, this)
     init {
         AppStatusBarCoordinator.setIncognito(settingsManager.properties.getBool(PropNames.App.INCOGNITO_MODE, false))
     }

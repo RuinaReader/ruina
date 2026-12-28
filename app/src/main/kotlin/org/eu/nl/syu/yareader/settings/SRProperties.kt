@@ -25,7 +25,6 @@
 
 package org.eu.nl.syu.yareader.settings
 
-import android.os.Bundle
 import org.eu.nl.syu.yareader.core.SRLog
 import java.util.Properties
 
@@ -38,23 +37,10 @@ class SRProperties : Properties {
         }
     }
 
-    constructor(bundle: Bundle) {
-        synchronized(bundle) {
-            setAll(bundle)
-        }
-    }
-
     @Synchronized
     fun setAll(props: Properties) {
         for ((key, value) in props) {
             setProperty(key as String, value.toString())
-        }
-    }
-
-    @Synchronized
-    fun setAll(bundle: Bundle) {
-        for (key in bundle.keySet()) {
-            setProperty(key, bundle.getString(key) ?: "")
         }
     }
 
@@ -202,31 +188,6 @@ class SRProperties : Properties {
     @Synchronized
     override fun remove(key: Any): Any? {
         return super.remove(key)
-    }
-
-    fun toBundle(): Bundle {
-        val bundle = Bundle()
-        for ((key, value) in entries) {
-            /*
-            if (value is Boolean) {
-                bundle.putBoolean(skey, value)
-            } else if (value is Int) {
-                bundle.putInt(skey, value)
-            } else if (value is Long) {
-                bundle.putLong(skey, value)
-            } else if (value is Float) {
-                bundle.putFloat(skey, value)
-            } else if (value is Double) {
-                bundle.putDouble(skey, value)
-            } else if (value is String) {
-                bundle.putString(skey, value)
-            } else {
-                throw UnsupportedOperationException()
-            }
-             */
-            bundle.putString(key as String, value.toString())
-        }
-        return bundle
     }
 
     override val entries: MutableSet<MutableMap.MutableEntry<Any, Any>>

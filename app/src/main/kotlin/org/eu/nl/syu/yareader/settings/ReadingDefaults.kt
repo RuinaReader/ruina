@@ -18,12 +18,16 @@
 
 package org.eu.nl.syu.yareader.settings
 
-import android.content.Context
-import android.content.SharedPreferences
-import android.util.TypedValue
-import androidx.core.content.edit
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** How many pixels the units of this screen have. */
+interface ScreenUnits {
+    val smallestWidthDp: Int
+    fun dpToPx(dp: Int): Float
+    /** Follows the size of text that the user has set for the system. */
+    fun spToPx(sp: Float): Float
+}
 
 /** How the pages of a book look until someone chooses something else. */
 internal object ReadingDefaults {
@@ -53,13 +57,10 @@ internal object ReadingDefaults {
     /** Above and below less is enough, as in most books. */
     fun verticalMargin(horizontal: Int): Int = nearestMargin((horizontal * .6f).roundToInt())
 
-    fun forDevice(context: Context): Map<String, String> {
-        val resources = context.resources
-        val isWide = resources.configuration.smallestScreenWidthDp >= WIDE_SCREEN_DP
-        val margin = nearestMargin(
-            ((if (isWide) WIDE_SCREEN_MARGIN_DP else MARGIN_DP) * resources.displayMetrics.density).roundToInt()
-        )
-        val statusFontSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, STATUS_FONT_SP, resources.displayMetrics)
+    fun forScreen(screen: ScreenUnits): Map<String, String> {
+        val isWide = screen.smallestWidthDp >= WIDE_SCREEN_DP
+        val margin = nearestMargin(screen.dpToPx(if (isWide) WIDE_SCREEN_MARGIN_DP else MARGIN_DP).roundToInt())
+        val statusFontSize = screen.spToPx(STATUS_FONT_SP)
         return mapOf(
             PropNames.Engine.PROP_FONT_FACE to FONT,
             PropNames.Engine.PROP_STATUS_FONT_FACE to FONT,
@@ -80,9 +81,9 @@ internal object ReadingDefaults {
     }
 
     /** Defaults are stored like a choice of the user. Before the letters could be spaced, this was the one for spaces. */
-    fun updateSpacing(saved: SharedPreferences) {
+    fun updateSpacing(saved: KeyValueStore) {
         val spaces = PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT
-        if (!saved.contains(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT) && saved.all[spaces]?.toString() == "85")
-            saved.edit { remove(spaces) }
+        if (PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT !in saved && saved.all[spaces]?.toString() == "85")
+            saved.change(spaces to null)
     }
 }
