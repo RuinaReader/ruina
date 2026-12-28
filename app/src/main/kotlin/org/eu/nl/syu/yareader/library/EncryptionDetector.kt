@@ -30,7 +30,7 @@ import org.xml.sax.InputSource
 import org.xml.sax.helpers.DefaultHandler
 
 /** A file that is only read where it is needed. */
-internal class ByteSource(val size: Long, private val readAt: (offset: Long, count: Int) -> ByteArray?) {
+class ByteSource(val size: Long, private val readAt: (offset: Long, count: Int) -> ByteArray?) {
 
     constructor(data: ByteArray) : this(data.size.toLong(), { offset, count -> data.copyOfRange(offset.toInt(), offset.toInt() + count) })
 

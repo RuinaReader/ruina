@@ -76,6 +76,9 @@ class TestFolder(private val context: Context) {
 
     private fun find(path: String): Uri = path.split('/').fold(root()) { folder, name -> folder.findFile(name)!! }.uri
 
+    /** As another app would give it. */
+    fun address(path: String): String = find(path).toString()
+
     fun delete(path: String) {
         check(DocumentsContract.deleteDocument(context.contentResolver, find(path)))
     }
