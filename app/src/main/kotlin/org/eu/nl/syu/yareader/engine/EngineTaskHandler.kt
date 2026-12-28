@@ -32,13 +32,9 @@ class EngineTaskHandler constructor(val mTask: EngineTask) : Runnable {
 
     private inner class WaitThread : Thread("EngineTaskHandler.WaitThread") {
         override fun run() {
-            if (mTask.requireWait.get()) {
-                synchronized(mTask.waitObject) {
-                    if (LOG_ENGINE_TASKS)
-                        log.info("waiting for a task to complete on another thread: " + mTask.javaClass.name)
-                    mTask.waitObject.wait()
-                }
-            }
+            if (LOG_ENGINE_TASKS)
+                log.info("waiting for a task to complete on another thread: " + mTask.javaClass.name)
+            mTask.awaitTaskDone()
             // post done callback
             BackgroundThread.postGUI {
                 if (LOG_ENGINE_TASKS)

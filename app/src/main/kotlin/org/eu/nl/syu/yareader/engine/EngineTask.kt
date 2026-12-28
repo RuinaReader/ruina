@@ -68,9 +68,18 @@ abstract class EngineTask() {
      * @see setTaskRequireWait()
      */
     protected fun setTaskDone() {
-        requireWait.compareAndSet(true, false)
+        // Inside the lock: otherwise the waiting thread could see the old value and then miss the signal
         synchronized(waitObject) {
+            requireWait.set(false)
             waitObject.notifyAll()
+        }
+    }
+
+    /** Waits until [setTaskDone] was called, also if that has already happened. */
+    internal fun awaitTaskDone() {
+        synchronized(waitObject) {
+            while (requireWait.get())
+                waitObject.wait()
         }
     }
 
