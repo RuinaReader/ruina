@@ -25,13 +25,11 @@
 
 package org.eu.nl.syu.yareader.reader
 
-import android.os.Parcel
-import android.os.Parcelable
 import kotlin.math.abs
 import kotlin.math.max
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
-class Bookmark @org.eu.nl.syu.yareader.engine.UsedInJNI constructor() : Parcelable {
+class Bookmark @org.eu.nl.syu.yareader.engine.UsedInJNI constructor() {
     /**
      * Unique bookmark number. Does not refer to any external directories, this number is for internal use only.
      */
@@ -110,24 +108,6 @@ class Bookmark @org.eu.nl.syu.yareader.engine.UsedInJNI constructor() : Parcelab
         commentText = v.commentText
         timeStamp = v.timeStamp
         readingTime = v.readingTime
-    }
-
-    protected constructor(parcel: Parcel) : this() {
-        val mark: Byte = parcel.readByte()
-        id = if (0 == mark.toInt())
-            null
-        else
-            parcel.readLong()
-        type = parcel.readInt()
-        percent = parcel.readInt()
-        startPos = parcel.readString()
-        endPos = parcel.readString()
-        titleText = parcel.readString()
-        posText = parcel.readString()
-        snippetText = parcel.readString()
-        commentText = parcel.readString()
-        timeStamp = parcel.readLong()
-        readingTime = parcel.readLong()
     }
 
     override fun hashCode(): Int {
@@ -251,45 +231,11 @@ class Bookmark @org.eu.nl.syu.yareader.engine.UsedInJNI constructor() : Parcelab
         return "Bookmark(t=$type, start=$startPos)"
     }
 
-    override fun describeContents(): Int {
-        return 0
-    }
-
-    override fun writeToParcel(dest: Parcel, flags: Int) {
-        if (id == null) {
-            dest.writeByte(0.toByte())
-        } else {
-            dest.writeByte(1.toByte())
-            dest.writeLong(id!!)
-        }
-        dest.writeInt(type)
-        dest.writeInt(percent)
-        dest.writeString(startPos)
-        dest.writeString(endPos)
-        dest.writeString(titleText)
-        dest.writeString(posText)
-        dest.writeString(snippetText)
-        dest.writeString(commentText)
-        dest.writeLong(timeStamp)
-        dest.writeLong(readingTime)
-    }
-
     companion object {
         const val TYPE_LAST_POSITION = 0
         const val TYPE_POSITION = 1
         const val TYPE_COMMENT = 2
         const val TYPE_CORRECTION = 3
         const val TYPE_UNSPECIFIED = -1
-
-        @JvmField
-        val CREATOR: Parcelable.Creator<Bookmark> = object : Parcelable.Creator<Bookmark> {
-            override fun createFromParcel(parcel: Parcel): Bookmark {
-                return Bookmark(parcel)
-            }
-
-            override fun newArray(size: Int): Array<Bookmark?> {
-                return arrayOfNulls(size)
-            }
-        }
     }
 }

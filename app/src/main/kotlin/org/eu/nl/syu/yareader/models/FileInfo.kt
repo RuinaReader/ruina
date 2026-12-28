@@ -27,8 +27,6 @@ package org.eu.nl.syu.yareader.models
 
 import android.content.Context
 import android.net.Uri
-import android.os.Parcel
-import android.os.Parcelable
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
@@ -39,7 +37,7 @@ import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.settings.PropNames
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
-class FileInfo : Parcelable {
+class FileInfo {
     // path to directory where file is located
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var dirPath: String? = null
@@ -109,24 +107,6 @@ class FileInfo : Parcelable {
     var tag: Any? = null
 
     var isRestoredPlaceholder = false
-
-    protected constructor(parcel: Parcel) {
-        dirPath = parcel.readString()
-        fileName = parcel.readString()
-        pathName = parcel.readString()
-        archiveName = parcel.readString()
-        arcSize = parcel.readLong()
-        userName = parcel.readString()
-        passWord = parcel.readString()
-        size = parcel.readLong()
-        packSize = parcel.readLong()
-        modificationTime = parcel.readLong()
-        lastAccessTime = parcel.readLong()
-        isArchive = parcel.readByte().toInt() != 0
-        isDirectory = parcel.readByte().toInt() != 0
-        fingerprint = parcel.readString()
-        isRestoredPlaceholder = parcel.readByte().toInt() != 0
-    }
 
     constructor(pathName: String) {
         val parts = splitArcName(pathName)
@@ -433,28 +413,6 @@ class FileInfo : Parcelable {
             return isDir && canRd
         }
 
-    override fun describeContents(): Int {
-        return 0
-    }
-
-    override fun writeToParcel(dest: Parcel, flags: Int) {
-        dest.writeString(dirPath)
-        dest.writeString(fileName)
-        dest.writeString(pathName)
-        dest.writeString(archiveName)
-        dest.writeLong(arcSize)
-        dest.writeString(userName)
-        dest.writeString(passWord)
-        dest.writeLong(size)
-        dest.writeLong(packSize)
-        dest.writeLong(modificationTime)
-        dest.writeLong(lastAccessTime)
-        dest.writeByte((if (isArchive) 1 else 0).toByte())
-        dest.writeByte((if (isDirectory) 1 else 0).toByte())
-        dest.writeString(fingerprint)
-        dest.writeByte((if (isRestoredPlaceholder) 1 else 0).toByte())
-    }
-
     override fun hashCode(): Int {
         val prime = 31
         var result = archiveName?.hashCode() ?: 0
@@ -521,17 +479,6 @@ class FileInfo : Parcelable {
 
         private fun normalizeStreamPath(path: String): String {
             return if (path.startsWith("/stream:/")) path.removePrefix("/") else path
-        }
-
-        @JvmField
-        val CREATOR: Parcelable.Creator<FileInfo?> = object : Parcelable.Creator<FileInfo?> {
-            override fun createFromParcel(parcel: Parcel): FileInfo {
-                return FileInfo(parcel)
-            }
-
-            override fun newArray(size: Int): Array<FileInfo?> {
-                return arrayOfNulls(size)
-            }
         }
 
         /**

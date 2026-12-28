@@ -22,7 +22,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -41,9 +40,8 @@ internal class ReaderTtsLifecycle(private val context: Context) {
             context,
             TTSControlService::class.java
         )
-        intent.putExtras(Bundle().apply {
-            putParcelable("bookInfo", bookInfo)
-        })
+        // A copy: the reader goes on changing its own
+        TTSControlService.bookToPrepare = bookInfo?.let { BookInfo(it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             context.startForegroundService(intent)
         else

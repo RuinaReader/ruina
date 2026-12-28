@@ -66,7 +66,6 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import androidx.core.os.BundleCompat
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
 import org.eu.nl.syu.yareader.image.BookCoverManager
@@ -638,33 +637,30 @@ class TTSControlService : AbstractService("tts") {
             mCoverBitmap = null
             mAuthors = null
             mTitle = null
-            val data = intent?.extras
-            if (null != data) {
-                data.classLoader = BookInfo::class.java.classLoader
-                val bookInfo = BundleCompat.getParcelable(data, "bookInfo", BookInfo::class.java)
-                bookInfo?.let {
-                    mTitle = it.title
-                    mAuthors = getBookAuthors(it)
-                    getBookCover(it, object : OnBookCoverLoaded {
-                        override fun onBookCoverLoaded(bitmap: Bitmap?) {
-                            mCoverBitmap = bitmap
-                            // Update notification
-                            val notification = buildNotification(null)
-                            if (null != notification) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-                                    startForeground(
-                                        NOTIFICATION_ID,
-                                        notification,
-                                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-                                    )
-                                else
-                                    startForeground(NOTIFICATION_ID, notification)
-                            } else {
-                                log.error("Failed to build notification!")
-                            }
+            val bookInfo = bookToPrepare
+            bookToPrepare = null
+            bookInfo?.let {
+                mTitle = it.title
+                mAuthors = getBookAuthors(it)
+                getBookCover(it, object : OnBookCoverLoaded {
+                    override fun onBookCoverLoaded(bitmap: Bitmap?) {
+                        mCoverBitmap = bitmap
+                        // Update notification
+                        val notification = buildNotification(null)
+                        if (null != notification) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                                startForeground(
+                                    NOTIFICATION_ID,
+                                    notification,
+                                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                                )
+                            else
+                                startForeground(NOTIFICATION_ID, notification)
+                        } else {
+                            log.error("Failed to build notification!")
                         }
-                    })
-                }
+                    }
+                })
             }
             synchronized(mLocker) {
                 mState = State.PAUSED
@@ -2247,6 +2243,13 @@ class TTSControlService : AbstractService("tts") {
     }
 
     companion object {
+        /**
+         * The book for the next [TTS_CONTROL_ACTION_PREPARE]. It isn't in the intent, because the service runs in
+         * the same process, and a book from another app has no id by which it could be found.
+         */
+        @Volatile
+        internal var bookToPrepare: BookInfo? = null
+
         private val log = SRLog.create("ttssvc")
 
         private const val APP_UTTERANCE_ID = "lxUtteranceId_740"

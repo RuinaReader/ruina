@@ -27,9 +27,6 @@ package org.eu.nl.syu.yareader.models
 
 import android.content.Context
 import android.os.Build
-import android.os.Parcel
-import android.os.Parcelable
-import androidx.core.os.ParcelCompat
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.ObjectInputStream
@@ -38,7 +35,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.reader.Bookmark
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
-class BookInfo() : Parcelable {
+class BookInfo() {
 
     enum class ReadingStatus {
         NONE,
@@ -248,100 +245,6 @@ class BookInfo() : Parcelable {
 
     constructor(fileInfo: FileInfo) : this() {
         this.fileInfo = fileInfo // FileInfo(fileInfo);
-    }
-
-    protected constructor(parcel: Parcel) : this() {
-        val mark: Byte = parcel.readByte()
-        id = if (0 == mark.toInt())
-            null
-        else
-            parcel.readLong()
-        val fi: FileInfo? = ParcelCompat.readParcelable(
-            parcel,
-            FileInfo::class.java.classLoader,
-            FileInfo::class.java
-        )
-        fileInfo = fi ?: FileInfo("")
-        isFileMissing = parcel.readByte().toInt() != 0
-        encryption = BookEncryption.byId(parcel.readInt().takeIf { it >= 0 })
-        title = parcel.readString()
-        val authorsRead = parcel.readString()
-        val authorsArray = authorsRead?.split("|")
-        if (authorsArray?.isNotEmpty() == true) {
-            val authorsFab = HashSet<String>(authorsArray.size)
-            for (author in authorsArray) {
-                if (author.isNotEmpty())
-                    authorsFab.add(author)
-            }
-            authors = authorsFab
-        } else {
-            authors = null
-        }
-        series = parcel.readString()
-        seriesNumber = parcel.readInt()
-        if (seriesNumber == -1)
-            seriesNumber = null
-        val keywordsRead = parcel.readString()
-        val keywordsArray = keywordsRead?.split("|")
-        if (keywordsArray?.isNotEmpty() == true) {
-            val keywordsFab = HashSet<String>(keywordsArray.size)
-            for (keyword in keywordsArray) {
-                if (keyword.isNotEmpty())
-                    keywordsFab.add(keyword)
-            }
-            keywords = keywordsFab
-        } else {
-            keywords = null
-        }
-        val genresRead = parcel.readString()
-        val genresArray = genresRead?.split("|")
-        if (genresArray?.isNotEmpty() == true) {
-            val genresFab = HashSet<Int>(genresArray.size)
-            for (sId in genresArray) {
-                val id = try {
-                    sId.toInt(10)
-                } catch (e: Exception) {
-                    null
-                }
-                if (null != id)
-                    genresFab.add(id)
-            }
-            genresIds = genresFab
-        } else {
-            genresIds = null
-        }
-        val unsupportedGenresRead = parcel.readString()
-        val unsupportedGenresArray = unsupportedGenresRead?.split("|")
-        if (unsupportedGenresArray?.isNotEmpty() == true) {
-            val genresFab = HashSet<String>(unsupportedGenresArray.size)
-            for (code in unsupportedGenresArray) {
-                if (code.isNotEmpty())
-                    genresFab.add(code)
-            }
-            unsupportedGenres = genresFab
-        } else {
-            unsupportedGenres = null
-        }
-        language = parcel.readString()
-        description = parcel.readString()
-        val formatName = parcel.readString()
-        format = try {
-            DocumentFormat.valueOf(formatName ?: "")
-        } catch (e: Exception) {
-            DocumentFormat.NONE
-        }
-        flags = parcel.readInt()
-        domVersion = parcel.readInt()
-        blockRenderingFlags = parcel.readInt()
-        readingStatus = ReadingStatus.byOrdinal(parcel.readInt())
-        rating = parcel.readInt()
-        lastPosition = ParcelCompat.readParcelable(
-            parcel,
-            Bookmark::class.java.classLoader,
-            Bookmark::class.java
-        )
-        bookmarks = parcel.createTypedArrayList(Bookmark.CREATOR) ?: ArrayList()
-        extraData = parcel.createByteArray()
     }
 
     /** Takes over what the user can change about a book, but nothing about its file or about the reading of it. */
@@ -582,78 +485,6 @@ class BookInfo() : Parcelable {
         return ("BookInfo [fileInfo=${fileInfo}, lastPosition=${lastPosition}]")
     }
 
-    override fun describeContents(): Int {
-        return 0
-    }
-
-    override fun writeToParcel(dest: Parcel, flags: Int) {
-        id?.let {
-            dest.writeByte(1.toByte())
-            dest.writeLong(it)
-        } ?: {
-            dest.writeByte(0.toByte())
-        }
-        dest.writeParcelable(fileInfo, flags)
-        dest.writeByte(if (isFileMissing) 1 else 0)
-        dest.writeInt(encryption?.id ?: -1)
-        dest.writeString(title)
-        val authorsToWrite = StringBuilder()
-        authors?.let {
-            for (author in it) {
-                if (author.isNotEmpty()) {
-                    if (authorsToWrite.isNotEmpty())
-                        authorsToWrite.append("|")
-                    authorsToWrite.append(author)
-                }
-            }
-        }
-        dest.writeString(authorsToWrite.toString())
-        dest.writeString(series)
-        dest.writeInt(seriesNumber ?: -1)
-        val keywordsToWrite = StringBuilder()
-        keywords?.let {
-            for (keyword in it) {
-                if (keyword.isNotEmpty()) {
-                    if (keywordsToWrite.isNotEmpty())
-                        keywordsToWrite.append("|")
-                    keywordsToWrite.append(keyword)
-                }
-            }
-        }
-        dest.writeString(keywordsToWrite.toString())
-        val genresToWrite = StringBuilder()
-        genresIds?.let {
-            for (id in it) {
-                if (genresToWrite.isNotEmpty())
-                    genresToWrite.append("|")
-                genresToWrite.append("$id")
-            }
-        }
-        dest.writeString(genresToWrite.toString())
-        val unsupportedGenresToWrite = StringBuilder()
-        unsupportedGenres?.let {
-            for (code in it) {
-                if (code.isNotEmpty()) {
-                    if (unsupportedGenresToWrite.isNotEmpty())
-                        unsupportedGenresToWrite.append("|")
-                    unsupportedGenresToWrite.append(code)
-                }
-            }
-        }
-        dest.writeString(unsupportedGenresToWrite.toString())
-        dest.writeString(language)
-        dest.writeString(description)
-        dest.writeString(format.name)
-        dest.writeInt(this.flags)
-        dest.writeInt(domVersion)
-        dest.writeInt(blockRenderingFlags)
-        dest.writeInt(readingStatus.ordinal)
-        dest.writeInt(rating)
-        dest.writeParcelable(lastPosition, flags)
-        dest.writeTypedList(bookmarks)
-        dest.writeByteArray(extraData)
-    }
-
     override fun equals(other: Any?): Boolean {
         if (this === other)
             return true
@@ -795,16 +626,6 @@ class BookInfo() : Parcelable {
         private val log = SRLog.create("bookinfo")
 
         @Suppress("unused")
-        @JvmField
-        val CREATOR = object : Parcelable.Creator<BookInfo?> {
-            override fun createFromParcel(parcel: Parcel): BookInfo {
-                return BookInfo(parcel)
-            }
-
-            override fun newArray(size: Int): Array<BookInfo?> {
-                return arrayOfNulls(size)
-            }
-        }
 
         // Bit masks for the 'flags' field
         // 16 lower bits reserved for document flags
