@@ -25,13 +25,9 @@
 
 package org.eu.nl.syu.yareader.models
 
-import org.eu.nl.syu.yareader.R
-
 @org.eu.nl.syu.yareader.engine.UsedInJNI
 enum class DocumentFormat(
     val cssName: String,
-    val cssResourceId: Int,
-    val iconResourceId: Int,
     val canParseProperties: Boolean,
     val canParseCoverpages: Boolean,
     val priority: Int,
@@ -42,8 +38,6 @@ enum class DocumentFormat(
     // Add new types of formats only at the end of this enum to save the correct format number in the history file/database!
     NONE(
         "fb2.css",
-        R.raw.fb2,
-        R.mipmap.cr3_browser_book,
         false,
         false,
         0,
@@ -52,8 +46,6 @@ enum class DocumentFormat(
     ),  // doc_format_none,
     FB2(
         "fb2.css",
-        R.raw.fb2,
-        R.mipmap.cr3_browser_book_fb2,
         true,
         true,
         13,
@@ -68,8 +60,6 @@ enum class DocumentFormat(
     ),  // doc_format_fb2,
     FB3(
         "fb3.css",
-        R.raw.fb3,
-        R.mipmap.cr3_browser_book_fb3,
         true,
         true,
         12,
@@ -78,8 +68,6 @@ enum class DocumentFormat(
     ),  // doc_format_fb3,
     TXT(
         "txt.css",
-        R.raw.txt,
-        R.mipmap.cr3_browser_book_txt,
         false,
         false,
         3,
@@ -88,8 +76,6 @@ enum class DocumentFormat(
     ),  // doc_format_txt,
     RTF(
         "rtf.css",
-        R.raw.rtf,
-        R.mipmap.cr3_browser_book_rtf,
         false,
         false,
         8,
@@ -98,8 +84,6 @@ enum class DocumentFormat(
     ),  // doc_format_rtf,
     EPUB(
         "epub.css",
-        R.raw.epub,
-        R.mipmap.cr3_browser_book_epub,
         true,
         true,
         11,
@@ -108,8 +92,6 @@ enum class DocumentFormat(
     ),  // doc_format_epub,
     HTML(
         "htm.css",
-        R.raw.htm,
-        R.mipmap.cr3_browser_book_html,
         false,
         false,
         10,
@@ -118,8 +100,6 @@ enum class DocumentFormat(
     ),  // doc_format_html,
     TXT_BOOKMARK(
         "fb2.css",
-        R.raw.fb2,
-        R.mipmap.cr3_browser_book_fb2,
         false,
         false,
         0,
@@ -128,8 +108,6 @@ enum class DocumentFormat(
     ),  // doc_format_txt_bookmark, // coolreader TXT format bookmark
     CHM(
         "chm.css",
-        R.raw.chm,
-        R.mipmap.cr3_browser_book_chm,
         false,
         false,
         4,
@@ -138,8 +116,6 @@ enum class DocumentFormat(
     ),  //  doc_format_chm,
     DOC(
         "doc.css",
-        R.raw.doc,
-        R.mipmap.cr3_browser_book_doc,
         false,
         false,
         5,
@@ -148,8 +124,6 @@ enum class DocumentFormat(
     ),  // doc_format_doc,
     DOCX(
         "docx.css",
-        R.raw.docx,
-        R.mipmap.cr3_browser_book_doc,
         true,
         false,
         6,
@@ -158,8 +132,6 @@ enum class DocumentFormat(
     ),  // doc_format_docx,
     PDB(
         "htm.css",
-        R.raw.htm,
-        R.mipmap.cr3_browser_book_pdb,
         false,
         true,
         2,
@@ -173,8 +145,6 @@ enum class DocumentFormat(
     ),  // doc_format_pdb,
     ODT(
         "docx.css",
-        R.raw.docx,
-        R.mipmap.cr3_browser_book_odt,
         true,
         false,
         7,
@@ -183,8 +153,6 @@ enum class DocumentFormat(
     ),  // doc_format_odt,
     MD(
         "markdown.css",
-        R.raw.markdown,
-        R.mipmap.cr3_browser_book_html,
         false,
         false,
         9,
@@ -193,8 +161,6 @@ enum class DocumentFormat(
     ),  // doc_format_md,
     PDF(
         "htm.css",
-        R.raw.htm,
-        R.mipmap.cr3_browser_book_md,
         false,
         false,
         14,

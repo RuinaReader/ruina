@@ -26,7 +26,6 @@
 package org.eu.nl.syu.yareader.dictionary
 
 import java.io.File
-import org.eu.nl.syu.yareader.R
 
 object LanguagesRegistry {
     private val m_langs: Array<LanguageItem>
@@ -60,86 +59,86 @@ object LanguagesRegistry {
     val LANG_UK = LanguageItem("Ukrainian", "uk")
     val LANG_ZH_LATN = LanguageItem("Mandarin Chinese, pinyin", "zh-latn")
 
-    val HYPH_NONE = HyphenationDict("@none", HyphenationDict.HYPH_NONE, 0, "[None]", LANG_UND)
+    val HYPH_NONE = HyphenationDict("@none", HyphenationDict.HYPH_NONE, null, "[None]", LANG_UND)
     val HYPH_ALGORITHM =
-        HyphenationDict("@algorithm", HyphenationDict.HYPH_ALGO, 0, "[Algorythmic]", LANG_UND)
+        HyphenationDict("@algorithm", HyphenationDict.HYPH_ALGO, null, "[Algorythmic]", LANG_UND)
     val HYPH_SOFTHYPHENS = HyphenationDict(
         "@softhyphens",
         HyphenationDict.HYPH_SOFTHYPHENS,
-        0,
+        null,
         "[SoftHyphens]",
         LANG_UND
     )
 
     val HYPH_BG =
-        HyphenationDict("BG", HyphenationDict.HYPH_DICT, R.raw.hyph_bg, "Bulgarian", LANG_BG)
+        HyphenationDict("BG", HyphenationDict.HYPH_DICT, "hyph/hyph_bg.pattern", "Bulgarian", LANG_BG)
     val HYPH_BN =
-        HyphenationDict("BN", HyphenationDict.HYPH_DICT, R.raw.hyph_bn, "Bengali", LANG_BN)
-    val HYPH_CS = HyphenationDict("CS", HyphenationDict.HYPH_DICT, R.raw.hyph_cs, "Czech", LANG_CS)
-    val HYPH_DA = HyphenationDict("DA", HyphenationDict.HYPH_DICT, R.raw.hyph_da, "Danish", LANG_DA)
+        HyphenationDict("BN", HyphenationDict.HYPH_DICT, "hyph/hyph_bn.pattern", "Bengali", LANG_BN)
+    val HYPH_CS = HyphenationDict("CS", HyphenationDict.HYPH_DICT, "hyph/hyph_cs.pattern", "Czech", LANG_CS)
+    val HYPH_DA = HyphenationDict("DA", HyphenationDict.HYPH_DICT, "hyph/hyph_da.pattern", "Danish", LANG_DA)
     val HYPH_DE =
-        HyphenationDict("DE_1996", HyphenationDict.HYPH_DICT, R.raw.hyph_de_1996, "German", LANG_DE)
+        HyphenationDict("DE_1996", HyphenationDict.HYPH_DICT, "hyph/hyph_de_1996.pattern", "German", LANG_DE)
     val HYPH_EL = HyphenationDict(
         "EL_MONOTON",
         HyphenationDict.HYPH_DICT,
-        R.raw.hyph_el_monoton,
+        "hyph/hyph_el_monoton.pattern",
         "Greek",
         LANG_EL
     )
     val HYPH_EN_GB = HyphenationDict(
         "EN_GB",
         HyphenationDict.HYPH_DICT,
-        R.raw.hyph_en_gb,
+        "hyph/hyph_en_gb.pattern",
         "English GB",
         LANG_EN_GB
     )
     val HYPH_EN_US = HyphenationDict(
         "EN_US",
         HyphenationDict.HYPH_DICT,
-        R.raw.hyph_en_us,
+        "hyph/hyph_en_us.pattern",
         "English US",
         LANG_EN_US
     )
     val HYPH_ES =
-        HyphenationDict("ES", HyphenationDict.HYPH_DICT, R.raw.hyph_es, "Spanish", LANG_ES)
+        HyphenationDict("ES", HyphenationDict.HYPH_DICT, "hyph/hyph_es.pattern", "Spanish", LANG_ES)
     val HYPH_FI =
-        HyphenationDict("FI", HyphenationDict.HYPH_DICT, R.raw.hyph_fi, "Finnish", LANG_FI)
-    val HYPH_FR = HyphenationDict("FR", HyphenationDict.HYPH_DICT, R.raw.hyph_fr, "French", LANG_FR)
+        HyphenationDict("FI", HyphenationDict.HYPH_DICT, "hyph/hyph_fi.pattern", "Finnish", LANG_FI)
+    val HYPH_FR = HyphenationDict("FR", HyphenationDict.HYPH_DICT, "hyph/hyph_fr.pattern", "French", LANG_FR)
     val HYPH_GRC =
-        HyphenationDict("GRC", HyphenationDict.HYPH_DICT, R.raw.hyph_grc, "Ancient Greek", LANG_GRC)
+        HyphenationDict("GRC", HyphenationDict.HYPH_DICT, "hyph/hyph_grc.pattern", "Ancient Greek", LANG_GRC)
     val HYPH_GU =
-        HyphenationDict("GU", HyphenationDict.HYPH_DICT, R.raw.hyph_gu, "Gujarati", LANG_GU)
+        HyphenationDict("GU", HyphenationDict.HYPH_DICT, "hyph/hyph_gu.pattern", "Gujarati", LANG_GU)
     val HYPH_HU =
-        HyphenationDict("HU", HyphenationDict.HYPH_DICT, R.raw.hyph_hu, "Hungarian", LANG_HU)
+        HyphenationDict("HU", HyphenationDict.HYPH_DICT, "hyph/hyph_hu.pattern", "Hungarian", LANG_HU)
     val HYPH_IT =
-        HyphenationDict("IT", HyphenationDict.HYPH_DICT, R.raw.hyph_it, "Italian", LANG_IT)
+        HyphenationDict("IT", HyphenationDict.HYPH_DICT, "hyph/hyph_it.pattern", "Italian", LANG_IT)
     val HYPH_MR =
-        HyphenationDict("MR", HyphenationDict.HYPH_DICT, R.raw.hyph_mr, "Marathi", LANG_MR)
-    val HYPH_NL = HyphenationDict("NL", HyphenationDict.HYPH_DICT, R.raw.hyph_nl, "Dutch", LANG_NL)
+        HyphenationDict("MR", HyphenationDict.HYPH_DICT, "hyph/hyph_mr.pattern", "Marathi", LANG_MR)
+    val HYPH_NL = HyphenationDict("NL", HyphenationDict.HYPH_DICT, "hyph/hyph_nl.pattern", "Dutch", LANG_NL)
     val HYPH_PA =
-        HyphenationDict("PA", HyphenationDict.HYPH_DICT, R.raw.hyph_pa, "Punjabi", LANG_PA)
-    val HYPH_PL = HyphenationDict("PL", HyphenationDict.HYPH_DICT, R.raw.hyph_pl, "Polish", LANG_PL)
+        HyphenationDict("PA", HyphenationDict.HYPH_DICT, "hyph/hyph_pa.pattern", "Punjabi", LANG_PA)
+    val HYPH_PL = HyphenationDict("PL", HyphenationDict.HYPH_DICT, "hyph/hyph_pl.pattern", "Polish", LANG_PL)
     val HYPH_PT =
-        HyphenationDict("PT", HyphenationDict.HYPH_DICT, R.raw.hyph_pt, "Portuguese", LANG_PT)
+        HyphenationDict("PT", HyphenationDict.HYPH_DICT, "hyph/hyph_pt.pattern", "Portuguese", LANG_PT)
     val HYPH_RU =
-        HyphenationDict("RU_RU", HyphenationDict.HYPH_DICT, R.raw.hyph_ru_ru, "Russian", LANG_RU)
+        HyphenationDict("RU_RU", HyphenationDict.HYPH_DICT, "hyph/hyph_ru_ru.pattern", "Russian", LANG_RU)
     val HYPH_RU_RU_EN_US =
         HyphenationDict(
             "RU_RU_EN_US",
             HyphenationDict.HYPH_DICT,
-            R.raw.hyph_ru_ru_en_us,
+            "hyph/hyph_ru_ru_en_us.pattern",
             "Russian + US English",
             LANG_RU,
             LANG_EN_US
         )
-    val HYPH_TA = HyphenationDict("TA", HyphenationDict.HYPH_DICT, R.raw.hyph_ta, "Tamil", LANG_TA)
-    val HYPH_TE = HyphenationDict("TE", HyphenationDict.HYPH_DICT, R.raw.hyph_te, "Telugu", LANG_TE)
+    val HYPH_TA = HyphenationDict("TA", HyphenationDict.HYPH_DICT, "hyph/hyph_ta.pattern", "Tamil", LANG_TA)
+    val HYPH_TE = HyphenationDict("TE", HyphenationDict.HYPH_DICT, "hyph/hyph_te.pattern", "Telugu", LANG_TE)
     val HYPH_UK =
-        HyphenationDict("UK", HyphenationDict.HYPH_DICT, R.raw.hyph_uk, "Ukrainian", LANG_UK)
+        HyphenationDict("UK", HyphenationDict.HYPH_DICT, "hyph/hyph_uk.pattern", "Ukrainian", LANG_UK)
     val HYPH_ZH_LATN = HyphenationDict(
         "ZH_LATN_PINYIN",
         HyphenationDict.HYPH_DICT,
-        R.raw.hyph_zh_latn_pinyin,
+        "hyph/hyph_zh_latn_pinyin.pattern",
         "Mandarin Chinese, pinyin",
         LANG_ZH_LATN
     )

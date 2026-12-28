@@ -31,7 +31,6 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
-import android.content.res.Resources.NotFoundException
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -58,6 +57,7 @@ import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.minus
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import org.eu.nl.syu.yareader.core.AssetResources
 import org.eu.nl.syu.yareader.helpers.ActivityControl
 import org.eu.nl.syu.yareader.helpers.OnCloseListener
 import org.eu.nl.syu.yareader.R
@@ -111,8 +111,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.io.InputStreamReader
-import java.io.UnsupportedEncodingException
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.concurrent.CountDownLatch
@@ -3462,28 +3460,10 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
-    private fun getCSSContentsForFormat(fileFormat: DocumentFormat): String? {
+    private fun getCSSContentsForFormat(fileFormat: DocumentFormat): String? =
         // TODO: load css from application data directory
         // TODO: implement '@import' support in css
-        try {
-            val stream = resources.openRawResource(fileFormat.cssResourceId)
-            val reader = InputStreamReader(stream, "UTF8")
-            val stringBuilder = StringBuilder()
-            val buff = CharArray(4096)
-            var res: Int
-            while (reader.read(buff, 0, 4096).also { res = it } != -1) {
-                stringBuilder.appendRange(buff, 0, res)
-            }
-            return stringBuilder.toString()
-        } catch (e: NotFoundException) {
-            log.error(e.toString())
-        } catch (e: UnsupportedEncodingException) {
-            log.error(e.toString())
-        } catch (e: IOException) {
-            log.error(e.toString())
-        }
-        return null
-    }
+        AssetResources(context).read("css/${fileFormat.cssName}")?.decodeToString()
 
     private fun requestResize(width: Int, height: Int) {
         mLastResizeTaskId++
@@ -4728,8 +4708,8 @@ class ReaderView : SurfaceView, Recyclable {
             mCurrentBackgroundInfo = background
             mCurrentBackgroundColor = color
             var imageData: ByteArray? = null
-            if (!background.isFile() && 0 != background.resId)
-                imageData = AndroidUtils.readRawResource(context, background.resId)
+            if (background.resource != null)
+                imageData = AssetResources(context).read(background.resource)
             else if (background.filePath?.isNotEmpty() == true)
                 imageData = Utils.readFromFile(File(background.filePath))
             mDoc.setPageBackgroundTexture(imageData, background.tiled)

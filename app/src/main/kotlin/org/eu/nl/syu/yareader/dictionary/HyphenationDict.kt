@@ -34,7 +34,7 @@ data class HyphenationDict(
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     val type: Int,
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val resourceId: Int,
+    val resource: String?,
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     val name: String,       // Human readable language name (English)
     @org.eu.nl.syu.yareader.engine.UsedInJNI
@@ -47,21 +47,21 @@ data class HyphenationDict(
     var file: File? = null
         private set
 
-    constructor(code: String, type: Int, resourceId: Int, name: String, language: LanguageItem) :
-            this(code, type, resourceId, name, arrayOf(language), false)
+    constructor(code: String, type: Int, resource: String?, name: String, language: LanguageItem) :
+            this(code, type, resource, name, arrayOf(language), false)
 
     constructor(
         code: String,
         type: Int,
-        resourceId: Int,
+        resource: String?,
         name: String,
         language1: LanguageItem,
         language2: LanguageItem
     ) :
-            this(code, type, resourceId, name, arrayOf(language1, language2), false)
+            this(code, type, resource, name, arrayOf(language1, language2), false)
 
     constructor(f: File) :
-            this(f.name, HYPH_DICT, 0, f.name, arrayOf(LanguagesRegistry.LANG_UND), false) {
+            this(f.name, HYPH_DICT, null, f.name, arrayOf(LanguagesRegistry.LANG_UND), false) {
         file = f
     }
 
@@ -80,7 +80,7 @@ data class HyphenationDict(
 
         if (code != other.code) return false
         if (type != other.type) return false
-        if (resourceId != other.resourceId) return false
+        if (resource != other.resource) return false
         if (name != other.name) return false
         if (!languages.contentEquals(other.languages)) return false
         if (isHidden != other.isHidden) return false
@@ -92,7 +92,7 @@ data class HyphenationDict(
     override fun hashCode(): Int {
         var result = code.hashCode()
         result = 31 * result + type
-        result = 31 * result + resourceId
+        result = 31 * result + resource.hashCode()
         result = 31 * result + name.hashCode()
         result = 31 * result + languages.contentHashCode()
         result = 31 * result + isHidden.hashCode()

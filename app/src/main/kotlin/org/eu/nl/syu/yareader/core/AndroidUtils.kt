@@ -133,18 +133,6 @@ object AndroidUtils {
         return null
     }
 
-    fun readRawResource(context: Context, resId: Int): ByteArray? {
-        var data: ByteArray? = null
-        try {
-            val inputStream = context.resources.openRawResource(resId)
-            data = Utils.readFromStream(inputStream)
-            inputStream.close()
-        } catch (e: Exception) {
-            log.error("Failed to open resource $resId")
-        }
-        return data
-    }
-
     fun getAvailableTextures(context: Context): Array<SettingsManager.PageBackgroundInfo> {
         val list = ArrayList<SettingsManager.PageBackgroundInfo>()
         //list.add(SettingsManager.BACKGROUND_NONE)

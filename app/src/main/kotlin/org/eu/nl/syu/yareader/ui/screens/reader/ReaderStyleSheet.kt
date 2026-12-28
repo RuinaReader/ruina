@@ -253,7 +253,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
         if (useImageBackground) {
             val selectedIdx = backgrounds.indexOfFirst { it.id == backgroundId }.coerceAtLeast(0)
             val labels = backgrounds.map {
-                it.name ?: if (it.nameResId != 0) stringResource(it.nameResId) else it.id
+                it.name ?: pageBackgroundLabel(it.id)?.let { label -> stringResource(label) } ?: it.id
             }
             LabeledEnumSelector(
                 label = stringResource(R.string.background_image),
@@ -1126,3 +1126,11 @@ private val LINE_SPACE_VALUES = listOf(
     120, 125, 130, 135, 140, 145, 150, 155, 160, 165,
     170, 175, 180, 185, 190, 195, 200
 )
+
+/** Null for a picture of the user. */
+private fun pageBackgroundLabel(id: String): Int? = when (id) {
+    "bg_paper2" -> R.string.old_paper2
+    "bg_paper2_portrait" -> R.string.old_paper2_portrait
+    SettingsManager.BACKGROUND_NONE.id -> R.string.solid_color
+    else -> null
+}

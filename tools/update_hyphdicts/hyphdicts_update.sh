@@ -22,10 +22,10 @@ crengine_ng_dir="../../native-libs/image/arm64-v8a/"
 top_srcdir="../.."
 
 src_hyphdict_dir="${crengine_ng_dir}/share/crengine-ng/hyph"
-raw_res_dir="${top_srcdir}/app/src/main/res/raw"
+hyph_dir="${top_srcdir}/app/src/main/assets/hyph"
 
 # Cleanup
-old_hyphdicts=`ls ${raw_res_dir}/*.pattern 2>/dev/null`
+old_hyphdicts=`ls ${hyph_dir}/*.pattern 2>/dev/null`
 for f in ${old_hyphdicts}
 do
     rm -f "${f}"
@@ -40,7 +40,7 @@ do
     hd_name=`basename ${f}`
     hd_name=`echo ${hd_name} | tr '[:upper:]' '[:lower:]'`
     hd_name=`echo ${hd_name} | sed -e 's/[-,]/_/g'`
-    new_f="${raw_res_dir}/${hd_name}"
+    new_f="${hyph_dir}/${hd_name}"
     #echo "${new_f}"
     cp -pv "${f}" "${new_f}"
 done

@@ -257,15 +257,12 @@ class SettingsManager(var context: Context) {
 
     data class PageBackgroundInfo(
         val id: String,
-        val nameResId: Int = 0,
         val name: String? = null,
         val tiled: Boolean = false,
-        val resId: Int = 0,
+        /** In the app's own files, see AppResources */
+        val resource: String? = null,
         val filePath: String? = null
     ) {
-        constructor(id: String, nameResId: Int, tiled: Boolean, resId: Int)
-                : this(id, nameResId, null, tiled, resId, null)
-
         fun isFile(): Boolean {
             return filePath?.isNotEmpty() == true
         }
@@ -619,15 +616,10 @@ class SettingsManager(var context: Context) {
         private val log = SRLog.create("sttgs")
 
         val INTERNAL_BACKGROUNDS: Array<PageBackgroundInfo> = arrayOf(
-            PageBackgroundInfo("bg_paper2", R.string.old_paper2, false, R.raw.bg_paper2),
-            PageBackgroundInfo(
-                "bg_paper2_portrait",
-                R.string.old_paper2_portrait,
-                false,
-                R.raw.bg_paper2_portrait
-            )
+            PageBackgroundInfo("bg_paper2", resource = "backgrounds/bg_paper2.jpg"),
+            PageBackgroundInfo("bg_paper2_portrait", resource = "backgrounds/bg_paper2_portrait.jpg")
         )
-        val BACKGROUND_NONE = PageBackgroundInfo("id:none", nameResId = R.string.solid_color)
+        val BACKGROUND_NONE = PageBackgroundInfo("id:none")
 
         val SUPPORTED_THEMES = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             arrayOf(Theme.DAYNIGHT, Theme.LIGHT, Theme.DARK)

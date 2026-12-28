@@ -32,10 +32,10 @@ import java.io.File
 import java.util.regex.Pattern
 import java.util.zip.ZipEntry
 import org.eu.nl.syu.yareader.core.AssetFiles
+import org.eu.nl.syu.yareader.core.AssetResources
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Triplet
-import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.dictionary.HyphenationDict
@@ -173,10 +173,10 @@ class CREngineNGBinding : ReaderEngine {
         var data: ByteArray? = null
         val dict = LanguagesRegistry.byCode(code)
         if (HyphenationDict.HYPH_DICT == dict.type) {
-            val resId = dict.resourceId
+            val resource = dict.resource
             val file = dict.file
-            if (0 != resId) {
-                data = AndroidUtils.readRawResource(mContext!!, resId)
+            if (null != resource) {
+                data = AssetResources(mContext!!).read(resource)
             } else if (null != file) {
                 data = Utils.readFromFile(file)
             }
