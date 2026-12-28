@@ -28,11 +28,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +46,7 @@ import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookEncryption
+import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
@@ -236,11 +238,21 @@ fun ImportProgressScreen(
 @Composable
 private fun ImportProgress(processed: Int, total: Int, percent: Int, name: String) {
     Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val share by rememberUpdatedState(if (total > 0) percent / 100f else 0f)
+        // The name on the ribbon is written as far as the import has come
+        RuinaBanner(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (total > 0) Modifier.progressSemantics(share) else Modifier.progressSemantics())
+                .clip(MaterialTheme.shapes.medium),
+            progress = { share }
+        )
         if (total > 0) {
-            LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-            Text(stringResource(R.string.processed_____files, processed, total), style = MaterialTheme.typography.titleMedium)
-        } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Text(
+                text = stringResource(R.string.processed_____files, processed, total),
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.titleMedium
+            )
         }
         Text(
             text = name,

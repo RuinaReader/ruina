@@ -57,6 +57,21 @@ def render(svg, size, out, *options):
         subprocess.run(["rsvg-convert", *options, "-w", str(size), f.name, "-o", str(out)], check=True)
 
 
+def banner_parts(file):
+    """The paths of a banner for RuinaBanner.kt, one in a line, in the order in which they are drawn: part, fill, stroke, width and path."""
+    lines = []
+    part = "ribbon"
+    for p in ET.parse(file).getroot().iter(SVG + "path"):
+        width = float(p.get("stroke-width", "0"))
+        if p.get("d").startswith("M50.85,36.04"):
+            part = "mark"
+        is_name = part == "ribbon" and width > 3
+        is_curl = part == "mark" and width == 1.35
+        name = "name" if is_name else "curl" if is_curl else part
+        lines.append("\t".join([name, p.get("fill", "none"), p.get("stroke", "none"), str(width), p.get("d")]))
+    return "\n".join(lines) + "\n"
+
+
 colors = []
 for file in sorted((HERE / "logo").glob("ruina-*.svg")):
     name = file.stem.removeprefix("ruina-").replace("-", "_")
@@ -87,6 +102,8 @@ for file in sorted((HERE / "logo").glob("ruina-*.svg")):
         square = re.sub(r' rx="16"', "", text)
         render(square, 512, STORE / "icon.png")
         render(square, 512, ROOT / "app/src/gplay/ic_launcher-playstore.png")
+
+    write(RES / f"raw/app_icon_{name}_banner.txt", banner_parts(HERE / f"banner/{file.name.replace('ruina-', 'ruina-banner-')}"))
 
 write(
     RES / "values/app_icons.xml",

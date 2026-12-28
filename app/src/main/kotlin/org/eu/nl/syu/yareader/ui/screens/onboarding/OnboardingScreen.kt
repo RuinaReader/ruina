@@ -28,10 +28,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +42,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -74,11 +78,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalContext
@@ -108,6 +114,7 @@ import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
@@ -149,6 +156,7 @@ private enum class OnboardingPage(val index: Int) {
 @Composable
 fun OnboardingScreen(
     viewModel: SettingsViewModel,
+    isCovered: () -> Boolean,
     onComplete: () -> Unit,
     onRequestAllFilesAccess: () -> Unit
 ) {
@@ -307,7 +315,7 @@ fun OnboardingScreen(
                 .padding(bottom = padding.calculateBottomPadding())
         ) { page ->
             when (page) {
-                0 -> ThemePage(viewModel, properties)
+                0 -> ThemePage(viewModel, properties, isCovered)
                 1 -> PermissionsPage(
                     hasAllFilesAccess = allFilesGranted,
                     onRequestAllFilesAccess = { requestAllFilesAccess() }
@@ -434,14 +442,24 @@ private fun PermissionsPage(
 @Composable
 private fun ThemePage(
     viewModel: SettingsViewModel,
-    properties: org.eu.nl.syu.yareader.settings.SRProperties
+    properties: org.eu.nl.syu.yareader.settings.SRProperties,
+    isCovered: () -> Boolean
 ) {
     val currentTheme = properties.getProperty(PropNames.App.THEME, SettingsManager.Theme.DAYNIGHT.name)
 
     Chapter(
         number = 1,
         title = stringResource(R.string.onboarding_theme_title),
-        subtitle = stringResource(R.string.onboarding_theme_subtitle)
+        subtitle = stringResource(R.string.onboarding_theme_subtitle),
+        banner = {
+            RuinaBanner(
+                modifier = Modifier
+                    .padding(horizontal = 28.dp)
+                    .widthIn(max = 360.dp)
+                    .shadow(6.dp, RectangleShape),
+                isCovered = isCovered
+            )
+        }
     ) {
         ThemeSamples(current = currentTheme, onSelect = { viewModel.setSetting(PropNames.App.THEME, it.name) })
     }
@@ -449,15 +467,25 @@ private fun ThemePage(
 
 /** One step: it begins like a chapter, under the marbled paper of the cover. */
 @Composable
-private fun Chapter(number: Int, title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+private fun Chapter(
+    number: Int,
+    title: String,
+    subtitle: String,
+    banner: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Endpaper(
-            BookColors.HOUSE.marble, 2f,
-            modifier = Modifier.fillMaxWidth().height(170.dp)
-        )
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        Box(
+            modifier = Modifier.fillMaxWidth().height(if (banner != null) statusBar + 200.dp else 170.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Endpaper(BookColors.HOUSE.marble, 2f, modifier = Modifier.matchParentSize())
+            if (banner != null) Box(Modifier.padding(top = statusBar)) { banner() }
+        }
         Column(
             modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 28.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)

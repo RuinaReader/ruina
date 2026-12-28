@@ -268,7 +268,7 @@ fun SettingsScreen(
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)
         ) {
-            ReaderProgressOverlay(state = state)
+            ReaderProgressOverlay(state = state, showBanner = true)
         }
     }
 }

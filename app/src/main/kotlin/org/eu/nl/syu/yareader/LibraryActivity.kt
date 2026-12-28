@@ -292,7 +292,7 @@ open class LibraryActivity : AppCompatActivity() {
     // When the reader was left; the library may still show how far the book was read before
     private var mReaderLeftAt = 0L
     // Covers the app while it starts; null when it doesn't (any more)
-    private var mStartupOpening: StartupOpening? = null
+    private var mStartupOpening by mutableStateOf<StartupOpening?>(null)
 
     /** Whether there is something to see: the library, or the page of the last book. */
     private val mStartupSettled = mutableStateOf(true)
@@ -1556,6 +1556,7 @@ open class LibraryActivity : AppCompatActivity() {
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 OnboardingScreen(
                                     viewModel = settingsViewModel,
+                                    isCovered = { mStartupOpening != null },
                                     onComplete = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "onboardingComplete")
                                         mSettingsManager?.reloadSettings(true)
