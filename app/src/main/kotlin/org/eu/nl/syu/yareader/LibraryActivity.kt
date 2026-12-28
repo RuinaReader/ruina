@@ -172,7 +172,9 @@ import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.sync.direct.DirectSync
 import org.eu.nl.syu.yareader.ui.screens.settings.HomeSettings
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.screens.AboutScreen
@@ -1418,9 +1420,13 @@ open class LibraryActivity : AppCompatActivity() {
                                 DeviceSyncSettings(
                                     settingsViewModel, showIncognitoStrip,
                                     onShowQuestions = { navController.navigate(ROUTE_SYNC_QUESTIONS) },
+                                    onConnect = { navController.navigate(ROUTE_CONNECT_DEVICE) },
                                     onBack = ::leaveSettingsPage
                                 )
                             }
+                        }
+                        composable(ROUTE_CONNECT_DEVICE) {
+                            ConnectDeviceScreen(showIncognitoStrip = showIncognitoStrip, onBack = { navController.popBackStack() })
                         }
                         composable(ROUTE_SYNC_QUESTIONS) {
                             SyncQuestionsScreen(showIncognitoStrip = showIncognitoStrip, onBack = { navController.popBackStack() })
@@ -2293,6 +2299,7 @@ open class LibraryActivity : AppCompatActivity() {
         libraryViewModel.requestLibraryRefresh()
         settingsViewModel.onAppShown()
         DeviceSync.check(this)
+        DirectSync.onShown(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -3264,6 +3271,7 @@ open class LibraryActivity : AppCompatActivity() {
         const val ROUTE_ABOUT = "about"
         const val ROUTE_IMPORT = "import"
         const val ROUTE_SYNC_QUESTIONS = "syncQuestions"
+        const val ROUTE_CONNECT_DEVICE = "connectDevice"
         const val ROUTE_HOME_SETTINGS = "homeSettings"
         const val ROUTE_DEVICES = "devices"
         const val ROUTE_BROWSE = "browse"
@@ -3625,6 +3633,7 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        DirectSync.onHidden()
         if (!isChangingConfigurations && isLeft()) mAppIcon?.apply(this)
     }
 

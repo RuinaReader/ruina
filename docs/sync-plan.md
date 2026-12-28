@@ -1,6 +1,6 @@
 # Plan: sync without a second app
 
-**Status: decided to build it with [iroh](https://www.iroh.computer); nothing is in the app yet.** Written down on 28 December 2026, after the first tester said what we feared: setting up Syncthing is too much work.
+**Status: decided to build it with [iroh](https://www.iroh.computer); it is being built on the branch `feat/direct-sync`.** Written down on 28 December 2026, after the first tester said what we feared: setting up Syncthing is too much work.
 
 ## The goal
 
@@ -63,7 +63,7 @@ With version 2.0.0 and a small test app on a phone (Android 17) and a sleeping t
 
 Good to know:
 
-- There is a ready package for Android 7 and newer. It adds about 6 MB to the download. Ruina still supports Android 6: such devices would keep the way with Syncthing.
+- There is a ready package for Android 7 and newer. It makes the APK about 14 MB larger. Ruina still supports Android 6: such devices would keep the way with Syncthing.
 - Searching the local network isn't part of the Kotlin package, so we do that with Android and hand over the address.
 
 ## Two layers of encryption
@@ -73,7 +73,7 @@ iroh encrypts everything from device to device. We don't want to rely on that al
 - **The secret is in the QR code** and goes from one screen to the other camera. Neither iroh nor a meeting point ever sees it.
 - Together with a key that is new for each connection, it makes the keys for everything that is sent: books, reading status, and also the names of files. Somebody who records a connection today and finds the secret later still can't read it.
 - If anything was changed on the way, or if the other side doesn't have the secret, the connection ends before the first book.
-- Proven methods from a well-known library (for example Google's Tink: AES-256-GCM), nothing invented by us, and tests that check that only encrypted data leaves Ruina.
+- A published standard, the [Noise protocol](https://noiseprotocol.org), with the library that Signal maintains (X25519, ChaCha20-Poly1305), nothing invented by us, and tests that check that only encrypted data leaves Ruina.
 
 **What this can't hide:** that two devices are connected, from which addresses, and how much they send. At home, nobody else sees that either.
 
@@ -130,8 +130,8 @@ With direct sync most people don't need it, so it is **not planned** for now. If
 ## Steps
 
 1. ~~Try it on real devices~~ Done, see above. Still open: what it costs in battery, and a meeting point of our own.
-2. Put an interface between sync and what carries the files. The shared folder is the first one behind it; nothing changes for users.
-3. Connect with a QR code and exchange the reading status.
+2. ~~Separate what is synced from what carries it~~ Done.
+3. ~~Connect with a QR code and exchange the reading status~~ Works between two emulators: a place in a book was on the other device three seconds after the book was closed. Still open: the camera, and real devices next to Syncthing.
 4. The page with the devices.
 5. Book files, going on after a break, and deletions.
 6. The minutes after leaving the app, then a week on real devices next to Syncthing.

@@ -84,7 +84,9 @@ class DirectTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
-    private val secret = Pairing.newSecret()
+    private val secret = Pairing.random(32)
+    private val seed = Pairing.random(PairingCode.SEED_SIZE)
+    private val code = PairingCode(Address("ab".repeat(32)), seed)
 
     private fun test(block: suspend () -> Unit) = runBlocking { withTimeout(20_000) { withContext(Dispatchers.Default) { block() } } }
 
@@ -127,7 +129,7 @@ class DirectTest {
         // The one that is called notices it with the first message, and has said nothing by then
         val caller = Dispatchers.Default
         coroutineScope {
-            val one = launch(caller) { runCatching { SealedPipe.open(a, Pairing.newSecret(), "test", isCaller = true) } }
+            val one = launch(caller) { runCatching { SealedPipe.open(a, Pairing.random(32), "test", isCaller = true) } }
             expectRefusal { SealedPipe.open(b, secret, "test", isCaller = false) }
             b.close()
             one.join()
@@ -183,18 +185,19 @@ class DirectTest {
 
     @Test
     fun aCodeSurvivesTheWayThroughTheCamera() {
-        val code = PairingCode(Address("ab".repeat(32), "https://meet.example.org./", listOf("192.168.1.7:47811", "[fd00::1]:47811")), secret)
+        val code = PairingCode(Address("ab".repeat(32), "https://meet.example.org./", listOf("[2001:db8::1]:9", "192.168.1.7:47811", "nonsense", "10.0.0.2:65535")), seed)
         val text = code.toString()
-        assertTrue("it has to stay readable for a camera: ${text.length}", text.length < 400)
+        assertTrue("it has to stay readable for a camera: ${text.length}", text.length < 190)
         val read = PairingCode.parse(" $text\n")!!
-        assertEquals(code.address, read.address)
-        assertArrayEquals(secret, read.secret)
+        assertEquals(code.address.copy(nearby = listOf("192.168.1.7:47811", "10.0.0.2:65535")), read.address)
+        assertArrayEquals(code.secret, read.secret)
+        assertEquals(listOf("[2001:db8:0:0:0:0:0:1]:9"), PairingCode.parse(PairingCode(Address("ab".repeat(32), null, listOf("[2001:db8::1]:9")), seed).toString())!!.address.nearby)
         assertTrue("servers never get to see what is behind the #", text.substringBefore('#').endsWith("/pair"))
     }
 
     @Test
     fun otherCodesAreNotTaken() {
-        val good = PairingCode(Address("ab"), secret).toString()
+        val good = code.toString()
         for (bad in listOf("", "https://example.org", PairingCode.LINK, PairingCode.LINK + "%%%", good.dropLast(9), good.replace("#1.", "#2."), "x".repeat(5000)))
             assertNull(bad.take(60), PairingCode.parse(bad))
     }
@@ -207,8 +210,8 @@ class DirectTest {
     private suspend fun meet(asking: Introduction = a, decide: suspend (Introduction, String) -> Boolean) = coroutineScope {
         val (one, two) = Line.pair()
         var digits = ""
-        val asked = async { Pairing.ask(one, PairingCode(Address(b.key), secret), asking) { digits = it } }
-        val answered = async { Pairing.answer(two, secret, b) { device, shown -> decide(device, shown).also { while (digits.isEmpty()) Thread.sleep(1); assertEquals(digits, shown) } } }
+        val asked = async { Pairing.ask(one, code, asking) { digits = it } }
+        val answered = async { Pairing.answer(two, code.secret, b) { device, shown -> decide(device, shown).also { while (digits.isEmpty()) Thread.sleep(1); assertEquals(digits, shown) } } }
         asked.await() to answered.await()
     }
 
@@ -218,7 +221,7 @@ class DirectTest {
         assertEquals("Tablet", atPhone!!.name)
         assertEquals("Phone", atTablet!!.name)
         assertEquals(atPhone.secret, atTablet.secret)
-        assertNotEquals("the code is not the secret of the two", PairingCode.encode(secret), atPhone.secret)
+        assertNotEquals("the code is not the secret of the two", code.secret.toHexString(), atPhone.secret)
         assertEquals(a.meetingPoint, atTablet.meetingPoint)
     }
 
@@ -233,9 +236,9 @@ class DirectTest {
     fun aDeviceCantPretendToBeAnother() = test {
         val (one, two) = Line.pair()
         coroutineScope {
-            val asking = launch { runCatching { Pairing.ask(one, PairingCode(Address(b.key), secret), a.copy(key = "somebody else")) {} } }
+            val asking = launch { runCatching { Pairing.ask(one, code, a.copy(key = "somebody else")) {} } }
             try {
-                Pairing.answer(two, secret, b) { _, _ -> true }
+                Pairing.answer(two, code.secret, b) { _, _ -> true }
                 fail("it was accepted")
             } catch (_: IOException) {
             }
@@ -383,7 +386,8 @@ class DirectTest {
 
         File(folder, "${SyncFolder.STATUS}/$y.json").writeBytes(state(y, 6))
         assertEquals("an older one from Syncthing changes nothing", 7L, end.revision(y))
-        File(folder, "${SyncFolder.STATUS}/$y.json").writeBytes(state(y, 8))
+        // Otherwise it would have the size and the time of the one before
+        File(folder, "${SyncFolder.STATUS}/$y.json").run { writeBytes(state(y, 8)); setLastModified(1_000_000L) }
         assertEquals("a newer one does", 8L, end.revision(y))
         // One that was written by an older version of the app has no revision, only a time
         File(folder, "${SyncFolder.STATUS}/$y.json").writeBytes(state(y, 0).toString(Charsets.UTF_8).replace("\"name\"", "\"updatedAt\":75,\"name\"").toByteArray())

@@ -59,6 +59,7 @@ import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.sync.direct.DirectSync
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
@@ -115,7 +116,9 @@ object DeviceSync {
         val lastRun: Long = 0L,
         /** [books] contains something that the other devices can't know yet. */
         val isUnshared: Boolean = false,
-        val icons: IconMemory = IconMemory()
+        val icons: IconMemory = IconMemory(),
+        /** How often this device has written its file. */
+        val revision: Long = 0L
     )
 
     private class Answer(val fingerprint: String, val deviceId: String)
@@ -186,6 +189,10 @@ object DeviceSync {
         }
     }
 
+    /** The id and the name of this device. */
+    internal suspend fun identity(context: Context): Pair<String, String> =
+        mutex.withLock { remember(context.applicationContext).let { it.device to it.name } }
+
     fun setName(context: Context, name: String) {
         val app = context.applicationContext
         scope.launch {
@@ -200,7 +207,7 @@ object DeviceSync {
         val app = context.applicationContext
         scope.launch {
             mutex.withLock {
-                openStore(app)?.let { store ->
+                openStore(app, remember(app).device)?.let { store ->
                     store.delete(fileName(id))
                     store.list().filter { PictureName.parse(it.name)?.device == id }.forEach { store.delete(it.name) }
                 }
@@ -333,7 +340,7 @@ object DeviceSync {
             val database = DBServiceAccessor(context as ContextWrapper)
             var problem: Problem? = null
             try {
-                val store = openStore(context)
+                val store = openStore(context, before.device)
                 if (store == null) {
                     problem = Problem.NoFolder
                 } else {
@@ -551,9 +558,11 @@ object DeviceSync {
         keep(context, memory)
         iconExchange.writePictures(iconMemory)
         if (isNews) {
-            val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, books = known, series = iconMemory.shared)
+            val revision = memory.revision + 1
+            val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, revision = revision, books = known, series = iconMemory.shared)
             store.write(own, SyncJson.encodeToString(DeviceState.serializer(), state).toByteArray())
-            keep(context, memory.copy(isUnshared = false))
+            keep(context, memory.copy(isUnshared = false, revision = revision))
+            DirectSync.onStatusWritten()
         }
         iconExchange.deleteOldPictures(iconMemory)
         log.info("${others.size} other devices, ${bookList.size} books, $changed changed here, ${questions.size} questions")
@@ -603,7 +612,8 @@ object DeviceSync {
         books.forEach { BookOverviewCache.forget(database, it) }
     }
 
-    private fun openStore(context: Context): SyncStore? = SyncFolder.uri(context)?.let { SyncStore.open(context, it) }
+    private fun openStore(context: Context, device: String): SyncStore? =
+        DirectSync.join(context, SyncFolder.uri(context)?.let { SyncStore.open(context, it) }, device)
 
     private fun fileName(device: String) = "$device.json"
 

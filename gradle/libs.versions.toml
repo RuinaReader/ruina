@@ -1,4 +1,5 @@
 [versions]
+camera = "1.5.3"
 activity = "1.13.0"
 lifecycle = "2.10.0"
 media3 = "1.10.0"
@@ -18,6 +19,11 @@ androidxTestRunner = "1.7.0"
 androidxTestJunit = "1.3.0"
 
 [libraries]
+androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camera" }
+androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camera" }
+androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camera" }
+iroh-android = { group = "computer.iroh", name = "iroh-android", version = "2.0.0" }
+zxing-core = { group = "com.google.zxing", name = "core", version = "3.5.3" }
 noise = { group = "org.signal.forks", name = "noise-java", version = "0.1.1" }
 # Tests
 junit = { group = "junit", name = "junit", version.ref = "junit" }

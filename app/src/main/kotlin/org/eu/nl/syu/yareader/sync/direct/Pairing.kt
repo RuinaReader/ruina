@@ -28,7 +28,7 @@ import java.security.SecureRandom
  *
  * @property id the same as in its status file.
  * @property key what the carrier knows it by.
- * @property secret only these two devices have it.
+ * @property secret only these two devices have it; in hexadecimal digits.
  */
 @Serializable
 data class Peer(
@@ -56,8 +56,9 @@ object Pairing {
     private const val PURPOSE = "pair/1"
     private const val MAX_NAME = 40
     private val ID = Regex("[0-9a-f]{8,64}")
+    private val SECRET = Regex("[0-9a-f]{64}")
 
-    fun newSecret() = ByteArray(SealedPipe.SECRET_SIZE).also { SecureRandom().nextBytes(it) }
+    fun random(size: Int) = ByteArray(size).also { SecureRandom().nextBytes(it) }
 
     /**
      * On the device that has scanned the code.
@@ -83,7 +84,7 @@ object Pairing {
     suspend fun answer(pipe: Pipe, secret: ByteArray, me: Introduction, decide: suspend (Introduction, String) -> Boolean): Peer? {
         val sealed = SealedPipe.open(pipe, secret, PURPOSE, isCaller = false)
         val device = read(sealed, Introduction.serializer())
-        val own = PairingCode.encode(newSecret())
+        val own = random(SealedPipe.SECRET_SIZE).toHexString()
         val peer = peer(device, sealed.remoteKey, own)
         val isAccepted = decide(device.copy(name = peer.name), sealed.digits)
         val welcome = if (isAccepted) Welcome(true, me, own) else Welcome(false)
@@ -92,6 +93,7 @@ object Pairing {
     }
 
     private fun peer(device: Introduction, remoteKey: String, secret: String): Peer {
+        if (!SECRET.matches(secret)) throw IOException("a device without a proper secret")
         if (device.key != remoteKey) throw IOException("a device with the key of another one")
         if (!ID.matches(device.id)) throw IOException("a device without a proper id")
         val name = device.name.filterNot { it.isISOControl() }.trim().take(MAX_NAME).ifEmpty { "?" }

@@ -1226,8 +1226,49 @@
     <string name="device_sync_remove_title">Remove %s?</string>
     <string name="device_sync_remove_text">Shared data stays on your other devices. If that device still syncs, it will show up here again.</string>
     <string name="device_sync_remove">Remove</string>
-    <string name="device_sync_setup">How to set it up</string>
-    <string name="device_sync_setup_text">Ruina doesn\'t go online itself. An app that keeps a folder the same on several devices, such as Syncthing, carries the files.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on the switch above on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>
+    <string name="direct_title">Without another app</string>
+    <string name="direct_description">Your devices can also talk to each other directly, at home and from afar. For now this carries your progress, notes and ratings, but not the books themselves. Everything is encrypted.</string>
+    <string name="direct_add">Connect a device</string>
+    <string name="direct_add_summary">With a code that one device shows and the other one scans</string>
+    <string name="direct_switch">Connect directly</string>
+    <string name="direct_switch_summary">While Ruina is open, and for a few minutes after that</string>
+    <string name="direct_only_nearby">Only in the same network</string>
+    <string name="direct_only_nearby_summary">No server is used, so your devices only find each other at home</string>
+    <string name="direct_link_away">Not connected. Last met: %s</string>
+    <string name="direct_link_never">Not connected yet</string>
+    <string name="direct_link_connecting">Looking for it…</string>
+    <string name="direct_link_direct">Connected</string>
+    <string name="direct_link_relayed">Connected through a server, which can\'t read anything</string>
+    <string name="direct_remove_text">These two devices won\'t find each other any more. What was already shared stays on both.</string>
+
+    <!-- Connecting two devices with a code -->
+    <string name="connect_title">Connect a device</string>
+    <string name="connect_intro">Open this page on both devices. One shows a code, the other one scans it.</string>
+    <string name="connect_show">Show a code</string>
+    <string name="connect_scan">Scan a code</string>
+    <string name="connect_scan_hint">Point the camera at the code on the other device.</string>
+    <string name="connect_paste">Paste a copied code</string>
+    <string name="connect_copy">Copy the code</string>
+    <string name="connect_code">QR code for the other device</string>
+    <string name="connect_preparing">One moment…</string>
+    <string name="connect_showing">Scan this with your other device.</string>
+    <string name="connect_showing_note">It works once and for 10 minutes. Only show it to a device of your own: whoever has it can ask to be connected.</string>
+    <string name="connect_reaching">Looking for the other device…</string>
+    <string name="connect_asking">Now say yes on the other device. It has to show the same number:</string>
+    <string name="connect_asked">“%s” would like to connect.</string>
+    <string name="connect_compare">Does it show the same number? If not, or if you don\'t know this device, say no.</string>
+    <string name="connect_yes">Yes, connect</string>
+    <string name="connect_no">No</string>
+    <string name="connect_done">Connected with “%s”. From now on they keep each other up to date.</string>
+    <string name="connect_not_a_code">This isn\'t a code from Ruina, or it is from a newer version.</string>
+    <string name="connect_not_reached">The other device can\'t be reached. Is it still showing the code, and are both online?</string>
+    <string name="connect_refused">The devices were not connected.</string>
+    <string name="connect_expired">The code is too old. Make a new one.</string>
+    <string name="connect_no_network">The connection can\'t be started. Is this device online?</string>
+    <string name="connect_again">Try again</string>
+
+    <string name="device_sync_setup">With Syncthing</string>
+    <string name="device_sync_setup_text">This also carries your books. An app that keeps a folder the same on several devices, such as Syncthing, does the work.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on the switch above on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>
 
     <plurals name="sync_questions_waiting">
         <item quantity="one">%d book needs your decision</item>

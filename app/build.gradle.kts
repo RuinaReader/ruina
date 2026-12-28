@@ -146,6 +146,11 @@ android {
         }
     }
 
+    // iroh brings its libraries for computers along
+    packaging {
+        resources.excludes += listOf("linux-*/**", "darwin-*/**", "win32-*/**", "computer/iroh/*.kt")
+    }
+
     buildFeatures {
         buildConfig = true
         compose = true
@@ -250,6 +255,13 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     // Ruina's own encryption for what goes from one device to another
     implementation(libs.noise)
+    // Connects devices with each other; only used through sync/direct/Carrier.kt
+    implementation(libs.iroh.android)
+    // QR codes
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
 
     // Local project modules stay exactly like this!
     implementation(project(":genrescollection"))

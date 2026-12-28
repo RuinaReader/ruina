@@ -87,6 +87,18 @@ The code is in `sync/` (`app/src/main/kotlin/org/eu/nl/syu/yareader/sync`):
 
 New books are noticed by `library/SyncFolderWatcher.kt`.
 
+The direct connection, without another app, is in `sync/direct/` ([plan](sync-plan.md)):
+
+| File | What it does |
+|---|---|
+| `Carrier.kt`, `IrohCarrier.kt` | Bring two devices together and carry bytes. They are not trusted and can be replaced |
+| `Nearby.kt` | Finds devices in the same network, without a server |
+| `SealedPipe.kt` | Our own encryption: Noise, pattern NN with a secret both sides know |
+| `PairingCode.kt`, `Pairing.kt` | The QR code, and how two devices get to know each other |
+| `PeerTalk.kt` | What two connected devices say to each other |
+| `ReceivedFiles.kt` | The files that arrived, kept outside of the shared folder, and the newest version of each |
+| `DirectSync.kt` | Starts, stops and connects all of this |
+
 What has to stay true:
 
 - **A device writes only its own files.** That is why they never conflict. Pictures are called `<device>-<SHA-256>.jpg`; each device that shows one has its own copy and deletes no other.

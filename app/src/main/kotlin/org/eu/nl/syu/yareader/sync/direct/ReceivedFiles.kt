@@ -171,6 +171,8 @@ class ReceivedFiles(private val folder: File, private val ownDevice: () -> Strin
             part.delete()
             throw IOException("cannot replace $name")
         }
+        // Written twice in the same moment, it would look the same from outside
+        synchronized(known) { known.keys.removeAll { it.endsWith("/$name") } }
     }
 
     private fun forgotten(): Map<String, Stamp> = try {

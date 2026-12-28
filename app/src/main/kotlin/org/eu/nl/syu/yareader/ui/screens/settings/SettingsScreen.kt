@@ -124,6 +124,7 @@ import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionDetailsScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionsScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.theme.Literata
@@ -142,6 +143,7 @@ sealed class SettingsSubScreen(val key: String) {
     object ExportReadingInfo : SettingsSubScreen("export")
     object DeviceSync : SettingsSubScreen("devices")
     object SyncQuestions : SettingsSubScreen("devices.questions")
+    object ConnectDevice : SettingsSubScreen("devices.connect")
     object Debug : SettingsSubScreen("debug")
     object GenericFonts : SettingsSubScreen("fonts")
     data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen("taps.${type.name}")
@@ -157,7 +159,7 @@ sealed class SettingsSubScreen(val key: String) {
 
     companion object {
         private val all by lazy {
-            listOf(Main, General, Appearance, Home, Icon, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, Debug, GenericFonts, KeyActions, Rendering, TTS, Extensions) +
+            listOf(Main, General, Appearance, Home, Icon, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, ConnectDevice, Debug, GenericFonts, KeyActions, Rendering, TTS, Extensions) +
                 SettingsManager.PressOrTapType.entries.map(::TapActions)
         }
 
@@ -236,8 +238,9 @@ fun SettingsScreen(
                     BackupRestoreSettings(viewModel, showIncognitoStrip, { navigateTo(SettingsSubScreen.ExportReadingInfo) }, ::goBack)
                 }
                 is SettingsSubScreen.ExportReadingInfo -> ReadingInfoExportScreen(viewModel, showIncognitoStrip, ::goBack)
-                is SettingsSubScreen.DeviceSync -> DeviceSyncSettings(viewModel, showIncognitoStrip, { navigateTo(SettingsSubScreen.SyncQuestions) }, ::goBack)
+                is SettingsSubScreen.DeviceSync -> DeviceSyncSettings(viewModel, showIncognitoStrip, { navigateTo(SettingsSubScreen.SyncQuestions) }, { navigateTo(SettingsSubScreen.ConnectDevice) }, ::goBack)
                 is SettingsSubScreen.SyncQuestions -> SyncQuestionsScreen(showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.ConnectDevice -> ConnectDeviceScreen(showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.Debug -> DebugSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type, showIncognitoStrip, ::goBack)

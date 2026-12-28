@@ -54,6 +54,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.sync.direct.DirectSync
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
@@ -69,6 +70,7 @@ internal fun DeviceSyncSettings(
     viewModel: SettingsViewModel,
     showIncognitoStrip: Boolean,
     onShowQuestions: () -> Unit,
+    onConnect: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -78,7 +80,9 @@ internal fun DeviceSyncSettings(
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { viewModel.setSyncDirectory(it) }
     }
+    val direct by DirectSync.state.collectAsState()
     var leaving by remember { mutableStateOf<DeviceSync.Device?>(null) }
+    var parting by remember { mutableStateOf<DirectSync.Device?>(null) }
     LaunchedEffect(Unit) { DeviceSync.load(context) }
 
     ChapterScreen(stringResource(R.string.device_sync_title), onBack, showIncognitoStrip = showIncognitoStrip) {
@@ -130,11 +134,54 @@ internal fun DeviceSyncSettings(
                 )
             }
         }
+        if (DirectSync.isPossible && folder.isNotEmpty()) {
+            item {
+                ChapterSection(stringResource(R.string.direct_title))
+                Explanation(stringResource(R.string.direct_description))
+            }
+            items(direct.devices, key = { "direct." + it.id }) { device -> DirectDevice(device, onRemove = { parting = device }) }
+            item {
+                ClickablePreference(
+                    title = stringResource(R.string.direct_add),
+                    summary = stringResource(R.string.direct_add_summary),
+                    onClick = onConnect
+                )
+                if (direct.devices.isNotEmpty()) {
+                    SwitchPreference(
+                        title = stringResource(R.string.direct_switch),
+                        summary = stringResource(R.string.direct_switch_summary),
+                        checked = direct.isOn,
+                        onCheckedChange = { DirectSync.setOn(context, it) }
+                    )
+                    SwitchPreference(
+                        title = stringResource(R.string.direct_only_nearby),
+                        summary = stringResource(R.string.direct_only_nearby_summary),
+                        checked = direct.onlyNearby,
+                        onCheckedChange = { DirectSync.setOnlyNearby(context, it) }
+                    )
+                }
+            }
+        }
         item {
             ChapterSection(stringResource(R.string.device_sync_setup))
             val shared = if (folder.isEmpty()) SyncFolder.BOOKS else "${folderName(folder)}/${SyncFolder.BOOKS}"
             Explanation(stringResource(R.string.device_sync_setup_text, shared))
         }
+    }
+
+    parting?.let { device ->
+        AlertDialog(
+            onDismissRequest = { parting = null },
+            title = { Text(stringResource(R.string.device_sync_remove_title, device.name)) },
+            text = { Text(stringResource(R.string.direct_remove_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    parting = null
+                    DirectSync.remove(context, device.id)
+                }) { Text(stringResource(R.string.device_sync_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { parting = null }) { Text(stringResource(R.string.cancel)) } }
+        )
     }
 
     leaving?.let { device ->
@@ -184,24 +231,44 @@ private fun DeviceName(name: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun OtherDevice(device: DeviceSync.Device, onRemove: () -> Unit) {
+private fun OtherDevice(device: DeviceSync.Device, onRemove: () -> Unit) = DeviceRow(
+    name = device.name,
+    text = if (device.isTooNew) stringResource(R.string.device_sync_too_new) else stringResource(R.string.device_sync_last_change, whenText(device.updatedAt)),
+    isProblem = device.isTooNew,
+    onRemove = onRemove
+)
+
+@Composable
+private fun DirectDevice(device: DirectSync.Device, onRemove: () -> Unit) = DeviceRow(
+    name = device.name,
+    text = when (device.link) {
+        DirectSync.Link.Direct -> stringResource(R.string.direct_link_direct)
+        DirectSync.Link.Relayed -> stringResource(R.string.direct_link_relayed)
+        DirectSync.Link.Connecting -> stringResource(R.string.direct_link_connecting)
+        DirectSync.Link.Away -> if (device.lastMet == 0L) stringResource(R.string.direct_link_never) else stringResource(R.string.direct_link_away, whenText(device.lastMet))
+    },
+    isProblem = false,
+    onRemove = onRemove
+)
+
+@Composable
+private fun DeviceRow(name: String, text: String, isProblem: Boolean, onRemove: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN - 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(text = device.name, style = MaterialTheme.typography.titleMedium)
+            Text(text = name, style = MaterialTheme.typography.titleMedium)
             Text(
-                text = if (device.isTooNew) stringResource(R.string.device_sync_too_new)
-                else stringResource(R.string.device_sync_last_change, whenText(device.updatedAt)),
+                text = text,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (device.isTooNew) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         IconButton(onClick = onRemove) {
             Icon(
                 Icons.Outlined.Delete,
-                contentDescription = stringResource(R.string.device_sync_remove_title, device.name),
+                contentDescription = stringResource(R.string.device_sync_remove_title, name),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
