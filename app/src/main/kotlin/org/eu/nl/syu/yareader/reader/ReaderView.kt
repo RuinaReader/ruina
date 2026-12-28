@@ -473,6 +473,8 @@ class ReaderView : SurfaceView, Recyclable {
                     false
                 }
             }
+            val isSpeaking = mTTSIsSpeaking
+            BackgroundThread.postGUI { readerViewModel?.isReadingAloud?.value = isSpeaking }
         }
 
         override fun onVolumeChanged(currentVolume: Int, maxVolume: Int) {
