@@ -1,82 +1,100 @@
 # Plan: sync without a second app
 
-**Status: an idea, nothing is decided or built.** Written down on 28 December 2026, to talk about it with the people who test Ruina.
+**Status: wanted, but nothing is built yet.** Written down on 28 December 2026, after the first tester said what we feared: setting up Syncthing is too much work.
 
-## Why
+## The goal
 
-Sync works today, but Ruina doesn't carry the files itself: another app such as Syncthing does ([guide](device-sync.md)). Once it runs, it runs well. Setting it up is the hard part: install a second app, connect the devices, share exactly the right folder, turn on file versioning. Many people will stop there.
+Scan a QR code, say yes on the other device, done. After that your devices keep each other up to date, at home and from anywhere, without an account and without a server that stores your books.
 
-There are two ways to do without it. They don't exclude each other, and Syncthing would go on working next to both.
-
-| | Direct sync | Online storage |
-|---|---|---|
-| How it feels | Scan a QR code, done | Enter the address and password of your storage once |
-| Works when | Ruina is running on both devices at the same time | Each device is online at some point |
-| Needs | Nothing else | A Nextcloud or other storage with WebDAV |
-| Who sees the books | Only your devices | Your devices; the storage only sees encrypted files |
-
-**Suggested order: direct sync first.** It needs no account and no server, and most people would probably use it.
+The [way with Syncthing](device-sync.md) stays for as long as people use it.
 
 ## What we already have
 
-The difficult part exists. Every device writes a small status file, and Ruina compares and merges them by itself (`SyncMerge`, `DeviceSync`). A device only ever writes its own files, so it doesn't matter how they travel or in which order they arrive. What is missing is something that carries them:
+The difficult part exists. Every device writes a small status file, and Ruina compares and merges them by itself (`SyncMerge`, `DeviceSync`). It doesn't matter how these files travel or in which order they arrive. What is missing is something that carries them:
 
 1. the status files and the pictures of series
 2. the book files
 3. deletions: today the other app removes a deleted book from the other devices. Ruina would have to do that itself, and keep the file for a while in case it was a mistake.
 
-## Way 1: direct sync
+## How devices reach each other
 
-**Connecting two devices.** One shows a QR code, the other one scans it. The code holds the name of the device, its address, the fingerprint of its key and a password that works once. After that the devices know each other, and nobody else gets in.
+The best candidate is [iroh](https://www.iroh.computer), an open-source library (MIT or Apache 2.0) that connects devices by their key instead of their address. Everything is encrypted from device to device.
 
-**Finding each other.** On the same Wi-Fi, with Android's own search for devices (`NsdManager`). For networks that block this, the address can be typed in. That also makes it work from anywhere for people who have a VPN such as Tailscale. We would not run a server of our own for finding devices over the internet.
+| Where the devices are | What happens |
+|---|---|
+| Same Wi-Fi | They find each other with Android's own search (`NsdManager`) and talk directly, even without internet |
+| Different networks | A relay helps them find each other. According to iroh, about 9 of 10 connections are direct after that |
+| Networks that allow no direct connection | The relay passes the encrypted data on. It can't read it, but it sees the addresses of both devices and how much is sent |
 
-**Sending.** An encrypted connection (TLS) on which each side only accepts the key it knows. First the lists of files, then what is missing. A book that broke off halfway goes on where it stopped, and only counts once its checksum is right.
+This makes a tunnel such as Tailscale unnecessary. People who have one can use it: to Ruina it looks like the same network.
 
-**When.** When Ruina opens, when a book is closed, and while it is open on both devices.
+What we know about the library (version 2.0.0, looked at but not tried yet):
 
-**The weak spot:** you put the phone down and pick up the tablet, and by then Android may have put Ruina to sleep on the phone. Ideas:
+- There is a ready package for Android 7 and newer. It adds about 6 MB to the download. Ruina still supports Android 6: such devices would keep the way with Syncthing.
+- Searching the local network isn't part of the Kotlin package, so we do that with Android and hand over the address.
+- The free public relays are meant for trying things out and are limited in speed. That is fine for a beta. Before a stable release we need a relay of our own, which takes a small server and a domain, or a paid one. Reading status is tiny; only books would notice a slow relay.
+- A switch "Only on the same network" turns relays off.
 
-- Go on for a few minutes after Ruina was left. Reading status is tiny and sent in a moment, so this alone may be enough most of the time.
-- Always say when the last exchange was, and with which device, so that nobody relies on an old state.
-- Later, the desktop version could be the device that is always there and passes everything on.
+## Connecting two devices safely
 
-**Permissions.** Ruina already has the one for the network, but only extensions use it. As soon as the app is built for Android 17, access to the local network needs a permission of its own, which the user has to allow ([Android's documentation](https://developer.android.com/privacy-and-security/local-network-permission)).
+Whoever has the code must not get the library just like that. So:
 
-## Way 2: online storage
+- The code works **once and for 10 minutes**. A photo of it is worthless afterwards.
+- The device that shows it **asks before anything is sent**: "Tablet wants to connect", with a short word that has to be the same on both screens.
+- Every device has a key that never leaves it. The others only talk to keys they know.
+- Every device can be removed from any other. What it already has can't be taken back, and the app says so.
 
-**Which.** WebDAV: Nextcloud, ownCloud, many home servers and some providers have it. Not Google Drive for now: the app would have to be registered with Google, and we would have to look after that connection for good.
+## The weak spot
 
-**Encrypt or not?** Suggestion: **always encrypt, without a setting to turn it off.** Providers may look at files and act on what they find, and what somebody reads is nobody else's business. That means:
+Both devices have to be reachable at the same time. You put the phone down and pick up the tablet, and by then Android may have put Ruina to sleep on the phone.
 
-- Contents and file names are encrypted before they leave the device. The provider still sees how many files there are, how large they are and when they change.
-- The key is made on the first device and goes to the others with the same QR code as in way 1. It never goes to the storage.
-- Whoever loses all devices loses the key. So there has to be a recovery code to write down, and the app must say clearly what it is for.
-- The books can't be opened on the website of the storage. Who wants that can go on using the folder and the storage's own app.
-- We use a proven library for this and don't invent anything ourselves.
+- Ruina goes on for a few minutes after it was left. Reading status is sent in a moment, so this alone may be enough most of the time.
+- The page always says when two devices last met, so that nobody relies on an old state.
+- The desktop version can be the device that is always there and passes everything on.
 
-**Two devices at once.** Every device only writes its own status file, so nothing is overwritten. For books, the name in the storage can come from the contents: the same book is then only there once.
+## The page
 
-## Rules for both
+![Sketch of the page: three devices connected by ribbons](images/sync-sketch.png)
 
-- Off by default. Ruina goes online only if somebody has set this up, and only to the devices or the address they chose.
-- The rules in "For developers" of the [guide](device-sync.md#for-developers) still hold, above all: never treat something that couldn't be read as deleted.
-- Books only over Wi-Fi unless allowed otherwise. Reading status may always go.
-- The code for sending is separate from Android where possible, so that the desktop version can use it too.
+The devices stand in a triangle (two side by side, more in a circle), connected by the ribbon of the banner:
+
+- **Swaying ribbon:** both have the same.
+- **A book walks along it:** something is on its way.
+- **Torn, with the star in the gap:** these two disagree. A tap opens the question about these books.
+- **Dotted line:** these two haven't met for a while.
+
+All of this can be worked out from the status files we have, also for two devices that are not the one in your hand. Below it, the same is said in words, for screen readers and for people who have turned animations off.
+
+## Coming from Syncthing
+
+Nobody should lose anything by switching, so for a while both must be able to run at once. Two rules make that safe:
+
+- Status files that arrive directly are kept **outside** the shared folder. Otherwise Syncthing and Ruina would write the same file. Ruina reads both and takes the newer one.
+- A book that both of them bring is recognized by its contents and only kept once.
+
+Then you can turn on direct sync, watch both for a few days, and switch Syncthing off when you trust it.
+
+## Later: sharing with friends
+
+A nice idea, but something else than sync, and it comes after it. A friend is **not** one of your devices: they never see your places, notes or reading times, and they never get the whole library just because they scanned a code. You choose books or a shelf, they choose what to take. It is meant for books that may be passed on, such as free books or your own texts.
+
+## Online storage
+
+With direct sync most people don't need it, so it is **not planned** for now. If it ever comes, then with WebDAV (for example Nextcloud), and everything is encrypted before it leaves the device, file names too, because providers may look at files.
 
 ## Steps
 
-1. Ask the testers (below) and decide.
+1. **Try it out:** a small test app on two devices, one on Wi-Fi and one on mobile data. Does it connect, how fast, what does it cost in battery? Only then decide for good.
 2. Put an interface between sync and what carries the files. The shared folder is the first one behind it; nothing changes for users.
-3. Direct sync: connect with a QR code and exchange the reading status.
-4. Book files, with going on after a break, and deletions.
-5. The minutes after leaving the app, and trying it for a week on real devices.
-6. Online storage, if people still want it then. It uses the QR code and the interface from before.
+3. Connect with a QR code and exchange the reading status.
+4. The page with the ribbons.
+5. Book files, going on after a break, and deletions.
+6. The minutes after leaving the app, then a week on real devices next to Syncthing.
+7. Into a beta, marked as new. After that a relay of our own, and the desktop version.
 
 ## Questions for the testers
 
-- Did you set up sync with Syncthing? If not, where did you stop?
 - Which devices do you read on, and are they usually on the same Wi-Fi?
 - Would it be enough if the devices only sync while Ruina is open or was just closed?
-- Do you have a Nextcloud or something like it, and would you put your books there?
 - Should books travel too, or is the place in the book what you care about?
+- What would you share with a friend: a single book, or a shelf?
