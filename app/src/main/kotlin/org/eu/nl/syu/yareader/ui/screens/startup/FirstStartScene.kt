@@ -317,32 +317,44 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
             // The cracks run from the place where it was hit
             val reach = easeInOut(progress(exit, SPLIT, APART - SPLIT)) * 17
             line.color = goldSide
-            line.strokeWidth = .12f + .16f * progress(exit, SPLIT, APART - SPLIT)
+            line.strokeWidth = mix(.12f, CRACK_WIDTH, progress(exit, SPLIT, APART - SPLIT))
             part.rewind()
             part.addCircle(HIT_X, HIT_Y, reach, Path.Direction.CW)
             if (reach > 0) canvas.withClip(part) { for (shard in shards) drawPath(shard.path, line) }
             return
         }
+        // At first they look just like the corner with its cracks: the sides lie under all of them, and the lines fade
+        val side = mix(1f, .6f, min(1f, apart * 3))
+        fill.color = goldSide
         for (shard in shards) canvas.withSave {
-            // Toward the reader and out of the way, the ones in the middle faster
-            val dx = shard.x - HIT_X
-            val dy = shard.y - HIT_Y
-            val far = hypot(dx, dy).coerceAtLeast(.1f)
-            val way = away * shard.speed
-            translate(shard.x + dx / far * way * 7 + dx * way * .7f, shard.y + dy / far * way * 7 + dy * way * .7f)
-            rotate(shard.turn * way)
-            val size = 1 + way * .5f
-            // It tumbles: from the side it is narrow
-            scale(size * abs(cos(way * 1.1f)).coerceAtLeast(.2f), size)
-            translate(-shard.x, -shard.y)
-            fill.color = goldSide
-            withSave {
-                translate(SIDE_X * .6f, SIDE_Y * .6f)
-                drawPath(shard.path, fill)
-            }
-            fill.color = gold
+            place(shard, away)
+            translate(SIDE_X * side, SIDE_Y * side)
             drawPath(shard.path, fill)
         }
+        fill.color = gold
+        line.color = goldSide
+        line.strokeWidth = CRACK_WIDTH
+        line.alpha = (255 * (1 - min(1f, apart * 3))).toInt()
+        for (shard in shards) canvas.withSave {
+            place(shard, away)
+            drawPath(shard.path, fill)
+            if (line.alpha > 0) drawPath(shard.path, line)
+        }
+        line.alpha = 255
+    }
+
+    /** Toward the reader and out of the way, the ones in the middle faster. */
+    private fun Canvas.place(shard: Shard, away: Float) {
+        val dx = shard.x - HIT_X
+        val dy = shard.y - HIT_Y
+        val far = hypot(dx, dy).coerceAtLeast(.1f)
+        val way = away * shard.speed
+        translate(shard.x + dx / far * way * 7 + dx * way * .7f, shard.y + dy / far * way * 7 + dy * way * .7f)
+        rotate(shard.turn * way)
+        val size = 1 + way * .5f
+        // It tumbles: from the side it is narrow
+        scale(size * abs(cos(way * 1.1f)).coerceAtLeast(.2f), size)
+        translate(-shard.x, -shard.y)
     }
 
     /** The corner in pieces: each has the part of it that is nearest to its own middle. */
@@ -408,6 +420,7 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         // The parts of the way to the corner after which it begins to crack, and falls apart
         const val SPLIT = .2f
         const val APART = .56f
+        const val CRACK_WIDTH = .28f
 
         // How large the icon of the system is, for one unit of the drawing, and how far below the middle, in dp
         const val LAUNCH_UNIT = 2f
