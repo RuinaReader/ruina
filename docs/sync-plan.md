@@ -1,6 +1,6 @@
 # Plan: sync without a second app
 
-**Status: wanted, but nothing is built yet.** Written down on 28 December 2026, after the first tester said what we feared: setting up Syncthing is too much work.
+**Status: decided to build it with [iroh](https://www.iroh.computer); nothing is in the app yet.** Written down on 28 December 2026, after the first tester said what we feared: setting up Syncthing is too much work.
 
 ## The goal
 
@@ -18,22 +18,45 @@ The difficult part exists. Every device writes a small status file, and Ruina co
 
 ## How devices reach each other
 
-The best candidate is [iroh](https://www.iroh.computer), an open-source library (MIT or Apache 2.0) that connects devices by their key instead of their address. Everything is encrypted from device to device.
+With [iroh](https://www.iroh.computer), an open-source library (MIT or Apache 2.0) that connects devices by their key instead of their address. Everything is encrypted from device to device.
 
-| Where the devices are | What happens |
-|---|---|
-| Same Wi-Fi | They find each other with Android's own search (`NsdManager`) and talk directly, even without internet |
-| Different networks | A relay helps them find each other. According to iroh, about 9 of 10 connections are direct after that |
-| Networks that allow no direct connection | The relay passes the encrypted data on. It can't read it, but it sees the addresses of both devices and how much is sent |
+| Where the devices are | What happens | Server needed? |
+|---|---|---|
+| Same network, or a tunnel such as Tailscale | They find each other with Android's own search (`NsdManager`) and talk directly, even without internet | No |
+| Different networks | They meet at a **meeting point** first, and then try to talk directly | Only to meet |
+| Networks that allow no direct connection | The meeting point passes the encrypted data on | Yes |
 
-This makes a tunnel such as Tailscale unnecessary. People who have one can use it: to Ruina it looks like the same network.
+### As decentralized as possible
 
-What we know about the library (version 2.0.0, looked at but not tried yet):
+At home nothing else is needed. Far apart, there is no way around a meeting point: two devices behind home routers or in a mobile network can't see each other until something both can reach has introduced them. But it must never be something Ruina depends on:
+
+- **It is only a helper.** It stores no books and no accounts and can't read anything. What it sees: the addresses of the devices, their keys, and how much is sent.
+- **Anybody can run one,** and the app has a field for the address. The QR code says where the device can be met, so two people with different ones can still connect.
+- **If ours is gone,** sync at home goes on as before, and another address can be entered.
+- **"Only on the same network"** is a switch for people who want no server at all.
+
+What the app uses unless told otherwise is still open:
+
+| | Good | Bad |
+|---|---|---|
+| iroh's public relays | There, free, nothing to do | Meant for trying things out, limited, run by one company |
+| A small relay in our own Cloudflare account, for example [thibmeu/iroh-relay](https://github.com/thibmeu/iroh-relay) (MIT) | Under our own domain, no machine to look after | Also a company in between. It can't tell devices their public address, for which UDP is needed, so probably fewer connections become direct. Needs a limit against misuse |
+| The official relay on a small rented server | Everything works | Costs a little every month and has to be looked after |
+
+Suggestion: iroh's public relays while we try it out, then our own on Cloudflare, and compare how many connections become direct.
+
+### Tried on 28 December 2026
+
+Version 2.0.0, two programs on the same computer, 2 to 8 MB of random data. This says that the library does what we need, not yet how it behaves on phones and between real networks.
+
+- **All servers off:** connected in 0.1 seconds, 8 MB in 0.6 seconds, contents identical.
+- **Only the key and the meeting point known,** as after scanning a code far away: met at the public relay in 0.3 seconds, then changed to a direct connection by itself.
+- **A wrong key:** refused.
+
+Good to know:
 
 - There is a ready package for Android 7 and newer. It adds about 6 MB to the download. Ruina still supports Android 6: such devices would keep the way with Syncthing.
 - Searching the local network isn't part of the Kotlin package, so we do that with Android and hand over the address.
-- The free public relays are meant for trying things out and are limited in speed. That is fine for a beta. Before a stable release we need a relay of our own, which takes a small server and a domain, or a paid one. Reading status is tiny; only books would notice a slow relay.
-- A switch "Only on the same network" turns relays off.
 
 ## Connecting two devices safely
 
@@ -54,13 +77,13 @@ Both devices have to be reachable at the same time. You put the phone down and p
 
 ## The page
 
-![Sketch of the page: three devices connected by ribbons](images/sync-sketch.png)
+![Sketch of the page: three devices connected by thin lines](images/sync-sketch.png)
 
-The devices stand in a triangle (two side by side, more in a circle), connected by the ribbon of the banner:
+The devices stand in a triangle (two side by side, more in a circle), connected by thin lines. As long as everything is fine, nothing moves.
 
-- **Swaying ribbon:** both have the same.
+- **Line:** both have the same.
 - **A book walks along it:** something is on its way.
-- **Torn, with the star in the gap:** these two disagree. A tap opens the question about these books.
+- **A star in a gap:** these two disagree. A tap opens the question about these books.
 - **Dotted line:** these two haven't met for a while.
 
 All of this can be worked out from the status files we have, also for two devices that are not the one in your hand. Below it, the same is said in words, for screen readers and for people who have turned animations off.
@@ -84,13 +107,13 @@ With direct sync most people don't need it, so it is **not planned** for now. If
 
 ## Steps
 
-1. **Try it out:** a small test app on two devices, one on Wi-Fi and one on mobile data. Does it connect, how fast, what does it cost in battery? Only then decide for good.
+1. **Try it on real devices:** a small test app on two of them, one on Wi-Fi and one on mobile data. Does it connect, how fast, what does it cost in battery, and does it work without iroh's servers?
 2. Put an interface between sync and what carries the files. The shared folder is the first one behind it; nothing changes for users.
 3. Connect with a QR code and exchange the reading status.
-4. The page with the ribbons.
+4. The page with the devices.
 5. Book files, going on after a break, and deletions.
 6. The minutes after leaving the app, then a week on real devices next to Syncthing.
-7. Into a beta, marked as new. After that a relay of our own, and the desktop version.
+7. Into a beta, marked as new. After that the meeting point of our own, and the desktop version.
 
 ## Questions for the testers
 
