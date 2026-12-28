@@ -85,7 +85,6 @@
     <string name="reset">Reset</string>
     <string name="error">Error</string>
     <string name="file_not_found">File \"%s\" not found!</string>
-    <string name="no_read_permissions">Unfortunately, this file cannot be opened because it does not have read permission.</string>
     <string name="warning">Warning</string>
     <string name="cant_read_storage">Unfortunately, it is not possible to work with files on external storage because the required permissions have not been granted.</string>
     <string name="options_app_locale_system">System</string>
@@ -1132,6 +1131,17 @@
     <string name="decrypt_book_error_unsupported">This kind of encryption can\'t be removed.</string>
     <string name="decrypt_book_error_damaged">Couldn\'t decrypt this book. It may be damaged or too large.</string>
     <!-- A book in the library whose file is gone -->
+    <string name="book_out_of_reach_title">This book is out of reach</string>
+    <string name="book_out_of_reach_folder">Ruina can’t open your book folder “%s” just now. Maybe Ruina has lost its permission, or the card or drive isn’t connected. Your page, bookmarks and history are safe.</string>
+    <string name="book_out_of_reach_no_folder">Ruina doesn’t know which folder your books are in any more. Your page, bookmarks and history are safe.</string>
+    <string name="book_out_of_reach_message">Ruina can’t open the place where this book is. Maybe the card or drive isn’t connected. Your page, bookmarks and history are safe.</string>
+    <string name="book_out_of_reach_permission">This book is outside of your book folder, and Ruina isn’t allowed to look there. Your page, bookmarks and history are safe.</string>
+    <string name="book_out_of_reach_allow">Allow access to files</string>
+    <string name="book_out_of_reach_retry_summary">After you have connected the card or drive.</string>
+    <string name="book_out_of_reach_choose">Choose the book folder</string>
+    <string name="book_out_of_reach_choose_summary">Gives Ruina access to it again. Nothing you have read or edited changes.</string>
+    <string name="book_out_of_reach_missing">The file is gone</string>
+    <string name="book_out_of_reach_missing_summary">Shows ways to get the book back. Nothing is deleted.</string>
     <string name="missing_book_title">Where did this book go?</string>
     <string name="missing_book_message">Ruina can’t find its file, so the book can’t be opened. Your page, bookmarks and history are safe.</string>
     <plurals name="missing_book_bookmarks">

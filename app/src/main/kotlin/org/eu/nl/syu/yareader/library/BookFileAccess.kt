@@ -51,15 +51,9 @@ fun BookInfo.deleteBookFile(context: Context): BookDeleteResult = fileInfo.delet
 val BookInfo.isBookFileExists: Boolean
     get() = if (isStreamBook) !isFileMissing else fileInfo.isFileExists
 
-fun BookInfo.isBookFileExists(context: Context): Boolean =
-    if (isStreamBook) fileInfo.isFileExists(context) else fileInfo.isFileExists
-
 /** As [isBookFileExists], and it can be read. */
 val BookInfo.isBookFileAvailable: Boolean
     get() = if (isStreamBook) !isFileMissing else fileInfo.isFileReadable
-
-fun BookInfo.isBookFileAvailable(context: Context): Boolean =
-    if (isStreamBook) fileInfo.isFileReadable(context) else fileInfo.isFileReadable
 
 private val BookInfo.isStreamBook: Boolean
     get() = fileInfo.address?.isInLibrary == true
@@ -179,36 +173,6 @@ private val FileInfo.isFileReadable: Boolean
         }
         return file.canRead()
     }
-
-internal fun FileInfo.isFileExists(context: Context): Boolean {
-    if (isRestoredPlaceholder)
-        return false
-    if (isDirectory)
-        return false
-    val place = (address ?: return false).place
-    if (place !is Place.InLibrary)
-        return isFileExists
-    val docFile = findStreamDocFile(context, place)
-    return docFile?.isFile == true && docFile.exists()
-}
-
-internal fun FileInfo.isFileReadable(context: Context): Boolean {
-    if (isRestoredPlaceholder)
-        return false
-    if (isDirectory)
-        return false
-    val place = (address ?: return false).place
-    if (place !is Place.InLibrary)
-        return isFileReadable
-    val docFile = findStreamDocFile(context, place) ?: return false
-    if (!docFile.isFile)
-        return false
-    return try {
-        context.contentResolver.openInputStream(docFile.uri)?.use { true } ?: false
-    } catch (_: Exception) {
-        false
-    }
-}
 
 fun FileInfo.getReadableUri(context: Context): Uri? {
     if (isRestoredPlaceholder)

@@ -18,7 +18,10 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,9 +41,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -65,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -79,7 +87,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.library.FileState
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.ui.components.SearchField
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
@@ -90,6 +100,7 @@ import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
 import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
+import org.eu.nl.syu.yareader.ui.components.rememberStorageAccessRequest
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
@@ -103,14 +114,17 @@ private enum class FolderSearch { NotDone, Running, NotThere, Failed }
  * For a book in the library whose file is gone: it can be searched for, another copy can take its place
  * with everything that was read, or the book can be given up.
  *
- * @param isFound the file is there again, which happens while this page is open.
+ * As long as the app only can't get to the file, nothing says that it is gone, and this page helps with that instead.
+ *
+ * @param state it can change while this page is open.
  * @param folderName the folder that can be searched, null if none has been set up.
  * @param onSearchFolder looks through the folder. It returns false if that was not possible.
+ * @param onLookAgain finds out the [state] again.
  */
 @Composable
 internal fun MissingBookScreen(
     book: BookInfo,
-    isFound: Boolean,
+    state: FileState,
     folderName: String?,
     libraryBooks: List<BookInfo>,
     bookCoverManager: BookCoverManager?,
@@ -118,10 +132,15 @@ internal fun MissingBookScreen(
     onBack: () -> Unit,
     onOpenBook: () -> Unit,
     onSearchFolder: suspend () -> Boolean,
+    onLookAgain: () -> Unit,
+    onChooseFolder: suspend (Uri) -> Unit,
+    onTreatAsMissing: () -> Unit,
     onAddFile: () -> Unit,
     onForgetBook: () -> Unit,
     onUseBook: (BookInfo) -> Unit
 ) {
+    val isFound = state == FileState.FOUND
+    var isTreatedAsMissing by rememberSaveable { mutableStateOf(false) }
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf(FolderSearch.NotDone) }
@@ -135,7 +154,15 @@ internal fun MissingBookScreen(
     val look by rememberBookLook(book, bookCoverManager, with(LocalDensity.current) { COVER_WIDTH.roundToPx() })
 
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
-        if (isChoosing && !isFound) {
+        if (state == FileState.NO_ACCESS && !isTreatedAsMissing) {
+            OutOfReach(
+                book, look, folderName, showIncognitoStrip, onBack, onLookAgain, onChooseFolder,
+                onTreatAsMissing = {
+                    isTreatedAsMissing = true
+                    onTreatAsMissing()
+                }
+            )
+        } else if (isChoosing && !isFound) {
             BackHandler { isChoosing = false }
             ChooseCopy(book, look, copies, bookCoverManager, showIncognitoStrip, onBack = { isChoosing = false }, onUseBook = onUseBook)
         } else {
@@ -250,6 +277,78 @@ private fun WhatNow(
             },
             dismissButton = { TextButton(onClick = { isForgetting = false }) { Text(stringResource(R.string.cancel)) } }
         )
+    }
+}
+
+/** The file may well be where it was, but the app can't look there now. */
+@Composable
+private fun OutOfReach(
+    book: BookInfo,
+    look: BookLook?,
+    folderName: String?,
+    showIncognitoStrip: Boolean,
+    onBack: () -> Unit,
+    onLookAgain: () -> Unit,
+    onChooseFolder: suspend (Uri) -> Unit,
+    onTreatAsMissing: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isInFolder = book.fileInfo.address?.isInLibrary == true
+    val needsPermission = !isInFolder && !AndroidUtils.checkStoragePermissions(context)
+    var isChoosing by remember { mutableStateOf(false) }
+    val folders = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch {
+            isChoosing = true
+            onChooseFolder(uri)
+            isChoosing = false
+        }
+    }
+    val requestAccess = rememberStorageAccessRequest(onLookAgain)
+
+    ChapterScreen(
+        title = stringResource(R.string.book_out_of_reach_title),
+        onBack = onBack,
+        showIncognitoStrip = showIncognitoStrip,
+        marble = look?.colors?.marble,
+        seed = look?.colors?.seed ?: 0f
+    ) {
+        item {
+            MissingBook(
+                book, look, isFound = true,
+                message = when {
+                    needsPermission -> stringResource(R.string.book_out_of_reach_permission)
+                    !isInFolder -> stringResource(R.string.book_out_of_reach_message)
+                    folderName == null -> stringResource(R.string.book_out_of_reach_no_folder)
+                    else -> stringResource(R.string.book_out_of_reach_folder, folderName)
+                }
+            )
+        }
+        item {
+            Column(
+                modifier = Modifier.padding(horizontal = CHAPTER_MARGIN).padding(top = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (needsPermission) {
+                    Option(Icons.Outlined.LockOpen, stringResource(R.string.book_out_of_reach_allow), null, isMain = true, onClick = requestAccess)
+                } else if (!isInFolder || folderName != null) {
+                    Option(
+                        Icons.Outlined.Refresh, stringResource(R.string.startup_retry), stringResource(R.string.book_out_of_reach_retry_summary),
+                        isMain = true, onClick = onLookAgain
+                    )
+                }
+                if (isInFolder) {
+                    Option(
+                        Icons.Outlined.FolderOpen, stringResource(R.string.book_out_of_reach_choose), stringResource(R.string.book_out_of_reach_choose_summary),
+                        isMain = folderName == null, isRunning = isChoosing, onClick = { folders.launch(null) }
+                    )
+                }
+                Option(
+                    Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.book_out_of_reach_missing),
+                    stringResource(R.string.book_out_of_reach_missing_summary), opensPage = true, onClick = onTreatAsMissing
+                )
+            }
+        }
     }
 }
 

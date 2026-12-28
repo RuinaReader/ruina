@@ -140,7 +140,9 @@ import org.eu.nl.syu.yareader.db.DatabaseStartupResult
 import org.eu.nl.syu.yareader.db.NewerDatabaseException
 import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitFindBooks
+import org.eu.nl.syu.yareader.db.MissingChange
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
+import org.eu.nl.syu.yareader.db.awaitRecordMissingBooks
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitSetBookEncryption
 import org.eu.nl.syu.yareader.core.AndroidUtils
@@ -149,9 +151,9 @@ import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.image.ImageExporter
 import org.eu.nl.syu.yareader.image.engineFolders
 import org.eu.nl.syu.yareader.library.detectEncryption
+import org.eu.nl.syu.yareader.library.FileState
+import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.library.getReadableUri
-import org.eu.nl.syu.yareader.library.isBookFileAvailable
-import org.eu.nl.syu.yareader.library.isBookFileExists
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -1028,11 +1030,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     bookTapAction = tapAction,
                                     onOpenBook = { bookInfo ->
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBook")
-                                        if (!bookInfo.isBookFileExists(this@LibraryActivity)) {
-                                            libraryViewModel.showMissingBook(bookInfo)
-                                        } else {
-                                            openBookInReaderRoute(bookInfo, navController)
-                                        }
+                                        openBookInReaderRoute(bookInfo, navController)
                                     },
                                     onOpenBookInfo = { bookInfo ->
                                         val filePath = resolveBookInfoLookupPath(
@@ -1162,12 +1160,12 @@ open class LibraryActivity : AppCompatActivity() {
                             val route = backStackEntry.toRoute<MissingBookRoute>()
                             // The library is loaded again when books were added, and this one may be among them
                             var searches by remember { mutableIntStateOf(0) }
-                            val found by produceState<Pair<BookInfo, Boolean>?>(initialValue = null, route, libraryBooks, searches) {
+                            val found by produceState<Pair<BookInfo, FileState>?>(initialValue = null, route, libraryBooks, searches) {
                                 value = withContext(Dispatchers.IO) {
                                     val book = route.bookId?.let { id ->
                                         mDBServiceAccessor.awaitFindBooks(BookInfo().apply { this.id = id }).firstOrNull()
                                     } ?: mDBServiceAccessor.awaitFindBooksByPathName(route.filePath).firstOrNull() ?: BookInfo(route.filePath)
-                                    book to book.isBookFileExists(this@LibraryActivity)
+                                    book to (book.fileInfo.address?.let { bookStorage.find(it) } ?: FileState.NOT_THERE)
                                 }
                             }
                             // Behind this page there may be the one about the book that has just been given up
@@ -1176,10 +1174,10 @@ open class LibraryActivity : AppCompatActivity() {
                                 if (navController.currentDestination?.hasRoute<BookOverviewRoute>() == true) navController.popBackStack()
                             }
                             Surface(modifier = Modifier.fillMaxSize()) {
-                                val (book, isFound) = found ?: return@Surface
+                                val (book, state) = found ?: return@Surface
                                 MissingBookScreen(
                                     book = book,
-                                    isFound = isFound,
+                                    state = state,
                                     folderName = effectiveSettings.getProperty(PropNames.App.SYNC_DIR, "").ifEmpty { null }?.let(::folderName),
                                     libraryBooks = libraryBooks,
                                     bookCoverManager = mBookCoverManager,
@@ -1194,6 +1192,22 @@ open class LibraryActivity : AppCompatActivity() {
                                         libraryViewModel.requestLibraryRefresh()
                                         searches++
                                         isDone
+                                    },
+                                    onLookAgain = { searches++ },
+                                    onChooseFolder = { uri ->
+                                        if (settingsViewModel.setupSyncFolder(uri, startSync = false)) {
+                                            settingsViewModel.searchSyncFolder()
+                                            libraryViewModel.requestLibraryRefresh()
+                                        }
+                                        searches++
+                                    },
+                                    onTreatAsMissing = {
+                                        val id = book.id
+                                        val address = book.fileInfo.pathNameWA
+                                        if (id != null && address != null) lifecycleScope.launch {
+                                            mDBServiceAccessor.awaitRecordMissingBooks(listOf(MissingChange(id, address, isMissing = true)))
+                                            libraryViewModel.requestLibraryRefresh()
+                                        }
                                     },
                                     onAddFile = { navController.navigate(ROUTE_IMPORT) },
                                     onForgetBook = {
@@ -1261,11 +1275,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 onBack = { navController.popBackStack() },
                                 onAction = { action = it },
                                 onOpenBook = { book ->
-                                    if (!book.isBookFileExists(this@LibraryActivity)) {
-                                        libraryViewModel.showMissingBook(book)
-                                    } else {
-                                        openBookInReaderRoute(book, navController)
-                                    }
+                                    openBookInReaderRoute(book, navController)
                                 },
                                 onOpenBookInfo = { book ->
                                     val filePath = resolveBookInfoLookupPath(book.fileInfo.pathNameWA ?: book.fileInfo.pathName ?: "")
@@ -2579,22 +2589,27 @@ open class LibraryActivity : AppCompatActivity() {
     /** A book that doesn't come from the library, or that was open last time, has not been looked at yet. */
     private fun checkAndLoadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
         if (route.filePath == mReadableRoutePath) {
-            loadReaderRouteDocument(readerView, route)
+            loadReaderRouteDocument(readerView, route, null)
             return
         }
         lifecycleScope.launch {
-            val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, addressOfRoute(route.filePath)) }
+            val address = addressOfRoute(route.filePath)
+            val (encryption, libraryUri) = withContext(Dispatchers.IO) {
+                val uri = if (address.isInLibrary) FileInfo(address.toNormalText()).getReadableUri(this@LibraryActivity) else null
+                detectEncryption(this@LibraryActivity, address) to uri
+            }
             // The reader may have been closed, or asked for another book, in the meantime
             if (mRouteReaderView !== readerView || mReaderRouteState.value?.filePath != route.filePath) return@launch
             if (encryption != null && encryption.isEncrypted) {
                 readerViewModel.failBookLoading(getString(R.string.encrypted_book_title), encryption = encryption)
             } else {
-                loadReaderRouteDocument(readerView, route)
+                loadReaderRouteDocument(readerView, route, libraryUri)
             }
         }
     }
 
-    private fun loadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute) {
+    /** @param streamRouteUri where the file is, if the route is that of a book in the library folder. */
+    private fun loadReaderRouteDocument(readerView: ReaderView, route: ReaderRoute, streamRouteUri: Uri?) {
         val restoreStartPos = mRouteReaderRestoreStartPos
         mRouteReaderRestoreStartPos = null
         val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
@@ -2609,9 +2624,7 @@ open class LibraryActivity : AppCompatActivity() {
             indeterminate = true,
             filePath = normalizedRoutePath
         )
-        val isInLibrary = BookAddress.parse(normalizedRoutePath).isInLibrary
-        val streamRouteUri = if (isInLibrary) FileInfo(normalizedRoutePath).getReadableUri(this) else null
-        if (isInLibrary && streamRouteUri == null) {
+        if (streamRouteUri == null && BookAddress.parse(normalizedRoutePath).isInLibrary) {
             explainMissingFile(normalizedRoutePath)
             return
         }
@@ -3096,12 +3109,10 @@ open class LibraryActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             val preflight = withContext(Dispatchers.IO) {
+                val address = bookInfo.fileInfo.address
                 val openUri = bookInfo.fileInfo.getReadableUri(this@LibraryActivity)
-                if (!bookInfo.isBookFileExists(this@LibraryActivity) || openUri == null) {
+                if (address == null || openUri == null || bookStorage.find(address) != FileState.FOUND) {
                     return@withContext BookOpenPreflightResult.Missing
-                }
-                if (!bookInfo.isBookFileAvailable(this@LibraryActivity)) {
-                    return@withContext BookOpenPreflightResult.NoPermission
                 }
                 if (
                     bookInfo.fileInfo.fileName?.lowercase()?.endsWith(".pdf") == true &&
@@ -3128,13 +3139,6 @@ open class LibraryActivity : AppCompatActivity() {
                 BookOpenPreflightResult.Missing -> {
                     readerViewModel.clearBookLoading()
                     libraryViewModel.showMissingBook(bookInfo)
-                }
-
-                BookOpenPreflightResult.NoPermission -> {
-                    readerViewModel.clearBookLoading()
-                    val dialog = MessageDialog(R.string.error, R.string.no_read_permissions)
-                    dialog.setButton(MessageDialog.StandardButtons.Ok)
-                    dialog.showDialog(this@LibraryActivity)
                 }
 
                 BookOpenPreflightResult.Unsupported -> {
@@ -3218,9 +3222,7 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun resolveBookInfoLookupPath(rawPath: String): String {
-        if (BookAddress.parse(rawPath).isInLibrary) {
-            return FileInfo(rawPath).getReadableUri(this)?.toString() ?: rawPath
-        }
+        if (BookAddress.parse(rawPath).isInLibrary) return rawPath
         val uri = rawPath.toUri()
         return when (uri.scheme) {
             "file" -> uri.path ?: rawPath
@@ -3659,8 +3661,8 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private sealed class BookOpenPreflightResult {
+        /** Or out of reach: the page about it finds out which. */
         data object Missing : BookOpenPreflightResult()
-        data object NoPermission : BookOpenPreflightResult()
         data object Unsupported : BookOpenPreflightResult()
         data class Encrypted(val encryption: BookEncryption) : BookOpenPreflightResult()
         data class Ready(val openUri: Uri) : BookOpenPreflightResult()

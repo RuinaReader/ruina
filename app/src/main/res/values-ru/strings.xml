@@ -68,7 +68,6 @@
     <string name="reset">Сбросить</string>
     <string name="error">Ошибка</string>
     <string name="file_not_found">Файл \"%s\" не найден!</string>
-    <string name="no_read_permissions">К сожалению этот файл не может быть открыть, так как отсутсвуют права на чтение.</string>
     <string name="warning">Предупреждение</string>
     <string name="cant_read_storage">К сожалению работать с файлами на внешнем хранилище невозможно, так как не предоставлены необходимые права.</string>
     <string name="options_app_locale_system">Системный</string>
