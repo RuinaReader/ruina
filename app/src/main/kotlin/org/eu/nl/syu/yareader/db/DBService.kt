@@ -344,13 +344,8 @@ class DBService : AbstractService("db") {
             override fun work() {
                 synchronized(mLocker) {
                     mDB?.let {
-                        if (books.isNotEmpty()) {
-                            val resultMap = HashMap<BookInfo, Boolean>(books.size)
-                            for (book in books) {
-                                resultMap[book] = it.saveBookInfo(book)
-                            }
-                            result = resultMap
-                        }
+                        if (books.isNotEmpty())
+                            result = HashMap(it.saveBookInfos(books))
                     } ?: throw RuntimeException("Database connection is null")
                 }
             }

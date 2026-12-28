@@ -164,8 +164,53 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
      *
      * When you save information about a book, all bookmarks for that book are also saved.
      * In addition, when saving, if necessary, the reference book of authors is replenished.
+     * Either all of it is saved or nothing, unless this is a part of a bigger transaction: then the caller decides.
      */
-    fun saveBookInfo(bookInfo: BookInfo): Boolean {
+    fun saveBookInfo(bookInfo: BookInfo): Boolean =
+        saveTogether(listOf(bookInfo)) { saveBookInfoParts(bookInfo) }
+
+    /**
+     * Save many books. One transaction for all is much faster than one for each: every one waits for the storage.
+     * @return which books were saved
+     */
+    fun saveBookInfos(books: Collection<BookInfo>): Map<BookInfo, Boolean> {
+        if (saveTogether(books) { books.all { saveBookInfoParts(it) } })
+            return books.associateWith { true }
+        // One of them can't be saved. The others can.
+        return books.associateWith { saveBookInfo(it) }
+    }
+
+    /**
+     * Runs [save] in one transaction and undoes everything if it returns false or throws.
+     * Within another transaction it only runs [save]: undoing a part would undo the whole.
+     */
+    private fun saveTogether(books: Collection<BookInfo>, save: () -> Boolean): Boolean {
+        if (db.inTransaction()) return save()
+        val newBooks = books.filter { it.id == null }
+        val newBookmarks = books.flatMap { book -> book.allBookmarks.filter { it.id == null } }
+        var saved = false
+        try {
+            db.beginTransaction()
+            try {
+                saved = save()
+                if (saved) db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        } catch (e: Exception) {
+            log.error("saving failed, nothing is changed", e)
+            saved = false
+        }
+        if (!saved) {
+            // These ids are gone, or belong to something else soon
+            newBooks.forEach { it.id = null }
+            newBookmarks.forEach { it.id = null }
+            loadHandbooks()
+        }
+        return saved
+    }
+
+    private fun saveBookInfoParts(bookInfo: BookInfo): Boolean {
         var res = false
         try {
             // save main data
@@ -213,6 +258,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             }
         } catch (e: Exception) {
             log.error("saveBookInfo() failed", e)
+            res = false
         }
         return res
     }
@@ -827,6 +873,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             log.error("portBookInfo() failed", e)
         } finally {
             db.endTransaction()
+            if (!moved) loadHandbooks()
         }
         return moved
     }
@@ -899,7 +946,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         }
                         addCategoryCondition(
                             "author",
-                            " ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'"
+                            " ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE ${DatabaseUtils.sqlEscapeString("%${filter.filterValue}%")}"
                         )
                     }
 
@@ -919,7 +966,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     DBService.BookFilterType.FilterSeries -> {
                         addCategoryCondition(
                             "series",
-                            " ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'"
+                            " ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE ${DatabaseUtils.sqlEscapeString("%${filter.filterValue}%")}"
                         )
                     }
 
@@ -999,7 +1046,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         }
                         addCategoryCondition(
                             "keyword",
-                            " ${DBContract.KeywordTable.TABLE_NAME}.${DBContract.KeywordTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'"
+                            " ${DBContract.KeywordTable.TABLE_NAME}.${DBContract.KeywordTable.COLUMN_NAME_NAME} LIKE ${DatabaseUtils.sqlEscapeString("%${filter.filterValue}%")}"
                         )
                     }
 
@@ -1019,7 +1066,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     DBService.BookFilterType.FilterLanguage -> {
                         addCategoryCondition(
                             "language",
-                            " ${DBContract.BookTable.COLUMN_NAME_LANGUAGE}='${filter.filterValue}'"
+                            " ${DBContract.BookTable.COLUMN_NAME_LANGUAGE}=${DatabaseUtils.sqlEscapeString(filter.filterValue)}"
                         )
                     }
 
@@ -1324,11 +1371,12 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                             "${DBContract.TextSearchHistoryTable.COLUMN_NAME_TIMESTAMP}=?, " +
                             "${DBContract.TextSearchHistoryTable.COLUMN_NAME_CASE_SENSITIVITY}=?, " +
                             "${DBContract.TextSearchHistoryTable.COLUMN_NAME_WHOLE_WORDS}=? " +
-                            "WHERE ${DBContract.TextSearchHistoryTable.COLUMN_NAME_SEARCH_QUERY}='${searchItem.searchQuery}'"
+                            "WHERE ${DBContract.TextSearchHistoryTable.COLUMN_NAME_SEARCH_QUERY}=?"
                 ).also {
                     it.bindLong(1, searchItem.timeStamp)
                     it.bindLong(2, if (searchItem.caseSensitivity) 1 else 0)
                     it.bindLong(3, if (searchItem.wholeWords) 1 else 0)
+                    it.bindString(4, searchItem.searchQuery)
                 }
             } else {
                 db.compileStatement(
@@ -1438,9 +1486,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 db.compileStatement(
                     "UPDATE ${DBContract.DefinitionHistoryTable.TABLE_NAME} SET " +
                             "${DBContract.DefinitionHistoryTable.COLUMN_NAME_TIMESTAMP}=? " +
-                            "WHERE ${DBContract.DefinitionHistoryTable.COLUMN_NAME_SEARCH_QUERY}='${searchItem.searchQuery}'"
+                            "WHERE ${DBContract.DefinitionHistoryTable.COLUMN_NAME_SEARCH_QUERY}=?"
                 ).also {
                     it.bindLong(1, searchItem.timeStamp)
+                    it.bindString(2, searchItem.searchQuery)
                 }
             } else {
                 db.compileStatement(
@@ -2024,6 +2073,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         try {
             db.rawQuery(
                 "SELECT DISTINCT ${DBContract.BookTable.COLUMN_NAME_LANGUAGE} FROM ${DBContract.BookTable.TABLE_NAME}" +
+                        " WHERE ${DBContract.BookTable.COLUMN_NAME_LANGUAGE} IS NOT NULL" +
                         " ORDER BY ${DBContract.BookTable.COLUMN_NAME_LANGUAGE}",
                 null
             ).use { rs ->
@@ -2847,14 +2897,11 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookId: Long,
         authorIdsToInsert: Collection<Long>?,
         authorIdsToRemove: Collection<Long>?
-    ): Boolean {
-        // Already in `try` section
+    ) {
         if (authorIdsToInsert.isNullOrEmpty() && authorIdsToRemove.isNullOrEmpty()) {
             log.debug("saveBookAuthors(): nothing to save, exiting")
-            return false
+            return
         }
-        var res = false
-        db.beginTransaction()
         var insertStmt: SQLiteStatement? = null
         try {
             if (!authorIdsToInsert.isNullOrEmpty()) {
@@ -2877,29 +2924,20 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     )
                 }
             }
-            db.setTransactionSuccessful()
-            res = true
-        } catch (e: SQLException) {
-            res = false
         } finally {
             insertStmt?.close()
-            db.endTransaction()
         }
-        return res
     }
 
     private fun saveBookKeywords(
         bookId: Long,
         keywordIdsToInsert: Collection<Long>?,
         keywordIdsToRemove: Collection<Long>?
-    ): Boolean {
-        // Already in `try` section
+    ) {
         if (keywordIdsToInsert.isNullOrEmpty() && keywordIdsToRemove.isNullOrEmpty()) {
             log.debug("saveBookKeywords(): nothing to save, exiting")
-            return false
+            return
         }
-        var res = false
-        db.beginTransaction()
         var insertStmt: SQLiteStatement? = null
         try {
             if (!keywordIdsToInsert.isNullOrEmpty()) {
@@ -2922,29 +2960,20 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     )
                 }
             }
-            db.setTransactionSuccessful()
-            res = true
-        } catch (e: SQLException) {
-            res = false
         } finally {
             insertStmt?.close()
-            db.endTransaction()
         }
-        return res
     }
 
     private fun saveBookGenres(
         bookId: Long,
         genresIdsToInsert: Collection<Int>?,
         genresIdsToRemove: Collection<Int>?
-    ): Boolean {
-        // Already in `try` section
+    ) {
         if (genresIdsToInsert.isNullOrEmpty() && genresIdsToRemove.isNullOrEmpty()) {
             log.debug("saveBookGenres(): nothing to save, exiting")
-            return false
+            return
         }
-        var res = false
-        db.beginTransaction()
         var insertStmt: SQLiteStatement? = null
         try {
             if (!genresIdsToInsert.isNullOrEmpty()) {
@@ -2967,29 +2996,20 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     )
                 }
             }
-            db.setTransactionSuccessful()
-            res = true
-        } catch (e: SQLException) {
-            res = false
         } finally {
             insertStmt?.close()
-            db.endTransaction()
         }
-        return res
     }
 
     private fun saveBookUnsupportedGenres(
         bookId: Long,
         genresIdsToInsert: Collection<Long>?,
         genresIdsToRemove: Collection<Long>?
-    ): Boolean {
-        // Already in `try` section
+    ) {
         if (genresIdsToInsert.isNullOrEmpty() && genresIdsToRemove.isNullOrEmpty()) {
             log.debug("saveBookUnsupportedGenres(): nothing to save, exiting")
-            return false
+            return
         }
-        var res = false
-        db.beginTransaction()
         var insertStmt: SQLiteStatement? = null
         try {
             if (!genresIdsToInsert.isNullOrEmpty()) {
@@ -3012,15 +3032,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     )
                 }
             }
-            db.setTransactionSuccessful()
-            res = true
-        } catch (e: SQLException) {
-            res = false
         } finally {
             insertStmt?.close()
-            db.endTransaction()
         }
-        return res
     }
 
     /**
@@ -3103,10 +3117,11 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
             db.setTransactionSuccessful()
         } catch (e: Exception) {
             log.error("restoreReadingInfo() failed", e)
-            return false
+            successCount = 0
         } finally {
             db.endTransaction()
         }
+        if (successCount == 0) loadHandbooks()
         return successCount > 0
     }
 
@@ -3747,12 +3762,21 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         return null
     }
 
-    init {
+    /** Also needed after a transaction was undone: names added in it have ids that don't exist any more. */
+    private fun loadHandbooks() {
+        val handbooks = listOf(
+            mAuthorsHandbook, mSeriesHandbook, mKeywordsHandbook, mDirectoriesHandbook, mUnsupportedGenresHandbook
+        )
+        handbooks.forEach { it.clear() }
         loadAuthorsHandbook(mAuthorsHandbook)
         loadSeriesHandbook(mSeriesHandbook)
         loadKeywordsHandbook(mKeywordsHandbook)
         loadDirectoriesHandbook(mDirectoriesHandbook)
         loadUnsupportedGenresHandbook(mUnsupportedGenresHandbook)
+    }
+
+    init {
+        loadHandbooks()
     }
 
     companion object {
