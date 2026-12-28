@@ -804,7 +804,9 @@ class LibraryProcessingService : AbstractService("library") {
                                     if (openRes) {
                                         log.debug("  successfully")
                                         val bookInfo = BookInfo(item.filePath)
-                                        docView.updateBookInfo(bookInfo, true, genresCollection)
+                                        // By its path, if the engine has opened the file itself
+                                        val address = if (decryptedData == null && nativeFile != null) nativeFile.absolutePath else item.filePath
+                                        docView.updateBookInfo(bookInfo, address, genresCollection)
                                         bookInfo.encryption = effectiveEncryption
                                         if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
                                             synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
@@ -1356,7 +1358,7 @@ class LibraryProcessingService : AbstractService("library") {
                                     docView.loadDocument(item.fileName, true)
                                 if (openRes) {
                                     val bookInfo = BookInfo(item.fileName)
-                                    docView.updateBookInfo(bookInfo, true, genresCollection)
+                                    docView.updateBookInfo(bookInfo, item.fileName, genresCollection)
                                     bookInfo.encryption = effectiveEncryption
                                     var savedInfo: BookInfo? = bookInfo
                                     if (decryptedData != null) {

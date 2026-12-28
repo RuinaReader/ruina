@@ -1,0 +1,181 @@
+﻿2026/12/28 16:57:30.040 WARN Changing log level from 3 to 5
+2026/12/28 16:57:30.040 TRACE InitCREngine()
+2026/12/28 16:57:30.040 TRACE Checking directory /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/
+2026/12/28 16:57:30.040 DEBUG 12 font files found
+2026/12/28 16:57:30.040 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeMono.otf
+2026/12/28 16:57:30.041 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeMonoBold.otf
+2026/12/28 16:57:30.041 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeMonoBoldOblique.otf
+2026/12/28 16:57:30.041 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeMonoOblique.otf
+2026/12/28 16:57:30.041 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSans.otf
+2026/12/28 16:57:30.041 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSansBold.otf
+2026/12/28 16:57:30.042 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSansBoldOblique.otf
+2026/12/28 16:57:30.042 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSansOblique.otf
+2026/12/28 16:57:30.042 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSerif.otf
+2026/12/28 16:57:30.043 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSerifBold.otf
+2026/12/28 16:57:30.043 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSerifBoldItalic.otf
+2026/12/28 16:57:30.043 TRACE loading font: /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSerifItalic.otf
+2026/12/28 16:57:30.044 TRACE gettext([No Hyphenation]) is [No Hyphenation]
+2026/12/28 16:57:30.044 TRACE gettext([Algorithmic Hyphenation]) is [Algorithmic Hyphenation]
+2026/12/28 16:57:30.044 TRACE gettext([Soft-hyphens Hyphenation]) is [Soft-hyphens Hyphenation]
+2026/12/28 16:57:30.044 INFO HyphDictionaryList::open(/home/syu/.t3/worktrees/yareader/desktop-port/vendor/crengine-ng/crengine/data/hyph/)
+2026/12/28 16:57:30.044 TRACE gettext([No Hyphenation]) is [No Hyphenation]
+2026/12/28 16:57:30.044 TRACE gettext([Algorithmic Hyphenation]) is [Algorithmic Hyphenation]
+2026/12/28 16:57:30.044 TRACE gettext([Soft-hyphens Hyphenation]) is [Soft-hyphens Hyphenation]
+2026/12/28 16:57:30.044 INFO 29 items found in hyph directory
+2026/12/28 16:57:30.053 INFO 31 dictionaries added to list
+2026/12/28 16:57:30.053 TRACE HyphDictionaryList::activate(hyph-en-us.pattern)
+2026/12/28 16:57:30.053 TRACE HyphDictionaryList::activate(hyph-ru-ru,en-us.pattern)
+2026/12/28 16:57:30.053 DEBUG LVFontCache::gc() : 0 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.053 DEBUG LVFontCache::gc() : 0 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.053 INFO ldomNode::registerDocument() - new index = 0
+2026/12/28 16:57:30.053 DEBUG setDocFlags(0000)
+2026/12/28 16:57:30.053 DEBUG setDocFlag(0004, false)
+2026/12/28 16:57:30.053 DEBUG setDocFlag(0002, true)
+2026/12/28 16:57:30.053 DEBUG setDocFlag(0001, true)
+2026/12/28 16:57:30.054 DEBUG setDocFlag(0008, true)
+2026/12/28 16:57:30.054 DEBUG setDocFlag(0010, false)
+2026/12/28 16:57:30.054 DEBUG New stylesheet hash: de7b9f37
+2026/12/28 16:57:30.055 DEBUG Loaded font /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSans.otf [0]: faceName=FreeSans, 
+2026/12/28 16:57:30.076 DEBUG Loaded font /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSansBold.otf [0]: faceName=FreeSans, 
+2026/12/28 16:57:30.076 TRACE LVDocView::propsApply( 16 items )
+2026/12/28 16:57:30.076 TRACE Setting normal colors
+2026/12/28 16:57:30.076 DEBUG New requested font size: 32 (asked: 32)
+2026/12/28 16:57:30.076 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.076 TRACE Setting normal colors
+2026/12/28 16:57:30.076 DEBUG Hinting mode is changed: 0
+2026/12/28 16:57:30.076 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.076 DEBUG Kerning mode is changed: 0
+2026/12/28 16:57:30.076 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.076 DEBUG Shaping mode is changed: 0
+2026/12/28 16:57:30.076 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG LVDocView::setStatusMode(0, clock title battery marks)
+2026/12/28 16:57:30.077 DEBUG PROP_HYPHENATION_DICT = hyph-en-us.pattern
+2026/12/28 16:57:30.077 DEBUG Changing hyphenation to hyph-en-us.pattern
+2026/12/28 16:57:30.077 TRACE HyphDictionaryList::activate(hyph-en-us.pattern)
+2026/12/28 16:57:30.077 TRACE LVDocView:Resize(640x360)
+2026/12/28 16:57:30.077 TRACE LVDocView:Resize() :  new size: 640x360
+2026/12/28 16:57:30.077 INFO ===================================
+2026/12/28 16:57:30.077 INFO Starting RenderTestsAntialiasingRGB
+2026/12/28 16:57:30.077 TRACE LVDocView::propsApply( 16 items )
+2026/12/28 16:57:30.077 TRACE Setting normal colors
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 TRACE Setting normal colors
+2026/12/28 16:57:30.077 DEBUG Hinting mode is changed: 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG Kerning mode is changed: 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG Shaping mode is changed: 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG LVDocView::setStatusMode(0, clock title battery marks)
+2026/12/28 16:57:30.077 DEBUG PROP_HYPHENATION_DICT = hyph-en-us.pattern
+2026/12/28 16:57:30.077 DEBUG Changing hyphenation to hyph-en-us.pattern
+2026/12/28 16:57:30.077 TRACE HyphDictionaryList::activate(hyph-en-us.pattern)
+2026/12/28 16:57:30.077 TRACE LVDocView::propsApply( 16 items )
+2026/12/28 16:57:30.077 TRACE Setting normal colors
+2026/12/28 16:57:30.077 DEBUG New requested font size: 80 (asked: 80)
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 TRACE Setting normal colors
+2026/12/28 16:57:30.077 DEBUG Hinting mode is changed: 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG Kerning mode is changed: 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG Shaping mode is changed: 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG LVDocView::setStatusMode(0, clock title battery marks)
+2026/12/28 16:57:30.077 DEBUG PROP_HYPHENATION_DICT = hyph-en-us.pattern
+2026/12/28 16:57:30.077 DEBUG Changing hyphenation to hyph-en-us.pattern
+2026/12/28 16:57:30.077 TRACE HyphDictionaryList::activate(hyph-en-us.pattern)
+2026/12/28 16:57:30.077 TRACE LVDocView::propsApply( 16 items )
+2026/12/28 16:57:30.077 TRACE Setting normal colors
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 TRACE Setting normal colors
+2026/12/28 16:57:30.077 DEBUG Hinting mode is changed: 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG Kerning mode is changed: 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG Shaping mode is changed: 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG LVDocView::setStatusMode(0, clock title battery marks)
+2026/12/28 16:57:30.077 DEBUG PROP_HYPHENATION_DICT = hyph-en-us.pattern
+2026/12/28 16:57:30.077 DEBUG Changing hyphenation to hyph-en-us.pattern
+2026/12/28 16:57:30.077 TRACE HyphDictionaryList::activate(hyph-en-us.pattern)
+2026/12/28 16:57:30.077 INFO No cache file or not mapped
+2026/12/28 16:57:30.077 INFO ldomNode::unregisterDocument() - for index 0
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.077 DEBUG LoadDocument(/home/syu/.t3/worktrees/yareader/desktop-port/vendor/crengine-ng/crengine/tests/data/hello_fb2.fb2) textMode=autoformat
+2026/12/28 16:57:30.077 INFO Loading document /home/syu/.t3/worktrees/yareader/desktop-port/vendor/crengine-ng/crengine/tests/data/hello_fb2.fb2 : fn=hello_fb2.fb2, dir=/home/syu/.t3/worktrees/yareader/desktop-port/vendor/crengine-ng/crengine/tests/data/
+2026/12/28 16:57:30.078 DEBUG LVStream: start to calc CRC32
+2026/12/28 16:57:30.078 DEBUG LVStream: done of CRC32 calculation
+2026/12/28 16:57:30.078 INFO ldomNode::registerDocument() - new index = 1
+2026/12/28 16:57:30.078 DEBUG setDocFlags(0000)
+2026/12/28 16:57:30.078 DEBUG setDocFlag(0004, false)
+2026/12/28 16:57:30.078 DEBUG setDocFlag(0002, true)
+2026/12/28 16:57:30.078 DEBUG setDocFlag(0001, true)
+2026/12/28 16:57:30.078 DEBUG setDocFlag(0008, true)
+2026/12/28 16:57:30.078 DEBUG setDocFlag(0010, false)
+2026/12/28 16:57:30.078 DEBUG New stylesheet hash: 6047238a
+2026/12/28 16:57:30.079 DEBUG Loaded font /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSerif.otf [0]: faceName=FreeSerif, 
+2026/12/28 16:57:30.100 DEBUG Loaded font /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSans.otf [0]: faceName=FreeSans, 
+2026/12/28 16:57:30.101 TRACE ldomDocument::setRenderProps() - doc flags changed
+2026/12/28 16:57:30.101 TRACE ldomDocument::setRenderProps() - style is changed
+2026/12/28 16:57:30.101 TRACE ldomDocument::setRenderProps() - font is changed
+2026/12/28 16:57:30.101 TRACE ldomDocument::setRenderProps() - page height is changed: 0 != 344
+2026/12/28 16:57:30.101 TRACE ldomDocument::setRenderProps() - page width is changed
+2026/12/28 16:57:30.101 DEBUG Loaded font /home/syu/.cache/yareader-desktop/engine-tests/crengine/tests/fonts/FreeSerifItalic.otf [0]: faceName=FreeSerif, 
+2026/12/28 16:57:30.102 INFO *** Document memory usage: elements:23, textNodes:14, ptext=(32768 uncompressed), ptelems=(16384 uncompressed), rects=(0 uncompressed), nodestyles=(16384 uncompressed), styles:7, fonts:2, renderedNodes:0, totalNodes:36(0Kb), mutableElements:0(~0Kb)
+2026/12/28 16:57:30.102 DEBUG calcStyleHash start
+2026/12/28 16:57:30.102 DEBUG   COMPUTED _nodeStyleHash 3717a273
+2026/12/28 16:57:30.102 DEBUG   COMPUTED _nodeDisplayStyleHash d65df235 (initial: ffffffff)
+2026/12/28 16:57:30.102 INFO Calculating style hash...  elemCount=23, globalHash=c8d6c3ff, docFlags=0000000b, nodeStyleHash=3717a273
+2026/12/28 16:57:30.102 DEBUG calcStyleHash done
+2026/12/28 16:57:30.102 INFO Updating render properties: styleHash=e614fa2f, stylesheetHash=98a6112c, docflags=b, width=270, height=158, nodeDisplayStyleHash=ffffffff
+2026/12/28 16:57:30.102 INFO *** Document memory usage: elements:23, textNodes:14, ptext=(32768 uncompressed), ptelems=(16384 uncompressed), rects=(0 uncompressed), nodestyles=(16384 uncompressed), styles:7, fonts:2, renderedNodes:0, totalNodes:36(0Kb), mutableElements:0(~0Kb)
+2026/12/28 16:57:30.102 DEBUG calcStyleHash start
+2026/12/28 16:57:30.102 DEBUG   COMPUTED _nodeStyleHash 3717a273
+2026/12/28 16:57:30.102 DEBUG   COMPUTED _nodeDisplayStyleHash d65df235 (initial: ffffffff)
+2026/12/28 16:57:30.102 INFO Calculating style hash...  elemCount=23, globalHash=c8d6c3ff, docFlags=0000000b, nodeStyleHash=3717a273
+2026/12/28 16:57:30.102 DEBUG calcStyleHash done
+2026/12/28 16:57:30.102 INFO Updating render properties: styleHash=e614fa2f, stylesheetHash=98a6112c, docflags=b, width=270, height=158, nodeDisplayStyleHash=ffffffff
+2026/12/28 16:57:30.102 INFO *** Document memory usage: elements:23, textNodes:14, ptext=(32768 uncompressed), ptelems=(16384 uncompressed), rects=(0 uncompressed), nodestyles=(16384 uncompressed), styles:7, fonts:2, renderedNodes:0, totalNodes:36(0Kb), mutableElements:0(~0Kb)
+2026/12/28 16:57:30.102 TRACE LVDocView::checkRender() : render is required
+2026/12/28 16:57:30.102 DEBUG Render(width=624, height=344, fontSize=80, currentFontSize=80, 0 char width=40)
+2026/12/28 16:57:30.103 INFO Render is called for width 624, pageHeight=344, fontFace=FreeSerif, docFlags=11
+2026/12/28 16:57:30.103 TRACE initializing default style...
+2026/12/28 16:57:30.103 DEBUG calcStyleHash start
+2026/12/28 16:57:30.103 DEBUG   using saved _nodeStyleHash 3717a273
+2026/12/28 16:57:30.103 INFO Calculating style hash...  elemCount=23, globalHash=c8d6c3ff, docFlags=0000000b, nodeStyleHash=3717a273
+2026/12/28 16:57:30.103 DEBUG calcStyleHash done
+2026/12/28 16:57:30.103 INFO Final block count: 1
+2026/12/28 16:57:30.103 TRACE rendering...
+2026/12/28 16:57:30.108 TRACE dropping font instance FreeSans[22] by gc()
+2026/12/28 16:57:30.109 TRACE dropping font instance FreeSans[24] by gc()
+2026/12/28 16:57:30.109 DEBUG LVFontCache::gc() : 3 fonts still used, 2 fonts dropped
+2026/12/28 16:57:30.109 TRACE finalizing... fonts.length=2
+2026/12/28 16:57:30.109 DEBUG calcStyleHash start
+2026/12/28 16:57:30.109 DEBUG   COMPUTED _nodeStyleHash 3717a273
+2026/12/28 16:57:30.109 DEBUG   COMPUTED _nodeDisplayStyleHash d65df235 (initial: ffffffff)
+2026/12/28 16:57:30.109 INFO Calculating style hash...  elemCount=23, globalHash=bde388be, docFlags=0000000b, nodeStyleHash=3717a273
+2026/12/28 16:57:30.109 DEBUG calcStyleHash done
+2026/12/28 16:57:30.109 INFO Updating render properties: styleHash=92a0cd50, stylesheetHash=98a6112c, docflags=b, width=270, height=158, nodeDisplayStyleHash=ffffffff
+2026/12/28 16:57:30.109 INFO Initializing _nodeDisplayStyleHashInitial after first rendering: d65df235
+2026/12/28 16:57:30.109 INFO *** Document memory usage: elements:23, textNodes:14, ptext=(32768 uncompressed), ptelems=(16384 uncompressed), rects=(131072 uncompressed), nodestyles=(16384 uncompressed), styles:7, fonts:2, renderedNodes:0, totalNodes:36(0Kb), mutableElements:0(~0Kb)
+2026/12/28 16:57:30.109 DEBUG LVFontCache::gc() : 3 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.109 DEBUG Updating selections...
+2026/12/28 16:57:30.109 TRACE updateSelections() : selection count = 0
+2026/12/28 16:57:30.109 DEBUG Render is finished
+2026/12/28 16:57:30.109 INFO Check whether to swap: file size = 876, min size to cache = 300000
+2026/12/28 16:57:30.130 TRACE validateDrawBuf(): errorsCount=0
+2026/12/28 16:57:30.131 TRACE validateDrawBuf(): maxToleranceVal=2
+2026/12/28 16:57:30.131 TRACE validateDrawBuf(): totalToleranceCount=2397
+2026/12/28 16:57:30.133 TRACE validateDrawBuf(): errorsCount=3128
+2026/12/28 16:57:30.133 TRACE validateDrawBuf(): maxToleranceVal=2
+2026/12/28 16:57:30.133 TRACE validateDrawBuf(): totalToleranceCount=2464
+2026/12/28 16:57:30.133 INFO Finished RenderTestsAntialiasingRGB
+2026/12/28 16:57:30.133 INFO ===================================
+2026/12/28 16:57:30.134 INFO No cache file or not mapped
+2026/12/28 16:57:30.134 INFO ldomNode::unregisterDocument() - for index 1
+2026/12/28 16:57:30.134 TRACE dropping font instance FreeSerif[64] by gc()
+2026/12/28 16:57:30.134 DEBUG LVFontCache::gc() : 2 fonts still used, 1 fonts dropped
+2026/12/28 16:57:30.134 DEBUG LVFontCache::gc() : 2 fonts still used, 0 fonts dropped
+2026/12/28 16:57:30.135 INFO Stopped logging

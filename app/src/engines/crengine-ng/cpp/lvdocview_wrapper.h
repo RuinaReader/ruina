@@ -48,20 +48,20 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_deleteLVDocView_1native
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    loadDocument_native
- * Signature: (JLjava/lang/String;Z)Z
+ * Signature: (JLjava/lang/String;[BLjava/lang/String;Ljava/lang/String;Z)Z
  */
 JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native
-        (JNIEnv *, jobject, jlong, jstring, jboolean);
+        (JNIEnv *, jobject, jlong, jstring, jbyteArray, jstring, jstring, jboolean);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
- * Method:    loadDocumentBuff_native
- * Signature: (J[BLjava/lang/String;Z)Z
+ * Method:    getLoadedFile_native
+ * Signature: (JLorg/eu/nl/syu/yareader/engine/LoadedFile;)Z
  */
 JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native
-        (JNIEnv *, jobject, jlong, jbyteArray, jstring, jboolean);
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getLoadedFile_1native
+        (JNIEnv *, jobject, jlong, jobject);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
@@ -231,7 +231,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_cancelLongCachingOperation_1
  */
 JNIEXPORT void JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_updateBookInfo_1native
-        (JNIEnv *, jobject, jlong, jobject, jboolean);
+        (JNIEnv *, jobject, jlong, jobject);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper

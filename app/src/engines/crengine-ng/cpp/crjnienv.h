@@ -80,7 +80,7 @@ public:
 
     jobject toJavaTOCItem(LVTocItem *toc);
 
-    bool updateBookInfo(jobject jbookinfo, LVDocView *docview, jboolean updatePath);
+    bool updateBookInfo(jobject jbookinfo, LVDocView *docview);
 
 public:
     static uint8_t sdk_int;

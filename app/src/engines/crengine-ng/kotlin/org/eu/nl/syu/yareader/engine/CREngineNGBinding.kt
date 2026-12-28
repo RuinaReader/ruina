@@ -37,7 +37,6 @@ import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.dictionary.HyphenationDict
 import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
-import org.eu.nl.syu.yareader.models.BookInfo
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
 class CREngineNGBinding : ReaderEngine {
@@ -167,24 +166,21 @@ class CREngineNGBinding : ReaderEngine {
         return data
     }
 
-    override fun getBookInfo(filePath: String): BookInfo? {
+    override fun getBookCoverData(input: EngineInput, name: String, entryInArchive: String?): ByteArray? {
         BackgroundThread.ensureBackground()
-        synchronized(mSyncObject) {
-            return getBookInfo_native(filePath)
+        val document = LVDocViewWrapper()
+        document.createDocView()
+        try {
+            return if (document.loadDocument(input, name, entryInArchive, true)) document.getBookCoverData() else null
+        } finally {
+            document.recycle()
         }
     }
 
-    override fun getBookCoverData(filePath: String): ByteArray? {
+    override fun drawPdfCover(input: EngineInput, name: String, maxWidth: Int, maxHeight: Int, allocator: PixelAllocator): PixelTarget? {
         BackgroundThread.ensureBackground()
         synchronized(mSyncObject) {
-            return getBookCoverData_native(filePath)
-        }
-    }
-
-    override fun drawPdfCover(filePath: String, maxWidth: Int, maxHeight: Int, allocator: PixelAllocator): PixelTarget? {
-        BackgroundThread.ensureBackground()
-        synchronized(mSyncObject) {
-            return drawPdfCover_native(filePath, maxWidth, maxHeight, allocator)
+            return drawPdfCover_native(input.path, input.bytes, name, maxWidth, maxHeight, allocator)
         }
     }
 
@@ -261,10 +257,10 @@ class CREngineNGBinding : ReaderEngine {
     ): Array<String>
 
     private external fun initFontsFromDir_native(dir: String): Boolean
-    private external fun getBookInfo_native(path: String): BookInfo?
-    private external fun getBookCoverData_native(filePath: String): ByteArray?
     private external fun drawPdfCover_native(
-        filePath: String,
+        path: String?,
+        bytes: ByteArray?,
+        name: String,
         maxWidth: Int,
         maxHeight: Int,
         allocator: PixelAllocator

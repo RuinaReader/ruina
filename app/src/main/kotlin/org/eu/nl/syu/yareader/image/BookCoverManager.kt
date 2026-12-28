@@ -40,7 +40,9 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.engine.EngineInput
 import org.eu.nl.syu.yareader.engine.ReaderEngine
+import org.eu.nl.syu.yareader.library.getBookCoverData
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
@@ -61,59 +63,6 @@ class BookCoverManager(
 
     interface BookCoverDrawableResultCallback {
         fun onResult(drawable: Drawable?)
-    }
-
-    /**
-     * Get book cover as drawable.
-     * If no book is found for this file, or the file cannot be processed, the callback is called with null as the drawable.
-     */
-    fun getBookCoverDrawable(
-        bookFilePath: String,
-        maxWidth: Int,
-        maxHeight: Int,
-        resultCallback: BookCoverDrawableResultCallback
-    ) {
-        // Find book in DB to get metadata (or fetch it from real book by engine)
-        dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.findBooksByPathName(bookFilePath, object : DBService.BookSearchCallback {
-                    override fun onBooksFound(books: Collection<BookInfo>?) {
-                        var bookInfo: BookInfo? = null
-                        books?.let {
-                            val iter = it.iterator()
-                            if (iter.hasNext())
-                                bookInfo = iter.next()
-                        }
-                        if (null == bookInfo) {
-                            // No such book in DB
-                            // Retrieve metadata for book at this path from engine
-                            //  and save to DB
-                            BackgroundThread.postBackground {
-                                val newBookInfo = engine.getBookInfo(bookFilePath)
-                                if (null != newBookInfo) {
-                                    getBookCoverDrawable(
-                                        newBookInfo,
-                                        maxWidth,
-                                        maxHeight,
-                                        resultCallback
-                                    )
-                                    dbServiceAccessor.runWithService(object :
-                                        DBServiceAccessor.Callback {
-                                        override fun run(binder: DBServiceBinder) {
-                                            binder.saveBookInfo(newBookInfo)
-                                        }
-                                    })
-                                } else {
-                                    resultCallback.onResult(null)
-                                }
-                            }
-                        } else {
-                            getBookCoverDrawable(bookInfo, maxWidth, maxHeight, resultCallback)
-                        }
-                    }
-                })
-            }
-        })
     }
 
     fun getBookCoverDrawable(
@@ -428,7 +377,7 @@ class BookCoverManager(
         if (!pathName.contains("://") && !pathName.startsWith("stream:/")) {
             var imgData = engine.getBookCoverData(pathName)
             if (imgData == null && pathName.lowercase().endsWith(".pdf") && engine.isPdfSupportEnabled()) {
-                val pdfBitmap = engine.drawPdfCover(pathName, maxWidth, maxHeight, BitmapAllocator())?.bitmap
+                val pdfBitmap = engine.drawPdfCover(EngineInput.OnDisk(File(pathName)), File(pathName).name, maxWidth, maxHeight, BitmapAllocator())?.bitmap
                 if (pdfBitmap != null)
                     imgData = bitmapToPng(pdfBitmap)
             }
@@ -446,7 +395,7 @@ class BookCoverManager(
         try {
             var imgData = engine.getBookCoverData(tmpFile.absolutePath)
             if (imgData == null && tmpFile.name.lowercase().endsWith(".pdf") && engine.isPdfSupportEnabled()) {
-                val pdfBitmap = engine.drawPdfCover(tmpFile.absolutePath, maxWidth, maxHeight, BitmapAllocator())?.bitmap
+                val pdfBitmap = engine.drawPdfCover(EngineInput.OnDisk(tmpFile), tmpFile.name, maxWidth, maxHeight, BitmapAllocator())?.bitmap
                 if (pdfBitmap != null)
                     imgData = bitmapToPng(pdfBitmap)
             }

@@ -214,7 +214,7 @@ class SyncFolderImporter(
         if (!docView.loadDocument(data, path, true))
             return null
         val info = BookInfo(path)
-        docView.updateBookInfo(info, true, GenresCollection.getInstance())
+        docView.updateBookInfo(info, path, GenresCollection.getInstance())
         if (!SyncFolderRules.isExpectedFormat(info.fileInfo.fileName ?: path, info.format)) {
             log.error("'$path' was opened as ${info.format}, it must be damaged")
             return null

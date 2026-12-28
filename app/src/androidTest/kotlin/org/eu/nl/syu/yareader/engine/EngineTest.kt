@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.engine
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.Properties
 import org.eu.nl.syu.yareader.image.BitmapAllocator
+import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.junit.Assert.assertEquals

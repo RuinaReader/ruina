@@ -88,34 +88,26 @@ class LVDocViewWrapper : EngineDocument {
         jni_docviewCallback = docviewCallback
     }
 
-    override fun loadDocument(filename: String, metadataOnly: Boolean): Boolean {
+    override fun loadDocument(input: EngineInput, name: String, entryInArchive: String?, metadataOnly: Boolean): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
             return false
         }
         synchronized(mSyncObject) {
-            return loadDocument_native(mNativeDataPointer, filename, metadataOnly)
+            return loadDocument_native(mNativeDataPointer, input.path, input.bytes, name, entryInArchive, metadataOnly)
         }
     }
 
-    override fun loadDocument(
-        docBinaryData: ByteArray,
-        streamName: String,
-        metadataOnly: Boolean
-    ): Boolean {
+    override fun getLoadedFile(): LoadedFile? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
-            return false
+            return null
         }
+        val file = LoadedFile()
         synchronized(mSyncObject) {
-            return loadDocumentBuff_native(
-                mNativeDataPointer,
-                docBinaryData,
-                streamName,
-                metadataOnly
-            )
+            return if (getLoadedFile_native(mNativeDataPointer, file)) file else null
         }
     }
 
@@ -459,11 +451,9 @@ class LVDocViewWrapper : EngineDocument {
     /**
      * Fill book info fields using metadata from current book.
      * @param info
-     * @param updatePath
      */
     override fun updateBookInfo(
         info: BookInfo,
-        updatePath: Boolean,
         genresCollection: GenresCollection?
     ) {
         BackgroundThread.ensureBackground()
@@ -472,7 +462,7 @@ class LVDocViewWrapper : EngineDocument {
             return
         }
         synchronized(mSyncObject) {
-            updateBookInfo_native(mNativeDataPointer, info, updatePath)
+            updateBookInfo_native(mNativeDataPointer, info)
             // Apply extra data again as some properties may have changed
             info.reApplyExtraData()
             if (DocumentFormat.FB2 == info.format) {
@@ -816,16 +806,14 @@ class LVDocViewWrapper : EngineDocument {
 
     private external fun loadDocument_native(
         instance: Long,
-        filename: String,
+        path: String?,
+        bytes: ByteArray?,
+        name: String,
+        entryInArchive: String?,
         metadataOnly: Boolean
     ): Boolean
 
-    private external fun loadDocumentBuff_native(
-        instance: Long,
-        data: ByteArray,
-        streamName: String,
-        metadataOnly: Boolean
-    ): Boolean
+    private external fun getLoadedFile_native(instance: Long, file: LoadedFile): Boolean
 
     private external fun renderPage_native(instance: Long, target: PixelTarget)
     private external fun resize_native(instance: Long, width: Int, height: Int)
@@ -868,7 +856,7 @@ class LVDocViewWrapper : EngineDocument {
     private external fun isTimeChanged_native(instance: Long): Boolean
     private external fun updateCache_native(instance: Long, timeout: Long): Int
     private external fun cancelLongCachingOperation_native(instance: Long)
-    private external fun updateBookInfo_native(instance: Long, info: BookInfo, updatePath: Boolean)
+    private external fun updateBookInfo_native(instance: Long, info: BookInfo)
     private external fun createDefaultDocument_native(
         instance: Long,
         title: String,
@@ -950,3 +938,9 @@ class LVDocViewWrapper : EngineDocument {
         }
     }
 }
+
+internal val EngineInput.path: String?
+    get() = (this as? EngineInput.OnDisk)?.file?.path
+
+internal val EngineInput.bytes: ByteArray?
+    get() = (this as? EngineInput.InMemory)?.bytes

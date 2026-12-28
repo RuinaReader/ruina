@@ -85,6 +85,8 @@ import org.eu.nl.syu.yareader.image.BitmapAllocator
 import org.eu.nl.syu.yareader.image.BitmapTarget
 import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.image.bitmap
+import org.eu.nl.syu.yareader.library.loadDocument
+import org.eu.nl.syu.yareader.library.updateBookInfo
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -1756,7 +1758,7 @@ class ReaderView : SurfaceView, Recyclable {
                 mDoc.setBookmarks(bookInfo)
                 // get title, authors, genres, language, etc.
                 log.verbose("updating loaded book info")
-                updateBookInfo(true)
+                updateBookInfo(mmPathNameWA)
                 mCanGoBack = mDoc.canGoBack()
                 // Reapply settings to:
                 //  set main text language for enhanced rendering (PROP_TEXTLANG_MAIN_LANG), etc...
@@ -3984,13 +3986,13 @@ class ReaderView : SurfaceView, Recyclable {
      *
      * For a book of the library that is only what belongs to the file: its title and so on may have been edited since
      * they were read from there.
-     * @param updatePath also update book path components
+     * @param address where the book was opened
      */
-    private fun updateBookInfo(updatePath: Boolean) {
+    private fun updateBookInfo(address: String) {
         BackgroundThread.ensureBackground()
         val bookInfo: BookInfo = mBookInfo ?: return
         val stored = BookInfo(bookInfo)
-        mDoc.updateBookInfo(bookInfo, updatePath, genresCollection)
+        mDoc.updateBookInfo(bookInfo, address, genresCollection)
         if (stored.id != null) {
             // Without a title the details were never read from the file, but the series may have been changed anyway
             if (!stored.title.isNullOrBlank()) bookInfo.copyDetailsFrom(stored) else bookInfo.keepEditsOf(stored)

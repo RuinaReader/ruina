@@ -56,13 +56,24 @@ interface EngineDocument {
      */
     fun setDocViewCallback(docviewCallback: DocViewCallback?)
 
-    fun loadDocument(filename: String, metadataOnly: Boolean = false): Boolean
-
+    /**
+     * Open a book.
+     *
+     * @param name of the file, without folders. The engine tells formats apart by it, and may use it for its cache:
+     * the same book must have the same name each time.
+     * @param entryInArchive which book of an archive, null for the one the engine finds best
+     * @param metadataOnly the book will not be shown, only [updateBookInfo], [getLoadedFile] and covers are wanted
+     * @return false if it can't be opened, also if the archive has no such entry
+     */
     fun loadDocument(
-        docBinaryData: ByteArray,
-        streamName: String,
+        input: EngineInput,
+        name: String,
+        entryInArchive: String? = null,
         metadataOnly: Boolean = false
     ): Boolean
+
+    /** Null if no book is open. */
+    fun getLoadedFile(): LoadedFile?
 
     /** Draw the current page. [target] must have the size that was given to [resize]. */
     fun renderPage(target: PixelTarget): Boolean
@@ -208,12 +219,10 @@ interface EngineDocument {
      * After that it must call [BookInfo.reApplyExtraData].
      *
      * @param info
-     * @param updatePath also set the path, name, size and archive fields of `fileInfo`
      * @param genresCollection to convert the genre codes of FB2 books to `genresIds`
      */
     fun updateBookInfo(
         info: BookInfo,
-        updatePath: Boolean,
         genresCollection: GenresCollection? = null
     )
 

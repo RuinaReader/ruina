@@ -24,6 +24,8 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.library.SyncFolderRules
+import org.eu.nl.syu.yareader.library.loadDocument
+import org.eu.nl.syu.yareader.library.updateBookInfo
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 
@@ -57,7 +59,7 @@ internal object BookFiles {
         try {
             if (!view.loadDocument(data, path, true)) return null
             val info = BookInfo(path)
-            view.updateBookInfo(info, true, GenresCollection.getInstance())
+            view.updateBookInfo(info, path, GenresCollection.getInstance())
             if (!SyncFolderRules.isExpectedFormat(info.fileInfo.fileName ?: path, info.format)) return null
             return BookFactsMapper.read(info, emptyMap()).about
         } finally {

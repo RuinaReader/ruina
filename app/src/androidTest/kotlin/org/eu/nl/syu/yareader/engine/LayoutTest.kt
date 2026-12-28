@@ -25,6 +25,8 @@ import java.security.MessageDigest
 import java.util.Properties
 import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.image.BitmapTarget
+import org.eu.nl.syu.yareader.library.loadDocument
+import org.eu.nl.syu.yareader.library.updateBookInfo
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.reader.ReaderCommand
@@ -104,7 +106,7 @@ class LayoutTest(private val name: String, private val options: Map<String, Stri
             document.processCommand(ReaderCommand.DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS, options["flags"]?.toInt() ?: mode.blockRenderingFlags)
             check(document.loadDocument(file.path))
             val info = BookInfo(file.path)
-            document.updateBookInfo(info, true)
+            document.updateBookInfo(info, file.path)
             document.applySettings(settings(info.language))
             document.requestRender()
         }

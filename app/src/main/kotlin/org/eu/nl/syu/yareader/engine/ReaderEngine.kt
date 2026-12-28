@@ -19,7 +19,6 @@
 package org.eu.nl.syu.yareader.engine
 
 import org.eu.nl.syu.yareader.core.AppResources
-import org.eu.nl.syu.yareader.models.BookInfo
 import java.io.File
 
 /**
@@ -53,16 +52,11 @@ interface ReaderEngine {
 
     fun getFontFaceListFiltered(family: EngineFontFamily, langTag: String): Array<String>
 
-    /**
-     * Read the metadata of a book, null if the file is not a supported book.
-     * The fields are the same as in [EngineDocument.updateBookInfo].
-     */
-    fun getBookInfo(filePath: String): BookInfo?
-
-    fun getBookCoverData(filePath: String): ByteArray?
+    /** The picture of the cover as it is in the file, null if there is none. See [EngineDocument.loadDocument]. */
+    fun getBookCoverData(input: EngineInput, name: String, entryInArchive: String?): ByteArray?
 
     /** The first page of a PDF as its cover. */
-    fun drawPdfCover(filePath: String, maxWidth: Int, maxHeight: Int, allocator: PixelAllocator): PixelTarget?
+    fun drawPdfCover(input: EngineInput, name: String, maxWidth: Int, maxHeight: Int, allocator: PixelAllocator): PixelTarget?
 
     fun isPdfSupportEnabled(): Boolean
 

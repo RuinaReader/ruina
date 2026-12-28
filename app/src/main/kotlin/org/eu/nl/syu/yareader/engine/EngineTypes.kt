@@ -101,3 +101,25 @@ data class PageInsets(val left: Int, val top: Int, val right: Int, val bottom: I
  * engine reads PDF.
  */
 class EngineFolders(val data: File, val cache: File, val pdfFonts: () -> File?)
+
+/** The file of a book, as the engine gets it. */
+sealed interface EngineInput {
+    class InMemory(val bytes: ByteArray) : EngineInput
+
+    /** HTML and Markdown can have their pictures in files beside it, if [file] has the name of the book. */
+    class OnDisk(val file: File) : EngineInput
+}
+
+/** What the engine knows about the file of an open book. Where that file is, only the app knows. */
+@UsedInJNI
+class LoadedFile {
+    /** The name of the book inside of the archive, with folders; null if the file isn't an archive */
+    var entryInArchive: String? = null
+
+    /** Of the book, unpacked */
+    var size = 0L
+
+    /** Of the book in the archive, else 0 */
+    var packedSize = 0L
+    var archiveSize = 0L
+}

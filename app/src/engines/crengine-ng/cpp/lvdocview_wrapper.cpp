@@ -44,6 +44,7 @@
 #include <vector>
 
 #include <crimageinfo.h>
+#include <lvstreamutils.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -53,6 +54,16 @@ static bool isPdfFileName(const lString32 &fileName) {
   lString32 lower = fileName;
   lower.lowercase();
   return lower.endsWith(cs32(".pdf"));
+}
+
+/// Pages of a web site and Markdown have their pictures and styles in files of their own
+static bool readsFilesBesideIt(const lString32 &fileName) {
+  lString32 lower = fileName;
+  lower.lowercase();
+  for (const char *extension : {".htm", ".html", ".xhtml", ".shtml", ".md", ".mkd", ".markdown"})
+    if (lower.endsWith(extension))
+      return true;
+  return false;
 }
 
 #ifdef CR_HAS_POPPLER
@@ -83,13 +94,11 @@ static int getPdfPercent(const LVPdfViewWrapperPrivate *pdfView) {
 }
 
 static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
-                              LVPdfViewWrapperPrivate *pdfView,
-                              bool updatePath) {
+                              LVPdfViewWrapperPrivate *pdfView) {
   CRObjectAccessor bookinfo(env_, jinfo);
 
-  const lString32 filePath = pdfView->getFilePath();
-  const lString32 fileName = LVExtractFilename(filePath);
-  const lString32 title = LVExtractFilenameWithoutExtension(filePath);
+  const lString32 title =
+      LVExtractFilenameWithoutExtension(pdfView->getFilePath());
 
   CRStringField(bookinfo, "title").set(title);
   CRObjectField(bookinfo, "authors", "Ljava/util/Set;").set(nullptr);
@@ -115,16 +124,6 @@ static void updatePdfBookInfo(JNIEnv *env_, jobject jinfo,
       env_, CRFieldAccessor(bookinfo, "fileInfo", "L" MODELS_PACKAGE_SIG "/FileInfo;")
                 .getObject());
   CRStringField(fileinfo, "fingerprint").set(pdfView->getFileHash());
-  if (!updatePath)
-    return;
-  CRStringField(fileinfo, "pathName").set(filePath);
-  CRStringField(fileinfo, "fileName").set(fileName);
-  CRStringField(fileinfo, "dirPath").set(LVExtractPath(filePath, false));
-  CRBooleanField(fileinfo, "isArchive").set(false);
-  CRStringField(fileinfo, "archiveName").setObject(nullptr);
-  CRLongField(fileinfo, "arcSize").set(0);
-  CRLongField(fileinfo, "packSize").set(0);
-  CRLongField(fileinfo, "size").set((jlong)pdfView->getFileSize());
 }
 #endif // CR_HAS_POPPLER
 
@@ -156,122 +155,79 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_deleteLVDocView_1native(
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    loadDocument_native
- * Signature: (JLjava/lang/String;Z)Z
+ * Signature: (JLjava/lang/String;[BLjava/lang/String;Ljava/lang/String;Z)Z
+ *
+ * Either jpath or jbytes is null.
  */
 JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
-    JNIEnv *env_, jobject _this, jlong instance, jstring jfilename,
-    jboolean metadataOnly) {
+    JNIEnv *env_, jobject _this, jlong instance, jstring jpath,
+    jbyteArray jbytes, jstring jname, jstring jentry, jboolean metadataOnly) {
   CRJNIEnv env(env_);
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
-  auto filename = env.fromJavaString(jfilename);
+  const lString32 path = env.fromJavaString(jpath);
+  const lString32 name = env.fromJavaString(jname);
+  const lString32 entry = env.fromJavaString(jentry);
+  LVStreamRef stream = jbytes != nullptr
+                           ? env.jbyteArrayToStream(jbytes)
+                           : LVOpenFileStream(path.c_str(), LVOM_READ);
+  if (stream.isNull())
+    CRLog::error("Can't read %s", LCSTR(name));
 
-  if (isPdfFileName(filename)) {
+  if (isPdfFileName(name)) {
 #ifdef CR_HAS_POPPLER
-    CRLog::info("Loading PDF document %s", LCSTR(filename));
+    CRLog::info("Loading PDF document %s", LCSTR(name));
     wrapper->closeBook();
+    if (stream.isNull())
+      return JNI_FALSE;
     auto *pdfView = new LVPdfViewWrapperPrivate();
     pdfView->resize(doc->GetWidth(), doc->GetHeight());
-    if (!pdfView->loadDocument(filename)) {
+    // By its path a big file is read bit by bit
+    bool res = jbytes != nullptr || LVExtractFilename(path) != name
+                   ? pdfView->loadDocument(stream, name)
+                   : pdfView->loadDocument(path);
+    if (!res) {
       delete pdfView;
-      CRLog::error("PDF document %s was not loaded", LCSTR(filename));
+      CRLog::error("PDF document %s was not loaded", LCSTR(name));
       return JNI_FALSE;
     }
     wrapper->setPdfView(pdfView);
-    setPdfHeaderTitle(doc, filename);
+    setPdfHeaderTitle(doc, name);
     return JNI_TRUE;
 #else
-    CRLog::error("PDF support not available, cannot load %s", LCSTR(filename));
+    CRLog::error("PDF support not available, cannot load %s", LCSTR(name));
     return JNI_FALSE;
 #endif
   }
 
   wrapper->closePdf();
   LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
-  CRLog::info("Loading document %s", LCSTR(filename));
-  auto res = doc->LoadDocument(filename.c_str(), metadataOnly != JNI_FALSE);
+  CRLog::info("Loading document %s %s", LCSTR(name), LCSTR(entry));
+  bool res;
+  if (jbytes == nullptr && entry.empty() && readsFilesBesideIt(name) &&
+      LVExtractFilename(path) == name)
+    // By path the engine looks at the whole folder, which is slow if it's big
+    res = doc->LoadDocument(path.c_str(), metadataOnly != JNI_FALSE);
+  else
+    res = doc->LoadDocument(stream, name.c_str(), metadataOnly != JNI_FALSE,
+                            entry.empty() ? nullptr : entry.c_str());
   if (res) {
-    CRLog::info("Document %s is loaded successfully", LCSTR(filename));
+    CRLog::info("Document %s is loaded successfully", LCSTR(name));
 #ifdef _DEBUG
-    CRPropRef doc_props = doc->getDocProps();
-    env.dumpPropsToDebugLog(doc_props);
+    env.dumpPropsToDebugLog(doc->getDocProps());
 #endif
     return JNI_TRUE;
-  } else {
-    CRLog::info("Document %s was not loaded due to an error", LCSTR(filename));
-    if (nullptr == doc->getDocument()) {
-      // doc->LoadDocument() can return false with doc->m_doc == NULL when:
-      // 1. I/O error - failed to open file
-      // 2. open archive without supported files
-      CRLog::error("Document is NULL, inserting stub.");
-      doc->createDefaultDocument(cs32("Error"),
-                                 cs32("Error while opening file \"") +
-                                     filename + "\"!");
-    }
   }
-  return JNI_FALSE;
-}
-
-/*
- * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
- * Method:    loadDocumentBuff_native
- * Signature: (J[BLjava/lang/String;Z)Z
- */
-JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native(
-    JNIEnv *env_, jobject _this, jlong instance, jbyteArray jbuff,
-    jstring jStreamName, jboolean metadataOnly) {
-  CRJNIEnv env(env_);
-  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
-  auto *doc = wrapper->getDocView();
-  LVStreamRef stream = env.jbyteArrayToStream(jbuff);
-  lString32 streamName = env.fromJavaString(jStreamName);
-
-  if (isPdfFileName(streamName)) {
-#ifdef CR_HAS_POPPLER
-    CRLog::info("Loading PDF document data %s", LCSTR(streamName));
-    wrapper->closeBook();
-    auto *pdfView = new LVPdfViewWrapperPrivate();
-    pdfView->resize(doc->GetWidth(), doc->GetHeight());
-    if (!pdfView->loadDocument(stream, streamName)) {
-      delete pdfView;
-      CRLog::error("PDF document data %s was not loaded", LCSTR(streamName));
-      return JNI_FALSE;
-    }
-    wrapper->setPdfView(pdfView);
-    setPdfHeaderTitle(doc, streamName);
-    return JNI_TRUE;
-#else
-    CRLog::error("PDF support not available, cannot load %s",
-                 LCSTR(streamName));
-    return JNI_FALSE;
-#endif
-  }
-
-  wrapper->closePdf();
-  LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
-  CRLog::info("Loading binary document data %s", LCSTR(streamName));
-  auto res = doc->LoadDocument(stream, streamName.c_str(), metadataOnly);
-  if (res) {
-    CRLog::info("Document %s is loaded successfully", LCSTR(streamName));
-#ifdef _DEBUG
-    CRPropRef doc_props = doc->getDocProps();
-    env.dumpPropsToDebugLog(doc_props);
-#endif
-    return JNI_TRUE;
-  } else {
-    CRLog::info("Document %s was not loaded due to an error",
-                LCSTR(streamName));
-    if (nullptr == doc->getDocument()) {
-      // doc->LoadDocument() can return false with doc->m_doc == NULL when:
-      // 1. I/O error - failed to open file
-      // 2. open archive without supported files
-      CRLog::error("Document is NULL, inserting stub.");
-      doc->createDefaultDocument(
-          cs32("Error"), cs32("Error while opening binary document data \"") +
-                             streamName + "\"!");
-    }
+  CRLog::info("Document %s was not loaded due to an error", LCSTR(name));
+  if (nullptr == doc->getDocument()) {
+    // doc->LoadDocument() can return false with doc->m_doc == NULL when:
+    // 1. I/O error - failed to open file
+    // 2. open archive without supported files
+    CRLog::error("Document is NULL, inserting stub.");
+    doc->createDefaultDocument(cs32("Error"),
+                               cs32("Error while opening file \"") + name +
+                                   "\"!");
   }
   return JNI_FALSE;
 }
@@ -810,17 +766,15 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_cancelLongCachingOperation_1
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    updateBookInfo_native
- * Signature: (JLorg.eu.nl.syu.yareader/BookInfo;Z)V
+ * Signature: (JLorg.eu.nl.syu.yareader/BookInfo;)V
  */
 JNIEXPORT void JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_updateBookInfo_1native(
-    JNIEnv *env_, jobject this_, jlong instance, jobject jinfo,
-    jboolean updatePath) {
+    JNIEnv *env_, jobject this_, jlong instance, jobject jinfo) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
 #ifdef CR_HAS_POPPLER
   if (wrapper->isPdfDocumentOpened()) {
-    updatePdfBookInfo(env_, jinfo, wrapper->getPdfView(),
-                      updatePath != JNI_FALSE);
+    updatePdfBookInfo(env_, jinfo, wrapper->getPdfView());
     return;
   }
 #endif
@@ -831,7 +785,41 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_updateBookInfo_1native(
   }
   CRJNIEnv env(env_);
   LVDocViewCallbackJNIBridge callback(env_, doc, this_);
-  env.updateBookInfo(jinfo, doc, updatePath);
+  env.updateBookInfo(jinfo, doc);
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    getLoadedFile_native
+ * Signature: (JLorg/eu/nl/syu/yareader/engine/LoadedFile;)Z
+ */
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getLoadedFile_1native(
+    JNIEnv *env_, jobject, jlong instance, jobject jfile) {
+  auto *wrapper = (LVDocViewWrapperPrivate *)instance;
+  CRObjectAccessor file(env_, jfile);
+#ifdef CR_HAS_POPPLER
+  if (wrapper->isPdfDocumentOpened()) {
+    CRLongField(file, "size").set((jlong)wrapper->getPdfView()->getFileSize());
+    return JNI_TRUE;
+  }
+#endif
+  auto *doc = wrapper->getDocView();
+  if (!doc->isDocumentOpened())
+    return JNI_FALSE;
+  CRPropRef props = doc->getDocProps();
+  if (props.isNull())
+    return JNI_FALSE;
+  CRLongField(file, "size").set(props->getInt64Def(DOC_PROP_FILE_SIZE, 0));
+  if (!props->getStringDef(DOC_PROP_ARC_NAME, "").empty()) {
+    CRStringField(file, "entryInArchive")
+        .set(props->getStringDef(DOC_PROP_FILE_NAME, ""));
+    CRLongField(file, "packedSize")
+        .set(props->getInt64Def(DOC_PROP_FILE_PACK_SIZE, 0));
+    CRLongField(file, "archiveSize")
+        .set(props->getInt64Def(DOC_PROP_ARC_SIZE, 0));
+  }
+  return JNI_TRUE;
 }
 
 /*

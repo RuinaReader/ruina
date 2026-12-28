@@ -111,6 +111,7 @@ import org.eu.nl.syu.yareader.library.BookDecryptOutcome
 import org.eu.nl.syu.yareader.library.DecryptFailure
 import org.eu.nl.syu.yareader.library.canDecryptBooks
 import org.eu.nl.syu.yareader.library.decryptLibraryBook
+import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem

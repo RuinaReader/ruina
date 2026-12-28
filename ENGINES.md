@@ -158,7 +158,11 @@ The others are only logged or do nothing.
 
 ### Imports
 
-`updateBookInfo()` and `getBookInfo()` must set `format` and `fileInfo.fingerprint`, which is `sha256:` and the hash of the file. Without the fingerprint, copies and moved books are not recognised. `updateBookInfo()` must call `info.reApplyExtraData()` at the end. For FB2 it also turns genre codes into `genresIds`, see `LVDocViewWrapper.updateBookInfo()`.
+`updateBookInfo()` must set `format` and `fileInfo.fingerprint`, which is `sha256:` and the hash of the file. Without the fingerprint, copies and moved books are not recognised. `updateBookInfo()` must call `info.reApplyExtraData()` at the end. For FB2 it also turns genre codes into `genresIds`, see `LVDocViewWrapper.updateBookInfo()`.
+
+### Files
+
+The app decides where a book is; the engine only gets its file or its bytes (`EngineInput`), the name of the file, and for an archive maybe the entry that is wanted. After loading it says in `getLoadedFile()` which entry it has opened and how big everything is. It must never put a path into `BookInfo`.
 
 ### Pictures
 

@@ -291,8 +291,7 @@ jobject CRJNIEnv::toJavaTOCItem(LVTocItem *toc) {
   return jroot;
 }
 
-bool CRJNIEnv::updateBookInfo(jobject jbookinfo, LVDocView *docview,
-                              jboolean updatePath) {
+bool CRJNIEnv::updateBookInfo(jobject jbookinfo, LVDocView *docview) {
   if (jbookinfo == nullptr) {
     CRLog::error("CRJNIEnv::updateBookInfo(): destination object is NULL!");
     return false;
@@ -384,40 +383,5 @@ bool CRJNIEnv::updateBookInfo(jobject jbookinfo, LVDocView *docview,
 #else
   fingerPrintField.set(lString32::empty_str);
 #endif
-  if (updatePath) {
-    CRPropRef doc_props = docview->getDocProps();
-    if (!doc_props.isNull()) {
-      CRStringField arcnameField(fileinfo, "archiveName");
-      CRLongField arcsizeField(fileinfo, "arcSize");
-      CRLongField packsizeField(fileinfo, "packSize");
-      CRBooleanField isArchiveField(fileinfo, "isArchive");
-      CRStringField pathNameField(fileinfo, "pathName");
-      CRStringField dirPathField(fileinfo, "dirPath");
-      CRStringField fileNameField(fileinfo, "fileName");
-      CRLongField sizeField(fileinfo, "size");
-      bool isArchive = !doc_props->getStringDef(DOC_PROP_ARC_NAME, "").empty();
-      if (isArchive) {
-        lString32 arcname = doc_props->getStringDef(DOC_PROP_ARC_NAME, "");
-        lString32 arcpath = doc_props->getStringDef(DOC_PROP_ARC_PATH, "");
-        lInt64 arcsize = doc_props->getInt64Def(DOC_PROP_ARC_SIZE, 0);
-        lInt64 packsize = doc_props->getInt64Def(DOC_PROP_FILE_PACK_SIZE, 0);
-        arcnameField.set(LVCombinePaths(arcpath, arcname));
-        arcsizeField.set(arcsize);
-        packsizeField.set(packsize);
-      } else {
-        arcnameField.setObject(nullptr);
-        arcsizeField.set(0);
-        packsizeField.set(0);
-      }
-      lString32 path = doc_props->getStringDef(DOC_PROP_FILE_PATH, "");
-      LVRemovePathDelimiter(path);
-      lString32 filename = doc_props->getStringDef(DOC_PROP_FILE_NAME, "");
-      isArchiveField.set(isArchive);
-      pathNameField.set(LVCombinePaths(path, filename));
-      dirPathField.set(path);
-      fileNameField.set(filename);
-      sizeField.set(doc_props->getInt64Def(DOC_PROP_FILE_SIZE, 0));
-    }
-  }
   return true;
 }
