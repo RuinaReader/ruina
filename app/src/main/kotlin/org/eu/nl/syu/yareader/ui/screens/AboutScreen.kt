@@ -68,6 +68,7 @@ fun AboutScreen(
     version: String,
     showIncognitoStrip: Boolean = false,
     onNavigateBack: () -> Unit,
+    onReplayIntro: () -> Unit,
     onOpenOpenSourceLicenses: () -> Unit
 ) {
     val links = LocalUriHandler.current
@@ -108,6 +109,12 @@ fun AboutScreen(
                     title = stringResource(R.string.open_source_licenses),
                     summary = stringResource(R.string.about_licenses_summary),
                     onClick = onOpenOpenSourceLicenses
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                ClickablePreference(
+                    title = stringResource(R.string.about_replay_intro),
+                    summary = stringResource(R.string.about_replay_intro_summary),
+                    onClick = onReplayIntro
                 )
             }
         }

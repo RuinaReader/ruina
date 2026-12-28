@@ -1492,6 +1492,7 @@ open class LibraryActivity : AppCompatActivity() {
                                             }
                                         }
                                     },
+                                    onReplayIntro = ::replayFirstStart,
                                     onOpenOpenSourceLicenses = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.OpenSourceLicenses}")
                                         navController.navigate(LibraryRoutes.OpenSourceLicenses)
@@ -3272,6 +3273,7 @@ open class LibraryActivity : AppCompatActivity() {
         private const val SLOW_BOOK_MS = 2_500L
         private const val COVER_TIMEOUT_MS = 250L
         private const val LOADING_BEGINS_MS = 5_000L
+        private const val REPLAY_COVERS_MS = 600L
         private const val STATE_STARTUP_DONE = "startupDone"
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
@@ -3533,6 +3535,19 @@ open class LibraryActivity : AppCompatActivity() {
                 opening.remove()
                 if (mStartupOpening === opening) forgetOpening()
             }
+        }
+    }
+
+    /** The animation of the very first start, in front of the screen that is open. */
+    private fun replayFirstStart() {
+        if (mStartupOpening != null) return
+        val opening = StartupOpening.createReplay(this)
+        mStartupOpening = opening
+        opening.play(showContent = {}, finished = { if (mStartupOpening === opening) forgetOpening() })
+        lifecycleScope.launch {
+            // It needs a moment to cover the screen
+            delay(REPLAY_COVERS_MS)
+            opening.reveal()
         }
     }
 

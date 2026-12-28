@@ -138,6 +138,9 @@ internal class StartupOpening private constructor(
         fun createForFirstStart(activity: Activity): StartupOpening? =
             if (isWanted(activity, isStory = true)) StartupOpening(activity, null, null, isFirstStart = true) else null
 
+        /** The same once more, because somebody wants to see it: whatever is set about animations. */
+        fun createReplay(activity: Activity) = StartupOpening(activity, null, null, isFirstStart = true)
+
         /** For a file that was opened from another app: nothing is known about it yet but its name. */
         fun createForFile(activity: Activity, paperColor: Int, inkColor: Int, path: String): StartupOpening? =
             if (isWanted(activity)) StartupOpening(activity, null, UnknownBook(paperColor, inkColor, nameOf(path))) else null

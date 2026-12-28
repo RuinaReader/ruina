@@ -1076,6 +1076,8 @@
     <string name="about_lineage">Ruina grew out of LxReader, which goes back to CoolReader. It is free software under the GPLv3.</string>
     <string name="about_source_code">Source code</string>
     <string name="about_licenses_summary">The libraries and fonts this app is built with</string>
+    <string name="about_replay_intro">Play the intro again</string>
+    <string name="about_replay_intro_summary">The animation from the very first start</string>
     <string name="import_change">Change</string>
     <string name="import_look_for_books">Look for new books</string>
     <string name="import_auto_summary">New books in the folder appear by themselves</string>

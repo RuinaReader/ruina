@@ -184,7 +184,10 @@ internal class OpeningBookView(
         frames++
         if (lastFrameAt != 0L && at - lastFrameAt > SLOW_FRAME) slowFrames++
         lastFrameAt = at
-        if (!running) log.info("opening book: $frames frames in ${at - startedAt} ms, $slowFrames slow")
+        if (!running) {
+            val result = "opening book: $frames frames in ${at - startedAt} ms, $slowFrames slow"
+            if (slowFrames > frames / 10) log.warn(result) else log.info(result)
+        }
         return running
     }
 
