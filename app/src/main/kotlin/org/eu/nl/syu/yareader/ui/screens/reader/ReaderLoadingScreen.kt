@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
+import org.eu.nl.syu.yareader.ui.components.message
 import org.eu.nl.syu.yareader.ui.screens.startup.OpeningCaption
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint

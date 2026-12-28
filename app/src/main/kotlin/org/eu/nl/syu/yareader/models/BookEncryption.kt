@@ -18,9 +18,6 @@
 
 package org.eu.nl.syu.yareader.models
 
-import android.content.Context
-import org.eu.nl.syu.yareader.R
-
 /**
  * How the text of a book is encrypted, as far as its file tells.
  *
@@ -34,11 +31,6 @@ enum class BookEncryption(val id: Int, val scheme: String? = null) {
     ReadiumLcp(3, "Readium LCP"),
     AppleFairPlay(4, "Apple FairPlay"),
     Mobipocket(5, "Mobipocket");
-
-    /** What to tell somebody who wants to read such a book. */
-    fun message(context: Context): String =
-        if (scheme == null) context.getString(R.string.encrypted_book_message)
-        else context.getString(R.string.encrypted_book_message_scheme, scheme)
 
     companion object {
         fun byId(id: Int?): BookEncryption? = if (id == null) null else entries.firstOrNull { it.id == id } ?: Unknown
