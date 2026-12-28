@@ -1278,7 +1278,7 @@ open class LibraryActivity : AppCompatActivity() {
                             val route = backStackEntry.toRoute<BookInfoRoute>()
                             // It saves the whole book as it was when the screen was opened
                             DisposableEffect(route.filePath) {
-                                val hold = DeviceSync.hold(normalizeReaderRoutePath(route.filePath))
+                                val hold = DeviceSync.hold(addressOfRoute(route.filePath))
                                 onDispose { DeviceSync.releaseWhenSaved(this@LibraryActivity, hold) }
                             }
                             val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId) {
@@ -2599,7 +2599,7 @@ open class LibraryActivity : AppCompatActivity() {
         val restoreStartPos = mRouteReaderRestoreStartPos
         mRouteReaderRestoreStartPos = null
         val normalizedRoutePath = normalizeReaderRoutePath(route.filePath)
-        holdReaderBook(normalizedRoutePath)
+        holdReaderBook(DeviceSync.hold(addressOfRoute(route.filePath), isReader = true))
         val routeUri = normalizedRoutePath.toUri()
         // As the library knows it, until the book has been read
         readerViewModel.bookTitle.value = readerViewModel.bookLoadingState.value.title
@@ -2720,6 +2720,12 @@ open class LibraryActivity : AppCompatActivity() {
     private fun buildReaderLoadErrorDetails(exception: Exception): String {
         val reason = exception.message?.takeIf { it.isNotBlank() } ?: getString(R.string.error_no_details)
         return "${exception::class.java.simpleName}: $reason"
+    }
+
+    /** A route can also have the address of a file, as in "file:/Books/book.epub". */
+    private fun addressOfRoute(path: String): BookAddress {
+        val uri = path.toUri()
+        return BookAddress.parse(if (uri.scheme == "file") uri.path.orEmpty() else path)
     }
 
     private fun normalizeReaderRoutePath(path: String): String = BookAddress.parse(path).toNormalText()
@@ -2890,7 +2896,7 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun loadDocumentFromUriIntoRouteReader(uri: Uri) {
         val readerView = mRouteReaderView ?: return
-        holdReaderBook(if (uri.scheme == "content") uri.toString() else "content:$uri")
+        holdReaderBook(DeviceSync.hold(null, isReader = true))
         val displayName = queryDisplayNameFromUri(uri)
         val mimeType = contentResolver.getType(uri)?.lowercase()
         val isPdf =
@@ -3417,9 +3423,9 @@ open class LibraryActivity : AppCompatActivity() {
      * it goes there before anybody gets to see it.
      */
     /** Nothing may be changed about the book in the reader until it is closed. [path] is null when it is. */
-    private fun holdReaderBook(path: String?) {
+    private fun holdReaderBook(hold: DeviceSync.Hold?) {
         val before = mReaderHold
-        mReaderHold = path?.let { DeviceSync.hold(it, isReader = true) }
+        mReaderHold = hold
         before?.let { DeviceSync.releaseWhenSaved(this, it) }
     }
 

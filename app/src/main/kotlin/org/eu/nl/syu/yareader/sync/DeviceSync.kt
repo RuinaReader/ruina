@@ -245,9 +245,13 @@ object DeviceSync {
      * A book that is open in the reader, or being edited. Whoever does that has a copy of everything that is
      * stored about it and would overwrite any change, so nothing is changed until it is released.
      *
-     * @param path as the library knows it, or an address of which it isn't known yet what book it belongs to.
+     * @param address null as long as it isn't known which book of the library it is: then it could be any.
      */
-    class Hold internal constructor(internal val path: String, internal val isReader: Boolean) {
+    class Hold internal constructor(
+        private val address: BookAddress?,
+        internal val isReader: Boolean,
+        internal val isWholeLibrary: Boolean = false,
+    ) {
         @Volatile
         var fingerprint: String? = null
 
@@ -256,18 +260,21 @@ object DeviceSync {
         internal var isBeingSaved = false
 
         internal fun isOf(book: BookInfo): Boolean {
+            if (isWholeLibrary) return true
             fingerprint?.let { return it == book.fileInfo.fingerprint }
-            if (path.startsWith(ANY_BOOK)) return true // also an address like "content://…"
-            fun String.clean() = BookAddress.parse(removePrefix("file://")).file.toNormalText()
-            return path.clean() == book.fileInfo.pathNameWA?.clean()
+            // What another app has given may well be a file of the library
+            if (address == null || address.place is BookAddress.Place.FromOutside) return true
+            return address.file == book.fileInfo.address?.file
         }
     }
 
     /** Call it on the main thread, before the book is loaded. */
-    fun hold(path: String, isReader: Boolean = false): Hold = Hold(path, isReader).also {
+    fun hold(address: BookAddress?, isReader: Boolean = false): Hold = Hold(address, isReader).also(::add)
+
+    private fun add(hold: Hold) {
         synchronized(holds) {
-            holds.add(it)
-            recentHolds.add(it)
+            holds.add(hold)
+            recentHolds.add(hold)
         }
     }
 
@@ -295,7 +302,7 @@ object DeviceSync {
      * put back what it knows. Call it on the main thread.
      */
     suspend fun <T> holdingAll(context: Context, change: suspend () -> T): T {
-        val hold = hold(ANY_BOOK)
+        val hold = Hold(null, isReader = false, isWholeLibrary = true).also(::add)
         try {
             // A book that was closed just now is saved as it was before the change, so that has to come first
             withTimeoutOrNull(SAVE_TIMEOUT_MS) { while (isAnyBeingSaved()) delay(SAVE_CHECK_MS) }
@@ -314,7 +321,7 @@ object DeviceSync {
     private fun isOpen(book: BookInfo): Boolean = synchronized(holds) { recentHolds.any { it.isOf(book) } }
 
     /** Books or series are being changed all at once, or were at any time since the exchange began. */
-    private fun isLibraryHeld(): Boolean = synchronized(holds) { recentHolds.any { it.path == ANY_BOOK } }
+    private fun isLibraryHeld(): Boolean = synchronized(holds) { recentHolds.any { it.isWholeLibrary } }
 
     private fun isAnyBeingSaved(): Boolean = synchronized(holds) { holds.any { it.isBeingSaved } }
 
@@ -645,8 +652,6 @@ object DeviceSync {
     private data class DeviceHeader(val format: Int = DeviceState.FORMAT, val device: String, val name: String, val updatedAt: Long = 0L)
 
     const val MAX_NAME_LENGTH = 40
-    /** The address of a book of which it isn't known yet which one it is, so it could be any. */
-    private const val ANY_BOOK = "content:"
     private const val REQUEST_DELAY_MS = 700L
     private const val SAVE_TIMEOUT_MS = 10_000L
     private const val SAVE_CHECK_MS = 50L
