@@ -25,7 +25,6 @@
 
 package org.eu.nl.syu.yareader.models
 
-import android.content.Context
 import android.os.Build
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -453,33 +452,8 @@ class BookInfo() {
         return res.toString()
     }
 
-    fun deleteBookFile(context: Context? = null): FileInfo.DeleteResult {
-        return fileInfo.deleteFile(context)
-    }
-
-    val isBookFileExists: Boolean
-        get() = if (isStreamBook) !isFileMissing else fileInfo.isFileExists
-
-    fun isBookFileExists(context: Context): Boolean {
-        return if (isStreamBook) fileInfo.isFileExists(context) else fileInfo.isFileExists
-    }
-
-    val isBookFileAvailable: Boolean
-        get() = if (isStreamBook) !isFileMissing else fileInfo.isFileReadable
-
-    fun isBookFileAvailable(context: Context): Boolean {
-        return if (isStreamBook) fileInfo.isFileReadable(context) else fileInfo.isFileReadable
-    }
-
     val isGhostBook: Boolean
         get() = isFileMissing
-
-    fun isGhostBook(context: Context): Boolean {
-        return !isBookFileExists(context)
-    }
-
-    private val isStreamBook: Boolean
-        get() = fileInfo.pathNameWA?.startsWith("stream:/") == true
 
     override fun toString(): String {
         return ("BookInfo [fileInfo=${fileInfo}, lastPosition=${lastPosition}]")

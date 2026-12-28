@@ -23,7 +23,6 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.edit
 import androidx.documentfile.provider.DocumentFile
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.settings.PropNames
 
 /** The library folder of a test. The app reaches it only through Android's document files, as one that the user has chosen. */
@@ -55,10 +54,7 @@ class TestFolder(private val context: Context) {
     /** Nothing is left in it, as in the place of a drive that isn't mounted. */
     fun empty() = call("empty")
 
-    private fun choose(address: String) {
-        settings.edit(commit = true) { putString(PropNames.App.SYNC_DIR, address) }
-        FileInfo.clearStreamFileCache()
-    }
+    private fun choose(address: String) = settings.edit(commit = true) { putString(PropNames.App.SYNC_DIR, address) }
 
     private fun root() = DocumentFile.fromTreeUri(context, tree)!!
 

@@ -25,16 +25,10 @@
 
 package org.eu.nl.syu.yareader.models
 
-import android.content.Context
-import android.net.Uri
-import android.provider.DocumentsContract
-import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.util.zip.ZipEntry
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.engine.ReaderEngines
-import org.eu.nl.syu.yareader.settings.PropNames
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
 class FileInfo {
@@ -78,9 +72,6 @@ class FileInfo {
     // The size of the archive, if the book file is in an archive. 0 otherwise.
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var arcSize: Long = 0
-
-    val isHidden: Boolean
-        get() = pathName!!.startsWith(".")
 
     /**
      * Get absolute path to file.
@@ -202,217 +193,6 @@ class FileInfo {
         )
     }
 
-    enum class DeleteResult {
-        SUCCESS,
-        MOVE_FAILED,
-        NOT_SYNC_FILE_SKIPPED
-    }
-
-    fun deleteFile(context: Context? = null): DeleteResult {
-        log.debug("deleting book file $this")
-        if (isRestoredPlaceholder)
-            return DeleteResult.SUCCESS
-        
-        if (context == null) return DeleteResult.NOT_SYNC_FILE_SKIPPED
-
-        val streamPath = normalizeStreamPath(pathNameWA ?: "")
-        if (streamPath.startsWith(STREAM_PATH_PREFIX)) {
-            // Without access to the folder nothing can be said about the file: do not report it as deleted
-            if (getSyncRoot(context)?.canRead() != true)
-                return DeleteResult.MOVE_FAILED
-            val docFile = findStreamDocFile(context, streamPath) ?: return DeleteResult.SUCCESS
-            return if (moveToRemovedFolder(context, docFile)) DeleteResult.SUCCESS else DeleteResult.MOVE_FAILED
-        }
-
-        // A copy that only the app can see: nobody else could ever delete it
-        val privateFolder = context.getDir("books", Context.MODE_PRIVATE).absolutePath + File.separator
-        val file = File((if (isArchive) archiveName else pathName).orEmpty())
-        if (file.absolutePath.startsWith(privateFolder))
-            return if (!file.exists() || file.delete()) DeleteResult.SUCCESS else DeleteResult.MOVE_FAILED
-
-        val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
-        
-        val isSyncedFile = if (syncDirUriString.isNotEmpty()) {
-            val syncDirUri = Uri.parse(syncDirUriString)
-            val syncDirFile = AndroidUtils.getNativeFile(syncDirUri, false)
-            if (syncDirFile != null) {
-                val syncFilesPath = File(syncDirFile, "files").absolutePath
-                val absolutePath = File(if (isArchive) archiveName!! else pathName!!).absolutePath
-                absolutePath.startsWith(syncFilesPath)
-            } else {
-                false
-            }
-        } else {
-            false
-        }
-
-        if (isSyncedFile) {
-            try {
-                val root = DocumentFile.fromTreeUri(context, Uri.parse(syncDirUriString))
-                val removedDir = root?.findFile("removed")
-                if (removedDir != null && removedDir.isDirectory) {
-                    val sourceFile = File(if (isArchive) archiveName!! else pathName!!)
-                    if (sourceFile.exists()) {
-                        val destFile = removedDir.createFile("application/octet-stream", sourceFile.name)
-                        if (destFile != null) {
-                            context.contentResolver.openOutputStream(destFile.uri)?.use { os ->
-                                sourceFile.inputStream().use { it.copyTo(os) }
-                            }
-                            if (sourceFile.delete()) {
-                                log.debug("Moved to removed folder: true")
-                                return DeleteResult.SUCCESS
-                            }
-                        }
-                    } else {
-                        // For archives, if sourceFile doesn't exist, it might be already deleted or just missing
-                        return DeleteResult.SUCCESS
-                    }
-                }
-            } catch (e: Exception) {
-                log.error("Failed to move to removed folder: ${e.message}")
-            }
-            return DeleteResult.MOVE_FAILED
-        }
-
-        // For non-synced files, we do NOT delete them as requested.
-        return DeleteResult.NOT_SYNC_FILE_SKIPPED
-    }
-
-    val isFileExists: Boolean
-        get() {
-            if (isDirectory)
-                return false
-            return exists()
-        }
-
-    /**
-     * @return true if item (file, directory, or archive) exists
-     */
-    fun exists(): Boolean {
-        if (isRestoredPlaceholder)
-            return false
-        if (isArchive) {
-            archiveName?.let {
-                // TODO: check file presence in archive
-                return File(it).exists()
-            }
-            return false
-        } else {
-            pathName?.let {
-                return File(it).exists()
-            }
-        }
-        return false
-    }
-
-    val isFileReadable: Boolean
-        get() {
-            if (isRestoredPlaceholder)
-                return false
-            if (isDirectory)
-                return false
-            val file = if (isArchive) {
-                File(archiveName ?: "")
-            } else {
-                File(pathName ?: "")
-            }
-            return file.canRead()
-        }
-
-    fun isFileExists(context: Context): Boolean {
-        if (isRestoredPlaceholder)
-            return false
-        if (isDirectory)
-            return false
-        val fullPath = normalizeStreamPath(pathNameWA ?: return false)
-        if (!fullPath.startsWith(STREAM_PATH_PREFIX))
-            return isFileExists
-        val docFile = findStreamDocFile(context, fullPath)
-        return docFile?.isFile == true && docFile.exists()
-    }
-
-    fun isFileReadable(context: Context): Boolean {
-        if (isRestoredPlaceholder)
-            return false
-        if (isDirectory)
-            return false
-        val fullPath = normalizeStreamPath(pathNameWA ?: return false)
-        if (!fullPath.startsWith(STREAM_PATH_PREFIX))
-            return isFileReadable
-        val docFile = findStreamDocFile(context, fullPath) ?: return false
-        if (!docFile.isFile)
-            return false
-        return try {
-            context.contentResolver.openInputStream(docFile.uri)?.use { true } ?: false
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    fun getReadableUri(context: Context): Uri? {
-        if (isRestoredPlaceholder)
-            return null
-        val fullPath = normalizeStreamPath(pathNameWA ?: return null)
-        if (fullPath.startsWith("restored://"))
-            return null
-        if (!fullPath.startsWith(STREAM_PATH_PREFIX))
-            return Uri.Builder().scheme("file").path(fullPath).build()
-        val docFile = findStreamDocFile(context, fullPath)
-        if (docFile == null) {
-            log.warn("getReadableUri(): stream path could not be resolved: $fullPath")
-            return null
-        }
-        return docFile.uri
-    }
-
-    /**
-     * @return true if item is a directory, which exists and can be written to
-     */
-    val isWritableDirectory: Boolean
-        get() {
-            if (isRestoredPlaceholder)
-                return false
-            if (!isDirectory || isArchive)
-                return false
-            val path = pathName ?: return false
-            val f = File(path)
-            val isDir = f.isDirectory
-            val canWr = f.canWrite()
-            /*
-            if (!canWr) {
-                val testFile = File(f, "cr3test.tmp")
-                try {
-                    val os = FileOutputStream(testFile, false)
-                    os.close()
-                    testFile.delete()
-                    canWr = true
-                } catch (e: FileNotFoundException) {
-                    Log.e(TAG, "cannot write $testFile, $e")
-                } catch (e: IOException) {
-                    Log.e(TAG, "cannot write $testFile, $e")
-                }
-            }
-             */
-            return isDir && canWr
-        }
-
-    /**
-     * @return true if item is a directory, which exists and can be written to
-     */
-    val isReadableDirectory: Boolean
-        get() {
-            if (isRestoredPlaceholder)
-                return false
-            if (!isDirectory || isArchive)
-                return false
-            val path = pathName ?: return false
-            val f = File(path)
-            val isDir = f.isDirectory
-            val canRd = f.canRead()
-            return isDir && canRd
-        }
-
     override fun hashCode(): Int {
         val prime = 31
         var result = archiveName?.hashCode() ?: 0
@@ -471,15 +251,6 @@ class FileInfo {
 
     companion object {
         private val log = SRLog.create("finfo")
-        private const val STREAM_PATH_PREFIX = "stream:/"
-        private const val REMOVED_DIR_NAME = "removed"
-        private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
-        private val streamCacheLock = Any()
-        private val streamRootCache = HashMap<String, DocumentFile?>()
-
-        private fun normalizeStreamPath(path: String): String {
-            return if (path.startsWith("/stream:/")) path.removePrefix("/") else path
-        }
 
         /**
          * To separate archive name from file name inside archive.
@@ -506,108 +277,6 @@ class FileInfo {
 
         fun eq(s1: String?, s2: String?): Boolean {
             return if (s1 == null) s2 == null else s1 == s2
-        }
-
-        fun clearStreamFileCache() {
-            synchronized(streamCacheLock) {
-                streamRootCache.clear()
-            }
-        }
-
-        /**
-         * Move a file from the sync folder to its "removed" subfolder, where it is not a part of the library.
-         * The original is deleted only after the whole file has been copied.
-         */
-        private fun moveToRemovedFolder(context: Context, docFile: DocumentFile): Boolean {
-            val root = getSyncRoot(context) ?: return false
-            var copy: DocumentFile? = null
-            try {
-                val name = docFile.name ?: return false
-                val size = docFile.length() // 0 if it is not known
-                val removedDir = root.findFile(REMOVED_DIR_NAME)
-                    ?: root.createDirectory(REMOVED_DIR_NAME)
-                    ?: return false
-                copy = removedDir.createFile("application/octet-stream", name) ?: return false
-                val copiedSize = context.contentResolver.openInputStream(docFile.uri)?.use { input ->
-                    context.contentResolver.openOutputStream(copy.uri)?.use { input.copyTo(it) }
-                }
-                val isCopied = null != copiedSize && copiedSize > 0 && (size <= 0 || copiedSize == size)
-                if (isCopied && docFile.delete()) {
-                    log.info("'$name' is moved to the removed folder")
-                    return true
-                }
-                log.error("cannot move '$name' to the removed folder: copied $copiedSize of $size bytes")
-            } catch (e: Exception) {
-                log.error("cannot move a file to the removed folder", e)
-            }
-            copy?.delete()
-            return false
-        }
-
-        private fun getSyncRoot(context: Context): DocumentFile? {
-            val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-            val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
-            if (syncDirUriString.isEmpty())
-                return null
-            synchronized(streamCacheLock) { streamRootCache[syncDirUriString] }?.let { return it }
-            return try {
-                DocumentFile.fromTreeUri(context, Uri.parse(syncDirUriString))?.also { root ->
-                    synchronized(streamCacheLock) {
-                        streamRootCache[syncDirUriString] = root
-                    }
-                }
-            } catch (_: Exception) {
-                null
-            }
-        }
-
-        /**
-         * On device storage the document id is the path of the file, so the document can be addressed
-         * directly. Otherwise each folder on the way must be listed, one query per file in it.
-         */
-        private fun findByDocumentId(context: Context, root: DocumentFile, relPath: String): DocumentFile? {
-            if (EXTERNAL_STORAGE_AUTHORITY != root.uri.authority)
-                return null
-            return try {
-                val rootId = DocumentsContract.getTreeDocumentId(root.uri)
-                val separator = if (rootId.endsWith(":")) "" else "/"
-                val uri = DocumentsContract.buildDocumentUriUsingTree(root.uri, "$rootId$separator$relPath")
-                DocumentFile.fromSingleUri(context, uri)?.takeIf { it.isFile }
-            } catch (_: Exception) {
-                null
-            }
-        }
-
-        private fun findStreamDocFile(context: Context, streamPath: String): DocumentFile? {
-            val normalizedPath = normalizeStreamPath(streamPath)
-            val relPath = normalizedPath.removePrefix(STREAM_PATH_PREFIX).trimStart('/')
-                .substringBefore(ARC_SEPARATOR)
-            if (relPath.isEmpty())
-                return null
-            val root = getSyncRoot(context) ?: return null
-            findByDocumentId(context, root, relPath)?.let { return it }
-            fun resolve(relativePath: String): DocumentFile? {
-                var current: DocumentFile? = root
-                for (segment in relativePath.split('/')) {
-                    if (segment.isEmpty())
-                        continue
-                    current = current?.findFile(segment)
-                    if (current == null)
-                        return null
-                }
-                return current
-            }
-
-            resolve(relPath)?.let { return it }
-            if (relPath.startsWith("files/")) {
-                val trimmed = relPath.removePrefix("files/")
-                resolve(trimmed)?.let {
-                    log.verbose("findStreamDocFile(): resolved fallback path for $normalizedPath via $trimmed")
-                    return it
-                }
-            }
-            log.warn("findStreamDocFile(): could not resolve stream path $normalizedPath in the sync folder")
-            return null
         }
     }
 }

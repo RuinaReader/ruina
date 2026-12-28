@@ -24,6 +24,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.library.SyncFolderRules
+import org.eu.nl.syu.yareader.library.getReadableUri
 import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.library.updateBookInfo
 import org.eu.nl.syu.yareader.models.BookInfo

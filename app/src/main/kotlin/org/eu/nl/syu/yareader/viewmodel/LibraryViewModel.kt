@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import org.eu.nl.syu.yareader.library.BookDeleteResult
+import org.eu.nl.syu.yareader.library.deleteBookFile
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.library.LibraryProcessingService
@@ -49,7 +51,6 @@ import org.eu.nl.syu.yareader.library.SeriesSuggestion
 import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.library.detectEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.reader.Bookmark
@@ -580,10 +581,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             for (book in books) {
                 val result = book.deleteBookFile(appContext)
                 when (result) {
-                    FileInfo.DeleteResult.SUCCESS, FileInfo.DeleteResult.NOT_SYNC_FILE_SKIPPED -> {
+                    BookDeleteResult.SUCCESS, BookDeleteResult.NOT_SYNC_FILE_SKIPPED -> {
                         deletedBooks.add(book)
                     }
-                    FileInfo.DeleteResult.MOVE_FAILED -> {
+                    BookDeleteResult.MOVE_FAILED -> {
                         moveFailed.add(book)
                     }
                 }

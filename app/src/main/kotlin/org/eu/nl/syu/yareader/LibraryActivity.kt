@@ -149,6 +149,9 @@ import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.image.ImageExporter
 import org.eu.nl.syu.yareader.image.engineFolders
 import org.eu.nl.syu.yareader.library.detectEncryption
+import org.eu.nl.syu.yareader.library.getReadableUri
+import org.eu.nl.syu.yareader.library.isBookFileAvailable
+import org.eu.nl.syu.yareader.library.isBookFileExists
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
@@ -1032,7 +1035,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     bookTapAction = tapAction,
                                     onOpenBook = { bookInfo ->
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "event=openBook")
-                                        if (bookInfo.isGhostBook(this@LibraryActivity)) {
+                                        if (!bookInfo.isBookFileExists(this@LibraryActivity)) {
                                             libraryViewModel.showMissingBook(bookInfo)
                                         } else {
                                             openBookInReaderRoute(bookInfo, navController)
@@ -1265,7 +1268,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 onBack = { navController.popBackStack() },
                                 onAction = { action = it },
                                 onOpenBook = { book ->
-                                    if (book.isGhostBook(this@LibraryActivity)) {
+                                    if (!book.isBookFileExists(this@LibraryActivity)) {
                                         libraryViewModel.showMissingBook(book)
                                     } else {
                                         openBookInReaderRoute(book, navController)

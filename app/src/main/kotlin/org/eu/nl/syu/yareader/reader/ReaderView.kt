@@ -85,6 +85,7 @@ import org.eu.nl.syu.yareader.image.BitmapAllocator
 import org.eu.nl.syu.yareader.image.BitmapTarget
 import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.image.bitmap
+import org.eu.nl.syu.yareader.library.isBookFileExists
 import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.library.updateBookInfo
 import org.eu.nl.syu.yareader.models.BookInfo

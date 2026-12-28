@@ -43,6 +43,7 @@ import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.engine.EngineInput
 import org.eu.nl.syu.yareader.engine.ReaderEngine
 import org.eu.nl.syu.yareader.library.getBookCoverData
+import org.eu.nl.syu.yareader.library.getReadableUri
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
