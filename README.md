@@ -1,4 +1,9 @@
-# Ruina
+<h1 align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/banner-still.svg">
+    <img src="docs/images/banner.svg" alt="Ruina" width="520">
+  </picture>
+</h1>
 
 Ruina is an open-source Android e-book reader built on [crengine-ng](https://gitlab.com/coolreader-ng/crengine-ng) for document rendering, with [changes of its own](vendor/README.md). It was called YAReader until December 2026, and started as a fork of lxreader, which itself traces back to CoolReader (see [CONTRIBUTORS.md](CONTRIBUTORS.md)).
 
@@ -8,6 +13,7 @@ Ruina is an open-source Android e-book reader built on [crengine-ng](https://git
 - Reader features include font switching, hyphenation, bookmarks, contents navigation, page animations, and text selection
 - Library, recent books, search, filtering, and audiobook-related screens
 - Optional built-in file manager in the default and F-Droid variants
+- 18 app icons to choose from
 - Sync of books and reading progress between your devices, without an account: see the [guide](docs/device-sync.md)
 
 ## Downloads
@@ -25,6 +31,7 @@ Build, test, and local CI instructions can be found in [`BUILDING.md`](BUILDING.
 ## Credits
 
 - [`CONTRIBUTORS.md`](CONTRIBUTORS.md) lists contributors and maintainers
+- The logo, the icons and the banner were drawn by [Comodinoh](https://github.com/Comodinoh)
 
 ## License
 

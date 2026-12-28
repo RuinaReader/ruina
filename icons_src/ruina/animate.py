@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Makes the banners move: the ribbon waves, the star twinkles and the loose corner floats.
+"""Makes the banners move: the ribbon waves, everything else stays where it is, as in the app.
 
-Usage: animate.py [name...]    all of them without a name. Writes banner-animated/ruina-banner-<name>.svg
+Usage: animate.py [name...]    all of them without a name. Writes banner-animated/ruina-banner-<name>.svg,
+and one with -still for people who have turned animations off. Those of Midnight are in docs/images, for the README.
 The motion is in the SVG itself, without scripts, so it also plays as an image on a web page.
 """
 import math
@@ -34,45 +35,26 @@ def wave(d):
     return f'<animate attributeName="d" dur="{WAVE}s" repeatCount="indefinite" values="{";".join(shapes)}"/>'
 
 
-def smooth(count):
-    return f'calcMode="spline" keySplines="{";".join([".45 0 .55 1"] * count)}"'
-
-
-FLOAT = f'<animateTransform attributeName="transform" type="translate" dur="3.5s" repeatCount="indefinite" {smooth(2)} values="0 0;.5 -1.5;0 0"/>'
-STAR = (
-    '<g transform="translate(28 71.4)"><g>'
-    f'<animateTransform attributeName="transform" type="scale" dur="3.5s" repeatCount="indefinite" {smooth(4)} keyTimes="0;.12;.24;.36;1" values="1;1.16;.94;1;1"/>'
-    '<g transform="translate(-28 -71.4)">'
-)
-
-
 def animate(text):
+    # Without the background: the outline of the drawing is enough on any page
+    text = re.sub(r'<rect [^>]*/>', "", text, count=1).replace('viewBox="0 0 280 108"', 'viewBox="16 18 250 74"')
     head, body, tail = re.fullmatch(r"(.*?<g transform=\"translate\(3 0\)\">)(.*)(</g></svg>\s*)", text, re.S).groups()
-    out = [head]
+    still, moving = [head], [head]
     mark = False
     for path in re.findall(r"<path[^>]*/>", body):
         d = re.search(r' d="([^"]+)"', path)[1]
-        first = NUMBERS.search(d)
-        x, y = float(first[1]), float(first[2])
-        # First comes the ribbon with the name on it, then the mark
+        # First comes the ribbon with the name on it, then the book, which stays where it is
         mark = mark or d.startswith("M50.85,36.04")
-        xs = [float(m[1]) for m in NUMBERS.finditer(d)]
-        ys = [float(m[2]) for m in NUMBERS.finditer(d)]
-        if not mark:
-            out.append(path[:-2] + ">" + wave(d) + "</path>")
-        elif min(xs) > 70 and max(ys) < 51 and max(xs) > 87.5:
-            out.append("<g>" + FLOAT + path + "</g>")
-        elif max(xs) < 38 and min(ys) > 55 and min(xs) < 20:
-            out.append(STAR + path + "</g></g></g>")
-        else:
-            out.append(path)
-    return "".join(out) + tail
+        still.append(path)
+        moving.append(path if mark else path[:-2] + ">" + wave(d) + "</path>")
+    return "".join(still) + tail, "".join(moving) + tail
 
 
 names = sys.argv[1:] or [f.stem.removeprefix("ruina-banner-") for f in sorted((HERE / "banner").glob("*.svg"))]
 OUT.mkdir(exist_ok=True)
 for name in names:
     source = HERE / f"banner/ruina-banner-{name}.svg"
-    target = OUT / source.name
-    target.write_text(animate(source.read_text()))
-    print(f"{name}: {target.stat().st_size // 1024} KB")
+    still, moving = animate(source.read_text())
+    (OUT / f"{source.stem}-still.svg").write_text(still)
+    (OUT / source.name).write_text(moving)
+    print(f"{name}: {len(moving) // 1024} KB")
