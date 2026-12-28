@@ -26,7 +26,6 @@
 package org.eu.nl.syu.yareader.db
 
 import android.content.ContentValues
-import android.content.Context
 import android.database.Cursor
 import android.database.DatabaseUtils
 import android.database.SQLException
@@ -38,7 +37,6 @@ import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.image.CoverImageUtils
-import org.eu.nl.syu.yareader.library.isBookFileExists
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -57,10 +55,9 @@ import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.AudiobookProgress
 import java.io.Closeable
 import java.util.regex.Pattern
-import java.io.File
 
 
-class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : Closeable {
+class DBWrapper(private val db: SQLiteDatabase) : Closeable {
 
     private var mDirectoryInsertStmt: SQLiteStatement? = null
     private var mSeriesInsertStmt: SQLiteStatement? = null
@@ -788,33 +785,32 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     }
 
     /**
-     * Records which books have lost their file and which ones have it again.
+     * Records which books have lost their file and which ones have it again. A book that has another address by now
+     * was moved in the meantime, and nobody has looked for it there.
      *
-     * @param foundPaths all books that are in the sync folder now, as "stream:/..."
      * @return how many books have changed
      */
-    fun updateMissingBooks(foundPaths: Set<String>): Int {
+    fun recordMissingBooks(changes: List<MissingChange>): Int {
+        if (changes.isEmpty()) return 0
         var changed = 0
-        for (book in loadBookList(DBService.BooksSorting(), DBService.BookFilters()).orEmpty()) {
-            val address = book.fileInfo.address ?: continue
-            val isInSyncFolder = address.isInLibrary
-            val isListed = address.file.toNormalText() in foundPaths
-            // Outside of that folder a file may only be out of reach: there it counts as lost if its own
-            // folder can be read. Looking again is slow, so it is only done for a book that would get lost now.
-            if (!isListed && isInSyncFolder && book.isFileMissing) continue
-            if (!isListed && !isInSyncFolder && !book.isFileMissing && !isGoneFromItsFolder(book)) continue
-            val isFound = isListed || book.isBookFileExists(context)
-            if (isFound != book.isFileMissing) continue
-            val id = book.id ?: continue
-            if (if (isFound) clearBookMissing(id) else markBookMissing(id)) changed++
+        db.beginTransaction()
+        try {
+            for (change in changes) {
+                changed += db.update(
+                    DBContract.BookTable.TABLE_NAME,
+                    ContentValues().apply { put(DBContract.BookTable.COLUMN_NAME_FILE_MISSING, if (change.isMissing) 1 else 0) },
+                    "${BaseColumns._ID}=? AND ${DBContract.BookTable.COLUMN_NAME_FILEPATH}=?",
+                    arrayOf("${change.bookId}", change.address)
+                )
+            }
+            db.setTransactionSuccessful()
+        } catch (e: Exception) {
+            log.error("recordMissingBooks() failed", e)
+            changed = 0
+        } finally {
+            db.endTransaction()
         }
         return changed
-    }
-
-    private fun isGoneFromItsFolder(book: BookInfo): Boolean {
-        val place = book.fileInfo.address?.place as? BookAddress.Place.OnDevice ?: return false
-        val file = File(place.path)
-        return !file.exists() && file.parentFile?.canRead() == true
     }
 
     fun portBookInfo(sourceBookId: Long, targetBookId: Long): Boolean {

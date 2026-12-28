@@ -52,7 +52,7 @@ class DatabaseTest {
 
     private fun open() {
         db = DBOpenHelper(context).writableDatabase
-        books = DBWrapper(db, context)
+        books = DBWrapper(db)
     }
 
     @After

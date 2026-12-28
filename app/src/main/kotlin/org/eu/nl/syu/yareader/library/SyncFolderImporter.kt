@@ -26,14 +26,16 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitFindBooksByFingerprint
 import org.eu.nl.syu.yareader.db.awaitLoadBookPaths
+import org.eu.nl.syu.yareader.db.awaitRecordMissingBooks
 import org.eu.nl.syu.yareader.db.awaitSaveBookCoverData
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
-import org.eu.nl.syu.yareader.db.awaitUpdateMissingBooks
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
@@ -129,9 +131,14 @@ class SyncFolderImporter(
             docView?.let { BackgroundThread.await { it.recycle() } }
         }
         // An empty folder is more likely to be the wrong one than one where everything was deleted
-        val missingChanged = if (scan.isComplete && files.isNotEmpty()) dbServiceAccessor.awaitUpdateMissingBooks(files.keys.mapTo(HashSet()) { it.toText() }) else 0
+        val missingChanged = if (scan.isComplete && files.isNotEmpty()) updateMissingBooks(files.keys) else 0
         if (missingChanged > 0) log.info("$missingChanged books have lost their file or have it again")
         return Result(scan.isComplete, false, missingChanged, SyncFolderScanner.signatureOf(treeUri, scan.books))
+    }
+
+    private suspend fun updateMissingBooks(found: Set<BookAddress>): Int {
+        val books = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+        return dbServiceAccessor.awaitRecordMissingBooks(findMissingChanges(context, books, found))
     }
 
     private suspend fun importBook(

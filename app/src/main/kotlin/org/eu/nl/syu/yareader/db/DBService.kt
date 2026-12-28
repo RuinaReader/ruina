@@ -260,7 +260,7 @@ class DBService : AbstractService("db") {
                 synchronized(mLocker) {
                     try {
                         val db = mDBHelper!!.writableDatabase
-                        mDB = DBWrapper(db, this@DBService)
+                        mDB = DBWrapper(db)
                         mOpened = true
                     } catch (e: SQLException) {
                         log.error("Failed to open database", e)
@@ -1146,18 +1146,18 @@ class DBService : AbstractService("db") {
         })
     }
 
-    fun updateMissingBooks(foundPaths: Set<String>, callback: StringResultCallback? = null, callerQueue: TaskQueue) {
+    fun recordMissingBooks(changes: List<MissingChange>, callback: StringResultCallback? = null, callerQueue: TaskQueue) {
         var result = 0
-        postTask(object : AbstractTask("updateMissingBooks") {
+        postTask(object : AbstractTask("recordMissingBooks") {
             override fun work() {
                 synchronized(mLocker) {
-                    mDB?.let { result = it.updateMissingBooks(foundPaths) }
+                    mDB?.let { result = it.recordMissingBooks(changes) }
                         ?: throw RuntimeException("Database connection is null")
                 }
             }
         })
         callback?.let {
-            postTask(object : AbstractTask("updateMissingBooks.result") {
+            postTask(object : AbstractTask("recordMissingBooks.result") {
                 override fun work() {
                     sendTask(callerQueue) { it.onResult(result.toString()) }
                 }

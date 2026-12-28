@@ -27,6 +27,7 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.eu.nl.syu.yareader.db.DBOpenHelper
+import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBWrapper
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -61,7 +62,7 @@ class BookFilesTest {
         own.listFiles()?.forEach { it.delete() }
         context.deleteDatabase(DBOpenHelper.DATABASE_NAME)
         db = DBOpenHelper(context).writableDatabase
-        books = DBWrapper(db, context)
+        books = DBWrapper(db)
     }
 
     @After
@@ -279,39 +280,52 @@ class BookFilesTest {
     @Test
     fun missingBooks() {
         fun isMissing() = books.findBooks(BookInfo().apply { fileInfo.fingerprint = "fingerprint" })!!.single().isFileMissing
+        fun update(vararg found: String): Int {
+            val all = books.loadBookList(DBService.BooksSorting(), DBService.BookFilters())!!
+            return books.recordMissingBooks(findMissingChanges(context, all, found.mapTo(HashSet(), BookAddress::inLibrary)))
+        }
         val file = File(outside, "book.epub").apply { writeBytes(BYTES) }
 
         fromLibrary("stream:/files/book.epub", "stream:/files", "book.epub")
-        assertEquals(1, books.updateMissingBooks(setOf("stream:/files/other.epub")))
+        assertEquals(1, update("files/other.epub"))
         assertTrue(isMissing())
-        assertEquals(0, books.updateMissingBooks(setOf("stream:/files/other.epub")))
-        assertEquals(1, books.updateMissingBooks(setOf("stream:/files/book.epub")))
+        assertEquals(0, update("files/other.epub"))
+        assertEquals(1, update("files/book.epub"))
         assertFalse(isMissing())
 
         db.execSQL("DELETE FROM book")
         fromLibrary("/stream:/files/book.epub", "stream:/files", "book.epub")
-        assertEquals(1, books.updateMissingBooks(emptySet()))
-        assertEquals(1, books.updateMissingBooks(setOf("stream:/files/book.epub")))
+        assertEquals(1, update())
+        assertEquals(1, update("files/book.epub"))
         assertFalse(isMissing())
 
         db.execSQL("DELETE FROM book")
         fromLibrary("stream:/files/pack.zip@/one.fb2", "", "one.fb2")
-        assertEquals(0, books.updateMissingBooks(setOf("stream:/files/pack.zip")))
+        assertEquals(0, update("files/pack.zip"))
         assertFalse(isMissing())
 
         db.execSQL("DELETE FROM book")
         fromLibrary(file.path, outside.path, "book.epub")
-        assertEquals(0, books.updateMissingBooks(emptySet()))
+        assertEquals(0, update())
         file.delete()
-        assertEquals(1, books.updateMissingBooks(emptySet()))
+        assertEquals(1, update())
         assertTrue(isMissing())
         file.writeBytes(BYTES)
-        assertEquals(1, books.updateMissingBooks(emptySet()))
+        assertEquals(1, update())
         assertFalse(isMissing())
         // Its folder is gone too, as with an ejected card: nothing is known about the book
         outside.deleteRecursively()
-        assertEquals(0, books.updateMissingBooks(emptySet()))
+        assertEquals(0, update())
         assertFalse(isMissing())
+    }
+
+    @Test
+    fun aBookThatWasMovedMeanwhileIsNotMissing() {
+        val book = fromLibrary("stream:/files/book.epub", "stream:/files", "book.epub")
+        val changes = findMissingChanges(context, listOf(book), setOf(BookAddress.inLibrary("files/other.epub")))
+        assertEquals(listOf(true), changes.map { it.isMissing })
+        assertTrue(books.updateBookPathByFingerprint("fingerprint", "stream:/files/moved.epub", "stream:/files", "moved.epub"))
+        assertEquals(0, books.recordMissingBooks(changes))
     }
 
     private companion object {

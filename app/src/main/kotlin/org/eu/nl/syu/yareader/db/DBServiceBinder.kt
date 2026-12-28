@@ -128,8 +128,8 @@ class DBServiceBinder(val service: DBService) : Binder() {
         service.loadMissingBooks(callback, callerQueue())
     }
 
-    fun updateMissingBooks(foundPaths: Set<String>, callback: DBService.StringResultCallback? = null) {
-        service.updateMissingBooks(foundPaths, callback, callerQueue())
+    fun recordMissingBooks(changes: List<MissingChange>, callback: DBService.StringResultCallback? = null) {
+        service.recordMissingBooks(changes, callback, callerQueue())
     }
 
     fun updateBookPathByFingerprint(

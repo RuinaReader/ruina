@@ -367,9 +367,9 @@ suspend fun DBServiceAccessor.awaitLoadMissingBooks(): List<BookInfo> =
         })
     }
 
-suspend fun DBServiceAccessor.awaitUpdateMissingBooks(foundPaths: Set<String>): Int =
+suspend fun DBServiceAccessor.awaitRecordMissingBooks(changes: List<MissingChange>): Int =
     awaitResult { binder, continuation ->
-        binder.updateMissingBooks(foundPaths, object : DBService.StringResultCallback {
+        binder.recordMissingBooks(changes, object : DBService.StringResultCallback {
             override fun onResult(result: String) {
                 resumeIfActive(continuation, result.toIntOrNull() ?: 0)
             }
