@@ -23,6 +23,9 @@ import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AndroidLogging
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.library.RemovedBooks
+import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
+import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 
 /** Runs before every activity and service, and gives the shared code its Android parts. */
 class RuinaApplication : Application() {
@@ -33,5 +36,9 @@ class RuinaApplication : Application() {
         // Must stay cheap: this only names the engine. Its library is loaded later, on the engine's thread
         ReaderEngines.active = activeReaderEngine
         GenresCollection.setLanguage(getString(R.string.genre_names_language))
+        RemovedBooks.listener = { database, books ->
+            LastBookSnapshot.forget(this, books)
+            books.forEach { BookOverviewCache.forget(database, it) }
+        }
     }
 }

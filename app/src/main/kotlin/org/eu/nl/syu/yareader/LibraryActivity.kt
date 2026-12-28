@@ -149,6 +149,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.isEncrypted
+import org.eu.nl.syu.yareader.models.normalizeSeriesName
 import org.eu.nl.syu.yareader.navigation.AppNavigationEvent
 import org.eu.nl.syu.yareader.navigation.LibraryLaunchSource
 import org.eu.nl.syu.yareader.navigation.LibraryReturnTarget
@@ -195,7 +196,6 @@ import org.eu.nl.syu.yareader.ui.screens.library.LibraryScreen
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookRoute
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookScreen
 import org.eu.nl.syu.yareader.ui.screens.library.groupBooksBySeries
-import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesAction
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesActionDialogs
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewRoute

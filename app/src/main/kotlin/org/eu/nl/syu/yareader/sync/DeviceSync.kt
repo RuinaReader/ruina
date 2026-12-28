@@ -56,12 +56,11 @@ import org.eu.nl.syu.yareader.db.awaitLoadSeriesIcons
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRestoreReadingInfo
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
+import org.eu.nl.syu.yareader.library.RemovedBooks
 import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
-import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
-import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
-import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
+import org.eu.nl.syu.yareader.models.normalizeSeriesName
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -477,7 +476,7 @@ object DeviceSync {
                     // Its file may still be on the way out, or it is one that isn't shared
                     !book.isFileMissing -> merged = merged.copy(removed = local.removed)
                     (!hasReadingData && answer == null) || (answer != null && answer.deviceId != before.device) -> {
-                        removeHere(context, database, copies)
+                        removeHere(database, copies)
                         known[fingerprint] = BookState(fileName = facts.fileName, about = Stamped(About(title = facts.about.title)), removed = merged.removed)
                         records.remove(fingerprint)
                         changed++
@@ -597,10 +596,9 @@ object DeviceSync {
 
     private fun isFar(a: Place, b: Place?) = b == null || !SyncMerge.isNearby(a, b)
 
-    private suspend fun removeHere(context: Context, database: DBServiceAccessor, books: List<BookInfo>) {
+    private suspend fun removeHere(database: DBServiceAccessor, books: List<BookInfo>) {
         database.awaitRemoveMultipleBookInfo(books)
-        LastBookSnapshot.forget(context, books)
-        books.forEach { BookOverviewCache.forget(database, it) }
+        RemovedBooks.listener(database, books)
     }
 
     private fun openStore(context: Context): SyncStore? = SyncFolder.uri(context)?.let { SyncStore.open(context, it) }

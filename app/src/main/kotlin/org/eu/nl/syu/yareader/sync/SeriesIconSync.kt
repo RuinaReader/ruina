@@ -26,7 +26,7 @@ import org.eu.nl.syu.yareader.db.awaitLoadSeriesPicture
 import org.eu.nl.syu.yareader.db.awaitSaveSeriesIcon
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.SeriesIcon
-import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
+import org.eu.nl.syu.yareader.models.normalizeSeriesName
 import java.io.IOException
 import java.security.MessageDigest
 

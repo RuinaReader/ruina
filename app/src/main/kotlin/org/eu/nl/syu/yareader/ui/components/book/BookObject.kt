@@ -74,8 +74,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.bookCoverFallbackBackgroundArgb
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackBackgroundArgb
 import kotlin.coroutines.resume
 import kotlin.math.cos
 import kotlin.math.roundToInt

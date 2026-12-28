@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.models.normalizeSeriesName
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.book.SHELF_RATIO
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook

@@ -118,6 +118,7 @@ import org.eu.nl.syu.yareader.image.PictureLoader
 import org.eu.nl.syu.yareader.library.SeriesDetector
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.SeriesIcon
+import org.eu.nl.syu.yareader.models.normalizeSeriesName
 import org.eu.nl.syu.yareader.ui.components.Choice
 import org.eu.nl.syu.yareader.ui.components.ChoiceBlock
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook

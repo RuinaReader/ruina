@@ -33,16 +33,13 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.audio.naturalCompare
+import org.eu.nl.syu.yareader.models.normalizeSeriesName
 import kotlin.math.roundToInt
 
 internal data class SeriesProgress(
     val percentHundredths: Int,
     val isPageBased: Boolean
 )
-
-internal fun normalizeSeriesName(series: String?): String {
-    return series?.trim().orEmpty()
-}
 
 /**
  * Groups books by series name and returns them sorted by series number

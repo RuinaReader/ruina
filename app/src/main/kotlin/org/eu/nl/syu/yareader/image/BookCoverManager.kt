@@ -46,9 +46,6 @@ import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.db.awaitLoadSeriesPicture
-import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackBackgroundArgb
-import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackForegroundArgb
-import org.eu.nl.syu.yareader.ui.screens.library.bookCoverFallbackGlyph
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
