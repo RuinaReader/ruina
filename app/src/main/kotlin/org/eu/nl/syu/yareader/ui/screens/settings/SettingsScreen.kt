@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.util.Locale
+import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
@@ -135,6 +136,7 @@ sealed class SettingsSubScreen(val key: String) {
     object General : SettingsSubScreen("general")
     object Appearance : SettingsSubScreen("appearance")
     object Home : SettingsSubScreen("home")
+    object Icon : SettingsSubScreen("icon")
     object Controls : SettingsSubScreen("controls")
     object BackupRestore : SettingsSubScreen("backup")
     object ExportReadingInfo : SettingsSubScreen("export")
@@ -155,7 +157,7 @@ sealed class SettingsSubScreen(val key: String) {
 
     companion object {
         private val all by lazy {
-            listOf(Main, General, Appearance, Home, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, Debug, GenericFonts, KeyActions, Rendering, TTS, Extensions) +
+            listOf(Main, General, Appearance, Home, Icon, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, Debug, GenericFonts, KeyActions, Rendering, TTS, Extensions) +
                 SettingsManager.PressOrTapType.entries.map(::TapActions)
         }
 
@@ -226,6 +228,7 @@ fun SettingsScreen(
                 is SettingsSubScreen.General -> GeneralSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.Appearance -> AppearanceSettings(viewModel, showIncognitoStrip, ::navigateTo, ::goBack)
                 is SettingsSubScreen.Home -> HomeSettings(viewModel, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.Icon -> AppIconSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.Controls -> ControlsSettings(viewModel, showIncognitoStrip, ::navigateTo, ::goBack)
                 is SettingsSubScreen.BackupRestore -> if (isReviewing) {
                     ReadingInfoImportReviewScreen(viewModel, showIncognitoStrip, ::goBack)
@@ -447,6 +450,7 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
         entry(stringResource(R.string.interface_theme), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(R.string.theme_color_palette), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(R.string.theme_seed_color), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(R.string.app_icon), stringResource(R.string.app_icon_summary), SettingsSubScreen.Icon, appearance),
         entry(stringResource(R.string.interface_language), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(R.string.night_mode), SettingsSubScreen.Appearance, appearance),
         entry(stringResource(R.string.toolbar_position), SettingsSubScreen.Appearance, appearance),
@@ -689,6 +693,13 @@ private fun AppearanceSettings(
                 title = stringResource(R.string.home_customize),
                 summary = stringResource(R.string.home_customize_summary),
                 onClick = { onNavigate(SettingsSubScreen.Home) }
+            )
+
+            ClickablePreference(
+                title = stringResource(R.string.app_icon),
+                summary = stringResource(AppIcon.of(properties.getProperty(PropNames.App.APP_ICON)).title),
+                isHighlighted = true,
+                onClick = { onNavigate(SettingsSubScreen.Icon) }
             )
 
             ListPreference(

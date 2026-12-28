@@ -36,7 +36,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.eu.nl.syu.yareader.StartupActivity
+import org.eu.nl.syu.yareader.MainActivity
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudioMediaIdCodec
 import org.eu.nl.syu.yareader.audio.AudiobookProgress
@@ -62,7 +62,7 @@ class AudioPlaybackService : MediaSessionService() {
         built.addListener(listener)
         player = built
         val openApp = PendingIntent.getActivity(
-            this, 0, Intent(this, StartupActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+            this, 0, Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         session = MediaSession.Builder(this, built)

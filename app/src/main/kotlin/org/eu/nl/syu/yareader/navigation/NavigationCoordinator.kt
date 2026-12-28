@@ -22,7 +22,7 @@ import android.app.Activity
 import android.content.Intent
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.LibraryActivity
-import org.eu.nl.syu.yareader.StartupActivity
+import org.eu.nl.syu.yareader.MainActivity
 import org.eu.nl.syu.yareader.core.SRLog
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -63,7 +63,7 @@ sealed interface AppNavigationEvent {
 
 /**
  * Single navigation boundary for app-level activity routing.
- * Primary host flow is StartupActivity -> LibraryActivity.
+ * Primary host flow is MainActivity -> LibraryActivity.
  * All cross-activity navigation goes through this object.
  */
 object NavigationCoordinator {
@@ -87,7 +87,7 @@ object NavigationCoordinator {
         recordTrace(fromName, event)
         when (event) {
             is AppNavigationEvent.OpenLibrary -> {
-                from.startActivity(Intent(from, StartupActivity::class.java).apply {
+                from.startActivity(Intent(from, MainActivity::class.java).apply {
                     setPackage(from.packageName)
                     putExtra(EXTRA_NAV_ORIGIN, NAV_ORIGIN_COORDINATOR)
                     putExtra(LibraryActivity.EXTRA_PAGE_NO, event.pageNo)

@@ -33,6 +33,7 @@ package org.eu.nl.syu.yareader
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.app.ActivityManager
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -42,6 +43,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -119,6 +121,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
+import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.helpers.ActivityControl
@@ -268,6 +271,12 @@ open class LibraryActivity : AppCompatActivity() {
     private val libraryViewModel: LibraryViewModel by viewModels()
     private val readerViewModel: ReaderViewModel by viewModels()
     private var mSettingsManager: SettingsManager? = null
+
+    /** The app is already open below this one, which closes again at once and leaves everything as it is. */
+    protected var isSecondStart = false
+
+    // The chosen icon, as soon as the settings are there
+    private var mAppIcon: AppIcon? = null
     private val settings: SRProperties
         get() = viewModel.settings.value
 
@@ -544,6 +553,11 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         log.debug("onCreate()")
+        if (isSecondStart) {
+            super.onCreate(savedInstanceState)
+            finish()
+            return
+        }
 
         DynamicColors.applyToActivityIfAvailable(this)
 
@@ -676,6 +690,13 @@ open class LibraryActivity : AppCompatActivity() {
                 settingsEditorState.getProperty(PropNames.App.CUSTOM_SEED_COLOR)
                     ?: settingsState.getProperty(PropNames.App.CUSTOM_SEED_COLOR)
                     ?: "FF000000"
+            val appIconCode = settingsEditorState.getProperty(PropNames.App.APP_ICON) ?: settingsState.getProperty(PropNames.App.APP_ICON)
+            val appIcon = AppIcon.of(appIconCode)
+            LaunchedEffect(appIconCode) {
+                if (appIconCode == null) return@LaunchedEffect
+                mAppIcon = appIcon
+                showIconInRecents(appIcon)
+            }
             log.debug("setContent: theme=$theme, themeColorCode=$themeColorCode, composeFullscreen=$composeFullscreen")
             val navController = rememberNavController()
             val screenEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
@@ -900,7 +921,8 @@ open class LibraryActivity : AppCompatActivity() {
                 themeMode = theme,
                 themeColorCode = themeColorCode,
                 customSeedHex = customSeedHex,
-                bookTint = bookTint
+                bookTint = bookTint,
+                appIcon = appIcon
             ) {
                 val missingBook by libraryViewModel.missingBook.collectAsState()
                 val libraryBooks by libraryViewModel.allBooks.collectAsState()
@@ -2292,6 +2314,10 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         log.debug("onDestroy()")
+        if (isSecondStart) {
+            super.onDestroy()
+            return
+        }
         mStartupOpening?.remove()
         mStartupOpening = null
         detachReaderRouteNativeHost()
@@ -3524,6 +3550,13 @@ open class LibraryActivity : AppCompatActivity() {
         }
     }
 
+    /** Without this, the list of recent apps shows the default icon. */
+    private fun showIconInRecents(icon: AppIcon) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        @Suppress("DEPRECATION") // What came after it needs Android 13
+        setTaskDescription(ActivityManager.TaskDescription(getString(R.string.app_name), icon.icon))
+    }
+
     /** Keeps a picture of the open page: the next start begins with it. */
     private fun rememberLastPage() {
         val readerView = mRouteReaderView ?: return
@@ -3568,6 +3601,22 @@ open class LibraryActivity : AppCompatActivity() {
     override fun onPause() {
         if (mReaderNavController?.currentDestination?.hasRoute<ReaderRoute>() == true) rememberLastPage()
         super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && isLeft()) mAppIcon?.apply(this)
+    }
+
+    /**
+     * If the user went somewhere else. Not if the screen went off, or if a page of another app is open on top of this one.
+     * Only then can the icon be changed: Android closes an app that was opened with an icon that is gone.
+     */
+    private fun isLeft(): Boolean {
+        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return false
+        val task = getSystemService(ActivityManager::class.java)?.appTasks?.mapNotNull { it.taskInfo }
+            ?.firstOrNull { @Suppress("DEPRECATION") it.id == taskId || it.persistentId == taskId }
+        return task == null || task.topActivity?.packageName == packageName
     }
 
     private fun setCurrentBook(path: String) {
