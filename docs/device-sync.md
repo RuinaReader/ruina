@@ -13,6 +13,8 @@ Ruina doesn't go online. Another app keeps one folder the same on all devices, a
 
 Any app that keeps folders the same can do this. This guide uses [Syncthing](https://syncthing.net), which has no server in between: the files go straight from one device to another. Two devices therefore have to be switched on and connected at the same time for a while. A computer that is often on makes this easier, because it passes changes on.
 
+We are thinking about sync without a second app: see the [plan](sync-plan.md).
+
 ## Setting it up
 
 **Before you begin**, save what you have read on each device: *Settings → Backup & Restore → Export reading info*.
