@@ -1,0 +1,53 @@
+nosys-epub-phone1x lib=nosys book=epub size=1080x1920 density=1
+nosys-epub-phone275 lib=nosys book=epub size=1080x2400 density=2.75
+nosys-epub-land1x lib=nosys book=epub size=1920x1080 density=1
+nosys-epub-land1x-onepage lib=nosys book=epub size=1920x1080 density=1 pages=1
+nosys-epub-wide2x lib=nosys book=epub size=2560x1600 density=2 wide=1 pages=2
+nosys-epub-size40 lib=nosys book=epub size=1080x2400 density=2.75 fontsize=40
+nosys-epub-nostyles lib=nosys book=epub size=1080x2400 density=2.75 styles=0
+nosys-epub-legacy lib=nosys book=epub size=1080x2400 density=2.75 dom=0 flags=0
+nosys-epub-flags0 lib=nosys book=epub size=1080x2400 density=2.75 flags=0
+nosys-epub-garamond lib=nosys book=epub size=1080x2400 density=2.75 font=EB_Garamond
+nosys-epub-size54 lib=nosys book=epub size=1080x2400 density=2.75 fontsize=54
+nosys-epub-control-size55 lib=nosys book=epub size=1080x2400 density=2.75 fontsize=55
+nosys-epub-pixels lib=nosys book=epub size=1080x2400 density=2.75 pixels=0,1,2,3,4,18,19,50,120,250
+nosys-fb2-phone1x lib=nosys book=fb2 size=1080x1920 density=1
+nosys-fb2-phone275 lib=nosys book=fb2 size=1080x2400 density=2.75
+nosys-fb2-land1x lib=nosys book=fb2 size=1920x1080 density=1
+nosys-fb2-land1x-onepage lib=nosys book=fb2 size=1920x1080 density=1 pages=1
+nosys-fb2-wide2x lib=nosys book=fb2 size=2560x1600 density=2 wide=1 pages=2
+nosys-fb2-size40 lib=nosys book=fb2 size=1080x2400 density=2.75 fontsize=40
+nosys-fb2-nostyles lib=nosys book=fb2 size=1080x2400 density=2.75 styles=0
+nosys-fb2-legacy lib=nosys book=fb2 size=1080x2400 density=2.75 dom=0 flags=0
+nosys-fb2-flags0 lib=nosys book=fb2 size=1080x2400 density=2.75 flags=0
+nosys-fb2-garamond lib=nosys book=fb2 size=1080x2400 density=2.75 font=EB_Garamond
+nosys-fb2-size54 lib=nosys book=fb2 size=1080x2400 density=2.75 fontsize=54
+nosys-fb2-control-size55 lib=nosys book=fb2 size=1080x2400 density=2.75 fontsize=55
+nosys-fb2-pixels lib=nosys book=fb2 size=1080x2400 density=2.75 pixels=0,1,2,3,4,18,19,50,120,250
+sys-epub-phone1x lib=sys book=epub size=1080x1920 density=1
+sys-epub-phone275 lib=sys book=epub size=1080x2400 density=2.75
+sys-epub-land1x lib=sys book=epub size=1920x1080 density=1
+sys-epub-land1x-onepage lib=sys book=epub size=1920x1080 density=1 pages=1
+sys-epub-wide2x lib=sys book=epub size=2560x1600 density=2 wide=1 pages=2
+sys-epub-size40 lib=sys book=epub size=1080x2400 density=2.75 fontsize=40
+sys-epub-nostyles lib=sys book=epub size=1080x2400 density=2.75 styles=0
+sys-epub-legacy lib=sys book=epub size=1080x2400 density=2.75 dom=0 flags=0
+sys-epub-flags0 lib=sys book=epub size=1080x2400 density=2.75 flags=0
+sys-epub-garamond lib=sys book=epub size=1080x2400 density=2.75 font=EB_Garamond
+sys-epub-size54 lib=sys book=epub size=1080x2400 density=2.75 fontsize=54
+sys-epub-control-size55 lib=sys book=epub size=1080x2400 density=2.75 fontsize=55
+sys-epub-pixels lib=sys book=epub size=1080x2400 density=2.75 pixels=0,1,2,3,4,18,19,50,120,250
+sys-fb2-phone1x lib=sys book=fb2 size=1080x1920 density=1
+sys-fb2-phone275 lib=sys book=fb2 size=1080x2400 density=2.75
+sys-fb2-land1x lib=sys book=fb2 size=1920x1080 density=1
+sys-fb2-land1x-onepage lib=sys book=fb2 size=1920x1080 density=1 pages=1
+sys-fb2-wide2x lib=sys book=fb2 size=2560x1600 density=2 wide=1 pages=2
+sys-fb2-size40 lib=sys book=fb2 size=1080x2400 density=2.75 fontsize=40
+sys-fb2-nostyles lib=sys book=fb2 size=1080x2400 density=2.75 styles=0
+sys-fb2-legacy lib=sys book=fb2 size=1080x2400 density=2.75 dom=0 flags=0
+sys-fb2-flags0 lib=sys book=fb2 size=1080x2400 density=2.75 flags=0
+sys-fb2-garamond lib=sys book=fb2 size=1080x2400 density=2.75 font=EB_Garamond
+sys-fb2-size54 lib=sys book=fb2 size=1080x2400 density=2.75 fontsize=54
+sys-fb2-control-size55 lib=sys book=fb2 size=1080x2400 density=2.75 fontsize=55
+sys-fb2-pixels lib=sys book=fb2 size=1080x2400 density=2.75 pixels=0,1,2,3,4,18,19,50,120,250
+sys-strings lib=sys what=strings book=epub

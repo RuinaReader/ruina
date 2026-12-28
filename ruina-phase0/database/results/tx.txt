@@ -1,0 +1,48 @@
+transactions on bundled
+  ok   commit -> rows [a]
+  ok   no commit: undone, no exception -> rows []
+  ok   nested, both commit -> rows [a, b]
+  ok   inner without commit: all undone, no exception -> rows []
+  ok   outer without commit: all undone -> rows []
+  ok   exception in inner, caught, outer commits: all undone -> rows []
+  ok   three levels, one of two siblings fails -> rows []
+  ok   return out of the block -> rows []
+  ok   a constraint error inside, caught: the transaction goes on -> rows [a, b]
+  ok   INSERT OR ROLLBACK ends the transaction inside SQLite: end() copes -> rows []
+  ok   commit twice throws, as on Android -> IllegalStateException: the transaction has been marked successful
+  ok   begin after commit throws, as on Android -> IllegalStateException: the transaction has been marked successful
+  ok   another connection during BEGIN EXCLUSIVE is refused -> SQLiteException: Error code: 5, message: database is locked
+  disk full inside a transaction: statement threw 'SQLiteException: Error code: 13, message: database or disk is full', the block then threw IllegalStateException: SQLite has rolled the transaction back, rows left []
+  failures: 0
+transactions on android6
+  ok   commit -> rows [a]
+  ok   no commit: undone, no exception -> rows []
+  ok   nested, both commit -> rows [a, b]
+  ok   inner without commit: all undone, no exception -> rows []
+  ok   outer without commit: all undone -> rows []
+  ok   exception in inner, caught, outer commits: all undone -> rows []
+  ok   three levels, one of two siblings fails -> rows []
+  ok   return out of the block -> rows []
+  ok   a constraint error inside, caught: the transaction goes on -> rows [a, b]
+  ok   INSERT OR ROLLBACK ends the transaction inside SQLite: end() copes -> rows []
+  ok   commit twice throws, as on Android -> IllegalStateException: the transaction has been marked successful
+  ok   begin after commit throws, as on Android -> IllegalStateException: the transaction has been marked successful
+  ok   another connection during BEGIN EXCLUSIVE is refused -> SQLiteException: Error code: 5, message: database is locked
+  disk full inside a transaction: statement threw 'SQLiteException: Error code: 13, message: database or disk is full', the block then threw IllegalStateException: SQLite has rolled the transaction back, rows left []
+  failures: 0
+transactions on jdbc
+  ok   commit -> rows [a]
+  ok   no commit: undone, no exception -> rows []
+  ok   nested, both commit -> rows [a, b]
+  ok   inner without commit: all undone, no exception -> rows []
+  ok   outer without commit: all undone -> rows []
+  ok   exception in inner, caught, outer commits: all undone -> rows []
+  ok   three levels, one of two siblings fails -> rows []
+  ok   return out of the block -> rows []
+  ok   a constraint error inside, caught: the transaction goes on -> rows [a, b]
+  ok   INSERT OR ROLLBACK ends the transaction inside SQLite: end() copes -> rows []
+  ok   commit twice throws, as on Android -> IllegalStateException: the transaction has been marked successful
+  ok   begin after commit throws, as on Android -> IllegalStateException: the transaction has been marked successful
+  ok   another connection during BEGIN EXCLUSIVE is refused -> SQLiteException: Error code: 5, message: [SQLITE_BUSY] The database file is locked (database is locked)
+  disk full inside a transaction: statement threw 'SQLiteException: Error code: 13, message: [SQLITE_FULL] Insertion failed because database is full (database or disk i', the block then threw IllegalStateException: SQLite has rolled the transaction back, rows left []
+  failures: 0

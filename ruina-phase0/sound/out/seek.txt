@@ -1,0 +1,40 @@
+
+noise.wav: duration reported 120.000 s, decoded 120.000 s (difference +0 ms)
+  open-at  0.5:+0.0 7.3:-0.0 33.3:-0.0 61.3:+0.0 99.9:+0.0 118.0:-0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to +0.0 ms, slowest 61 ms, first 0 ms differ from the straight play
+  seek     0.5:+0.0 7.3:-0.0 33.3:-0.0 61.3:+0.0 99.9:+0.0 118.0:-0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to +0.0 ms, slowest 1 ms, first 0 ms differ from the straight play
+
+noise.flac: duration reported 120.000 s, decoded 120.000 s (difference +0 ms)
+  open-at  0.5:+0.0 7.3:-0.0 33.3:-0.0 61.3:+0.0 99.9:+0.0 118.0:-0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to +0.0 ms, slowest 20 ms, first 0 ms differ from the straight play
+  seek     0.5:+0.0 7.3:-0.0 33.3:-0.0 61.3:+0.0 99.9:+0.0 118.0:-0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to +0.0 ms, slowest 5 ms, first 0 ms differ from the straight play
+
+noise_cbr.mp3: duration reported 120.000 s, decoded 120.000 s (difference +0 ms)
+  open-at  0.5:+0.0 7.3:-0.0 33.3:+0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 62 ms, first 52 ms differ from the straight play
+  seek     0.5:+0.0 7.3:-0.0 33.3:+0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 8 ms, first 52 ms differ from the straight play
+
+noise_vbr.mp3: duration reported 120.000 s, decoded 120.000 s (difference +0 ms)
+  open-at  0.5:+0.0 7.3:-0.0 33.3:+0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 18 ms, first 88 ms differ from the straight play
+  seek     0.5:+0.0 7.3:-0.0 33.3:+0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 5 ms, first 88 ms differ from the straight play
+
+noise.m4a: duration reported 120.000 s, decoded 120.000 s (difference +0 ms)
+  open-at  0.5:-0.0 7.3:-0.0 33.3:+0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 17 ms, first 0 ms differ from the straight play
+  seek     0.5:-0.0 7.3:-0.0 33.3:+0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 3 ms, first 0 ms differ from the straight play
+
+noise.aac: duration reported 120.776 s, decoded 120.021 s (difference +755 ms)
+  open-at  0.5:-0.0 7.3:-0.0 33.3:-0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 23 ms, first 17 ms differ from the straight play
+  seek     0.5:-0.0 7.3:-0.0 33.3:-0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 7 ms, first 17 ms differ from the straight play
+
+noise.ogg: duration reported 120.000 s, decoded 120.000 s (difference +0 ms)
+  open-at  0.5:+0.0 7.3:-0.0 33.3:+0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 21 ms, first 0 ms differ from the straight play
+  seek     0.5:+0.0 7.3:-0.0 33.3:+0.0 61.3:+0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 5 ms, first 0 ms differ from the straight play
+
+noise.opus: duration reported 120.007 s, decoded 120.000 s (difference +7 ms)
+  open-at  0.5:-0.0 7.3:-0.0 33.3:-0.0 61.3:-0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 18 ms, first 134 ms differ from the straight play
+  seek     0.5:-0.0 7.3:-0.0 33.3:-0.0 61.3:-0.0 99.9:+0.0 118.0:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 10 ms, first 134 ms differ from the straight play
+
+long_vbr.mp3: duration reported 2400.000 s, decoded 2400.000 s (difference +0 ms)
+  open-at  61.7:+0.0 250.2:+0.0 650.5:+0.0 1234.6:-0.0 1850.3:+0.0 2050.9:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 61 ms, first 65 ms differ from the straight play
+  seek     61.7:+0.0 250.2:+0.0 650.5:+0.0 1234.6:-0.0 1850.3:+0.0 2050.9:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 39 ms, first 65 ms differ from the straight play
+
+long_vbr_noxing.mp3: duration reported 2250.629 s, decoded 2400.026 s (difference -149397 ms)
+  open-at  61.7:+0.0 250.2:-0.0 650.5:+0.0 1234.6:-0.0 1850.3:+0.0 2050.9:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 55 ms, first 84 ms differ from the straight play
+  seek     61.7:+0.0 250.2:-0.0 650.5:+0.0 1234.6:-0.0 1850.3:+0.0 2050.9:+0.0  ms | worst -0.0 ms, reported time-pos off the real place by up to -0.0 ms, slowest 32 ms, first 84 ms differ from the straight play

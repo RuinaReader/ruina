@@ -1,0 +1,9 @@
+STOP -> last sound at the sink: median 26, mean 31, p95 75, max 75, min 10 ms (n=20); CANCELED reported 20 of 20
+  after the end    : sent 100, BEGIN 100, END 90, CANCELED 0, no report 10, duplicate/unknown events 0, watchdog fired 10 times, total 305.8 s
+     event END(n) -> BEGIN(n+1): median 6, mean 20, p95 45, max 694, min 1 ms (n=80)
+     silence between sentences:  median 175, mean 230, p95 729, max 1171, min 33 ms (n=60)
+  one queued ahead : sent 100, BEGIN 92, END 83, CANCELED 0, no report 17, duplicate/unknown events 0, watchdog fired 9 times, total 279.9 s
+     event END(n) -> BEGIN(n+1): median 4, mean 11, p95 57, max 213, min 0 ms (n=76)
+     silence between sentences:  median 169, mean 239, p95 775, max 881, min 33 ms (n=64)
+  30 sentences stopped (7 of them before BEGIN arrived): CANCELED 30, END 0, no report 0; queued ones cancelled with them: 6, without any report: 0
+  STOP/CANCEL -> CANCELED event: median 22, mean 25, p95 38, max 221, min 1 ms (n=30)

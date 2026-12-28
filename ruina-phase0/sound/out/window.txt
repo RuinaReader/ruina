@@ -1,0 +1,42 @@
+DISPLAY=:7 WAYLAND_DISPLAY=null HOME=~/Projects/ruina-phase0/sound/out/fakehome
+write-watch-later-config: 0 at 33.000000
+~/.config/mpv/scripts/mark.lua
+~/.config/mpv/mpv.conf
+DISPLAY=:7 WAYLAND_DISPLAY=null HOME=~/Projects/ruina-phase0/sound/out/fakehome
+
+-- libmpv as it comes (only ao=null): does it want a window for a cover?
+libmpv defaults                    book.m4b   display connections: x11=60 wayland=0 | vid=no current-vo=null vo-configured=no pos=0.995388 speed=1.000000 volume=100.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/positioning, lua/select, lua/stats, lua/ytdl_hook]
+      [vo/gpu-next] v: Probing for best GPU context.
+      [vo/gpu-next/auto] v: Initializing GPU context 'auto'
+      [vo/gpu-next/vulkan] v: Initializing GPU context 'waylandvk'
+      [vo/gpu-next/libplacebo] v: Initialized libplacebo v7.387.0 (API v387)
+libmpv defaults                    cover.mp3  display connections: x11=60 wayland=0 | vid=no current-vo=null vo-configured=no pos=0.896767 speed=1.000000 volume=100.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/positioning, lua/select, lua/stats, lua/ytdl_hook]
+      [vo/gpu-next] v: Probing for best GPU context.
+      [vo/gpu-next/auto] v: Initializing GPU context 'auto'
+      [vo/gpu-next/vulkan] v: Initializing GPU context 'waylandvk'
+      [vo/gpu-next/libplacebo] v: Initialized libplacebo v7.387.0 (API v387)
+libmpv defaults                    noise.ogg  display connections: x11=60 wayland=0 | vid=no current-vo=null vo-configured=no pos=0.995108 speed=1.000000 volume=100.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/positioning, lua/select, lua/stats, lua/ytdl_hook]
+      [vo/gpu-next] v: Probing for best GPU context.
+      [vo/gpu-next/auto] v: Initializing GPU context 'auto'
+      [vo/gpu-next/vulkan] v: Initializing GPU context 'waylandvk'
+      [vo/gpu-next/libplacebo] v: Initialized libplacebo v7.387.0 (API v387)
+vid=no only                        book.m4b   display connections: x11=1 wayland=0 | vid=no current-vo=null vo-configured=no pos=1.492808 speed=1.000000 volume=100.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/positioning, lua/select, lua/stats, lua/ytdl_hook]
+audio-display=no only              cover.mp3  display connections: x11=1 wayland=0 | vid=no current-vo=null vo-configured=no pos=1.493282 speed=1.000000 volume=100.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/positioning, lua/select, lua/stats, lua/ytdl_hook]
+positive control: force-window     sine.wav   display connections: x11=119 wayland=0 | vid=no current-vo=null vo-configured=no pos=0.347155 speed=1.000000 volume=100.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/positioning, lua/select, lua/stats, lua/ytdl_hook]
+      [vo/gpu-next] v: Probing for best GPU context.
+      [vo/gpu-next/auto] v: Initializing GPU context 'auto'
+      [vo/gpu-next/vulkan] v: Initializing GPU context 'waylandvk'
+      [vo/gpu-next/libplacebo] v: Initialized libplacebo v7.387.0 (API v387)
+
+-- the app's options
+app options                        book.m4b   display connections: x11=1 wayland=0 | vid=no current-vo=null vo-configured=no pos=1.492503 speed=1.000000 volume=100.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/positioning, lua/select, lua/stats]
+app options                        cover.mp3  display connections: x11=1 wayland=0 | vid=no current-vo=null vo-configured=no pos=1.509857 speed=1.000000 volume=100.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/positioning, lua/select, lua/stats]
+app options                        noise.ogg  display connections: x11=1 wayland=0 | vid=no current-vo=null vo-configured=no pos=1.488071 speed=1.000000 volume=100.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/positioning, lua/select, lua/stats]
+app options + hardening            book.m4b   display connections: x11=0 wayland=0 | vid=no current-vo=null vo-configured=no pos=1.478577 speed=1.000000 volume=100.000000 | threads=[]
+app options + hardening            cover.mp3  display connections: x11=0 wayland=0 | vid=no current-vo=null vo-configured=no pos=1.495915 speed=1.000000 volume=100.000000 | threads=[]
+app options + hardening            noise.ogg  display connections: x11=0 wayland=0 | vid=no current-vo=null vo-configured=no pos=1.472763 speed=1.000000 volume=100.000000 | threads=[]
+marker written by the user's script so far: false
+
+-- control: what reading the user's setup would look like
+config=yes load-scripts=yes        book.m4b   display connections: x11=1 wayland=0 | vid=no current-vo=null vo-configured=no pos=37.398962 speed=3.000000 volume=7.000000 | threads=[lua/commands, lua/console, lua/context_men, lua/mark, lua/positioning, lua/select, lua/stats, lua/ytdl_hook]
+marker written by the user's script: true

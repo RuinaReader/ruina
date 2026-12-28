@@ -1,0 +1,6 @@
+paplay of a 2000 ms file: 2066 ms rc=0
+pw-play of a 2000 ms file: 2033 ms rc=0
+paplay of a 2000 ms file: 2105 ms rc=0
+pw-play of a 2000 ms file: 2033 ms rc=0
+paplay of a 2000 ms file: 2079 ms rc=0
+pw-play of a 2000 ms file: 2038 ms rc=0

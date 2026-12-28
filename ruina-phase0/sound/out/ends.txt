@@ -1,0 +1,8 @@
+== AudioOutputMethod pulse, nothing recording
+  BEGIN->END seconds: NO-END
+== AudioOutputMethod pulse, a recorder on the monitor
+  BEGIN->END seconds: NO-END
+== AudioOutputMethod pipewire, nothing recording
+  BEGIN->END seconds: 2.66 2.63 2.64 2.64 2.64 2.64 2.64 2.64
+== AudioOutputMethod pipewire, a recorder on the monitor
+  BEGIN->END seconds: 2.90 2.88 2.90 2.90 2.90 2.90 2.90 2.90

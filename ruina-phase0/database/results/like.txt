@@ -1,0 +1,6 @@
+1127436 pairs of characters (string, pattern)
+pairs that match on android6: 1115151
+android15: 0 answers differ from android6 
+bundled: 3038 answers differ from android6 U+004B/U+212A, U+006B/U+212A, U+212A/U+004B, U+212A/U+006B, U+0053/U+017F, U+0073/U+017F
+bundled+ext: 0 answers differ from android6 
+bundled with GLOB: 62 answers differ from android6 U+0390/U+1FD3, U+1FD3/U+0390, U+03B0/U+1FE3, U+1FE3/U+03B0, U+A7CE/U+A7CF, U+A7CF/U+A7CE

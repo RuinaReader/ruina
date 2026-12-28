@@ -1,0 +1,98 @@
+-- It is recommended to use libunibreak version 6.0 or later
+Will build patched LIBCHM library
+Will build patched ANTIWORD library
+Will build RFC6234 SHAs library
+Will build md4c library
+-- Configuring done (5.5s)
+-- Generating done (4.3s)
+-- Build files have been written to: ~/Projects/ruina-phase0/engine/native/build-engine-app
+ninja: no work to do.
+-- Configuring done (2.2s)
+-- Generating done (1.4s)
+-- Build files have been written to: ~/Projects/ruina-phase0/engine/native/build-jni-app
+[1/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/crjnienv.cpp.o
+[2/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/crengine-ng-binding.cpp.o
+[3/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/lvdocview_wrapper_private.cpp.o
+[4/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/lvdocview_wrapper.cpp.o
+[5/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/lvdocviewcallback-jnibridge.cpp.o
+[6/6] Linking CXX shared library libcrengine_ng_jni.so
+lto-wrapper: warning: using serial compilation of 2 LTRANS jobs
+lto-wrapper: note: see the ‘-flto’ option documentation for more information
+-- It is recommended to use libunibreak version 6.0 or later
+Will build patched LIBCHM library
+Will build patched ANTIWORD library
+Will build RFC6234 SHAs library
+Will build md4c library
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: ~/Projects/ruina-phase0/engine/native/build-engine-plain-tests
+ninja: no work to do.
+++ dirname scripts/build-extra.sh
++ cd scripts/..
++ cmake --install native/build-engine-plain-tests
++ cp ~/Projects/ruina/vendor/crengine-ng/crengine/include/crimageinfo.h native/prefix-plain/include/crengine-ng/
++ scripts/build-jni.sh plain
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/Projects/ruina-phase0/engine/native/build-jni-plain
+[1/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/crengine-ng-binding.cpp.o
+[2/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/crjnienv.cpp.o
+[3/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/lvdocview_wrapper_private.cpp.o
+[4/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/lvdocview_wrapper.cpp.o
+[5/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/lvdocviewcallback-jnibridge.cpp.o
+[6/6] Linking CXX shared library libcrengine_ng_jni.so
+lto-wrapper: warning: using serial compilation of 2 LTRANS jobs
+lto-wrapper: note: see the ‘-flto’ option documentation for more information
++ scripts/app-unittests.sh
+Will build patched LIBCHM library
+Will build patched ANTIWORD library
+Will build RFC6234 SHAs library
+Will build md4c library
+[  PASSED  ] 137 tests.
++ scripts/build-engine.sh app-fc
+-- It is recommended to use libunibreak version 6.0 or later
+Will build patched LIBCHM library
+Will build patched ANTIWORD library
+Will build RFC6234 SHAs library
+Will build md4c library
+-- Configuring done (0.1s)
+-- Generating done (0.1s)
+-- Build files have been written to: ~/Projects/ruina-phase0/engine/native/build-engine-app-fc
+ninja: no work to do.
+      1     /usr/include/fontconfig/fontconfig.h
+WARNING: headers of the system were used
++ scripts/build-jni.sh app-fc
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/Projects/ruina-phase0/engine/native/build-jni-app-fc
+[1/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/crengine-ng-binding.cpp.o
+[2/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/crjnienv.cpp.o
+[3/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/lvdocview_wrapper_private.cpp.o
+[4/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/lvdocview_wrapper.cpp.o
+[5/6] Building CXX object CMakeFiles/crengine_ng_jni.dir/lvdocviewcallback-jnibridge.cpp.o
+[6/6] Linking CXX shared library libcrengine_ng_jni.so
+lto-wrapper: warning: using serial compilation of 2 LTRANS jobs
+lto-wrapper: note: see the ‘-flto’ option documentation for more information
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :convertXmlValueResourcesForMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :generateResourceAccessorsForMain SKIPPED
+> Task :generateActualResourceCollectorsForMain SKIPPED
+> Task :generateComposeResClass SKIPPED
+> Task :compileKotlin UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :assembleMainResources UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :writeClasspath
+
+BUILD SUCCESSFUL in 13s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.3.1/userguide/configuration_cache_enabling.html
+
+real	1m38.674s
+user	1m24.178s
+sys	0m4.881s

@@ -1,0 +1,64 @@
+
+book.m4b (probe took 2942.0 ms, time-pos 0.000000, audio-pts 0.000000)
+  duration=60.000000 media-title=Книга испытаний
+  metadata={"major_brand":"isom","minor_version":"512","compatible_brands":"isomiso2mp41","title":"Книга испытаний","artist":"Phase Zero Narrator","album_artist":"Nobody","album":"Proof of Concept","encoder":"Lavf63.16.100","genre":"Audiobook","track":"3","language":"und","handler_name":"SoundHandler"}
+  by-key: title=Книга испытаний | artist=Phase Zero Narrator | album=Proof of Concept | track=3 | ARTIST(upper)=Phase Zero Narrator
+  chapters=3
+    0 at 0.0  'Chapter 1: Beginning'
+    1 at 20.0  'Глава 2: Середина'
+    2 at 45.5  'Chapter 3 = End; #1'
+  track-list=[{"id":1,"type":"audio","src-id":1,"audio-channels":1,"image":false,"albumart":false,"default":true,"forced":false,"dependent":false,"visual-impaired":false,"hearing-impaired":false,"original":false,"commentary":false,"external":false,"selected":true,"main-selection":0,"ff-index":0,"decoder":"aac","decoder-desc":"AAC (Advanced Audio Coding)","codec":"aac","codec-desc":"AAC (Advanced Audio Coding)","codec-profile":"LC","demux-channel-count":1,"demux-channels":"mono","demux-samplerate":44100,"demux-bitrate":63971,"demux-duration":60.000000,"metadata":{"language":"und","handler_name":"SoundHandler"}},{"id":1,"type":"video","src-id":0,"image":true,"albumart":true,"default":false,"forced":false,"dependent":false,"visual-impaired":false,"hearing-impaired":false,"original":false,"commentary":false,"external":false,"selected":false,"ff-index":2,"decoder":"mjpeg","decoder-desc":"MJPEG (Motion JPEG)","codec":"mjpeg","codec-desc":"Motion JPEG","demux-fps":1.000000}]
+
+cover.mp3 (probe took 504.1 ms, time-pos 0.000000, audio-pts -0.000000)
+  duration=30.000000 media-title=Tagged MP3
+  metadata={"artist":"Some Author","title":"Tagged MP3","encoder":"Lavf63.16.100"}
+  by-key: title=Tagged MP3 | artist=Some Author | album=null | track=null | ARTIST(upper)=Some Author
+  chapters=0
+  track-list=[{"id":1,"type":"audio","audio-channels":1,"image":false,"albumart":false,"default":false,"forced":false,"dependent":false,"visual-impaired":false,"hearing-impaired":false,"original":false,"commentary":false,"external":false,"selected":true,"main-selection":0,"ff-index":0,"decoder":"mp3float","decoder-desc":"MP3 (MPEG audio layer 3)","codec":"mp3","codec-desc":"MP3 (MPEG audio layer 3)","demux-channel-count":1,"demux-channels":"mono","demux-samplerate":48000,"demux-bitrate":96000,"demux-duration":30.000000,"format-name":"fltp"},{"id":1,"type":"video","title":"Other","image":true,"albumart":true,"default":false,"forced":false,"dependent":false,"visual-impaired":false,"hearing-impaired":false,"original":false,"commentary":false,"external":false,"selected":false,"ff-index":1,"decoder":"mjpeg","decoder-desc":"MJPEG (Motion JPEG)","codec":"mjpeg","codec-desc":"Motion JPEG","codec-profile":"Baseline","demux-w":300,"demux-h":300,"demux-fps":1.000000,"demux-duration":30.000000,"format-name":"yuvj420p","metadata":{"comment":"Other"}}]
+
+noise.ogg (probe took 822.2 ms, time-pos 0.000000, audio-pts 0.000000)
+  duration=120.000000 media-title=noise.ogg
+  metadata={"encoder":"Lavc63.24.100 libvorbis"}
+  by-key: title=null | artist=null | album=null | track=null | ARTIST(upper)=null
+  chapters=0
+  track-list=[{"id":1,"type":"audio","src-id":0,"audio-channels":1,"image":false,"albumart":false,"default":false,"forced":false,"dependent":false,"visual-impaired":false,"hearing-impaired":false,"original":false,"commentary":false,"external":false,"selected":true,"main-selection":0,"ff-index":0,"decoder":"vorbis","decoder-desc":"Vorbis","codec":"vorbis","codec-desc":"Vorbis","demux-channel-count":1,"demux-channels":"mono","demux-samplerate":48000,"demux-bitrate":86000,"demux-duration":120.000000,"format-name":"fltp","metadata":{"encoder":"Lavc63.24.100 libvorbis"}}]
+
+noise.opus (probe took 594.1 ms, time-pos 0.000000, audio-pts -0.000000)
+  duration=120.006500 media-title=noise.opus
+  metadata={"encoder":"Lavc63.24.100 libopus"}
+  by-key: title=null | artist=null | album=null | track=null | ARTIST(upper)=null
+  chapters=0
+  track-list=[{"id":1,"type":"audio","src-id":0,"audio-channels":1,"image":false,"albumart":false,"default":false,"forced":false,"dependent":false,"visual-impaired":false,"hearing-impaired":false,"original":false,"commentary":false,"external":false,"selected":true,"main-selection":0,"ff-index":0,"decoder":"opus","decoder-desc":"Opus","codec":"opus","codec-desc":"Opus (Opus Interactive Audio Codec)","demux-channel-count":1,"demux-channels":"mono","demux-samplerate":48000,"demux-duration":120.006500,"format-name":"fltp","metadata":{"encoder":"Lavc63.24.100 libopus"}}]
+
+noise.flac (probe took 451.4 ms, time-pos 0.000000, audio-pts 0.000000)
+  duration=120.000000 media-title=noise.flac
+  metadata={"encoder":"Lavf63.16.100"}
+  by-key: title=null | artist=null | album=null | track=null | ARTIST(upper)=null
+  chapters=0
+  track-list=[{"id":1,"type":"audio","audio-channels":1,"image":false,"albumart":false,"default":false,"forced":false,"dependent":false,"visual-impaired":false,"hearing-impaired":false,"original":false,"commentary":false,"external":false,"selected":true,"main-selection":0,"ff-index":0,"decoder":"flac","decoder-desc":"FLAC (Free Lossless Audio Codec)","codec":"flac","codec-desc":"FLAC (Free Lossless Audio Codec)","demux-channel-count":1,"demux-channels":"mono","demux-samplerate":48000,"demux-duration":120.000000,"format-name":"s16"}]
+
+noise.wav (probe took 368.9 ms, time-pos 0.000000, audio-pts 0.000000)
+  duration=120.000000 media-title=noise.wav
+  metadata={"encoder":"Lavf63.16.100"}
+  by-key: title=null | artist=null | album=null | track=null | ARTIST(upper)=null
+  chapters=0
+  track-list=[{"id":1,"type":"audio","audio-channels":1,"image":false,"albumart":false,"default":false,"forced":false,"dependent":false,"visual-impaired":false,"hearing-impaired":false,"original":false,"commentary":false,"external":false,"selected":true,"main-selection":0,"ff-index":0,"decoder":"pcm_s16le","decoder-desc":"PCM signed 16-bit little-endian","codec":"pcm_s16le","codec-desc":"PCM signed 16-bit little-endian","demux-channel-count":1,"demux-channels":"mono","demux-samplerate":48000,"demux-bitrate":768000,"demux-duration":120.000000,"format-name":"s16"}]
+
+sine.mp3 (probe took 2.0 ms, time-pos 0.000000, audio-pts -0.000000)
+  duration=30.000000 media-title=sine.mp3
+  metadata={"encoder":"Lavf63.16.100"}
+  by-key: title=null | artist=null | album=null | track=null | ARTIST(upper)=null
+  chapters=0
+  track-list=[{"id":1,"type":"audio","audio-channels":1,"image":false,"albumart":false,"default":false,"forced":false,"dependent":false,"visual-impaired":false,"hearing-impaired":false,"original":false,"commentary":false,"external":false,"selected":true,"main-selection":0,"ff-index":0,"decoder":"mp3float","decoder-desc":"MP3 (MPEG audio layer 3)","codec":"mp3","codec-desc":"MP3 (MPEG audio layer 3)","demux-channel-count":1,"demux-channels":"mono","demux-samplerate":48000,"demux-bitrate":96000,"demux-duration":30.000000,"format-name":"fltp"}]
+
+200 probes, reading duration and chapters at FILE_LOADED: 1.6 ms each
+
+chapter navigation
+  set chapter=1 -> time-pos 20.000000 chapter 1
+  event chapter=2 after 1.05 s of playing from 44.5 (boundary 45.5), time-pos 45.545897
+
+cover extraction
+  book.m4b screenshot with vo=null: ok exists=true bytes=14184 current-vo=null size=300x300
+  book.m4b encoding mode: exists=false bytes=0
+  cover.mp3 screenshot with vo=null: ok exists=true bytes=14184 current-vo=null size=300x300
+  cover.mp3 encoding mode: exists=false bytes=0

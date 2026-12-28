@@ -1,0 +1,28 @@
+== one player
+one player, 200 x load, seek, stop
+  after   0: RSS  99976 KiB, threads  24, open files   6
+  after   1: RSS 179000 KiB, threads  28, open files   8
+  after  10: RSS 182068 KiB, threads  28, open files   8
+  after  40: RSS 211720 KiB, threads  28, open files   8
+  after  80: RSS 211892 KiB, threads  28, open files   8
+  after 120: RSS 211984 KiB, threads  28, open files   8
+  after 160: RSS 212004 KiB, threads  28, open files   8
+  after 200: RSS 212028 KiB, threads  28, open files   8
+  29 ms per cycle
+  after 200: RSS 212140 KiB, threads  24, open files   6
+  after 300: RSS 213404 KiB, threads  28, open files   8
+  after 400: RSS 213532 KiB, threads  28, open files   8
+  after 400: RSS 213492 KiB, threads  24, open files   6
+== new player each time
+200 x mpv_create, load, seek, stop, mpv_terminate_destroy
+  after   0: RSS  94376 KiB, threads  23, open files   6
+  after   1: RSS 175856 KiB, threads  25, open files   6
+  after  10: RSS 179944 KiB, threads  24, open files   6
+  after  40: RSS 203952 KiB, threads  24, open files   6
+  after  80: RSS 204712 KiB, threads  24, open files   6
+  after 120: RSS 204984 KiB, threads  24, open files   6
+  after 160: RSS 205284 KiB, threads  24, open files   6
+  after 200: RSS 205988 KiB, threads  24, open files   6
+  20 ms per cycle
+  after 300: RSS 206864 KiB, threads  24, open files   6
+  after 400: RSS 206968 KiB, threads  24, open files   6

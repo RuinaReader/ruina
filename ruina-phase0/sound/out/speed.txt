@@ -1,0 +1,25 @@
+libmpv client API 2.6 from libmpv.so.2
+sine.wav  speed 1.0: measured 0.9917 (error -0.83%); time-pos events 12/s, largest step 149 ms media / 149 ms wall; ao=null
+          end event: reason=0 (0=eof) pitch-correction=yes
+          pcm output 30.000 s (expected 30.000), main frequency 440.00 Hz (source 440)
+sine.wav  speed 1.5: measured 1.4953 (error -0.31%); time-pos events 13/s, largest step 151 ms media / 111 ms wall; ao=null
+          end event: reason=0 (0=eof) pitch-correction=yes
+          pcm output 20.000 s (expected 20.000), main frequency 440.00 Hz (source 440)
+sine.wav  speed 2.0: measured 1.9852 (error -0.74%); time-pos events 16/s, largest step 207 ms media / 106 ms wall; ao=null
+          end event: reason=0 (0=eof) pitch-correction=yes
+          pcm output 15.000 s (expected 15.000), main frequency 440.00 Hz (source 440)
+sine.mp3  speed 1.0: measured 0.9953 (error -0.47%); time-pos events 13/s, largest step 101 ms media / 101 ms wall; ao=null
+          end event: reason=0 (0=eof) pitch-correction=yes
+          pcm output 30.000 s (expected 30.000), main frequency 440.00 Hz (source 440)
+sine.mp3  speed 1.5: measured 1.4902 (error -0.65%); time-pos events 14/s, largest step 149 ms media / 100 ms wall; ao=null
+          end event: reason=0 (0=eof) pitch-correction=yes
+          pcm output 20.000 s (expected 20.000), main frequency 440.00 Hz (source 440)
+sine.mp3  speed 2.0: measured 1.9855 (error -0.73%); time-pos events 14/s, largest step 202 ms media / 133 ms wall; ao=null
+          end event: reason=0 (0=eof) pitch-correction=yes
+          pcm output 15.000 s (expected 15.000), main frequency 440.00 Hz (source 440)
+control (pitch correction off, 1.5x): 660.00 Hz
+pause: position 1.000 at pause, 1.000 1.5 s later (drift 0 ms), core-idle=yes
+resume: position 1.943 after 1.0 s (advanced 942 ms)
+speed set to 2.0 while playing: measured 1.987
+keep-open=no: END_FILE reason=0 after 1.64s; time-pos afterwards=null idle-active=yes
+keep-open=yes: eof-reached=true after 1.64s; time-pos afterwards=30.000000 idle-active=no

@@ -1,0 +1,85 @@
+== files
+  good file                  loadfile=0 FILE_LOADED duration=30.000000 END_FILE reason=0 after 879 ms, last time-pos 0.01
+  missing file               loadfile=0 END_FILE reason=4 error=-13 'loading failed' after 183 ms, last time-pos NaN
+        log [file] error: Cannot open file '~/Projects/ruina-phase0/sound/media/no-such-file.mp3': No such file or directory
+  a folder                   loadfile=0 END_FILE reason=5 after 3 ms, last time-pos NaN
+  no permission              loadfile=0 END_FILE reason=4 error=-13 'loading failed' after 2 ms, last time-pos NaN
+        log [file] error: Cannot open file '~/Projects/ruina-phase0/sound/out/locked.mp3': Permission denied
+  empty.mp3                  loadfile=0 END_FILE reason=4 error=-17 'unrecognized file format' after 126 ms, last time-pos NaN
+  garbage.mp3                loadfile=0 END_FILE reason=4 error=-17 'unrecognized file format' after 306 ms, last time-pos NaN
+  garbage.m4b                loadfile=0 END_FILE reason=4 error=-17 'unrecognized file format' after 181 ms, last time-pos NaN
+  text.m4b                   loadfile=0 END_FILE reason=4 error=-17 'unrecognized file format' after 4 ms, last time-pos NaN
+  cover.jpg                  loadfile=0 END_FILE reason=4 error=-16 'no audio or video data played' after 553 ms, last time-pos NaN
+        log [cplayer] fatal: No video or audio streams selected.
+  truncated_noindex.m4a      loadfile=0 END_FILE reason=4 error=-17 'unrecognized file format' after 484 ms, last time-pos NaN
+        log [ffmpeg/demuxer] error: mov,mp4,m4a,3gp,3g2,mj2: moov atom not found
+        log [lavf] error: avformat_open_input() failed
+  truncated_faststart.m4a    loadfile=0 FILE_LOADED duration=120.000000 END_FILE reason=0 after 840 ms, last time-pos 19.42
+        log [ffmpeg/demuxer] warn: mov,mp4,m4a,3gp,3g2,mj2: Packet corrupt (stream = 0, dts = 2843648).
+        log [ffmpeg/demuxer] error: mov,mp4,m4a,3gp,3g2,mj2: stream 0, offset 0xed2c7: partial file
+        log [ffmpeg/audio] error: aac: Input buffer exhausted before END element found
+  truncated.mp3              loadfile=0 FILE_LOADED duration=120.000000 END_FILE reason=0 after 765 ms, last time-pos 16.38
+        log [ffmpeg/demuxer] warn: mp3: filesize and duration do not match (growing file?)
+  holed.mp3                  loadfile=0 FILE_LOADED duration=120.000000 END_FILE reason=0 after 1050 ms, last time-pos 62.09
+        log [ffmpeg/audio] error: mp3float: Header missing
+        log [ad] error: Error decoding audio.
+  cyrillic+quotes path       loadfile=0 FILE_LOADED duration=30.000000 END_FILE reason=0 after 366 ms, last time-pos 0.01
+  good file after all that   loadfile=0 FILE_LOADED duration=30.000000 END_FILE reason=0 after 366 ms, last time-pos 0.01
+
+before loading anything: seek -> -12 'error running command', time-pos=null, speed with value 0 -> unsupported format for accessing property, speed 200 -> unsupported format for accessing property
+== no libmpv
+missing libmpv -> java.lang.UnsatisfiedLinkError: libmpv not found: [Cannot open library: libmpv-not-there.so.2, Cannot open library: libmpv-not-there.so.1]
+the program goes on
+== no sound device at all
+  0.01 s time-pos=null pause=no core-idle=yes
+  0.04 s current-ao=null
+[ALSOFT] (EE) Failed to connect PipeWire event context (errno: 112)
+ALSA lib confmisc.c:165:(snd_config_get_card) [error.core] Cannot get card index for 0
+couldn't open play stream: No such file or directory
+  0.20 s END_FILE reason=4 audio output initialization failed
+   log:
+    [ao/alsa] error: Playback open error: Host is down
+    [ao/jack] fatal: cannot open server
+    [ao/openal] fatal: could not open device
+    [ao/sndio] error: Can't open audio device default.
+    [ao] error: Failed to initialize audio driver 'sndio'
+    [cplayer] error: Could not open/initialize audio device -> no sound.
+  0.00 s time-pos=null pause=no core-idle=yes
+  0.00 s current-ao=null
+ALSA lib confmisc.c:165:(snd_config_get_card) [error.core] Cannot get card index for 0
+couldn't open play stream: No such file or directory
+  0.08 s current-ao=null
+  0.53 s time-pos=0.446676 pause=no core-idle=no
+  1.04 s time-pos=0.941837 pause=no core-idle=no
+  1.54 s time-pos=1.438669 pause=no core-idle=no
+  2.05 s time-pos=1.886725 pause=no core-idle=no
+  2.51 s time-pos=2.383599 pause=no core-idle=no
+  3.01 s time-pos=2.884241 pause=no core-idle=no
+  audio-fallback-to-null=yes log:
+    [ao/alsa] error: Playback open error: Host is down
+    [ao/jack] fatal: cannot open server
+    [ao/openal] fatal: could not open device
+    [ao/sndio] error: Can't open audio device default.
+== sound server dies while playing (private server)
+  0.01 s time-pos=null pause=no core-idle=yes
+  0.05 s current-ao=null
+  0.10 s current-ao=pipewire
+  0.51 s time-pos=0.341609 pause=no core-idle=no
+  1.01 s time-pos=0.853566 pause=no core-idle=no
+  1.52 s time-pos=1.366489 pause=no core-idle=no
+  2.02 s time-pos=1.877662 pause=no core-idle=no
+  --- killed the private sound server
+  2.10 s current-ao=null
+[ALSOFT] (EE) Failed to connect PipeWire event context (errno: 112)
+ALSA lib confmisc.c:165:(snd_config_get_card) [error.core] Cannot get card index for 0
+couldn't open play stream: No such file or directory
+  2.16 s END_FILE reason=4 audio output initialization failed
+   log:
+    [ao/pipewire] warn: Error during playback: Broken pipe, connection error
+    [ao/pipewire] warn: Stream disconnected, trying to reload...
+    [ao/alsa] error: Playback open error: Host is down
+    [ao/jack] fatal: cannot open server
+    [ao/openal] fatal: could not open device
+    [ao/sndio] error: Can't open audio device default.
+    [ao] error: Failed to initialize audio driver 'sndio'
+    [cplayer] error: Could not open/initialize audio device -> no sound.

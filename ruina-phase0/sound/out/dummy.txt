@@ -1,0 +1,11 @@
+  connected; modules [], current [251-espeak-ng, 251 OK GET RETURNED]
+  voices: 1; last line '249 OK VOICE LIST SENT' [249-dummy	en	none, 249 OK VOICE LIST SENT]
+  SPEAK: id 1
+  events: [701@0.01s]
+  sound at the sink: from first to last loud sample 8.40 s
+/usr/bin/paplay
+spd_audio_get_playcmd
+spd_audio_play
+Play not supported on this device
+Can't play track for unknown reason.
+Everything ok soplay /usr/share/sounds/speech-dispatcher/dummy-message.wav > /dev/null 2> /dev/naplay  /usr/share/sounds/speech-dispatcher/dummy-message.wav > /dev/null 2> /devpaplay -n speech-dispatcher /usr/share/sounds/speech-dispatcher/dummy-message.wav > /dev/null 2>ll 2> /dev/null

@@ -1,0 +1,1 @@
+write statements seen for 100 new books: 405

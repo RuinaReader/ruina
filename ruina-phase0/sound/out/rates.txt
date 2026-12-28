@@ -1,0 +1,31 @@
+rate  seconds  speed-up against rate 0
+   0   14.77   1.000
+-100   30.40   0.486
+ -75   24.84   0.595
+ -50   20.31   0.727
+ -25   17.05   0.867
+ -10   15.64   0.945
+  10   12.73   1.160
+  25   10.39   1.422
+  40    8.86   1.667
+  50    8.07   1.830
+  60    7.34   2.013
+  75    6.63   2.228
+  90    5.98   2.471
+ 100    5.66   2.611
+SET RATE 150 -> 409 ERR RATE TOO HIGH
+
+volume  loudest sample
+100  32768
+50  32768
+0  24202
+-50  11850
+-90  1922
+-100  0
+
+all voices: 14805 lines in 215 ms; 'LIST SYNTHESIS_VOICES de': 105 lines in 2 ms
+with variant 'none' (one per language or accent): 141
+LANGUAGE en -> voice 251-MALE1
+LANGUAGE ru -> voice 251-MALE1
+LANGUAGE de -> voice 251-MALE1
+LANGUAGE xx -> voice 251-MALE1

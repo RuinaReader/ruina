@@ -1,0 +1,25 @@
+== speechd.sh
+  connected; modules [], current [251-espeak-ng, 251 OK GET RETURNED]
+  voices: 14805; last line '249 OK VOICE LIST SENT'
+  SPEAK: id 1
+  events: [701@0.03s, 702@1.94s]
+  seconds with sound at the sink: 0.37
+      1 chd:   Output module espeak-ng-fallback seems to be working, using it
+      1 echd:   Closing module "espeak-ng-fallback"...
+      1 echd: Exec of module "/usr/lib/speech-dispatcher/speech-dispatcher-modules/sd_not_installed" with config "/run/private/nomodule/modules/espeak-ng.conf" failed wi
+      1 echd:   Initialized for server audio for espeak-ng-fallback
+      1 echd:  Initializing output module espeak-ng-fallback with binary /usr/lib/speech-dispatcher/speech-dispatcher-modules/sd_espeak-ng and configuration /run/private
+      1 echd:  Module dummy loaded.
+      1 echd:  Module dummy started successfully with message: 
+      1 echd:  Module espeak-ng-fallback loaded.
+== /run/private/speechd-nomods.sh
+  java.net.ConnectException: Connection refused
+  seconds with sound at the sink: 0.00
+      1 echd: ERROR: Bad syntax from output module espeak-ng-fallback 1
+      1 echd: Exec of module "/run/private/nomods/sd_dummy" with config "/run/private/nomodule/modules/" failed with error 2: No such file or directory
+      1 echd: Exec of module "/run/private/nomods/sd_espeak-ng" with config "/run/private/nomodule/modules/" failed with error 2: No such file or directory
+      1 echd: Exec of module "/run/private/nomods/sd_not_installed" with config "/run/private/nomodule/modules/espeak-ng.conf" failed with error 2: No such file or direc
+      1 echd:  Initializing output module espeak-ng-fallback with binary /run/private/nomods/sd_espeak-ng and configuration /run/private/nomodule/modules/
+      1 echd:  Module dummy loaded.
+      1 echd:  Module espeak-ng-fallback loaded.
+      1 echd:  Module espeak-ng loaded.

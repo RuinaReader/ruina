@@ -1,0 +1,4 @@
+  espeak-ng -w: leading 12 ms, trailing 315 ms of 2553 ms  'The first sentence is short and plain.'
+  espeak-ng -w: leading 12 ms, trailing 315 ms of 2510 ms  'The second sentence follows it closely.'
+  espeak-ng -w: leading 12 ms, trailing 315 ms of 2457 ms  'The third sentence ends this little test.'
+  espeak-ng -w: leading 12 ms, trailing 315 ms of 2341 ms  'This is sentence number 27'

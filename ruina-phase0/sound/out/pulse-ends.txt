@@ -1,0 +1,20 @@
+== private silent server, pulse output
+  volume [-100]; a sentence of about 2.3 s of sound, waiting up to 30 s for its end:
+    #0 no END within 30 s; STOP self -> CANCELED after 6 ms
+    #1 END 7.92 s after BEGIN
+    #2 no END within 30 s; STOP self -> CANCELED after 6 ms
+    #3 no END within 30 s; STOP self -> CANCELED after 5 ms
+    #4 no END within 30 s; STOP self -> CANCELED after 5 ms
+    #5 no END within 30 s; STOP self -> CANCELED after 6 ms
+== the real audio server, temporary null sink, pulse output
+  volume [-100]; a sentence of about 2.3 s of sound, waiting up to 30 s for its end:
+  stream of our process 149096 is on sink 938 (our null sink)
+    #0 no END within 30 s; STOP self -> CANCELED after 6 ms
+    #1 END 2.57 s after BEGIN
+    #2 END 2.57 s after BEGIN
+    #3 END 2.56 s after BEGIN
+    #4 END 2.57 s after BEGIN
+    #5 no END within 30 s; STOP self -> CANCELED after 6 ms
+  loudest sample at our sink: 0 of 32768
+  default sink before 'alsa_output.pci-0000_00_1f.3.analog-stereo' after 'alsa_output.pci-0000_00_1f.3.analog-stereo'; sinks unchanged: yes
+  user's speech-dispatcher pids before: 520  after: 520 

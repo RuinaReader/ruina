@@ -1,0 +1,309 @@
+
+=== load of the machine
+ 12:20:14 up  1:15,  1 user,  load average: 8.74, 8.69, 7.80
+
+=== unit tests of the engine
+plain: [  PASSED  ] 137 tests.
+app:   [  PASSED  ] 137 tests.
+
+=== books and pages
+java OpenJDK 64-Bit Server VM 25.0.5.1, locale en_US
+DOM version 20200824
+fonts: EB Garamond, Literata
+monospace, en: 
+weights of Literata: 400, 700
+test.epub opened in 120 ms: 454 pages, page mode 1, language en, format EPUB, css epub.css, title The Lighthouse 😀 Маяк
+  toc: TOC[/body/DocFragment[1].0;Chapter 1. The Lighthouse;page=1]
+  toc: TOC[/body/DocFragment[2].0;Глава 2. Маяк;page=19]
+  toc: TOC[/body/DocFragment[3].0;Chapter 3. The Lighthouse;page=38]
+  page 0 drawn=true in 8.7 ms -> test.epub-1080x1920-p0.png
+  page 2 drawn=true in 9.9 ms -> test.epub-1080x1920-p2.png
+  page 3 drawn=true in 7.0 ms -> test.epub-1080x1920-p3.png
+  page 4 drawn=true in 11.7 ms -> test.epub-1080x1920-p4.png
+  page 18 drawn=true in 8.0 ms -> test.epub-1080x1920-p18.png
+  page 19 drawn=true in 8.6 ms -> test.epub-1080x1920-p19.png
+test.fb2 opened in 114 ms: 466 pages, page mode 1, language en, format FB2, css fb2.css, title The Lighthouse 😀 Маяк
+  toc: TOC[/FictionBook[1]/body[1]/section[1];Chapter 1. The Lighthouse;page=2]
+  toc: TOC[/FictionBook[1]/body[1]/section[2];Глава 2. Маяк;page=20]
+  toc: TOC[/FictionBook[1]/body[1]/section[3];Chapter 3. The Lighthouse;page=40]
+  page 0 drawn=true in 32.6 ms -> test.fb2-1080x1920-p0.png
+  page 1 drawn=true in 10.0 ms -> test.fb2-1080x1920-p1.png
+  page 20 drawn=true in 12.7 ms -> test.fb2-1080x1920-p20.png
+  page 21 drawn=true in 6.8 ms -> test.fb2-1080x1920-p21.png
+selected=true in 0.41 ms: Selection[startHandleWndPos=Point(460, 364); endHandleWndPos=Point(745, 712); startHandleDocPos=Point(440, 5689); endHandleDocPos=Point(725, 6037); startXPtr=/body/DocFragment[1]/body/p[8]/text().274; endXPtr=/body/DocFragment[1]/body/p[10]/text().17; text=repairing.
+A paragraph whose; chapter=Chapter 1. The Lighthouse; percent=66]
+
+=== other calls
+getBookInfo: The Lighthouse 😀 Маяк / [Test Author] / en / EPUB / 0 bytes / sha256:e2e94ca9faa70
+cover data: 19554 bytes
+cover picture: 300x200
+cover drawn: 266x400
+archive items: 31
+images in the book: 402x202, 900x600, 900x600, 900x600
+embedded image on page 3 at (540, 400): 402x202
+sentence: “You are late,” said the old man, without looking up from the instrument he was repairing.
+sentence: “You are late,” said the old man, without looking up from the instrument he was repairing.
+sentence: A paragraph whose style has decimal points in it, to see what a decimal comma does.
+bookmarks: 0
+go to /body/DocFragment[1]/body/p[11]/text().0: page 3, bookmark /body/DocFragment[1]/body/p[8]/text().145
+found 114, select the last: true, page 435
+save to cache: (DONE, 32.12042)
+DPI of the system: [Xft.dpi:	96]
+getBookInfo: The Lighthouse 😀 Маяк / [Test Author] / en / FB2 / 0 bytes / sha256:58659fdbc3564
+cover data: 69414 bytes
+cover picture: 300x200
+cover drawn: 266x400
+images in the book: 900x600, 900x600, 900x600, 900x600
+embedded image on page 1 at null: nullxnull
+sentence: It was, in the opinion of the committee, an unnecessarily expensive experiment; the opinion of the neighbours was worse.
+sentence: The correspondence between the two geographers was interrupted by the war and continued only thirteen years later.
+sentence: Underneath the floorboards they discovered a photograph, three buttons and an unfinished letter.
+bookmarks: 0
+go to /FictionBook/body[1]/section[1]/p[6]/text().0: page 3, bookmark /FictionBook/body[1]/section[1]/p[5]/text().0
+found 114, select the last: true, page 444
+save to cache: (DONE, 0.550739)
+DPI of the system: [Xft.dpi:	96]
+
+=== 1,000 page turns
+454 pages at 1080x1920, page mode 1, RSS after opening 88840 kB
+  after 250 turns: RSS 86960 kB (760 more than after 50)
+  after 500 turns: RSS 87268 kB (1040 more than after 50)
+  after 750 turns: RSS 87412 kB (1184 more than after 50)
+  after 1000 turns: RSS 87456 kB (1228 more than after 50)
+  go to page: median 0.02  p95 0.25  p99 0.30  max 2.58 ms (n=1000)
+  draw page:  median 6.57  p95 10.03  p99 12.84  max 18.67 ms (n=1000)
+  peak RSS 95164 kB
+466 pages at 1080x1920, page mode 1, RSS after opening 87064 kB
+  after 250 turns: RSS 82888 kB (412 more than after 50)
+  after 500 turns: RSS 83284 kB (780 more than after 50)
+  after 750 turns: RSS 83372 kB (868 more than after 50)
+  after 1000 turns: RSS 84020 kB (1516 more than after 50)
+  go to page: median 0.02  p95 0.19  p99 0.27  max 1.03 ms (n=1000)
+  draw page:  median 5.71  p95 7.82  p99 9.41  max 33.82 ms (n=1000)
+  peak RSS 91336 kB
+983 pages at 1920x1080, page mode 2, RSS after opening 88812 kB
+  after 250 turns: RSS 86980 kB (856 more than after 50)
+  after 500 turns: RSS 87312 kB (1160 more than after 50)
+  after 750 turns: RSS 87324 kB (1172 more than after 50)
+  after 1000 turns: RSS 87636 kB (1504 more than after 50)
+  go to page: median 0.02  p95 0.13  p99 0.16  max 0.26 ms (n=1000)
+  draw page:  median 4.30  p95 5.51  p99 6.55  max 9.62 ms (n=1000)
+  peak RSS 95348 kB
+467 pages at 2560x1600, page mode 2, RSS after opening 96852 kB
+  after 250 turns: RSS 94768 kB (592 more than after 50)
+  after 500 turns: RSS 95308 kB (1104 more than after 50)
+  after 750 turns: RSS 95356 kB (1152 more than after 50)
+  after 1000 turns: RSS 95372 kB (1168 more than after 50)
+  go to page: median 0.02  p95 0.12  p99 0.15  max 0.24 ms (n=1000)
+  draw page:  median 9.31  p95 12.26  p99 14.55  max 17.80 ms (n=1000)
+  peak RSS 103260 kB
+
+=== NullPointerException and StackOverflowError
+exit code 0
+round 1: 3 NullPointerExceptions of 3 caught in 18 ms
+round 2: 3 NullPointerExceptions of 3 caught in 12 ms
+round 3: 3 NullPointerExceptions of 3 caught in 9 ms
+round 4: 3 NullPointerExceptions of 3 caught in 9 ms
+round 5: 3 NullPointerExceptions of 3 caught in 9 ms
+every second one null: 100000 of 100000 caught
+StackOverflowError on the engine thread caught at depth 315364
+StackOverflowError on the engine thread caught at depth 345304
+StackOverflowError on the engine thread caught at depth 345304
+StackOverflowError on another thread caught at depth 39340
+the engine still draws: true
+6 times compiled by C2
+-- with the signal handler of the engine, which must fail:
+exit code 139
+
+=== strings: modified UTF-8, then UTF-16
+WRONG setting, both directions: U+0000 inside
+WRONG setting, both directions: U+0000 and emoji
+WRONG setting, both directions: U+0000 at the end
+WRONG hyphenate(en), both directions: U+0000 inside
+WRONG hyphenate(en), both directions: U+0000 and emoji
+WRONG hyphenate(en), both directions: U+0000 at the end
+WRONG text of a page, html: U+0000 inside
+WRONG text of a page, txt: U+0000 inside
+WRONG text of a page, html: U+0000 and emoji
+WRONG text of a page, txt: U+0000 and emoji
+WRONG text of a page, html: U+0000 at the end
+WRONG text of a page, txt: U+0000 at the end
+search for emoji and letters outside of the BMP: 1 found
+path with emoji opens: true, path back: true  (книга 𝔘.fb2)
+12 wrong
+WRONG setting, both directions: U+0000 inside
+WRONG setting, both directions: U+0000 and emoji
+WRONG setting, both directions: U+0000 at the end
+WRONG text of a page, html: U+0000 inside
+WRONG text of a page, txt: U+0000 inside
+WRONG text of a page, html: U+0000 and emoji
+WRONG text of a page, txt: U+0000 and emoji
+WRONG text of a page, html: U+0000 at the end
+WRONG text of a page, txt: U+0000 at the end
+search for emoji and letters outside of the BMP: 1 found
+path with emoji opens: true, path back: true  (книга 𝔘.fb2)
+9 wrong
+1,000,000 characters to the engine and back, 20 times: 388 ms
+1,000,000 characters to the engine and back, 20 times: 367 ms
+1,000,000 characters to the engine and back, 20 times: 353 ms
+1,000,000 characters to the engine and back, 20 times: 301 ms
+1,000,000 characters to the engine and back, 20 times: 280 ms
+1,000,000 characters to the engine and back, 20 times: 271 ms
+
+=== JNI checks of the JVM
+     44 WARNING in native method: JNI call made without checking exceptions when required to from CallBooleanMethodV
+     87 WARNING in native method: JNI call made without checking exceptions when required to from CallObjectMethodV
+     67 WARNING in native method: JNI call made without checking exceptions when required to from CallStaticObjectMethodV
+    141 WARNING in native method: JNI call made without checking exceptions when required to from CallVoidMethodV
+
+=== decimal comma
+Java en_US, C decimal point '.', gamma 1.35, 60 of 454 pages: ffad7f82743202cc1c92d35f
+Java de_DE, C decimal point ',', gamma 1.35, 60 of 454 pages: ffad7f82743202cc1c92d35f
+
+=== fonts
+899 files dropped from the cache
+engine start with the app's fonts: 22 ms, faces: 2
+/usr/share/fonts: 1307 ms, faces now 275, RSS +1516 kB
+  a second time: 60 ms
+warm: engine start with the app's fonts: 81 ms, faces: 2
+warm: /usr/share/fonts: 192 ms, faces now 275, RSS +1460 kB
+warm:   a second time: 97 ms
+899 files dropped from the cache
+Fontconfig: engine start with the app's fonts: 208 ms, faces: 333
+Fontconfig, warm: engine start with the app's fonts: 102 ms, faces: 333
+
+=== app and plain variant
+[app]
+styles on, web: 454 pages, engine says styles=1 flags=2147483647 dpi=null
+styles off, web: 455 pages, engine says styles=0 flags=2147483647 dpi=null
+styles on, legacy: 451 pages, engine says styles=1 flags=0 dpi=null
+[plain]
+styles on, web: 454 pages, engine says styles=1 flags=2147483647 dpi=96
+styles off, web: 454 pages, engine says styles=1 flags=2147483647 dpi=96
+styles on, legacy: 454 pages, engine says styles=1 flags=2147483647 dpi=96
+setting crengine.file.txt.preformatted: None / '0'
+setting crengine.render.dpi: None / '96'
+setting crengine.render.scale.font.with.dpi: None / '0'
+454 / 454 pages; 0 differ
+
+=== layout with the system fonts as well
+fonts: 'EB Garamond; Literata' / 'Adwaita Mono; Adwaita Sans; Arial; Bahnschrift; Bahnschrift Condensed; Bahnschrift SemiCondensed; C059; Calibri; Cambria; Candara; Carlito; Comic Sans MS; Consolas; Constantia; Corbel; Courier New; D050000L; DejaVu Math TeX Gyre; DejaVu Sans; DejaVu Sans Condensed; DejaVu Sans Mono; DejaVu Serif; DejaVu Serif Condensed; EB Garamond; Ebrima; Franklin Gothic Medium;
+setting crengine.font.fallback.faces: '' / 'Noto Color Emoji; Noto Sans CJK SC; Noto Sans Arabic UI; Noto Sans Devanagari UI; Noto Serif; Noto Sans'
+setting crengine.generic.cursive.font.face: 'EB Garamond' / 'Adwaita Mono'
+setting crengine.generic.fantasy.font.face: 'EB Garamond' / 'Comic Sans MS'
+setting crengine.generic.monospace.font.face: 'EB Garamond' / 'Courier New'
+setting crengine.generic.sans-serif.font.face: 'EB Garamond' / 'Noto Sans'
+454 / 454 pages; 0 differ
+
+=== layout-dump
+epub 1080x1920 density 1: 454 lines, a second run is equal
+epub 1080x2400 density 2.75: 399 lines, a second run is equal
+epub 1920x1080 density 1: 492 lines, a second run is equal
+fb2 1080x1920 density 1: 466 lines, a second run is equal
+fb2 1080x2400 density 2.75: 412 lines, a second run is equal
+fb2 1920x1080 density 1: 511 lines, a second run is equal
+
+=== page to image
+
+=== view without a window: keys, clicks, densities
+density 1.0, page 701x503: bytes that differ from the engine's page 0; after key: page 1, 0 differ; after click: page 2
+density 1.25, page 876x628: bytes that differ from the engine's page 0; after key: page 1, 0 differ; after click: page 2
+density 1.5, page 1051x754: bytes that differ from the engine's page 0; after key: page 1, 0 differ; after click: page 2
+density 1.75, page 1226x880: bytes that differ from the engine's page 0; after key: page 2, 0 differ; after click: page 4
+density 2.0, page 1402x1006: bytes that differ from the engine's page 0; after key: page 2, 0 differ; after click: page 4
+1920x1080, frames of the slide drawn by the processor only: median 8.28  p95 13.56  p99 16.44  max 22.47 ms (n=114)
+2560x1600, frames of the slide drawn by the processor only: median 13.26  p95 19.68  p99 20.49  max 20.61 ms (n=114)
+calls of the engine from other threads: 0
+
+=== window on the desktop
+renderer OPENGL (uses the graphics chip: true), density 1.0, page 700x450, java Arch Linux
+  longest gap between frames while the book was opened: 275 ms
+  frames during the slide: median 16.57  p95 20.68  p99 94.36  max 152.88 ms (n=179)
+    longer than 20 ms: 12 of 179
+  draw a page on the engine thread: median 2.04  p95 3.75  p99 3.75  max 3.75 ms (n=10)
+  key until the page is ready in the UI thread: median 16.19  p95 18.02  p99 18.02  max 18.02 ms (n=10)
+  another book opened in 116 ms while the window was drawing; longest gap between frames 33 ms
+  click on : page 4 -> 5
+selected: The office, first floor, flat fifteen: affluent  [/body/DocFragment[1]/body/p[1]/text().347 .. /body/DocFragment[1]/body/p[1]/text().394]
+  text selected by dragging: The office, first floor, flat fifteen: affluent
+  calls of the engine from other threads: 0
+
+=== window of 1920x1080 in a headless KWin
+Xwayland screen: Screen 0: minimum 16 x 16, current 1920 x 1080, maximum 32767 x 32767; config says XwaylandClientsScale=true
+renderer OPENGL (uses the graphics chip: true), density 1.0, page 1920x1080, java Arch Linux
+  longest gap between frames while the book was opened: 191 ms
+  frames during the slide: median 16.64  p95 17.63  p99 21.68  max 39.91 ms (n=596)
+    longer than 20 ms: 10 of 596
+  draw a page on the engine thread: median 6.92  p95 17.49  p99 22.63  max 22.63 ms (n=30)
+  key until the page is ready in the UI thread: median 16.51  p95 33.40  p99 33.81  max 33.81 ms (n=30)
+  another book opened in 8761 ms while the window was drawing; longest gap between frames 27 ms
+  click on : page 24 -> 22
+  text selected by dragging: counted the ships that passed before breakfast, and
+  calls of the engine from other threads: 0
+
+=== window of 2560x1600 in a headless KWin
+Xwayland screen: Screen 0: minimum 16 x 16, current 2560 x 1600, maximum 32767 x 32767; config says XwaylandClientsScale=true
+renderer OPENGL (uses the graphics chip: true), density 1.0, page 2560x1600, java Arch Linux
+  longest gap between frames while the book was opened: 161 ms
+  frames during the slide: median 16.63  p95 18.08  p99 22.41  max 51.43 ms (n=610)
+    longer than 20 ms: 13 of 610
+  draw a page on the engine thread: median 14.23  p95 30.61  p99 34.41  max 34.41 ms (n=30)
+  key until the page is ready in the UI thread: median 33.09  p95 49.34  p99 63.65  max 63.65 ms (n=30)
+  another book opened in 7522 ms while the window was drawing; longest gap between frames 57 ms
+  click on : page 24 -> 22
+  text selected by dragging: послушал и снова закрыл его. Дождь стучал по крыше
+  calls of the engine from other threads: 0
+
+=== pixels of the window, on the desktop
+scale of the screen as Java sees it: 1.0, Xft/DPI null, toolkit XToolkit, Arch Linux 25.0.5.1
+uiScale 1, density 1.0, renderer OPENGL, window 400x300 dp, X window 400x300 px, page 400x300 px: 0 of 120000 pixels differ (5877 are not background)
+scale of the screen as Java sees it: 1.0, Xft/DPI null, toolkit XToolkit, Arch Linux 25.0.5.1
+uiScale 1.5, density 1.0, renderer OPENGL, window 400x300 dp, X window 400x300 px, page 400x300 px: 0 of 120000 pixels differ (5877 are not background)
+scale of the screen as Java sees it: 2.0, Xft/DPI null, toolkit XToolkit, Arch Linux 25.0.5.1
+uiScale 2, density 2.0, renderer OPENGL, window 400x300 dp, X window 800x600 px, page 800x600 px: 0 of 480000 pixels differ (57345 are not background)
+scale of the screen as Java sees it: 2.0, Xft/DPI null, toolkit XToolkit, Arch Linux 25.0.5.1
+uiScale 2, density 2.0, renderer OPENGL, window 400x300 dp, X window 800x600 px, page 800x600 px, HALF A PIXEL OFF: 42152 of 480000 pixels differ (57345 are not background)
+
+=== pixels on a screen with 125, 150, 200 %
+-- 1.25, as Java does it
+Xft.dpi of this X server: Xft.dpi:	96
+Xwayland screen: Screen 0: minimum 16 x 16, current 1875 x 1125, maximum 32767 x 32767; config says XwaylandClientsScale=true
+scale of the screen as Java sees it: 1.0, Xft/DPI null, toolkit XToolkit, Arch Linux 25.0.5.1
+uiScale null, density 1.0, renderer OPENGL, window 400x300 dp, X window 400x300 px, page 400x300 px: 0 of 120000 pixels differ (5877 are not background)
+compositor output: error, no window seen
+-- 1.25, the program sets the density
+compositor output 1875x1125: the window covers 500x375 px of the screen, like the page; 0 of 187500 pixels differ from the engine's
+uiScale null, density 1.25, renderer OPENGL, window 500x375 dp, X window 500x375 px, page 500x375 px: 0 of 187500 pixels differ (7965 are not background)
+-- 1.5, as Java does it
+Xft.dpi of this X server: Xft.dpi:	96
+Xwayland screen: Screen 0: minimum 16 x 16, current 2250 x 1350, maximum 32767 x 32767; config says XwaylandClientsScale=true
+compositor output 2250x1350: the window covers 400x300 px of the screen, like the page; 0 of 120000 pixels differ from the engine's
+scale of the screen as Java sees it: 1.0, Xft/DPI null, toolkit XToolkit, Arch Linux 25.0.5.1
+uiScale null, density 1.0, renderer OPENGL, window 400x300 dp, X window 400x300 px, page 400x300 px: 0 of 120000 pixels differ (5884 are not background)
+-- 1.5, the program sets the density
+compositor output 2250x1350: the window covers 600x450 px of the screen, like the page; 0 of 270000 pixels differ from the engine's
+uiScale null, density 1.5, renderer OPENGL, window 600x450 dp, X window 600x450 px, page 600x450 px: 0 of 270000 pixels differ (29049 are not background)
+-- 2, as Java does it
+Xft.dpi of this X server: Xft.dpi:	96
+Xwayland screen: Screen 0: minimum 16 x 16, current 3000 x 1800, maximum 32767 x 32767; config says XwaylandClientsScale=true
+compositor output 3000x1800: the window covers 400x300 px of the screen, like the page; 0 of 120000 pixels differ from the engine's
+scale of the screen as Java sees it: 1.0, Xft/DPI null, toolkit XToolkit, Arch Linux 25.0.5.1
+uiScale null, density 1.0, renderer OPENGL, window 400x300 dp, X window 400x300 px, page 400x300 px: 0 of 120000 pixels differ (5887 are not background)
+-- 2, the program sets the density
+compositor output 3000x1800: the window covers 800x600 px of the screen, like the page; 0 of 480000 pixels differ from the engine's
+uiScale null, density 2.0, renderer OPENGL, window 800x600 dp, X window 800x600 px, page 800x600 px: 0 of 480000 pixels differ (57375 are not background)
+
+=== JetBrains Runtime
+scale of the screen as Java sees it: 1.0, Xft/DPI null, toolkit XToolkit, JetBrains s.r.o. 25.0.4.1
+uiScale 1.5, density 1.0, renderer OPENGL, window 400x300 dp, X window 400x300 px, page 400x300 px: 0 of 120000 pixels differ (5874 are not background)
+java.lang.IllegalStateException: Can't lock DrawingSurface
+
+=== hang at exit
+exit():
+ : 4 of 20 hang
+_exit():
+ : 0 of 20 hang
+
+real	9m57.396s
+user	6m20.479s
+sys	0m38.340s

@@ -1,0 +1,61 @@
+-- parec alone
+-- run 1
+queued ahead=false (ms since start)
+  sentence sent    562  BEGIN    657  END   3277
+  sentence sent   3277  BEGIN   3283  END   7749
+  sentence sent   7750  BEGIN   7758  END  10351
+  sentence sent  10352  BEGIN  10355  END  12941
+  sentence sent  12941  BEGIN  12944  END  16861
+  sentence sent  16861  BEGIN  16865  END  26748
+  sound at the sink (pauses under 120 ms joined):
+       723 -   2959  (2232 ms)
+      3300 -   5490  (2183 ms)
+      7784 -   9928  (2131 ms)
+     10385 -  12626  (2232 ms)
+     12967 -  15146  (2182 ms)
+     16897 -  19041  (2136 ms)
+-- run 2
+NOTE: Picked up JDK_JAVA_OPTIONS: -Dtrace=true
+      >       35 SET self CLIENT_NAME phase0:timeline:main
+      <      405 208 OK CLIENT NAME SET
+      >      405 SET self NOTIFICATION ALL on
+      <      406 220 OK NOTIFICATION SET
+      >     1035 SET self LANGUAGE en
+      <     1036 201 OK LANGUAGE SET
+      >     1036 SET self PRIORITY message
+      <     1037 202 OK PRIORITY SET
+      >     1259 SPEAK
+      <     1260 230 OK RECEIVING DATA
+      >     1260 The first sentence is short and plain.
+.
+      <     1261 225-7
+      <     1262 225 OK MESSAGE QUEUED
+      <     1263 701-7
+      <     1263 701-2
+      <     1264 701 BEGIN
+      >     1264 SPEAK
+      <     1265 230 OK RECEIVING DATA
+      >     1265 The second sentence follows it closely.
+.
+      <     1266 225-8
+      <     1266 225 OK MESSAGE QUEUED
+      <    11809 702-7
+      <    11809 702-2
+      <    11810 702 END
+      <    11811 701-8
+      <    11811 701-2
+      <    11811 701 BEGIN
+      >    11811 SPEAK
+      <    11812 230 OK RECEIVING DATA
+      >    11813 The third sentence ends this little test.
+.
+      <    11813 225-9
+      <    11813 225 OK MESSAGE QUEUED
+  TIMEOUT: no event for 15 s after 1 finished
+queued ahead=true (ms since start)
+  sentence sent    222  BEGIN    227  END  10773
+  sentence sent    227  BEGIN  10774  END -2239624
+  sentence sent  10774  BEGIN -2239624  END -2239624
+  sound at the sink (pauses under 120 ms joined):
+       255 -   2481  (2227 ms)
+     10799 -  12972  (2172 ms)

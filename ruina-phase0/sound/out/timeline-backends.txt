@@ -1,0 +1,60 @@
+=== configuration conf
+  TIMEOUT: no event for 15 s after 1 finished
+queued ahead=false (ms since start)
+  sentence sent    122  BEGIN    145  END  11816
+  sentence sent  11818  BEGIN  11827  END -2301742
+  sound at the sink (pauses under 120 ms joined):
+       177 -   2402  (2226 ms)
+     11858 -  14051  (2183 ms)
+  TIMEOUT: no event for 15 s after 0 finished
+queued ahead=true (ms since start)
+  sentence sent    142  BEGIN    143  END -2333529
+  sentence sent    143  BEGIN -2333529  END -2333529
+  sound at the sink (pauses under 120 ms joined):
+       169 -   2395  (2226 ms)
+libpulse.so spd_pulse.so 
+=== configuration conf-pulse
+  TIMEOUT: no event for 15 s after 2 finished
+queued ahead=false (ms since start)
+  sentence sent    366  BEGIN    421  END  10739
+  sentence sent  10741  BEGIN  10749  END  21392
+  sentence sent  21392  BEGIN  21398  END -2428516
+  sound at the sink (pauses under 120 ms joined):
+       476 -   2707  (2226 ms)
+     10779 -  12958  (2183 ms)
+     21429 -  23564  (2136 ms)
+  TIMEOUT: no event for 15 s after 0 finished
+queued ahead=true (ms since start)
+  sentence sent    134  BEGIN -2468997  END -2468997
+  sound at the sink (pauses under 120 ms joined):
+libpulse.so spd_pulse.so 
+=== configuration conf-pipewire
+queued ahead=false (ms since start)
+  sentence sent    124  BEGIN   1745  END   6940
+  sentence sent   6941  BEGIN   6942  END   9458
+  sentence sent   9458  BEGIN   9461  END  11922
+  sentence sent  11922  BEGIN  11925  END  14482
+  sentence sent  14482  BEGIN  14486  END  16999
+  sentence sent  17000  BEGIN  17003  END  19463
+  sound at the sink (pauses under 120 ms joined):
+      4411 -   6636  (2226 ms)
+      6971 -   9155  (2183 ms)
+      9490 -  11619  (2131 ms)
+     11953 -  14179  (2226 ms)
+     14513 -  16693  (2182 ms)
+     17027 -  19161  (2130 ms)
+queued ahead=true (ms since start)
+  sentence sent    139  BEGIN    141  END   2695
+  sentence sent    141  BEGIN   2697  END   5202
+  sentence sent   2697  BEGIN   5205  END   7666
+  sentence sent   5205  BEGIN   7667  END  10226
+  sentence sent   7667  BEGIN  10227  END  12744
+  sentence sent  10227  BEGIN  12745  END  15207
+  sound at the sink (pauses under 120 ms joined):
+       163 -   2389  (2227 ms)
+      2723 -   4896  (2172 ms)
+      5226 -   7360  (2130 ms)
+      7694 -   9920  (2226 ms)
+     10255 -  12433  (2182 ms)
+     12768 -  14902  (2130 ms)
+libpipewire-0.3.so.0.1612.0 libpipewire-module-adapter.so libpipewire-module-client-device.so libpipewire-module-client-node.so libpipewire-module-metadata.so libpipewire-module-protocol-native.so libpipewire-module-session-manager.so spd_pipewire.so 

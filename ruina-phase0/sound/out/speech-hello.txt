@@ -1,0 +1,38 @@
+sinks:
+  44	phase0_null	PipeWire	float32le 2ch 48000Hz	RUNNING
+/dev/snd exists: false
+while speaking, sink inputs (id sink ...):
+  54	44	53	PipeWire	s16le 1ch 44100Hz
+75	44	74	PipeWire	s16le 1ch 22050Hz
+  Sink: 44
+  application.name = "speech-dispatcher-dummy"
+  application.process.binary = "sd_dummy"
+  Sink: 44
+  application.name = "speech-dispatcher-espeak-ng"
+  application.process.binary = "speech-dispatcher"
+end event: true; heard by the null sink: [1.76 s]
+
+output modules: [espeak-ng]
+current module: [espeak-ng]
+voice types: [MALE1, MALE2, MALE3, FEMALE1, FEMALE2, FEMALE3, CHILD_MALE, CHILD_FEMALE]
+14805 synthesis voices, 140 languages: af am an ar as az ba be bg bn bpy bs ca ca-BA ca-NW ca-VA chr-US-QAAA-X-WEST cmn cmn-LATN-PINYIN cs cv cy da de el en-029 en-GB en-GB-SCOTLAND en-GB-X-GBCLAN en-GB-X-GBCWMD en-GB-X-RP en-SHAW en-US en-US-NYC eo es es-419 et eu fa fa-LATN fi fo fr-BE fr-CH fr-FR ga gd gn grc gu hak haw he hi hr ht hu hy hyw ia id io is it ja jbo ka kaa kk kl kn ko kok ku ky la lb lfn lt ltg lv mi mk ml mr ms mt mto my nb nci ne nl nog om or pa pap piqd pl pt pt-BR py qdb qu quc qya ro ru ru-CL ru-LV sd shn si sjn sk sl smj sq sr sv sw ta te th ti tk tn tr tt ug uk ur uz vi vi-VN-X-CENTRAL vi-VN-X-SOUTH xex yue
+first lines (name<TAB>language<TAB>variant):
+  Afrikaans | af | none
+  Afrikaans+Adam | af | Adam
+  Afrikaans+Alex | af | Alex
+  Afrikaans+Alicia | af | Alicia
+  Afrikaans+Andrea | af | Andrea
+  Afrikaans+Andy | af | Andy
+  Afrikaans+Annie | af | Annie
+  Afrikaans+Antonio | af | Antonio
+  German | de | none
+  German+Adam | de | Adam
+  German+Alex | de | Alex
+  German+Alicia | de | Alicia
+  German+Andrea | de | Andrea
+  German+Andy | de | Andy
+  German+Annie | de | Annie
+  German+Antonio | de | Antonio
+GET RATE -> [251-0, 251 OK GET RETURNED]
+GET VOLUME -> [251-100, 251 OK GET RETURNED]
+GET VOICE_TYPE -> [251-MALE1, 251 OK GET RETURNED]
