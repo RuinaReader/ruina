@@ -24,7 +24,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
@@ -44,7 +43,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.toColorInt
@@ -72,15 +70,21 @@ import kotlin.math.sin
  *
  * @param progress how much of the name is written, 0 to 1. Without it, it is written at once.
  * @param isCovered it waits as long as something is in front of it.
+ * @param isStill it is finished from the start, and does not move.
  */
 @Composable
-internal fun RuinaBanner(modifier: Modifier = Modifier, progress: (() -> Float)? = null, isCovered: () -> Boolean = { false }) {
+internal fun RuinaBanner(
+    modifier: Modifier = Modifier,
+    progress: (() -> Float)? = null,
+    isCovered: () -> Boolean = { false },
+    isStill: Boolean = false
+) {
     val context = LocalContext.current
     val icon = LocalAppIcon.current
     val written by rememberUpdatedState(progress)
     val covered by rememberUpdatedState(isCovered)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val moves = remember { animationsEnabled(context) }
+    val moves = remember { !isStill && animationsEnabled(context) }
     var width by remember { mutableIntStateOf(0) }
     var drawing by remember { mutableStateOf<BannerDrawing?>(null) }
     var time by remember { mutableFloatStateOf(if (moves) 0f else STILL) }
@@ -111,7 +115,6 @@ internal fun RuinaBanner(modifier: Modifier = Modifier, progress: (() -> Float)?
     Box(
         modifier
             .aspectRatio(WIDTH / HEIGHT)
-            .background(colorResource(icon.background))
             .onSizeChanged { width = it.width }
             .drawBehind { drawing?.let { banner -> drawIntoCanvas { banner.draw(it.nativeCanvas, time, pen) } } }
     )

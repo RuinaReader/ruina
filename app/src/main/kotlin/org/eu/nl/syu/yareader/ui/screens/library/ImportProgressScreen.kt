@@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -243,8 +242,7 @@ private fun ImportProgress(processed: Int, total: Int, percent: Int, name: Strin
         RuinaBanner(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (total > 0) Modifier.progressSemantics(share) else Modifier.progressSemantics())
-                .clip(MaterialTheme.shapes.medium),
+                .then(if (total > 0) Modifier.progressSemantics(share) else Modifier.progressSemantics()),
             progress = { share }
         )
         if (total > 0) {

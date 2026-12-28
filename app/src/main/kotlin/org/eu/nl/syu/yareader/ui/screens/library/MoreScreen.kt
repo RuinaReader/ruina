@@ -28,11 +28,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -64,9 +64,8 @@ import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.components.book.BookColors
+import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 import org.eu.nl.syu.yareader.ui.theme.Literata
-import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 
 /** The last tab. It looks like the inside of a cover, where the owner of a book glues their bookplate. */
 @Composable
@@ -80,14 +79,7 @@ internal fun MoreScreen(
     onShowDebug: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        Box(modifier = Modifier.fillMaxWidth().height(272.dp), contentAlignment = Alignment.Center) {
-            Endpaper(
-                BookColors.HOUSE.marble, 2f,
-                strength = if (LocalIsDarkTheme.current) .55f else .8f,
-                modifier = Modifier.matchParentSize()
-            )
-            Bookplate()
-        }
+        RuinaBanner(Modifier.padding(top = 28.dp, bottom = 20.dp).width(230.dp).align(Alignment.CenterHorizontally), isStill = true)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

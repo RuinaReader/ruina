@@ -69,7 +69,7 @@ fun ReaderProgressOverlay(state: ProgressState, showBanner: Boolean = false) {
             shadowElevation = 8.dp
         ) {
             Column {
-                if (showBanner) RuinaBanner(Modifier.fillMaxWidth().progressSemantics())
+                if (showBanner) RuinaBanner(Modifier.padding(start = 28.dp, top = 20.dp, end = 28.dp).fillMaxWidth().progressSemantics())
                 Column(modifier = Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(text = state.taskName, style = MaterialTheme.typography.titleLarge)
                     val title = state.title?.ifBlank { null } ?: state.filePath.substringAfterLast('/')
