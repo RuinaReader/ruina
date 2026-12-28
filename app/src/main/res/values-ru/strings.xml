@@ -726,7 +726,7 @@
     <string name="import_look_for_books">Найти новые книги</string>
     <string name="import_auto_summary">Новые книги из папки появляются сами</string>
     <string name="import_read_again">Прочитать все книги заново</string>
-    <string name="import_read_again_summary">Ещё раз взять название, автора и обложку из файлов</string>
+    <string name="import_read_again_summary">Обновит обложки и дополнит недостающие сведения. Ваши правки сохранятся.</string>
     <string name="filter_all">Все</string>
     <string name="filter_show_books">Показать книги</string>
     <string name="filter_only_my_genres">Только жанры моих книг</string>

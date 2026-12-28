@@ -1084,7 +1084,7 @@
     <string name="import_look_for_books">Look for new books</string>
     <string name="import_auto_summary">New books in the folder appear by themselves</string>
     <string name="import_read_again">Read all books again</string>
-    <string name="import_read_again_summary">Takes title, author and cover from the files once more</string>
+    <string name="import_read_again_summary">Updates covers and fills in missing details. What you have edited stays.</string>
     <string name="filter_all">All</string>
     <string name="filter_encryption">Encryption</string>
     <string name="filter_encrypted">Encrypted</string>

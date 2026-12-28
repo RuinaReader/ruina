@@ -118,10 +118,17 @@ class ImportTest {
         }
     }.toByteArray()
 
-    /** The book was read, and its title corrected. */
+    /** The book was read, and all its details edited. */
     private fun readAndEdit() {
         val book = book()
         book.title = "My title"
+        book.authors = setOf("My author")
+        book.series = "My series"
+        book.seriesNumber = 3
+        book.keywords = setOf("mine")
+        book.genresIds = setOf(1001)
+        book.language = "de"
+        book.description = "My words"
         book.setLastPosition(Bookmark().apply { type = Bookmark.TYPE_LAST_POSITION; startPos = "/body/p[7]"; percent = 4200 })
         assertTrue(await { database.awaitSaveBookInfo(book) })
         await { database.awaitSetCurrentBook(book.fileInfo.pathNameWA!!) }
@@ -131,6 +138,12 @@ class ImportTest {
         val book = book()
         assertEquals(path, book.fileInfo.pathNameWA)
         assertEquals("My title", book.title)
+        assertEquals(setOf("My author"), book.authors?.toSet())
+        assertEquals("My series" to 3, book.series to book.seriesNumber)
+        assertEquals(setOf("mine"), book.keywords?.toSet())
+        assertEquals(setOf(1001), book.genresIds?.toSet())
+        assertEquals("de", book.language)
+        assertEquals("My words", book.description)
         assertEquals("/body/p[7]", book.lastPosition?.startPos)
         assertFalse(book.isFileMissing)
     }
@@ -182,22 +195,21 @@ class ImportTest {
         assertStillReadAndEdited("stream:/files/one.fb2")
     }
 
+    /** The user asks for it, or chooses the folder once more. */
     @Test
-    fun allBooksAreReadAgainIfTheUserWants() {
+    fun readingAllBooksAgainUndoesNoEdits() {
         folder.write("files/one.fb2", fb2("One"))
         import()
         readAndEdit()
         import(isForced = true)
         assertEquals(mapOf("stream:/files/one.fb2" to ItemStatus.Updated), results.toMap())
-        // The details come from the file again, the place where one has stopped stays
-        assertEquals("One", book().title)
-        assertEquals("/body/p[7]", book().lastPosition?.startPos)
+        assertStillReadAndEdited("stream:/files/one.fb2")
 
-        // Also if the file has other contents by now
+        // Nor if the file has other contents by now
         folder.write("files/one.fb2", fb2("Second edition"), replace = true)
         import(isForced = true)
-        assertEquals("Second edition", book().title)
-        assertEquals("/body/p[7]", book().lastPosition?.startPos)
+        assertStillReadAndEdited("stream:/files/one.fb2")
+        assertEquals(fb2("Second edition").size.toLong(), book().fileInfo.size)
     }
 
     @Test

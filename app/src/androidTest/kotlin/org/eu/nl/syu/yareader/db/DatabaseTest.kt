@@ -172,6 +172,24 @@ class DatabaseTest {
         assertEquals(1, count("book"))
     }
 
+    /** As when a file is added whose book has lost its own. */
+    @Test
+    fun aBookFoundElsewhereStaysTheSameBook() {
+        save(book(1) { title = "My title"; description = null; isFileMissing = true })
+        val id = find(1)!!.id
+        save(BookInfo(book(1, "/data/books/abc.epub").fileInfo).apply { title = "From the file"; description = "From the file" })
+        val found = find(1)!!
+        assertEquals(id, found.id)
+        assertEquals("/data/books/abc.epub", found.fileInfo.pathNameWA)
+        assertFalse(found.isFileMissing)
+        assertEquals("My title", found.title)
+        assertNull("what was emptied stays empty", found.description)
+        assertEquals(setOf(1001, 2002), found.genresIds?.toSet())
+        assertEquals(3, found.rating)
+        assertEquals(1, found.bookmarkCount)
+        assertEquals("/body/p[1]", found.lastPosition?.startPos)
+    }
+
     // All or nothing
 
     /** Makes the save of a keyword fail, late in the middle of saving a book. */

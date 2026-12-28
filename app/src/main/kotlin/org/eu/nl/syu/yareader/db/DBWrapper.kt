@@ -2801,9 +2801,7 @@ class DBWrapper(private val db: SQLiteDatabase) : Closeable {
             stored.lastPosition?.let { bookInfo.setLastPosition(Bookmark(it)) }
         for (i in 0 until stored.bookmarkCount)
             bookInfo.addBookmark(Bookmark(stored.getBookmark(i)))
-        // The same path means that the user wants to have the file read again
-        if (bookInfo.fileInfo.pathNameWA != stored.fileInfo.pathNameWA)
-            bookInfo.keepEditsOf(stored)
+        bookInfo.keepEditsOf(stored)
     }
 
     private fun saveBookmark(bookId: Long, bm: Bookmark): Boolean {
