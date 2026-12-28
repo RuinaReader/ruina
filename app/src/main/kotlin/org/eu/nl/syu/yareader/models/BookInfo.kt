@@ -772,19 +772,33 @@ class BookInfo() : Parcelable {
     }
 
     /**
-     * The user can edit titles and authors, and rename and disband series, which the file knows nothing about. As
-     * long as it is the same file, what is [stored] in the library counts.
+     * This was read from a file, and [stored] is what the library says about the same book. The user can edit all
+     * details, and rename and disband series, which the file knows nothing about. So the library counts, however
+     * often the file is read, and the file only adds what the library does not know.
      */
     fun keepEditsOf(stored: BookInfo) {
         val fingerprint = fileInfo.fingerprint
-        if (fingerprint.isNullOrBlank() || fingerprint != stored.fileInfo.fingerprint) return
-        if (!stored.title.isNullOrBlank()) title = stored.title
-        if (!stored.authors.isNullOrEmpty()) authors = stored.authors?.let { HashSet(it) }
-        // A backup doesn't have to contain the series
+        val isSameFile = !fingerprint.isNullOrBlank() && fingerprint == stored.fileInfo.fingerprint
+        // A backup doesn't have to contain all details
         val isFromBackup = stored.fileInfo.pathNameWA?.startsWith("restored://") == true
-        if (isFromBackup && stored.series.isNullOrBlank()) return
-        series = stored.series
-        seriesNumber = stored.seriesNumber
+        // What is empty was then emptied by the user, unless the details were never read, as without a title
+        val isKnown = isSameFile && !isFromBackup
+        val read = BookInfo().also { it.copyDetailsFrom(this) }
+        copyDetailsFrom(stored)
+        if (isKnown && !stored.title.isNullOrBlank()) return
+        if (title.isNullOrBlank()) title = read.title
+        if (authors.isNullOrEmpty()) authors = read.authors
+        if (series.isNullOrBlank() && !isKnown) {
+            series = read.series
+            seriesNumber = read.seriesNumber
+        }
+        if (keywords.isNullOrEmpty()) keywords = read.keywords
+        if (genresIds.isNullOrEmpty() && unsupportedGenres.isNullOrEmpty()) {
+            genresIds = read.genresIds
+            unsupportedGenres = read.unsupportedGenres
+        }
+        if (language.isNullOrBlank()) language = read.language
+        if (description.isNullOrBlank()) description = read.description
     }
 
     fun reApplyExtraData() {

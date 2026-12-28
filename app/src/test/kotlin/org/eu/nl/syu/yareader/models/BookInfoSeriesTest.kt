@@ -47,13 +47,43 @@ class BookInfoSeriesTest {
         assertNull(read.seriesNumber)
     }
 
+    /** The file was replaced by another, or nobody knows. */
     @Test
-    fun anotherFileBringsItsOwnSeries() {
+    fun anotherFileOnlyAddsWhatIsNotKnown() {
         for (fingerprint in listOf("def", "", null)) {
+            val before = if (fingerprint == "def") "abc" else fingerprint
             val read = book("From the file", 1, fingerprint)
-            read.keepEditsOf(book("Renamed", 2, if (fingerprint == "def") "abc" else fingerprint))
-            assertEquals("From the file", read.series)
+            read.keepEditsOf(book("Renamed", 2, before))
+            assertEquals("Renamed", read.series)
+            assertEquals(2, read.seriesNumber)
+            val other = book("From the file", 1, fingerprint)
+            other.keepEditsOf(book(null, null, before))
+            assertEquals("From the file", other.series)
+            assertEquals(1, other.seriesNumber)
         }
+    }
+
+    @Test
+    fun allDetailsAreKept() {
+        val read = book("From the file", 1, "abc").apply {
+            title = "From the file"
+            keywords = setOf("file")
+            genresIds = setOf(1)
+            language = "en"
+            description = "From the file"
+        }
+        read.keepEditsOf(book(null, null, "abc").apply {
+            title = "My title"
+            keywords = setOf("mine")
+            genresIds = setOf(2)
+            language = "de"
+        })
+        assertEquals("My title", read.title)
+        assertNull(read.series)
+        assertEquals(setOf("mine"), read.keywords)
+        assertEquals(setOf(2), read.genresIds)
+        assertEquals("de", read.language)
+        assertNull("what was emptied stays empty", read.description)
     }
 
     @Test
