@@ -17,7 +17,6 @@
  */
 package org.eu.nl.syu.yareader.sync
 
-import android.content.Context
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBService
@@ -26,59 +25,90 @@ import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.db.awaitUpdateBookPath
-import org.eu.nl.syu.yareader.library.SyncFolder
+import org.eu.nl.syu.yareader.library.BookHandle
+import org.eu.nl.syu.yareader.library.BookStorage
+import org.eu.nl.syu.yareader.library.DeleteResult
+import org.eu.nl.syu.yareader.library.FileState
+import org.eu.nl.syu.yareader.library.OpenResult
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import java.io.ByteArrayInputStream
-import java.io.File
 import java.io.IOException
 import java.io.ObjectInputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
- * Books that were opened from another app, or copied into the library, are kept where only this app can see
+ * Books that were opened from another app, copied into the library or decrypted are kept where only this app can see
  * them. To reach the other devices they have to be in the shared folder.
  */
 internal object PrivateBooks {
     private val log = SRLog.create("privatebooks")
 
-    fun folder(context: Context): File = context.getDir("books", Context.MODE_PRIVATE)
-
-    /** The original is only deleted when its copy is the same to the last byte and the library knows about it. */
-    suspend fun move(context: Context, store: SyncStore, database: DBServiceAccessor, isOpen: (BookInfo) -> Boolean) {
-        val folder = folder(context)
-        if (folder.list().isNullOrEmpty()) return
-        val prefix = folder.absolutePath + File.separator
-        val books = database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
-            .filter { it.fileInfo.pathNameWA?.startsWith(prefix) == true && !it.fileInfo.fingerprint.isNullOrEmpty() }
+    /**
+     * The original is only deleted when its copy is the same to the last byte and the library knows about it.
+     *
+     * @param isOpen whether somebody uses the book. It is asked on the main thread, where books are opened.
+     * @param onMoved from one address to the other, before the original is deleted
+     */
+    suspend fun move(storage: BookStorage, database: DBServiceAccessor, isOpen: (BookInfo) -> Boolean, onMoved: (BookAddress, BookAddress) -> Unit) {
+        val books = database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters()).filter { book -> book.fileInfo.address?.let(storage::isOwn) == true }
         for (book in books) {
-            if (isOpen(book)) continue
-            val path = book.fileInfo.pathNameWA!!
-            val source = File(BookAddress.parse(path).file.toText())
-            if (!source.isFile) continue
-            // Several records of one file would get the same path
-            if (books.count { it.fileInfo.fingerprint == book.fileInfo.fingerprint } > 1) continue
+            val address = book.fileInfo.address ?: continue
+            val fingerprint = book.fileInfo.fingerprint?.ifEmpty { null } ?: continue
+            if (isOpen(book) || storage.find(address) != FileState.FOUND) continue
+            // Several records of one file would get the same path, and those of one archive would lose it
+            if (books.count { it.fileInfo.fingerprint == fingerprint || it.fileInfo.address?.file == address.file } > 1) continue
             try {
-                moveBook(store, database, book, path, source)
+                // Being stopped halfway would leave two files
+                withContext(NonCancellable) { moveBook(storage, database, book, address, fingerprint, isOpen, onMoved) }
             } catch (e: IOException) {
-                log.error("cannot move '${source.name}' to the shared folder", e)
+                log.error("cannot move '$address' to the shared folder", e)
             }
         }
     }
 
-    private suspend fun moveBook(store: SyncStore, database: DBServiceAccessor, book: BookInfo, path: String, source: File) {
-        val name = store.addBook(source, nameFor(book, source.name))
-        val isSame = store.openBook(name)?.use { Utils.calcSHA256(it) }.let { !it.isNullOrEmpty() && it == Utils.calcSHA256(source) }
-        val address = BookAddress.inLibrary("${SyncFolder.BOOKS}/$name")
-        val inside = BookAddress.parse(path).entryInArchive
-        val newPath = (if (inside == null) address else address.withEntry(inside)).toText()
-        if (!isSame || !database.awaitUpdateBookPath(book.fileInfo.fingerprint!!, newPath, BookAddress.inLibrary(SyncFolder.BOOKS).toText(), if (inside == null) name else book.fileInfo.fileName)) {
-            log.error("the copy of '${source.name}' can't be used, the original stays")
-            store.deleteBook(name)
-            return
+    @Throws(IOException::class)
+    private suspend fun moveBook(
+        storage: BookStorage, database: DBServiceAccessor, book: BookInfo, address: BookAddress, fingerprint: String,
+        isOpen: (BookInfo) -> Boolean, onMoved: (BookAddress, BookAddress) -> Unit,
+    ) {
+        val copy = storage.use(address) { storage.add(it.stream(), nameFor(book, it.name), BookStorage.Target.Library(), it.parts().size) }
+        val new = address.entryInArchive?.let(copy::withEntry) ?: copy
+        var isMoved = false
+        try {
+            val isSame = contentsOf(storage, copy).let { it.isNotEmpty() && it == contentsOf(storage, address) }
+            // Copying takes a while, and the book may have been opened since. Nobody can do that between the question and
+            // the change: both are on the main thread, and whoever opens it then finds it at the new place.
+            isMoved = isSame && withContext(Dispatchers.Main) {
+                !isOpen(book) && database.awaitUpdateBookPath(
+                    fingerprint, new.toText(), copy.toText().substringBeforeLast('/'),
+                    if (address.entryInArchive == null) copy.toText().substringAfterLast('/') else book.fileInfo.fileName,
+                )
+            }
+        } finally {
+            if (!isMoved) {
+                log.warn("'$address' stays where it is")
+                storage.undoAdd(copy)
+            }
         }
-        if (database.awaitCurrentBook() == path) database.awaitSetCurrentBook(newPath)
-        if (!source.delete()) log.warn("cannot delete '${source.name}'")
-        log.info("'${source.name}' is in the shared folder now, as '$name'")
+        if (!isMoved) return
+        if (database.awaitCurrentBook() == address.toText()) database.awaitSetCurrentBook(new.toText())
+        onMoved(address, new)
+        if (storage.delete(address) != DeleteResult.DONE) log.warn("cannot delete '$address'")
+        log.info("'$address' is in the shared folder now, as '$new'")
+    }
+
+    @Throws(IOException::class)
+    private fun contentsOf(storage: BookStorage, address: BookAddress): String =
+        storage.use(address) { book -> book.stream().use { Utils.calcSHA256(it) } }
+
+    @Throws(IOException::class)
+    private fun <T> BookStorage.use(address: BookAddress, use: (BookHandle) -> T): T = when (val result = open(address)) {
+        is OpenResult.Opened -> result.book.use(use)
+        is OpenResult.Failed -> throw result.cause
+        else -> throw IOException("cannot open '$address'")
     }
 
     /** The name the file had, or one made from the book: inside the app it is only called by its fingerprint. */

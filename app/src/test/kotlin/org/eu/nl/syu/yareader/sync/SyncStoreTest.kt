@@ -17,6 +17,8 @@
  */
 package org.eu.nl.syu.yareader.sync
 
+import org.eu.nl.syu.yareader.library.BookStorage
+import org.eu.nl.syu.yareader.library.PlainFolder
 import org.eu.nl.syu.yareader.library.SyncFolder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -69,12 +71,13 @@ class SyncStoreTest {
 
     @Test
     fun anExistingBookIsNotOverwritten() {
-        val store = FileStore(temporary.root)
+        val books = temporary.newFolder(SyncFolder.BOOKS)
         val source = temporary.newFile("source.bin").apply { writeText("new") }
-        File(temporary.root, "Dune.epub").writeText("old")
-        assertEquals("Dune (2).epub", store.addBook(source, "Dune.epub"))
-        assertEquals("old", File(temporary.root, "Dune.epub").readText())
-        assertEquals("new", File(temporary.root, "Dune (2).epub").readText())
+        File(books, "Dune.epub").writeText("old")
+        val storage = BookStorage(temporary.newFolder("own"), { PlainFolder(temporary.root) })
+        assertEquals("stream:/files/Dune (2).epub", storage.add(source, "Dune.epub", BookStorage.Target.Library()).toText())
+        assertEquals("old", File(books, "Dune.epub").readText())
+        assertEquals("new", File(books, "Dune (2).epub").readText())
     }
 
     @Test

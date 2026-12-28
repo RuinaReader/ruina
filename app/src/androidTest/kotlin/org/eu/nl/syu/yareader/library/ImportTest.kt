@@ -275,6 +275,30 @@ class ImportTest {
         assertFalse(book().isFileMissing)
     }
 
+    /** What it hasn't got to can't be told from what is gone. */
+    @Test
+    fun anImportThatIsStoppedMarksNoBookAsMissing() {
+        for (n in 1..3) folder.write("files/book$n.fb2", fb2("Book $n"))
+        import()
+        folder.delete("files/book3.fb2")
+        assertEquals(0, import(stopAfter = 0).missingChanged)
+        assertEquals(emptyList<String>(), books().filter { it.isFileMissing }.map { it.title })
+        import()
+        assertEquals(listOf("Book 3"), books().filter { it.isFileMissing }.map { it.title })
+    }
+
+    /** The second one has the contents of the first by now, and is still the second one. */
+    @Test
+    fun readingAgainMakesNoTwoBooksOfTheSameContents() {
+        folder.write("files/one.fb2", fb2("One"))
+        folder.write("files/two.fb2", fb2("Two"))
+        import()
+        val before = books().associate { it.id to (it.title to it.fileInfo.fingerprint) }
+        folder.write("files/two.fb2", fb2("One"), replace = true)
+        import(isForced = true)
+        assertEquals(before, books().associate { it.id to (it.title to it.fileInfo.fingerprint) })
+    }
+
     @Test
     fun anImportThatIsStoppedKeepsWhatItHas() {
         for (n in 1..4) folder.write("files/book$n.fb2", fb2("Book $n"))

@@ -185,7 +185,8 @@ internal suspend fun decryptLibraryBook(
  *
  * The sync folder knows a book by the path of its file there, and a decrypted book lives in private
  * storage instead, so without this the encrypted file would look new at every sync: it would be read
- * and decrypted again each time, or added a second time when it could not be.
+ * and decrypted again each time, or added a second time when it could not be. With sync on, the decrypted
+ * book then goes to the sync folder too, beside its source.
  */
 internal object DecryptedSources {
     private const val PREFERENCES = "decrypted_sources"
@@ -197,6 +198,13 @@ internal object DecryptedSources {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
             .putString(BookAddress.parse(source).toNormalText(), decrypted)
             .apply()
+    }
+
+    /** The decrypted book has another address now. */
+    fun moved(context: Context, from: BookAddress, to: BookAddress) {
+        val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val sources = preferences.all.filter { (_, decrypted) -> decrypted == from.toText() }.keys
+        if (sources.isNotEmpty()) preferences.edit().apply { sources.forEach { putString(it, to.toText()) } }.apply()
     }
 
     /**

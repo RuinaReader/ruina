@@ -91,7 +91,6 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.engine.EngineFontFamily
 import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.reader.Bookmark
@@ -110,6 +109,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.SyncFolder
+import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.bookStorageIn
 import org.eu.nl.syu.yareader.library.signature
 import org.eu.nl.syu.yareader.library.SyncFolderWatcher
@@ -1524,36 +1524,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (syncDirUriString.isEmpty()) return 0
 
         return withContext(Dispatchers.IO) {
-            try {
-                val syncDirUri = Uri.parse(syncDirUriString)
-                val root = DocumentFile.fromTreeUri(context, syncDirUri) ?: return@withContext 0
-                val filesDir = root.findFile("files") ?: root.createDirectory("files") ?: return@withContext 0
-                // The files keep their place below the folder for books
-                val sourceFiles = File(sourceRoot, "files")
-                var copiedCount = 0
-
-                for (source in files) {
-                    if (!source.exists() || !source.isFile) continue
-                    val fileName = source.name.takeIf { it.isNotBlank() } ?: continue
-                    val relativePath = runCatching { source.relativeTo(sourceFiles).path }.getOrNull().orEmpty()
-                    val relativeParts = relativePath.split(File.separatorChar).filter { it.isNotBlank() }
-                    var destinationDir = filesDir
-                    for (part in relativeParts.dropLast(1)) {
-                        destinationDir = destinationDir.findFile(part) ?: destinationDir.createDirectory(part) ?: destinationDir
-                    }
-                    val destination = destinationDir.createFile("application/octet-stream", fileName) ?: continue
-                    source.inputStream().use { input ->
-                        context.contentResolver.openOutputStream(destination.uri)?.use { output ->
-                            Utils.copyStreamData(input, output)
-                            copiedCount++
-                        }
-                    }
+            val storage = context.bookStorageIn(Uri.parse(syncDirUriString))
+            // The files keep their place below the folder for books
+            val sourceFiles = File(sourceRoot, "files")
+            files.count { source ->
+                val place = source.relativeToOrNull(sourceFiles)?.parentFile?.invariantSeparatorsPath.orEmpty()
+                try {
+                    source.isFile && storage.add(source, source.name, BookStorage.Target.Library(if (place.startsWith("..")) "" else place)).isInLibrary
+                } catch (e: IOException) {
+                    log.error("cannot copy '$source'", e)
+                    false
                 }
-
-                copiedCount
-            } catch (e: Exception) {
-                log.error("importLegacyBooksIntoSyncFolder() failed", e)
-                0
             }
         }
     }

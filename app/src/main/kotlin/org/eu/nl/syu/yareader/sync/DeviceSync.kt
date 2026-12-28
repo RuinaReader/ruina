@@ -56,8 +56,10 @@ import org.eu.nl.syu.yareader.db.awaitLoadSeriesIcons
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRestoreReadingInfo
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
+import org.eu.nl.syu.yareader.library.DecryptedSources
 import org.eu.nl.syu.yareader.library.RemovedBooks
 import org.eu.nl.syu.yareader.library.SyncFolder
+import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.normalizeSeriesName
@@ -403,7 +405,7 @@ object DeviceSync {
         answers: List<Answer>,
         isForced: Boolean
     ) {
-        PrivateBooks.move(context, store, database, ::isOpen)
+        PrivateBooks.move(context.bookStorage, database, ::isOpen) { from, to -> DecryptedSources.moved(context, from, to) }
 
         val own = fileName(before.device)
         val devices = ArrayList<Device>()

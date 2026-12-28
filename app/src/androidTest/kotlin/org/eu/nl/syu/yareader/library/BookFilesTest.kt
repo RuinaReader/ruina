@@ -106,6 +106,8 @@ class BookFilesTest {
     }
 
     private fun state(book: BookInfo) = context.bookStorage.find(book.fileInfo.address!!)
+    private fun read(book: BookInfo) = context.bookStorage.read(book.fileInfo.address!!) { it.stream().use { stream -> stream.readBytes() } }
+    private fun delete(book: BookInfo) = context.bookStorage.delete(book.fileInfo.address!!)
 
     // --- The text of an address
 
@@ -151,16 +153,15 @@ class BookFilesTest {
         folder.write("files/novels/book.epub", BYTES)
         val book = fromLibrary("stream:/files/novels/book.epub", "stream:/files/novels", "book.epub")
         assertEquals(FileState.FOUND, state(book))
-        val uri = book.fileInfo.getReadableUri(context)!!
-        assertArrayEquals(BYTES, context.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
+        assertArrayEquals(BYTES, read(book))
 
-        assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
+        assertEquals(DeleteResult.DONE, delete(book))
         assertEquals(listOf("removed/book.epub"), folder.files())
         assertArrayEquals(BYTES, folder.read("removed/book.epub"))
         assertEquals(FileState.NOT_THERE, state(book))
-        assertNull(book.fileInfo.getReadableUri(context))
+        assertNull(read(book))
         // It is gone already, that is what was wanted
-        assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
+        assertEquals(DeleteResult.DONE, delete(book))
     }
 
     /** Older versions wrote a slash in front. */
@@ -169,8 +170,8 @@ class BookFilesTest {
         folder.write("files/book.epub", BYTES)
         val book = fromLibrary("/stream:/files/book.epub", "stream:/files", "book.epub")
         assertEquals(FileState.FOUND, state(book))
-        assertTrue(book.fileInfo.getReadableUri(context) != null)
-        assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
+        assertTrue(read(book) != null)
+        assertEquals(DeleteResult.DONE, delete(book))
         assertEquals(listOf("removed/book.epub"), folder.files())
     }
 
@@ -180,7 +181,7 @@ class BookFilesTest {
         folder.write("book.epub", BYTES)
         val book = fromLibrary("stream:/files/book.epub", "stream:/files", "book.epub")
         assertEquals(FileState.FOUND, state(book))
-        assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
+        assertEquals(DeleteResult.DONE, delete(book))
         assertEquals(listOf("removed/book.epub"), folder.files())
     }
 
@@ -189,8 +190,8 @@ class BookFilesTest {
         folder.write("files/pack.zip", zip("one.fb2", "two.fb2"))
         val book = fromLibrary("stream:/files/pack.zip@/two.fb2", "", "two.fb2")
         assertEquals(FileState.FOUND, state(book))
-        assertTrue(book.fileInfo.getReadableUri(context) != null)
-        assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
+        assertTrue(read(book) != null)
+        assertEquals(DeleteResult.DONE, delete(book))
         assertEquals(listOf("removed/pack.zip"), folder.files())
     }
 
@@ -201,7 +202,7 @@ class BookFilesTest {
         for (name in listOf("a", "b")) {
             db.execSQL("DELETE FROM book")
             val book = fromLibrary("stream:/files/$name/book.epub", "stream:/files/$name", "book.epub")
-            assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
+            assertEquals(DeleteResult.DONE, delete(book))
         }
         val removed = folder.files()
         assertEquals(2, removed.size)
@@ -214,14 +215,14 @@ class BookFilesTest {
         val book = fromLibrary("stream:/files/book.epub", "stream:/files", "book.epub")
         folder.forbid()
         assertEquals(FileState.NO_ACCESS, state(book))
-        assertNull(book.fileInfo.getReadableUri(context))
-        assertEquals(BookDeleteResult.MOVE_FAILED, book.deleteBookFile(context))
+        assertNull(read(book))
+        assertEquals(DeleteResult.FAILED, delete(book))
         folder.allow()
         assertEquals(FileState.FOUND, state(book))
 
         folder.forget()
         assertEquals(FileState.NO_ACCESS, state(book))
-        assertEquals(BookDeleteResult.MOVE_FAILED, book.deleteBookFile(context))
+        assertEquals(DeleteResult.FAILED, delete(book))
         folder.allow()
         assertEquals(listOf("files/book.epub"), folder.files())
     }
@@ -233,8 +234,8 @@ class BookFilesTest {
         val file = File(outside, "book.epub").apply { writeBytes(BYTES) }
         val book = fromLibrary(file.path, outside.path, "book.epub")
         assertEquals(FileState.FOUND, state(book))
-        assertEquals("file:${file.path}", book.fileInfo.getReadableUri(context).toString())
-        assertEquals(BookDeleteResult.NOT_SYNC_FILE_SKIPPED, book.deleteBookFile(context))
+        assertArrayEquals(BYTES, read(book))
+        assertEquals(DeleteResult.LEFT_ALONE, delete(book))
         assertTrue(file.exists())
         file.delete()
         assertEquals(FileState.NOT_THERE, state(book))
@@ -245,7 +246,7 @@ class BookFilesTest {
         val pack = File(outside, "pack.zip").apply { writeBytes(zip("one.fb2", "two.fb2")) }
         val book = fromLibrary("${pack.path}@/two.fb2", "two.fb2", "two.fb2")
         assertEquals(FileState.FOUND, state(book))
-        assertEquals(BookDeleteResult.NOT_SYNC_FILE_SKIPPED, book.deleteBookFile(context))
+        assertEquals(DeleteResult.LEFT_ALONE, delete(book))
         assertTrue(pack.exists())
         // Only the archive is looked at, not what is in it
         db.execSQL("DELETE FROM book")
@@ -257,18 +258,18 @@ class BookFilesTest {
         val file = File(own, "book.epub").apply { writeBytes(BYTES) }
         val book = fromLibrary(file.path, own.path, "book.epub")
         assertEquals(FileState.FOUND, state(book))
-        assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
+        assertEquals(DeleteResult.DONE, delete(book))
         assertFalse(file.exists())
         assertEquals(emptyList<String>(), folder.files())
-        assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
+        assertEquals(DeleteResult.DONE, delete(book))
     }
 
     @Test
     fun aBookFromABackupHasNoFile() {
         val book = fromLibrary("restored://0123456789abcdef", null, "book.epub")
         assertEquals(FileState.NOT_THERE, state(book))
-        assertNull(book.fileInfo.getReadableUri(context))
-        assertEquals(BookDeleteResult.NOT_SYNC_FILE_SKIPPED, book.deleteBookFile(context))
+        assertNull(read(book))
+        assertEquals(DeleteResult.LEFT_ALONE, delete(book))
     }
 
     // --- Which books are missing

@@ -42,8 +42,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
-import org.eu.nl.syu.yareader.library.BookDeleteResult
-import org.eu.nl.syu.yareader.library.deleteBookFile
+import org.eu.nl.syu.yareader.library.DeleteResult
+import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.library.LibraryProcessingService
@@ -579,14 +579,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val deleteFailed = ArrayList<BookInfo>()
             val appContext = getApplication<Application>().applicationContext
             for (book in books) {
-                val result = book.deleteBookFile(appContext)
-                when (result) {
-                    BookDeleteResult.SUCCESS, BookDeleteResult.NOT_SYNC_FILE_SKIPPED -> {
-                        deletedBooks.add(book)
-                    }
-                    BookDeleteResult.MOVE_FAILED -> {
-                        moveFailed.add(book)
-                    }
+                when (book.fileInfo.address?.let(appContext.bookStorage::delete)) {
+                    // A linked file stays, only the library forgets it
+                    DeleteResult.DONE, DeleteResult.LEFT_ALONE, null -> deletedBooks.add(book)
+                    DeleteResult.FAILED -> moveFailed.add(book)
                 }
             }
 
@@ -683,8 +679,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun removeBooksFromAppOnly(books: Collection<BookInfo>) {
-        viewModelScope.launch(Dispatchers.Default) {
-            dbServiceAccessor.awaitRemoveMultipleBookInfo(books)
+        viewModelScope.launch {
+            DeviceSync.holdingAll(getApplication()) { dbServiceAccessor.awaitRemoveMultipleBookInfo(books) }
             forgetBooks(books)
             _moveFailures.value = _moveFailures.value.filter { it !in books }
             requestLibraryRefresh()

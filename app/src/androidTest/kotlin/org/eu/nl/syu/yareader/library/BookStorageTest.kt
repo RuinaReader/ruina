@@ -21,15 +21,20 @@ package org.eu.nl.syu.yareader.library
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import org.eu.nl.syu.yareader.engine.EngineInput
 import org.eu.nl.syu.yareader.models.BookAddress
+import org.eu.nl.syu.yareader.sync.SyncStore
 import org.eu.nl.syu.yareader.testfolder.TestFolder
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,6 +106,132 @@ class BookStorageTest {
             // Of a book in an archive, the archive is looked for
             assertEquals(FileState.FOUND, storage.find(library("files/novels/book.epub").withEntry("one.fb2")))
         }
+    }
+
+    private fun onBothFolderAccesses(test: (FolderAccess) -> Unit) {
+        test(PlainFolder(files))
+        test(DocumentFolder(context.contentResolver, documents.tree))
+    }
+
+    private fun read(folder: FolderAccess, path: String) = folder.open(path).use { book -> book.stream().use { String(it.readBytes()) } }
+
+    private fun names(folder: FolderAccess, path: String) = folder.list(path)?.map { it.name }?.sorted()
+
+    @Test
+    fun whatIsInAFolder() {
+        write("files/novels/book.epub", BYTES)
+        write("files/one.fb2", BYTES)
+        onBothFolderAccesses { folder ->
+            assertEquals(listOf("files"), names(folder, ""))
+            val entries = folder.list("files")!!.associateBy { it.path }
+            assertEquals(setOf("files/novels", "files/one.fb2"), entries.keys)
+            assertTrue(entries.getValue("files/novels").isFolder)
+            assertEquals(BYTES.size.toLong(), entries.getValue("files/one.fb2").size)
+            assertFalse(entries.getValue("files/one.fb2").isFolder)
+        }
+        documents.forbid()
+        assertNull(DocumentFolder(context.contentResolver, documents.tree).list("files"))
+    }
+
+    @Test
+    fun aNewFileReplacesNothing() {
+        write("files/Book.epub", BYTES)
+        onBothFolderAccesses { folder ->
+            assertEquals("book (2).epub", folder.create("files", "book.epub", "new".byteInputStream(), 3))
+            assertEquals("Book (3).epub", folder.create("files", "Book.epub", "third".byteInputStream()))
+            assertEquals("one.fb2", folder.create("files/novels/new", "one.fb2", "one".byteInputStream()))
+            assertEquals(listOf("Book (3).epub", "Book.epub", "book (2).epub", "novels"), names(folder, "files"))
+            assertEquals(String(BYTES), read(folder, "files/Book.epub"))
+            assertEquals("new", read(folder, "files/book (2).epub"))
+            assertEquals("one", read(folder, "files/novels/new/one.fb2"))
+        }
+    }
+
+    @Test
+    fun aCopyThatFailsLeavesNothing() {
+        write("files/book.epub", BYTES)
+        val broken = object : InputStream() {
+            private var left = 5
+            override fun read() = if (left-- > 0) 1 else throw IOException("the card is gone")
+        }
+        onBothFolderAccesses { folder ->
+            for ((source, size) in listOf("short".byteInputStream() to 99L, broken to null)) {
+                try {
+                    folder.create("files", "new.epub", source, size)
+                    fail("it can't be complete")
+                } catch (_: IOException) {
+                }
+            }
+            assertEquals(listOf("book.epub"), names(folder, "files"))
+        }
+    }
+
+    @Test
+    fun movedAndDeletedFiles() {
+        write("files/book.epub", BYTES)
+        write("removed/BOOK.epub", "older".toByteArray())
+        onBothFolderAccesses { folder ->
+            assertEquals("book (2).epub", folder.move("files/book.epub", "removed", "book.epub"))
+            assertEquals(emptyList<String>(), names(folder, "files"))
+            assertEquals(listOf("BOOK.epub", "book (2).epub"), names(folder, "removed"))
+            assertEquals("older", read(folder, "removed/BOOK.epub"))
+            assertEquals(String(BYTES), read(folder, "removed/book (2).epub"))
+            assertNull(folder.move("files/book.epub", "removed", "book.epub"))
+            assertTrue(folder.delete("removed/BOOK.epub"))
+            assertFalse(folder.delete("removed/BOOK.epub"))
+            assertEquals(listOf("book (2).epub"), names(folder, "removed"))
+        }
+    }
+
+    @Test
+    fun addingAndUndoing() {
+        write("files/novels/book.epub", BYTES)
+        onBothFolders { storage ->
+            val added = storage.add("new".byteInputStream(), "book.epub", BookStorage.Target.Library("novels"), 3)
+            assertEquals(library("files/novels/book (2).epub"), added)
+            storage.undoAdd(added)
+            assertEquals(FileState.NOT_THERE, storage.find(added))
+            assertEquals(FileState.FOUND, storage.find(library("files/novels/book.epub")))
+            // Nothing goes to the folder for deleted books
+            assertEquals(FileState.NOT_THERE, storage.find(library("removed/book (2).epub")))
+        }
+        // Without the folder for books, this may be the place of a drive that isn't there
+        documents.empty()
+        files.deleteRecursively()
+        files.mkdirs()
+        onBothFolders { storage ->
+            try {
+                storage.add("new".byteInputStream(), "book.epub", BookStorage.Target.Library())
+                fail("there is no folder for books")
+            } catch (_: IOException) {
+            }
+        }
+        assertEquals(emptyList<String>(), documents.files())
+        assertEquals(0, files.list()!!.size)
+        // Sync doesn't make it either
+        assertNull(SyncStore.open(context, documents.tree))
+        documents.write("files/book.epub", BYTES)
+        assertNotNull(SyncStore.open(context, documents.tree))
+    }
+
+    @Test
+    fun scans() {
+        write("files/a.epub", BYTES)
+        write("files/novels/b.fb2", BYTES)
+        write("removed/c.epub", BYTES)
+        onBothFolders { storage ->
+            val scan = storage.scan()!!
+            assertEquals(listOf("files/a.epub", "files/novels/b.fb2"), scan.books.map { it.path }.sorted())
+            assertTrue(scan.isConclusive)
+            assertFalse(storage.scan { true }!!.isConclusive)
+        }
+        documents.forbid()
+        assertFalse(context.bookStorage.scan()!!.isConclusive)
+        documents.allow()
+        documents.empty()
+        assertFalse(context.bookStorage.scan()!!.isConclusive)
+        documents.forget()
+        assertNull(context.bookStorage.scan())
     }
 
     /** As the place of a drive that isn't mounted. */
