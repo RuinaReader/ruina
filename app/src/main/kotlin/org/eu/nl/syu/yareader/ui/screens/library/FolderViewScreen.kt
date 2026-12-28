@@ -64,7 +64,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.StartupActivity
+import org.eu.nl.syu.yareader.MainActivity
 import org.eu.nl.syu.yareader.audio.naturalCompare
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
@@ -143,7 +143,7 @@ private fun listBooks(folder: File): List<File> = folder.listFiles().orEmpty()
 
 private fun openBook(context: Context, file: File) {
     context.startActivity(
-        Intent(Intent.ACTION_VIEW, Uri.fromFile(file), context, StartupActivity::class.java).setPackage(context.packageName)
+        Intent(Intent.ACTION_VIEW, Uri.fromFile(file), context, MainActivity::class.java).setPackage(context.packageName)
     )
 }
 

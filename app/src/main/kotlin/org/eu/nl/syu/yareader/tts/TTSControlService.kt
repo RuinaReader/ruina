@@ -78,7 +78,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.navigation.ReaderStartupMode
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.StartupActivity
+import org.eu.nl.syu.yareader.MainActivity
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
@@ -1522,7 +1522,7 @@ class TTSControlService : AbstractService("tts") {
         if (title.isEmpty())
             title = "Ruina"
         val notification: Notification
-        val notificationIntent = Intent(this, StartupActivity::class.java).apply {
+        val notificationIntent = Intent(this, MainActivity::class.java).apply {
             putExtra(LibraryActivity.EXTRA_PAGE_NO, 0)
             putExtra(LibraryActivity.EXTRA_LAUNCH_SOURCE, LibraryLaunchSource.EXTERNAL.name)
             putExtra(LibraryActivity.EXTRA_RETURN_TARGET, LibraryReturnTarget.NONE.name)

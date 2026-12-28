@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -45,6 +45,7 @@ import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookEncryption
+import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
@@ -96,20 +97,25 @@ fun ImportProgressScreen(
     DisposableEffect(libraryProcessingAccessor) {
         val handler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
         
+        // Something else was going on already, so that this import is not begun
+        var isRefused = false
+
         val progressCallback = object : LibraryProcessingBinder.ProcessingProgressCallback {
-            override fun onStarted() {
-                completed = false
-            }
+            // What was copied into the folder of the books is found there by the automatic search, which begins right
+            // after the import and would report to this page that there is nothing new
+            private var isOver = false
+
+            override fun onStarted() {}
 
             override fun onItemProcessing(item: String) {
-                completed = false
+                if (isOver) return
                 currentItem = item
             }
 
             override fun onItemProcessed(item: String, status: LibraryProcessingBinder.ItemStatus) {}
 
             override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) {
-                completed = false
+                if (isOver) return
                 progressPercent = percent
                 progressAddedCount = addedCount
                 progressSkippedCount = skippedCount
@@ -117,6 +123,8 @@ fun ImportProgressScreen(
             }
 
             override fun onDone() {
+                if (isOver) return
+                isOver = true
                 libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                     override fun run(binder: LibraryProcessingBinder) {
                         val status = binder.getProcessStatus()
@@ -130,6 +138,9 @@ fun ImportProgressScreen(
             }
 
             override fun onError(errorStatus: LibraryProcessingBinder.ErrorStatus) {
+                if (isOver) return
+                // Busy with this import: it is the automatic search that is told so
+                if (errorStatus == LibraryProcessingBinder.ErrorStatus.Busy && !isRefused) return
                 errorResId = when (errorStatus) {
                     LibraryProcessingBinder.ErrorStatus.None -> null
                     LibraryProcessingBinder.ErrorStatus.Busy -> R.string.import_error_busy
@@ -143,7 +154,9 @@ fun ImportProgressScreen(
         libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
             override fun run(binder: LibraryProcessingBinder) {
                 binder.registerProgressCallback(progressCallback, handler)
-                currentOnStartProcessing?.invoke()
+                val start = currentOnStartProcessing
+                isRefused = start != null && binder.isBusy()
+                start?.invoke()
                 val status = binder.getProcessStatus()
                 BackgroundThread.postGUI {
                     val isActive = status.isBusy || (status.started && !status.completed)
@@ -224,11 +237,20 @@ fun ImportProgressScreen(
 @Composable
 private fun ImportProgress(processed: Int, total: Int, percent: Int, name: String) {
     Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val share by rememberUpdatedState(if (total > 0) percent / 100f else 0f)
+        // The name on the ribbon is written as far as the import has come
+        RuinaBanner(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (total > 0) Modifier.progressSemantics(share) else Modifier.progressSemantics()),
+            progress = { share }
+        )
         if (total > 0) {
-            LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-            Text(stringResource(R.string.processed_____files, processed, total), style = MaterialTheme.typography.titleMedium)
-        } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Text(
+                text = stringResource(R.string.processed_____files, processed, total),
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.titleMedium
+            )
         }
         Text(
             text = name,

@@ -312,6 +312,9 @@ object PropNames {
         const val AUTO_DECRYPT_BOOKS = "app.import.decrypt.encrypted"
         const val AUDIOBOOKS_ENABLED = "app.audiobooks.enabled"
         const val HOME_LAYOUT = "app.home.layout"
+
+        // The icon on the home screen and in the app, a code of AppIcon
+        const val APP_ICON = "app.icon"
         const val ONBOARDING_COMPLETE = "app.onboarding.complete"
     }
 

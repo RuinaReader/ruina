@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,10 +28,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -49,9 +51,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,10 +62,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.BuildConfig
+import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.ui.components.book.BookColors
+import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 import org.eu.nl.syu.yareader.ui.theme.Literata
-import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 
 /** The last tab. It looks like the inside of a cover, where the owner of a book glues their bookplate. */
 @Composable
@@ -77,14 +79,7 @@ internal fun MoreScreen(
     onShowDebug: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        Box(modifier = Modifier.fillMaxWidth().height(272.dp), contentAlignment = Alignment.Center) {
-            Endpaper(
-                BookColors.HOUSE.marble, 2f,
-                strength = if (LocalIsDarkTheme.current) .55f else .8f,
-                modifier = Modifier.matchParentSize()
-            )
-            Bookplate()
-        }
+        RuinaBanner(Modifier.padding(top = 28.dp, bottom = 20.dp).width(230.dp).align(Alignment.CenterHorizontally), isStill = true)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -112,11 +107,12 @@ internal fun MoreScreen(
     }
 }
 
-/** Always of the same paper and ink, as it would be in a book. */
+/** Printed in the colors of the chosen icon. */
 @Composable
 internal fun Bookplate(modifier: Modifier = Modifier) {
-    val paper = if (LocalIsDarkTheme.current) Color(0xFFE6DBC3) else Color(0xFFFBF5E6)
-    val ink = Color(0xFF1C2F60)
+    val icon = LocalAppIcon.current
+    val paper = colorResource(icon.background)
+    val ink = colorResource(icon.ink)
     Column(
         modifier = modifier
             .shadow(6.dp, RectangleShape)
@@ -129,12 +125,10 @@ internal fun Bookplate(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(text = "EX LIBRIS", color = ink, style = TextStyle(fontFamily = Literata, fontSize = 13.sp, letterSpacing = 3.sp))
-        Icon(
-            painter = painterResource(R.drawable.ic_logo),
-            contentDescription = null,
-            tint = ink,
-            modifier = Modifier.size(92.dp)
-        )
+        Box(modifier = Modifier.size(width = 104.dp, height = 96.dp), contentAlignment = Alignment.Center) {
+            // The drawing has the empty edge of an icon around it
+            Image(painterResource(icon.mark), contentDescription = null, modifier = Modifier.requiredSize(188.dp))
+        }
         Text(
             text = stringResource(R.string.app_name),
             color = ink,

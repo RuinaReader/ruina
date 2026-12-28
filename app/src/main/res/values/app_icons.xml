@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by icons_src/ruina/make.py -->
+<resources>
+    <color name="app_icon_ace_background">#5C4A6E</color>
+    <color name="app_icon_ace_ink">#FFFFFF</color>
+    <color name="app_icon_bi_background">#1C1638</color>
+    <color name="app_icon_bi_ink">#FBF0F8</color>
+    <color name="app_icon_crimson_background">#5B1F24</color>
+    <color name="app_icon_crimson_ink">#EEDFD3</color>
+    <color name="app_icon_forest_background">#23382F</color>
+    <color name="app_icon_forest_ink">#E3E5D6</color>
+    <color name="app_icon_gay_men_background">#10263A</color>
+    <color name="app_icon_gay_men_ink">#F1FBF8</color>
+    <color name="app_icon_harbour_background">#27435F</color>
+    <color name="app_icon_harbour_ink">#E2E8EA</color>
+    <color name="app_icon_lesbian_background">#3A1230</color>
+    <color name="app_icon_lesbian_ink">#FFF3EC</color>
+    <color name="app_icon_linen_background">#E6E1D7</color>
+    <color name="app_icon_linen_ink">#33343A</color>
+    <color name="app_icon_midnight_background">#1B2438</color>
+    <color name="app_icon_midnight_ink">#E9E2D3</color>
+    <color name="app_icon_nonbinary_background">#5B4B80</color>
+    <color name="app_icon_nonbinary_ink">#FFFBE0</color>
+    <color name="app_icon_ochre_background">#D2AC55</color>
+    <color name="app_icon_ochre_ink">#2F2618</color>
+    <color name="app_icon_onyx_background">#1A1918</color>
+    <color name="app_icon_onyx_ink">#CFC6B4</color>
+    <color name="app_icon_pan_background">#2B1B3D</color>
+    <color name="app_icon_pan_ink">#FFF6E6</color>
+    <color name="app_icon_plum_background">#33283F</color>
+    <color name="app_icon_plum_ink">#E4DDE8</color>
+    <color name="app_icon_rainbow_background">#1B1B33</color>
+    <color name="app_icon_rainbow_ink">#FFF6E6</color>
+    <color name="app_icon_rust_background">#8A4526</color>
+    <color name="app_icon_rust_ink">#F2E6D6</color>
+    <color name="app_icon_trans_background">#24304F</color>
+    <color name="app_icon_trans_ink">#FFF6F8</color>
+    <color name="app_icon_walnut_background">#3A2A1E</color>
+    <color name="app_icon_walnut_ink">#E8DCC6</color>
+</resources>
