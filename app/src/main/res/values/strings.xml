@@ -407,6 +407,8 @@
     <string name="show">Show</string>
     <string name="author_arg">Author: %s</string>
     <string name="series_arg">Series: %s</string>
+    <!-- Not shown: the language of the texts in this file, for the names of the genres -->
+    <string name="genre_names_language">en</string>
     <string name="genre_arg">Genre: %s</string>
     <string name="keyword_arg">Keyword: %s</string>
     <string name="language_arg">Language: %s</string>

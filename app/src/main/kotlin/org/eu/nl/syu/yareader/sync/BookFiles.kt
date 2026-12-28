@@ -57,7 +57,7 @@ internal object BookFiles {
         try {
             if (!view.loadDocument(data, path, true)) return null
             val info = BookInfo(path)
-            view.updateBookInfo(info, true, GenresCollection.getInstance(context))
+            view.updateBookInfo(info, true, GenresCollection.getInstance())
             if (!SyncFolderRules.isExpectedFormat(info.fileInfo.fileName ?: path, info.format)) return null
             return BookFactsMapper.read(info, emptyMap()).about
         } finally {

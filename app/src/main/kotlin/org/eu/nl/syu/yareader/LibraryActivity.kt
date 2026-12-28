@@ -604,6 +604,8 @@ open class LibraryActivity : AppCompatActivity() {
         setActivityTheme(themeCode ?: SettingsManager.Theme.DAYNIGHT.name)
         val ifaceLangTag = mSettingsManager?.properties?.getProperty(PropNames.App.LOCALE)
         ifaceLangTag?.let { setLanguage(it) }
+        // A changed language starts the activity again, with other texts
+        GenresCollection.setLanguage(getString(R.string.genre_names_language))
 
         startupViewModel.update(StartupPhase.LoadingSettings, getString(R.string.startup_loading_settings), 20)
 
@@ -2332,7 +2334,7 @@ open class LibraryActivity : AppCompatActivity() {
         val readerView = ReaderView(context).also {
             it.decorView = window.decorView
             it.dbServiceAcc = mDBServiceAccessor
-            it.genresCollection = GenresCollection.getInstance(this)
+            it.genresCollection = GenresCollection.getInstance()
             it.activityControl = object : ActivityControl by mActivityControl {
                 override fun showBookInfo(bookInfo: BookInfo) {
                     onOpenBookInfo(bookInfo)
@@ -2419,7 +2421,7 @@ open class LibraryActivity : AppCompatActivity() {
         val readerView = ReaderView(this).also {
             it.decorView = window.decorView
             it.dbServiceAcc = mDBServiceAccessor
-            it.genresCollection = GenresCollection.getInstance(this)
+            it.genresCollection = GenresCollection.getInstance()
             it.activityControl = object : ActivityControl by mActivityControl {
                 override fun showBookInfo(bookInfo: BookInfo) {
                     onOpenBookInfo(bookInfo)
@@ -3012,7 +3014,6 @@ open class LibraryActivity : AppCompatActivity() {
                     LocaleListCompat.create(lang.locale)
             AppCompatDelegate.setApplicationLocales(locales)
             SettingsManager.activeLang = lang
-            GenresCollection.reloadGenresFromResource(this)
         }
     }
 

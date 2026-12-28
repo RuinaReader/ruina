@@ -137,7 +137,7 @@ class LibraryFilterViewModel : ViewModel() {
         _isLoading.value = true
         viewModelScope.launch {
             try {
-                val genresCollection = GenresCollection.getInstance(context)
+                val genresCollection = GenresCollection.getInstance()
                 val referenced = dbServiceAccessor
                     ?.awaitHandbook(DBService.HandbookType.HandbookReferencedGenre)
                     ?.map { it.id.toInt() }

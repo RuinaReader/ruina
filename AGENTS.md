@@ -179,7 +179,7 @@ org.eu.nl.syu.yareader/
 │   └── components/        # Shared UI components
 └── viewmodel/             # ViewModel classes
 
-eu.nl.syu.genrescollection/  # Genre data module
+eu.nl.syu.genrescollection/  # Genre data module, plain Kotlin
 mygesturedetector/           # Custom gesture detection library
 ```
 

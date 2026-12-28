@@ -71,7 +71,7 @@ fun buildGenreBrowserSections(
     unsupportedGenres: List<Handbook.HandbookItem> = emptyList()
 ): List<GenreBrowserSectionUi> {
     val query = searchQuery.trim().lowercase(Locale.getDefault())
-    val genresCollection = GenresCollection.getInstance(context)
+    val genresCollection = GenresCollection.getInstance()
     val sections = ArrayList<GenreBrowserSectionUi>()
 
     for (group in genresCollection.collection.values) {
@@ -116,7 +116,7 @@ fun buildGenreBrowserSections(
 fun rememberGenresCollectionAsync(context: Context): State<GenresCollection?> {
     return produceState<GenresCollection?>(initialValue = null, context) {
         value = withContext(Dispatchers.IO) {
-            GenresCollection.getInstance(context)
+            GenresCollection.getInstance()
         }
     }
 }

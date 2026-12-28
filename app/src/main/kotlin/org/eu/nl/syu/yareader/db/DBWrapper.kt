@@ -962,7 +962,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                             }
 
                             val genresIds = mutableListOf<Int>()
-                            val genre = GenresCollection.getInstance(context).byId(genreId)
+                            val genre = GenresCollection.getInstance().byId(genreId)
                             genre?.let { getChildGenreIdsList(genresIds, genre) }
                             if (genresIds.isEmpty())
                                 addCategoryCondition(
@@ -2005,7 +2005,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 null
             ).use { rs ->
                 if (rs.moveToFirst()) {
-                    val genresCollection = GenresCollection.getInstance(context)
+                    val genresCollection = GenresCollection.getInstance()
                     do {
                         val entry = Handbook.HandbookItem()
                         entry.id = rs.getLong(0)

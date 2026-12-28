@@ -25,83 +25,58 @@
 
 package org.eu.nl.syu.genrescollection
 
-import android.content.Context
-import android.content.res.Resources.NotFoundException
-import android.util.Log
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserException
-import java.io.IOException
-import java.util.Stack
+import java.util.Properties
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+import org.w3c.dom.Node
 
-class GenresCollection private constructor() {
+/** All genres the app knows, with their names in one language. Made from the files in `resources/genres`. */
+class GenresCollection private constructor(language: String) {
 
-    // main container
-    private var mCollection: MutableMap<String, GenreRecord> = LinkedHashMap()
+    // key: code of the group
+    private val mCollection: MutableMap<String, GenreRecord> = LinkedHashMap()
 
-    // key: genre code
-    // value: genre record
+    // key: genre code or alias
     private val mAllGenres: MutableMap<String, GenreRecord> = HashMap()
-    var version: Int = 0
-        private set
+    val version: Int
     val collection: Map<String, GenreRecord>
         get() = mCollection
     val groups: List<String>
-        get() {
-            val list = ArrayList<String>()
-            for ((key) in mCollection) {
-                list.add(key)
-            }
-            return list
+        get() = mCollection.keys.toList()
+
+    init {
+        val names = Properties()
+        // What is missing in the language stays English
+        for (name in listOf(DEFAULT_LANGUAGE, language).distinct())
+            open("names_$name.properties").reader().use { names.load(it) }
+        fun nameOf(element: Element): String {
+            val key = element.getAttribute("name")
+            return names.getProperty(key) ?: error("no name for $key")
         }
 
-    private fun addGenre(groupId: Int, groupCode: String, groupName: String, id: Int, code: String, name: String) {
-        var group = mCollection[groupCode]
-        if (null == group) {
-            group = GenreRecord(groupId, groupCode, groupName, 0)
+        val root = open("union_genres.xml").use {
+            DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it).documentElement
+        }
+        version = root.getAttribute("version").toInt()
+        for (groupElement in root.children("group")) {
+            val groupCode = groupElement.getAttribute("code")
+            val group = GenreRecord(groupElement.getAttribute("id").toInt(), groupCode, nameOf(groupElement), 0)
             mCollection[groupCode] = group
             mAllGenres[groupCode] = group
-        }
-        val groupChilds = group.childs
-        // Check if already exist in this group
-        var exist: GenreRecord? = null
-        for (rec in groupChilds) {
-            if (rec.code == code) {
-                exist = rec
-                break
+            for (element in groupElement.children("genre")) {
+                val code = element.getAttribute("code")
+                val id = element.getAttribute("id").toInt()
+                // A genre can be in several groups, always with the same id
+                val genre = mAllGenres.getOrPut(code) { GenreRecord(id, code, nameOf(element), 1) }
+                check(genre.id == id) { "genre $code has the ids $id and ${genre.id}" }
+                group.childs.add(genre)
             }
         }
-        if (null == exist) {
-            // add new child
-            var record = mAllGenres[code]
-            if (null != record) {
-                if (id != record.id) {
-                    Log.w(
-                        TAG,
-                        "genres: trying to add already existing genre '" + code + "' with different id: " + id + " != " + record.id + "!"
-                    )
-                    Log.w(TAG, "genres: new id will be ignored.")
-                    //} else {
-                    //	Log.d(TAG, "genres: for genre '" + code + "' duplicate found.");
-                }
-            } else {
-                record = GenreRecord(id, code, name, 1)
-                mAllGenres[code] = record
-            }
-            groupChilds.add(record)
-        } else {
-            Log.w(TAG, "genres: genre with code '$code' already exist in genre group '$groupCode', skipped.")
-        }
-    }
-
-    private fun addAliases(genreCode: String, aliases: List<String>) {
-        val genre = byCode(genreCode)
-        if (null != genre) {
-            for (alias in aliases) {
-                if (genre.addAlias(alias))
-                    mAllGenres[alias] = genre
-            }
-        } else {
-            Log.w(TAG, "No such genre '$genreCode' to register aliases!")
+        // Only after all genres are known
+        for (element in root.children("aliases").flatMap { it.children("alias") }) {
+            val genre = checkNotNull(byCode(element.getAttribute("code"))) { "alias of an unknown genre" }
+            val alias = element.textContent.trim()
+            if (genre.addAlias(alias)) mAllGenres[alias] = genre
         }
     }
 
@@ -110,24 +85,11 @@ class GenresCollection private constructor() {
     }
 
     fun byId(strId: String): GenreRecord? {
-        var id = -1
-        try {
-            id = strId.toInt(10)
-        } catch (ignored: Exception) {
-        }
+        val id = strId.toIntOrNull() ?: return null
         return if (id > 0) byId(id) else null
     }
 
-    fun byId(id: Int): GenreRecord? {
-        var genre: GenreRecord? = null
-        for ((_, value) in mAllGenres) {
-            if (value.id == id) {
-                genre = value
-                break
-            }
-        }
-        return genre
-    }
+    fun byId(id: Int): GenreRecord? = mAllGenres.values.firstOrNull { it.id == id }
 
     fun translate(code: String): String {
         val record = mAllGenres[code]
@@ -135,222 +97,34 @@ class GenresCollection private constructor() {
         return record?.name ?: code
     }
 
-    private fun loadGenresFromResource(context: Context): Boolean {
-        var res = false
-        try {
-            val parser = context.resources.getXml(R.xml.union_genres)
-            // parser data
-            val tagStack = Stack<String>()
-            var tag: String
-            var text: String? = null
-            var parentTag: String
-            var groupId = -1
-            var groupCode: String? = null
-            var groupName: String? = null
-            var str: String?
-            var genreId = -1
-            var genreCode: String? = null
-            var genreName: String? = null
-            var count = 0
-            // genre aliases
-            var aliasForCode: String? = null
-            var aliasCode: String?
-            // key: genre code
-            // value: list of aliases
-            val allAliases = HashMap<String, ArrayList<String>>()
-
-            // start to parse
-            parser.next()
-            var eventType = parser.eventType
-            while (eventType != XmlPullParser.END_DOCUMENT) {
-                when (eventType) {
-                    XmlPullParser.START_DOCUMENT -> {}
-                    XmlPullParser.START_TAG -> {
-                        tag = parser.name
-                        //Log.d(TAG, "START_TAG: " + tag);
-                        parentTag = if (!tagStack.empty()) tagStack.peek() else ""
-                        tagStack.push(tag)
-                        if ("genres" == tag) {
-                            if (parentTag.isEmpty()) {
-                                // root tag found, clearing genre's collection
-                                mCollection = LinkedHashMap()
-                                version = -1
-                                str = parser.getAttributeValue(null, "version")
-                                if (null != str) {
-                                    try {
-                                        version = str.toInt(10)
-                                    } catch (e: Exception) {
-                                        throw XmlPullParserException(e.toString())
-                                    }
-                                }
-                                if (version < 1)
-                                    throw XmlPullParserException("Invalid resource version: $str")
-                            } else {
-                                throw XmlPullParserException("the element 'genres' must be the root element!")
-                            }
-                        } else if ("group" == tag) {
-                            if ("genres" == parentTag) {
-                                groupCode = parser.getAttributeValue(null, "code")
-                                groupName = parser.getAttributeValue(null, "name")
-                                if (null != groupName) {
-                                    groupName = resolveStringResource(context, groupName)
-                                }
-                                groupId = -1
-                                str = parser.getAttributeValue(null, "id")
-                                if (null != str) {
-                                    groupId = try {
-                                        str.toInt(10)
-                                    } catch (e: Exception) {
-                                        throw XmlPullParserException(e.toString())
-                                    }
-                                }
-                                if (groupId < 0)
-                                    throw XmlPullParserException("Invalid group id: $str")
-                            } else {
-                                throw XmlPullParserException("the 'group' element must only be inside the 'genres' element!")
-                            }
-                        } else if ("genre" == tag) {
-                            if ("group" == parentTag) {
-                                genreCode = parser.getAttributeValue(null, "code")
-                                genreName = parser.getAttributeValue(null, "name")
-                                if (null != genreName && genreName.isNotEmpty()) {
-                                    genreName = resolveStringResource(context, genreName)
-                                }
-                                genreId = -1
-                                str = parser.getAttributeValue(null, "id")
-                                if (null != str) {
-                                    genreId = try {
-                                        str.toInt(10)
-                                    } catch (e: Exception) {
-                                        throw XmlPullParserException(e.toString())
-                                    }
-                                }
-                                if (genreId < 0)
-                                    throw XmlPullParserException("Invalid genre id: $str")
-                            } else {
-                                throw XmlPullParserException("the 'genre' element must only be inside the 'group' element!")
-                            }
-                        } else if ("aliases" == tag) {
-                            aliasForCode = if ("genres" == parentTag) {
-                                null
-                            } else {
-                                throw XmlPullParserException("the 'aliases' element must only be inside the 'genres' element!")
-                            }
-                        } else if ("alias" == tag) {
-                            aliasForCode = if ("aliases" == parentTag) {
-                                parser.getAttributeValue(null, "code")
-                            } else {
-                                throw XmlPullParserException("the 'alias' element must only be inside the 'aliases' element!")
-                            }
-                        }
-                        text = ""
-                    }
-
-                    XmlPullParser.END_TAG -> {
-                        //Log.d(TAG, "END_TAG: " + parser.getName());
-                        tag = if (!tagStack.empty()) tagStack.pop() else ""
-                        if (tag != parser.name) {
-                            throw XmlPullParserException("end element '" + parser.name + "' not equal to start element '" + tag + "'")
-                        }
-                        when (tag) {
-                            "genre" -> {
-                                if (null != groupCode && groupCode.length > 0 && null != groupName && groupName.length > 0 && null != genreCode && genreCode.length > 0 && null != genreName && genreName.length > 0) {
-                                    addGenre(groupId, groupCode, groupName, genreId, genreCode, genreName)
-                                    count++
-                                }
-                                genreId = -1
-                                genreCode = null
-                                genreName = null
-                            }
-
-                            "group" -> {
-                                groupId = -1
-                                groupCode = null
-                                groupName = null
-                            }
-
-                            "alias" -> {
-                                // save alias to temporary container
-                                aliasCode = text
-                                if (null != aliasForCode && aliasForCode.isNotEmpty() && null != aliasCode && aliasCode.isNotEmpty()) {
-                                    var aliases = allAliases[aliasForCode]
-                                    if (null == aliases) {
-                                        aliases = ArrayList()
-                                        allAliases[aliasForCode] = aliases
-                                    }
-                                    // don't check already exist aliases here
-                                    // checked in GenreRecord.addAlias()
-                                    aliases.add(aliasCode)
-                                }
-                                aliasForCode = null
-                            }
-                        }
-                    }
-
-                    XmlPullParser.TEXT -> {
-                        //Log.d(TAG, "TEXT: " + parser.getText());
-                        text = parser.text
-                    }
-                }
-                eventType = parser.next()
-            }
-            // Only after all genres are registered, add aliases
-            for ((key, value) in allAliases) {
-                addAliases(key, value)
-            }
-            res = count > 0
-        } catch (e: IndexOutOfBoundsException) {
-            e.printStackTrace()
-        } catch (e: IOException) {
-            e.printStackTrace()
-        } catch (e: XmlPullParserException) {
-            e.printStackTrace()
-        } catch (e: NotFoundException) {
-            e.printStackTrace()
-        } catch (e: NullPointerException) {
-            e.printStackTrace()
-        }
-        return res
-    }
-
     companion object {
-        private const val TAG = "genre"
+        private const val DEFAULT_LANGUAGE = "en"
 
-        // instance
+        /** There is a file with names for each of them. */
+        val LANGUAGES = listOf(DEFAULT_LANGUAGE, "ru")
+
+        private var mLanguage = DEFAULT_LANGUAGE
         private var mInstance: GenresCollection? = null
 
+        /** The collection in the language that was set last. It is read on first use. */
         @Synchronized
-        fun getInstance(context: Context): GenresCollection {
-            if (null == mInstance) {
-                mInstance = GenresCollection()
-                mInstance!!.loadGenresFromResource(context)
-            }
-            return mInstance!!
+        fun getInstance(): GenresCollection =
+            mInstance ?: GenresCollection(mLanguage).also { mInstance = it }
+
+        /** Names are English if [language] isn't one of [LANGUAGES]. Objects that were given out before keep theirs. */
+        @Synchronized
+        fun setLanguage(language: String) {
+            val known = language.takeIf { it in LANGUAGES } ?: DEFAULT_LANGUAGE
+            if (known == mLanguage) return
+            mLanguage = known
+            mInstance = null
         }
 
-        @Synchronized
-        fun reloadGenresFromResource(context: Context): Boolean {
-            if (null == mInstance) {
-                mInstance = GenresCollection()
-                return mInstance!!.loadGenresFromResource(context)
-            }
-            return mInstance!!.loadGenresFromResource(context)
-        }
+        // From the root: R8 may move this class to another package
+        private fun open(name: String) =
+            checkNotNull(GenresCollection::class.java.getResourceAsStream("/genres/$name")) { "$name is missing" }
 
-        private fun resolveStringResource(context: Context, resCode: String?): String? {
-            if (null != resCode && resCode.startsWith("@")) {
-                try {
-                    val resId = resCode.substring(1).toInt(10)
-                    if (resId != 0) {
-                        val str = context.getString(resId)
-                        if (str.isNotEmpty())
-                            return str
-                    }
-                } catch (ignored: NumberFormatException) {
-                    // ignore this exception, return original string
-                }
-            }
-            return resCode
-        }
+        private fun Element.children(tag: String): List<Element> =
+            generateSequence(firstChild, Node::getNextSibling).filterIsInstance<Element>().filter { it.tagName == tag }.toList()
     }
 }

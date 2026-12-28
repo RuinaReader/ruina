@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader
 
 import android.app.Application
+import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AndroidLogging
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.engine.activeReaderEngine
@@ -31,5 +32,6 @@ class RuinaApplication : Application() {
         AndroidLogging.install(this)
         // Must stay cheap: this only names the engine. Its library is loaded later, on the engine's thread
         ReaderEngines.active = activeReaderEngine
+        GenresCollection.setLanguage(getString(R.string.genre_names_language))
     }
 }

@@ -326,6 +326,7 @@
     <string name="show">Показать</string>
     <string name="author_arg">Автор: %s</string>
     <string name="series_arg">Серия: %s</string>
+    <string name="genre_names_language">ru</string>
     <string name="genre_arg">Жанр: %s</string>
     <string name="unsupported_genres">Пользовательские жанры</string>
     <string name="add_genre">Добавить жанр</string>

@@ -693,7 +693,7 @@ class LibraryProcessingService : AbstractService("library") {
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val sema = Object()
         val contentResolver = applicationContext.contentResolver
-        val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
+        val genresCollection = GenresCollection.getInstance()
 
         // A download ticket is redeemed first, and the book it stands for is imported in its place
         val ticketFolders = redeemTickets(fileList)
@@ -1270,7 +1270,7 @@ class LibraryProcessingService : AbstractService("library") {
         var skippedCount = 0
         var canceled = false
         var docViewInstance: EngineDocument? = null
-        val genresCollection = GenresCollection.getInstance(this@LibraryProcessingService)
+        val genresCollection = GenresCollection.getInstance()
 
         // Split file processing into several parts to reduce memory consumption (for book covers)
         if (fileList.isNotEmpty()) {
