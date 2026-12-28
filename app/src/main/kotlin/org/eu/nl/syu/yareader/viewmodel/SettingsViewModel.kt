@@ -272,7 +272,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private fun syncProgramLogging(props: SRProperties) {
         programLoggingJob?.cancel()
         programLoggingJob = viewModelScope.launch(Dispatchers.IO) {
-            ProgramLogging.syncFromProperties(getApplication(), props)
+            ProgramLogging.syncFromProperties(props)
         }
     }
 

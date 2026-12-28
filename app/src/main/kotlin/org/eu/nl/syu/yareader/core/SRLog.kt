@@ -25,7 +25,6 @@
 
 package org.eu.nl.syu.yareader.core
 
-import android.util.Log
 import java.io.BufferedWriter
 import java.io.OutputStream
 import java.io.OutputStreamWriter
@@ -33,52 +32,69 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Where the lines of the log go besides a file: the system's log on Android. [priority] is one of those of [SRLog]. */
+fun interface LogOutput {
+    fun write(priority: Int, tag: String, message: String)
+}
+
 class SRLog private constructor(tag: String) {
     private var mTag: String = tag
 
-    fun debug(msg: String): Int {
-        return println(Log.DEBUG, mTag, msg);
+    fun debug(msg: String) {
+        println(DEBUG, mTag, msg)
     }
 
-    fun debug(msg: String?, tr: Throwable?): Int {
-        return println(Log.DEBUG, mTag, "$msg\n$tr");
+    fun debug(msg: String?, tr: Throwable?) {
+        println(DEBUG, mTag, "$msg\n$tr")
     }
 
-    fun error(msg: String): Int {
-        return println(Log.ERROR, mTag, msg);
+    fun error(msg: String) {
+        println(ERROR, mTag, msg)
     }
 
-    fun error(msg: String?, tr: Throwable?): Int {
-        return println(Log.ERROR, mTag, "$msg\n$tr");
+    fun error(msg: String?, tr: Throwable?) {
+        println(ERROR, mTag, "$msg\n$tr")
     }
 
-    fun info(msg: String): Int {
-        return println(Log.INFO, mTag, msg);
+    fun info(msg: String) {
+        println(INFO, mTag, msg)
     }
 
-    fun info(msg: String?, tr: Throwable?): Int {
-        return println(Log.INFO, mTag, "$msg\n$tr");
+    fun info(msg: String?, tr: Throwable?) {
+        println(INFO, mTag, "$msg\n$tr")
     }
 
-    fun verbose(msg: String): Int {
-        return println(Log.VERBOSE, mTag, msg);
+    fun verbose(msg: String) {
+        println(VERBOSE, mTag, msg)
     }
 
-    fun verbose(msg: String?, tr: Throwable?): Int {
-        return println(Log.VERBOSE, mTag, "$msg\n$tr");
+    fun verbose(msg: String?, tr: Throwable?) {
+        println(VERBOSE, mTag, "$msg\n$tr")
     }
 
-    fun warn(msg: String): Int {
-        return println(Log.WARN, mTag, msg);
+    fun warn(msg: String) {
+        println(WARN, mTag, msg)
     }
 
-    fun warn(msg: String?, tr: Throwable?): Int {
-        return println(Log.WARN, mTag, "$msg\n$tr");
+    fun warn(msg: String?, tr: Throwable?) {
+        println(WARN, mTag, "$msg\n$tr")
     }
 
     companion object {
+        // The same numbers as in android.util.Log
+        const val VERBOSE = 2
+        const val DEBUG = 3
+        const val INFO = 4
+        const val WARN = 5
+        const val ERROR = 6
+        const val ASSERT = 7
+
+        /** Set by the platform at the start of the app. */
         @Volatile
-        private var minimumPriority = Log.VERBOSE
+        var output = LogOutput { priority, tag, message -> System.err.println(formatLine(priority, tag, message)) }
+
+        @Volatile
+        private var minimumPriority = VERBOSE
         private val fileSinkLock = Any()
         private var fileSink: BufferedWriter? = null
 
@@ -98,10 +114,10 @@ class SRLog private constructor(tag: String) {
             }
         }
 
-        private fun println(priority: Int, tag: String, msg: String): Int {
-            if (priority < minimumPriority) return 0
+        private fun println(priority: Int, tag: String, msg: String) {
+            if (priority < minimumPriority) return
             writeToFile(priority, tag, msg)
-            return Log.println(priority, tag, msg)
+            output.write(priority, tag, msg)
         }
 
         private fun writeToFile(priority: Int, tag: String, msg: String) {
@@ -127,18 +143,18 @@ class SRLog private constructor(tag: String) {
 
         private fun priorityToName(priority: Int): String {
             return when (priority) {
-                Log.VERBOSE -> "V"
-                Log.DEBUG -> "D"
-                Log.INFO -> "I"
-                Log.WARN -> "W"
-                Log.ERROR -> "E"
-                Log.ASSERT -> "A"
+                VERBOSE -> "V"
+                DEBUG -> "D"
+                INFO -> "I"
+                WARN -> "W"
+                ERROR -> "E"
+                ASSERT -> "A"
                 else -> priority.toString()
             }
         }
 
         fun create(tag: String): SRLog {
-            return SRLog(tag);
+            return SRLog(tag)
         }
 
     }

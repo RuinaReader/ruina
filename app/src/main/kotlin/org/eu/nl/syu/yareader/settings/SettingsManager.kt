@@ -28,7 +28,6 @@ package org.eu.nl.syu.yareader.settings
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Build
-import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
@@ -190,13 +189,13 @@ class SettingsManager(var context: Context) {
         }
     }
 
-    enum class LoggingLevel(val code: Int, val nameResId: Int, val androidPriority: Int, val engineLevel: Int) {
-        OFF(0, R.string.logging_level_off, Log.ASSERT, 0),
-        ERROR(1, R.string.logging_level_error, Log.ERROR, 1),
-        WARN(2, R.string.logging_level_warn, Log.WARN, 2),
-        INFO(3, R.string.logging_level_info, Log.INFO, 3),
-        DEBUG(4, R.string.logging_level_debug, Log.DEBUG, 4),
-        VERBOSE(5, R.string.logging_level_verbose, Log.VERBOSE, 5);
+    enum class LoggingLevel(val code: Int, val nameResId: Int, val priority: Int, val engineLevel: Int) {
+        OFF(0, R.string.logging_level_off, SRLog.ASSERT, 0),
+        ERROR(1, R.string.logging_level_error, SRLog.ERROR, 1),
+        WARN(2, R.string.logging_level_warn, SRLog.WARN, 2),
+        INFO(3, R.string.logging_level_info, SRLog.INFO, 3),
+        DEBUG(4, R.string.logging_level_debug, SRLog.DEBUG, 4),
+        VERBOSE(5, R.string.logging_level_verbose, SRLog.VERBOSE, 5);
 
         companion object {
             /**

@@ -25,15 +25,8 @@
 
 package org.eu.nl.syu.yareader.core
 
-import android.content.Context
-import android.net.Uri
-import androidx.documentfile.provider.DocumentFile
 import java.io.OutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
-import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -44,15 +37,23 @@ object ProgramLogging {
     @Volatile
     private var currentEngineLevelValue = SettingsManager.LoggingLevel.VERBOSE
 
-    fun syncFromProperties(context: Context, properties: SRProperties) {
+    /** Makes a new file for the log. Null if there is no place for one. Set by the platform. */
+    @Volatile
+    var openLogFile: (SRProperties) -> OutputStream? = { null }
+
+    /** Is told whether the log is written to a file now. */
+    @Volatile
+    var onFileLogging: (Boolean) -> Unit = {}
+
+    fun syncFromProperties(properties: SRProperties) {
         val level = SettingsManager.LoggingLevel.fromCode(
             properties.getProperty(PropNames.App.LOGGING_LEVEL)
         ) ?: SettingsManager.LoggingLevel.VERBOSE
         currentEngineLevelValue = level
-        SRLog.setMinimumPriority(level.androidPriority)
+        SRLog.setMinimumPriority(level.priority)
         applyEngineLevel(level)
 
-        if (isFileLoggingEnabled(properties)) startFileLogging(context, properties) else stopFileLogging()
+        if (isFileLoggingEnabled(properties)) startFileLogging(properties) else stopFileLogging()
     }
 
     fun applyEngineLevel(level: SettingsManager.LoggingLevel) {
@@ -70,30 +71,17 @@ object ProgramLogging {
         return currentEngineLevelValue
     }
 
-    fun startFileLogging(context: Context, properties: SRProperties): Boolean {
-        val syncDirUriString = properties.getProperty(PropNames.App.SYNC_DIR, "")
-        if (syncDirUriString.isEmpty()) return false
-
-        val syncDirUri = runCatching { Uri.parse(syncDirUriString) }.getOrNull() ?: return false
-        val root = DocumentFile.fromTreeUri(context, syncDirUri) ?: return false
-        if (!root.isDirectory) return false
-
-        val logsDir = root.findFile("logs") ?: root.createDirectory("logs") ?: return false
-        if (!logsDir.isDirectory) {
-            return false
-        }
-        val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss_SSS", Locale.US).format(Date())
-        val logFile = logsDir.createFile("text/plain", "log_$timestamp.log") ?: return false
-        val output = context.contentResolver.openOutputStream(logFile.uri) ?: return false
+    fun startFileLogging(properties: SRProperties): Boolean {
+        val output = openLogFile(properties) ?: return false
 
         SRLog.setFileSink(output)
-        AppStatusBarCoordinator.setLogging(true)
+        onFileLogging(true)
         return true
     }
 
     fun stopFileLogging() {
         SRLog.setFileSink(null)
-        AppStatusBarCoordinator.setLogging(false)
+        onFileLogging(false)
     }
 
     private fun isFileLoggingEnabled(properties: SRProperties): Boolean {
