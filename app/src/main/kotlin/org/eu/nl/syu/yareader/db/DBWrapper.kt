@@ -2025,6 +2025,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         try {
             db.rawQuery(
                 "SELECT DISTINCT ${DBContract.BookTable.COLUMN_NAME_LANGUAGE} FROM ${DBContract.BookTable.TABLE_NAME}" +
+                        " WHERE ${DBContract.BookTable.COLUMN_NAME_LANGUAGE} IS NOT NULL" +
                         " ORDER BY ${DBContract.BookTable.COLUMN_NAME_LANGUAGE}",
                 null
             ).use { rs ->
