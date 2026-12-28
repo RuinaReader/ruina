@@ -898,7 +898,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         }
                         addCategoryCondition(
                             "author",
-                            " ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'"
+                            " ${DBContract.AuthorTable.TABLE_NAME}.${DBContract.AuthorTable.COLUMN_NAME_NAME} LIKE ${DatabaseUtils.sqlEscapeString("%${filter.filterValue}%")}"
                         )
                     }
 
@@ -918,7 +918,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     DBService.BookFilterType.FilterSeries -> {
                         addCategoryCondition(
                             "series",
-                            " ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'"
+                            " ${DBContract.SeriesTable.TABLE_NAME}.${DBContract.SeriesTable.COLUMN_NAME_NAME} LIKE ${DatabaseUtils.sqlEscapeString("%${filter.filterValue}%")}"
                         )
                     }
 
@@ -998,7 +998,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         }
                         addCategoryCondition(
                             "keyword",
-                            " ${DBContract.KeywordTable.TABLE_NAME}.${DBContract.KeywordTable.COLUMN_NAME_NAME} LIKE '%${filter.filterValue}%'"
+                            " ${DBContract.KeywordTable.TABLE_NAME}.${DBContract.KeywordTable.COLUMN_NAME_NAME} LIKE ${DatabaseUtils.sqlEscapeString("%${filter.filterValue}%")}"
                         )
                     }
 
@@ -1018,7 +1018,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     DBService.BookFilterType.FilterLanguage -> {
                         addCategoryCondition(
                             "language",
-                            " ${DBContract.BookTable.COLUMN_NAME_LANGUAGE}='${filter.filterValue}'"
+                            " ${DBContract.BookTable.COLUMN_NAME_LANGUAGE}=${DatabaseUtils.sqlEscapeString(filter.filterValue)}"
                         )
                     }
 
@@ -1323,11 +1323,12 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                             "${DBContract.TextSearchHistoryTable.COLUMN_NAME_TIMESTAMP}=?, " +
                             "${DBContract.TextSearchHistoryTable.COLUMN_NAME_CASE_SENSITIVITY}=?, " +
                             "${DBContract.TextSearchHistoryTable.COLUMN_NAME_WHOLE_WORDS}=? " +
-                            "WHERE ${DBContract.TextSearchHistoryTable.COLUMN_NAME_SEARCH_QUERY}='${searchItem.searchQuery}'"
+                            "WHERE ${DBContract.TextSearchHistoryTable.COLUMN_NAME_SEARCH_QUERY}=?"
                 ).also {
                     it.bindLong(1, searchItem.timeStamp)
                     it.bindLong(2, if (searchItem.caseSensitivity) 1 else 0)
                     it.bindLong(3, if (searchItem.wholeWords) 1 else 0)
+                    it.bindString(4, searchItem.searchQuery)
                 }
             } else {
                 db.compileStatement(
@@ -1437,9 +1438,10 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                 db.compileStatement(
                     "UPDATE ${DBContract.DefinitionHistoryTable.TABLE_NAME} SET " +
                             "${DBContract.DefinitionHistoryTable.COLUMN_NAME_TIMESTAMP}=? " +
-                            "WHERE ${DBContract.DefinitionHistoryTable.COLUMN_NAME_SEARCH_QUERY}='${searchItem.searchQuery}'"
+                            "WHERE ${DBContract.DefinitionHistoryTable.COLUMN_NAME_SEARCH_QUERY}=?"
                 ).also {
                     it.bindLong(1, searchItem.timeStamp)
+                    it.bindString(2, searchItem.searchQuery)
                 }
             } else {
                 db.compileStatement(
