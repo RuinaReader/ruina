@@ -389,6 +389,7 @@ class SettingsManager(
             PropNames.App.THEME to Theme.DAYNIGHT.name,
             PropNames.App.THEME_COLOR to ThemeColor.BOOK.code,
             PropNames.App.OPENING_ANIMATION to OpeningAnimation.ALL.code,
+            PropNames.App.APP_ICON to "midnight",
             PropNames.App.CUSTOM_SEED_COLOR to "FF000000",
             PropNames.App.LOCALE to Lang.SYSTEM.name,
             PropNames.App.FULLSCREEN to "0",

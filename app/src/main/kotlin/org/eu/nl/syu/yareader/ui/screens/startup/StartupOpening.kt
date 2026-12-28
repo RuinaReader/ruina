@@ -21,8 +21,10 @@ package org.eu.nl.syu.yareader.ui.screens.startup
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.view.ViewGroup
 import androidx.core.view.doOnPreDraw
+import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.animationsEnabled
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -41,7 +43,8 @@ import kotlin.math.max
 internal class StartupOpening private constructor(
     private val activity: Activity,
     val lastBook: LastBookSnapshot?,
-    private val subject: OpeningBook?
+    private val subject: OpeningBook?,
+    private val isFirstStart: Boolean = false
 ) {
     private val signals = OpeningSignals()
 
@@ -59,9 +62,18 @@ internal class StartupOpening private constructor(
             context = activity,
             signals = signals,
             createScene = { book ->
-                if (subject != null) LastBookScene(activity, book, signals, subject) else StoryScene(activity, book, signals)
+                when {
+                    subject != null -> LastBookScene(activity, book, signals, subject)
+                    isFirstStart -> FirstStartScene(activity, book, signals)
+                    else -> StoryScene(activity, book, signals)
+                }
             },
-            isLaunch = subject?.isLaunch != false,
+            launchPicture = when {
+                subject?.isLaunch == false -> null
+                // Since Android 12 the system shows the icon at the start, and not the closed book
+                isFirstStart && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> R.color.startup_desk
+                else -> R.drawable.startup_window
+            },
             onFinished = {
                 view = null
                 showContentOnce()
@@ -121,6 +133,13 @@ internal class StartupOpening private constructor(
          */
         fun create(activity: Activity, lastBook: LastBookSnapshot?): StartupOpening? =
             if (isWanted(activity, isStory = lastBook == null)) StartupOpening(activity, lastBook, lastBook) else null
+
+        /** For the start that leads to the questions of a new installation. */
+        fun createForFirstStart(activity: Activity): StartupOpening? =
+            if (isWanted(activity, isStory = true)) StartupOpening(activity, null, null, isFirstStart = true) else null
+
+        /** The same once more, because somebody wants to see it: whatever is set about animations. */
+        fun createReplay(activity: Activity) = StartupOpening(activity, null, null, isFirstStart = true)
 
         /** For a file that was opened from another app: nothing is known about it yet but its name. */
         fun createForFile(activity: Activity, paperColor: Int, inkColor: Int, path: String): StartupOpening? =

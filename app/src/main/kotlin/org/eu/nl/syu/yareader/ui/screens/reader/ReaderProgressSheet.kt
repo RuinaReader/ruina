@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 
 data class ProgressState(
     val taskName: String = "",
@@ -49,9 +51,13 @@ data class ProgressState(
     val format: String? = null,
 )
 
-/** Something that takes long and can't be done next to anything else. */
+/**
+ * Something that takes long and can't be done next to anything else.
+ *
+ * @param showBanner only for what takes more than a few seconds: it would hardly be seen.
+ */
 @Composable
-fun ReaderProgressOverlay(state: ProgressState) {
+fun ReaderProgressOverlay(state: ProgressState, showBanner: Boolean = false) {
     Box(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .32f)),
         contentAlignment = Alignment.Center
@@ -62,24 +68,28 @@ fun ReaderProgressOverlay(state: ProgressState) {
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = 8.dp
         ) {
-            Column(modifier = Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(text = state.taskName, style = MaterialTheme.typography.titleLarge)
-                val title = state.title?.ifBlank { null } ?: state.filePath.substringAfterLast('/')
-                if (title.isNotBlank()) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                val line = Modifier.padding(top = 16.dp).fillMaxWidth()
-                if (state.isIndeterminate) {
-                    LinearProgressIndicator(modifier = line)
-                } else {
-                    val progress by animateFloatAsState((state.progress / 100f).coerceIn(0f, 1f), tween(400), label = "progress")
-                    LinearProgressIndicator(progress = { progress }, modifier = line)
+            Column {
+                if (showBanner) RuinaBanner(Modifier.padding(start = 28.dp, top = 20.dp, end = 28.dp).fillMaxWidth().progressSemantics())
+                Column(modifier = Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text = state.taskName, style = MaterialTheme.typography.titleLarge)
+                    val title = state.title?.ifBlank { null } ?: state.filePath.substringAfterLast('/')
+                    if (title.isNotBlank()) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    val line = Modifier.padding(top = 16.dp).fillMaxWidth()
+                    if (state.isIndeterminate) {
+                        // The ribbon moves as long as it goes on
+                        if (!showBanner) LinearProgressIndicator(modifier = line)
+                    } else {
+                        val progress by animateFloatAsState((state.progress / 100f).coerceIn(0f, 1f), tween(400), label = "progress")
+                        LinearProgressIndicator(progress = { progress }, modifier = line)
+                    }
                 }
             }
         }

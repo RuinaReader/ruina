@@ -39,6 +39,8 @@ import com.google.android.material.color.utilities.Hct
 import com.google.android.material.color.utilities.SchemeTonalSpot
 import com.google.android.material.color.utilities.TonalPalette
 import com.google.android.material.color.utilities.Variant
+import org.eu.nl.syu.yareader.AppIcon
+import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import androidx.core.graphics.toColorInt
 import kotlin.math.min
@@ -207,6 +209,7 @@ fun RuinaTheme(
     themeColorCode: String = SettingsManager.ThemeColor.DYNAMIC.code,
     customSeedHex: String = "FF000000",
     bookTint: BookTint? = null,
+    appIcon: AppIcon = AppIcon.DEFAULT,
     content: @Composable () -> Unit
 ) {
     val isDarkTheme = when (themeMode) {
@@ -251,7 +254,7 @@ fun RuinaTheme(
         }
     }
 
-    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme) {
+    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme, LocalAppIcon provides appIcon) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

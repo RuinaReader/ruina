@@ -21,7 +21,7 @@
 set -euo pipefail
 
 readonly APP_ID="org.eu.nl.syu.yareader.full"
-readonly LAUNCH_COMPONENT="${APP_ID}/org.eu.nl.syu.yareader.StartupActivity"
+readonly LAUNCH_COMPONENT="${APP_ID}/org.eu.nl.syu.yareader.MainActivity"
 # The Gradle daemon grows to about 5 GB (4 GB heap), the Kotlin daemon to about 1 GB.
 readonly DAEMON_MEM_MB=7000
 readonly LOW_MEM_THRESHOLD_MB=5000

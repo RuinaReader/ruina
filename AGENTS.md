@@ -4,7 +4,7 @@
 
 Ruina is an Android e-book reader app built with Kotlin, Jetpack Compose, and Material3. It uses crengine-ng as the native rendering engine.
 
-The app was called YAReader until December 2026. **These keep the old name on purpose:** the application id and package `org.eu.nl.syu.yareader` (another id would be another app, without the user's library), the status folder `.yareader` of the sync, the id of the notification channel, and old names of backups and folders that must still be found.
+The app was called YAReader until December 2026. **These keep the old name on purpose:** the application id and package `org.eu.nl.syu.yareader` (another id would be another app, without the user's library), the status folder `.yareader` of the sync, the id of the notification channel, the alias `.StartupActivity` of the default icon, and old names of backups and folders that must still be found.
 
 ## Build Commands
 
@@ -87,6 +87,14 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 
 - Hyphenation support for multiple languages
 - Multilingual text processing
+
+### App Icons
+
+- The drawings are in `icons_src/ruina`; `make.py` there makes all icon files of the app from them. Do not edit those by hand
+- `cover.py` there makes the cover of the opening book, `animate.py` moving banners for web pages. In the app, `RuinaBanner` draws the moving banner of the chosen icon
+- `FirstStartScene` breaks the book of the icon at the very first start. It takes the parts of the drawing by their order in the banner file of the default icon
+- Each icon has an entry in `AppIcon.kt` and an `activity-alias` in the manifest. **Never remove or rename an alias**: who has chosen it would lose the app from the home screen
+- The alias is only changed when the user leaves the app, because Android closes an app whose alias is disabled
 
 ## Book Info Navigation
 

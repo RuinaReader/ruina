@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.settings
 
 import android.content.pm.ActivityInfo
 import android.view.KeyEvent
+import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
 import org.junit.Assert.assertEquals
@@ -169,6 +170,10 @@ class SettingsTest {
         assertEquals(listOf("None", "LeftEdge", "RightEdge"), BrightnessControlType.entries.map { it.name })
         assertEquals(listOf("DAYNIGHT", "LIGHT", "DARK"), SettingsManager.Theme.entries.map { it.name })
     }
+
+    @Test
+    fun theDefaultIconIsThatOfTheManifest() =
+        assertEquals(AppIcon.DEFAULT.code, SettingsManager.Defaults.MAIN[PropNames.App.APP_ICON])
 
     @Test
     fun everyActionHasAName() {

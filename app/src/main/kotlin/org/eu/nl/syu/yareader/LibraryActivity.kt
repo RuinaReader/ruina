@@ -33,6 +33,7 @@ package org.eu.nl.syu.yareader
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.app.ActivityManager
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -42,6 +43,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -119,6 +121,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
+import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.helpers.ActivityControl
@@ -272,6 +275,12 @@ open class LibraryActivity : AppCompatActivity() {
     private val libraryViewModel: LibraryViewModel by viewModels()
     private val readerViewModel: ReaderViewModel by viewModels()
     private var mSettingsManager: SettingsManager? = null
+
+    /** The app is already open below this one, which closes again at once and leaves everything as it is. */
+    protected var isSecondStart = false
+
+    // The chosen icon, as soon as the settings are there
+    private var mAppIcon: AppIcon? = null
     private val settings: SRProperties
         get() = viewModel.settings.value
 
@@ -287,7 +296,7 @@ open class LibraryActivity : AppCompatActivity() {
     // When the reader was left; the library may still show how far the book was read before
     private var mReaderLeftAt = 0L
     // Covers the app while it starts; null when it doesn't (any more)
-    private var mStartupOpening: StartupOpening? = null
+    private var mStartupOpening by mutableStateOf<StartupOpening?>(null)
 
     /** Whether there is something to see: the library, or the page of the last book. */
     private val mStartupSettled = mutableStateOf(true)
@@ -548,6 +557,11 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         log.debug("onCreate()")
+        if (isSecondStart) {
+            super.onCreate(savedInstanceState)
+            finish()
+            return
+        }
 
         DynamicColors.applyToActivityIfAvailable(this)
 
@@ -606,7 +620,8 @@ open class LibraryActivity : AppCompatActivity() {
         // Always: the theme in the manifest is only for the moments before this
         setActivityTheme(themeCode ?: SettingsManager.Theme.DAYNIGHT.name)
         val ifaceLangTag = mSettingsManager?.properties?.getProperty(PropNames.App.LOCALE)
-        ifaceLangTag?.let { setLanguage(it) }
+        // Before Android 13 the texts of this activity follow at once only if this comes before super.onCreate()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) ifaceLangTag?.let { setLanguage(it) }
         // A changed language starts the activity again, with other texts
         GenresCollection.setLanguage(getString(R.string.genre_names_language))
 
@@ -623,10 +638,11 @@ open class LibraryActivity : AppCompatActivity() {
         val lastBook = LastBookSnapshot.read(this)
         // Not after a rotation or when the system brings the app back: that is no new start
         if (savedInstanceState == null) {
-            mStartupOpening = if (initialRouteRaw == LibraryRoutes.Reader && !initialBookPathRaw.isNullOrEmpty()) {
-                StartupOpening.createForFile(this, readerPaperColor(), readerInkColor(), initialBookPathRaw)
-            } else {
-                StartupOpening.create(this, lastBook.takeIf { startupModeParsed == ReaderStartupMode.LAST_BOOK })
+            mStartupOpening = when {
+                initialRouteRaw == LibraryRoutes.Reader && !initialBookPathRaw.isNullOrEmpty() ->
+                    StartupOpening.createForFile(this, readerPaperColor(), readerInkColor(), initialBookPathRaw)
+                resolveStartDestination(initialRouteRaw) == LibraryRoutes.Onboarding -> StartupOpening.createForFirstStart(this)
+                else -> StartupOpening.create(this, lastBook.takeIf { startupModeParsed == ReaderStartupMode.LAST_BOOK })
             }
             mStartupSettled.value = mStartupOpening != null
         }
@@ -682,6 +698,13 @@ open class LibraryActivity : AppCompatActivity() {
                 settingsEditorState.getProperty(PropNames.App.CUSTOM_SEED_COLOR)
                     ?: settingsState.getProperty(PropNames.App.CUSTOM_SEED_COLOR)
                     ?: "FF000000"
+            val appIconCode = settingsEditorState.getProperty(PropNames.App.APP_ICON) ?: settingsState.getProperty(PropNames.App.APP_ICON)
+            val appIcon = AppIcon.of(appIconCode)
+            LaunchedEffect(appIconCode) {
+                if (appIconCode == null) return@LaunchedEffect
+                mAppIcon = appIcon
+                showIconInRecents(appIcon)
+            }
             log.debug("setContent: theme=$theme, themeColorCode=$themeColorCode, composeFullscreen=$composeFullscreen")
             val navController = rememberNavController()
             val screenEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
@@ -734,7 +757,7 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
             val startDestination =
-                resolveStartDestination(initialRouteRaw, initialBookPathRaw, restoredReaderPathRaw)
+                resolveStartDestination(initialRouteRaw)
             val readerRouteState by mReaderRouteState
 
             val resolvingLastBook by readerViewModel.resolvingLastBook
@@ -906,7 +929,8 @@ open class LibraryActivity : AppCompatActivity() {
                 themeMode = theme,
                 themeColorCode = themeColorCode,
                 customSeedHex = customSeedHex,
-                bookTint = bookTint
+                bookTint = bookTint,
+                appIcon = appIcon
             ) {
                 val missingBook by libraryViewModel.missingBook.collectAsState()
                 val libraryBooks by libraryViewModel.allBooks.collectAsState()
@@ -1475,6 +1499,7 @@ open class LibraryActivity : AppCompatActivity() {
                                             }
                                         }
                                     },
+                                    onReplayIntro = ::replayFirstStart,
                                     onOpenOpenSourceLicenses = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "route=${LibraryRoutes.OpenSourceLicenses}")
                                         navController.navigate(LibraryRoutes.OpenSourceLicenses)
@@ -1540,6 +1565,7 @@ open class LibraryActivity : AppCompatActivity() {
                             Surface(modifier = Modifier.fillMaxSize()) {
                                 OnboardingScreen(
                                     viewModel = settingsViewModel,
+                                    isCovered = { mStartupOpening != null },
                                     onComplete = {
                                         NavigationCoordinator.traceUiEvent("LibraryActivity", "onboardingComplete")
                                         mSettingsManager?.reloadSettings(true)
@@ -2080,6 +2106,9 @@ open class LibraryActivity : AppCompatActivity() {
 
         // Only after theme & language is set we can init UI
         super.onCreate(savedInstanceState)
+        // Since Android 13 the system keeps the language, and it can only be reached from here on.
+        // It starts this activity again if that is another one than the user has chosen.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ifaceLangTag?.let { setLanguage(it) }
         followStartupOpening(opensFile = initialRouteRaw == LibraryRoutes.Reader && !initialBookPathRaw.isNullOrEmpty())
 
         mFullscreen = initialFullscreen
@@ -2298,6 +2327,10 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         log.debug("onDestroy()")
+        if (isSecondStart) {
+            super.onDestroy()
+            return
+        }
         mStartupOpening?.remove()
         mStartupOpening = null
         detachReaderRouteNativeHost()
@@ -3008,14 +3041,17 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun setLanguage(lang: SettingsManager.Lang) {
-        if (lang != SettingsManager.activeLang) {
+        val locales =
+            if (lang == SettingsManager.Lang.SYSTEM)
+                LocaleListCompat.getEmptyLocaleList()
+            else
+                LocaleListCompat.create(lang.locale)
+        // Compared with what is really in use, not with what was asked for last: that may have had no effect
+        if (locales != AppCompatDelegate.getApplicationLocales()) {
             log.debug("setLanguage(): lang=${lang}")
-            val locales =
-                if (lang == SettingsManager.Lang.SYSTEM)
-                    LocaleListCompat.getEmptyLocaleList()
-                else
-                    LocaleListCompat.create(lang.locale)
             AppCompatDelegate.setApplicationLocales(locales)
+        }
+        if (lang != SettingsManager.activeLang) {
             SettingsManager.activeLang = lang
         }
     }
@@ -3249,6 +3285,7 @@ open class LibraryActivity : AppCompatActivity() {
         private const val SLOW_BOOK_MS = 2_500L
         private const val COVER_TIMEOUT_MS = 250L
         private const val LOADING_BEGINS_MS = 5_000L
+        private const val REPLAY_COVERS_MS = 600L
         private const val STATE_STARTUP_DONE = "startupDone"
         private const val STATE_ROUTE_READER_PATH = "routeReaderPath"
         private const val STATE_ROUTE_READER_START_POS = "routeReaderStartPos"
@@ -3256,11 +3293,7 @@ open class LibraryActivity : AppCompatActivity() {
         private val log = SRLog.create("library")
     }
 
-    private fun resolveStartDestination(
-        initialRouteRaw: String?,
-        initialBookPathRaw: String?,
-        restoredReaderPathRaw: String?
-    ): String {
+    private fun resolveStartDestination(initialRouteRaw: String?): String {
         // Reader and BookInfo use type-safe routes, so they can't be start destinations.
         // Library is always the start destination; Reader/BookInfo are navigated to in LaunchedEffect.
         val resolved = when (initialRouteRaw) {
@@ -3517,6 +3550,19 @@ open class LibraryActivity : AppCompatActivity() {
         }
     }
 
+    /** The animation of the very first start, in front of the screen that is open. */
+    private fun replayFirstStart() {
+        if (mStartupOpening != null) return
+        val opening = StartupOpening.createReplay(this)
+        mStartupOpening = opening
+        opening.play(showContent = {}, finished = { if (mStartupOpening === opening) forgetOpening() })
+        lifecycleScope.launch {
+            // It needs a moment to cover the screen
+            delay(REPLAY_COVERS_MS)
+            opening.reveal()
+        }
+    }
+
     private fun rememberChapters() {
         val readerView = mRouteReaderView?.takeIf { mRouteReaderLoadedPath != null } ?: return
         if (isIncognitoMode()) return
@@ -3527,6 +3573,13 @@ open class LibraryActivity : AppCompatActivity() {
             val book = mDBServiceAccessor.awaitFindBooksByPathName(path).firstOrNull() ?: return@launch
             BookOverviewCache.save(mDBServiceAccessor, book, chapters)
         }
+    }
+
+    /** Without this, the list of recent apps shows the default icon. */
+    private fun showIconInRecents(icon: AppIcon) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        @Suppress("DEPRECATION") // What came after it needs Android 13
+        setTaskDescription(ActivityManager.TaskDescription(getString(R.string.app_name), icon.icon))
     }
 
     /** Keeps a picture of the open page: the next start begins with it. */
@@ -3573,6 +3626,22 @@ open class LibraryActivity : AppCompatActivity() {
     override fun onPause() {
         if (mReaderNavController?.currentDestination?.hasRoute<ReaderRoute>() == true) rememberLastPage()
         super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && isLeft()) mAppIcon?.apply(this)
+    }
+
+    /**
+     * If the user went somewhere else. Not if the screen went off, or if a page of another app is open on top of this one.
+     * Only then can the icon be changed: Android closes an app that was opened with an icon that is gone.
+     */
+    private fun isLeft(): Boolean {
+        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return false
+        val task = getSystemService(ActivityManager::class.java)?.appTasks?.mapNotNull { it.taskInfo }
+            ?.firstOrNull { @Suppress("DEPRECATION") it.id == taskId || it.persistentId == taskId }
+        return task == null || task.topActivity?.packageName == packageName
     }
 
     private fun setCurrentBook(path: String) {

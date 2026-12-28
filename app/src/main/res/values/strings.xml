@@ -450,9 +450,9 @@
     <string name="import_fonts_into_the_application">Import fonts into the application</string>
     <string name="failed_to_convert_document_tree_path_to_absolute_folder_path_">Failed to convert document tree path to absolute folder path (%s). In this case, copy the books folder to the application library.</string>
     <string name="progress_">Progress %d %%</string>
-    <string name="indexing_process">Indexing process</string>
-    <string name="copy_process">Copy process</string>
-    <string name="copy_fonts">Copy fonts</string>
+    <string name="indexing_process">Looking for books</string>
+    <string name="copy_process">Copying books</string>
+    <string name="copy_fonts">Copying fonts</string>
     <string name="stop">Stop</string>
     <string name="indexing_folder_">Indexing folder %s…</string>
     <string name="copying_folder___to_the_program_library">Copying folder %s to the program library</string>
@@ -465,7 +465,7 @@
     <string name="сompleted">Completed</string>
     <string name="read_permission_is_missing">Read permission is missing</string>
     <string name="busy">Busy</string>
-    <string name="processed_____files">Processed %1$d/%2$d file(s)</string>
+    <string name="processed_____files">%1$d of %2$d files</string>
     <string name="of_these___files_are_skipped">Of these, %d file(s) are skipped</string>
     <string name="canceled">Canceled</string>
     <string name="data_input">Data input</string>
@@ -884,6 +884,28 @@
     <string name="home_sync_status_off">Turn on sync under Your devices first</string>
     <string name="home_below">Below the book</string>
     <string name="home_below_summary">Drag to change the order.</string>
+    <string name="app_icon">App icon</string>
+    <string name="app_icon_summary">At the top of More, and on your home screen once you leave the app</string>
+    <string name="app_icon_colors">Colors</string>
+    <string name="app_icon_pride">Pride</string>
+    <string name="app_icon_midnight">Midnight</string>
+    <string name="app_icon_onyx">Onyx</string>
+    <string name="app_icon_harbour">Harbor</string>
+    <string name="app_icon_forest">Forest</string>
+    <string name="app_icon_crimson">Crimson</string>
+    <string name="app_icon_plum">Plum</string>
+    <string name="app_icon_walnut">Walnut</string>
+    <string name="app_icon_rust">Rust</string>
+    <string name="app_icon_ochre">Ochre</string>
+    <string name="app_icon_linen">Linen</string>
+    <string name="app_icon_rainbow">Rainbow</string>
+    <string name="app_icon_trans">Trans</string>
+    <string name="app_icon_nonbinary">Nonbinary</string>
+    <string name="app_icon_lesbian">Lesbian</string>
+    <string name="app_icon_gay_men">Gay men</string>
+    <string name="app_icon_bi">Bi</string>
+    <string name="app_icon_pan">Pan</string>
+    <string name="app_icon_ace">Ace</string>
     <string name="home_customize">Customize Home</string>
     <string name="home_customize_summary">What it shows, and in which order</string>
     <string name="sync_status_device">%1$s · %2$s</string>
@@ -945,7 +967,6 @@
     <string name="status_bar_line_width">Line width</string>
     <string name="status_bar_line_thickness">Line thickness</string>
     <string name="incognito_mode_summary">What you read now is not remembered</string>
-    <string name="onboarding_chapter">Chapter %1$d</string>
     <string name="reader_own_style">The book’s own style</string>
     <string name="reader_own_style_summary">Turn this off if this book ignores your font or spacing</string>
 
@@ -1057,6 +1078,8 @@
     <string name="about_lineage">Ruina grew out of LxReader, which goes back to CoolReader. It is free software under the GPLv3.</string>
     <string name="about_source_code">Source code</string>
     <string name="about_licenses_summary">The libraries and fonts this app is built with</string>
+    <string name="about_replay_intro">Play the intro again</string>
+    <string name="about_replay_intro_summary">The animation from the very first start</string>
     <string name="import_change">Change</string>
     <string name="import_look_for_books">Look for new books</string>
     <string name="import_auto_summary">New books in the folder appear by themselves</string>
