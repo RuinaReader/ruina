@@ -39,6 +39,7 @@ import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.image.CoverImageUtils
 import org.eu.nl.syu.yareader.library.isBookFileExists
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
@@ -795,9 +796,9 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     fun updateMissingBooks(foundPaths: Set<String>): Int {
         var changed = 0
         for (book in loadBookList(DBService.BooksSorting(), DBService.BookFilters()).orEmpty()) {
-            val path = book.fileInfo.pathNameWA?.removePrefix("/") ?: continue
-            val isInSyncFolder = path.startsWith("stream:/")
-            val isListed = path.substringBefore(FileInfo.ARC_SEPARATOR) in foundPaths
+            val address = book.fileInfo.address ?: continue
+            val isInSyncFolder = address.isInLibrary
+            val isListed = address.file.toNormalText() in foundPaths
             // Outside of that folder a file may only be out of reach: there it counts as lost if its own
             // folder can be read. Looking again is slow, so it is only done for a book that would get lost now.
             if (!isListed && isInSyncFolder && book.isFileMissing) continue
@@ -811,8 +812,8 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
     }
 
     private fun isGoneFromItsFolder(book: BookInfo): Boolean {
-        val path = book.fileInfo.pathNameWA?.substringBefore(FileInfo.ARC_SEPARATOR)?.takeIf { it.startsWith("/") } ?: return false
-        val file = File(path)
+        val place = book.fileInfo.address?.place as? BookAddress.Place.OnDevice ?: return false
+        val file = File(place.path)
         return !file.exists() && file.parentFile?.canRead() == true
     }
 
@@ -3107,7 +3108,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                     val placeholder = BookInfo(book)
                     placeholder.id = null
                     placeholder.fileInfo.isRestoredPlaceholder = true
-                    placeholder.fileInfo.pathName = "restored://$fingerprint"
+                    placeholder.fileInfo.address = BookAddress(BookAddress.Place.Nowhere(fingerprint))
                     placeholder.fileInfo.dirPath = null
                     if (saveBookInfo(placeholder)) {
                         successCount++
@@ -3263,12 +3264,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookInfo.extraData = rs.getBlobWithNull(26)
         bookInfo.encryption = BookEncryption.byId(rs.getIntWithNull(27))
 
-        val parts = FileInfo.splitArcName(filePath)
-        if (null != parts[1]) {
-            fileInfo.isArchive = true
-        }
-        fileInfo.pathName = parts[0]
-        fileInfo.archiveName = parts[1]
+        fileInfo.address = BookAddress.parse(filePath)
 
         val authorsArray = authorsRead?.split("|")
         if (authorsArray?.isNotEmpty() == true) {

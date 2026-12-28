@@ -28,6 +28,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.eu.nl.syu.yareader.db.DBOpenHelper
 import org.eu.nl.syu.yareader.db.DBWrapper
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.testfolder.TestFolder
@@ -85,11 +86,8 @@ class BookFilesTest {
 
     /** Puts a book with this [address] into the database, and takes it out again as the library does. */
     private fun fromLibrary(address: String, folder: String?, name: String): BookInfo {
-        val (path, archive) = FileInfo.splitArcName(address)
         val file = FileInfo("").apply {
-            pathName = path
-            archiveName = archive
-            isArchive = archive != null
+            this.address = BookAddress.parse(address)
             dirPath = folder
             fileName = name
             fingerprint = "fingerprint"
@@ -138,26 +136,15 @@ class BookFilesTest {
         }
     }
 
-    /** A path that is made from a text goes through Java's files. The slash in front of "stream:" comes from there. */
     @Test
-    fun addressesFromATextGetASlash() {
+    fun filesFromAnAddress() {
         fun of(text: String) = FileInfo(text).run { listOf(pathNameWA, dirPath, fileName) }
         assertEquals(listOf("/Books/book.epub", "/Books", "book.epub"), of("/Books/book.epub"))
         assertEquals(listOf("/Books/pack.zip@/a/one.fb2", "a/one.fb2", "one.fb2"), of("/Books/pack.zip@/a/one.fb2"))
-        assertEquals(listOf("/stream:/files/book.epub", "stream:/files", "book.epub"), of("stream:/files/book.epub"))
+        assertEquals(listOf("stream:/files/book.epub", "stream:/files", "book.epub"), of("stream:/files/book.epub"))
         assertEquals(listOf("stream:/files/pack.zip@/one.fb2", "one.fb2", "one.fb2"), of("stream:/files/pack.zip@/one.fb2"))
-        assertEquals(listOf("/restored:/0123", "restored:", "0123"), of("restored://0123"))
+        assertEquals(listOf("restored://0123", "restored:/", "0123"), of("restored://0123"))
         assertEquals(listOf("/", null, ""), of(""))
-    }
-
-    @Test
-    fun anArchiveTellsTheSizeOfItsBook() {
-        val pack = File(outside, "pack.zip").apply { writeBytes(zip("one.fb2", "two.fb2")) }
-        val file = FileInfo("${pack.path}@/two.fb2")
-        assertTrue(file.isArchive)
-        assertEquals(BYTES.size.toLong(), file.size)
-        assertEquals(pack.length(), file.arcSize)
-        assertEquals(0L, FileInfo("${pack.path}@/three.fb2").size)
     }
 
     // --- Books of the library folder
@@ -179,14 +166,12 @@ class BookFilesTest {
         assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
     }
 
-    /** Older versions wrote a slash in front, and the library's own check doesn't know these. */
+    /** Older versions wrote a slash in front. */
     @Test
     fun aBookWithTheOldAddress() {
         folder.write("files/book.epub", BYTES)
         val book = fromLibrary("/stream:/files/book.epub", "stream:/files", "book.epub")
-        assertEquals("absent", state(book))
-        assertTrue(book.fileInfo.isFileExists(context))
-        assertTrue(book.fileInfo.isFileReadable(context))
+        assertEquals("readable", state(book))
         assertTrue(book.fileInfo.getReadableUri(context) != null)
         assertEquals(BookDeleteResult.SUCCESS, book.deleteBookFile(context))
         assertEquals(listOf("removed/book.epub"), folder.files())

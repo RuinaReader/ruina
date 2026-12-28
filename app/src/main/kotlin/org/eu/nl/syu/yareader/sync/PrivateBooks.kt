@@ -27,8 +27,8 @@ import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.db.awaitUpdateBookPath
 import org.eu.nl.syu.yareader.library.SyncFolder
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.models.FileInfo
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -53,7 +53,7 @@ internal object PrivateBooks {
         for (book in books) {
             if (isOpen(book)) continue
             val path = book.fileInfo.pathNameWA!!
-            val source = File(path.substringBefore(FileInfo.ARC_SEPARATOR))
+            val source = File(BookAddress.parse(path).file.toText())
             if (!source.isFile) continue
             // Several records of one file would get the same path
             if (books.count { it.fileInfo.fingerprint == book.fileInfo.fingerprint } > 1) continue
@@ -68,10 +68,10 @@ internal object PrivateBooks {
     private suspend fun moveBook(store: SyncStore, database: DBServiceAccessor, book: BookInfo, path: String, source: File) {
         val name = store.addBook(source, nameFor(book, source.name))
         val isSame = store.openBook(name)?.use { Utils.calcSHA256(it) }.let { !it.isNullOrEmpty() && it == Utils.calcSHA256(source) }
-        val address = "stream:/${SyncFolder.BOOKS}/$name"
-        val inside = path.substringAfter(FileInfo.ARC_SEPARATOR, "")
-        val newPath = if (inside.isEmpty()) address else address + FileInfo.ARC_SEPARATOR + inside
-        if (!isSame || !database.awaitUpdateBookPath(book.fileInfo.fingerprint!!, newPath, "stream:/${SyncFolder.BOOKS}", if (inside.isEmpty()) name else book.fileInfo.fileName)) {
+        val address = BookAddress.inLibrary("${SyncFolder.BOOKS}/$name")
+        val inside = BookAddress.parse(path).entryInArchive
+        val newPath = (if (inside == null) address else address.withEntry(inside)).toText()
+        if (!isSame || !database.awaitUpdateBookPath(book.fileInfo.fingerprint!!, newPath, BookAddress.inLibrary(SyncFolder.BOOKS).toText(), if (inside == null) name else book.fileInfo.fileName)) {
             log.error("the copy of '${source.name}' can't be used, the original stays")
             store.deleteBook(name)
             return

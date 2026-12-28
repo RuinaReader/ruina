@@ -24,27 +24,22 @@ import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.EngineInput
 import org.eu.nl.syu.yareader.engine.LoadedFile
 import org.eu.nl.syu.yareader.engine.ReaderEngine
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 
-// Between the addresses of books, which are texts such as "/books/a.zip@/b.fb2", and the engine, which knows files only
-
-private fun archiveOf(address: String) = address.substringBefore(FileInfo.ARC_SEPARATOR)
-
-private fun entryOf(address: String): String? =
-    address.substringAfter(FileInfo.ARC_SEPARATOR, "").ifEmpty { null }
-
-private fun nameOf(path: String) = path.substringAfterLast('/')
+// Between the addresses of books and the engine, which knows files only
 
 /** Opens a normal file, or the book in an archive that the [address] names. */
 fun EngineDocument.loadDocument(address: String, metadataOnly: Boolean = false): Boolean {
-    val file = File(archiveOf(address))
-    return loadDocument(EngineInput.OnDisk(file), file.name, entryOf(address), metadataOnly)
+    val book = BookAddress.parse(address)
+    val file = File(book.file.toText())
+    return loadDocument(EngineInput.OnDisk(file), file.name, book.entryInArchive, metadataOnly)
 }
 
 /** Opens what was read from the [address]. If that is an archive, the engine chooses the book in it. */
 fun EngineDocument.loadDocument(data: ByteArray, address: String, metadataOnly: Boolean = false): Boolean =
-    loadDocument(EngineInput.InMemory(data), nameOf(address), null, metadataOnly)
+    loadDocument(EngineInput.InMemory(data), address.substringAfterLast('/'), null, metadataOnly)
 
 /** Fills in what the engine has found in the book, and where that is. */
 fun EngineDocument.updateBookInfo(info: BookInfo, address: String, genres: GenresCollection? = null) {
@@ -53,25 +48,17 @@ fun EngineDocument.updateBookInfo(info: BookInfo, address: String, genres: Genre
 }
 
 fun ReaderEngine.getBookCoverData(address: String): ByteArray? {
-    val file = File(archiveOf(address))
-    return getBookCoverData(EngineInput.OnDisk(file), file.name, entryOf(address))
+    val book = BookAddress.parse(address)
+    val file = File(book.file.toText())
+    return getBookCoverData(EngineInput.OnDisk(file), file.name, book.entryInArchive)
 }
 
 internal fun FileInfo.setLoaded(address: String, file: LoadedFile) {
     val entry = file.entryInArchive
-    isArchive = entry != null
     size = file.size
     packSize = file.packedSize
     arcSize = file.archiveSize
-    if (entry != null) {
-        archiveName = archiveOf(address)
-        pathName = entry
-        fileName = entry
-        dirPath = ""
-    } else {
-        archiveName = null
-        pathName = address
-        fileName = nameOf(address)
-        dirPath = address.substringBeforeLast('/', "")
-    }
+    this.address = BookAddress.parse(address).let { if (entry != null) it.withEntry(entry) else it }
+    fileName = entry ?: address.substringAfterLast('/')
+    dirPath = if (entry != null) "" else address.substringBeforeLast('/', "")
 }

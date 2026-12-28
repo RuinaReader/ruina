@@ -34,9 +34,9 @@ import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.extensions.ExtensionDecryptResult
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
 
 private val log = SRLog.create("bookdecrypt")
@@ -191,15 +191,12 @@ internal suspend fun decryptLibraryBook(
 internal object DecryptedSources {
     private const val PREFERENCES = "decrypted_sources"
 
-    /** Paths of the sync folder may be stored with a slash in front, as older records have. */
-    private fun normalized(path: String) = if (path.startsWith("/$STREAM_PREFIX")) path.drop(1) else path
-
-    fun isSyncFolderPath(path: String) = normalized(path).startsWith(STREAM_PREFIX)
+    fun isSyncFolderPath(path: String) = BookAddress.parse(path).isInLibrary
 
     fun record(context: Context, source: String, decrypted: String) {
         if (!isSyncFolderPath(source)) return
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
-            .putString(normalized(source), decrypted)
+            .putString(BookAddress.parse(source).toNormalText(), decrypted)
             .apply()
     }
 
@@ -211,8 +208,6 @@ internal object DecryptedSources {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).all
             .filter { (_, decrypted) -> decrypted is String && decrypted in libraryPaths }
             .keys
-
-    private const val STREAM_PREFIX = "stream:/"
 }
 
 /** Writes the decrypted book into the library in place of the encrypted one. */
@@ -337,7 +332,7 @@ private fun copyBookTo(context: Context, book: BookInfo, destination: File): Boo
  */
 private fun keepOldLibraryCopy(context: Context, oldPath: String?, newPath: String?) {
     if (oldPath.isNullOrEmpty() || newPath.isNullOrEmpty()) return
-    if (oldPath.contains(FileInfo.ARC_SEPARATOR)) return
+    if (BookAddress.parse(oldPath).entryInArchive != null) return
     try {
         val booksDir = context.getDir("books", Context.MODE_PRIVATE)
         val oldFile = File(oldPath)

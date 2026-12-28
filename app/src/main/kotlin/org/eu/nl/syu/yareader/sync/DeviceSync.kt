@@ -58,8 +58,8 @@ import org.eu.nl.syu.yareader.db.awaitRestoreReadingInfo
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.library.RemovedBooks
 import org.eu.nl.syu.yareader.library.SyncFolder
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.normalizeSeriesName
 import java.io.File
 import java.io.IOException
@@ -258,7 +258,7 @@ object DeviceSync {
         internal fun isOf(book: BookInfo): Boolean {
             fingerprint?.let { return it == book.fileInfo.fingerprint }
             if (path.startsWith(ANY_BOOK)) return true // also an address like "content://…"
-            fun String.clean() = removePrefix("file://").removePrefix("/").substringBefore(FileInfo.ARC_SEPARATOR)
+            fun String.clean() = BookAddress.parse(removePrefix("file://")).file.toNormalText()
             return path.clean() == book.fileInfo.pathNameWA?.clean()
         }
     }

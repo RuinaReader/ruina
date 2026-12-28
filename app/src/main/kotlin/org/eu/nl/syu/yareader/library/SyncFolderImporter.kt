@@ -37,10 +37,10 @@ import org.eu.nl.syu.yareader.db.awaitUpdateMissingBooks
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
 import kotlinx.coroutines.CancellationException
 
@@ -79,29 +79,25 @@ class SyncFolderImporter(
      */
     suspend fun import(treeUri: Uri, forceImport: Boolean, listener: Listener): Result {
         val scan = SyncFolderScanner(context.contentResolver).scan(treeUri, listener::isStopRequested)
-        val files = scan.books.associateBy { STREAM_PREFIX + it.relativePath }
+        val files = scan.books.associateBy { BookAddress.inLibrary(it.relativePath) }
         log.info("${files.size} books found in the sync folder, complete=${scan.isComplete}")
         listener.onBooksFound(files.size)
 
         // For a book inside an archive, the library stores the path of the archive and of the book in it
         val libraryPaths = dbServiceAccessor.awaitLoadBookPaths()
-        val knownPaths = libraryPaths
-            .mapTo(HashSet()) {
-                // Old records may start with "/stream:/"
-                val path = if (it.startsWith("/$STREAM_PREFIX")) it.drop(1) else it
-                path.substringBefore(FileInfo.ARC_SEPARATOR)
-            }
+        val knownFiles = libraryPaths.mapTo(HashSet()) { BookAddress.parse(it).file }
         // Encrypted files whose decrypted book is in the library already. Reading one again would only
         // decrypt it again, or add the encrypted book beside the decrypted one.
         val decryptedSources = DecryptedSources.stillInLibrary(context, libraryPaths)
         var docView: EngineDocument? = null
         try {
-            for ((path, file) in files) {
+            for ((address, file) in files) {
+                val path = address.toText()
                 if (listener.isStopRequested())
                     return Result(scan.isComplete, true)
                 listener.onBookStarted(path)
                 val isDecryptedSource = path in decryptedSources
-                val isKnown = path in knownPaths || isDecryptedSource
+                val isKnown = address in knownFiles || isDecryptedSource
                 // Not even when asked to read everything again: its book is the decrypted copy, and a
                 // new one would be a second book without the reading position of the first
                 val isRead = !isKnown || (forceImport && !isDecryptedSource)
@@ -133,7 +129,7 @@ class SyncFolderImporter(
             docView?.let { BackgroundThread.await { it.recycle() } }
         }
         // An empty folder is more likely to be the wrong one than one where everything was deleted
-        val missingChanged = if (scan.isComplete && files.isNotEmpty()) dbServiceAccessor.awaitUpdateMissingBooks(files.keys) else 0
+        val missingChanged = if (scan.isComplete && files.isNotEmpty()) dbServiceAccessor.awaitUpdateMissingBooks(files.keys.mapTo(HashSet()) { it.toText() }) else 0
         if (missingChanged > 0) log.info("$missingChanged books have lost their file or have it again")
         return Result(scan.isComplete, false, missingChanged, SyncFolderScanner.signatureOf(treeUri, scan.books))
     }
@@ -143,7 +139,7 @@ class SyncFolderImporter(
         file: SyncFile,
         path: String,
         isKnown: Boolean,
-        foundPaths: Set<String>,
+        found: Set<BookAddress>,
         encryption: BookEncryption?
     ): ImportResult {
         if (file.size > Int.MAX_VALUE)
@@ -176,7 +172,7 @@ class SyncFolderImporter(
             )
         val isDecrypted = bookData !== data
         val sameBooks = if (isKnown) emptyList() else findSameBooks(book.info)
-        if (sameBooks.any { isFileInPlace(it, foundPaths) })
+        if (sameBooks.any { isFileInPlace(it, found) })
             return ImportResult(ItemStatus.SkippedCopy, effectiveEncryption)
         // If the file was moved, the database recognizes it and keeps the reading data
         var info = book.info
@@ -232,16 +228,12 @@ class SyncFolderImporter(
         return dbServiceAccessor.awaitFindBooksByFingerprint(fingerprint)
     }
 
-    private fun isFileInPlace(book: BookInfo, foundPaths: Set<String>): Boolean {
-        val path = book.fileInfo.pathNameWA.orEmpty()
-        return if (path.startsWith(STREAM_PREFIX))
-            path.substringBefore(FileInfo.ARC_SEPARATOR) in foundPaths
-        else
-            book.isBookFileExists(context)
+    private fun isFileInPlace(book: BookInfo, found: Set<BookAddress>): Boolean {
+        val address = book.fileInfo.address
+        return if (address != null && address.isInLibrary) address.file in found else book.isBookFileExists(context)
     }
 
     companion object {
         private val log = SRLog.create("syncimport")
-        private const val STREAM_PREFIX = "stream:/"
     }
 }

@@ -32,6 +32,7 @@ import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
@@ -77,10 +78,10 @@ internal fun BookInfo.detectEncryption(context: Context): BookEncryption? {
 
 /** @param path as the library stores it, or the address of a file. The book may be inside an archive. */
 internal fun detectEncryption(context: Context, path: String): BookEncryption? {
-    val (name, archive) = FileInfo.splitArcName(path)
-    val file = archive ?: path
+    val address = BookAddress.parse(path)
+    val file = address.file.toText()
     val uri = if (file.contains("://")) file.toUri() else FileInfo(file).getReadableUri(context)
-    return detectEncryption(context, uri ?: return null, name.takeIf { archive != null })
+    return detectEncryption(context, uri ?: return null, address.entryInArchive)
 }
 
 internal fun detectEncryption(context: Context, uri: Uri, entry: String? = null): BookEncryption? = try {

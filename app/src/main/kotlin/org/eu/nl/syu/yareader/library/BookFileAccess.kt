@@ -32,6 +32,7 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.models.BookAddress.Place
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -39,15 +40,10 @@ import org.eu.nl.syu.yareader.settings.PropNames
 // What can be done with the file of a book on Android: it is a normal file, or a document of the library folder
 
 private val log = SRLog.create("finfo")
-private const val STREAM_PATH_PREFIX = "stream:/"
 private const val REMOVED_DIR_NAME = "removed"
 private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
 private val streamCacheLock = Any()
 private val streamRootCache = HashMap<String, DocumentFile?>()
-
-private fun normalizeStreamPath(path: String): String {
-    return if (path.startsWith("/stream:/")) path.removePrefix("/") else path
-}
 
 fun BookInfo.deleteBookFile(context: Context): BookDeleteResult = fileInfo.deleteFile(context)
 
@@ -66,7 +62,7 @@ fun BookInfo.isBookFileAvailable(context: Context): Boolean =
     if (isStreamBook) fileInfo.isFileReadable(context) else fileInfo.isFileReadable
 
 private val BookInfo.isStreamBook: Boolean
-    get() = fileInfo.pathNameWA?.startsWith(STREAM_PATH_PREFIX) == true
+    get() = fileInfo.address?.isInLibrary == true
 
 enum class BookDeleteResult {
     SUCCESS,
@@ -79,12 +75,12 @@ private fun FileInfo.deleteFile(context: Context): BookDeleteResult {
     if (isRestoredPlaceholder)
         return BookDeleteResult.SUCCESS
 
-    val streamPath = normalizeStreamPath(pathNameWA ?: "")
-    if (streamPath.startsWith(STREAM_PATH_PREFIX)) {
+    val place = address?.place
+    if (place is Place.InLibrary) {
         // Without access to the folder nothing can be said about the file: do not report it as deleted
         if (getSyncRoot(context)?.canRead() != true)
             return BookDeleteResult.MOVE_FAILED
-        val docFile = findStreamDocFile(context, streamPath) ?: return BookDeleteResult.SUCCESS
+        val docFile = findStreamDocFile(context, place) ?: return BookDeleteResult.SUCCESS
         return if (moveToRemovedFolder(context, docFile)) BookDeleteResult.SUCCESS else BookDeleteResult.MOVE_FAILED
     }
 
@@ -189,10 +185,10 @@ internal fun FileInfo.isFileExists(context: Context): Boolean {
         return false
     if (isDirectory)
         return false
-    val fullPath = normalizeStreamPath(pathNameWA ?: return false)
-    if (!fullPath.startsWith(STREAM_PATH_PREFIX))
+    val place = (address ?: return false).place
+    if (place !is Place.InLibrary)
         return isFileExists
-    val docFile = findStreamDocFile(context, fullPath)
+    val docFile = findStreamDocFile(context, place)
     return docFile?.isFile == true && docFile.exists()
 }
 
@@ -201,10 +197,10 @@ internal fun FileInfo.isFileReadable(context: Context): Boolean {
         return false
     if (isDirectory)
         return false
-    val fullPath = normalizeStreamPath(pathNameWA ?: return false)
-    if (!fullPath.startsWith(STREAM_PATH_PREFIX))
+    val place = (address ?: return false).place
+    if (place !is Place.InLibrary)
         return isFileReadable
-    val docFile = findStreamDocFile(context, fullPath) ?: return false
+    val docFile = findStreamDocFile(context, place) ?: return false
     if (!docFile.isFile)
         return false
     return try {
@@ -217,14 +213,14 @@ internal fun FileInfo.isFileReadable(context: Context): Boolean {
 fun FileInfo.getReadableUri(context: Context): Uri? {
     if (isRestoredPlaceholder)
         return null
-    val fullPath = normalizeStreamPath(pathNameWA ?: return null)
-    if (fullPath.startsWith("restored://"))
+    val place = (address ?: return null).place
+    if (place is Place.Nowhere)
         return null
-    if (!fullPath.startsWith(STREAM_PATH_PREFIX))
-        return Uri.Builder().scheme("file").path(fullPath).build()
-    val docFile = findStreamDocFile(context, fullPath)
+    if (place !is Place.InLibrary)
+        return Uri.Builder().scheme("file").path(pathNameWA).build()
+    val docFile = findStreamDocFile(context, place)
     if (docFile == null) {
-        log.warn("getReadableUri(): stream path could not be resolved: $fullPath")
+        log.warn("getReadableUri(): not in the library folder: ${place.path}")
         return null
     }
     return docFile.uri
@@ -294,10 +290,8 @@ private fun findByDocumentId(context: Context, root: DocumentFile, relPath: Stri
     }
 }
 
-private fun findStreamDocFile(context: Context, streamPath: String): DocumentFile? {
-    val normalizedPath = normalizeStreamPath(streamPath)
-    val relPath = normalizedPath.removePrefix(STREAM_PATH_PREFIX).trimStart('/')
-        .substringBefore(FileInfo.ARC_SEPARATOR)
+private fun findStreamDocFile(context: Context, place: Place.InLibrary): DocumentFile? {
+    val relPath = place.path
     if (relPath.isEmpty())
         return null
     val root = getSyncRoot(context) ?: return null
@@ -318,10 +312,10 @@ private fun findStreamDocFile(context: Context, streamPath: String): DocumentFil
     if (relPath.startsWith("files/")) {
         val trimmed = relPath.removePrefix("files/")
         resolve(trimmed)?.let {
-            log.verbose("findStreamDocFile(): resolved fallback path for $normalizedPath via $trimmed")
+            log.verbose("findStreamDocFile(): found $relPath as $trimmed")
             return it
         }
     }
-    log.warn("findStreamDocFile(): could not resolve stream path $normalizedPath in the sync folder")
+    log.warn("findStreamDocFile(): $relPath is not in the library folder")
     return null
 }

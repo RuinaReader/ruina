@@ -44,6 +44,7 @@ import org.eu.nl.syu.yareader.engine.EngineInput
 import org.eu.nl.syu.yareader.engine.ReaderEngine
 import org.eu.nl.syu.yareader.library.getBookCoverData
 import org.eu.nl.syu.yareader.library.getReadableUri
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
@@ -375,7 +376,7 @@ class BookCoverManager(
         maxHeight: Int
     ): ByteArray? {
         val pathName = bookInfo.fileInfo.pathNameWA ?: return null
-        if (!pathName.contains("://") && !pathName.startsWith("stream:/")) {
+        if (BookAddress.parse(pathName).place is BookAddress.Place.OnDevice && !pathName.contains("://")) {
             var imgData = engine.getBookCoverData(pathName)
             if (imgData == null && pathName.lowercase().endsWith(".pdf") && engine.isPdfSupportEnabled()) {
                 val pdfBitmap = engine.drawPdfCover(EngineInput.OnDisk(File(pathName)), File(pathName).name, maxWidth, maxHeight, BitmapAllocator())?.bitmap

@@ -239,7 +239,6 @@ private fun BookInfo.toRawDump(sessions: List<ReadingSession>? = null): String {
         appendLine("  fileName=${fileInfo.fileName.orEmpty()}")
         appendLine("  pathName=${fileInfo.pathName.orEmpty()}")
         appendLine("  pathNameWA=${fileInfo.pathNameWA.orEmpty()}")
-        appendLine("  basePathWA=${fileInfo.basePathWA.orEmpty()}")
         appendLine("  archiveName=${fileInfo.archiveName.orEmpty()}")
         appendLine("  isArchive=${fileInfo.isArchive}")
         appendLine("  isDirectory=${fileInfo.isDirectory}")

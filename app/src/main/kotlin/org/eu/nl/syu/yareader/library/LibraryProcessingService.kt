@@ -63,6 +63,7 @@ import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.extensions.ExtensionFulfillResult
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
@@ -70,7 +71,6 @@ import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.DocumentFormat
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
@@ -1205,7 +1205,7 @@ class LibraryProcessingService : AbstractService("library") {
                     for (item in arcItems) {
                         fileList.add(
                             FileItem(
-                                file + FileInfo.ARC_SEPARATOR + item,
+                                BookAddress.parse(file).withEntry(item.name).toText(),
                                 LibraryProcessingBinder.ItemStatus.Unprocessed
                             )
                         )

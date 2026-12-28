@@ -586,7 +586,7 @@ class BookInfo() {
         if (!stored.title.isNullOrBlank()) title = stored.title
         if (!stored.authors.isNullOrEmpty()) authors = stored.authors?.let { HashSet(it) }
         // A backup doesn't have to contain the series
-        val isFromBackup = stored.fileInfo.pathNameWA?.startsWith("restored://") == true
+        val isFromBackup = stored.fileInfo.address?.place is BookAddress.Place.Nowhere
         if (isFromBackup && stored.series.isNullOrBlank()) return
         series = stored.series
         seriesNumber = stored.seriesNumber

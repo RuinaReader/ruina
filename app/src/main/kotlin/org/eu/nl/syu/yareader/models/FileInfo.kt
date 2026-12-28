@@ -26,26 +26,19 @@
 package org.eu.nl.syu.yareader.models
 
 import java.io.File
-import java.util.zip.ZipEntry
-import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.engine.ReaderEngines
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
 class FileInfo {
     // path to directory where file is located
-    @org.eu.nl.syu.yareader.engine.UsedInJNI
     var dirPath: String? = null
 
     // file name w/o path for normal file, with optional path for file inside archive
-    @org.eu.nl.syu.yareader.engine.UsedInJNI
     var fileName: String? = null
 
     // full path+filename
-    @org.eu.nl.syu.yareader.engine.UsedInJNI
     var pathName: String? = null
 
     // full file size
-    @org.eu.nl.syu.yareader.engine.UsedInJNI
     var size: Long = 0
 
     // File modification timestamp
@@ -54,7 +47,6 @@ class FileInfo {
     // File last access timestamp
     var lastAccessTime: Long = 0
 
-    @org.eu.nl.syu.yareader.engine.UsedInJNI
     var isArchive = false
     var isDirectory = false
 
@@ -62,15 +54,9 @@ class FileInfo {
     var fingerprint: String? = null
 
     // archive file name with path
-    @org.eu.nl.syu.yareader.engine.UsedInJNI
     var archiveName: String? = null
 
-    // file name inside archive, null if this object is not a file inside archive
-    val archiveItemName: String?
-        get() = if (isArchive && !isDirectory && pathName != null) pathName else null
-
     // The size of the archive, if the book file is in an archive. 0 otherwise.
-    @org.eu.nl.syu.yareader.engine.UsedInJNI
     var arcSize: Long = 0
 
     /**
@@ -80,70 +66,40 @@ class FileInfo {
      * @return full path + filename
      */
     val pathNameWA: String?
-        get() = if (archiveName != null) archiveName + ARC_SEPARATOR + pathName else pathName
-    val basePathWA: String?
-        get() = if (archiveName != null) archiveName else pathName
+        get() = archiveName?.let { BookAddress.parse(it).withEntry(pathName.orEmpty()).toText() } ?: pathName
+
+    /** What [pathNameWA] means. Setting it changes the paths, but neither the name of the file nor what is known about it. */
+    var address: BookAddress?
+        get() = pathNameWA?.let(BookAddress::parse)
+        set(value) {
+            isArchive = value?.entryInArchive != null
+            archiveName = if (isArchive) value?.file?.toText() else null
+            pathName = if (isArchive) value?.entryInArchive else value?.toText()
+        }
 
     // Compressed size of the file in archive, if the book file is in an archive. 0 otherwise.
-    @org.eu.nl.syu.yareader.engine.UsedInJNI
     var packSize: Long = 0
-
-    // username for online catalogs
-    var userName: String? = null
-
-    // password for online catalogs
-    var passWord: String? = null
-
-    // some additional information
-    var tag: Any? = null
 
     var isRestoredPlaceholder = false
 
+    /** @param pathName as [pathNameWA]. Of a normal file its size and time are read too. */
     constructor(pathName: String) {
-        val parts = splitArcName(pathName)
-        if (parts[1] != null) {
-            // from archive
-            isArchive = true
-            archiveName = parts[1]
-            this.pathName = parts[0]
-            val f = File(this.pathName!!)
-            fileName = f.name
-            dirPath = f.path
-            val arc = File(archiveName!!)
-            if (arc.isFile && arc.exists()) {
-                isArchive = true
-                try {
-                    arcSize = arc.length()
-                    val entries: List<ZipEntry> =
-                        ReaderEngines.active.getArchiveItems(archiveName)
-                    for (entry in entries) {
-                        val name = entry.name
-                        if (!entry.isDirectory && this.pathName == name) {
-                            val itemf = File(name)
-                            fileName = itemf.name
-                            dirPath = itemf.path
-                            size = entry.size
-                            packSize = entry.compressedSize
-                            modificationTime = entry.time
-                            break
-                        }
-                    }
-                } catch (e: Exception) {
-                    log.error("error while reading contents of $archiveName")
-                }
+        val address = BookAddress.parse(pathName)
+        val entry = address.entryInArchive
+        when {
+            entry != null -> {
+                this.address = address
+                fileName = entry.substringAfterLast('/')
+                dirPath = entry
             }
-        } else {
-            fromFile(File(pathName))
+            address.place is BookAddress.Place.OnDevice -> fromFile(File(pathName))
+            else -> {
+                this.address = address
+                fileName = pathName.substringAfterLast('/')
+                dirPath = pathName.substringBeforeLast('/', "")
+            }
         }
     }
-
-    /*
-    val fileNameToDisplay: String
-        get() {
-            val isSingleFileArchive = isArchive && parent != null && !parent!!.isArchive && archiveName != null
-            return if (isSingleFileArchive) File(archiveName).name else filename!!
-        }
-     */
 
     private fun fromFile(f: File) {
         modificationTime = f.lastModified()
@@ -180,17 +136,8 @@ class FileInfo {
         isDirectory = v.isDirectory
         modificationTime = v.modificationTime
         lastAccessTime = v.lastAccessTime
-        userName = v.userName
-        passWord = v.passWord
         fingerprint = v.fingerprint
         isRestoredPlaceholder = v.isRestoredPlaceholder
-    }
-
-    fun pathNameEquals(item: FileInfo): Boolean {
-        return isDirectory == item.isDirectory && eq(archiveName, item.archiveName) && eq(
-            pathName,
-            item.pathName
-        )
     }
 
     override fun hashCode(): Int {
@@ -247,36 +194,5 @@ class FileInfo {
 
     override fun toString(): String {
         return pathName ?: "(none)"
-    }
-
-    companion object {
-        private val log = SRLog.create("finfo")
-
-        /**
-         * To separate archive name from file name inside archive.
-         */
-        const val ARC_SEPARATOR = "@/"
-
-        /**
-         * Split archive + file path name by ARC_SEPARATOR
-         * @param pathName is pathname like /arc_file_path@/filepath_inside_arc or /file_path
-         * @return item[0] is pathname, item[1] is archive name (null if no archive)
-         */
-        fun splitArcName(pathName: String): Array<String?> {
-            val res = arrayOfNulls<String>(2)
-            val arcSeparatorPos = pathName.indexOf(ARC_SEPARATOR)
-            if (arcSeparatorPos >= 0) {
-                // from archive
-                res[1] = pathName.substring(0, arcSeparatorPos)
-                res[0] = pathName.substring(arcSeparatorPos + ARC_SEPARATOR.length)
-            } else {
-                res[0] = pathName
-            }
-            return res
-        }
-
-        fun eq(s1: String?, s2: String?): Boolean {
-            return if (s1 == null) s2 == null else s1 == s2
-        }
     }
 }

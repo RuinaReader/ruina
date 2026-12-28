@@ -152,10 +152,12 @@ import org.eu.nl.syu.yareader.library.detectEncryption
 import org.eu.nl.syu.yareader.library.getReadableUri
 import org.eu.nl.syu.yareader.library.isBookFileAvailable
 import org.eu.nl.syu.yareader.library.isBookFileExists
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.DocumentFormat
+import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.models.normalizeSeriesName
 import org.eu.nl.syu.yareader.navigation.AppNavigationEvent
@@ -788,7 +790,7 @@ open class LibraryActivity : AppCompatActivity() {
 
                 fun isReadableRoutePath(path: String): Boolean {
                     if (path.isEmpty()) return false
-                    if (path.startsWith("stream:/")) return true
+                    if (BookAddress.parse(path).isInLibrary) return true
                     val uri = path.toUri()
                     return when (uri.scheme) {
                         "content" -> {
@@ -821,9 +823,6 @@ open class LibraryActivity : AppCompatActivity() {
                         returnTarget = navContextViewModel.returnTarget.name
                     )
                     log.info("startup-last-book: opening readerRoute for path='${path.take(120)}'")
-                    if (path.startsWith("stream:/")) {
-                        log.info("startup-last-book: converting stream path via FileInfo.getReadableUri() before navigation")
-                    }
                     mReaderRouteState.value = readerRoute
                     applyWindowInsets()
                     setCurrentBook(path)
@@ -837,9 +836,6 @@ open class LibraryActivity : AppCompatActivity() {
                             override fun onResult(result: String) {
                                 log.info("startup-last-book: currentBook result='${result.take(120)}'")
                                 if (isReadableRoutePath(result)) {
-                                    if (result.startsWith("stream:/")) {
-                                        log.info("startup-last-book: treating stream path as readable last book")
-                                    }
                                     openReaderRoute(result)
                                     readerViewModel.resolvingLastBook.value = false
                                 } else {
@@ -849,9 +845,6 @@ open class LibraryActivity : AppCompatActivity() {
                                             val recentPath = books?.firstOrNull()?.fileInfo?.pathName ?: ""
                                             log.info("startup-last-book: recentPath='${recentPath.take(120)}' books=${books?.size ?: 0}")
                                             if (isReadableRoutePath(recentPath)) {
-                                                if (recentPath.startsWith("stream:/")) {
-                                                    log.info("startup-last-book: treating stream path as readable fallback")
-                                                }
                                                 openReaderRoute(recentPath)
                                             } else {
                                                 log.warn("startup-last-book: no readable path found for last-book startup")
@@ -2617,12 +2610,9 @@ open class LibraryActivity : AppCompatActivity() {
             indeterminate = true,
             filePath = normalizedRoutePath
         )
-        val streamRouteUri = if (normalizedRoutePath.startsWith("stream:/")) {
-            org.eu.nl.syu.yareader.models.FileInfo(normalizedRoutePath).getReadableUri(this)
-        } else {
-            null
-        }
-        if (normalizedRoutePath.startsWith("stream:/") && streamRouteUri == null) {
+        val isInLibrary = BookAddress.parse(normalizedRoutePath).isInLibrary
+        val streamRouteUri = if (isInLibrary) FileInfo(normalizedRoutePath).getReadableUri(this) else null
+        if (isInLibrary && streamRouteUri == null) {
             explainMissingFile(normalizedRoutePath)
             return
         }
@@ -2732,9 +2722,7 @@ open class LibraryActivity : AppCompatActivity() {
         return "${exception::class.java.simpleName}: $reason"
     }
 
-    private fun normalizeReaderRoutePath(path: String): String {
-        return if (path.startsWith("/stream:/")) path.removePrefix("/") else path
-    }
+    private fun normalizeReaderRoutePath(path: String): String = BookAddress.parse(path).toNormalText()
 
     private fun deleteBooks(libraryViewModel: LibraryViewModel, books: Collection<BookInfo>) {
         libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
@@ -3225,8 +3213,8 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun resolveBookInfoLookupPath(rawPath: String): String {
-        if (rawPath.startsWith("stream:/")) {
-            return org.eu.nl.syu.yareader.models.FileInfo(rawPath).getReadableUri(this)?.toString() ?: rawPath
+        if (BookAddress.parse(rawPath).isInLibrary) {
+            return FileInfo(rawPath).getReadableUri(this)?.toString() ?: rawPath
         }
         val uri = rawPath.toUri()
         return when (uri.scheme) {
