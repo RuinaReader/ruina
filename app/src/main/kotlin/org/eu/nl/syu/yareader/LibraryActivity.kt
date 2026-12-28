@@ -616,7 +616,8 @@ open class LibraryActivity : AppCompatActivity() {
         // Always: the theme in the manifest is only for the moments before this
         setActivityTheme(themeCode ?: SettingsManager.Theme.DAYNIGHT.name)
         val ifaceLangTag = mSettingsManager?.properties?.getProperty(PropNames.App.LOCALE)
-        ifaceLangTag?.let { setLanguage(it) }
+        // Before Android 13 the texts of this activity follow at once only if this comes before super.onCreate()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) ifaceLangTag?.let { setLanguage(it) }
 
         startupViewModel.update(StartupPhase.LoadingSettings, getString(R.string.startup_loading_settings), 20)
 
@@ -2099,6 +2100,9 @@ open class LibraryActivity : AppCompatActivity() {
 
         // Only after theme & language is set we can init UI
         super.onCreate(savedInstanceState)
+        // Since Android 13 the system keeps the language, and it can only be reached from here on.
+        // It starts this activity again if that is another one than the user has chosen.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ifaceLangTag?.let { setLanguage(it) }
         followStartupOpening(opensFile = initialRouteRaw == LibraryRoutes.Reader && !initialBookPathRaw.isNullOrEmpty())
 
         mFullscreen = initialFullscreen
@@ -3031,14 +3035,17 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun setLanguage(lang: SettingsManager.Lang) {
-        if (lang != SettingsManager.activeLang) {
+        val locales =
+            if (lang == SettingsManager.Lang.SYSTEM)
+                LocaleListCompat.getEmptyLocaleList()
+            else
+                LocaleListCompat.create(lang.locale)
+        // Compared with what is really in use, not with what was asked for last: that may have had no effect
+        if (locales != AppCompatDelegate.getApplicationLocales()) {
             log.debug("setLanguage(): lang=${lang}")
-            val locales =
-                if (lang == SettingsManager.Lang.SYSTEM)
-                    LocaleListCompat.getEmptyLocaleList()
-                else
-                    LocaleListCompat.create(lang.locale)
             AppCompatDelegate.setApplicationLocales(locales)
+        }
+        if (lang != SettingsManager.activeLang) {
             SettingsManager.activeLang = lang
             GenresCollection.reloadGenresFromResource(this)
         }
