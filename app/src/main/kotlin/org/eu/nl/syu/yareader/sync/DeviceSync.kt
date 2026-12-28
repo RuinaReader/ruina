@@ -377,7 +377,7 @@ object DeviceSync {
         answers: List<Answer>,
         isForced: Boolean
     ) {
-        PrivateBooks.move(context, store, database, ::isOpen)
+        if (store.hasBooks) PrivateBooks.move(context, store, database, ::isOpen)
 
         val own = fileName(before.device)
         val devices = ArrayList<Device>()

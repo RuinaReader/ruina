@@ -40,6 +40,9 @@ interface SyncStore {
         fun read(): String? = readBytes()?.toString(Charsets.UTF_8)
     }
 
+    /** Whether there is a folder for books. */
+    val hasBooks: Boolean get() = true
+
     /** The status files, and the pictures of series. */
     fun list(): List<Entry>
 
@@ -190,6 +193,6 @@ private class DocumentStore(private val context: Context, private val books: Doc
 }
 
 /** Not the copies that a sync program makes when it finds two versions of a file. */
-private fun isOurs(name: String) = STATUS_FILE.matches(name) || PictureName.parse(name) != null
+internal fun isOurs(name: String) = STATUS_FILE.matches(name) || PictureName.parse(name) != null
 
 private val STATUS_FILE = Regex("[0-9a-f]{8,}\\.json")

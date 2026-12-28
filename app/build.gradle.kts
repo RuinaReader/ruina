@@ -248,6 +248,8 @@ dependencies {
 
     // Third-party
     implementation(libs.kotlinx.serialization.json)
+    // Ruina's own encryption for what goes from one device to another
+    implementation(libs.noise)
 
     // Local project modules stay exactly like this!
     implementation(project(":genrescollection"))

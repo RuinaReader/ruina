@@ -118,6 +118,8 @@ data class DeviceState(
     val device: String,
     val name: String,
     val updatedAt: Long = 0L,
+    /** Grows with each time the file is written. Not there in files of versions up to 624. */
+    val revision: Long = 0L,
     /** By fingerprint. */
     val books: Map<String, BookState> = emptyMap(),
     /** The icons of series, by name; null for one that has been taken away. */
