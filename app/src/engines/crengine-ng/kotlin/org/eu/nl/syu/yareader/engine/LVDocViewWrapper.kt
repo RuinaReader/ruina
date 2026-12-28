@@ -25,9 +25,6 @@
 
 package org.eu.nl.syu.yareader.engine
 
-import android.graphics.Bitmap
-import android.graphics.Point
-import androidx.core.graphics.Insets
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
@@ -36,7 +33,6 @@ import org.eu.nl.syu.yareader.models.DocumentImage
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.PositionProperties
-import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.reader.ReaderCommand
@@ -123,7 +119,7 @@ class LVDocViewWrapper : EngineDocument {
         }
     }
 
-    override fun renderPageBitmap(bitmap: Bitmap, render_bpp: Byte): Boolean {
+    override fun renderPage(target: PixelTarget): Boolean {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -131,11 +127,11 @@ class LVDocViewWrapper : EngineDocument {
         }
         val start = System.currentTimeMillis()
         synchronized(mSyncObject) {
-            renderPageBitmap_native(mNativeDataPointer, bitmap, render_bpp)
+            renderPage_native(mNativeDataPointer, target)
         }
         val duration = System.currentTimeMillis() - start
         if (duration > 50)
-            log.info("renderPageBitmap took $duration ms")
+            log.info("renderPage took $duration ms")
         return true
     }
 
@@ -278,17 +274,17 @@ class LVDocViewWrapper : EngineDocument {
      *
      * @param x is X coordinate in document window
      * @param y is Y coordinate in document window
-     * @param dstImage is to place found image to
-     * @return true if point belongs to image
+     * @param allocator makes the memory for it
+     * @return null if there is no image
      */
-    override fun getEmbeddedImage(x: Int, y: Int, dstImage: PageImageCache, render_bpp: Byte): Boolean {
+    override fun getEmbeddedImage(x: Int, y: Int, allocator: PixelAllocator): PixelTarget? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
-            return false
+            return null
         }
         synchronized(mSyncObject) {
-            return getEmbeddedImage_native(mNativeDataPointer, x, y, dstImage, render_bpp)
+            return getEmbeddedImage_native(mNativeDataPointer, x, y, allocator)
         }
     }
 
@@ -660,14 +656,15 @@ class LVDocViewWrapper : EngineDocument {
         }
     }
 
-    override fun docToWindowPoint(dst: Point, src: Point) {
+    override fun docToWindowPoint(x: Int, y: Int): PagePoint? {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
-            return
+            return null
         }
+        val point = PagePoint(x, y)
         synchronized(mSyncObject) {
-            docToWindowPoint_native(mNativeDataPointer, dst, src)
+            return if (docToWindowPoint_native(mNativeDataPointer, point)) point else null
         }
     }
 
@@ -707,7 +704,7 @@ class LVDocViewWrapper : EngineDocument {
         }
     }
 
-    override fun applyPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean) {
+    override fun applyPageInsets(insets: PageInsets, allowPageHeaderOverlap: Boolean) {
         BackgroundThread.ensureBackground()
         if (0L == mNativeDataPointer) {
             log.error("Attempt to call a native function with an uninitialized object.")
@@ -830,7 +827,7 @@ class LVDocViewWrapper : EngineDocument {
         metadataOnly: Boolean
     ): Boolean
 
-    private external fun renderPageBitmap_native(instance: Long, bitmap: Bitmap, render_bpp: Byte)
+    private external fun renderPage_native(instance: Long, target: PixelTarget)
     private external fun resize_native(instance: Long, width: Int, height: Int)
     private external fun processCommand_native(instance: Long, command: Int, param: Int): Boolean
     private external fun getCurrentPageBookmark_native(instance: Long): Bookmark?
@@ -850,13 +847,7 @@ class LVDocViewWrapper : EngineDocument {
         dstBookmark: Bookmark
     ): Boolean
 
-    private external fun getEmbeddedImage_native(
-        instance: Long,
-        x: Int,
-        y: Int,
-        dstImage: PageImageCache,
-        render_bpp: Byte
-    ): Boolean
+    private external fun getEmbeddedImage_native(instance: Long, x: Int, y: Int, allocator: PixelAllocator): PixelTarget?
 
     private external fun goLink_native(instance: Long, link: String): Boolean
     private external fun goToPosition_native(
@@ -904,7 +895,7 @@ class LVDocViewWrapper : EngineDocument {
     ): Boolean
 
     private external fun clearSelection_native(instance: Long)
-    private external fun docToWindowPoint_native(instance: Long, dst: Point, src: Point)
+    private external fun docToWindowPoint_native(instance: Long, point: PagePoint): Boolean
     private external fun setBookmarks_native(instance: Long, bookmarks: Array<Bookmark>?)
     private external fun setForceScrollViewMode_native(instance: Long, value: Boolean): Boolean
     private external fun setDecimalPointChar_native(instance: Long, decimalPointChar: Char)

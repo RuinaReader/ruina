@@ -278,60 +278,38 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native(
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
- * Method:    renderPageBitmap_native
- * Signature: (JLandroid/graphics/Bitmap;B)V
+ * Method:    renderPage_native
+ * Signature: (JLorg/eu/nl/syu/yareader/engine/PixelTarget;)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPageBitmap_1native(
-    JNIEnv *env, jobject _this, jlong instance, jobject bitmap,
-    jbyte render_bpp) {
-  // CRLog::trace("syncPageBitmap_native() entered : render_bpp=%d",
-  // render_bpp);
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPage_1native(
+    JNIEnv *env, jobject _this, jlong instance, jobject target) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docview = wrapper->getDocView();
   LVDocViewCallbackJNIBridge callback(env, docview, _this);
-  // CRLog::trace("syncPageBitmap_native() calling bitmap->lock");
-  LVDrawBuf *drawbuf =
-      BitmapAccessorInterface::getInstance()->lock(env, bitmap);
-  if (nullptr != drawbuf) {
-    if (wrapper->isPdfDocumentOpened()) {
-#ifdef CR_HAS_POPPLER
-      auto *pdfView = wrapper->getPdfView();
-      bool invertColors = docview->propsGetCurrent()->getIntDef("app.night.mode", 0) != 0;
-      if (render_bpp >= 16) {
-        pdfView->draw(*drawbuf, invertColors);
-      } else {
-        LVColorDrawBuf colorBuf(drawbuf->GetWidth(), drawbuf->GetHeight(), 32);
-        pdfView->draw(colorBuf, invertColors);
-        colorBuf.DrawTo(drawbuf, 0, 0, 0, nullptr);
-      }
-      if (docview->getViewMode() == DVM_PAGES) {
-          lUInt32 phi = docview->getPageHeaderInfo();
-          int pageHeaderPos = docview->getPageheaderPosition();
-          if (pageHeaderPos != 0 && docview->getPageHeaderHeight() > 0) {
-              lvRect headerRc;
-              docview->getPageHeaderRectangle(0, headerRc);
-              int pageIndex = pdfView->getCurrentPage();
-              int pageCount = pdfView->getPageCount();
-              docview->drawPageHeader(drawbuf, headerRc, pageIndex, phi, pageCount);
-          }
-      }
-#endif
-    } else if (render_bpp >= 16) {
-      // native color depth
-      docview->Draw(*drawbuf, false);
-    } else {
-      LVGrayDrawBuf grayBuf(drawbuf->GetWidth(), drawbuf->GetHeight(),
-                            render_bpp);
-      docview->Draw(grayBuf, false);
-      grayBuf.DrawTo(drawbuf, 0, 0, 0, nullptr);
-    }
-    // CRLog::trace("syncPageBitmap_native() calling bitmap->unlock");
-    BitmapAccessorInterface::getInstance()->unlock(env, bitmap, drawbuf);
-  } else {
-    CRLog::error("bitmap accessor is invalid");
+  PixelTargetLock lock(env, target);
+  LVDrawBuf *drawbuf = lock.buf();
+  if (drawbuf == nullptr)
+    return;
+  if (!wrapper->isPdfDocumentOpened()) {
+    docview->Draw(*drawbuf, false);
+    return;
   }
-  // CRLog::trace("syncPageBitmap_native() exiting");
+#ifdef CR_HAS_POPPLER
+  auto *pdfView = wrapper->getPdfView();
+  bool invertColors = docview->propsGetCurrent()->getIntDef("app.night.mode", 0) != 0;
+  pdfView->draw(*drawbuf, invertColors);
+  if (docview->getViewMode() == DVM_PAGES) {
+    lUInt32 phi = docview->getPageHeaderInfo();
+    int pageHeaderPos = docview->getPageheaderPosition();
+    if (pageHeaderPos != 0 && docview->getPageHeaderHeight() > 0) {
+      lvRect headerRc;
+      docview->getPageHeaderRectangle(0, headerRc);
+      docview->drawPageHeader(drawbuf, headerRc, pdfView->getCurrentPage(), phi,
+                              pdfView->getPageCount());
+    }
+  }
+#endif
 }
 
 /*
@@ -647,63 +625,28 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_checkBookmark_1native(
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getEmbeddedImage_native
- * Signature: (JIILorg.eu.nl.syu.yareader/PageImageCache;B)Z
+ * Signature: (JIILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
  */
-JNIEXPORT jboolean JNICALL
+JNIEXPORT jobject JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getEmbeddedImage_1native(
-    JNIEnv *env_, jobject, jlong instance, jint x, jint y, jobject dstImage,
-    jbyte render_bpp) {
-  // CRLog::trace("getEmbeddedImage_native entered");
+    JNIEnv *env_, jobject, jlong instance, jint x, jint y, jobject allocator) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
-  int imgWidth;
-  int imgHeight;
-  jboolean res = JNI_FALSE;
-  CRObjectAccessor accImage(env_, dstImage);
   LVImageSourceRef image = doc->getImageByPoint(lvPoint(x, y));
-  if (!image.isNull()) {
-    imgWidth = image->GetWidth();
-    imgHeight = image->GetHeight();
-    if (imgWidth < 8 || imgHeight < 8)
-      image.Clear();
-  }
-  if (!image.isNull()) {
-    // create jbitmap
-    jclass jc_Bitmap = env_->FindClass("android/graphics/Bitmap");
-    jmethodID jm_createBitmap = env_->GetStaticMethodID(
-        jc_Bitmap, "createBitmap",
-        "(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
-    // get enum Bitmap.Config
-    jclass jc_BitmapConfig = env_->FindClass("android/graphics/Bitmap$Config");
-    jfieldID jf_RGB_565 = env_->GetStaticFieldID(
-        jc_BitmapConfig, "RGB_565", "Landroid/graphics/Bitmap$Config;");
-    jfieldID jf_ARGB_8888 = env_->GetStaticFieldID(
-        jc_BitmapConfig, "ARGB_8888", "Landroid/graphics/Bitmap$Config;");
-    jobject config = env_->GetStaticObjectField(
-        jc_BitmapConfig, (render_bpp == 32) ? jf_ARGB_8888 : jf_RGB_565);
-    // TODO: if image is too big make bitmap with reduced size (pass max size as
-    // function argument)
-    // TODO: use specific mutable bitmap factory if this function not work in
-    // all cases
-    jobject jbitmap = env_->CallStaticObjectMethod(jc_Bitmap, jm_createBitmap,
-                                                   imgWidth, imgHeight, config);
-    if (env_->ExceptionCheck() != JNI_TRUE) {
-      CRObjectField(accImage, "bitmap", "Landroid/graphics/Bitmap;")
-          .set(jbitmap);
-      LVDrawBuf *buf =
-          BitmapAccessorInterface::getInstance()->lock(env_, jbitmap);
-      if (nullptr != buf) {
-        buf->Draw(image, 0, 0, imgWidth, imgHeight, false);
-        BitmapAccessorInterface::getInstance()->unlock(env_, jbitmap, buf);
-        res = JNI_TRUE;
-      }
-    } else {
-      CRLog::error("Failed to create mutable bitmap with size %dx%d", imgWidth,
-                   imgHeight);
-      env_->ExceptionClear();
-    }
-  }
-  return res;
+  if (image.isNull())
+    return nullptr;
+  int width = image->GetWidth();
+  int height = image->GetHeight();
+  if (width < 8 || height < 8)
+    return nullptr;
+  // TODO: if image is too big make it with reduced size (pass max size as
+  // function argument)
+  jobject target = PixelTargetLock::allocate(env_, allocator, width, height);
+  PixelTargetLock lock(env_, target);
+  if (lock.buf() == nullptr)
+    return nullptr;
+  lock.buf()->Draw(image, 0, 0, width, height, false);
+  return target;
 }
 
 /*
@@ -1003,13 +946,13 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getSelection_1native(
       CRStringField sel_text(selAcc, "text");
       CRStringField sel_chapter(selAcc, "chapter");
       CRObjectField sel_startHandleWndPos(selAcc, "startHandleWndPos",
-                                          "Landroid/graphics/Point;");
+                                          "L" ENGINE_PACKAGE_SIG "/PagePoint;");
       CRObjectField sel_endHandleWndPos(selAcc, "endHandleWndPos",
-                                        "Landroid/graphics/Point;");
+                                        "L" ENGINE_PACKAGE_SIG "/PagePoint;");
       CRObjectField sel_startHandleDocPos(selAcc, "startHandleDocPos",
-                                          "Landroid/graphics/Point;");
+                                          "L" ENGINE_PACKAGE_SIG "/PagePoint;");
       CRObjectField sel_endHandleDocPos(selAcc, "endHandleDocPos",
-                                        "Landroid/graphics/Point;");
+                                        "L" ENGINE_PACKAGE_SIG "/PagePoint;");
       jobject jStartHandleWndPos = sel_startHandleWndPos.get();
       jobject jEndHandleWndPos = sel_endHandleWndPos.get();
       jobject jStartHandleDocPos = sel_startHandleDocPos.get();
@@ -1125,27 +1068,25 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_clearSelection_1native(
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    docToWindowPoint_native
- * Signature: (JLandroid/graphics/Point;Landroid/graphics/Point;)V
+ * Signature: (JLorg/eu/nl/syu/yareader/engine/PagePoint;)Z
  */
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_docToWindowPoint_1native(
-    JNIEnv *env_, jobject, jlong instance, jobject jDst, jobject jSrc) {
+    JNIEnv *env_, jobject, jlong instance, jobject jPoint) {
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *docView = wrapper->getDocView();
   if (!docView->isDocumentOpened()) {
     CRLog::debug("docToWindowPoint_native: document is not opened");
-    return;
+    return JNI_FALSE;
   }
-  CRObjectAccessor dstPointAcc(env_, jDst);
-  CRIntField dstPoint_x(dstPointAcc, "x");
-  CRIntField dstPoint_y(dstPointAcc, "y");
-  CRObjectAccessor srcPointAcc(env_, jSrc);
-  CRIntField srcPoint_x(srcPointAcc, "x");
-  CRIntField srcPoint_y(srcPointAcc, "y");
-  lvPoint point(srcPoint_x.get(), srcPoint_y.get());
+  CRObjectAccessor pointAcc(env_, jPoint);
+  CRIntField point_x(pointAcc, "x");
+  CRIntField point_y(pointAcc, "y");
+  lvPoint point(point_x.get(), point_y.get());
   docView->docToWindowPoint(point);
-  dstPoint_x.set(point.x);
-  dstPoint_y.set(point.y);
+  point_x.set(point.x);
+  point_y.set(point.y);
+  return JNI_TRUE;
 }
 
 /*

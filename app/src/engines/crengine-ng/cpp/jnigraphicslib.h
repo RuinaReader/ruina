@@ -45,4 +45,27 @@ public:
     virtual ~BitmapAccessorInterface() {}
 };
 
+/// A picture of the app (PixelTarget in Kotlin), ready to be drawn into for as long as this object lives.
+class PixelTargetLock {
+public:
+    /// target may be null, then buf() is null too
+    PixelTargetLock(JNIEnv *env, jobject target);
+
+    ~PixelTargetLock();
+
+    LVDrawBuf *buf() { return m_buf; }
+
+    /// Asks a PixelAllocator for a picture. Returns null if it has no memory.
+    static jobject allocate(JNIEnv *env, jobject allocator, int width, int height);
+
+private:
+    PixelTargetLock(const PixelTargetLock &) = delete;
+
+    PixelTargetLock &operator=(const PixelTargetLock &) = delete;
+
+    JNIEnv *m_env;
+    jobject m_platformObject;
+    LVDrawBuf *m_buf;
+};
+
 #endif // JNIGRAPHICSLIB_H

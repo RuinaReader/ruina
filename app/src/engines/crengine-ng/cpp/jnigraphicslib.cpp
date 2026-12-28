@@ -24,6 +24,8 @@
  */
 
 #include "jnigraphicslib.h"
+#include "crengine-ng-jni.h"
+#include "crjnienv.h"
 #include "lvcolordrawbufex.h"
 
 #include <crlog.h>
@@ -258,4 +260,35 @@ BitmapAccessorInterface *BitmapAccessorInterface::getInstance() {
         }
     }
     return s_bitmapAccessorInstance;
+}
+
+PixelTargetLock::PixelTargetLock(JNIEnv *env, jobject target)
+        : m_env(env), m_platformObject(nullptr), m_buf(nullptr) {
+    if (target == nullptr)
+        return;
+    jclass cls = env->GetObjectClass(target);
+    jmethodID mid = env->GetMethodID(cls, "getPlatformObject", "()Ljava/lang/Object;");
+    env->DeleteLocalRef(cls);
+    if (mid != nullptr)
+        m_platformObject = env->CallObjectMethod(target, mid);
+    if (CRJNIEnv(env).clearException("PixelTarget") || m_platformObject == nullptr)
+        return;
+    m_buf = BitmapAccessorInterface::getInstance()->lock(env, m_platformObject);
+    if (m_buf == nullptr)
+        CRLog::error("the picture of the app can't be drawn into");
+}
+
+PixelTargetLock::~PixelTargetLock() {
+    if (m_buf != nullptr)
+        BitmapAccessorInterface::getInstance()->unlock(m_env, m_platformObject, m_buf);
+    if (m_platformObject != nullptr)
+        m_env->DeleteLocalRef(m_platformObject);
+}
+
+jobject PixelTargetLock::allocate(JNIEnv *env, jobject allocator, int width, int height) {
+    jclass cls = env->GetObjectClass(allocator);
+    jmethodID mid = env->GetMethodID(cls, "allocate", "(II)L" ENGINE_PACKAGE_SIG "/PixelTarget;");
+    env->DeleteLocalRef(cls);
+    jobject target = mid != nullptr ? env->CallObjectMethod(allocator, mid, width, height) : nullptr;
+    return CRJNIEnv(env).clearException("PixelAllocator") ? nullptr : target;
 }

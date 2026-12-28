@@ -101,12 +101,12 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getBookCoverData_1native(
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
- * Method:    getPdfCoverBitmap_native
- * Signature: (Ljava/lang/String;II)Landroid/graphics/Bitmap;
+ * Method:    drawPdfCover_native
+ * Signature: (Ljava/lang/String;IILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
  */
 JNIEXPORT jobject JNICALL
-Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getPdfCoverBitmap_1native(
-    JNIEnv *, jobject, jstring, jint, jint);
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawPdfCover_1native(
+    JNIEnv *, jobject, jstring, jint, jint, jobject);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
@@ -130,12 +130,12 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setPdfFontDir_1native(
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    drawBookCover_native
  * Signature:
- * ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Landroid/graphics/Bitmap;
+ * ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
  */
 JNIEXPORT jobject JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawBookCover_1native(
     JNIEnv *, jobject, jbyteArray, jint, jint, jboolean, jstring, jstring,
-    jstring, jstring, jint, jint);
+    jstring, jstring, jint, jobject);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding

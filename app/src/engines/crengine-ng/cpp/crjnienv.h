@@ -43,6 +43,13 @@ public:
 
     JNIEnv *operator->() { return env; }
 
+    /**
+     * To be called after each call into Kotlin: with an exception pending, almost nothing else may be called.
+     * Logs and forgets it.
+     * @return true if there was one
+     */
+    bool clearException(const char *where);
+
     lString32 fromJavaString(jstring str);
 
     jstring toJavaString(const lString32 &str);

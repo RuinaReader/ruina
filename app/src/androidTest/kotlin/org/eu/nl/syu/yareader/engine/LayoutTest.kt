@@ -19,19 +19,13 @@
 package org.eu.nl.syu.yareader.engine
 
 import android.graphics.Bitmap
-import androidx.core.graphics.Insets
-import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.Properties
 import kotlin.math.roundToInt
-import kotlinx.coroutines.runBlocking
-import org.eu.nl.syu.yareader.core.AssetFiles
-import org.eu.nl.syu.yareader.core.AssetResources
-import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.image.BitmapTarget
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
@@ -50,9 +44,9 @@ import org.junit.runners.Parameterized
 class LayoutTest(private val name: String, private val options: Map<String, String>) {
 
     @Test
-    fun pagesAreAsBefore() = runBlocking {
-        val expected = asset("layout/$name.txt").decodeToString().trimEnd().lines()
-        val actual = BackgroundThread.await { if ("pixels" in options) pixels() else layout() }
+    fun pagesAreAsBefore() {
+        val expected = TestEngine.asset("layout/$name.txt").decodeToString().trimEnd().lines()
+        val actual = TestEngine.run { if ("pixels" in options) pixels() else layout() }
         // The first difference says more than thousands of lines
         expected.zip(actual).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> assertEquals(a, b) }
         assertEquals(expected.size, actual.size)
@@ -79,7 +73,7 @@ class LayoutTest(private val name: String, private val options: Map<String, Stri
         val bitmap = Bitmap.createBitmap(book.width, book.height, Bitmap.Config.ARGB_8888)
         options.getValue("pixels").split(",").map { page ->
             book.goTo(page.toInt())
-            check(book.document.renderPageBitmap(bitmap, 32))
+            check(book.document.renderPage(BitmapTarget(bitmap)))
             val bytes = ByteArray(bitmap.byteCount).also { bitmap.copyPixelsToBuffer(ByteBuffer.wrap(it)) }
             "page $page ${sha256(bytes)}"
         }
@@ -87,7 +81,7 @@ class LayoutTest(private val name: String, private val options: Map<String, Stri
 
     private fun open(): Book {
         val (width, height) = options.getValue("size").split("x").map { it.toInt() }
-        return Book(File(books, "test.${options["book"]}"), width, height)
+        return Book(TestEngine.book("test.${options["book"]}"), width, height)
     }
 
     /** Does what the reader does, in the same order. */
@@ -98,8 +92,8 @@ class LayoutTest(private val name: String, private val options: Map<String, Stri
             document.createDocView()
             document.createDefaultDocument("", "")
             document.applySettings(settings(null))
-            document.applyPageInsets(Insets.NONE, false)
-            document.setDocViewCallback(callback)
+            document.applyPageInsets(PageInsets.NONE, false)
+            document.setDocViewCallback(TestEngine.Callback())
             document.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
             document.resize(width, height)
             document.processCommand(ReaderCommand.DCMD_SET_INTERNAL_STYLES, options["styles"]?.toInt() ?: 1)
@@ -155,49 +149,13 @@ class LayoutTest(private val name: String, private val options: Map<String, Stri
     }
 
     companion object {
-        private val instrumentation = InstrumentationRegistry.getInstrumentation()
-        private val books = File(instrumentation.targetContext.filesDir, "testbooks")
-        private val callback = Callback()
-
-        private fun asset(name: String) = instrumentation.context.assets.open(name).use { it.readBytes() }
         private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases(): List<Array<Any>> = asset("layout/cases.txt").decodeToString().trim().lines().map { line ->
+        fun cases(): List<Array<Any>> = TestEngine.asset("layout/cases.txt").decodeToString().trim().lines().map { line ->
             val words = line.split(" ")
             arrayOf(words[0], words.drop(1).associate { it.substringBefore("=") to it.substringAfter("=") })
         }
-
-        init {
-            val context = instrumentation.targetContext
-            books.mkdirs()
-            for (name in listOf("test.epub", "test.fb2")) File(books, name).writeBytes(asset("books/$name"))
-            AssetFiles.install(context, "fonts", "fonts")
-            File(context.cacheDir, "engineCache").deleteRecursively()
-            CREngineNGBinding.systemFontDir = null
-            runBlocking {
-                BackgroundThread.await { ReaderEngines.active.createEngine().setupEngineData(context, emptyList()) }
-            }
-        }
-    }
-
-    /** A class with a name, as in the app: Android's checks refuse calls from C++ to generated ones. */
-    private class Callback : DocViewCallback {
-        private val resources = AssetResources(InstrumentationRegistry.getInstrumentation().targetContext)
-        override fun onLoadFileStart(filename: String?) = Unit
-        override fun onLoadFileFormatDetected(fileFormat: DocumentFormat?) =
-            fileFormat?.let { resources.read("css/${it.cssName}")?.decodeToString() }
-        override fun onLoadFileEnd() = Unit
-        override fun onLoadFileFirstPagesReady() = Unit
-        override fun onLoadFileProgress(percent: Int) = Unit
-        override fun onFormatStart() = Unit
-        override fun onFormatEnd() = Unit
-        override fun onFormatProgress(percent: Int) = Unit
-        override fun onExportProgress(percent: Int) = Unit
-        override fun onLoadFileError(message: String?) = Unit
-        override fun onExternalLink(url: String?, nodeXPath: String?) = Unit
-        override fun onImageCacheClear() = Unit
-        override fun onRequestReload() = false
     }
 }

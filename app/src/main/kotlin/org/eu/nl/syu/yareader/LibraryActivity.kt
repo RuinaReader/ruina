@@ -120,6 +120,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import org.eu.nl.syu.yareader.core.AssetResources
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.BuildConfig
@@ -146,6 +147,7 @@ import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.image.ImageExporter
+import org.eu.nl.syu.yareader.image.engineFolders
 import org.eu.nl.syu.yareader.library.detectEncryption
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -2258,7 +2260,7 @@ open class LibraryActivity : AppCompatActivity() {
                 val bundledFonts = withContext(Dispatchers.IO) { ReaderFonts.install(applicationContext) }
                 val fontDirs = StorageEnumerator.storageEntries.map { File(it.path, "fonts") } + bundledFonts
                 BackgroundThread.await {
-                    leasedEngineObjects?.engine?.setupEngineData(applicationContext, fontDirs)
+                    leasedEngineObjects?.engine?.setup(engineFolders(applicationContext), AssetResources(applicationContext), fontDirs)
                 }
                 ensureActive()
                 mEngineObjects = leasedEngineObjects

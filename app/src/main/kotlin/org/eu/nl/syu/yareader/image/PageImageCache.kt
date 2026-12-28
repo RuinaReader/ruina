@@ -28,9 +28,7 @@ package org.eu.nl.syu.yareader.image
 import android.graphics.Bitmap
 import org.eu.nl.syu.yareader.models.PositionProperties
 
-@org.eu.nl.syu.yareader.engine.UsedInJNI
 class PageImageCache {
-    @org.eu.nl.syu.yareader.engine.UsedInJNI
     @JvmField
     var bitmap: Bitmap? = null
 

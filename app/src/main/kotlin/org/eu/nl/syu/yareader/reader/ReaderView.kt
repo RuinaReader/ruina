@@ -54,10 +54,10 @@ import android.view.WindowInsets
 import androidx.annotation.ColorInt
 import androidx.core.graphics.Insets
 import androidx.core.graphics.drawable.DrawableCompat
-import androidx.core.graphics.minus
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.eu.nl.syu.yareader.core.AssetResources
+import org.eu.nl.syu.yareader.engine.PageInsets
 import org.eu.nl.syu.yareader.helpers.ActivityControl
 import org.eu.nl.syu.yareader.helpers.OnCloseListener
 import org.eu.nl.syu.yareader.R
@@ -81,7 +81,10 @@ import org.eu.nl.syu.yareader.engine.DocViewCallback
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.EngineTask
 import org.eu.nl.syu.yareader.engine.ReaderEngines
+import org.eu.nl.syu.yareader.image.BitmapAllocator
+import org.eu.nl.syu.yareader.image.BitmapTarget
 import org.eu.nl.syu.yareader.image.PageImageCache
+import org.eu.nl.syu.yareader.image.bitmap
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -190,7 +193,6 @@ class ReaderView : SurfaceView, Recyclable {
     private var mToc: DocumentTOCItem? = null
     private var mCurrentChapter: String? = null
     private var mLastSavedBookmark: Bookmark? = null
-    private val mRenderBpp: Byte = 32
     internal var mRenderWidth = MIN_RENDER_SIZE // internal document page width (engine page render width)
         private set
     internal var mRenderHeight = MIN_RENDER_SIZE // internal document page height (engine page render height)
@@ -1221,12 +1223,10 @@ class ReaderView : SurfaceView, Recyclable {
                 private var mmmBookmark: Bookmark? = null
 
                 override fun work() {
-                    val imageCache = PageImageCache()
-                    if (mDoc.getEmbeddedImage(x, y, imageCache, mRenderBpp)) {
-                        mmmImage = imageCache
+                    mDoc.getEmbeddedImage(x, y, BitmapAllocator())?.let {
+                        mmmImage = PageImageCache().apply { bitmap = it.bitmap }
                         return
                     }
-                    imageCache.recycle()
                     val link = mDoc.checkLink(x, y, mDPI / 10)
                     if (link != null) {
                         mmmLink = link
@@ -1577,12 +1577,15 @@ class ReaderView : SurfaceView, Recyclable {
                 if (null != pic) {
                     mCurrentSelection?.let {
                         if (it.isNotEmpty) {
-                            val llp = Point(it.startHandleWndPos)
-                            mDoc.docToWindowPoint(it.startHandleWndPos, it.startHandleDocPos)
-                            mDoc.docToWindowPoint(it.endHandleWndPos, it.endHandleDocPos)
-                            val offset = it.startHandleWndPos.minus(llp)
-                            mSelectionStart.offset(offset.x, offset.y)
-                            mSelectionEnd.offset(offset.x, offset.y)
+                            val old = it.startHandleWndPos
+                            val (startX, startY) = it.startHandleDocPos
+                            val (endX, endY) = it.endHandleDocPos
+                            mDoc.docToWindowPoint(startX, startY)?.let { point -> it.startHandleWndPos = point }
+                            mDoc.docToWindowPoint(endX, endY)?.let { point -> it.endHandleWndPos = point }
+                            val dx = it.startHandleWndPos.x - old.x
+                            val dy = it.startHandleWndPos.y - old.y
+                            mSelectionStart.offset(dx, dy)
+                            mSelectionEnd.offset(dx, dy)
                         }
                     }
                     updateTextSelectHandleBounds()
@@ -2756,7 +2759,7 @@ class ReaderView : SurfaceView, Recyclable {
             mPageInsets = insets
             mAllowPageHeaderOverlap = allowPageHeaderOverlap
             BackgroundThread.executeBackground {
-                mDoc.applyPageInsets(insets, allowPageHeaderOverlap)
+                mDoc.applyPageInsets(PageInsets(insets.left, insets.top, insets.right, insets.bottom), allowPageHeaderOverlap)
                 invalidateImageCache()
                 asyncDrawPage()
             }
@@ -3580,7 +3583,7 @@ class ReaderView : SurfaceView, Recyclable {
                 pageImageCache.bitmap =
                     Bitmap.createBitmap(mRenderWidth, mRenderHeight, Bitmap.Config.ARGB_8888)
                 mDoc.setBatteryState(batteryState, batteryChargingConnection, batteryChargeLevel)
-                mDoc.renderPageBitmap(pageImageCache.bitmap!!, mRenderBpp)
+                mDoc.renderPage(BitmapTarget(pageImageCache.bitmap!!))
                 mCurrentPageCache = pageImageCache
                 //log.verbose("Prepared new current page image $mCurrentPageCache")
                 return mCurrentPageCache
@@ -3620,7 +3623,7 @@ class ReaderView : SurfaceView, Recyclable {
                             batteryChargingConnection,
                             batteryChargeLevel
                         )
-                        mDoc.renderPageBitmap(pic.bitmap!!, mRenderBpp)
+                        mDoc.renderPage(BitmapTarget(pic.bitmap!!))
                         mNextPageCache = pic
                         nextPosPageInCache = pic
                         //log.v("Prepared new current page image $mNextPageCache")
@@ -3658,7 +3661,7 @@ class ReaderView : SurfaceView, Recyclable {
                             batteryChargingConnection,
                             batteryChargeLevel
                         )
-                        mDoc.renderPageBitmap(pic.bitmap!!, mRenderBpp)
+                        mDoc.renderPage(BitmapTarget(pic.bitmap!!))
                         mNextPageCache = pic
                         nextPosPageInCache = pic
                     }

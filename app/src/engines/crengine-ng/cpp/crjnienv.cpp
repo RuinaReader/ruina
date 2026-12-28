@@ -37,6 +37,27 @@
 
 uint8_t CRJNIEnv::sdk_int = 0;
 
+bool CRJNIEnv::clearException(const char *where) {
+  jthrowable exception = env->ExceptionOccurred();
+  if (exception == nullptr)
+    return false;
+  env->ExceptionClear();
+  jclass cls = env->FindClass("java/lang/Object");
+  auto text = (jstring)env->CallObjectMethod(
+      exception, env->GetMethodID(cls, "toString", "()Ljava/lang/String;"));
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    text = nullptr;
+  }
+  CRLog::error("exception in %s: %s", where,
+               text ? LCSTR(fromJavaString(text)) : "?");
+  if (text)
+    env->DeleteLocalRef(text);
+  env->DeleteLocalRef(cls);
+  env->DeleteLocalRef(exception);
+  return true;
+}
+
 lString32 CRJNIEnv::fromJavaString(jstring str) {
   if (!str)
     return lString32::empty_str;

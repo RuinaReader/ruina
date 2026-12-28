@@ -18,11 +18,7 @@
 
 package org.eu.nl.syu.yareader.engine
 
-import android.graphics.Bitmap
-import android.graphics.Point
-import androidx.core.graphics.Insets
 import org.eu.nl.syu.genrescollection.GenresCollection
-import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentImage
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
@@ -68,7 +64,8 @@ interface EngineDocument {
         metadataOnly: Boolean = false
     ): Boolean
 
-    fun renderPageBitmap(bitmap: Bitmap, render_bpp: Byte): Boolean
+    /** Draw the current page. [target] must have the size that was given to [resize]. */
+    fun renderPage(target: PixelTarget): Boolean
 
     fun resize(width: Int, height: Int): Boolean
 
@@ -125,10 +122,10 @@ interface EngineDocument {
      *
      * @param x is X coordinate in document window
      * @param y is Y coordinate in document window
-     * @param dstImage is to place found image to
-     * @return true if point belongs to image
+     * @param allocator makes the memory for it. It can be transparent
+     * @return null if there is no image, or a very small one
      */
-    fun getEmbeddedImage(x: Int, y: Int, dstImage: PageImageCache, render_bpp: Byte): Boolean
+    fun getEmbeddedImage(x: Int, y: Int, allocator: PixelAllocator): PixelTarget?
 
     /**
      * Returns all images found in the currently loaded document.
@@ -274,7 +271,8 @@ interface EngineDocument {
 
     fun clearSelection()
 
-    fun docToWindowPoint(dst: Point, src: Point)
+    /** Where a point of the document is on the screen now. Null if no book is open. */
+    fun docToWindowPoint(x: Int, y: Int): PagePoint?
 
     /**
      * Sets bookmarks for the currently open document/book.
@@ -288,7 +286,7 @@ interface EngineDocument {
      */
     fun setDecimalPointChar(decimalPointChar: Char)
 
-    fun applyPageInsets(insets: Insets, allowPageHeaderOverlap: Boolean)
+    fun applyPageInsets(insets: PageInsets, allowPageHeaderOverlap: Boolean)
 
     /**
      * Tell where the screen is rounded or has a camera, so that the status bar keeps clear of that.

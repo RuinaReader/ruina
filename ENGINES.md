@@ -93,7 +93,7 @@ They are in `app/src/main/kotlin/org/eu/nl/syu/yareader/engine/`. The comments t
 - `cancelLongCachingOperation()` is the exception. It is called while `updateCache()` runs, so it must not wait for it.
 - `createDocument()` can be called on any thread, the reader does it on the UI thread. It must be cheap; allocate in `createDocView()`.
 - Before `createDocView()` and after `recycle()`, functions must do nothing and return `false`, `null` or an empty value. The same goes for anything the engine does not support.
-- Imports can open documents before `setupEngineData()` was called. Metadata and covers must work without it.
+- Imports can open documents before `setup()` was called. Metadata and covers must work without it.
 
 ### Opening and drawing a page
 
@@ -104,7 +104,7 @@ The reader does this, in this order:
 3. `loadDocument()`. If it returns `false`, the reader shows an error.
 4. `setBookmarks()`, `updateBookInfo()`, `applySettings()`, `requestRender()`, `getTOC()`.
 5. `goToPosition()` with the saved position.
-6. `getPositionProps(null)`, then `renderPageBitmap()` into an `ARGB_8888` bitmap of the size given to `resize()`.
+6. `getPositionProps(null)`, then `renderPage()` into a `PixelTarget` of the size given to `resize()`.
 
 Nothing is drawn while `getPositionProps(null)` returns `null`. Before a book is open, and after an error, the reader calls `createDefaultDocument()` to show a message instead of a book.
 
@@ -160,9 +160,13 @@ The others are only logged or do nothing.
 
 `updateBookInfo()` and `getBookInfo()` must set `format` and `fileInfo.fingerprint`, which is `sha256:` and the hash of the file. Without the fingerprint, copies and moved books are not recognised. `updateBookInfo()` must call `info.reApplyExtraData()` at the end. For FB2 it also turns genre codes into `genresIds`, see `LVDocViewWrapper.updateBookInfo()`.
 
+### Pictures
+
+An engine must not use Android's `Bitmap`: the same interfaces are meant for the desktop too. It draws into a `PixelTarget`, which has a size and a `platformObject` for the native code; on Android that is a `Bitmap`. For a page the app makes the target. For covers and pictures in a book only the engine knows the size, so it asks the `PixelAllocator` it was given. Covers are bitmaps with 16 bits for each pixel (`RGB_565`), everything else has 32.
+
 ### Fonts and hyphenation
 
-`setupEngineData()` must register the fonts in `filesDir/fonts` and those in `extraFontDirs`, and add the dictionaries of the user with `LanguagesRegistry.addFromDir(File(filesDir, "hyph"))`. `initFontsFromDir()` is called again after the user has added fonts.
+`setup()` must register the fonts in the folder `fonts` of `EngineFolders.data` and those in `fontFolders`, and add the dictionaries of the user with `LanguagesRegistry.addFromDir(File(folders.data, "hyph"))`. The dictionaries of the app are read through `AppResources`. `initFontsFromDir()` is called again after the user has added fonts.
 
 ## Engines in other languages
 
@@ -173,16 +177,17 @@ The interfaces must be implemented in Kotlin, but this can be a thin adapter tha
 ```kotlin
 package org.eu.nl.syu.yareader.engine
 
-import android.graphics.Bitmap
-
 internal object MyNative {
     init {
         System.loadLibrary("my_engine")
     }
 
-    /** @param document address of the native document */
+    /**
+     * @param document address of the native document
+     * @param bitmap the `platformObject` of the `PixelTarget`
+     */
     @JvmStatic
-    external fun renderPage(document: Long, bitmap: Bitmap): Boolean
+    external fun renderPage(document: Long, bitmap: Any): Boolean
 }
 ```
 

@@ -25,25 +25,26 @@
 
 package org.eu.nl.syu.yareader.reader
 
-import android.graphics.Point
+import org.eu.nl.syu.yareader.engine.PagePoint
+
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
 class Selection {
     // Coordinates of the left selection lever relative to the window
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val startHandleWndPos = Point()
+    var startHandleWndPos = PagePoint()
 
     // Coordinates of the right selection lever relative to the window
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val endHandleWndPos = Point()
+    var endHandleWndPos = PagePoint()
 
     // Coordinates of the left selection lever relative to the document
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val startHandleDocPos = Point()
+    var startHandleDocPos = PagePoint()
 
     // Coordinates of the right selection lever relative to the document
     @org.eu.nl.syu.yareader.engine.UsedInJNI
-    val endHandleDocPos = Point()
+    var endHandleDocPos = PagePoint()
 
     @org.eu.nl.syu.yareader.engine.UsedInJNI
     var startXPtr: String? = null

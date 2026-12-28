@@ -18,6 +18,8 @@
 
 package org.eu.nl.syu.yareader.engine
 
+import java.io.File
+
 /** Result of [EngineDocument.updateCache]. */
 enum class CacheUpdateResult {
     /** All data is saved */
@@ -58,3 +60,44 @@ data class EngineRenderingMode(
     val domVersion: Int,
     val blockRenderingFlags: Int
 )
+
+/**
+ * Memory for one picture that the engine draws into: 32 bits for each pixel (RGBA), rows of [width] × 4 bytes.
+ * On Android it can also be a bitmap with 16 bits.
+ */
+@UsedInJNI
+interface PixelTarget {
+    val width: Int
+    val height: Int
+
+    /** What the native code of this platform can draw into. On Android a Bitmap. */
+    val platformObject: Any
+}
+
+/** For pictures whose size only the engine knows, such as covers. */
+@UsedInJNI
+fun interface PixelAllocator {
+    /** Null if there is not enough memory. */
+    fun allocate(width: Int, height: Int): PixelTarget?
+}
+
+/** A place on the page or in the document, in pixels. The engine writes into it. */
+@UsedInJNI
+data class PagePoint(var x: Int = 0, var y: Int = 0)
+
+/** What the page keeps free at its edges, in pixels. */
+data class PageInsets(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    companion object {
+        val NONE = PageInsets(0, 0, 0, 0)
+    }
+}
+
+/**
+ * Where an engine has its files.
+ *
+ * @property data of the app: fonts and hyphenation dictionaries are in it. Must be there and writable.
+ * @property cache can be emptied by the system at any time.
+ * @property pdfFonts the standard fonts, which a PDF may use without having them in it. Only asked for if the
+ * engine reads PDF.
+ */
+class EngineFolders(val data: File, val cache: File, val pdfFonts: () -> File?)

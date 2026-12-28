@@ -18,8 +18,7 @@
 
 package org.eu.nl.syu.yareader.engine
 
-import android.content.Context
-import android.graphics.Bitmap
+import org.eu.nl.syu.yareader.core.AppResources
 import org.eu.nl.syu.yareader.models.BookInfo
 import java.io.File
 
@@ -37,11 +36,14 @@ interface ReaderEngine {
      *
      * An import can start before this call: metadata and covers must work without it.
      *
-     * Fonts of the application are in the folder `fonts` of its files directory. Hyphenation dictionaries
+     * Fonts that the user has added are in the folder `fonts` of [EngineFolders.data]. Hyphenation dictionaries
      * of the user are in `hyph`: the engine must add them with
      * [org.eu.nl.syu.yareader.dictionary.LanguagesRegistry.addFromDir].
+     *
+     * @param resources has the hyphenation dictionaries that come with the app
+     * @param fontFolders other folders with fonts, among them that of the fonts that come with the app
      */
-    fun setupEngineData(ctx: Context?, extraFontDirs: List<File>)
+    fun setup(folders: EngineFolders, resources: AppResources, fontFolders: List<File>)
 
     fun initFontsFromDir(dir: File): Boolean
 
@@ -59,11 +61,12 @@ interface ReaderEngine {
 
     fun getBookCoverData(filePath: String): ByteArray?
 
-    fun getPdfCoverBitmap(filePath: String, maxWidth: Int, maxHeight: Int): Bitmap?
+    /** The first page of a PDF as its cover. */
+    fun drawPdfCover(filePath: String, maxWidth: Int, maxHeight: Int, allocator: PixelAllocator): PixelTarget?
 
     fun isPdfSupportEnabled(): Boolean
 
-    /** Draw the cover from [data], or make one from title, authors and series if it is null. */
+    /** Draw the cover from [data], or make one from title, authors and series if it is null. It can be transparent. */
     fun drawBookCover(
         data: ByteArray?,
         maxWidth: Int,
@@ -74,8 +77,8 @@ interface ReaderEngine {
         authors: String?,
         seriesName: String?,
         seriesNumber: Int,
-        bpp: Int
-    ): Bitmap?
+        allocator: PixelAllocator
+    ): PixelTarget?
 
     /** @param level see [org.eu.nl.syu.yareader.settings.SettingsManager.LoggingLevel.engineLevel] */
     fun setLogLevel(level: Int)

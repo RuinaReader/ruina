@@ -1660,7 +1660,6 @@ class TTSControlService : AbstractService("tts") {
     ) {
         postRunnable {
             val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-            //engineObjects.engine?.setupEngineData(this)
             engineObjects.engine?.let { engine ->
                 val bookCoverManager =
                     BookCoverManager(this, mDBServiceAccessor, engine)

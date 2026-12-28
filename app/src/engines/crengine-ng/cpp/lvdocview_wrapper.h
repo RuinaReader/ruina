@@ -65,12 +65,12 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocumentBuff_1native
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
- * Method:    renderPageBitmap_native
- * Signature: (JLandroid/graphics/Bitmap;B)V
+ * Method:    renderPage_native
+ * Signature: (JLorg/eu/nl/syu/yareader/engine/PixelTarget;)V
  */
 JNIEXPORT void JNICALL
-Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPageBitmap_1native
-        (JNIEnv *, jobject, jlong, jobject, jbyte);
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPage_1native
+        (JNIEnv *, jobject, jlong, jobject);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
@@ -146,11 +146,11 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_checkBookmark_1native
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    getEmbeddedImage_native
- * Signature: (JIILorg.eu.nl.syu.yareader/PageImageCache;B)Z
+ * Signature: (JIILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
  */
-JNIEXPORT jboolean JNICALL
+JNIEXPORT jobject JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_getEmbeddedImage_1native
-        (JNIEnv *, jobject, jlong, jint, jint, jobject, jbyte);
+        (JNIEnv *, jobject, jlong, jint, jint, jobject);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
@@ -308,11 +308,11 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_clearSelection_1native
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    docToWindowPoint_native
- * Signature: (JLandroid/graphics/Point;Landroid/graphics/Point;)V
+ * Signature: (JLorg/eu/nl/syu/yareader/engine/PagePoint;)Z
  */
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_docToWindowPoint_1native
-        (JNIEnv *, jobject, jlong, jobject, jobject);
+        (JNIEnv *, jobject, jlong, jobject);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper

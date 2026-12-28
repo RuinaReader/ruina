@@ -25,14 +25,11 @@
 
 package org.eu.nl.syu.yareader.engine
 
-import android.content.Context
-import android.graphics.Bitmap
 import android.os.Build
 import java.io.File
 import java.util.regex.Pattern
 import java.util.zip.ZipEntry
-import org.eu.nl.syu.yareader.core.AssetFiles
-import org.eu.nl.syu.yareader.core.AssetResources
+import org.eu.nl.syu.yareader.core.AppResources
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Triplet
@@ -57,7 +54,7 @@ class CREngineNGBinding : ReaderEngine {
     }
 
     private var mEngineDataReady = false
-    private var mContext: Context? = null
+    private var mResources: AppResources? = null
     private var mDataDir: File = File(".")
     private val mSyncObject = Any()
 
@@ -66,32 +63,32 @@ class CREngineNGBinding : ReaderEngine {
      *
      * Runs in the background thread as everything that uses the engine: its font manager is shared.
      *
-     * @param extraFontDirs folders with fonts besides the one of the application
+     * @param fontFolders folders with fonts besides the one of the user
      */
-    override fun setupEngineData(ctx: Context?, extraFontDirs: List<File>) {
+    override fun setup(folders: EngineFolders, resources: AppResources, fontFolders: List<File>) {
         BackgroundThread.ensureBackground()
         if (mEngineDataReady)
             return
-        mContext = ctx
-        if (setupAppDataDir(mContext)) {
+        mResources = resources
+        if (setupAppDataDir(folders.data)) {
             // add hyphenation dictionaries found in application directory
             val added = LanguagesRegistry.addFromDir(File(mDataDir, "hyph"))
             log.verbose("added $added extra hyphenation dictionaries")
             // register hyphenation dictionaries (both files & builtins)
             setupHyphenations_native(LanguagesRegistry.dictionaries())
-            // register app internal fonts
+            // register the fonts of the user
             initFontsFromDir(File(mDataDir, "fonts"))
         } else {
             log.error("Failed to initialize application data directory!")
         }
         // init cache directory
-        if (!setupEngineCacheDir(mContext)) {
+        if (!setupEngineCacheDir(folders.cache)) {
             log.error("Failed to initialize engine cache directory!")
         }
-        for (dir in extraFontDirs)
+        for (dir in fontFolders)
             initFontsFromDir(dir)
-        if (ctx != null && isPdfSupportEnabled())
-            setPdfFontDir_native(AssetFiles.install(ctx, "pdf-fonts", "pdf-fonts").absolutePath)
+        if (isPdfSupportEnabled())
+            folders.pdfFonts()?.let { setPdfFontDir_native(it.absolutePath) }
         mEngineDataReady = true
     }
 
@@ -117,13 +114,9 @@ class CREngineNGBinding : ReaderEngine {
         }
     }
 
-    private fun setupAppDataDir(ctx: Context?): Boolean {
-        val dir = ctx?.filesDir
-        var res = null != dir
-        if (res) {
-            mDataDir = dir!!
-            res = mDataDir.canRead() && mDataDir.canWrite()
-        }
+    private fun setupAppDataDir(dir: File): Boolean {
+        mDataDir = dir
+        var res = mDataDir.canRead() && mDataDir.canWrite()
         if (res) {
             val extra_css = File(mDataDir, "css")
             res = extra_css.exists() || extra_css.mkdirs()
@@ -151,20 +144,10 @@ class CREngineNGBinding : ReaderEngine {
         return res
     }
 
-    private fun setupEngineCacheDir(ctx: Context?): Boolean {
-        var dir = ctx!!.cacheDir
-        var res = null != dir
-        if (res) {
-            dir = File(dir, "engineCache")
-            res = dir.exists()
-            if (!res)
-                res = dir.mkdirs()
-        }
-        if (res)
-            res = dir.canRead() && dir.canWrite()
-        if (res)
-            res = setCacheDir_native(dir.absolutePath, CACHE_DIR_SIZE)
-        return res
+    private fun setupEngineCacheDir(cache: File): Boolean {
+        val dir = File(cache, "engineCache")
+        return (dir.exists() || dir.mkdirs()) && dir.canRead() && dir.canWrite() &&
+            setCacheDir_native(dir.absolutePath, CACHE_DIR_SIZE)
     }
 
     @org.eu.nl.syu.yareader.engine.UsedInJNI
@@ -176,7 +159,7 @@ class CREngineNGBinding : ReaderEngine {
             val resource = dict.resource
             val file = dict.file
             if (null != resource) {
-                data = AssetResources(mContext!!).read(resource)
+                data = mResources?.read(resource)
             } else if (null != file) {
                 data = Utils.readFromFile(file)
             }
@@ -198,10 +181,10 @@ class CREngineNGBinding : ReaderEngine {
         }
     }
 
-    override fun getPdfCoverBitmap(filePath: String, maxWidth: Int, maxHeight: Int): Bitmap? {
+    override fun drawPdfCover(filePath: String, maxWidth: Int, maxHeight: Int, allocator: PixelAllocator): PixelTarget? {
         BackgroundThread.ensureBackground()
         synchronized(mSyncObject) {
-            return getPdfCoverBitmap_native(filePath, maxWidth, maxHeight)
+            return drawPdfCover_native(filePath, maxWidth, maxHeight, allocator)
         }
     }
 
@@ -222,8 +205,8 @@ class CREngineNGBinding : ReaderEngine {
      * @param authors      is book authors list
      * @param seriesName   is series name
      * @param seriesNumber is series number
-     * @param bpp          is bits per pixel (specify <=8 for eink grayscale dithering)
-     * @return Bitmap with cover
+     * @param allocator    makes the memory for the cover
+     * @return the cover, null if it could not be drawn
      */
     override fun drawBookCover(
         data: ByteArray?,
@@ -235,8 +218,8 @@ class CREngineNGBinding : ReaderEngine {
         authors: String?,
         seriesName: String?,
         seriesNumber: Int,
-        bpp: Int
-    ): Bitmap? {
+        allocator: PixelAllocator
+    ): PixelTarget? {
         BackgroundThread.ensureBackground()
         synchronized(mSyncObject) {
             return drawBookCover_native(
@@ -249,7 +232,7 @@ class CREngineNGBinding : ReaderEngine {
                 authors,
                 seriesName,
                 seriesNumber,
-                bpp
+                allocator
             )
         }
     }
@@ -280,11 +263,12 @@ class CREngineNGBinding : ReaderEngine {
     private external fun initFontsFromDir_native(dir: String): Boolean
     private external fun getBookInfo_native(path: String): BookInfo?
     private external fun getBookCoverData_native(filePath: String): ByteArray?
-    private external fun getPdfCoverBitmap_native(
+    private external fun drawPdfCover_native(
         filePath: String,
         maxWidth: Int,
-        maxHeight: Int
-    ): Bitmap?
+        maxHeight: Int,
+        allocator: PixelAllocator
+    ): PixelTarget?
     private external fun isPdfSupportEnabled_native(): Boolean
 
     /** The folder with the standard fonts, which a PDF may use without having them in it. */
@@ -299,8 +283,8 @@ class CREngineNGBinding : ReaderEngine {
         authors: String?,
         seriesName: String?,
         seriesNumber: Int,
-        bpp: Int
-    ): Bitmap?
+        allocator: PixelAllocator
+    ): PixelTarget?
     private external fun listFiles_native(dir: File): Array<File?>?
 
     companion object {

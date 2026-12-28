@@ -275,12 +275,13 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getBookCoverData_1native(
 #ifdef CR_HAS_POPPLER
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
- * Method:    getPdfCoverBitmap_native
- * Signature: (Ljava/lang/String;II)Landroid/graphics/Bitmap;
+ * Method:    drawPdfCover_native
+ * Signature: (Ljava/lang/String;IILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
  */
 JNIEXPORT jobject JNICALL
-Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getPdfCoverBitmap_1native(
-    JNIEnv *env_, jobject, jstring jFilePath, jint maxWidth, jint maxHeight) {
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawPdfCover_1native(
+    JNIEnv *env_, jobject, jstring jFilePath, jint maxWidth, jint maxHeight,
+    jobject allocator) {
   CRJNIEnv env(env_);
   if (jFilePath == nullptr)
     return nullptr;
@@ -292,53 +293,21 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getPdfCoverBitmap_1native(
   LVPdfView pdfView;
   pdfView.Resize(width, height);
   if (!pdfView.LoadDocument(filePath)) {
-    CRLog::warn("getPdfCoverBitmap_native(): failed to load PDF %s",
+    CRLog::warn("drawPdfCover_native(): failed to load PDF %s",
                 LCSTR(filePath));
     return nullptr;
   }
 
-  jclass pjcBitmap = env->FindClass("android/graphics/Bitmap");
-  if (nullptr == pjcBitmap)
+  jobject target = PixelTargetLock::allocate(env_, allocator, width, height);
+  PixelTargetLock lock(env_, target);
+  if (lock.buf() == nullptr || !pdfView.DrawPageThumbnail(*lock.buf(), 0, false))
     return nullptr;
-  jmethodID pjcBitmap_createBitmap = env_->GetStaticMethodID(
-      pjcBitmap, "createBitmap",
-      "(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
-  if (nullptr == pjcBitmap_createBitmap)
-    return nullptr;
-  jmethodID pjcBitmap_recycle = env_->GetMethodID(pjcBitmap, "recycle", "()V");
-  if (nullptr == pjcBitmap_recycle)
-    return nullptr;
-  jclass pjc_BitmapConfig = env_->FindClass("android/graphics/Bitmap$Config");
-  if (nullptr == pjc_BitmapConfig)
-    return nullptr;
-  jfieldID pjf_ARGB_8888 = env_->GetStaticFieldID(
-      pjc_BitmapConfig, "ARGB_8888", "Landroid/graphics/Bitmap$Config;");
-  jobject bitmap_config =
-      env_->GetStaticObjectField(pjc_BitmapConfig, pjf_ARGB_8888);
-  jobject jbitmap = env->CallStaticObjectMethod(
-      pjcBitmap, pjcBitmap_createBitmap, width, height, bitmap_config);
-  if (jbitmap == nullptr)
-    return nullptr;
-
-  LVDrawBuf *drawbuf =
-      BitmapAccessorInterface::getInstance()->lock(env_, jbitmap);
-  if (drawbuf == nullptr) {
-    env->CallVoidMethod(jbitmap, pjcBitmap_recycle);
-    return nullptr;
-  }
-
-  bool ok = pdfView.DrawPageThumbnail(*drawbuf, 0, false);
-  BitmapAccessorInterface::getInstance()->unlock(env_, jbitmap, drawbuf);
-  if (!ok) {
-    env->CallVoidMethod(jbitmap, pjcBitmap_recycle);
-    return nullptr;
-  }
-  return jbitmap;
+  return target;
 }
 #else
 JNIEXPORT jobject JNICALL
-Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_getPdfCoverBitmap_1native(
-    JNIEnv *, jobject, jstring, jint, jint) {
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawPdfCover_1native(
+    JNIEnv *, jobject, jstring, jint, jint, jobject) {
   return nullptr;
 }
 #endif
@@ -371,13 +340,14 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_setPdfFontDir_1native(
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    drawBookCover_native
  * Signature:
- * ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Landroid/graphics/Bitmap;
+ * ([BIIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
  */
 JNIEXPORT jobject JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawBookCover_1native(
     JNIEnv *env_, jobject, jbyteArray jdata, jint maxWidth, jint maxHeight,
     jboolean respectAspectRatio, jstring jfontFace, jstring jtitle,
-    jstring jauthors, jstring jseriesName, jint seriesNumber, jint bpp) {
+    jstring jauthors, jstring jseriesName, jint seriesNumber,
+    jobject allocator) {
   CRJNIEnv env(env_);
   CRLog::debug("drawBookCover_native() called");
   lString8 fontFace = UnicodeToUtf8(env.fromJavaString(jfontFace));
@@ -429,57 +399,16 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawBookCover_1native(
       height = maxHeight;
   }
 
-  // Create Bitmap object
-  jclass pjcBitmap = env->FindClass("android/graphics/Bitmap");
-  if (nullptr == pjcBitmap)
+  jobject target = PixelTargetLock::allocate(env_, allocator, width, height);
+  PixelTargetLock lock(env_, target);
+  if (lock.buf() == nullptr) {
+    CRLog::error("drawBookCover_native(): no picture to draw into");
     return nullptr;
-  jmethodID pjcBitmap_createBitmap = env_->GetStaticMethodID(
-      pjcBitmap, "createBitmap",
-      "(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
-  if (nullptr == pjcBitmap_createBitmap)
-    return nullptr;
-  jmethodID pjcBitmap_recycle = env_->GetMethodID(pjcBitmap, "recycle", "()V");
-  if (nullptr == pjcBitmap_recycle)
-    return nullptr;
-  jclass pjc_BitmapConfig = env_->FindClass("android/graphics/Bitmap$Config");
-  if (nullptr == pjc_BitmapConfig)
-    return nullptr;
-  jfieldID pjf_RGB_565 = env_->GetStaticFieldID(
-      pjc_BitmapConfig, "RGB_565", "Landroid/graphics/Bitmap$Config;");
-  jfieldID pjf_ARGB_8888 = env_->GetStaticFieldID(
-      pjc_BitmapConfig, "ARGB_8888", "Landroid/graphics/Bitmap$Config;");
-  jobject bitmap_config = env_->GetStaticObjectField(
-      pjc_BitmapConfig, (bpp == 32) ? pjf_ARGB_8888 : pjf_RGB_565);
-  jobject jbitmap = env->CallStaticObjectMethod(
-      pjcBitmap, pjcBitmap_createBitmap, width, height, bitmap_config);
-  if (nullptr != jbitmap) {
-    LVDrawBuf *drawbuf =
-        BitmapAccessorInterface::getInstance()->lock(env_, jbitmap);
-    if (drawbuf != nullptr) {
-      if (bpp >= 16) {
-        // native color resolution
-        CRLog::debug("drawBookCover_native(): calling LVDrawBookCover");
-        LVDrawBookCover(*drawbuf, image, respectAspectRatio, fontFace, title,
-                        authors, seriesName, seriesNumber);
-        image.Clear();
-      } else {
-        LVGrayDrawBuf grayBuf(drawbuf->GetWidth(), drawbuf->GetHeight(), bpp);
-        LVDrawBookCover(grayBuf, image, respectAspectRatio, fontFace, title,
-                        authors, seriesName, seriesNumber);
-        image.Clear();
-        grayBuf.DrawTo(drawbuf, 0, 0, 0, nullptr);
-      }
-      BitmapAccessorInterface::getInstance()->unlock(env_, jbitmap, drawbuf);
-    } else {
-      CRLog::error("jbitmap accessor is invalid");
-      env->CallVoidMethod(jbitmap, pjcBitmap_recycle);
-      jbitmap = nullptr;
-    }
-  } else {
-    CRLog::error("Failed to build Bitmap object!");
   }
+  LVDrawBookCover(*lock.buf(), image, respectAspectRatio, fontFace, title,
+                  authors, seriesName, seriesNumber);
   CRLog::debug("drawBookCover_native() finished");
-  return jbitmap;
+  return target;
 }
 
 /*

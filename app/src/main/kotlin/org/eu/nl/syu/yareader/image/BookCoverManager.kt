@@ -166,8 +166,9 @@ class BookCoverManager(
                                 null,
                                 null,
                                 0,
-                                16
-                            )
+                                // Half the memory of the other pictures: many covers are kept
+                                BitmapAllocator(Bitmap.Config.RGB_565)
+                            )?.bitmap
                             if (null != bitmap) {
                                 log.debug("Successfully drawing cover on bitmap")
                                 synchronized(bitmapCacheLocker) {
@@ -427,7 +428,7 @@ class BookCoverManager(
         if (!pathName.contains("://") && !pathName.startsWith("stream:/")) {
             var imgData = engine.getBookCoverData(pathName)
             if (imgData == null && pathName.lowercase().endsWith(".pdf") && engine.isPdfSupportEnabled()) {
-                val pdfBitmap = engine.getPdfCoverBitmap(pathName, maxWidth, maxHeight)
+                val pdfBitmap = engine.drawPdfCover(pathName, maxWidth, maxHeight, BitmapAllocator())?.bitmap
                 if (pdfBitmap != null)
                     imgData = bitmapToPng(pdfBitmap)
             }
@@ -445,11 +446,7 @@ class BookCoverManager(
         try {
             var imgData = engine.getBookCoverData(tmpFile.absolutePath)
             if (imgData == null && tmpFile.name.lowercase().endsWith(".pdf") && engine.isPdfSupportEnabled()) {
-                val pdfBitmap = engine.getPdfCoverBitmap(
-                    tmpFile.absolutePath,
-                    maxWidth,
-                    maxHeight
-                )
+                val pdfBitmap = engine.drawPdfCover(tmpFile.absolutePath, maxWidth, maxHeight, BitmapAllocator())?.bitmap
                 if (pdfBitmap != null)
                     imgData = bitmapToPng(pdfBitmap)
             }
