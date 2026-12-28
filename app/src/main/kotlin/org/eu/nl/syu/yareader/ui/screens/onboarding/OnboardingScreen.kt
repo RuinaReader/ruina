@@ -492,7 +492,7 @@ private class Entrance(isOver: Boolean) {
     }
 
     companion object {
-        const val PAUSE = .2f
+        const val PAUSE = .12f
         const val STEP = .09f
         const val LENGTH = .5f
         const val LAST = 6

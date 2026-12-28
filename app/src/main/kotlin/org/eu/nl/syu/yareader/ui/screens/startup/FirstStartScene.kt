@@ -38,6 +38,7 @@ import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -126,7 +127,8 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
 
         val apart = progress(exit, APART, 1 - APART)
         if (apart > 0) signals.leaving = true
-        val move = easeInOut(progress(exit, 0f, .96f))
+        // Faster and faster, until it is through
+        val move = exit.pow(1.45f)
         // It comes from the icon that the system shows at the start
         val grown = easeInOut(progress(now, APPEAR, 560f))
         val size = mix(book.dp(LAUNCH_UNIT), unit, grown)
@@ -141,8 +143,10 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
             )
             scale(scale, scale)
             // It gives way under the crack, and jumps when it breaks
-            val shake = progress(now, CRACK, BREAK - CRACK) * (1 - progress(now, BREAK, 260f))
-            if (shake > 0) rotate(sin(now * .09f) * .55f * shake, MIDDLE_X - HIT_X, MIDDLE_Y - HIT_Y)
+            val calm = 1 - easeOut(progress(now, BREAK, 140f))
+            val shake = progress(now, CRACK, CRACKED - CRACK) * calm
+            if (shake > 0) rotate(sin(now * .09f) * .9f * shake, MIDDLE_X - HIT_X, MIDDLE_Y - HIT_Y)
+            if (now >= BREAK && calm > 0) scale(1 + .04f * calm, 1 + .04f * calm, MIDDLE_X - HIT_X, MIDDLE_Y - HIT_Y)
             translate(-HIT_X, -HIT_Y)
             drawBook(this, now)
             if (exit > 0 && shards != null) drawShards(this, shards, exit, apart) else drawCorner(this, now)
@@ -177,7 +181,6 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         line.strokeWidth = .55f
         line.alpha = (255 * there).toInt()
         if (broken) {
-            line.alpha = (255 * progress(now, BREAK, 200f)).toInt()
             for (edge in pageEdges) canvas.drawPath(edge, line)
         } else {
             for (edge in wholeEdges) canvas.drawPath(edge, line)
@@ -192,14 +195,15 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         }
 
         if (!broken) {
-            val crack = progress(now, CRACK, BREAK - CRACK)
+            // Slowly at first. Then it holds for a moment, before it gives way
+            val crack = progress(now, CRACK, CRACKED - CRACK)
             line.color = brush.deskColor
             line.strokeWidth = .35f + .7f * crack
-            for (tear in tears) drawPart(canvas, tear, 0f, crack * (2 - crack))
+            for (tear in tears) drawPart(canvas, tear, 0f, crack * crack)
         } else {
             drawCrumbs(canvas, now)
-            drawStar(canvas, progress(now, BREAK + 180, 480f))
-            drawUnderline(canvas, easeInOut(progress(now, BREAK + 300, 520f)))
+            drawStar(canvas, progress(now, BREAK + 140, 340f))
+            drawUnderline(canvas, easeOut(progress(now, BREAK + 240, 380f)))
         }
     }
 
@@ -213,12 +217,12 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
     /** What was between the page and the star falls off. */
     private fun drawCrumbs(canvas: Canvas, now: Float) {
         val seconds = (now - BREAK) / 1000
-        val alpha = 1 - progress(seconds, .25f, .4f)
+        val alpha = 1 - progress(seconds, .18f, .3f)
         if (alpha <= 0) return
         fill.color = paper
         fill.alpha = (255 * alpha).toInt()
         for (crumb in crumbs) canvas.withSave {
-            translate(-14 * seconds * crumb.fall, -6 * seconds + 70 * seconds * seconds * crumb.fall)
+            translate(-1.1f - 14 * seconds * crumb.fall, .9f - 6 * seconds + 70 * seconds * seconds * crumb.fall)
             rotate(crumb.turn * seconds, crumb.x, crumb.y)
             drawPath(crumb.path, fill)
         }
@@ -254,10 +258,11 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
     /** The corner comes off the page, and gets its place, its shape and its color on the way. */
     private fun drawCorner(canvas: Canvas, now: Float) {
         if (now < BREAK) return
-        val way = progress(now, BREAK, 620f)
+        // It is off with the first frame, or the page would look whole again for a moment
+        val way = progress(now, BREAK - 45, 450f)
         val back = way - 1
         val moved = 1 + 2.6f * back * back * back + 1.6f * back * back
-        val golden = easeInOut(progress(way, .1f, .6f))
+        val golden = easeInOut(progress(way, .05f, .6f))
         shape(corner, moved)
         canvas.withSave {
             rotate(-9 * sin(way * PI.toFloat()), HIT_X, HIT_Y)
@@ -294,7 +299,7 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
                 drawPath(piece, brush.punch)
             }
         }
-        val away = apart * apart * .6f + apart * .4f
+        val away = apart * apart * .6f + apart * .25f
         if (apart <= 0) {
             fill.color = goldSide
             canvas.withSave {
@@ -305,11 +310,14 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
             canvas.drawPath(piece, fill)
             line.color = goldInk
             line.strokeWidth = .6f
+            // The pieces don't have it any more
+            line.alpha = (255 * (1 - progress(exit, APART - .16f, .16f))).toInt()
             canvas.drawPath(goldEdge, line)
+            line.alpha = 255
             // The cracks run from the place where it was hit
-            val reach = easeOut(progress(exit, .08f, APART - .08f)) * 17
+            val reach = easeInOut(progress(exit, SPLIT, APART - SPLIT)) * 17
             line.color = goldSide
-            line.strokeWidth = .12f + .16f * progress(exit, .08f, APART - .08f)
+            line.strokeWidth = .12f + .16f * progress(exit, SPLIT, APART - SPLIT)
             part.rewind()
             part.addCircle(HIT_X, HIT_Y, reach, Path.Direction.CW)
             if (reach > 0) canvas.withClip(part) { for (shard in shards) drawPath(shard.path, line) }
@@ -392,12 +400,14 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
         const val APPEAR = OpeningSignals.LAUNCH_WINDOW
         const val CURLS = 520f
         const val CRACK = 1250f
+        const val CRACKED = 1530f
         const val BREAK = 1600f
-        const val FINISHED = 2600f
-        const val EXIT = 1750f
+        const val FINISHED = 2670f
+        const val EXIT = 1700f
 
-        /** The part of the way to the corner after which it falls apart. */
-        const val APART = .44f
+        // The parts of the way to the corner after which it begins to crack, and falls apart
+        const val SPLIT = .2f
+        const val APART = .56f
 
         // How large the icon of the system is, for one unit of the drawing, and how far below the middle, in dp
         const val LAUNCH_UNIT = 2f
