@@ -470,7 +470,21 @@ void LVFreeTypeFontManager::clearGlyphCache() {
 #endif
 }
 
-bool LVFreeTypeFontManager::initSystemFonts() {
+#if (USE_FONTCONFIG == 1)
+/// a font can have several names, in several languages
+static bool hasOneOfNames(FcPattern* font, const lString8Collection& names) {
+    FcChar8* family = NULL;
+    for (int n = 0; FcPatternGetString(font, FC_FAMILY, n, &family) == FcResultMatch; n++) {
+        for (int i = 0; i < names.length(); i++) {
+            if (FcStrCmpIgnoreCase(family, (const FcChar8*)names[i].c_str()) == 0)
+                return true;
+        }
+    }
+    return false;
+}
+#endif
+
+bool LVFreeTypeFontManager::initSystemFonts(const lString8Collection* exceptFaces) {
 #if (DEBUG_FONT_SYNTHESIS == 1)
     fontMan->RegisterFont(lString8("/usr/share/fonts/liberation/LiberationSans-Regular.ttf"));
     CRLog::debug("fonts:");
@@ -505,6 +519,11 @@ bool LVFreeTypeFontManager::initSystemFonts() {
 
         FcPatternDestroy(pat);
         FcObjectSetDestroy(os);
+
+        if (!fontset) {
+            CRLog::error("FONTCONFIG: no list of fonts");
+            return false;
+        }
 
         // load fonts from file
         CRLog::debug("FONTCONFIG: %d font files found", fontset->nfont);
@@ -601,6 +620,10 @@ bool LVFreeTypeFontManager::initSystemFonts() {
                 CRLog::debug("no FC_FAMILY for %s", s);
                 continue;
             }
+            if (exceptFaces && hasOneOfNames(fontset->fonts[i], *exceptFaces)) {
+                CRLog::debug("FONTCONFIG: the name of %s is taken, skipping %s", family, s);
+                continue;
+            }
             res = FcPatternGetString(fontset->fonts[i], FC_STYLE, 0, (FcChar8**)&style);
             if (res != FcResultMatch) {
                 CRLog::debug("no FC_STYLE for %s", s);
@@ -684,6 +707,9 @@ bool LVFreeTypeFontManager::initSystemFonts() {
 
         FcFontSetDestroy(fontset);
         CRLog::info("FONTCONFIG: %d fonts registered", facesFound);
+
+        if (exceptFaces)
+            return facesFound > 0; // the fallback fonts are chosen by the settings of the app
 
         const char* fallback_faces = "Arial Unicode MS; AR PL ShanHeiSun Uni; Liberation Sans; Roboto; DejaVu Sans; Noto Sans; Droid Sans";
         SetFallbackFontFaces(lString8(fallback_faces));

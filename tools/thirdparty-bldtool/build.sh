@@ -38,6 +38,8 @@ then
 	echo "  $0 arm-linux-androideabi libpng libjpeg-turbo freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd"
 	echo "  $0 x86_64-linux-android libpng libjpeg-turbo freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd"
 	echo "  $0 i686-linux-android libpng libjpeg-turbo freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd"
+	echo "  For the desktop, on the computer that builds (see tools/engine-build/build-desktop.sh):"
+	echo "  $0 x86_64-linux-gnu zlib libpng libjpeg-turbo libwebp freetype-stage0 harfbuzz freetype fribidi libunibreak utf8proc zstd"
 	echo ""
 	echo "  Clean mode:"
 	echo "    $0 <target> --clean"
@@ -78,6 +80,16 @@ fi
 thirdparty_dir="${top_srcdir}/sources"
 repo_dir="${top_srcdir}/repo"
 repo_tmpdir="${top_srcdir}/tmp"
+
+native_libs_dir=`realpath "${top_srcdir}/../../native-libs"`
+case "${spec_target}" in
+*-linux-gnu)
+	target_prefix="${native_libs_dir}/desktop/linux-${spec_target%%-*}/prefix"
+	;;
+*)
+	target_prefix="${native_libs_dir}/prefix/${spec_target}"
+	;;
+esac
 
 _get_tar_args()
 {
@@ -201,6 +213,89 @@ strip_files()
 	fi
 }
 
+# Finds the NDK, chooses its compiler. A part of deploy_package(), whose variables it sets
+setup_android()
+{
+	if [ -z "${ANDROID_NDK_ROOT}" ]
+	then
+		if [ -z "${ANDROID_HOME}" ]
+		then
+			echo "ANDROID_HOME is not defined!"
+			die "abort"
+		fi
+		if [ ! -d "${ANDROID_HOME}" ]
+		then
+			echo "Path in ANDROID_HOME does not exist!"
+			echo "ANDROID_HOME=${ANDROID_HOME}"
+			die "abort"
+		fi
+		# Auto-detect latest NDK if not specified
+		if [ -d "${ANDROID_HOME}/ndk" ]; then
+			LATEST_NDK=$(ls -1 "${ANDROID_HOME}/ndk" | sort -V | tail -n 1)
+			ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk/${LATEST_NDK}"
+		elif [ -d "${ANDROID_HOME}/ndk-bundle" ]; then
+			ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk-bundle"
+		else
+			die "NDK not found in ${ANDROID_HOME}/ndk or ${ANDROID_HOME}/ndk-bundle"
+		fi
+	else
+		if [ ! -d "${ANDROID_NDK_ROOT}" ]
+		then
+			echo "Path in ${ANDROID_NDK_ROOT} does not exist!"
+			echo "ANDROID_NDK_ROOT=${ANDROID_NDK_ROOT}"
+			die "abort"
+		fi
+	fi
+	if [ -z "${ANDROID_CMAKE}" ]
+	then
+		if [ -d "${ANDROID_HOME}/cmake" ]; then
+			LATEST_CMAKE=$(ls -1 "${ANDROID_HOME}/cmake" | sort -V | tail -n 1)
+			ANDROID_CMAKE="${ANDROID_HOME}/cmake/${LATEST_CMAKE}"
+		else
+			# fallback to system cmake
+			ANDROID_CMAKE=$(which cmake | xargs dirname | xargs dirname)
+		fi
+	fi
+	ANDROID_TOOLCHAIN_PATH_BIN="${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/${ANDROID_NDK_HOST_TAG}/bin"
+	ANDROID_TOOLS_PATH_BIN="${ANDROID_NDK_ROOT}/prebuilt/${ANDROID_NDK_HOST_TAG}/bin:${ANDROID_CMAKE}/bin"
+	local _cmake_toolchain_file=${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake
+	case "${spec_target}" in
+	aarch64-*)
+		export CC=aarch64-linux-android21-clang
+		export CXX=aarch64-linux-android21-clang++
+		CMAKE_ADD_ARGS="-DCMAKE_TOOLCHAIN_FILE=${_cmake_toolchain_file} -DANDROID_ABI=arm64-v8a -DANDROID_STL=c++_static"
+		;;
+	arm*)
+		export CC=armv7a-linux-androideabi21-clang
+		export CXX=armv7a-linux-androideabi21-clang++
+		CMAKE_ADD_ARGS="-DCMAKE_TOOLCHAIN_FILE=${_cmake_toolchain_file} -DANDROID_ABI=armeabi-v7a -DANDROID_ARM_MODE=thumb -DANDROID_ARM_NEON=ON -DANDROID_STL=c++_static"
+		;;
+	i686-*)
+		export CC=i686-linux-android21-clang
+		export CXX=i686-linux-android21-clang++
+		CMAKE_ADD_ARGS="-DCMAKE_TOOLCHAIN_FILE=${_cmake_toolchain_file} -DANDROID_ABI=x86 -DANDROID_STL=c++_static"
+		;;
+	x86_64-*)
+		export CC=x86_64-linux-android21-clang
+		export CXX=x86_64-linux-android21-clang++
+		CMAKE_ADD_ARGS="-DCMAKE_TOOLCHAIN_FILE=${_cmake_toolchain_file} -DANDROID_ABI=x86_64 -DANDROID_STL=c++_static"
+		;;
+	esac
+	if [ -z "${ANDROID_PAGE_SIZE_16K}" ]
+	then
+		case "${spec_target}" in
+		aarch64-*|x86_64-*)
+			ANDROID_PAGE_SIZE_16K=yes
+			;;
+		esac
+	fi
+	if _var_value_is_true "${ANDROID_PAGE_SIZE_16K}"
+	then
+		CMAKE_ADD_ARGS="${CMAKE_ADD_ARGS} -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+		add_ldflags="${add_ldflags} -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
+	fi
+}
+
 deploy_package()
 {
 	local pkgname="${1}"
@@ -312,90 +407,24 @@ deploy_package()
 	mkdir -p "${BUILDDIR}" || die "mkdir failed"
 	mkdir -p "${spec_target}" || die "mkdir failed!"
 
+	PREFIX="${target_prefix}"
+
 	# Specific platform build options
 	local add_cflags=
 	local add_ldflags=
 
 	CMAKE_GENERATOR=
 	CMAKE_ADD_ARGS=
-	if [ -z "${ANDROID_NDK_ROOT}" ]
-	then
-		if [ -z "${ANDROID_HOME}" ]
-		then
-			echo "ANDROID_HOME is not defined!"
-			die "abort"
-		fi
-		if [ ! -d "${ANDROID_HOME}" ]
-		then
-			echo "Path in ANDROID_HOME does not exist!"
-			echo "ANDROID_HOME=${ANDROID_HOME}"
-			die "abort"
-		fi
-		# Auto-detect latest NDK if not specified
-		if [ -d "${ANDROID_HOME}/ndk" ]; then
-			LATEST_NDK=$(ls -1 "${ANDROID_HOME}/ndk" | sort -V | tail -n 1)
-			ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk/${LATEST_NDK}"
-		elif [ -d "${ANDROID_HOME}/ndk-bundle" ]; then
-			ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk-bundle"
-		else
-			die "NDK not found in ${ANDROID_HOME}/ndk or ${ANDROID_HOME}/ndk-bundle"
-		fi
-	else
-		if [ ! -d "${ANDROID_NDK_ROOT}" ]
-		then
-			echo "Path in ${ANDROID_NDK_ROOT} does not exist!"
-			echo "ANDROID_NDK_ROOT=${ANDROID_NDK_ROOT}"
-			die "abort"
-		fi
-	fi
-	if [ -z "${ANDROID_CMAKE}" ]
-	then
-		if [ -d "${ANDROID_HOME}/cmake" ]; then
-			LATEST_CMAKE=$(ls -1 "${ANDROID_HOME}/cmake" | sort -V | tail -n 1)
-			ANDROID_CMAKE="${ANDROID_HOME}/cmake/${LATEST_CMAKE}"
-		else
-			# fallback to system cmake
-			ANDROID_CMAKE=$(which cmake | xargs dirname | xargs dirname)
-		fi
-	fi
-	ANDROID_TOOLCHAIN_PATH_BIN="${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/${ANDROID_NDK_HOST_TAG}/bin"
-	ANDROID_TOOLS_PATH_BIN="${ANDROID_NDK_ROOT}/prebuilt/${ANDROID_NDK_HOST_TAG}/bin:${ANDROID_CMAKE}/bin"
-	local _cmake_toolchain_file=${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake
 	case "${spec_target}" in
-	aarch64-*)
-		export CC=aarch64-linux-android21-clang
-		export CXX=aarch64-linux-android21-clang++
-		CMAKE_ADD_ARGS="-DCMAKE_TOOLCHAIN_FILE=${_cmake_toolchain_file} -DANDROID_ABI=arm64-v8a -DANDROID_STL=c++_static"
+	*-linux-gnu)
+		# The libraries become a part of one shared library that Java loads
+		add_cflags="-fPIC -DPIC"
+		CMAKE_ADD_ARGS="-DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_PREFIX_PATH=${PREFIX} -DZLIB_INCLUDE_DIR=${PREFIX}/include -DZLIB_LIBRARY=${PREFIX}/lib/libz.a -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 		;;
-	arm*)
-		export CC=armv7a-linux-androideabi21-clang
-		export CXX=armv7a-linux-androideabi21-clang++
-		CMAKE_ADD_ARGS="-DCMAKE_TOOLCHAIN_FILE=${_cmake_toolchain_file} -DANDROID_ABI=armeabi-v7a -DANDROID_ARM_MODE=thumb -DANDROID_ARM_NEON=ON -DANDROID_STL=c++_static"
-		;;
-	i686-*)
-		export CC=i686-linux-android21-clang
-		export CXX=i686-linux-android21-clang++
-		CMAKE_ADD_ARGS="-DCMAKE_TOOLCHAIN_FILE=${_cmake_toolchain_file} -DANDROID_ABI=x86 -DANDROID_STL=c++_static"
-		;;
-	x86_64-*)
-		export CC=x86_64-linux-android21-clang
-		export CXX=x86_64-linux-android21-clang++
-		CMAKE_ADD_ARGS="-DCMAKE_TOOLCHAIN_FILE=${_cmake_toolchain_file} -DANDROID_ABI=x86_64 -DANDROID_STL=c++_static"
+	*)
+		setup_android
 		;;
 	esac
-	if [ -z "${ANDROID_PAGE_SIZE_16K}" ]
-	then
-		case "${spec_target}" in
-		aarch64-*|x86_64-*)
-			ANDROID_PAGE_SIZE_16K=yes
-			;;
-		esac
-	fi
-	if _var_value_is_true "${ANDROID_PAGE_SIZE_16K}"
-	then
-		CMAKE_ADD_ARGS="${CMAKE_ADD_ARGS} -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
-		add_ldflags="${add_ldflags} -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
-	fi
 	CMAKE_GENERATOR="Unix Makefiles"
 	case "${ANDROID_NDK_HOST_TAG}" in
 	windows-*)
@@ -409,6 +438,11 @@ deploy_package()
 	esac
 
 	CHOST=${spec_target}
+	case "${spec_target}" in
+	*-linux-gnu)
+		CHOST=
+		;;
+	esac
 
 	if [ -z "${CMAKE_GENERATOR}" ]
 	then
@@ -416,7 +450,7 @@ deploy_package()
 	fi
 
 	local path_saved="${PATH}"
-	export PREFIX="${top_srcdir}/../../native-libs/prefix/${spec_target}"
+	export PREFIX
 	export CFLAGS="-g0 -O2 -pipe ${make_conf_CFLAGS} ${add_cflags} -I${PREFIX}/include"
 	export CXXFLAGS="-g0 -O2 -pipe ${make_conf_CXXFLAGS} ${add_cflags} -I${PREFIX}/include"
 	export LDFLAGS="-L${PREFIX}/lib/ ${add_ldflags}"
@@ -566,5 +600,5 @@ done
 
 if [ "x${clean_mode}" != "xyes" -a "x${packages}" != "x" ]
 then
-	strip_files "${top_srcdir}/../../native-libs/prefix/${spec_target}" || die "strip failed!"
+	strip_files "${target_prefix}" || die "strip failed!"
 fi

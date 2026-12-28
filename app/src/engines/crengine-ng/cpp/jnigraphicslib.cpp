@@ -30,9 +30,12 @@
 
 #include <crlog.h>
 
-#include <dlfcn.h>
-
 static BitmapAccessorInterface *s_bitmapAccessorInstance = NULL;
+
+#ifdef __ANDROID__
+
+#include <android/bitmap.h>
+#include <dlfcn.h>
 
 /// BitmapAccessorInterface that use libjnigraphics.so system library.
 class JNIGraphicsLib : public BitmapAccessorInterface {
@@ -50,7 +53,7 @@ private:
     }
 
 public:
-    virtual LVDrawBuf *lock(JNIEnv *env, jobject jbitmap) {
+    virtual LVDrawBuf *lock(JNIEnv *env, jobject /*target*/, jobject jbitmap) {
         //CRLog::trace("JNIGraphicsLib::lock entered");
         AndroidBitmapInfo info;
         if (ANDROID_BITMAP_RESUT_SUCCESS != AndroidBitmap_getInfo(env, jbitmap, &info)) {
@@ -169,7 +172,7 @@ public:
         return ANDROID_BITMAP_RESUT_SUCCESS;
     }
 
-    virtual LVDrawBuf *lock(JNIEnv *env, jobject jbitmap) {
+    virtual LVDrawBuf *lock(JNIEnv *env, jobject /*target*/, jobject jbitmap) {
         //CRLog::trace("JNIGraphicsReplacement::lock entered");
         AndroidBitmapInfo info;
         if (ANDROID_BITMAP_RESUT_SUCCESS != getInfo(env, jbitmap, &info))
@@ -262,6 +265,48 @@ BitmapAccessorInterface *BitmapAccessorInterface::getInstance() {
     return s_bitmapAccessorInstance;
 }
 
+#else // __ANDROID__
+
+/// BitmapAccessorInterface for a direct java.nio.ByteBuffer with rows of width * 4 bytes, no gaps between them.
+class DirectBufferAccessor : public BitmapAccessorInterface {
+public:
+    virtual LVDrawBuf *lock(JNIEnv *env, jobject target, jobject jbuffer) {
+        jclass cls = env->GetObjectClass(target);
+        jmethodID getWidth = env->GetMethodID(cls, "getWidth", "()I");
+        jmethodID getHeight = getWidth != nullptr ? env->GetMethodID(cls, "getHeight", "()I") : nullptr;
+        env->DeleteLocalRef(cls);
+        const int width = getHeight != nullptr ? env->CallIntMethod(target, getWidth) : 0;
+        const int height = width > 0 ? env->CallIntMethod(target, getHeight) : 0;
+        if (CRJNIEnv(env).clearException("size of PixelTarget"))
+            return nullptr;
+        auto *pixels = (lUInt8 *) env->GetDirectBufferAddress(jbuffer);
+        const jlong capacity = env->GetDirectBufferCapacity(jbuffer);
+        if (pixels == nullptr) {
+            CRLog::error("BitmapAccessor : not a direct buffer");
+            return nullptr;
+        }
+        if (width <= 0 || height <= 0 || height > capacity / 4 / width) {
+            CRLog::error("BitmapAccessor : %d x %d pixels don't fit into %lld bytes", width, height,
+                         (long long) capacity);
+            return nullptr;
+        }
+        return new LVColorDrawBufEx(width, height, pixels, 32);
+    }
+
+    virtual void unlock(JNIEnv *, jobject, LVDrawBuf *buf) {
+        ((LVColorDrawBufEx *) buf)->convert();
+        delete buf;
+    }
+};
+
+BitmapAccessorInterface *BitmapAccessorInterface::getInstance() {
+    if (s_bitmapAccessorInstance == nullptr)
+        s_bitmapAccessorInstance = new DirectBufferAccessor();
+    return s_bitmapAccessorInstance;
+}
+
+#endif // __ANDROID__
+
 PixelTargetLock::PixelTargetLock(JNIEnv *env, jobject target)
         : m_env(env), m_platformObject(nullptr), m_buf(nullptr) {
     if (target == nullptr)
@@ -273,7 +318,7 @@ PixelTargetLock::PixelTargetLock(JNIEnv *env, jobject target)
         m_platformObject = env->CallObjectMethod(target, mid);
     if (CRJNIEnv(env).clearException("PixelTarget") || m_platformObject == nullptr)
         return;
-    m_buf = BitmapAccessorInterface::getInstance()->lock(env, m_platformObject);
+    m_buf = BitmapAccessorInterface::getInstance()->lock(env, target, m_platformObject);
     if (m_buf == nullptr)
         CRLog::error("the picture of the app can't be drawn into");
 }

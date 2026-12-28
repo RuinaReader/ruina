@@ -25,6 +25,20 @@
 
 #include <crlog.h>
 #include <lvfntman.h>
+#include <lvstreamutils.h>
+#include <lvstring8collection.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string>
+
+#ifndef FONTS_DIR
+#define FONTS_DIR "./"
+#endif
+
+#ifndef TESTS_TMPDIR
+#define TESTS_TMPDIR "/tmp/"
+#endif
 
 #if (USE_FREETYPE == 1) && (USE_LOCALE_DATA == 1)
 
@@ -81,5 +95,56 @@ TEST(FontManFuncsTests, TestCheckFontLangCompat) {
     CRLog::info("Finished TestCheckFontLangCompat");
     CRLog::info("================================");
 }
+
+#if (USE_FONTCONFIG == 1) && !defined(_WIN32)
+
+TEST(FontManFuncsTests, TestRegisterSystemFonts) {
+    CRLog::info("================================");
+    CRLog::info("Starting TestRegisterSystemFonts");
+
+    // A system with one font, FreeSans under another name. Fontconfig reads its settings when it is used for the first time.
+    lString32 dir = cs32(TESTS_TMPDIR "system-fonts/");
+    LVCreateDirectory(dir);
+    {
+        LVStreamRef font = LVOpenFileStream(cs32(FONTS_DIR "FreeSans.otf").c_str(), LVOM_READ);
+        LVStreamRef copy = LVOpenFileStream((dir + "FreeTest.otf").c_str(), LVOM_WRITE);
+        ASSERT_FALSE(font.isNull());
+        ASSERT_FALSE(copy.isNull());
+        std::string data(font->GetSize(), 0);
+        ASSERT_EQ(font->Read(&data[0], data.size(), NULL), LVERR_OK);
+        const std::string names[2][2] = { { "FreeSans", "FreeTest" }, { std::string("\0F\0r\0e\0e\0S\0a\0n\0s", 16), std::string("\0F\0r\0e\0e\0T\0e\0s\0t", 16) } };
+        for (int i = 0; i < 2; i++) {
+            for (size_t pos = data.find(names[i][0]); pos != std::string::npos; pos = data.find(names[i][0], pos))
+                data.replace(pos, names[i][0].size(), names[i][1]);
+        }
+        ASSERT_EQ(copy->Write(data.data(), data.size(), NULL), LVERR_OK);
+    }
+    FILE* conf = fopen(TESTS_TMPDIR "fonts.conf", "w");
+    ASSERT_TRUE(conf != NULL);
+    fputs("<?xml version=\"1.0\"?><!DOCTYPE fontconfig SYSTEM \"fonts.dtd\"><fontconfig><dir>" TESTS_TMPDIR "system-fonts</dir>"
+          "<cachedir>" TESTS_TMPDIR "fontconfig-cache</cachedir></fontconfig>",
+          conf);
+    fclose(conf);
+    setenv("FONTCONFIG_FILE", TESTS_TMPDIR "fonts.conf", 1);
+
+    lString8 fallback = fontMan->GetFallbackFontFaces();
+    int count = fontMan->GetFontCount();
+    lString8Collection except;
+    except.add(cs8("Literata"));
+    except.add(cs8("freetest"));
+    EXPECT_FALSE(fontMan->RegisterSystemFonts(except));
+    EXPECT_EQ(fontMan->GetFontCount(), count);
+
+    except.clear();
+    except.add(cs8("FreeTest Bold")); // only whole names count
+    EXPECT_TRUE(fontMan->RegisterSystemFonts(except));
+    EXPECT_GT(fontMan->GetFontCount(), count);
+    EXPECT_STREQ(fontMan->GetFallbackFontFaces().c_str(), fallback.c_str());
+
+    CRLog::info("Finished TestRegisterSystemFonts");
+    CRLog::info("================================");
+}
+
+#endif // (USE_FONTCONFIG == 1) && !defined(_WIN32)
 
 #endif // (USE_FREETYPE == 1) && (USE_LOCALE_DATA == 1)

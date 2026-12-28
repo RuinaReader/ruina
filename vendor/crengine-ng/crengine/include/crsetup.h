@@ -141,6 +141,15 @@
 #define USE_FONTCONFIG 0
 #endif
 
+/** \def USE_FSYNC
+    \brief define to 0 to let the system decide when written files get onto the disk.
+    Only the document cache asks for that. It can always be made again, and damaged blocks are found
+    by their checksums when it is opened; but on a busy disk, waiting for it takes seconds.
+*/
+#ifndef USE_FSYNC
+#define USE_FSYNC 1
+#endif
+
 #ifndef USE_SHASUM
 #define USE_SHASUM 0
 #endif

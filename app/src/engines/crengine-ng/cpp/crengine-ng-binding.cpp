@@ -37,11 +37,11 @@
 #include <lvstreamutils.h>
 #include <lvtinydom_common.h>
 
+#include <cstdio>
+
 #ifdef CR_HAS_POPPLER
 #include "lvpdfview.h"
 #endif
-
-#include <android/log.h>
 
 #include "crengine-ng-jni.h"
 #include "crjni-accessors.h"
@@ -50,8 +50,7 @@
 #include "crlog-jnibridge.h"
 #include "hyphdataloaderproxy.h"
 #include "jnigraphicslib.h"
-
-#define LOG_TAG "cre-ng"
+#include "platform.h"
 
 bool InitFontsFromDir(const lString32 &fontDir);
 
@@ -72,11 +71,13 @@ extern "C" {
 JNIEXPORT void JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineInit_1native(
     JNIEnv *env_, jobject, jint log_level, jstring system_font_dir) {
+#ifdef __ANDROID__
   // to catch crashes and remove current cache file on crash (SIGSEGV, etc.)
+  // Not on the computer: its Java uses SIGSEGV itself, to find null pointers.
   crSetSignalHandler();
+#endif
   // set fatal error handler
   crSetFatalErrorHandler(&myFatalErrorHandler);
-  // set logger to logcat
   CRLog::setLogger(new CRLogJNIBridge);
   CRLog::setLogLevel(static_cast<CRLog::log_level>(log_level));
   // init engine: font manager, etc
@@ -216,6 +217,26 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_initFontsFromDir_1native(
     JNIEnv *env_, jobject, jstring jdir) {
   CRJNIEnv env(env_);
   return InitFontsFromDir(env.fromJavaString(jdir)) ? JNI_TRUE : JNI_FALSE;
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
+ * Method:    registerSystemFonts_native
+ * Signature: ([Ljava/lang/String;)Z
+ *
+ * Found by its name and not listed in crengine-ng-jni.cpp, where a function
+ * that is missing in Kotlin would keep the library from loading.
+ */
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_registerSystemFonts_1native(
+    JNIEnv *env_, jobject, jobjectArray jexceptFaces) {
+  CRJNIEnv env(env_);
+  lString32Collection names;
+  env.fromJavaStringArray(jexceptFaces, names);
+  lString8Collection exceptFaces;
+  for (int i = 0; i < names.length(); i++)
+    exceptFaces.add(UnicodeToUtf8(names[i]));
+  return fontMan->RegisterSystemFonts(exceptFaces) ? JNI_TRUE : JNI_FALSE;
 }
 
 #ifdef CR_HAS_POPPLER
@@ -784,10 +805,10 @@ bool getDirectoryFonts(const lString32 &fontDir, lString32Collection &ext,
 }
 
 void myFatalErrorHandler(int errorCode, const char *errorText) {
-  __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "program fatal error #%d: %s",
-                      errorCode, errorText);
-  __android_log_assert("Fatal Error", LOG_TAG, "program fatal error #%d: %s",
-                       errorCode, errorText);
+  char text[1024];
+  snprintf(text, sizeof(text), "program fatal error #%d: %s", errorCode,
+           errorText);
+  platformAbort(text);
 }
 
 #endif // USE_FREETYPE == 1

@@ -15,7 +15,10 @@ if (NOT CRENGINE_NG_COMMON_PREFIX_PATH)
     message(FATAL_ERROR "CRENGINE_NG_COMMON_PREFIX_PATH not defined!")
 endif (NOT CRENGINE_NG_COMMON_PREFIX_PATH)
 
-if ("${CMAKE_ANDROID_ARCH_ABI}" STREQUAL "arm64-v8a")
+if (NOT ANDROID)
+    # For the computer, see tools/engine-build/build-desktop.sh. It has the engine and the libraries in folders of their own.
+    set(CRENGINE_NG_ARCH_PREFIX_PATH "${CRENGINE_NG_COMMON_PREFIX_PATH}")
+elseif ("${CMAKE_ANDROID_ARCH_ABI}" STREQUAL "arm64-v8a")
     set(CRENGINE_NG_ARCH_PREFIX_PATH "${CRENGINE_NG_COMMON_PREFIX_PATH}/arm64-v8a")
 elseif ("${CMAKE_ANDROID_ARCH_ABI}" STREQUAL "armeabi-v7a")
     set(CRENGINE_NG_ARCH_PREFIX_PATH "${CRENGINE_NG_COMMON_PREFIX_PATH}/armeabi-v7a")
@@ -32,7 +35,11 @@ endif ()
 list(APPEND CMAKE_FIND_ROOT_PATH "${CRENGINE_NG_ARCH_PREFIX_PATH}")
 
 get_filename_component(NATIVE_LIBS_DIR "${CRENGINE_NG_COMMON_PREFIX_PATH}/.." ABSOLUTE)
-if ("${CMAKE_ANDROID_ARCH_ABI}" STREQUAL "arm64-v8a")
+if (NOT ANDROID)
+    if (NOT THIRDPARTY_PREFIX)
+        message(FATAL_ERROR "THIRDPARTY_PREFIX not defined!")
+    endif ()
+elseif ("${CMAKE_ANDROID_ARCH_ABI}" STREQUAL "arm64-v8a")
     set(THIRDPARTY_TRIPLET "aarch64-linux-android")
 elseif ("${CMAKE_ANDROID_ARCH_ABI}" STREQUAL "armeabi-v7a")
     set(THIRDPARTY_TRIPLET "arm-linux-androideabi")
@@ -43,13 +50,29 @@ elseif ("${CMAKE_ANDROID_ARCH_ABI}" STREQUAL "x86_64")
 else ()
     message(FATAL_ERROR "Unsupported ABI=${CMAKE_ANDROID_ARCH_ABI}")
 endif ()
-set(THIRDPARTY_PREFIX "${NATIVE_LIBS_DIR}/prefix/${THIRDPARTY_TRIPLET}")
+if (ANDROID)
+    set(THIRDPARTY_PREFIX "${NATIVE_LIBS_DIR}/prefix/${THIRDPARTY_TRIPLET}")
+endif ()
 if (NOT EXISTS ${THIRDPARTY_PREFIX})
     message(FATAL_ERROR "${THIRDPARTY_PREFIX} not exist!")
 endif ()
 
-find_library(log-lib log)
-find_library(android-lib android)
+if (ANDROID)
+    find_library(log-lib log)
+    find_library(android-lib android)
+    set(PLATFORM_LIBS ${log-lib} ${android-lib})
+else ()
+    # Only the headers: Java is there already when it loads this library. Not find_package(JNI), which also wants a JDK with AWT
+    if (NOT EXISTS "${JDK_INCLUDE_DIR}/jni.h")
+        message(FATAL_ERROR "JDK_INCLUDE_DIR is not the include folder of a JDK: ${JDK_INCLUDE_DIR}")
+    endif ()
+    include_directories("${JDK_INCLUDE_DIR}" "${JDK_INCLUDE_DIR}/linux")
+    # The engine is built with it, and it changes the layout of its classes
+    add_compile_definitions(ANDROID=1)
+    list(APPEND CMAKE_PREFIX_PATH "${CRENGINE_NG_ARCH_PREFIX_PATH}" "${THIRDPARTY_PREFIX}")
+    # The engine names libwebp only as -lwebp; without this the linker would take the one of the system
+    link_directories(BEFORE "${THIRDPARTY_PREFIX}/lib")
+endif ()
 #set(CMAKE_FIND_DEBUG_MODE ON)
 set(CRENGINE_NG_VERSION "0.9.13")
 find_package(crengine-ng ${CRENGINE_NG_VERSION} REQUIRED CONFIG)
@@ -76,6 +99,7 @@ set(SRC_LIST
         crengine-ng-jni.cpp
         crengine-ng-binding.cpp
         crlog-jnibridge.cpp
+        platform.cpp
         crjnienv.cpp
         bookinput.cpp
         lvtocitem-binding.cpp
@@ -98,10 +122,19 @@ if (HAVE_POPPLER)
 endif ()
 
 target_link_libraries(crengine_ng_jni
-        ${log-lib}
-        ${android-lib}
+        ${PLATFORM_LIBS}
         crengine-ng::crengine-ng_static
 )
+
+if (NOT ANDROID)
+    target_link_libraries(crengine_ng_jni ${THIRDPARTY_PREFIX}/lib/libsharpyuv.a)
+    # The library lives in one process with Java, Skia and Fontconfig, which bring other versions of the same libraries.
+    # So nothing of ours is to be seen from outside. build-desktop.sh reads the map to find what came from the system.
+    target_link_options(crengine_ng_jni PRIVATE
+            -static-libgcc -static-libstdc++
+            -Wl,--exclude-libs,ALL -Wl,-Bsymbolic -Wl,--no-undefined -Wl,-z,relro
+            -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/crengine_ng_jni.map)
+endif ()
 
 if (HAVE_POPPLER)
     target_link_libraries(crengine_ng_jni

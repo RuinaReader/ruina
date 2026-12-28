@@ -170,12 +170,16 @@ lverror_t LVFileStream::Flush(bool sync) {
 #else
     if (m_fd == -1)
         return LVERR_FAIL;
+#if USE_FSYNC == 1
     if (sync) {
         //            CRTimerUtil timer;
         //            CRLog::trace("calling fsync");
         fsync(m_fd);
         //            CRLog::trace("fsync took %d ms", (int)timer.elapsed());
     }
+#else
+    CR_UNUSED(sync);
+#endif
 #endif
     return LVERR_OK;
 }
@@ -473,7 +477,7 @@ lverror_t LVFileStream::OpenFile(lString32 fname, int mode) {
     if (mode == LVOM_APPEND)
         Seek(0, LVSEEK_END, NULL);
 #else
-    bool use_sync = (mode & LVOM_FLAG_SYNC) != 0;
+    bool use_sync = USE_FSYNC == 1 && (mode & LVOM_FLAG_SYNC) != 0;
     mode = mode & LVOM_MASK;
     m_fd = -1;
 

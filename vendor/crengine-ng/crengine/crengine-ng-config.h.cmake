@@ -22,6 +22,7 @@
 #cmakedefine01 USE_FRIBIDI
 #cmakedefine01 USE_ZSTD
 #cmakedefine01 USE_FONTCONFIG
+#cmakedefine01 USE_FSYNC
 #cmakedefine01 USE_UTF8PROC
 #cmakedefine01 USE_CMARK_GFM
 #cmakedefine01 USE_NANOSVG

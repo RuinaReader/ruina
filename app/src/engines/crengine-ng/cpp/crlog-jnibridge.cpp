@@ -24,13 +24,10 @@
  */
 
 #include "crlog-jnibridge.h"
-
-#include <android/log.h>
+#include "platform.h"
 
 #include <stdio.h>
-#include <string.h>
 
-#define LOG_TAG "cre-ng"
 #define MAX_LOG_MSG_SIZE 1024
 
 CRLogJNIBridge::CRLogJNIBridge() : CRLog() {
@@ -40,28 +37,5 @@ CRLogJNIBridge::CRLogJNIBridge() : CRLog() {
 void CRLogJNIBridge::log(log_level lvl, const char *msg, va_list args) {
     static char buffer[MAX_LOG_MSG_SIZE + 1];
     vsnprintf(buffer, MAX_LOG_MSG_SIZE, msg, args);
-    int level;
-    switch (lvl) {
-        case LL_FATAL:
-            level = ANDROID_LOG_FATAL;
-            break;
-        case LL_ERROR:
-            level = ANDROID_LOG_ERROR;
-            break;
-        case LL_WARN:
-            level = ANDROID_LOG_WARN;
-            break;
-        case LL_INFO:
-            level = ANDROID_LOG_INFO;
-            break;
-        case LL_DEBUG:
-            level = ANDROID_LOG_DEBUG;
-            break;
-        case LL_TRACE:
-            level = ANDROID_LOG_VERBOSE;
-            break;
-        default:
-            level = ANDROID_LOG_DEBUG;
-    }
-    __android_log_write(level, LOG_TAG, buffer);
+    platformLog(lvl, buffer);
 }

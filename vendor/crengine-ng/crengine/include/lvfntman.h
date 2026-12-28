@@ -33,6 +33,7 @@
 
 #include <crsetup.h>
 #include <lvstring.h>
+#include <lvstring8collection.h>
 #include <lvstring32collection.h>
 #include <lvfont.h>
 #include <lvarray.h>
@@ -92,6 +93,12 @@ public:
     }
     /// registers font by name
     virtual bool RegisterFont(lString8 name) = 0;
+    /// registers the fonts of the system behind those that are registered already, but none that has one of
+    /// the names in exceptFaces (in any case). To be called before the first document is opened.
+    /// returns false if there was none to add, or if this build can't look for them
+    virtual bool RegisterSystemFonts(const lString8Collection& /*exceptFaces*/) {
+        return false;
+    }
     /// registers font by name and face
     virtual bool RegisterExternalFont(int /*documentId*/, lString32 /*name*/, lString8 /*face*/, bool /*bold*/, bool /*italic*/) {
         return false;

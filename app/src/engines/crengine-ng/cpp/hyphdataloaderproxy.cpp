@@ -27,6 +27,7 @@
 
 #include "crengine-ng-jni.h"
 #include "crjnienv.h"
+#include "platform.h"
 
 HyphDataLoaderProxy::HyphDataLoaderProxy(JavaVM *jvm, jobject crebinding) :
         HyphDataLoader() {
@@ -36,7 +37,7 @@ HyphDataLoaderProxy::HyphDataLoaderProxy(JavaVM *jvm, jobject crebinding) :
     m_javaVM->GetEnv((void **) &penv, JNI_VERSION_1_6);
     if (nullptr == penv) {
         // caller thread is not attached yet
-        m_javaVM->AttachCurrentThread(&penv, nullptr);
+        attachCurrentThread(m_javaVM, &penv);
         attached = true;
     }
     m_creBinding = penv->NewGlobalRef(crebinding);
@@ -50,7 +51,7 @@ HyphDataLoaderProxy::~HyphDataLoaderProxy() {
     m_javaVM->GetEnv((void **) &penv, JNI_VERSION_1_6);
     if (nullptr == penv) {
         // caller thread is not attached yet
-        m_javaVM->AttachCurrentThread(&penv, nullptr);
+        attachCurrentThread(m_javaVM, &penv);
         attached = true;
     }
     penv->DeleteGlobalRef(m_creBinding);
@@ -64,7 +65,7 @@ LVStreamRef HyphDataLoaderProxy::loadData(lString32 code) {
     m_javaVM->GetEnv((void **) &penv, JNI_VERSION_1_6);
     if (nullptr == penv) {
         // caller thread is not attached yet
-        m_javaVM->AttachCurrentThread(&penv, nullptr);
+        attachCurrentThread(m_javaVM, &penv);
         attached = true;
     }
     LVStreamRef stream = LVStreamRef();

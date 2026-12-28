@@ -30,13 +30,13 @@
 
 #include <jni.h>
 
-#include <android/bitmap.h>
-
 class LVDrawBuf;
 
+/// Access to the memory of the pictures of the app, which are different objects on each platform
 class BitmapAccessorInterface {
 public:
-    virtual LVDrawBuf *lock(JNIEnv *env, jobject jbitmap) = 0;
+    /// target is the PixelTarget, jbitmap its platformObject. Null if it can't be drawn into.
+    virtual LVDrawBuf *lock(JNIEnv *env, jobject target, jobject jbitmap) = 0;
 
     virtual void unlock(JNIEnv *env, jobject jbitmap, LVDrawBuf *buf) = 0;
 

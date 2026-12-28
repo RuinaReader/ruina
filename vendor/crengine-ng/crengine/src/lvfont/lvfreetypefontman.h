@@ -134,7 +134,8 @@ public:
         return _cache.length();
     }
 
-    bool initSystemFonts();
+    /// exceptFaces: see RegisterSystemFonts(). NULL to take all, and to choose fallback fonts too
+    bool initSystemFonts(const lString8Collection* exceptFaces = NULL);
 
     virtual ~LVFreeTypeFontManager();
 
@@ -175,6 +176,10 @@ public:
     virtual bool RegisterExternalFont(int documentId, lString32 name, lString8 family_name, bool bold, bool italic);
 
     virtual bool RegisterFont(lString8 name);
+
+    virtual bool RegisterSystemFonts(const lString8Collection& exceptFaces) {
+        return initSystemFonts(&exceptFaces);
+    }
 
     virtual bool Init(lString8 path, bool initSystemFonts_);
 
