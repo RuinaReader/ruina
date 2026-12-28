@@ -18,8 +18,6 @@
 
 package org.eu.nl.syu.yareader.library
 
-import android.content.Context
-import java.io.File
 import org.eu.nl.syu.yareader.db.MissingChange
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -29,21 +27,20 @@ import org.eu.nl.syu.yareader.models.BookInfo
  *
  * @param found all books that are in the library folder now
  */
-internal fun findMissingChanges(context: Context, books: Collection<BookInfo>, found: Set<BookAddress>): List<MissingChange> =
+internal fun findMissingChanges(storage: BookStorage, books: Collection<BookInfo>, found: Set<BookAddress>): List<MissingChange> =
     books.mapNotNull { book ->
         val address = book.fileInfo.address ?: return@mapNotNull null
-        val isListed = address.file in found
-        // Outside of that folder a file may only be out of reach: there it counts as lost if its own
-        // folder can be read. Looking again is slow, so it is only done for a book that would get lost now.
-        if (!isListed && address.isInLibrary && book.isFileMissing) return@mapNotNull null
-        if (!isListed && !address.isInLibrary && !book.isFileMissing && !isGoneFromItsFolder(address)) return@mapNotNull null
-        val isMissing = !isListed && !book.isBookFileExists(context)
-        val id = book.id
-        if (id == null || isMissing == book.isFileMissing) null else MissingChange(id, address.toText(), isMissing)
+        val id = book.id ?: return@mapNotNull null
+        val state = when {
+            address.file in found -> FileState.FOUND
+            // It has never had a file on this device
+            address.place is BookAddress.Place.Nowhere -> return@mapNotNull null
+            // Looking again is slow, so it is only done for a book that would get lost now
+            address.isInLibrary && book.isFileMissing -> return@mapNotNull null
+            else -> storage.find(address)
+        }
+        // What is only out of reach stays as it was
+        if (state == FileState.NO_ACCESS) return@mapNotNull null
+        val isMissing = state == FileState.NOT_THERE
+        if (isMissing == book.isFileMissing) null else MissingChange(id, address.toText(), isMissing)
     }
-
-private fun isGoneFromItsFolder(address: BookAddress): Boolean {
-    val place = address.place as? BookAddress.Place.OnDevice ?: return false
-    val file = File(place.path)
-    return !file.exists() && file.parentFile?.canRead() == true
-}

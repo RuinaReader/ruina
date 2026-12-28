@@ -138,7 +138,7 @@ class SyncFolderImporter(
 
     private suspend fun updateMissingBooks(found: Set<BookAddress>): Int {
         val books = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
-        return dbServiceAccessor.awaitRecordMissingBooks(findMissingChanges(context, books, found))
+        return dbServiceAccessor.awaitRecordMissingBooks(findMissingChanges(context.bookStorage, books, found))
     }
 
     private suspend fun importBook(
@@ -236,8 +236,8 @@ class SyncFolderImporter(
     }
 
     private fun isFileInPlace(book: BookInfo, found: Set<BookAddress>): Boolean {
-        val address = book.fileInfo.address
-        return if (address != null && address.isInLibrary) address.file in found else book.isBookFileExists(context)
+        val address = book.fileInfo.address ?: return false
+        return if (address.isInLibrary) address.file in found else context.bookStorage.find(address) == FileState.FOUND
     }
 
     companion object {
