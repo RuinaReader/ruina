@@ -18,7 +18,9 @@
 
 package org.eu.nl.syu.yareader.engine
 
+import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
@@ -29,6 +31,8 @@ import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.library.updateBookInfo
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
+import org.eu.nl.syu.yareader.reader.ReaderCommand
+import org.eu.nl.syu.yareader.testfolder.TestFolder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +91,42 @@ class LoadingTest {
         fromMemory.fileInfo.run {
             assertEquals(listOf("stream:/files/test.epub", "stream:/files", "test.epub"), listOf(pathNameWA, dirPath, fileName))
         }
+    }
+
+    /** As Android hands over the files of the library folder. The app closes its side as soon as the book is loaded. */
+    @Test
+    fun aFileThatAnotherAppHasOpened() {
+        val folder = TestFolder(InstrumentationRegistry.getInstrumentation().targetContext)
+        folder.make()
+        folder.write("files/test.epub", TestEngine.asset("books/test.epub"))
+        folder.write("files/pack.zip", zip("one.fb2" to fb2("One"), "two.fb2" to fb2("Two")))
+        withDocument { document ->
+            val file = TestEngine.book("test.epub")
+            assertTrue(document.loadDocument(file.path))
+            document.requestRender()
+            val expected = document.info(file.path)
+            val pages = document.getPositionProps(null)!!.pageCount
+
+            assertTrue(folder.open("files/test.epub").use { document.loadDocument(EngineInput.Opened(it.fd), "test.epub") })
+            document.requestRender()
+            val info = document.info("stream:/files/test.epub")
+            assertEquals(listOf(expected.title, expected.fileInfo.fingerprint, expected.fileInfo.size), listOf(info.title, info.fileInfo.fingerprint, info.fileInfo.size))
+            assertEquals(pages, document.getPositionProps(null)!!.pageCount)
+            // The picture is read from the file now
+            assertTrue((0 until 20).any { page ->
+                document.processCommand(ReaderCommand.DCMD_GO_PAGE, page)
+                (0 until 1900 step 20).any { document.getEmbeddedImage(540, it, BitmapAllocator()) != null }
+            })
+
+            assertTrue(folder.open("files/pack.zip").use { document.loadDocument(EngineInput.Opened(it.fd), "pack.zip", "two.fb2", true) })
+            assertEquals("Two", document.info("stream:/files/pack.zip").title)
+
+            // What can only be read from start to end is refused
+            val (reading, writing) = ParcelFileDescriptor.createPipe()
+            writing.close()
+            assertFalse(reading.use { document.loadDocument(EngineInput.Opened(it.fd), "test.epub") })
+        }
+        folder.forget()
     }
 
     @Test

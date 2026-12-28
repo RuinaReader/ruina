@@ -26,6 +26,7 @@
 #include "lvdocview_wrapper.h"
 #include "crengine-ng-jni.h"
 #include "crjni-accessors.h"
+#include "bookinput.h"
 #include "crjnienv.h"
 #include "jnigraphicslib.h"
 #include "lvdocview_wrapper_private.h"
@@ -155,23 +156,22 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_deleteLVDocView_1native(
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    loadDocument_native
- * Signature: (JLjava/lang/String;[BLjava/lang/String;Ljava/lang/String;Z)Z
+ * Signature: (JLjava/lang/String;[BILjava/lang/String;Ljava/lang/String;Z)Z
  *
- * Either jpath or jbytes is null.
+ * See openBookInput()
  */
 JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
     JNIEnv *env_, jobject _this, jlong instance, jstring jpath,
-    jbyteArray jbytes, jstring jname, jstring jentry, jboolean metadataOnly) {
+    jbyteArray jbytes, jint descriptor, jstring jname, jstring jentry,
+    jboolean metadataOnly) {
   CRJNIEnv env(env_);
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
   const lString32 path = env.fromJavaString(jpath);
   const lString32 name = env.fromJavaString(jname);
   const lString32 entry = env.fromJavaString(jentry);
-  LVStreamRef stream = jbytes != nullptr
-                           ? env.jbyteArrayToStream(jbytes)
-                           : LVOpenFileStream(path.c_str(), LVOM_READ);
+  LVStreamRef stream = openBookInput(env, jpath, jbytes, descriptor);
   if (stream.isNull())
     CRLog::error("Can't read %s", LCSTR(name));
 
@@ -184,7 +184,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
     auto *pdfView = new LVPdfViewWrapperPrivate();
     pdfView->resize(doc->GetWidth(), doc->GetHeight());
     // By its path a big file is read bit by bit
-    bool res = jbytes != nullptr || LVExtractFilename(path) != name
+    bool res = LVExtractFilename(path) != name
                    ? pdfView->loadDocument(stream, name)
                    : pdfView->loadDocument(path);
     if (!res) {
@@ -205,7 +205,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
   LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
   CRLog::info("Loading document %s %s", LCSTR(name), LCSTR(entry));
   bool res;
-  if (jbytes == nullptr && entry.empty() && readsFilesBesideIt(name) &&
+  if (entry.empty() && readsFilesBesideIt(name) &&
       LVExtractFilename(path) == name)
     // By path the engine looks at the whole folder, which is slow if it's big
     res = doc->LoadDocument(path.c_str(), metadataOnly != JNI_FALSE);

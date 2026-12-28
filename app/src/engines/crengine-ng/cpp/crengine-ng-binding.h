@@ -84,11 +84,11 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_initFontsFromDir_1native(
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    drawPdfCover_native
- * Signature: (Ljava/lang/String;[BLjava/lang/String;IILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
+ * Signature: (Ljava/lang/String;[BILjava/lang/String;IILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
  */
 JNIEXPORT jobject JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawPdfCover_1native(
-    JNIEnv *, jobject, jstring, jbyteArray, jstring, jint, jint, jobject);
+    JNIEnv *, jobject, jstring, jbyteArray, jint, jstring, jint, jint, jobject);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding

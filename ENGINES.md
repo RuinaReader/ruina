@@ -162,7 +162,7 @@ The others are only logged or do nothing.
 
 ### Files
 
-The app decides where a book is; the engine only gets its file or its bytes (`EngineInput`), the name of the file, and for an archive maybe the entry that is wanted. After loading it says in `getLoadedFile()` which entry it has opened and how big everything is. It must never put a path into `BookInfo`.
+The app decides where a book is; the engine only gets its file, its bytes, or the number of a file that is open already (`EngineInput`), the name of the file, and for an archive maybe the entry that is wanted. After loading it says in `getLoadedFile()` which entry it has opened and how big everything is. It must never put a path into `BookInfo`.
 
 ### Pictures
 

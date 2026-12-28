@@ -95,7 +95,7 @@ class LVDocViewWrapper : EngineDocument {
             return false
         }
         synchronized(mSyncObject) {
-            return loadDocument_native(mNativeDataPointer, input.path, input.bytes, name, entryInArchive, metadataOnly)
+            return loadDocument_native(mNativeDataPointer, input.path, input.bytes, input.descriptor, name, entryInArchive, metadataOnly)
         }
     }
 
@@ -808,6 +808,7 @@ class LVDocViewWrapper : EngineDocument {
         instance: Long,
         path: String?,
         bytes: ByteArray?,
+        descriptor: Int,
         name: String,
         entryInArchive: String?,
         metadataOnly: Boolean
@@ -944,3 +945,6 @@ internal val EngineInput.path: String?
 
 internal val EngineInput.bytes: ByteArray?
     get() = (this as? EngineInput.InMemory)?.bytes
+
+internal val EngineInput.descriptor: Int
+    get() = (this as? EngineInput.Opened)?.descriptor ?: -1

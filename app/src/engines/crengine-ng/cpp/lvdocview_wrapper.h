@@ -48,11 +48,11 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_deleteLVDocView_1native
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
  * Method:    loadDocument_native
- * Signature: (JLjava/lang/String;[BLjava/lang/String;Ljava/lang/String;Z)Z
+ * Signature: (JLjava/lang/String;[BILjava/lang/String;Ljava/lang/String;Z)Z
  */
 JNIEXPORT jboolean JNICALL
 Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native
-        (JNIEnv *, jobject, jlong, jstring, jbyteArray, jstring, jstring, jboolean);
+        (JNIEnv *, jobject, jlong, jstring, jbyteArray, jint, jstring, jstring, jboolean);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper

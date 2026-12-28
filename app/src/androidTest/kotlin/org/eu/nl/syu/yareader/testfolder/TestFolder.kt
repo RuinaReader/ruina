@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.testfolder
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import androidx.core.content.edit
 import androidx.documentfile.provider.DocumentFile
@@ -72,8 +73,9 @@ class TestFolder(private val context: Context) {
         if (it.isDirectory) files(it, "$path${it.name}/") else listOf("$path${it.name}")
     }
 
-    fun read(path: String): ByteArray {
-        val file = path.split('/').fold(root()) { folder, name -> folder.findFile(name)!! }
-        return context.contentResolver.openInputStream(file.uri)!!.use { it.readBytes() }
-    }
+    private fun find(path: String): Uri = path.split('/').fold(root()) { folder, name -> folder.findFile(name)!! }.uri
+
+    fun read(path: String): ByteArray = context.contentResolver.openInputStream(find(path))!!.use { it.readBytes() }
+
+    fun open(path: String): ParcelFileDescriptor = context.contentResolver.openFileDescriptor(find(path), "r")!!
 }

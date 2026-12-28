@@ -108,6 +108,12 @@ sealed interface EngineInput {
 
     /** HTML and Markdown can have their pictures in files beside it, if [file] has the name of the book. */
     class OnDisk(val file: File) : EngineInput
+
+    /**
+     * A file that is open already and has no path that the app may use, given by its number (file descriptor). It has to
+     * stay open until loading is done; an engine that goes on reading makes a duplicate.
+     */
+    class Opened(val descriptor: Int) : EngineInput
 }
 
 /** What the engine knows about the file of an open book. Where that file is, only the app knows. */

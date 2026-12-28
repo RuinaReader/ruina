@@ -77,6 +77,7 @@ set(SRC_LIST
         crengine-ng-binding.cpp
         crlog-jnibridge.cpp
         crjnienv.cpp
+        bookinput.cpp
         lvtocitem-binding.cpp
         jnigraphicslib.cpp
         lvcolordrawbufex.cpp

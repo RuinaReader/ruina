@@ -45,6 +45,7 @@
 
 #include "crengine-ng-jni.h"
 #include "crjni-accessors.h"
+#include "bookinput.h"
 #include "crjnienv.h"
 #include "crlog-jnibridge.h"
 #include "hyphdataloaderproxy.h"
@@ -221,12 +222,12 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_initFontsFromDir_1native(
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    drawPdfCover_native
- * Signature: (Ljava/lang/String;[BLjava/lang/String;IILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
+ * Signature: (Ljava/lang/String;[BILjava/lang/String;IILorg/eu/nl/syu/yareader/engine/PixelAllocator;)Lorg/eu/nl/syu/yareader/engine/PixelTarget;
  */
 JNIEXPORT jobject JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawPdfCover_1native(
-    JNIEnv *env_, jobject, jstring jpath, jbyteArray jbytes, jstring jname,
-    jint maxWidth, jint maxHeight, jobject allocator) {
+    JNIEnv *env_, jobject, jstring jpath, jbyteArray jbytes, jint descriptor,
+    jstring jname, jint maxWidth, jint maxHeight, jobject allocator) {
   CRJNIEnv env(env_);
   int width = maxWidth > 0 ? maxWidth : 300;
   int height = maxHeight > 0 ? maxHeight : 450;
@@ -234,9 +235,10 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawPdfCover_1native(
 
   LVPdfView pdfView;
   pdfView.Resize(width, height);
-  bool res = jbytes != nullptr
-                 ? pdfView.LoadDocument(env.jbyteArrayToStream(jbytes), name)
-                 : pdfView.LoadDocument(env.fromJavaString(jpath));
+  bool res = jpath != nullptr
+                 ? pdfView.LoadDocument(env.fromJavaString(jpath))
+                 : pdfView.LoadDocument(
+                       openBookInput(env, nullptr, jbytes, descriptor), name);
   if (!res) {
     CRLog::warn("drawPdfCover_native(): failed to load PDF %s",
                 LCSTR(name));
@@ -252,7 +254,7 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawPdfCover_1native(
 #else
 JNIEXPORT jobject JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawPdfCover_1native(
-    JNIEnv *, jobject, jstring, jbyteArray, jstring, jint, jint, jobject) {
+    JNIEnv *, jobject, jstring, jbyteArray, jint, jstring, jint, jint, jobject) {
   return nullptr;
 }
 #endif

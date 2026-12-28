@@ -179,7 +179,7 @@ class CREngineNGBinding : ReaderEngine {
     override fun drawPdfCover(input: EngineInput, name: String, maxWidth: Int, maxHeight: Int, allocator: PixelAllocator): PixelTarget? {
         BackgroundThread.ensureBackground()
         synchronized(mSyncObject) {
-            return drawPdfCover_native(input.path, input.bytes, name, maxWidth, maxHeight, allocator)
+            return drawPdfCover_native(input.path, input.bytes, input.descriptor, name, maxWidth, maxHeight, allocator)
         }
     }
 
@@ -259,6 +259,7 @@ class CREngineNGBinding : ReaderEngine {
     private external fun drawPdfCover_native(
         path: String?,
         bytes: ByteArray?,
+        descriptor: Int,
         name: String,
         maxWidth: Int,
         maxHeight: Int,
