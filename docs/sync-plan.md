@@ -47,16 +47,37 @@ Suggestion: iroh's public relays while we try it out, then our own on Cloudflare
 
 ### Tried on 28 December 2026
 
-Version 2.0.0, two programs on the same computer, 2 to 8 MB of random data. This says that the library does what we need, not yet how it behaves on phones and between real networks.
+With version 2.0.0 and a small test app on a phone (Android 17) and a sleeping tablet (Android 11), 1 MB of random data each time, already with our own encryption on top:
 
-- **All servers off:** connected in 0.1 seconds, 8 MB in 0.6 seconds, contents identical.
-- **Only the key and the meeting point known,** as after scanning a code far away: met at the public relay in 0.3 seconds, then changed to a direct connection by itself.
-- **A wrong key:** refused.
+| Phone is on | Way | Connected after | 1 MB took |
+|---|---|---|---|
+| the same Wi-Fi | no servers | 0.03 to 0.2 s | 0.3 to 0.5 s |
+| the same Wi-Fi | only the key known | 0.7 s the first time, then under 0.1 s | 0.3 to 0.4 s |
+| mobile data | first time, still through the meeting point | 0.3 s | 14 s |
+| mobile data | from then on directly | 0.1 to 0.4 s | 0.5 to 0.6 s |
+
+- **Every connection from mobile data became direct**, the first one after 15 seconds at most. That is one mobile network and one Wi-Fi, so it doesn't say how it is everywhere.
+- The slow first megabyte shows the limit of the public relays. Reading status is far smaller, but a book should wait a moment for the direct connection.
+- **A wrong code was refused** by our own encryption, although iroh had let the connection through.
+- The servers of iroh sometimes appear as unknown visitors: they answer when a device asks for its public address. They were refused, but the app must not stop listening because of that.
 
 Good to know:
 
 - There is a ready package for Android 7 and newer. It adds about 6 MB to the download. Ruina still supports Android 6: such devices would keep the way with Syncthing.
 - Searching the local network isn't part of the Kotlin package, so we do that with Android and hand over the address.
+
+## Two layers of encryption
+
+iroh encrypts everything from device to device. We don't want to rely on that alone, so Ruina encrypts everything itself before iroh gets it:
+
+- **The secret is in the QR code** and goes from one screen to the other camera. Neither iroh nor a meeting point ever sees it.
+- Together with a key that is new for each connection, it makes the keys for everything that is sent: books, reading status, and also the names of files. Somebody who records a connection today and finds the secret later still can't read it.
+- If anything was changed on the way, or if the other side doesn't have the secret, the connection ends before the first book.
+- Proven methods from a well-known library (for example Google's Tink: AES-256-GCM), nothing invented by us, and tests that check that only encrypted data leaves Ruina.
+
+**What this can't hide:** that two devices are connected, from which addresses, and how much they send. At home, nobody else sees that either.
+
+**What this can't protect from:** the library itself, because it runs inside the app. So we use one fixed version whose checksum is checked at every build, read what changed before we update it, and can build it from its source ourselves, which is open.
 
 ## Connecting two devices safely
 
@@ -72,6 +93,7 @@ Whoever has the code must not get the library just like that. So:
 Both devices have to be reachable at the same time. You put the phone down and pick up the tablet, and by then Android may have put Ruina to sleep on the phone.
 
 - Ruina goes on for a few minutes after it was left. Reading status is sent in a moment, so this alone may be enough most of the time.
+- For more than that, Ruina has to show a permanent notification, as Syncthing does. Tried on a tablet with Android 11: about two minutes after the screen went off an ordinary app has no network any more. With such a notification it could still be reached. It has to be a choice, off by default.
 - The page always says when two devices last met, so that nobody relies on an old state.
 - The desktop version can be the device that is always there and passes everything on.
 
@@ -107,7 +129,7 @@ With direct sync most people don't need it, so it is **not planned** for now. If
 
 ## Steps
 
-1. **Try it on real devices:** a small test app on two of them, one on Wi-Fi and one on mobile data. Does it connect, how fast, what does it cost in battery, and does it work without iroh's servers?
+1. ~~Try it on real devices~~ Done, see above. Still open: what it costs in battery, and a meeting point of our own.
 2. Put an interface between sync and what carries the files. The shared folder is the first one behind it; nothing changes for users.
 3. Connect with a QR code and exchange the reading status.
 4. The page with the devices.
