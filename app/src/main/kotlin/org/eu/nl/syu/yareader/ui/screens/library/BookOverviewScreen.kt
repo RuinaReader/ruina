@@ -90,7 +90,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -111,12 +110,11 @@ import org.eu.nl.syu.yareader.library.BookDecryptOutcome
 import org.eu.nl.syu.yareader.library.DecryptFailure
 import org.eu.nl.syu.yareader.library.canDecryptBooks
 import org.eu.nl.syu.yareader.library.decryptLibraryBook
-import org.eu.nl.syu.yareader.library.getReadableUri
+import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
@@ -682,12 +680,10 @@ private suspend fun loadChapters(context: android.content.Context, book: BookInf
             val wrapper = ReaderEngines.active.createDocument()
             wrapper.createDocView()
             try {
-                val path = book.fileInfo.pathNameWA ?: run {
-                    deferred.complete(emptyList())
-                    return@Runnable
-                }
-                overviewLog.info("loadChapters path=$path")
-                val loaded = loadOverviewMetadata(wrapper, context, book.fileInfo, path)
+                val address = book.fileInfo.address
+                overviewLog.info("loadChapters address=$address")
+                val loaded = address != null &&
+                    context.bookStorage.read(address) { wrapper.loadDocument(it, address, metadataOnly = true) } == true
                 if (!loaded) {
                     deferred.complete(emptyList())
                     return@Runnable
@@ -703,24 +699,6 @@ private suspend fun loadChapters(context: android.content.Context, book: BookInf
         }
     })
     return deferred.await()
-}
-
-private fun loadOverviewMetadata(
-    wrapper: EngineDocument,
-    context: android.content.Context,
-    fileInfo: FileInfo,
-    path: String
-): Boolean {
-    val uri = fileInfo.getReadableUri(context) ?: path.toUri()
-    return when (uri.scheme) {
-        "content" -> {
-            val stream = context.contentResolver.openInputStream(uri) ?: return false
-            stream.use {
-                wrapper.loadDocument(it.readBytes(), uri.lastPathSegment ?: "book_overview", metadataOnly = true)
-            }
-        }
-        else -> wrapper.loadDocument(path, metadataOnly = true)
-    }
 }
 
 private fun flattenToc(root: DocumentTOCItem): List<BookOverviewChapterUi> {

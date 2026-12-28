@@ -41,17 +41,21 @@ fun EngineDocument.loadDocument(address: String, metadataOnly: Boolean = false):
 fun EngineDocument.loadDocument(data: ByteArray, address: String, metadataOnly: Boolean = false): Boolean =
     loadDocument(EngineInput.InMemory(data), address.substringAfterLast('/'), null, metadataOnly)
 
+/** Opens a book of [address] that [BookStorage] has given. */
+fun EngineDocument.loadDocument(book: BookHandle, address: BookAddress, metadataOnly: Boolean = false): Boolean =
+    loadDocument(book.forEngine(), book.name, address.entryToOpen, metadataOnly)
+
+/** In an archive of the library folder there is only one book for the app: the one that the engine chooses by itself. */
+internal val BookAddress.entryToOpen: String? get() = if (isInLibrary) null else entryInArchive
+
 /** Fills in what the engine has found in the book, and where that is. */
 fun EngineDocument.updateBookInfo(info: BookInfo, address: String, genres: GenresCollection? = null) {
     updateBookInfo(info, genres)
     getLoadedFile()?.let { info.fileInfo.setLoaded(address, it) }
 }
 
-fun ReaderEngine.getBookCoverData(address: String): ByteArray? {
-    val book = BookAddress.parse(address)
-    val file = File(book.file.toText())
-    return getBookCoverData(EngineInput.OnDisk(file), file.name, book.entryInArchive)
-}
+fun ReaderEngine.getBookCoverData(book: BookHandle, address: BookAddress): ByteArray? =
+    getBookCoverData(book.forEngine(), book.name, address.entryToOpen)
 
 internal fun FileInfo.setLoaded(address: String, file: LoadedFile) {
     val entry = file.entryInArchive

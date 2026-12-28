@@ -19,7 +19,6 @@
 package org.eu.nl.syu.yareader.library
 
 import android.content.Context
-import android.net.Uri
 import java.io.File
 import java.io.RandomAccessFile
 import kotlinx.coroutines.flow.first
@@ -313,16 +312,12 @@ private inline fun <T> withTempFiles(context: Context, body: (input: File, outpu
 }
 
 private fun copyBookTo(context: Context, book: BookInfo, destination: File): Boolean {
-    val uri: Uri = book.fileInfo.getReadableUri(context) ?: return false
-    return try {
-        val stream = if (uri.scheme == "file") File(uri.path.orEmpty()).inputStream()
-        else context.contentResolver.openInputStream(uri) ?: return false
-        stream.use { source -> destination.outputStream().use { source.copyTo(it) } }
-        destination.length() > 0
-    } catch (e: Exception) {
-        log.error("cannot read '${book.fileInfo.pathNameWA}'", e)
-        false
-    }
+    val address = book.fileInfo.address ?: return false
+    // An extension would get the whole archive, and the book would take its place
+    if (address.entryInArchive != null && !address.isInLibrary) return false
+    return context.bookStorage.read(address) { opened ->
+        opened.stream().use { source -> destination.outputStream().use { source.copyTo(it) } }
+    }.let { it != null && it > 0 }
 }
 
 /**

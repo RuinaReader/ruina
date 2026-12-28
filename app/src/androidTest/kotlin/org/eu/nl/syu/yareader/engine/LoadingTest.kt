@@ -26,9 +26,11 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.eu.nl.syu.yareader.image.BitmapAllocator
+import org.eu.nl.syu.yareader.library.PlainFile
 import org.eu.nl.syu.yareader.library.getBookCoverData
 import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.library.updateBookInfo
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.reader.ReaderCommand
@@ -199,11 +201,13 @@ class LoadingTest {
         val plain = TestEngine.file("cover.fb2", book)
         val packed = TestEngine.file("covers.zip", zip("no.fb2" to fb2("No"), "cover.fb2" to book))
         TestEngine.run {
-            assertArrayEquals(png, TestEngine.engine.getBookCoverData(plain.path))
-            assertArrayEquals(png, TestEngine.engine.getBookCoverData("${packed.path}@/cover.fb2"))
+            fun cover(address: String) = BookAddress.parse(address).let { book ->
+                PlainFile(File(book.file.toText())).use { TestEngine.engine.getBookCoverData(it, book) }
+            }
+            assertArrayEquals(png, cover(plain.path))
+            assertArrayEquals(png, cover("${packed.path}@/cover.fb2"))
             assertArrayEquals(png, TestEngine.engine.getBookCoverData(EngineInput.InMemory(book), "cover.fb2", null))
-            assertNull(TestEngine.engine.getBookCoverData("${packed.path}@/no.fb2"))
-            assertNull(TestEngine.engine.getBookCoverData(File("/nowhere.fb2").path))
+            assertNull(cover("${packed.path}@/no.fb2"))
         }
     }
 }

@@ -27,7 +27,6 @@ package org.eu.nl.syu.yareader.image
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -39,20 +38,15 @@ import android.util.LruCache
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.engine.EngineInput
 import org.eu.nl.syu.yareader.engine.ReaderEngine
+import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.library.getBookCoverData
-import org.eu.nl.syu.yareader.library.getReadableUri
-import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.db.awaitLoadSeriesPicture
 import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
@@ -375,57 +369,11 @@ class BookCoverManager(
         maxWidth: Int,
         maxHeight: Int
     ): ByteArray? {
-        val pathName = bookInfo.fileInfo.pathNameWA ?: return null
-        if (BookAddress.parse(pathName).place is BookAddress.Place.OnDevice && !pathName.contains("://")) {
-            var imgData = engine.getBookCoverData(pathName)
-            if (imgData == null && pathName.lowercase().endsWith(".pdf") && engine.isPdfSupportEnabled()) {
-                val pdfBitmap = engine.drawPdfCover(EngineInput.OnDisk(File(pathName)), File(pathName).name, maxWidth, maxHeight, BitmapAllocator())?.bitmap
-                if (pdfBitmap != null)
-                    imgData = bitmapToPng(pdfBitmap)
-            }
-            return imgData
-        }
-
-        val uri = bookInfo.fileInfo.getReadableUri(context) ?: return null
-        val tmpFile = if (uri.scheme == "file") {
-            uri.path?.let { File(it) }
-        } else {
-            copyUriToTempFile(uri, bookInfo.fileInfo.fileName ?: "cover_source")
-        }
-        tmpFile ?: return null
-
-        try {
-            var imgData = engine.getBookCoverData(tmpFile.absolutePath)
-            if (imgData == null && tmpFile.name.lowercase().endsWith(".pdf") && engine.isPdfSupportEnabled()) {
-                val pdfBitmap = engine.drawPdfCover(EngineInput.OnDisk(tmpFile), tmpFile.name, maxWidth, maxHeight, BitmapAllocator())?.bitmap
-                if (pdfBitmap != null)
-                    imgData = bitmapToPng(pdfBitmap)
-            }
-            return imgData
-        } finally {
-            if (uri.scheme != "file") {
-                try {
-                    tmpFile.delete()
-                } catch (_: Exception) {
-                }
-            }
-        }
-    }
-
-    private fun copyUriToTempFile(uri: Uri, fileNameHint: String): File? {
-        val safeName = fileNameHint.replace('/', '_').replace('\\', '_')
-        val outFile = File(context.cacheDir, "cover_${Utils.timeStamp()}_${safeName}")
-        return try {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(outFile).use { output ->
-                    input.copyTo(output)
-                }
-            } ?: return null
-            outFile
-        } catch (e: Exception) {
-            log.error("Failed to copy cover source to temp file: $e")
-            outFile.delete()
-            null
+        val address = bookInfo.fileInfo.address ?: return null
+        return context.bookStorage.read(address) { book ->
+            engine.getBookCoverData(book, address) ?: if (book.name.endsWith(".pdf", ignoreCase = true) && engine.isPdfSupportEnabled())
+                engine.drawPdfCover(book.forEngine(), book.name, maxWidth, maxHeight, BitmapAllocator())?.bitmap?.let(::bitmapToPng)
+            else null
         }
     }
 

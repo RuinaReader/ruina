@@ -1262,7 +1262,7 @@ class LibraryProcessingService : AbstractService("library") {
                         .map { item ->
                             DecryptCandidate(
                                 key = item.fileName,
-                                detect = { detectEncryption(applicationContext, item.fileName) },
+                                detect = { detectEncryption(applicationContext, BookAddress.parse(item.fileName)) },
                                 read = { Utils.readFromFile(File(item.fileName)) }
                             )
                         }
@@ -1294,7 +1294,7 @@ class LibraryProcessingService : AbstractService("library") {
                                 if (pattern.matcher(basename).matches())
                                     item.status = LibraryProcessingBinder.ItemStatus.Excluded
                             }
-                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.fileName) else null
+                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, BookAddress.parse(item.fileName)) else null
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
                                 log.debug("Trying to open file ${item.fileName}")

@@ -20,15 +20,8 @@ package org.eu.nl.syu.yareader.library
 
 import android.content.Context
 import android.net.Uri
-import androidx.core.net.toUri
-import java.io.File
-import java.io.FileInputStream
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
@@ -36,10 +29,7 @@ import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
-import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.settings.PropNames
-
-private val log = SRLog.create("encryption")
 
 /**
  * Whether the user wants encrypted books left out of the library. Only offered when no
@@ -73,40 +63,15 @@ internal fun shouldAutoDecryptBooks(context: Context): Boolean =
 internal fun BookInfo.detectEncryption(context: Context): BookEncryption? {
     // Other kinds of books are never encrypted
     if (format != DocumentFormat.EPUB && format != DocumentFormat.PDB && format != DocumentFormat.NONE) return BookEncryption.None
-    return detectEncryption(context, fileInfo.pathNameWA ?: return null)
+    return detectEncryption(context, fileInfo.address ?: return null)
 }
 
-/** @param path as the library stores it, or the address of a file. The book may be inside an archive. */
-internal fun detectEncryption(context: Context, path: String): BookEncryption? {
-    val address = BookAddress.parse(path)
-    val file = address.file.toText()
-    val uri = if (file.contains("://")) file.toUri() else FileInfo(file).getReadableUri(context)
-    return detectEncryption(context, uri ?: return null, address.entryInArchive)
-}
+/** The book may be inside an archive. */
+internal fun detectEncryption(context: Context, address: BookAddress): BookEncryption? =
+    context.bookStorage.read(address) { EncryptionDetector.detect(it.parts(), address.entryInArchive) }
 
-internal fun detectEncryption(context: Context, uri: Uri, entry: String? = null): BookEncryption? = try {
-    if (uri.scheme == "file") {
-        FileInputStream(File(uri.path.orEmpty())).use { detect(it.channel, entry) }
-    } else {
-        context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-            // Not every app gives a real file: what can only be read from start to end has no size
-            if (descriptor.statSize > 0) FileInputStream(descriptor.fileDescriptor).use { detect(it.channel, entry) }
-            else AndroidUtils.readFromUri(context.contentResolver, uri)?.let { EncryptionDetector.detect(ByteSource(it), entry) }
-        }
-    }
-} catch (e: Exception) {
-    log.error("cannot check whether '$uri' is encrypted: $e")
-    null
-} catch (_: OutOfMemoryError) {
-    log.error("cannot check whether '$uri' is encrypted: it is too big for the memory of this device")
-    null
-}
-
-private fun detect(channel: FileChannel, entry: String?): BookEncryption? = EncryptionDetector.detect(
-    ByteSource(channel.size()) { offset, count ->
-        val buffer = ByteBuffer.allocate(count)
-        while (buffer.hasRemaining() && channel.read(buffer, offset + buffer.position()) > 0) Unit
-        if (buffer.hasRemaining()) null else buffer.array()
-    },
-    entry
+/** A file that isn't in the library yet. */
+internal fun detectEncryption(context: Context, uri: Uri): BookEncryption? = detectEncryption(
+    context,
+    if (uri.scheme == "file") BookAddress(BookAddress.Place.OnDevice(uri.path.orEmpty())) else BookAddress(BookAddress.Place.FromOutside(uri.toString()))
 )

@@ -2583,8 +2583,7 @@ open class LibraryActivity : AppCompatActivity() {
             return
         }
         lifecycleScope.launch {
-            val path = normalizeReaderRoutePath(route.filePath)
-            val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, path) }
+            val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, addressOfRoute(route.filePath)) }
             // The reader may have been closed, or asked for another book, in the meantime
             if (mRouteReaderView !== readerView || mReaderRouteState.value?.filePath != route.filePath) return@launch
             if (encryption != null && encryption.isEncrypted) {
