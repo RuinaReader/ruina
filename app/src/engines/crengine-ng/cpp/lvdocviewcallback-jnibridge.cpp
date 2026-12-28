@@ -89,9 +89,11 @@ LVDocViewCallbackJNIBridge::~LVDocViewCallbackJNIBridge() {
 
 void LVDocViewCallbackJNIBridge::OnLoadFileStart(lString32 filename) {
     CRLog::info("DocViewCallback::OnLoadFileStart() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileStart)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileStart) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onLoadFileStart,
                               m_env.toJavaString(filename));
+        m_env.clearException("onLoadFileStart");
+    }
 }
 
 void LVDocViewCallbackJNIBridge::OnLoadFileFormatDetected(doc_format_t fileFormat) {
@@ -108,7 +110,7 @@ void LVDocViewCallbackJNIBridge::OnLoadFileFormatDetected(doc_format_t fileForma
         }
         auto css = (jstring) m_env->CallObjectMethod(m_callbackObj,
                                                      m_methodID_onLoadFileFormatDetected, jFormat);
-        if (nullptr != css) {
+        if (!m_env.clearException("onLoadFileFormatDetected") && nullptr != css) {
             lString32 s = m_env.fromJavaString(css);
             CRLog::info("OnLoadFileFormatDetected: setting CSS for format %d", (int) fileFormat);
             m_docview->setStyleSheet(UnicodeToUtf8(s));
@@ -118,51 +120,67 @@ void LVDocViewCallbackJNIBridge::OnLoadFileFormatDetected(doc_format_t fileForma
 
 void LVDocViewCallbackJNIBridge::OnLoadFileEnd() {
     CRLog::info("DocViewCallback::OnLoadFileEnd() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileEnd)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileEnd) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onLoadFileEnd);
+        m_env.clearException("onLoadFileEnd");
+    }
 }
 
 void LVDocViewCallbackJNIBridge::OnLoadFileFirstPagesReady() {
     CRLog::info("DocViewCallback::OnLoadFileFirstPagesReady() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileFirstPagesReady)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileFirstPagesReady) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onLoadFileFirstPagesReady);
+        m_env.clearException("onLoadFileFirstPagesReady");
+    }
 }
 
 void LVDocViewCallbackJNIBridge::OnLoadFileProgress(int percent) {
     CRLog::info("DocViewCallback::OnLoadFileProgress() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileProgress)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileProgress) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onLoadFileProgress, (jint) percent);
+        m_env.clearException("onLoadFileProgress");
+    }
 }
 
 void LVDocViewCallbackJNIBridge::OnFormatStart() {
     CRLog::info("DocViewCallback::OnFormatStart() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onFormatStart)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onFormatStart) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onFormatStart);
+        m_env.clearException("onFormatStart");
+    }
 }
 
 void LVDocViewCallbackJNIBridge::OnFormatEnd() {
     CRLog::info("DocViewCallback::OnFormatEnd() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onFormatEnd)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onFormatEnd) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onFormatEnd);
+        m_env.clearException("onFormatEnd");
+    }
 }
 
 void LVDocViewCallbackJNIBridge::OnFormatProgress(int percent) {
     CRLog::info("DocViewCallback::OnFormatProgress() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onFormatProgress)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onFormatProgress) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onFormatProgress, (jint) percent);
+        m_env.clearException("onFormatProgress");
+    }
 }
 
 void LVDocViewCallbackJNIBridge::OnExportProgress(int percent) {
     CRLog::info("DocViewCallback::OnExportProgress() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onExportProgress)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onExportProgress) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onExportProgress, (jint) percent);
+        m_env.clearException("onExportProgress");
+    }
 }
 
 void LVDocViewCallbackJNIBridge::OnLoadFileError(lString32 message) {
     CRLog::info("DocViewCallback::OnLoadFileError() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileError)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onLoadFileError) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onLoadFileError,
                               m_env.toJavaString(message));
+        m_env.clearException("onLoadFileError");
+    }
 }
 
 void LVDocViewCallbackJNIBridge::OnExternalLink(lString32 url, ldomNode *node) {
@@ -171,18 +189,24 @@ void LVDocViewCallbackJNIBridge::OnExternalLink(lString32 url, ldomNode *node) {
         lString32 path = ldomXPointer(node, 0).toString();
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onExternalLink, m_env.toJavaString(url),
                               m_env.toJavaString(path));
+        m_env.clearException("onExternalLink");
     }
 }
 
 void LVDocViewCallbackJNIBridge::OnImageCacheClear() {
     CRLog::info("DocViewCallback::OnImageCacheClear() called");
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onImageCacheClear)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onImageCacheClear) {
         m_env->CallVoidMethod(m_callbackObj, m_methodID_onImageCacheClear);
+        m_env.clearException("onImageCacheClear");
+    }
 }
 
 bool LVDocViewCallbackJNIBridge::OnRequestReload() {
     bool res = false;
-    if (nullptr != m_callbackObj && nullptr != m_methodID_onRequestReload)
+    if (nullptr != m_callbackObj && nullptr != m_methodID_onRequestReload) {
         res = m_env->CallBooleanMethod(m_callbackObj, m_methodID_onRequestReload);
+        if (m_env.clearException("onRequestReload"))
+            res = false;
+    }
     return res;
 }

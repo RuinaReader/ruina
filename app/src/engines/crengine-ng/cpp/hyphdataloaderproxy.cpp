@@ -78,7 +78,8 @@ LVStreamRef HyphDataLoaderProxy::loadData(lString32 code) {
             jstring jcode = env.toJavaString(code);
             auto data = (jbyteArray) penv->CallObjectMethod(m_creBinding, mid_loadHyphDictData,
                                                             jcode);
-            stream = env.jbyteArrayToStream(data);
+            if (!env.clearException("loadHyphDictData"))
+                stream = env.jbyteArrayToStream(data);
         }
     }
     if (attached)
