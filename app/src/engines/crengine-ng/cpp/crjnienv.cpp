@@ -34,8 +34,7 @@
 #include <lvtocitem.h>
 
 #include <limits>
-
-uint8_t CRJNIEnv::sdk_int = 0;
+#include <vector>
 
 bool CRJNIEnv::clearException(const char *where) {
   jthrowable exception = env->ExceptionOccurred();
@@ -58,28 +57,43 @@ bool CRJNIEnv::clearException(const char *where) {
   return true;
 }
 
+// Texts go as UTF-16, which is what Kotlin has. The UTF-8 of JNI is a dialect of
+// its own: it differs between Java and Android, and between versions of Android.
+
 lString32 CRJNIEnv::fromJavaString(jstring str) {
   if (!str)
     return lString32::empty_str;
-  jboolean iscopy;
-  const char *s = env->GetStringUTFChars(str, &iscopy);
+  const jsize length = env->GetStringLength(str);
+  std::vector<jchar> chars(length);
+  env->GetStringRegion(str, 0, length, chars.data());
   lString32 res;
-  if (CRJNIEnv::sdk_int >= __ANDROID_API_M__)
-    res = Utf8ToUnicode(s);
-  else
-    res = Wtf8ToUnicode(s);
-  env->ReleaseStringUTFChars(str, s);
+  res.reserve(length);
+  for (jsize i = 0; i < length; i++) {
+    lChar32 ch = chars[i];
+    // Half of a pair without the other one stays as it is
+    if ((ch & 0xFC00) == 0xD800 && i + 1 < length &&
+        (chars[i + 1] & 0xFC00) == 0xDC00)
+      ch = 0x10000 + ((ch & 0x3FF) << 10) + (chars[++i] & 0x3FF);
+    res.append(1, ch);
+  }
   return res;
 }
 
 jstring CRJNIEnv::toJavaString(const lString32 &str) {
-  if (CRJNIEnv::sdk_int >= __ANDROID_API_M__)
-    return env->NewStringUTF(UnicodeToUtf8(str).c_str());
-  // To support 4-byte UTF-8 sequence on Android older that 6.0 (API 23),
-  // we encode characters with codes >= 0x10000 to WTF-8.
-  // Otherwise, we have crash with following message:
-  //   "input is not valid Modified UTF-8: illegal start byte 0xf0"
-  return env->NewStringUTF(UnicodeToWtf8(str).c_str());
+  std::vector<jchar> chars;
+  chars.reserve(str.length() + 1);
+  for (int i = 0; i < str.length(); i++) {
+    const lUInt32 ch = str[i];
+    if (ch < 0x10000) {
+      chars.push_back((jchar)ch);
+    } else if (ch <= 0x10FFFF) {
+      chars.push_back((jchar)(0xD800 + ((ch - 0x10000) >> 10)));
+      chars.push_back((jchar)(0xDC00 + ((ch - 0x10000) & 0x3FF)));
+    } else {
+      chars.push_back(0xFFFD); // no character at all, from a damaged book
+    }
+  }
+  return env->NewString(chars.data(), (jsize)chars.size());
 }
 
 lInt64 CRJNIEnv::fromJavaLong(jobject value) {

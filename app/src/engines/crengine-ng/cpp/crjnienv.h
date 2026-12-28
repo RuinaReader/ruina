@@ -82,8 +82,6 @@ public:
 
     bool updateBookInfo(jobject jbookinfo, LVDocView *docview);
 
-public:
-    static uint8_t sdk_int;
 protected:
     JNIEnv *env;
 };

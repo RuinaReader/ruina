@@ -49,11 +49,14 @@ class EngineTest {
     @Test
     fun allLettersSurviveTheWayThereAndBack() = withDocument { document ->
         document.createDefaultDocument("", "")
-        val samples = listOf("abc", "Маяк", "a😀b", "👍🏽", "x\uDBFF\uDFFDy", "𝔘𝔫𝔦", "a\uD83Db", "a\uDE00b", "a\uFFFFb", "")
+        val samples = listOf("abc", "Маяк", "a😀b", "👍🏽", "x\uDBFF\uDFFDy", "𝔘𝔫𝔦", "a\uD83Db", "a\uDE00b", "a\uFFFFb", "", "x".repeat(100_000) + "😀")
         for (sample in samples) {
             document.applySettings(Properties().apply { setProperty("test", sample) })
             assertEquals(sample, Properties().also { document.getSettings(it) }.getProperty("test"))
         }
+        // In the engine such a character ends the text, as it always has
+        document.applySettings(Properties().apply { setProperty("test", "a\u0000b") })
+        assertEquals("a", Properties().also { document.getSettings(it) }.getProperty("test"))
     }
 
     @Test

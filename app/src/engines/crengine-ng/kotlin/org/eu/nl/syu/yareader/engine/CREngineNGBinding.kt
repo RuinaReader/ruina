@@ -25,7 +25,6 @@
 
 package org.eu.nl.syu.yareader.engine
 
-import android.os.Build
 import java.io.File
 import java.util.regex.Pattern
 import java.util.zip.ZipEntry
@@ -245,7 +244,7 @@ class CREngineNGBinding : ReaderEngine {
         setLogLevel_native(level)
     }
 
-    private external fun engineInit_native(sdk_int: Int, logLevel: Int, systemFontDir: String?)
+    private external fun engineInit_native(logLevel: Int, systemFontDir: String?)
     private external fun engineCleanup_native()
     private external fun setLogLevel_native(level: Int)
     private external fun setCacheDir_native(path: String, size: Long): Boolean
@@ -432,6 +431,6 @@ class CREngineNGBinding : ReaderEngine {
     }
 
     init {
-        engineInit_native(Build.VERSION.SDK_INT, ProgramLogging.currentEngineLevel().engineLevel, systemFontDir)
+        engineInit_native(ProgramLogging.currentEngineLevel().engineLevel, systemFontDir)
     }
 }
