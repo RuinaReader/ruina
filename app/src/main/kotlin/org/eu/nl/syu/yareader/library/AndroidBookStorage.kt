@@ -20,26 +20,46 @@ package org.eu.nl.syu.yareader.library
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import java.io.File
 import org.eu.nl.syu.yareader.core.AndroidUtils
 
 /** The files of the books on Android. */
-val Context.bookStorage: BookStorage
-    get() {
-        val context = applicationContext ?: this
-        return BookStorage(
-            ownFolder = context.getDir("books", Context.MODE_PRIVATE),
-            library = { SyncFolder.uri(context)?.let { folderAt(context, it) } },
-            outside = { address ->
-                val uri = Uri.parse(address)
-                OpenDocument(context.contentResolver, uri, uri.lastPathSegment?.substringAfterLast('/') ?: "book")
-            },
-            mayLookAt = { file -> isOfTheApp(context, file) || AndroidUtils.checkStoragePermissions(context) },
-        )
-    }
+val Context.bookStorage: BookStorage get() = bookStorageWith { SyncFolder.uri(it) }
 
-private fun folderAt(context: Context, uri: Uri): FolderAccess =
-    if (uri.scheme == "file") PlainFolder(File(uri.path.orEmpty())) else DocumentFolder(context.contentResolver, uri)
+/** As [bookStorage], but with this library folder, also if the user chooses another one in the meantime. */
+fun Context.bookStorageIn(folder: Uri): BookStorage = bookStorageWith { folder }
+
+private fun Context.bookStorageWith(folder: (Context) -> Uri?): BookStorage {
+    val context = applicationContext ?: this
+    return BookStorage(
+        ownFolder = context.getDir("books", Context.MODE_PRIVATE),
+        library = { folder(context)?.let { folderAt(context, it) } },
+        outside = { address ->
+            val uri = Uri.parse(address)
+            OpenDocument(context.contentResolver, uri, nameOf(context, uri))
+        },
+        mayLookAt = { file -> isOfTheApp(context, file) || AndroidUtils.checkStoragePermissions(context) },
+    )
+}
+
+/** By its path, if the app may write there: then a file is moved without a copy. That is not so on a card before Android 11. */
+private fun folderAt(context: Context, uri: Uri): FolderAccess {
+    if (uri.scheme == "file") return PlainFolder(File(uri.path.orEmpty()))
+    val path = SyncFolder.path(context, uri)
+    return if (path != null && path.canWrite()) PlainFolder(path) else DocumentFolder(context.contentResolver, uri, path)
+}
+
+private fun nameOf(context: Context, uri: Uri): String {
+    val shown = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (_: Exception) {
+        null
+    }
+    return (shown?.ifBlank { null } ?: uri.lastPathSegment.orEmpty()).substringAfterLast('/').ifEmpty { "book" }
+}
 
 private fun isOfTheApp(context: Context, file: File): Boolean =
     (listOf(File(context.applicationInfo.dataDir), context.cacheDir.parentFile) + context.getExternalFilesDirs(null).map { it?.parentFile })

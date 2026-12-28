@@ -69,6 +69,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.engine.EngineDocument
+import org.eu.nl.syu.yareader.engine.EngineInput
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.R
@@ -81,6 +82,7 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DBServiceBinder
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.regex.Pattern
 
@@ -89,14 +91,20 @@ class LibraryProcessingService : AbstractService("library") {
 
     private data class FileItem(
         val fileName: String,
+        val address: BookAddress,
         var status: LibraryProcessingBinder.ItemStatus
     )
 
+    /** @property filePath for the user, and to tell the files apart. It may be made up: only [address] says where the file is. */
     private data class DocfFileItem(
         val docFile: DocumentFile,
         val filePath: String,
         var status: LibraryProcessingBinder.ItemStatus
-    )
+    ) {
+        val address: BookAddress = docFile.uri.let { uri ->
+            BookAddress(if (uri.scheme == "file") BookAddress.Place.OnDevice(uri.path.orEmpty()) else BookAddress.Place.FromOutside(uri.toString()))
+        }
+    }
 
     private class InternalProcessStatus {
         var started: Boolean
@@ -664,9 +672,7 @@ class LibraryProcessingService : AbstractService("library") {
         val fileList = ArrayList<DocfFileItem>()
         // TODO: Check each file: if it is an archive, add each archive element to the list
         for (file in files) {
-            val itemPath = AndroidUtils.getNativeFile(file, true)?.absolutePath ?: run {
-                AndroidUtils.getPseudoFilePath(file)?.let { "stream:/${it}" } ?: run { "" }
-            }
+            val itemPath = AndroidUtils.getNativeFile(file, true)?.absolutePath ?: AndroidUtils.getPseudoFilePath(file).orEmpty()
             fileList.add(
                 DocfFileItem(
                     file,
@@ -691,7 +697,7 @@ class LibraryProcessingService : AbstractService("library") {
 
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
         val sema = Object()
-        val contentResolver = applicationContext.contentResolver
+        val storage = bookStorage
         val genresCollection = GenresCollection.getInstance()
 
         // A download ticket is redeemed first, and the book it stands for is imported in its place
@@ -718,15 +724,7 @@ class LibraryProcessingService : AbstractService("library") {
                             val nativeFile = AndroidUtils.getNativeFile(item.docFile, true)
                             val basename = nativeFile?.name ?: item.docFile.name ?: ""
                             if (!isImportCandidate(basename, exclPatterns)) return@mapNotNull null
-                            DecryptCandidate(
-                                key = item.filePath,
-                                // As the loop below does: by the uri, since the path may be a made-up one
-                                detect = { detectEncryption(applicationContext, item.docFile.uri) },
-                                read = {
-                                    if (nativeFile != null) Utils.readFromFile(nativeFile)
-                                    else AndroidUtils.readFromDocFile(contentResolver, item.docFile)
-                                }
-                            )
+                            DecryptCandidate(item.filePath, item.address)
                         }
                 )
                 synchronized(sema) {
@@ -758,7 +756,7 @@ class LibraryProcessingService : AbstractService("library") {
                                         item.status = LibraryProcessingBinder.ItemStatus.Excluded
                                 }
                             }
-                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.docFile.uri) else null
+                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.address) else null
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
                                 log.debug("Trying to open file ${item.filePath}")
@@ -772,39 +770,21 @@ class LibraryProcessingService : AbstractService("library") {
                                         )
                                     }
                                 }
-                                val fileData = if (null == nativeFile) {
-                                    //
-                                    // The engine requires a stream to be seek able to open,
-                                    //  but the external stream from the Android intent is not seek able.
-                                    //  So, we copy the data from this input stream into an byte array
-                                    // TODO: For big files (for example, >= 100MB)
-                                    //  save this stream to temporary file instead of byte array
-                                    AndroidUtils.readFromDocFile(contentResolver, item.docFile)
-                                } else
-                                    null
                                 val decryptedData: ByteArray? = preDecrypted[item.filePath]
                                 val effectiveEncryption = if (decryptedData != null) BookEncryption.None else encryption
-                                if (null != nativeFile || null != fileData) {
+                                val opened = storage.open(item.address)
+                                if (opened is OpenResult.Opened) {
                                     val docView = docViewInstance ?: run {
                                         log.debug("Creating EngineDocument")
                                         val created = ReaderEngines.active.createDocument().apply { createDocView() }
                                         docViewInstance = created
                                         created
                                     }
-                                    val openRes = if (decryptedData != null)
-                                        docView.loadDocument(decryptedData, item.filePath, true)
-                                    else if (null != nativeFile)
-                                        docView.loadDocument(nativeFile.absolutePath, true)
-                                    else if (null != fileData)
-                                        docView.loadDocument(fileData, item.filePath, true)
-                                    else
-                                        false
+                                    val openRes = opened.book.use { openForImport(docView, it, item.address, basename, decryptedData) }
                                     if (openRes) {
                                         log.debug("  successfully")
-                                        val bookInfo = BookInfo(item.filePath)
-                                        // By its path, if the engine has opened the file itself
-                                        val address = if (decryptedData == null && nativeFile != null) nativeFile.absolutePath else item.filePath
-                                        docView.updateBookInfo(bookInfo, address, genresCollection)
+                                        val bookInfo = BookInfo(item.address.toText())
+                                        docView.updateBookInfo(bookInfo, item.address, basename, genresCollection)
                                         bookInfo.encryption = effectiveEncryption
                                         if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
                                             synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
@@ -922,7 +902,7 @@ class LibraryProcessingService : AbstractService("library") {
                                                         if (!books.isNullOrEmpty()) {
                                                             val dubItem = books.iterator().next()
                                                             log.info("duplicate found (in DB): $dubItem")
-                                                            if (dubItem.isBookFileExists && dubItem.isBookFileAvailable)
+                                                            if (storage.hasFileOf(dubItem))
                                                                 duplicatesToSkip.add(bi)
                                                             else {
                                                                 // The database knows the book by its checksum, so everything about it is kept
@@ -972,24 +952,13 @@ class LibraryProcessingService : AbstractService("library") {
                     // Saving (copy) new books
                     log.debug("Saving (copy) new books to library...")
                     bookInfoToSave.clear()
-                    val destDir = getDir("books", MODE_PRIVATE)
                     for ((bi, file) in booksToSave) {
                         try {
                             val decrypted = decryptedBookData.remove(file)
                             val bookInfo = if (decrypted != null) {
-                                Utils.saveBookDataToFile(destDir, bi, decrypted)
+                                storage.addOwnCopy(bi, decrypted.inputStream(), decrypted.size.toLong())
                             } else {
-                                val inputStream = contentResolver.openInputStream(file.docFile.uri)
-                                if (null != inputStream) {
-                                    try {
-                                        Utils.saveBookStreamToFile(destDir, bi, inputStream)
-                                    } finally {
-                                        inputStream.close()
-                                    }
-                                } else {
-                                    log.error("${file.docFile.uri}: failed to open stream data")
-                                    null
-                                }
+                                storage.read(file.address) { book -> book.stream().use { storage.addOwnCopy(bi, it) } }
                             }
                             if (null != bookInfo) {
                                 log.info("data saved to $bookInfo")
@@ -1042,6 +1011,8 @@ class LibraryProcessingService : AbstractService("library") {
                                                     for ((bi, res) in result) {
                                                         if (res)
                                                             bookCovers[bi]?.let { covers[bi] = it }
+                                                        else
+                                                            bi.fileInfo.address?.let(storage::undoAdd)
                                                     }
                                                 }
                                                 if (covers.isNotEmpty()) {
@@ -1161,6 +1132,7 @@ class LibraryProcessingService : AbstractService("library") {
         log.info("${files.size} files found")
 
         // Check each file: if it is an archive, add each archive element to the list
+        val storage = bookStorage
         val fileList = ArrayList<FileItem>()
         for (file in files) {
             var isArchive = false
@@ -1169,19 +1141,16 @@ class LibraryProcessingService : AbstractService("library") {
                 if (arcItems.isNotEmpty()) {
                     // This is archive
                     for (item in arcItems) {
-                        fileList.add(
-                            FileItem(
-                                BookAddress.parse(file).withEntry(item.name).toText(),
-                                LibraryProcessingBinder.ItemStatus.Unprocessed
-                            )
-                        )
+                        val address = BookAddress(BookAddress.Place.OnDevice(file), item.name)
+                        fileList.add(FileItem(address.toText(), address, LibraryProcessingBinder.ItemStatus.Unprocessed))
                     }
                     isArchive = true
                 }
             }
             if (!isArchive)
-                fileList.add(FileItem(file, LibraryProcessingBinder.ItemStatus.Unprocessed))
+                fileList.add(FileItem(file, storage.addressOf(File(file)), LibraryProcessingBinder.ItemStatus.Unprocessed))
         }
+        val names = fileList.associate { it.address.toText() to it.fileName }
         synchronized(mLocker) {
             mProcessStatus.totalFiles = files.size
         }
@@ -1199,7 +1168,7 @@ class LibraryProcessingService : AbstractService("library") {
                         override fun run(binder: DBServiceBinder) {
                             for ((i, file) in fileList.withIndex()) {
                                 binder.findBooksByPathName(
-                                    file.fileName,
+                                    file.address.toText(),
                                     object : DBService.BookSearchCallback {
                                         override fun onBooksFound(books: Collection<BookInfo>?) {
                                             if (null == books) {
@@ -1251,7 +1220,7 @@ class LibraryProcessingService : AbstractService("library") {
                 val bookCovers = HashMap<BookInfo, ByteArray>()
                 // Decrypted copies written by this part, so the ones that turn out to be duplicates
                 // can be taken away again instead of being left in private storage
-                val decryptedPaths = HashSet<String>()
+                val decryptedCopies = HashSet<BookAddress>()
                 val skipEncrypted = skipsEncryptedBooks(applicationContext)
                 // Decrypted here and not in the loop below, which runs on BackgroundThread
                 val preDecrypted = decryptOnWorker(
@@ -1260,11 +1229,7 @@ class LibraryProcessingService : AbstractService("library") {
                         .filter { it.status == LibraryProcessingBinder.ItemStatus.Unprocessed }
                         .filter { isImportCandidate(File(it.fileName).name, exclPatterns) }
                         .map { item ->
-                            DecryptCandidate(
-                                key = item.fileName,
-                                detect = { detectEncryption(applicationContext, BookAddress.parse(item.fileName)) },
-                                read = { Utils.readFromFile(File(item.fileName)) }
-                            )
+                            DecryptCandidate(item.fileName, item.address)
                         }
                 )
                 synchronized(sema) {
@@ -1294,7 +1259,7 @@ class LibraryProcessingService : AbstractService("library") {
                                 if (pattern.matcher(basename).matches())
                                     item.status = LibraryProcessingBinder.ItemStatus.Excluded
                             }
-                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, BookAddress.parse(item.fileName)) else null
+                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.address) else null
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
                                 log.debug("Trying to open file ${item.fileName}")
@@ -1317,24 +1282,21 @@ class LibraryProcessingService : AbstractService("library") {
                                     created
                                 }
                                 // No CSS applied, we just need to check if the document can be opened
-                                val openRes = if (decryptedData != null)
-                                    docView.loadDocument(decryptedData, item.fileName, true)
-                                else
-                                    docView.loadDocument(item.fileName, true)
+                                val openRes = storage.read(item.address) { openForImport(docView, it, item.address, it.name, decryptedData) } == true
                                 if (openRes) {
-                                    val bookInfo = BookInfo(item.fileName)
-                                    docView.updateBookInfo(bookInfo, item.fileName, genresCollection)
+                                    val bookInfo = BookInfo(item.address.toText())
+                                    docView.updateBookInfo(bookInfo, item.address.file, item.address.file.toText().substringAfterLast('/'), genresCollection)
                                     bookInfo.encryption = effectiveEncryption
                                     var savedInfo: BookInfo? = bookInfo
                                     if (decryptedData != null) {
-                                        val saved = Utils.saveBookDataToFile(
-                                            getDir("books", MODE_PRIVATE),
+                                        val saved = storage.addOwnCopy(
                                             bookInfo.apply { this.encryption = BookEncryption.None },
-                                            decryptedData
+                                            decryptedData.inputStream(),
+                                            decryptedData.size.toLong()
                                         )
                                         if (saved != null) {
                                             saved.encryption = BookEncryption.None
-                                            saved.fileInfo.pathNameWA?.let { decryptedPaths.add(it) }
+                                            saved.fileInfo.address?.let { decryptedCopies.add(it) }
                                             savedInfo = saved
                                         } else {
                                             log.error("${item.fileName}: failed to save decrypted data to file")
@@ -1432,7 +1394,7 @@ class LibraryProcessingService : AbstractService("library") {
                             log.debug("duplicate found (in the list itself): $bi")
                             it.fileInfo.pathNameWA?.let {
                                 synchronized(mLocker) {
-                                    mProcessStatus.processedItems[it] =
+                                    mProcessStatus.processedItems[names[it] ?: it] =
                                         LibraryProcessingBinder.ItemStatus.SkippedCopy
                                 }
                             }
@@ -1462,7 +1424,7 @@ class LibraryProcessingService : AbstractService("library") {
                                                         if (!books.isNullOrEmpty()) {
                                                             val dubItem = books.iterator().next()
                                                             log.info("duplicate found (in DB): $dubItem")
-                                                            if (dubItem.isBookFileExists)
+                                                            if (storage.hasFileOf(dubItem))
                                                                 duplicatesToSkip.add(bi)
                                                             else {
                                                                 // The database knows the book by its checksum, so everything about it is kept
@@ -1496,7 +1458,7 @@ class LibraryProcessingService : AbstractService("library") {
                         for (book in duplicatesToSkip) {
                             book.fileInfo.pathNameWA?.let {
                                 synchronized(mLocker) {
-                                    mProcessStatus.processedItems[it] =
+                                    mProcessStatus.processedItems[names[it] ?: it] =
                                         LibraryProcessingBinder.ItemStatus.SkippedCopy
                                 }
                             }
@@ -1514,13 +1476,8 @@ class LibraryProcessingService : AbstractService("library") {
                 }
 
                 // A decrypted copy whose book was already in the library was written for nothing
-                if (decryptedPaths.isNotEmpty()) {
-                    val kept = bookInfoToSave.mapNotNullTo(HashSet()) { it.fileInfo.pathNameWA }
-                    for (path in decryptedPaths) {
-                        if (path !in kept && File(path).delete())
-                            log.debug("removed the unneeded decrypted copy '$path'")
-                    }
-                }
+                val kept = bookInfoToSave.mapNotNullTo(HashSet()) { it.fileInfo.address }
+                for (copy in decryptedCopies) if (copy !in kept) storage.undoAdd(copy)
 
                 if (bookInfoToSave.isNotEmpty()) {
                     // Save to DB
@@ -1539,6 +1496,8 @@ class LibraryProcessingService : AbstractService("library") {
                                                     for ((bi, res) in result) {
                                                         if (res)
                                                             bookCovers[bi]?.let { covers[bi] = it }
+                                                        else
+                                                            bi.fileInfo.address?.takeIf { it in decryptedCopies }?.let(storage::undoAdd)
                                                     }
                                                 }
                                                 if (covers.isNotEmpty()) {
@@ -1635,9 +1594,7 @@ class LibraryProcessingService : AbstractService("library") {
         val fileList = ArrayList<DocfFileItem>()
         // TODO: Check each file: if it is an archive, add each archive element to the list
         for (file in files) {
-            val itemPath = AndroidUtils.getNativeFile(file, true)?.absolutePath ?: run {
-                AndroidUtils.getPseudoFilePath(file)?.let { "stream:/${it}" } ?: run { "" }
-            }
+            val itemPath = AndroidUtils.getNativeFile(file, true)?.absolutePath ?: AndroidUtils.getPseudoFilePath(file).orEmpty()
             fileList.add(
                 DocfFileItem(
                     file,
@@ -1964,6 +1921,18 @@ class LibraryProcessingService : AbstractService("library") {
         mProgressCallback?.let { mCallbackQueue?.post { it.onDone() } }
     }
 
+    /** @param decrypted what is opened instead of the file, if that is encrypted */
+    private fun openForImport(document: EngineDocument, book: BookHandle, address: BookAddress, name: String, decrypted: ByteArray?): Boolean = try {
+        if (decrypted != null) document.loadDocument(EngineInput.InMemory(decrypted), name, null, true)
+        else document.loadDocument(book.forEngine(), name, address.entryToOpen, true)
+    } catch (e: IOException) {
+        log.error("cannot read '$address'", e)
+        false
+    } catch (_: OutOfMemoryError) {
+        log.error("'$address' is too big for the memory of this device")
+        false
+    }
+
     private fun markAsDuplicate(item: DocfFileItem) {
         item.status = LibraryProcessingBinder.ItemStatus.SkippedCopy
         synchronized(mLocker) {
@@ -1993,18 +1962,15 @@ class LibraryProcessingService : AbstractService("library") {
         val decrypted = HashMap<String, ByteArray>()
         for (candidate in candidates) {
             if (synchronized(mLocker) { mStopRequested }) break
-            val encryption = candidate.detect() ?: continue
+            val encryption = detectEncryption(applicationContext, candidate.address) ?: continue
             if (!encryption.isEncrypted) continue
             if (!canDecryptWithSavedKeys(applicationContext, encryption)) {
                 log.debug("'${candidate.key}' is ${encryption.name}: not decrypted, as that is off or no extension can")
                 continue
             }
-            val data = try {
-                candidate.read()
-            } catch (e: Exception) {
-                log.error("cannot read '${candidate.key}' to decrypt it: $e")
-                null
-            } ?: continue
+            // An extension would get the whole archive, and the book would take its place
+            if (candidate.address.entryInArchive != null) continue
+            val data = bookStorage.read(candidate.address) { book -> book.stream().use { it.readBytes() } } ?: continue
             val plain = decryptBookWithSavedKeys(applicationContext, encryption, data)
             if (plain == null) log.info("'${candidate.key}' could not be decrypted")
             else decrypted[candidate.key] = plain
@@ -2109,11 +2075,7 @@ class LibraryProcessingService : AbstractService("library") {
     }
 
     /** A file that may be decrypted, found again afterwards by [key]. */
-    private class DecryptCandidate(
-        val key: String,
-        val detect: () -> BookEncryption?,
-        val read: () -> ByteArray?
-    )
+    private class DecryptCandidate(val key: String, val address: BookAddress)
 
     /** Whether the engine will be asked to open a file of this name at all. */
     private fun isImportCandidate(basename: String, exclPatterns: List<Pattern>): Boolean {

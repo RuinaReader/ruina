@@ -20,12 +20,10 @@ package org.eu.nl.syu.yareader.library
 
 import android.content.Context
 import android.net.Uri
-import java.io.File
+import java.io.IOException
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.AndroidUtils
-import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList
@@ -37,6 +35,7 @@ import org.eu.nl.syu.yareader.db.awaitSaveBookCoverData
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.engine.EngineDocument
+import org.eu.nl.syu.yareader.engine.EngineInput
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookAddress
@@ -67,9 +66,9 @@ class SyncFolderImporter(
     }
 
     /**
-     * @param isComplete false if some folder could not be read
+     * @param isComplete false if some folder could not be read, or none is chosen
      * @param missingChanged how many books have lost their file, or got it back
-     * @param signature of the folder, see [SyncFolderScanner.signatureOf]
+     * @param signature of the folder, see [LibraryScan.signature]
      */
     class Result(val isComplete: Boolean, val isCanceled: Boolean, val missingChanged: Int = 0, val signature: String = "")
 
@@ -80,9 +79,11 @@ class SyncFolderImporter(
      * @param forceImport read again the books that are already in the library
      */
     suspend fun import(treeUri: Uri, forceImport: Boolean, listener: Listener): Result {
-        val scan = SyncFolderScanner(context.contentResolver).scan(treeUri, listener::isStopRequested)
-        val files = scan.books.associateBy { BookAddress.inLibrary(it.relativePath) }
-        log.info("${files.size} books found in the sync folder, complete=${scan.isComplete}")
+        // The user can choose another folder while this runs
+        val storage = context.bookStorageIn(treeUri)
+        val scan = storage.scan(listener::isStopRequested) ?: return Result(isComplete = false, isCanceled = false)
+        val files = scan.books.associateBy { BookAddress.inLibrary(it.path) }
+        log.info("${files.size} books found in the sync folder, complete=${scan.isComplete}, stopped=${scan.isStopped}")
         listener.onBooksFound(files.size)
 
         // For a book inside an archive, the library stores the path of the archive and of the book in it
@@ -103,25 +104,31 @@ class SyncFolderImporter(
                 // Not even when asked to read everything again: its book is the decrypted copy, and a
                 // new one would be a second book without the reading position of the first
                 val isRead = !isKnown || (forceImport && !isDecryptedSource)
-                val encryption = if (isRead) detectEncryption(context, file.uri) else null
                 val result = if (!isRead) {
                     ImportResult(ItemStatus.SkippedCopy)
                 } else if (DocumentFormat.PDF == DocumentFormat.byExtension(file.name) && !isPdfSupported) {
-                    ImportResult(ItemStatus.PdfNotSupported, encryption)
+                    ImportResult(ItemStatus.PdfNotSupported)
                 } else {
                     val view = docView ?: BackgroundThread.await {
                         ReaderEngines.active.createDocument().apply { createDocView() }
                     }.also { docView = it }
                     try {
-                        importBook(view, file, path, isKnown, files.keys, encryption)
+                        when (val opened = storage.open(address)) {
+                            is OpenResult.Opened -> opened.book.use { importBook(storage, view, it, address, isKnown, files.keys) }
+                            is OpenResult.Failed -> throw opened.cause
+                            else -> ImportResult(ItemStatus.ReadFailed)
+                        }
+                    } catch (e: IOException) {
+                        log.error("cannot read '$path'", e)
+                        ImportResult(ItemStatus.ReadFailed)
                     } catch (e: Exception) {
                         if (e is CancellationException)
                             throw e
                         log.error("cannot import '$path'", e)
-                        ImportResult(ItemStatus.Failed, encryption)
-                    } catch (e: OutOfMemoryError) {
+                        ImportResult(ItemStatus.Failed)
+                    } catch (_: OutOfMemoryError) {
                         log.error("'$path' is too big for the memory of this device: ${file.size} bytes")
-                        ImportResult(ItemStatus.ReadFailed, encryption)
+                        ImportResult(ItemStatus.ReadFailed)
                     }
                 }
                 result.encryption?.takeIf { it.isEncrypted }?.let { listener.onEncryptedBook(path, it) }
@@ -130,74 +137,57 @@ class SyncFolderImporter(
         } finally {
             docView?.let { BackgroundThread.await { it.recycle() } }
         }
-        // An empty folder is more likely to be the wrong one than one where everything was deleted
-        val missingChanged = if (scan.isComplete && files.isNotEmpty()) updateMissingBooks(files.keys) else 0
+        if (scan.isStopped)
+            return Result(scan.isComplete, true)
+        val missingChanged = if (scan.isConclusive) updateMissingBooks(storage, files.keys) else 0
         if (missingChanged > 0) log.info("$missingChanged books have lost their file or have it again")
-        return Result(scan.isComplete, false, missingChanged, SyncFolderScanner.signatureOf(treeUri, scan.books))
+        return Result(scan.isComplete, false, missingChanged, scan.signature(treeUri.toString()))
     }
 
-    private suspend fun updateMissingBooks(found: Set<BookAddress>): Int {
+    private suspend fun updateMissingBooks(storage: BookStorage, found: Set<BookAddress>): Int {
         val books = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
-        return dbServiceAccessor.awaitRecordMissingBooks(findMissingChanges(context.bookStorage, books, found))
+        return dbServiceAccessor.awaitRecordMissingBooks(findMissingChanges(storage, books, found))
     }
 
     private suspend fun importBook(
+        storage: BookStorage,
         docView: EngineDocument,
-        file: SyncFile,
-        path: String,
+        file: BookHandle,
+        address: BookAddress,
         isKnown: Boolean,
-        found: Set<BookAddress>,
-        encryption: BookEncryption?
+        found: Set<BookAddress>
     ): ImportResult {
-        if (file.size > Int.MAX_VALUE)
-            return ImportResult(ItemStatus.ReadFailed, encryption)
-        if (encryption != null && encryption.isEncrypted && skipsEncryptedBooks(context) &&
-            !canDecryptWithSavedKeys(context, encryption)
-        ) {
-            // Known to be skipped before a byte of it is read: nothing could decrypt it
-            return ImportResult(ItemStatus.Encrypted, encryption)
-        }
-        val data = AndroidUtils.readFromUri(context.contentResolver, file.uri, file.size.toInt())
-            ?: return ImportResult(ItemStatus.ReadFailed, encryption)
-        var effectiveEncryption = encryption
-        var bookData = data
+        val path = address.toText()
+        var encryption = EncryptionDetector.detect(file.parts(), null)
+        var decrypted: ByteArray? = null
         if (encryption != null && encryption.isEncrypted) {
-            val decrypted = decryptBookWithSavedKeys(context, encryption, data)
+            if (canDecryptWithSavedKeys(context, encryption))
+                decrypted = decryptBookWithSavedKeys(context, encryption, file.stream().use { it.readBytes() })
             if (decrypted != null) {
-                bookData = decrypted
-                effectiveEncryption = BookEncryption.None
+                encryption = BookEncryption.None
+            } else if (skipsEncryptedBooks(context)) {
+                // Nothing could take the encryption off, and the user doesn't want it
+                return ImportResult(ItemStatus.Encrypted, encryption)
             }
         }
-        if (effectiveEncryption.isEncrypted && skipsEncryptedBooks(context)) {
-            // Nothing could take the encryption off, and the user doesn't want it
-            return ImportResult(ItemStatus.Encrypted, effectiveEncryption)
-        }
-        val book = BackgroundThread.await { loadBook(docView, bookData, path) }
-            ?: return ImportResult(
-                if (effectiveEncryption.isEncrypted) ItemStatus.Encrypted else ItemStatus.Failed,
-                effectiveEncryption
-            )
-        val isDecrypted = bookData !== data
+        val input = decrypted?.let(EngineInput::InMemory) ?: file.forEngine()
+        val book = BackgroundThread.await { loadBook(docView, input, file.name, address) }
+            ?: return ImportResult(if (encryption.isEncrypted) ItemStatus.Encrypted else ItemStatus.Failed, encryption)
         val sameBooks = if (isKnown) emptyList() else findSameBooks(book.info)
-        if (sameBooks.any { isFileInPlace(it, found) })
-            return ImportResult(ItemStatus.SkippedCopy, effectiveEncryption)
+        if (sameBooks.any { isFileInPlace(storage, it, found) })
+            return ImportResult(ItemStatus.SkippedCopy, encryption)
         // If the file was moved, the database recognizes it and keeps the reading data
         var info = book.info
-        info.encryption = effectiveEncryption
-        if (isDecrypted) {
-            val saved = Utils.saveBookDataToFile(
-                context.getDir("books", Context.MODE_PRIVATE),
-                info,
-                bookData
-            ) ?: return ImportResult(ItemStatus.SaveFailed, encryption)
-            saved.encryption = BookEncryption.None
-            info = saved
+        info.encryption = encryption
+        if (decrypted != null) {
+            info = storage.addOwnCopy(info, decrypted.inputStream(), decrypted.size.toLong())
+                ?: return ImportResult(ItemStatus.SaveFailed, encryption)
         }
         if (!dbServiceAccessor.awaitSaveBookInfo(info)) {
-            if (isDecrypted) info.fileInfo.pathNameWA?.let { File(it).delete() }
+            if (decrypted != null) info.fileInfo.address?.let(storage::undoAdd)
             return ImportResult(ItemStatus.SaveFailed, info.encryption)
         }
-        if (isDecrypted) info.fileInfo.pathNameWA?.let { DecryptedSources.record(context, path, it) }
+        if (decrypted != null) info.fileInfo.pathNameWA?.let { DecryptedSources.record(context, path, it) }
         if (sameBooks.isNotEmpty()) followLastBook(sameBooks, info)
         book.cover?.let { dbServiceAccessor.awaitSaveBookCoverData(info, it) }
         return ImportResult(
@@ -213,13 +203,14 @@ class SyncFolderImporter(
         if (lastPath.isNotEmpty() && before.any { it.fileInfo.pathNameWA == lastPath }) dbServiceAccessor.awaitSetCurrentBook(newPath)
     }
 
-    private fun loadBook(docView: EngineDocument, data: ByteArray, path: String): LoadedBook? {
-        if (!docView.loadDocument(data, path, true))
+    private fun loadBook(docView: EngineDocument, input: EngineInput, name: String, address: BookAddress): LoadedBook? {
+        // In an archive of the library folder there is only one book for the app, the one that the engine chooses
+        if (!docView.loadDocument(input, name, null, true))
             return null
-        val info = BookInfo(path)
-        docView.updateBookInfo(info, path, GenresCollection.getInstance())
-        if (!SyncFolderRules.isExpectedFormat(info.fileInfo.fileName ?: path, info.format)) {
-            log.error("'$path' was opened as ${info.format}, it must be damaged")
+        val info = BookInfo(address.toText())
+        docView.updateBookInfo(info, address, name, GenresCollection.getInstance())
+        if (!SyncFolderRules.isExpectedFormat(info.fileInfo.fileName ?: name, info.format)) {
+            log.error("'$address' was opened as ${info.format}, it must be damaged")
             return null
         }
         return LoadedBook(info, docView.getBookCoverData())
@@ -235,9 +226,9 @@ class SyncFolderImporter(
         return dbServiceAccessor.awaitFindBooksByFingerprint(fingerprint)
     }
 
-    private fun isFileInPlace(book: BookInfo, found: Set<BookAddress>): Boolean {
+    private fun isFileInPlace(storage: BookStorage, book: BookInfo, found: Set<BookAddress>): Boolean {
         val address = book.fileInfo.address ?: return false
-        return if (address.isInLibrary) address.file in found else context.bookStorage.find(address) == FileState.FOUND
+        return if (address.isInLibrary) address.file in found else storage.find(address) == FileState.FOUND
     }
 
     companion object {

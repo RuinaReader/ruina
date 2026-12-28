@@ -49,20 +49,24 @@ fun EngineDocument.loadDocument(book: BookHandle, address: BookAddress, metadata
 internal val BookAddress.entryToOpen: String? get() = if (isInLibrary) null else entryInArchive
 
 /** Fills in what the engine has found in the book, and where that is. */
-fun EngineDocument.updateBookInfo(info: BookInfo, address: String, genres: GenresCollection? = null) {
+fun EngineDocument.updateBookInfo(info: BookInfo, address: String, genres: GenresCollection? = null) =
+    updateBookInfo(info, BookAddress.parse(address), address.substringAfterLast('/'), genres)
+
+/** @param name of the file: the address of one from another app doesn't have it */
+fun EngineDocument.updateBookInfo(info: BookInfo, address: BookAddress, name: String, genres: GenresCollection? = null) {
     updateBookInfo(info, genres)
-    getLoadedFile()?.let { info.fileInfo.setLoaded(address, it) }
+    getLoadedFile()?.let { info.fileInfo.setLoaded(address, name, it) }
 }
 
 fun ReaderEngine.getBookCoverData(book: BookHandle, address: BookAddress): ByteArray? =
     getBookCoverData(book.forEngine(), book.name, address.entryToOpen)
 
-internal fun FileInfo.setLoaded(address: String, file: LoadedFile) {
+internal fun FileInfo.setLoaded(address: BookAddress, name: String, file: LoadedFile) {
     val entry = file.entryInArchive
     size = file.size
     packSize = file.packedSize
     arcSize = file.archiveSize
-    this.address = BookAddress.parse(address).let { if (entry != null) it.withEntry(entry) else it }
-    fileName = entry ?: address.substringAfterLast('/')
-    dirPath = if (entry != null) "" else address.substringBeforeLast('/', "")
+    this.address = if (entry != null) address.withEntry(entry) else address
+    fileName = entry ?: name
+    dirPath = if (entry != null) "" else address.toText().substringBeforeLast('/', "")
 }

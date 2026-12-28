@@ -110,7 +110,8 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.SyncFolder
-import org.eu.nl.syu.yareader.library.SyncFolderScanner
+import org.eu.nl.syu.yareader.library.bookStorageIn
+import org.eu.nl.syu.yareader.library.signature
 import org.eu.nl.syu.yareader.library.SyncFolderWatcher
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.audio.AudioLibrary
@@ -336,8 +337,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private fun checkSyncFolder(syncDirUri: Uri) {
         lastSyncCheck = SystemClock.elapsedRealtime()
         val context = getApplication<Application>()
-        val scan = runCatching { SyncFolderScanner(context.contentResolver).scan(syncDirUri) }.getOrNull() ?: return
-        if (scan.isComplete && SyncFolderScanner.signatureOf(syncDirUri, scan.books) != SyncFolder.knownSignature(context))
+        val scan = context.bookStorageIn(syncDirUri).scan() ?: return
+        if (scan.isComplete && scan.signature(syncDirUri.toString()) != SyncFolder.knownSignature(context))
             requestSync(false)
     }
 

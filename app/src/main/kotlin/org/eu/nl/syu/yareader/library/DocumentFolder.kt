@@ -19,19 +19,41 @@
 package org.eu.nl.syu.yareader.library
 
 import android.content.ContentResolver
+import android.database.Cursor
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.EngineInput
 
-/** A folder that the user has chosen with Android's picker. It has no path that the app may use. */
-class DocumentFolder(private val resolver: ContentResolver, private val tree: Uri) : FolderAccess {
+/**
+ * A folder that the user has chosen with Android's picker.
+ *
+ * @param root its path, if that is known: the app may not be allowed to write there, but files of other apps can have it
+ */
+class DocumentFolder(private val resolver: ContentResolver, private val tree: Uri, private val root: File? = null) : FolderAccess {
 
     private class NoAccessException(cause: Exception?) : IOException(cause)
+
+    override fun list(path: String): List<FolderEntry>? = try {
+        val folder = if (path.isEmpty()) rootId() else locate(path, isFolder = true)?.let(DocumentsContract::getDocumentId)
+        folder?.let { id -> children(id).map { it.toEntry(path) } }
+    } catch (e: NoAccessException) {
+        log.error("cannot read the folder '$path'", e.cause)
+        null
+    }
+
+    override fun localFile(path: String): File? = root?.let { if (path.isEmpty()) it else File(it, path) }
 
     override fun find(path: String): FileState = try {
         if (locate(path) != null) FileState.FOUND else FileState.NOT_THERE
@@ -48,16 +70,158 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
     override fun open(path: String): BookHandle =
         OpenDocument(resolver, locate(path) ?: throw FileNotFoundException(path), path.substringAfterLast('/'))
 
+    override fun create(folder: String, name: String, source: InputStream, size: Long?): String = try {
+        checkFileName(name)
+        val parent = makeFolder(folder)
+        val part = make(parent, "$PART_PREFIX${System.nanoTime()}$PART_SUFFIX")
+        var renamed: Uri? = null
+        try {
+            write(part, source, size)
+            if (row(part)?.canBeRenamed == true) {
+                // The app that has the folder doesn't replace files either, but only we look at capital letters
+                renamed = attempt("rename a copy") { DocumentsContract.renameDocument(resolver, part, freeName(name, namesIn(parent))) }
+            }
+            // Without another name it is seen before it is complete, but there is no other way
+            nameOf(renamed ?: copyOf(part, parent, name, size))
+        } finally {
+            if (renamed == null) remove(part)
+        }
+    } catch (e: IOException) {
+        throw e
+    } catch (e: Exception) {
+        throw IOException("cannot create $name", e) // Also what the other app has done wrong
+    }
+
+    private fun copyOf(part: Uri, folderId: String, name: String, size: Long?): Uri {
+        val file = make(folderId, freeName(name, namesIn(folderId)))
+        try {
+            (resolver.openInputStream(part) ?: throw IOException("cannot read the copy of $name")).use { write(file, it, size) }
+            return file
+        } catch (e: Exception) {
+            remove(file)
+            throw e
+        }
+    }
+
+    override fun move(path: String, toFolder: String, name: String): String? {
+        try {
+            val source = locate(path) ?: return null
+            fun read() = resolver.openInputStream(source) ?: throw IOException("cannot read '$path'")
+            // If the size isn't known, everything is read twice: a copy that isn't complete must not take the place of the book
+            val size = row(source)?.size ?: read().use { it.copyTo(Nowhere) }
+            if (size == 0L) throw IOException("'$path' is empty")
+            val copy = read().use { create(toFolder, name, it, size) }
+            if (remove(source)) return copy
+            when (find(path)) {
+                FileState.NOT_THERE -> return copy
+                FileState.FOUND -> delete(if (toFolder.isEmpty()) copy else "$toFolder/$copy")
+                // Nobody knows whether the copy is the only one now
+                FileState.NO_ACCESS -> Unit
+            }
+            log.error("cannot delete '$path' after it was copied")
+        } catch (e: Exception) {
+            log.error("cannot move '$path' to '$toFolder'", e)
+        }
+        return null
+    }
+
+    private object Nowhere : OutputStream() {
+        override fun write(b: Int) = Unit
+        override fun write(b: ByteArray, off: Int, len: Int) = Unit
+    }
+
+    override fun delete(path: String): Boolean = try {
+        locate(path)?.let(::remove) == true
+    } catch (_: NoAccessException) {
+        false
+    }
+
+    private fun write(file: Uri, source: InputStream, size: Long?) {
+        // The descriptor and not a stream: only with that it is sure that everything has reached the storage
+        val target = resolver.openFileDescriptor(file, "w") ?: throw IOException("cannot write to $file")
+        val copied = ParcelFileDescriptor.AutoCloseOutputStream(target).use {
+            copyChecked(source, it, size).also { _ ->
+                try {
+                    Os.fsync(target.fileDescriptor)
+                } catch (e: ErrnoException) {
+                    // Pipes and some apps don't know that
+                    if (e.errno != OsConstants.EINVAL) throw IOException("cannot write to $file", e)
+                }
+            }
+        }
+        val written = row(file)?.size
+        if (written != null && written != copied) throw IOException("$file has $written of $copied bytes")
+    }
+
+    private fun make(folderId: String, name: String, type: String = "application/octet-stream"): Uri = try {
+        DocumentsContract.createDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, folderId), type, name)
+    } catch (e: Exception) {
+        throw IOException("cannot create $name", e)
+    } ?: throw IOException("cannot create $name")
+
+    private fun remove(file: Uri): Boolean = attempt("delete a file") { DocumentsContract.deleteDocument(resolver, file) } == true
+
+    private fun makeFolder(path: String): String = path.split('/').filter { it.isNotEmpty() }.fold(rootId()) { id, name ->
+        val folders = children(id).filter { it.isFolder }
+        (folders.firstOrNull { it.name == name } ?: folders.firstOrNull { it.name.equals(name, ignoreCase = true) })?.id
+            ?: DocumentsContract.getDocumentId(make(id, name, Document.MIME_TYPE_DIR))
+    }
+
+    private fun namesIn(folderId: String) = children(folderId).map { it.name }
+
+    /** Not every app keeps to the name that it was asked for. */
+    private fun nameOf(file: Uri): String = row(file)?.name ?: throw IOException("$file can't be found")
+
+    private fun row(file: Uri): Row? = attempt("ask for a file") {
+        resolver.query(file, Row.COLUMNS, null, null, null)?.use { if (it.moveToFirst()) Row(it) else null }
+    }
+
+    private fun <T> attempt(what: String, action: () -> T): T? = try {
+        action()
+    } catch (e: Exception) {
+        log.warn("cannot $what: $e")
+        null
+    }
+
+    /** What Android says about one document. */
+    private class Row(cursor: Cursor) {
+        val id: String = cursor.getString(0).orEmpty()
+        val name: String = cursor.getString(1).orEmpty()
+        val isFolder = cursor.getString(2) == Document.MIME_TYPE_DIR
+        /** Some apps say 0 or -1 if they don't know it. */
+        val size: Long? = if (cursor.isNull(3)) null else cursor.getLong(3).takeIf { it > 0 }
+        val modifiedAt: Long? = if (cursor.isNull(4)) null else cursor.getLong(4)
+        val canBeRenamed = cursor.getInt(5) and Document.FLAG_SUPPORTS_RENAME != 0
+
+        companion object {
+            val COLUMNS = arrayOf(
+                Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,
+                Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS,
+            )
+        }
+    }
+
+    private fun Row.toEntry(folder: String) = FolderEntry(
+        path = if (folder.isEmpty()) name else "$folder/$name",
+        name = name,
+        isFolder = isFolder,
+        size = size,
+        modifiedAt = modifiedAt,
+        platformId = DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(),
+    )
+
+    private fun rootId(): String = try {
+        DocumentsContract.getTreeDocumentId(tree)
+    } catch (e: IllegalArgumentException) {
+        throw NoAccessException(e)
+    }
+
     /** @return null if it isn't there. */
     private fun locate(path: String, isFolder: Boolean = false): Uri? {
-        locateDirectly(path, isFolder)?.let { return it }
-        var id = try {
-            DocumentsContract.getTreeDocumentId(tree)
-        } catch (e: IllegalArgumentException) {
-            throw NoAccessException(e)
-        }
         val names = path.split('/').filter { it.isNotEmpty() }
-        if (names.isEmpty()) return null
+        if (names.isEmpty() || ".." in names) return null
+        locateDirectly(names.joinToString("/"), isFolder)?.let { return it }
+        var id = rootId()
         names.forEachIndexed { index, name -> id = child(id, name, isFolder || index < names.lastIndex) ?: return null }
         return DocumentsContract.buildDocumentUriUsingTree(tree, id)
     }
@@ -76,22 +240,20 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
         }
     }
 
-    private fun child(folderId: String, name: String, isFolder: Boolean): String? {
-        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
-        val list = try {
-            resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId), columns, null, null, null)
-        } catch (e: Exception) {
-            throw NoAccessException(e)
-        } ?: throw NoAccessException(null)
-        list.use {
-            while (it.moveToNext()) {
-                if (it.getString(1) == name && (it.getString(2) == Document.MIME_TYPE_DIR) == isFolder) return it.getString(0)
-            }
+    private fun child(folderId: String, name: String, isFolder: Boolean): String? =
+        children(folderId).firstOrNull { it.name == name && it.isFolder == isFolder }?.id
+
+    private fun children(folderId: String): List<Row> = try {
+        // One question for the whole folder: a DocumentFile asks for each property of each file
+        resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId), Row.COLUMNS, null, null, null)?.use {
+            ArrayList<Row>(it.count).apply { while (it.moveToNext()) add(Row(it)) }
         }
-        return null
-    }
+    } catch (e: Exception) {
+        throw NoAccessException(e)
+    } ?: throw NoAccessException(null)
 
     private companion object {
+        val log = SRLog.create("documentfolder")
         const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
     }
 }

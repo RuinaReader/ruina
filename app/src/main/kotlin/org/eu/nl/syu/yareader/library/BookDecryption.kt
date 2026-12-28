@@ -221,14 +221,14 @@ private suspend fun storeDecryptedBook(
     updated.isFileMissing = false
     // The decrypted file is different from the encrypted one, so it gets its own fingerprint
     updated.fileInfo.fingerprint = null
-    val destDir = context.getDir("books", Context.MODE_PRIVATE)
-    val saved = Utils.saveBookDataToFile(destDir, updated, decrypted)
+    val storage = context.bookStorage
+    val saved = storage.addOwnCopy(updated, decrypted.inputStream(), decrypted.size.toLong())
         ?: return BookDecryptOutcome.Failure(DecryptFailure.Damaged)
     saved.encryption = BookEncryption.None
     saved.isFileMissing = false
     book.extraData?.let { saved.extraData = it.copyOf() }
     if (!dbServiceAccessor.awaitSaveBookInfo(saved)) {
-        saved.fileInfo.pathName?.let { File(it).delete() }
+        saved.fileInfo.address?.let(storage::undoAdd)
         return BookDecryptOutcome.Failure(DecryptFailure.Damaged)
     }
 

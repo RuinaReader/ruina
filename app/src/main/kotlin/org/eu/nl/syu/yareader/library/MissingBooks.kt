@@ -44,3 +44,17 @@ internal fun findMissingChanges(storage: BookStorage, books: Collection<BookInfo
         val isMissing = state == FileState.NOT_THERE
         if (isMissing == book.isFileMissing) null else MissingChange(id, address.toText(), isMissing)
     }
+
+/**
+ * Whether the library still has the file of this [book]. A copy that is added then would be a second one.
+ *
+ * A book of the library folder that is only out of reach counts as there: it comes back together with the folder.
+ */
+internal fun BookStorage.hasFileOf(book: BookInfo): Boolean {
+    val address = book.fileInfo.address ?: return false
+    return when (find(address)) {
+        FileState.FOUND -> true
+        FileState.NOT_THERE -> false
+        FileState.NO_ACCESS -> address.isInLibrary && !book.isFileMissing
+    }
+}

@@ -19,7 +19,9 @@
 package org.eu.nl.syu.yareader.library
 
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
+import java.io.InputStream
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookAddress.Place
@@ -31,8 +33,32 @@ sealed interface OpenResult {
     class Failed(val cause: Exception) : OpenResult
 }
 
+enum class DeleteResult {
+    DONE,
+
+    /** The file is still where it was. */
+    FAILED,
+
+    /** It belongs neither to the library folder nor to the app. */
+    LEFT_ALONE,
+}
+
 /**
- * Finds and opens the files of books, wherever they are. Not for the main thread: it can take a while.
+ * The books in the library folder.
+ *
+ * @property isComplete false if some folder couldn't be read
+ * @property isStopped there may be more books, nobody has looked for them
+ */
+class LibraryScan(val books: List<FolderEntry>, val isComplete: Boolean, val isStopped: Boolean) {
+    /**
+     * If not, nothing may be concluded from what is absent. A folder without any book is more likely to be the wrong one, or
+     * the place of a drive that isn't there, than one where everything was deleted.
+     */
+    val isConclusive: Boolean get() = isComplete && !isStopped && books.isNotEmpty()
+}
+
+/**
+ * Finds, opens, adds, moves and deletes the files of books, wherever they are. No file is ever replaced by another. Not for the main thread: it can take a while.
  *
  * @param ownFolder the copies that belong to the app.
  * @param library the folder of the user, null if none has been chosen.
@@ -45,6 +71,14 @@ class BookStorage(
     private val outside: ((address: String) -> BookHandle)? = null,
     private val mayLookAt: (File) -> Boolean = { true },
 ) {
+    sealed interface Target {
+        /** The app's own folder: for copied, opened and decrypted books. */
+        data object Own : Target
+
+        /** The folder for books in the library folder, or [folder] in it. */
+        data class Library(val folder: String = "") : Target
+    }
+
     fun find(address: BookAddress): FileState = when (val place = address.place) {
         is Place.InLibrary -> library()?.let { findInLibrary(it, place.path) } ?: FileState.NO_ACCESS
         is Place.OnDevice -> findOnDevice(File(place.path))
@@ -92,6 +126,124 @@ class BookStorage(
         return null
     }
 
+    /**
+     * Makes a copy of a book. It is there completely or not at all.
+     *
+     * @param wishedName if there is such a file already, it gets another one
+     * @param size of the [source], if it is known
+     */
+    @Throws(IOException::class)
+    fun add(source: InputStream, wishedName: String, target: Target, size: Long? = null): BookAddress = when (target) {
+        is Target.Own -> {
+            if (!ownFolder.isDirectory && !ownFolder.mkdirs()) throw IOException("cannot create $ownFolder")
+            ownAddress(PlainFolder(ownFolder).create("", wishedName, source, size))
+        }
+        is Target.Library -> {
+            val folder = libraryForBooks()
+            val path = libraryPath(target)
+            BookAddress.inLibrary("$path/${folder.create(path, wishedName, source, size)}")
+        }
+    }
+
+    @Throws(IOException::class)
+    fun add(source: File, wishedName: String, target: Target): BookAddress =
+        FileInputStream(source).use { add(it, wishedName, target, source.length()) }
+
+    /**
+     * Takes the file of a book out of the library. From the library folder it goes to the folder "removed", where the user
+     * can find it; the app's own copies are really deleted, since nobody else could ever do that.
+     */
+    fun delete(address: BookAddress): DeleteResult = when (val place = address.place) {
+        is Place.InLibrary -> removeFromLibrary(place.path)
+        is Place.OnDevice -> {
+            val file = File(place.path)
+            val own = ownPath(file)
+            // A file that the library folder only has by its path, and not as one of its books, isn't touched
+            val inLibrary = if (own == null) addressOf(file).place as? Place.InLibrary else null
+            when {
+                own != null -> if (!file.exists() || PlainFolder(ownFolder).delete(own)) DeleteResult.DONE else DeleteResult.FAILED
+                inLibrary?.path?.startsWith("${SyncFolder.BOOKS}/") == true -> removeFromLibrary(inLibrary.path)
+                else -> DeleteResult.LEFT_ALONE
+            }
+        }
+        is Place.FromOutside, is Place.Nowhere -> DeleteResult.LEFT_ALONE
+    }
+
+    private fun removeFromLibrary(path: String): DeleteResult {
+        val folder = library() ?: return DeleteResult.FAILED
+        return when (findInLibrary(folder, path)) {
+            // That is what was wanted
+            FileState.NOT_THERE -> DeleteResult.DONE
+            FileState.NO_ACCESS -> DeleteResult.FAILED
+            FileState.FOUND -> {
+                val found = candidates(path).first { folder.find(it) != FileState.NOT_THERE }
+                val name = folder.move(found, SyncFolder.REMOVED, found.substringAfterLast('/'))
+                if (name != null) log.info("'$found' is '${SyncFolder.REMOVED}/$name' now") else log.error("cannot move '$found' to '${SyncFolder.REMOVED}'")
+                if (name != null) DeleteResult.DONE else DeleteResult.FAILED
+            }
+        }
+    }
+
+    /** Really deletes a file that [add] has just made, if it can't be used. Nothing goes to "removed". */
+    fun undoAdd(address: BookAddress) {
+        val isDeleted = when (val place = address.place) {
+            is Place.InLibrary -> library()?.delete(place.path) == true
+            is Place.OnDevice -> ownPath(File(place.path))?.let { PlainFolder(ownFolder).delete(it) } == true
+            else -> false
+        }
+        if (!isDeleted) log.warn("'$address' can't be used, but it stays behind")
+    }
+
+    /** All books in the library folder. @return null if no folder has been chosen. */
+    fun scan(isStopRequested: () -> Boolean = { false }): LibraryScan? {
+        val folder = library() ?: return null
+        val books = ArrayList<FolderEntry>()
+        var isComplete = true
+        val pending = ArrayDeque(listOf(""))
+        // A link can lead back to a folder above it, and there would be no end
+        val seen = HashSet<String>()
+        while (pending.isNotEmpty()) {
+            if (isStopRequested()) return LibraryScan(books, isComplete, isStopped = true)
+            val path = pending.removeFirst()
+            if (folder.localFile(path)?.canonicalOrNull()?.let(seen::add) == false) continue
+            val entries = folder.list(path)
+            if (entries == null) {
+                log.error("cannot read the folder '$path'")
+                isComplete = false
+                continue
+            }
+            for (entry in entries) {
+                if (entry.isFolder) {
+                    if (SyncFolderRules.shouldScanFolder(entry.name, path.isEmpty())) pending.add(entry.path)
+                } else if (SyncFolderRules.isBook(entry.name)) {
+                    books.add(entry)
+                }
+            }
+        }
+        return LibraryScan(books, isComplete, isStopped = false)
+    }
+
+    /** For a path from outside: below the library folder it is one of its files, whose address is the same on all devices. */
+    fun addressOf(file: File): BookAddress {
+        val root = library()?.localFile("")
+        val inside = root?.let { file.pathBelow(it) }
+        return if (inside == null) BookAddress(Place.OnDevice(file.path)) else BookAddress.inLibrary(inside)
+    }
+
+    /** Whether it is a copy that belongs to the app. */
+    fun isOwn(address: BookAddress): Boolean = (address.place as? Place.OnDevice)?.let { ownPath(File(it.path)) } != null
+
+    private fun ownPath(file: File): String? = file.pathBelow(ownFolder)
+
+    private fun ownAddress(name: String) = BookAddress(Place.OnDevice(File(ownFolder, name).absolutePath))
+
+    private fun libraryPath(target: Target.Library) =
+        (listOf(SyncFolder.BOOKS) + target.folder.split('/').filter { it.isNotEmpty() }).joinToString("/")
+
+    /** Its folder for books is only made when the user chooses it. Without that, a drive may not be there. */
+    private fun libraryForBooks(): FolderAccess =
+        library()?.takeIf { it.hasFolder(SyncFolder.BOOKS) } ?: throw IOException("the library folder can't be used")
+
     private fun findInLibrary(folder: FolderAccess, path: String): FileState {
         for (candidate in candidates(path)) {
             val state = folder.find(candidate)
@@ -120,7 +272,7 @@ class BookStorage(
         val state = file.state()
         return when {
             state == FileState.FOUND -> state
-            file.path.startsWith(ownFolder.path + File.separator) -> if (file.exists()) FileState.NO_ACCESS else FileState.NOT_THERE
+            ownPath(file) != null -> if (file.exists()) FileState.NO_ACCESS else FileState.NOT_THERE
             // To an app without permission, the files of others look as if they were not there
             !mayLookAt(file) -> FileState.NO_ACCESS
             else -> state
@@ -133,4 +285,19 @@ class BookStorage(
     private companion object {
         val log = SRLog.create("bookstorage")
     }
+}
+
+/** @return the way from [folder] to this file, also if one of them is written with a link; null if it isn't in there. */
+private fun File.pathBelow(folder: File): String? {
+    fun below(file: String, folder: String) = file.takeIf { it.startsWith("$folder/") }?.substring(folder.length + 1)
+    val path = absoluteFile.path
+    // The name itself is kept: it may be a link to somewhere else
+    return below(path, folder.absoluteFile.path)?.takeIf { ".." !in it.split('/') }
+        ?: below("${parentFile?.canonicalOrNull() ?: return null}/$name", folder.canonicalOrNull() ?: return null)?.takeIf { ".." !in it.split('/') }
+}
+
+private fun File.canonicalOrNull(): String? = try {
+    canonicalPath
+} catch (_: IOException) {
+    null
 }

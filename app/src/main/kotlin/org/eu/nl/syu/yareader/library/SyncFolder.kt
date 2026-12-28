@@ -30,6 +30,9 @@ object SyncFolder {
     /** Below the folder the user has chosen. */
     const val BOOKS = "files"
 
+    /** Beside it: books that were deleted. */
+    const val REMOVED = "removed"
+
     /** Below [BOOKS]: what the devices tell each other. The name keeps it out of the library and of file managers. */
     const val STATUS = ".yareader"
 

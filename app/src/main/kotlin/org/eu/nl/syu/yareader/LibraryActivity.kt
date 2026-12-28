@@ -152,6 +152,7 @@ import org.eu.nl.syu.yareader.image.ImageExporter
 import org.eu.nl.syu.yareader.image.engineFolders
 import org.eu.nl.syu.yareader.library.detectEncryption
 import org.eu.nl.syu.yareader.library.FileState
+import org.eu.nl.syu.yareader.library.addOwnCopy
 import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.library.getReadableUri
 import org.eu.nl.syu.yareader.models.BookAddress
@@ -428,8 +429,7 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         override fun saveDataToFile(bookInfo: BookInfo, data: ByteArray): BookInfo? {
-            val destDir = getDir("books", Context.MODE_PRIVATE)
-            return Utils.saveBookDataToFile(destDir, bookInfo, data)
+            return bookStorage.addOwnCopy(bookInfo, data.inputStream(), data.size.toLong())
         }
 
         override fun lockOrientation() = Unit

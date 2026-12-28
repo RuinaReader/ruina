@@ -21,17 +21,43 @@ package org.eu.nl.syu.yareader.library
 import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileNotFoundException
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.EngineInput
 
 /** Only [NOT_THERE] says that a file is gone. */
 enum class FileState { FOUND, NOT_THERE, NO_ACCESS }
 
-/** One folder, as this platform gives it. It knows no rules of the library, those are in [BookStorage]. Paths are relative to it. */
+/**
+ * What is in a folder.
+ *
+ * @property path starts at the top of the [FolderAccess], as in "files/book.epub"
+ * @property size null if it isn't known, as [modifiedAt]
+ * @property platformId what the players of this platform understand, null if they take a path
+ */
+class FolderEntry(
+    val path: String,
+    val name: String,
+    val isFolder: Boolean,
+    val size: Long?,
+    val modifiedAt: Long?,
+    val platformId: String?,
+)
+
+/**
+ * One folder, as this platform gives it. It knows no rules of the library, those are in [BookStorage]. Paths are relative to
+ * it. Nothing here ever replaces a file.
+ */
 interface FolderAccess {
+    /** @return null if it can't be read. That is not the same as an empty one. */
+    fun list(path: String): List<FolderEntry>?
+
     fun find(path: String): FileState
 
     /** @return false also if that can't be told. */
@@ -39,7 +65,57 @@ interface FolderAccess {
 
     @Throws(IOException::class)
     fun open(path: String): BookHandle
+
+    /** @return the normal path of what is there, or would be; null if there is none. */
+    fun localFile(path: String): File?
+
+    /**
+     * Makes a file, and the folders for it. It is only seen under its name when it is complete, if this folder can do that.
+     *
+     * @param name if it is taken, also in capitals or small letters, the file gets another one
+     * @param size of the [source]; if it turns out to be another one, there will be no file
+     * @return the name that the file has
+     */
+    @Throws(IOException::class)
+    fun create(folder: String, name: String, source: InputStream, size: Long? = null): String
+
+    /**
+     * Moves a file within this folder. If it has to be copied, the old one is only deleted when the new one is complete.
+     *
+     * @return the name that it has now, see [create]; null if it is still where it was
+     */
+    fun move(path: String, toFolder: String, name: String): String?
+
+    /** Really deletes a file. @return true if this has done it. */
+    fun delete(path: String): Boolean
 }
+
+/** "Dune.epub", "Dune (2).epub", … Names that only differ in capital letters are the same: they are on Android's storage. */
+internal fun freeName(name: String, taken: Collection<String>): String {
+    val names = taken.mapTo(HashSet()) { it.lowercase() }
+    if (name.lowercase() !in names) return name
+    val ending = listOf(".fb2.zip", ".fb2.epub").firstOrNull { name.endsWith(it, ignoreCase = true) }?.length
+        ?: name.lastIndexOf('.').takeIf { it > 0 }?.let { name.length - it } ?: 0
+    val stem = name.dropLast(ending)
+    return generateSequence(2) { it + 1 }.map { "$stem ($it)${name.takeLast(ending)}" }.first { it.lowercase() !in names }
+}
+
+/** A name with a folder in it could lead out of the folder. */
+internal fun checkFileName(name: String) {
+    if (name.isBlank() || name == "." || name == ".." || '/' in name || '\u0000' in name) throw IOException("'$name' can't be the name of a file")
+}
+
+/** As [InputStream.copyTo], but what it can't trust is an error. @param size what is expected, null if that isn't known. */
+@Throws(IOException::class)
+internal fun copyChecked(source: InputStream, target: OutputStream, size: Long?): Long {
+    val copied = source.copyTo(target, 64 * 1024)
+    if (size != null && copied != size) throw IOException("$copied of $size bytes were copied")
+    return copied
+}
+
+/** Files that are being copied. The dot keeps them out of the library. */
+internal const val PART_PREFIX = ".ruina-"
+internal const val PART_SUFFIX = ".tmp"
 
 /** The file of a book that is open for reading. Whoever has opened it closes it, after the engine has loaded the book. */
 interface BookHandle : Closeable {
@@ -71,11 +147,103 @@ class PlainFile(private val file: File) : BookHandle {
 /** A folder with a normal path. */
 class PlainFolder(private val root: File) : FolderAccess {
 
-    override fun find(path: String): FileState = File(root, path).state(root)
+    override fun list(path: String): List<FolderEntry>? {
+        val folder = file(path) ?: return null
+        val prefix = path.trim('/').let { if (it.isEmpty()) "" else "$it/" }
+        return folder.listFiles()?.map {
+            FolderEntry(prefix + it.name, it.name, it.isDirectory, it.length(), it.lastModified(), platformId = null)
+        }
+    }
 
-    override fun hasFolder(path: String) = File(root, path).isDirectory
+    override fun find(path: String): FileState = file(path)?.state(root) ?: FileState.NO_ACCESS
 
-    override fun open(path: String): BookHandle = PlainFile(File(root, path))
+    override fun hasFolder(path: String) = file(path)?.isDirectory == true
+
+    override fun open(path: String): BookHandle = PlainFile(file(path) ?: throw FileNotFoundException(path))
+
+    override fun localFile(path: String): File? = file(path)
+
+    override fun create(folder: String, name: String, source: InputStream, size: Long?): String {
+        checkFileName(name)
+        val parent = makeFolder(folder)
+        deleteOldParts(parent)
+        val part = File.createTempFile(PART_PREFIX, PART_SUFFIX, parent)
+        try {
+            FileOutputStream(part).use {
+                copyChecked(source, it, size)
+                // Without this, a full disk or a power failure can leave a file that only looks complete
+                it.fd.sync()
+            }
+            return give(part, parent, name) ?: throw IOException("cannot rename the copy of $name")
+        } finally {
+            part.delete()
+        }
+    }
+
+    override fun move(path: String, toFolder: String, name: String): String? {
+        val source = file(path)?.takeIf { it.isFile } ?: return null
+        try {
+            checkFileName(name)
+            give(source, makeFolder(toFolder), name)?.let { return it }
+            // Another disk, for example. Now it needs the space twice
+            val copy = FileInputStream(source).use { create(toFolder, name, it, source.length()) }
+            if (source.delete() || !source.exists()) return copy
+            File(file(toFolder), copy).delete()
+        } catch (e: IOException) {
+            log.error("cannot move '$path' to '$toFolder'", e)
+        }
+        return null
+    }
+
+    override fun delete(path: String): Boolean = file(path)?.let { it.isFile && it.delete() } == true
+
+    /**
+     * Gives [source] a free name in [folder].
+     *
+     * Renaming replaces a file of that name without a word, and another program may just have made one. So the name is taken
+     * first, by an empty file, which is the only thing that can be replaced then.
+     *
+     * @return null if it can't be renamed
+     */
+    private fun give(source: File, folder: File, name: String): String? {
+        val taken = folder.list()?.toMutableList() ?: throw IOException("cannot read $folder")
+        while (true) {
+            val free = freeName(name, taken)
+            val target = File(folder, free)
+            // False if somebody was faster
+            if (target.createNewFile()) {
+                if (source.renameTo(target)) return free
+                if (target.length() == 0L) target.delete()
+                return null
+            }
+            taken.add(free)
+        }
+    }
+
+    private fun makeFolder(path: String): File {
+        val folder = file(path) ?: throw IOException("'$path' is outside of the folder")
+        // Not the root: without it, this is the place of a drive that isn't there
+        if (!root.isDirectory) throw IOException("$root is not there")
+        if (!folder.isDirectory && !folder.mkdirs() && !folder.isDirectory) throw IOException("cannot create $folder")
+        return folder
+    }
+
+    /** Of copies that were interrupted because the app was killed. */
+    private fun deleteOldParts(folder: File) {
+        val yesterday = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        folder.listFiles { file -> file.name.startsWith(PART_PREFIX) && file.name.endsWith(PART_SUFFIX) }
+            ?.forEach { if (it.isFile && it.lastModified() < yesterday) it.delete() }
+    }
+
+    /** @return null if [path] leads out of this folder. */
+    private fun file(path: String): File? {
+        val parts = path.split('/').filter { it.isNotEmpty() }
+        return if (".." in parts) null else if (parts.isEmpty()) root else File(root, parts.joinToString("/"))
+    }
+
+    private companion object {
+        val log = SRLog.create("plainfolder")
+    }
 }
 
 /**
