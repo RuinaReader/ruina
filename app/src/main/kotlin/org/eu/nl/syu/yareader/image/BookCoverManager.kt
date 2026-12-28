@@ -39,6 +39,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.ReaderEngine
+import org.eu.nl.syu.yareader.library.FileState
 import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.library.getBookCoverData
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -184,6 +185,8 @@ class BookCoverManager(
                                     // Not found in DB, fetch cover from file
                                     BackgroundThread.postBackground {
                                         var imgData = extractCoverDataFromBookSource(bookInfo, maxWidth, maxHeight)
+                                        // Its own cover may be found when the card or drive is there again
+                                        val isFinal = imgData != null || !isOutOfReach(bookInfo)
                                 if (null == imgData) {
                                     // there is no cover in the book file or it could not be obtained
                                     // generate a minimalistic fallback cover from the title/file name.
@@ -203,7 +206,7 @@ class BookCoverManager(
                                                 }
                                             }
                                         }
-                                        if (null != imgData) {
+                                        if (null != imgData && isFinal) {
                                             binder.saveBookCoverData(bookInfo, imgData, null)
                                         }
                                         deliverCoverDataResult(result, imgData)
@@ -363,6 +366,9 @@ class BookCoverManager(
             callback.onResult(data)
         })
     }
+
+    private fun isOutOfReach(bookInfo: BookInfo): Boolean =
+        bookInfo.fileInfo.address?.let { context.bookStorage.find(it) } == FileState.NO_ACCESS
 
     private fun extractCoverDataFromBookSource(
         bookInfo: BookInfo,
