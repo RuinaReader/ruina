@@ -28,11 +28,11 @@ package org.eu.nl.syu.yareader.db
 import android.content.Intent
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
-import android.os.Handler
 import android.os.IBinder
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
+import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -293,7 +293,7 @@ class DBService : AbstractService("db") {
     internal fun loadBookInfo(
         fileInfo: FileInfo,
         callback: BookInfoLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var bookInfo: BookInfo? = null
         postTask(object : AbstractTask("loadBookInfo") {
@@ -306,7 +306,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadBookInfo.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBooksInfoLoaded(bookInfo) }
+                sendTask(callerQueue) { callback.onBooksInfoLoaded(bookInfo) }
             }
         })
     }
@@ -314,7 +314,7 @@ class DBService : AbstractService("db") {
     internal fun saveBookInfo(
         bookInfo: BookInfo,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result = false
         postTask(object : AbstractTask("saveBookInfo") {
@@ -328,7 +328,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveBookInfo.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(result) }
+                    sendTask(callerQueue) { it.onResult(result) }
                 }
             })
         }
@@ -337,7 +337,7 @@ class DBService : AbstractService("db") {
     internal fun saveMultipleBookInfo(
         books: Collection<BookInfo>,
         callback: BooksOperationCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result: HashMap<BookInfo, Boolean>? = null
         postTask(object : AbstractTask("saveMultipleBookInfo") {
@@ -358,7 +358,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveMultipleBookInfo.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onBooksProcessed(result) }
+                    sendTask(callerQueue) { it.onBooksProcessed(result) }
                 }
             })
         }
@@ -368,14 +368,14 @@ class DBService : AbstractService("db") {
      * Find books by fingerprint or by book metadata (if fingerprint not specified)
      * @param bookInfo book metadata
      * @param callback callback to run at the end of the search
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be null.
      */
     internal fun findBooks(
         bookInfo: BookInfo,
         callback: BookSearchCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var books: Collection<BookInfo>? = null
         postTask(object : AbstractTask("findBooks") {
@@ -388,7 +388,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("findBooks.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBooksFound(books) }
+                sendTask(callerQueue) { callback.onBooksFound(books) }
             }
         })
     }
@@ -397,14 +397,14 @@ class DBService : AbstractService("db") {
      * Find books by path
      * @param path full path to book
      * @param callback callback to run at the end of the search
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be null.
      */
     internal fun findBooksByPathName(
         path: String,
         callback: BookSearchCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var books: Collection<BookInfo>? = null
         postTask(object : AbstractTask("findBooksByPathName") {
@@ -417,7 +417,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("findBooksByPathName.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBooksFound(books) }
+                sendTask(callerQueue) { callback.onBooksFound(books) }
             }
         })
     }
@@ -426,14 +426,14 @@ class DBService : AbstractService("db") {
      * Find books by fingerprint
      * @param fingerprint fingerprint to search
      * @param callback callback to run at the end of the search
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be null.
      */
     internal fun findBooksByFingerprint(
         fingerprint: String,
         callback: BookSearchCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var books: Collection<BookInfo>? = null
         postTask(object : AbstractTask("findBooksByFingerprint") {
@@ -446,7 +446,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("findBooksByFingerprint.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBooksFound(books) }
+                sendTask(callerQueue) { callback.onBooksFound(books) }
             }
         })
     }
@@ -455,12 +455,12 @@ class DBService : AbstractService("db") {
      * Get book cover image data
      * @param bookInfo book information for which to get the book cover image
      * @param callback callback to run when cover data is loaded
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     internal fun getBookCoverData(
         bookInfo: BookInfo,
         callback: BookCoverDataResultCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var data: ByteArray? = null
         postTask(object : AbstractTask("getBookCoverData") {
@@ -473,7 +473,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("getBookCoverData.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onResult(data) }
+                sendTask(callerQueue) { callback.onResult(data) }
             }
         })
     }
@@ -483,13 +483,13 @@ class DBService : AbstractService("db") {
      * @param bookInfo book information for which to get the book cover image
      * @param data book cover image data to save
      * @param callback callback to run when cover data is saved
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     internal fun saveBookCoverData(
         bookInfo: BookInfo,
         data: ByteArray?,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("saveBookCoverData") {
@@ -503,7 +503,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveBookCoverData.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -513,12 +513,12 @@ class DBService : AbstractService("db") {
      * Saving book cover image data for multiple books
      * @param covers image data map for multiple books
      * @param callback callback to run when cover data is saved
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     internal fun saveMultipleBookCoverData(
         covers: Map<BookInfo, ByteArray?>,
         callback: BooksOperationCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result: HashMap<BookInfo, Boolean>? = null
         postTask(object : AbstractTask("saveMultipleBookCoverData") {
@@ -539,7 +539,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveMultipleBookCoverData.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onBooksProcessed(result) }
+                    sendTask(callerQueue) { it.onBooksProcessed(result) }
                 }
             })
         }
@@ -548,11 +548,11 @@ class DBService : AbstractService("db") {
     /**
      * Clear all stored book cover images so they are re-extracted on next access.
      * @param callback callback with result (true = success)
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     internal fun clearAllBookCovers(
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("clearAllBookCovers") {
@@ -566,7 +566,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("clearAllBookCovers.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -575,7 +575,7 @@ class DBService : AbstractService("db") {
     internal fun loadOverviewCacheRecord(
         cacheKey: String,
         callback: OverviewCacheRecordLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var record: OverviewCacheRecord? = null
         postTask(object : AbstractTask("loadOverviewCacheRecord") {
@@ -588,7 +588,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadOverviewCacheRecord.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onRecordLoaded(record) }
+                sendTask(callerQueue) { callback.onRecordLoaded(record) }
             }
         })
     }
@@ -596,7 +596,7 @@ class DBService : AbstractService("db") {
     internal fun loadRecentOverviewCacheRecords(
         maxCount: Int,
         callback: OverviewCacheRecordsLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var records: Collection<OverviewCacheRecord>? = null
         postTask(object : AbstractTask("loadRecentOverviewCacheRecords") {
@@ -609,7 +609,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadRecentOverviewCacheRecords.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onRecordsLoaded(records) }
+                sendTask(callerQueue) { callback.onRecordsLoaded(records) }
             }
         })
     }
@@ -617,7 +617,7 @@ class DBService : AbstractService("db") {
     internal fun saveOverviewCacheRecord(
         record: OverviewCacheRecord,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result = false
         postTask(object : AbstractTask("saveOverviewCacheRecord") {
@@ -631,7 +631,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveOverviewCacheRecord.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(result) }
+                    sendTask(callerQueue) { it.onResult(result) }
                 }
             })
         }
@@ -639,7 +639,7 @@ class DBService : AbstractService("db") {
 
     internal fun clearOverviewCache(
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("clearOverviewCache") {
@@ -653,7 +653,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("clearOverviewCache.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -662,7 +662,7 @@ class DBService : AbstractService("db") {
     internal fun clearOverviewCacheByBookId(
         bookId: Long,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("clearOverviewCacheByBookId") {
@@ -676,7 +676,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("clearOverviewCacheByBookId.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -685,7 +685,7 @@ class DBService : AbstractService("db") {
     internal fun clearOverviewCacheByPathKey(
         pathKey: String,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("clearOverviewCacheByPathKey") {
@@ -699,7 +699,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("clearOverviewCacheByPathKey.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -708,7 +708,7 @@ class DBService : AbstractService("db") {
     internal fun clearOverviewCacheByType(
         cacheType: String,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("clearOverviewCacheByType") {
@@ -722,7 +722,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("clearOverviewCacheByType.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -732,14 +732,14 @@ class DBService : AbstractService("db") {
      * Load recent books (with bookmarks)
      * @param maxCount maximum items count in result
      * @param callback callback to run at the end of the search
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if no recent books are found. In this case, the `books` callback argument will be empty or null.
      */
     internal fun loadRecentBooks(
         maxCount: Int,
         callback: BooksLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var list: Collection<BookInfo>? = null
         postTask(object : AbstractTask("loadRecentBooks") {
@@ -752,7 +752,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadRecentBooks.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBooksListLoaded(list) }
+                sendTask(callerQueue) { callback.onBooksListLoaded(list) }
             }
         })
     }
@@ -761,14 +761,14 @@ class DBService : AbstractService("db") {
      * Remove book from recent list
      * @param bookInfo book info to remove from recent list
      * @param callback callback to run at the end of remove process
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called regardless of result.
      */
     fun removeBooksFromRecent(
         bookInfo: BookInfo,
         callback: BooleanResultCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("removeBooksFromRecent") {
@@ -781,7 +781,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("removeBooksFromRecent.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onResult(res) }
+                sendTask(callerQueue) { callback.onResult(res) }
             }
         })
     }
@@ -790,12 +790,12 @@ class DBService : AbstractService("db") {
      * Remove multiple books from recent list
      * @param books books collection to be deleted
      * @param callback callback to run at the end of operation
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     fun removeMultipleBooksFromRecent(
         books: Collection<BookInfo>,
         callback: BooksOperationCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result: HashMap<BookInfo, Boolean>? = null
         postTask(object : AbstractTask("removeMultipleBooksFromRecent") {
@@ -816,7 +816,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("removeMultipleBooksFromRecent.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onBooksProcessed(result) }
+                    sendTask(callerQueue) { it.onBooksProcessed(result) }
                 }
             })
         }
@@ -827,7 +827,7 @@ class DBService : AbstractService("db") {
      * @param sorting book sorting attribute
      * @param filters book filters collection
      * @param callback callback to run at the end of the search
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be empty or null.
      */
@@ -835,7 +835,7 @@ class DBService : AbstractService("db") {
         sorting: BooksSorting,
         filters: BookFilters,
         callback: BooksLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var list: Collection<BookInfo>? = null
         postTask(object : AbstractTask("loadBookList") {
@@ -849,7 +849,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadBookList.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBooksListLoaded(list) }
+                sendTask(callerQueue) { callback.onBooksListLoaded(list) }
             }
         })
     }
@@ -857,11 +857,11 @@ class DBService : AbstractService("db") {
     /**
      * Load all books with reading information (status, rating, progress or bookmarks)
      * @param callback callback to run at the end of the loading
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     internal fun loadAllReadingInfo(
         callback: BooksLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var list: Collection<BookInfo>? = null
         postTask(object : AbstractTask("loadAllReadingInfo") {
@@ -874,7 +874,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadAllReadingInfo.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBooksListLoaded(list) }
+                sendTask(callerQueue) { callback.onBooksListLoaded(list) }
             }
         })
     }
@@ -883,14 +883,14 @@ class DBService : AbstractService("db") {
      * Restore reading information for multiple books
      * @param books reading info for books
      * @param callback callback to run at the end of operation
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     internal fun restoreReadingInfo(
         books: Collection<BookInfo>,
         mergeMode: Boolean,
         sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry>,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("restoreReadingInfo") {
@@ -904,7 +904,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("restoreReadingInfo.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -914,12 +914,12 @@ class DBService : AbstractService("db") {
      * Delete book record from database
      * @param bookInfo book to be deleted
      * @param callback callback to run at the end of operation
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     fun removeBookInfo(
         bookInfo: BookInfo,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("removeBookInfo") {
@@ -933,7 +933,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("removeBookInfo.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -943,12 +943,12 @@ class DBService : AbstractService("db") {
      * Remove multiple book records from database
      * @param books books collection to be deleted
      * @param callback callback to run at the end of operation
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     fun removeMultipleBookInfo(
         books: Collection<BookInfo>,
         callback: BooksOperationCallback? = null,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result: HashMap<BookInfo, Boolean>? = null
         postTask(object : AbstractTask("removeMultipleBookInfo") {
@@ -970,13 +970,13 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("removeMultipleBookInfo.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onBooksProcessed(result) }
+                    sendTask(callerQueue) { it.onBooksProcessed(result) }
                 }
             })
         }
     }
 
-    fun loadBookPaths(callback: BookPathsCallback, callerHandler: Handler) {
+    fun loadBookPaths(callback: BookPathsCallback, callerQueue: TaskQueue) {
         var paths: Set<String> = emptySet()
         postTask(object : AbstractTask("loadBookPaths") {
             override fun work() {
@@ -988,12 +988,12 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadBookPaths.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBookPathsLoaded(paths) }
+                sendTask(callerQueue) { callback.onBookPathsLoaded(paths) }
             }
         })
     }
 
-    fun loadMissingBooks(callback: BooksLoadingCallback, callerHandler: Handler) {
+    fun loadMissingBooks(callback: BooksLoadingCallback, callerQueue: TaskQueue) {
         var books: Collection<BookInfo>? = null
         postTask(object : AbstractTask("loadMissingBooks") {
             override fun work() {
@@ -1005,7 +1005,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadMissingBooks.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBooksListLoaded(books) }
+                sendTask(callerQueue) { callback.onBooksListLoaded(books) }
             }
         })
     }
@@ -1016,7 +1016,7 @@ class DBService : AbstractService("db") {
         newDirPath: String?,
         newFileName: String?,
         callback: BooleanResultCallback? = null,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result = false
         postTask(object : AbstractTask("updateBookPathByFingerprint") {
@@ -1030,13 +1030,13 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("updateBookPathByFingerprint.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(result) }
+                    sendTask(callerQueue) { it.onResult(result) }
                 }
             })
         }
     }
 
-    fun markBookMissing(bookId: Long, callback: BooleanResultCallback? = null, callerHandler: Handler) {
+    fun markBookMissing(bookId: Long, callback: BooleanResultCallback? = null, callerQueue: TaskQueue) {
         var result = false
         postTask(object : AbstractTask("markBookMissing") {
             override fun work() {
@@ -1049,7 +1049,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("markBookMissing.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(result) }
+                    sendTask(callerQueue) { it.onResult(result) }
                 }
             })
         }
@@ -1059,7 +1059,7 @@ class DBService : AbstractService("db") {
         bookId: Long,
         encryption: BookEncryption,
         callback: BooleanResultCallback? = null,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result = false
         postTask(object : AbstractTask("setBookEncryption") {
@@ -1073,13 +1073,13 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("setBookEncryption.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(result) }
+                    sendTask(callerQueue) { it.onResult(result) }
                 }
             })
         }
     }
 
-    fun clearBookMissing(bookId: Long, callback: BooleanResultCallback? = null, callerHandler: Handler) {
+    fun clearBookMissing(bookId: Long, callback: BooleanResultCallback? = null, callerQueue: TaskQueue) {
         var result = false
         postTask(object : AbstractTask("clearBookMissing") {
             override fun work() {
@@ -1092,7 +1092,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("clearBookMissing.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(result) }
+                    sendTask(callerQueue) { it.onResult(result) }
                 }
             })
         }
@@ -1102,7 +1102,7 @@ class DBService : AbstractService("db") {
         sourceBookId: Long,
         targetBookId: Long,
         callback: BooleanResultCallback? = null,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result = false
         postTask(object : AbstractTask("portBookInfo") {
@@ -1116,7 +1116,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("portBookInfo.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(result) }
+                    sendTask(callerQueue) { it.onResult(result) }
                 }
             })
         }
@@ -1126,12 +1126,12 @@ class DBService : AbstractService("db") {
      * Gets the specified handbook
      * @param handbookType type of the handbook
      * @param callback callback to return loaded data
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      */
     fun getHandbook(
         handbookType: HandbookType,
         callback: HandbookLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var handbook: Handbook? = null
         postTask(object : AbstractTask("getHandbook") {
@@ -1146,12 +1146,12 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("getHandbook.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onHandbookLoaded(handbook) }
+                sendTask(callerQueue) { callback.onHandbookLoaded(handbook) }
             }
         })
     }
 
-    fun updateMissingBooks(foundPaths: Set<String>, callback: StringResultCallback? = null, callerHandler: Handler) {
+    fun updateMissingBooks(foundPaths: Set<String>, callback: StringResultCallback? = null, callerQueue: TaskQueue) {
         var result = 0
         postTask(object : AbstractTask("updateMissingBooks") {
             override fun work() {
@@ -1164,7 +1164,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("updateMissingBooks.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(result.toString()) }
+                    sendTask(callerQueue) { it.onResult(result.toString()) }
                 }
             })
         }
@@ -1174,14 +1174,14 @@ class DBService : AbstractService("db") {
      * Load book search history
      * @param maxCount maximum items count in result
      * @param callback callback to run at the end of the loading
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if no history are found. In this case, the `history` callback argument will be null.
      */
     fun loadBookSearchHistory(
         maxCount: Int,
         callback: SearchHistoryLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var list: Collection<SearchHistoryItem>? = null
         postTask(object : AbstractTask("loadBookSearchHistory") {
@@ -1194,7 +1194,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadBookSearchHistory.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onHistoryLoaded(list) }
+                sendTask(callerQueue) { callback.onHistoryLoaded(list) }
             }
         })
     }
@@ -1203,14 +1203,14 @@ class DBService : AbstractService("db") {
      * Save new book search history item
      * @param searchItem book search history item
      * @param callback callback to run at the end of the loading
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called on any result.
      */
     fun saveBookSearchHistoryItem(
         searchItem: SearchHistoryItem,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("saveBookSearchHistoryItem") {
@@ -1224,7 +1224,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveBookSearchHistoryItem.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1234,14 +1234,14 @@ class DBService : AbstractService("db") {
      * Remove book search history item
      * @param searchItem book search history item
      * @param callback callback to run at the end of the loading
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called on any result.
      */
     fun removeBookSearchHistoryItem(
         searchItem: SearchHistoryItem,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("removeBookSearchHistoryItem") {
@@ -1255,7 +1255,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("removeBookSearchHistoryItem.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1264,11 +1264,11 @@ class DBService : AbstractService("db") {
     /**
      * Clear book search history
      * @param callback callback to run at the end of the loading
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called on any result.
      */
-    fun clearBookSearchHistoryItem(callback: BooleanResultCallback?, callerHandler: Handler) {
+    fun clearBookSearchHistoryItem(callback: BooleanResultCallback?, callerQueue: TaskQueue) {
         var res = false
         postTask(object : AbstractTask("clearBookSearchHistoryItem") {
             override fun work() {
@@ -1281,7 +1281,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("clearBookSearchHistoryItem.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1292,7 +1292,7 @@ class DBService : AbstractService("db") {
      * @param searchQuery search query
      * @param sorting book sorting attribute
      * @param callback callback to run at the end of the search
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be empty.
      * Search is carried out only by author, title and series.
@@ -1301,7 +1301,7 @@ class DBService : AbstractService("db") {
         searchQuery: String,
         sorting: BooksSorting,
         callback: BookSearchCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var list: Collection<BookInfo>? = null
         postTask(object : AbstractTask("searchBooks") {
@@ -1314,7 +1314,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("searchBooks.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onBooksFound(list) }
+                sendTask(callerQueue) { callback.onBooksFound(list) }
             }
         })
     }
@@ -1323,14 +1323,14 @@ class DBService : AbstractService("db") {
      * Load text search history
      * @param maxCount maximum items count in result
      * @param callback callback to run at the end of the loading
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if no history are found. In this case, the `history` callback argument will be null.
      */
     fun loadTextSearchHistory(
         maxCount: Int,
         callback: SearchHistoryLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var list: Collection<SearchHistoryItem>? = null
         postTask(object : AbstractTask("loadTextSearchHistory") {
@@ -1343,7 +1343,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadTextSearchHistory.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onHistoryLoaded(list) }
+                sendTask(callerQueue) { callback.onHistoryLoaded(list) }
             }
         })
     }
@@ -1351,7 +1351,7 @@ class DBService : AbstractService("db") {
     fun loadDefinitionHistory(
         maxCount: Int,
         callback: SearchHistoryLoadingCallback,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var list: Collection<SearchHistoryItem>? = null
         postTask(object : AbstractTask("loadDefinitionHistory") {
@@ -1364,7 +1364,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadDefinitionHistory.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onHistoryLoaded(list) }
+                sendTask(callerQueue) { callback.onHistoryLoaded(list) }
             }
         })
     }
@@ -1373,14 +1373,14 @@ class DBService : AbstractService("db") {
      * Save new text search history item
      * @param searchItem text search history item
      * @param callback callback to run at the end of the loading
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called on any result.
      */
     fun saveTextSearchHistoryItem(
         searchItem: SearchHistoryItem,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("saveTextSearchHistoryItem") {
@@ -1394,7 +1394,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveTextSearchHistoryItem.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1403,7 +1403,7 @@ class DBService : AbstractService("db") {
     fun saveDefinitionHistoryItem(
         searchItem: SearchHistoryItem,
         callback: BooleanResultCallback? = null,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("saveDefinitionHistoryItem") {
@@ -1417,7 +1417,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveDefinitionHistoryItem.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1427,14 +1427,14 @@ class DBService : AbstractService("db") {
      * Remove text search history item
      * @param searchItem text search history item
      * @param callback callback to run at the end of the loading
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called on any result.
      */
     fun removeTextSearchHistoryItem(
         searchItem: SearchHistoryItem,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("removeTextSearchHistoryItem") {
@@ -1448,7 +1448,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("removeTextSearchHistoryItem.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1457,11 +1457,11 @@ class DBService : AbstractService("db") {
     /**
      * Clear text search history
      * @param callback callback to run at the end of the loading
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called on any result.
      */
-    fun clearTextSearchHistoryItem(callback: BooleanResultCallback?, callerHandler: Handler) {
+    fun clearTextSearchHistoryItem(callback: BooleanResultCallback?, callerQueue: TaskQueue) {
         var res = false
         postTask(object : AbstractTask("clearTextSearchHistoryItem") {
             override fun work() {
@@ -1474,7 +1474,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("clearTextSearchHistoryItem.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1483,7 +1483,7 @@ class DBService : AbstractService("db") {
     fun removeDefinitionHistoryItem(
         searchItem: SearchHistoryItem,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("removeDefinitionHistoryItem") {
@@ -1497,13 +1497,13 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("removeDefinitionHistoryItem.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
     }
 
-    fun clearDefinitionHistoryItem(callback: BooleanResultCallback?, callerHandler: Handler) {
+    fun clearDefinitionHistoryItem(callback: BooleanResultCallback?, callerQueue: TaskQueue) {
         var res = false
         postTask(object : AbstractTask("clearDefinitionHistoryItem") {
             override fun work() {
@@ -1516,7 +1516,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("clearDefinitionHistoryItem.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1525,11 +1525,11 @@ class DBService : AbstractService("db") {
     /**
      * Gets the currently read book
      * @param callback callback to run at the end of the search
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if no books are found. In this case, the `result` callback argument will be empty.
      */
-    fun getCurrentBook(callback: StringResultCallback, callerHandler: Handler) {
+    fun getCurrentBook(callback: StringResultCallback, callerQueue: TaskQueue) {
         var filePath = ""
         postTask(object : AbstractTask("getCurrentBook") {
             override fun work() {
@@ -1541,7 +1541,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("getCurrentBook.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onResult(filePath) }
+                sendTask(callerQueue) { callback.onResult(filePath) }
             }
         })
     }
@@ -1551,7 +1551,7 @@ class DBService : AbstractService("db") {
      * @param filePath full file path to book file
      * @param timestamp file open event timestamp
      * @param callback callback to run at the end of the search
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if error occurred. In this case, the `result` callback argument will be false.
      */
@@ -1559,7 +1559,7 @@ class DBService : AbstractService("db") {
         filePath: String,
         timestamp: Long,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("setCurrentBook") {
@@ -1573,7 +1573,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("setCurrentBook.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1582,11 +1582,11 @@ class DBService : AbstractService("db") {
     /**
      * Unset the currently read book
      * @param callback callback to run at the end of the search
-     * @param callerHandler handler to run callback
+     * @param callerQueue queue to run callback
      *
      * The callback will be called even if error occurred. In this case, the `result` callback argument will be false.
      */
-    fun unsetCurrentBook(callback: BooleanResultCallback?, callerHandler: Handler) {
+    fun unsetCurrentBook(callback: BooleanResultCallback?, callerQueue: TaskQueue) {
         var res = false
         postTask(object : AbstractTask("unsetCurrentBook") {
             override fun work() {
@@ -1599,7 +1599,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("unsetCurrentBook.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1611,7 +1611,7 @@ class DBService : AbstractService("db") {
     fun saveReadingSession(
         session: ReadingSession,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("saveReadingSession") {
@@ -1625,7 +1625,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveReadingSession.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
@@ -1634,7 +1634,7 @@ class DBService : AbstractService("db") {
     fun saveAudiobooks(
         audiobooks: Collection<AudiobookInfo>,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("saveAudiobooks") {
@@ -1648,13 +1648,13 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveAudiobooks.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
     }
 
-    fun loadAudiobooks(callback: AudiobooksLoadingCallback, callerHandler: Handler) {
+    fun loadAudiobooks(callback: AudiobooksLoadingCallback, callerQueue: TaskQueue) {
         var audiobooks = emptyList<AudiobookInfo>()
         postTask(object : AbstractTask("loadAudiobooks") {
             override fun work() {
@@ -1666,12 +1666,12 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadAudiobooks.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onAudiobooksLoaded(audiobooks) }
+                sendTask(callerQueue) { callback.onAudiobooksLoaded(audiobooks) }
             }
         })
     }
 
-    fun loadAudiobookById(audiobookId: Long, callback: AudiobookLoadingCallback, callerHandler: Handler) {
+    fun loadAudiobookById(audiobookId: Long, callback: AudiobookLoadingCallback, callerQueue: TaskQueue) {
         var audiobook: AudiobookInfo? = null
         postTask(object : AbstractTask("loadAudiobookById") {
             override fun work() {
@@ -1683,7 +1683,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadAudiobookById.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onAudiobookLoaded(audiobook) }
+                sendTask(callerQueue) { callback.onAudiobookLoaded(audiobook) }
             }
         })
     }
@@ -1691,7 +1691,7 @@ class DBService : AbstractService("db") {
     fun saveAudiobookProgress(
         progress: AudiobookProgress,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("saveAudiobookProgress") {
@@ -1705,13 +1705,13 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveAudiobookProgress.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
     }
 
-    fun loadAudiobookProgress(audiobookId: Long, callback: AudiobookProgressLoadingCallback, callerHandler: Handler) {
+    fun loadAudiobookProgress(audiobookId: Long, callback: AudiobookProgressLoadingCallback, callerQueue: TaskQueue) {
         var progress: AudiobookProgress? = null
         postTask(object : AbstractTask("loadAudiobookProgress") {
             override fun work() {
@@ -1723,7 +1723,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadAudiobookProgress.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onProgressLoaded(progress) }
+                sendTask(callerQueue) { callback.onProgressLoaded(progress) }
             }
         })
     }
@@ -1731,7 +1731,7 @@ class DBService : AbstractService("db") {
     fun saveAudiobookSeries(
         series: AudioSeries,
         callback: LongResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var result: Long? = null
         postTask(object : AbstractTask("saveAudiobookSeries") {
@@ -1745,7 +1745,7 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("saveAudiobookSeries.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(result) }
+                    sendTask(callerQueue) { it.onResult(result) }
                 }
             })
         }
@@ -1754,7 +1754,7 @@ class DBService : AbstractService("db") {
     /**
      * Load global reading history
      */
-    fun loadGlobalReadingHistory(callback: ReadingSessionsLoadingCallback, callerHandler: Handler) {
+    fun loadGlobalReadingHistory(callback: ReadingSessionsLoadingCallback, callerQueue: TaskQueue) {
         var sessions = emptyList<ReadingSession>()
         postTask(object : AbstractTask("loadGlobalReadingHistory") {
             override fun work() {
@@ -1766,7 +1766,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadGlobalReadingHistory.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onSessionsLoaded(sessions) }
+                sendTask(callerQueue) { callback.onSessionsLoaded(sessions) }
             }
         })
     }
@@ -1774,7 +1774,7 @@ class DBService : AbstractService("db") {
     /**
      * Load book reading history
      */
-    fun loadBookReadingHistory(bookId: Long, callback: ReadingSessionsLoadingCallback, callerHandler: Handler) {
+    fun loadBookReadingHistory(bookId: Long, callback: ReadingSessionsLoadingCallback, callerQueue: TaskQueue) {
         var sessions = emptyList<ReadingSession>()
         postTask(object : AbstractTask("loadBookReadingHistory") {
             override fun work() {
@@ -1786,7 +1786,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("loadBookReadingHistory.result") {
             override fun work() {
-                sendTask(callerHandler) { callback.onSessionsLoaded(sessions) }
+                sendTask(callerQueue) { callback.onSessionsLoaded(sessions) }
             }
         })
     }
@@ -1799,7 +1799,7 @@ class DBService : AbstractService("db") {
         dayStart: Long,
         dayEnd: Long,
         callback: BooleanResultCallback?,
-        callerHandler: Handler
+        callerQueue: TaskQueue
     ) {
         var res = false
         postTask(object : AbstractTask("deleteReadingSessionsByBookAndDay") {
@@ -1813,43 +1813,43 @@ class DBService : AbstractService("db") {
         callback?.let {
             postTask(object : AbstractTask("deleteReadingSessionsByBookAndDay.result") {
                 override fun work() {
-                    sendTask(callerHandler) { it.onResult(res) }
+                    sendTask(callerQueue) { it.onResult(res) }
                 }
             })
         }
     }
 
-    internal fun renameSeries(name: String, newName: String, callback: BooleanResultCallback, callerHandler: Handler) =
-        postSeriesTask("renameSeries", false, callerHandler, { it.renameSeries(name, newName) }, callback::onResult)
+    internal fun renameSeries(name: String, newName: String, callback: BooleanResultCallback, callerQueue: TaskQueue) =
+        postSeriesTask("renameSeries", false, callerQueue, { it.renameSeries(name, newName) }, callback::onResult)
 
-    internal fun disbandSeries(name: String, callback: BooleanResultCallback, callerHandler: Handler) =
-        postSeriesTask("disbandSeries", false, callerHandler, { it.disbandSeries(name) }, callback::onResult)
+    internal fun disbandSeries(name: String, callback: BooleanResultCallback, callerQueue: TaskQueue) =
+        postSeriesTask("disbandSeries", false, callerQueue, { it.disbandSeries(name) }, callback::onResult)
 
     internal fun saveSeriesIcon(
-        name: String, bookId: Long?, picture: ByteArray?, changed: Long, callback: BooleanResultCallback, callerHandler: Handler
-    ) = postSeriesTask("saveSeriesIcon", false, callerHandler, { it.saveSeriesIcon(name, bookId, picture, changed) }, callback::onResult)
+        name: String, bookId: Long?, picture: ByteArray?, changed: Long, callback: BooleanResultCallback, callerQueue: TaskQueue
+    ) = postSeriesTask("saveSeriesIcon", false, callerQueue, { it.saveSeriesIcon(name, bookId, picture, changed) }, callback::onResult)
 
-    internal fun loadSeriesIcons(callback: SeriesIconsLoadingCallback, callerHandler: Handler) =
-        postSeriesTask("loadSeriesIcons", null, callerHandler, {
+    internal fun loadSeriesIcons(callback: SeriesIconsLoadingCallback, callerQueue: TaskQueue) =
+        postSeriesTask("loadSeriesIcons", null, callerQueue, {
             // Books can leave a series in many ways, and not all of them know about icons
             it.forgetIconsOfEmptySeries()
             it.loadSeriesIcons()
         }, callback::onSeriesIconsLoaded)
 
     internal fun groupIntoSeries(
-        name: String, numbers: Map<Long, Int?>, canMove: Boolean, callback: BooleanResultCallback, callerHandler: Handler
+        name: String, numbers: Map<Long, Int?>, canMove: Boolean, callback: BooleanResultCallback, callerQueue: TaskQueue
     ) =
-        postSeriesTask("groupIntoSeries", false, callerHandler, { it.groupIntoSeries(name, numbers, canMove) }, callback::onResult)
+        postSeriesTask("groupIntoSeries", false, callerQueue, { it.groupIntoSeries(name, numbers, canMove) }, callback::onResult)
 
-    internal fun addBooksToSeries(bookIds: Collection<Long>, name: String, callback: BooleanResultCallback, callerHandler: Handler) =
-        postSeriesTask("addBooksToSeries", false, callerHandler, { it.addBooksToSeries(bookIds, name) }, callback::onResult)
+    internal fun addBooksToSeries(bookIds: Collection<Long>, name: String, callback: BooleanResultCallback, callerQueue: TaskQueue) =
+        postSeriesTask("addBooksToSeries", false, callerQueue, { it.addBooksToSeries(bookIds, name) }, callback::onResult)
 
-    internal fun loadSeriesPicture(name: String, callback: BookCoverDataResultCallback, callerHandler: Handler) =
-        postSeriesTask("loadSeriesPicture", null, callerHandler, { it.loadSeriesPicture(name) }, callback::onResult)
+    internal fun loadSeriesPicture(name: String, callback: BookCoverDataResultCallback, callerQueue: TaskQueue) =
+        postSeriesTask("loadSeriesPicture", null, callerQueue, { it.loadSeriesPicture(name) }, callback::onResult)
 
     /** @param default the result if [work] fails */
     private fun <T> postSeriesTask(
-        name: String, default: T, callerHandler: Handler, work: (DBWrapper) -> T, onResult: (T) -> Unit
+        name: String, default: T, callerQueue: TaskQueue, work: (DBWrapper) -> T, onResult: (T) -> Unit
     ) {
         var res = default
         postTask(object : AbstractTask(name) {
@@ -1861,7 +1861,7 @@ class DBService : AbstractService("db") {
         })
         postTask(object : AbstractTask("$name.result") {
             override fun work() {
-                sendTask(callerHandler) { onResult(res) }
+                sendTask(callerQueue) { onResult(res) }
             }
         })
     }

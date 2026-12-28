@@ -36,9 +36,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -61,6 +59,8 @@ import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.core.TaskQueue
+import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.extensions.ExtensionFulfillResult
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.models.BookEncryption
@@ -156,7 +156,7 @@ class LibraryProcessingService : AbstractService("library") {
     private var mStopRequested = false
     private var mProcessStatus = InternalProcessStatus()
     private var mProgressCallback: LibraryProcessingBinder.ProcessingProgressCallback? = null
-    private var mCallbackHandler: Handler? = null
+    private var mCallbackQueue: TaskQueue? = null
 
     private val mSyncActionReceiver: BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -243,22 +243,22 @@ class LibraryProcessingService : AbstractService("library") {
 
     internal fun registerProgressCallback(
         callback: LibraryProcessingBinder.ProcessingProgressCallback,
-        handler: Handler
+        queue: TaskQueue
     ) {
         mProgressCallback = callback
-        mCallbackHandler = handler
+        mCallbackQueue = queue
     }
 
     internal fun unregisterProgressCallback() {
         mProgressCallback = null
-        mCallbackHandler = null
+        mCallbackQueue = null
     }
 
     internal fun copyFolder(folderUri: Uri) {
         synchronized(mLocker) {
             if (mBusy) {
                 mProgressCallback?.let {
-                    mCallbackHandler?.post {
+                    mCallbackQueue?.post {
                         it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
                     }
                 }
@@ -288,7 +288,7 @@ class LibraryProcessingService : AbstractService("library") {
                         val enumRes = enumFilesInFolderUri(dir, files)
                         if (!enumRes) {
                             mProgressCallback?.let {
-                                mCallbackHandler?.post {
+                                mCallbackQueue?.post {
                                     it.onError(
                                         LibraryProcessingBinder.ErrorStatus.NoPermissions
                                     )
@@ -303,7 +303,7 @@ class LibraryProcessingService : AbstractService("library") {
                 } catch (e: Exception) {
                     log.error("Failed to create DocumentFile instance: $e")
                     mProgressCallback?.let {
-                        mCallbackHandler?.post {
+                        mCallbackQueue?.post {
                             it.onError(
                                 LibraryProcessingBinder.ErrorStatus.NoPermissions
                             )
@@ -326,7 +326,7 @@ class LibraryProcessingService : AbstractService("library") {
         synchronized(mLocker) {
             if (mBusy) {
                 mProgressCallback?.let {
-                    mCallbackHandler?.post {
+                    mCallbackQueue?.post {
                         it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
                     }
                 }
@@ -360,7 +360,7 @@ class LibraryProcessingService : AbstractService("library") {
         synchronized(mLocker) {
             if (mBusy) {
                 mProgressCallback?.let {
-                    mCallbackHandler?.post {
+                    mCallbackQueue?.post {
                         it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
                     }
                 }
@@ -388,7 +388,7 @@ class LibraryProcessingService : AbstractService("library") {
                 // If this is another synchronization, its progress and results are what the caller needs
                 if (!mIsSyncing) {
                     mProgressCallback?.let {
-                        mCallbackHandler?.post {
+                        mCallbackQueue?.post {
                             it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
                         }
                     }
@@ -417,7 +417,7 @@ class LibraryProcessingService : AbstractService("library") {
                     mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.ReadDataFailed
                 }
                 mProgressCallback?.let {
-                    mCallbackHandler?.post {
+                    mCallbackQueue?.post {
                         it.onError(LibraryProcessingBinder.ErrorStatus.ReadDataFailed)
                         it.onDone()
                     }
@@ -435,7 +435,7 @@ class LibraryProcessingService : AbstractService("library") {
         synchronized(mLocker) {
             if (mBusy) {
                 mProgressCallback?.let {
-                    mCallbackHandler?.post {
+                    mCallbackQueue?.post {
                         it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
                     }
                 }
@@ -465,7 +465,7 @@ class LibraryProcessingService : AbstractService("library") {
                         val enumRes = enumFilesInFolderUri(dir, files)
                         if (!enumRes) {
                             mProgressCallback?.let {
-                                mCallbackHandler?.post {
+                                mCallbackQueue?.post {
                                     it.onError(
                                         LibraryProcessingBinder.ErrorStatus.NoPermissions
                                     )
@@ -480,7 +480,7 @@ class LibraryProcessingService : AbstractService("library") {
                 } catch (e: Exception) {
                     log.error("Failed to enumerate directory: $e")
                     mProgressCallback?.let {
-                        mCallbackHandler?.post {
+                        mCallbackQueue?.post {
                             it.onError(
                                 LibraryProcessingBinder.ErrorStatus.NoPermissions
                             )
@@ -502,7 +502,7 @@ class LibraryProcessingService : AbstractService("library") {
     internal fun enumAppStorage(
         storageType: LibraryProcessingBinder.AppStorageType,
         listener: LibraryProcessingBinder.EnumStorageResultListener,
-        handler: Handler
+        queue: TaskQueue
     ) {
         postTask(object : AbstractTask("enumAppStorage") {
             override fun work() {
@@ -531,7 +531,7 @@ class LibraryProcessingService : AbstractService("library") {
                         AndroidUtils.getPseudoFilePath(f)?.let { data.add(it) }
                     }
                 }
-                handler.post { listener.onResult(data) }
+                queue.post { listener.onResult(data) }
             }
         })
     }
@@ -660,7 +660,7 @@ class LibraryProcessingService : AbstractService("library") {
         synchronized(mLocker) {
             mProcessStatus.started = true
         }
-        mProgressCallback?.let { mCallbackHandler?.post { it.onStarted() } }
+        mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
 
         val fileList = ArrayList<DocfFileItem>()
         // TODO: Check each file: if it is an archive, add each archive element to the list
@@ -768,7 +768,7 @@ class LibraryProcessingService : AbstractService("library") {
                                     mProcessStatus.currentItem = item.filePath
                                 }
                                 mProgressCallback?.let {
-                                    mCallbackHandler?.post {
+                                    mCallbackQueue?.post {
                                         it.onItemProcessing(
                                             item.filePath
                                         )
@@ -858,7 +858,7 @@ class LibraryProcessingService : AbstractService("library") {
                             }
                             // call callback in handler
                             mProgressCallback?.let {
-                                mCallbackHandler?.post {
+                                mCallbackQueue?.post {
                                     it.onItemProcessed(item.filePath, item.status)
                                     it.onProgress(
                                         100 * (i + 1) / fileList.size,
@@ -1118,7 +1118,7 @@ class LibraryProcessingService : AbstractService("library") {
         }
 
         if (canceled) {
-            mProgressCallback?.let { mCallbackHandler?.post { it.onError(LibraryProcessingBinder.ErrorStatus.Canceled) } }
+            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.Canceled) } }
             synchronized(mLocker) {
                 mProcessStatus.canceled = true
                 mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Canceled
@@ -1142,7 +1142,7 @@ class LibraryProcessingService : AbstractService("library") {
             mNotificationManagerCompat.notify(NOTIFICATION_RESULT_ID, resultNotification)
         }
         mProgressCallback?.let {
-            mCallbackHandler?.post {
+            mCallbackQueue?.post {
                 if (!canceled)
                     it.onProgress(100, addedCount, skippedCount, fileList.size)
                 it.onDone()
@@ -1169,7 +1169,7 @@ class LibraryProcessingService : AbstractService("library") {
         synchronized(mLocker) {
             mProcessStatus.started = true
         }
-        mProgressCallback?.let { mCallbackHandler?.post { it.onStarted() } }
+        mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
 
         // enumerate files in folder
         val files = ArrayList<String>()
@@ -1178,7 +1178,7 @@ class LibraryProcessingService : AbstractService("library") {
             synchronized(mLocker) {
                 mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.NoPermissions
             }
-            mProgressCallback?.let { mCallbackHandler?.post { it.onError(LibraryProcessingBinder.ErrorStatus.NoPermissions) } }
+            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.NoPermissions) } }
         }
         if (allowNotify) {
             val notification =
@@ -1335,7 +1335,7 @@ class LibraryProcessingService : AbstractService("library") {
                                     mProcessStatus.currentItem = item.fileName
                                 }
                                 mProgressCallback?.let {
-                                    mCallbackHandler?.post {
+                                    mCallbackQueue?.post {
                                         it.onItemProcessing(
                                             item.fileName
                                         )
@@ -1425,7 +1425,7 @@ class LibraryProcessingService : AbstractService("library") {
                             }
                             // call callback in handler
                             mProgressCallback?.let {
-                                mCallbackHandler?.post {
+                                mCallbackQueue?.post {
                                     it.onItemProcessed(item.fileName, item.status)
                                     it.onProgress(
                                         100 * (i + 1) / fileList.size,
@@ -1648,7 +1648,7 @@ class LibraryProcessingService : AbstractService("library") {
         }
 
         if (canceled) {
-            mProgressCallback?.let { mCallbackHandler?.post { it.onError(LibraryProcessingBinder.ErrorStatus.Canceled) } }
+            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.Canceled) } }
             synchronized(mLocker) {
                 mProcessStatus.canceled = true
                 mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Canceled
@@ -1672,7 +1672,7 @@ class LibraryProcessingService : AbstractService("library") {
             mNotificationManagerCompat.notify(NOTIFICATION_RESULT_ID, resultNotification)
         }
         mProgressCallback?.let {
-            mCallbackHandler?.post {
+            mCallbackQueue?.post {
                 if (!canceled)
                     it.onProgress(100, addedCount, skippedCount, fileList.size)
                 it.onDone()
@@ -1695,7 +1695,7 @@ class LibraryProcessingService : AbstractService("library") {
         synchronized(mLocker) {
             mProcessStatus.started = true
         }
-        mProgressCallback?.let { mCallbackHandler?.post { it.onStarted() } }
+        mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
 
         val fileList = ArrayList<DocfFileItem>()
         // TODO: Check each file: if it is an archive, add each archive element to the list
@@ -1758,7 +1758,7 @@ class LibraryProcessingService : AbstractService("library") {
                 synchronized(mLocker) {
                     mProcessStatus.currentItem = item.filePath
                 }
-                mProgressCallback?.let { mCallbackHandler?.post { it.onItemProcessing(item.filePath) } }
+                mProgressCallback?.let { mCallbackQueue?.post { it.onItemProcessing(item.filePath) } }
                 var isDuplicate = false
                 val srcHash = if (item.docFile.length() > 0)
                     AndroidUtils.calcSHA256(contentResolver, item.docFile)
@@ -1832,7 +1832,7 @@ class LibraryProcessingService : AbstractService("library") {
             }
             // call callback in handler
             mProgressCallback?.let {
-                mCallbackHandler?.post {
+                mCallbackQueue?.post {
                     it.onItemProcessed(item.filePath, item.status)
                     it.onProgress(
                         100 * (i + 1) / fileList.size,
@@ -1845,7 +1845,7 @@ class LibraryProcessingService : AbstractService("library") {
         }
 
         if (canceled) {
-            mProgressCallback?.let { mCallbackHandler?.post { it.onError(LibraryProcessingBinder.ErrorStatus.Canceled) } }
+            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.Canceled) } }
             synchronized(mLocker) {
                 mProcessStatus.canceled = true
                 mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Canceled
@@ -1876,7 +1876,7 @@ class LibraryProcessingService : AbstractService("library") {
             mNotificationManagerCompat.notify(NOTIFICATION_RESULT_ID, resultNotification)
         }
         mProgressCallback?.let {
-            mCallbackHandler?.post {
+            mCallbackQueue?.post {
                 if (!canceled)
                     it.onProgress(100, addedCount, skippedCount, fileList.size)
                 it.onDone()
@@ -1943,13 +1943,13 @@ class LibraryProcessingService : AbstractService("library") {
 
         fun reportError(status: LibraryProcessingBinder.ErrorStatus) {
             synchronized(mLocker) { mProcessStatus.lastError = status }
-            mProgressCallback?.let { mCallbackHandler?.post { it.onError(status) } }
+            mProgressCallback?.let { mCallbackQueue?.post { it.onError(status) } }
         }
 
         synchronized(mLocker) {
             mProcessStatus.started = true
         }
-        mProgressCallback?.let { mCallbackHandler?.post { it.onStarted() } }
+        mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
 
         var totalCount = 0
         var processedCount = 0
@@ -1964,7 +1964,7 @@ class LibraryProcessingService : AbstractService("library") {
 
             override fun onBookStarted(path: String) {
                 synchronized(mLocker) { mProcessStatus.currentItem = path }
-                mProgressCallback?.let { mCallbackHandler?.post { it.onItemProcessing(path) } }
+                mProgressCallback?.let { mCallbackQueue?.post { it.onItemProcessing(path) } }
             }
 
             override fun onEncryptedBook(path: String, encryption: BookEncryption) {
@@ -1992,7 +1992,7 @@ class LibraryProcessingService : AbstractService("library") {
                 // Nobody needs to hear about books that were there before
                 if (LibraryProcessingBinder.ItemStatus.SkippedCopy != status) notifyProgress(processedCount, totalCount)
                 mProgressCallback?.let {
-                    mCallbackHandler?.post {
+                    mCallbackQueue?.post {
                         it.onItemProcessed(path, status)
                         it.onProgress(percent, added, skipped, totalCount)
                     }
@@ -2026,7 +2026,7 @@ class LibraryProcessingService : AbstractService("library") {
             mProcessStatus.percent = 100
         }
         notifyLibraryChanged(addedCount + missingChanged)
-        mProgressCallback?.let { mCallbackHandler?.post { it.onDone() } }
+        mProgressCallback?.let { mCallbackQueue?.post { it.onDone() } }
     }
 
     private fun markAsDuplicate(item: DocfFileItem) {
@@ -2054,7 +2054,7 @@ class LibraryProcessingService : AbstractService("library") {
      * @return the decrypted bytes, by the [DecryptCandidate.key] they came from.
      */
     private fun decryptOnWorker(candidates: List<DecryptCandidate>): Map<String, ByteArray> {
-        check(Looper.myLooper() != Looper.getMainLooper()) { "books are not decrypted on the main thread" }
+        check(!TaskQueues.main.isCurrent) { "books are not decrypted on the main thread" }
         val decrypted = HashMap<String, ByteArray>()
         for (candidate in candidates) {
             if (synchronized(mLocker) { mStopRequested }) break
@@ -2087,7 +2087,7 @@ class LibraryProcessingService : AbstractService("library") {
      * @return folders of downloaded books, to delete once they are copied into the library.
      */
     private fun redeemTickets(fileList: MutableList<DocfFileItem>): List<File> {
-        check(Looper.myLooper() != Looper.getMainLooper()) { "tickets are not redeemed on the main thread" }
+        check(!TaskQueues.main.isCurrent) { "tickets are not redeemed on the main thread" }
         if (fileList.none { ticketKindOf(it) != null }) return emptyList()
         val manager = ExtensionManager.get(applicationContext)
         if (manager.extensions.value == null) runBlocking { manager.extensions.first { it != null } }
@@ -2099,7 +2099,7 @@ class LibraryProcessingService : AbstractService("library") {
             val item = fileList[index]
             val kind = ticketKindOf(item)?.takeIf { it in kinds } ?: continue
             synchronized(mLocker) { mProcessStatus.currentItem = item.filePath }
-            mProgressCallback?.let { mCallbackHandler?.post { it.onItemProcessing(item.filePath) } }
+            mProgressCallback?.let { mCallbackQueue?.post { it.onItemProcessing(item.filePath) } }
             val folder = File(cacheDir, "tickets/${System.nanoTime()}").apply { mkdirs() }
             folders.add(folder)
             val book = redeemTicket(manager, kind, item, folder)

@@ -24,8 +24,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,6 +66,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.AndroidUtils
+import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
@@ -106,7 +105,7 @@ fun ImportScreen(
 
     // Handlers to update counts
     val refreshCounts = {
-        val handler = Handler(Looper.getMainLooper())
+        val queue = TaskQueues.main
         libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
             override fun run(binder: LibraryProcessingBinder) {
                 binder.enumAppStorage(
@@ -115,7 +114,7 @@ fun ImportScreen(
                         override fun onResult(data: Collection<String>) {
                             intBooksFound = data.size
                         }
-                    }, handler
+                    }, queue
                 )
                 binder.enumAppStorage(
                     LibraryProcessingBinder.AppStorageType.AppFonts,
@@ -123,7 +122,7 @@ fun ImportScreen(
                         override fun onResult(data: Collection<String>) {
                             intFontsFound = data.size
                         }
-                    }, handler
+                    }, queue
                 )
             }
         })

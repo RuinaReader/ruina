@@ -19,8 +19,6 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.content.pm.ActivityInfo
-import android.os.Handler
-import android.os.Looper
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +39,7 @@ import androidx.fragment.app.FragmentActivity
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.AndroidUtils
+import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
@@ -94,7 +93,7 @@ fun ImportProgressScreen(
     }
 
     DisposableEffect(libraryProcessingAccessor) {
-        val handler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
+        val queue = TaskQueues.currentOrMain()
         
         val progressCallback = object : LibraryProcessingBinder.ProcessingProgressCallback {
             override fun onStarted() {
@@ -142,7 +141,7 @@ fun ImportProgressScreen(
 
         libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
             override fun run(binder: LibraryProcessingBinder) {
-                binder.registerProgressCallback(progressCallback, handler)
+                binder.registerProgressCallback(progressCallback, queue)
                 currentOnStartProcessing?.invoke()
                 val status = binder.getProcessStatus()
                 BackgroundThread.postGUI {

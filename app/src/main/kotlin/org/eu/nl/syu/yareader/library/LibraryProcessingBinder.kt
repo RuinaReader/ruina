@@ -27,7 +27,7 @@ package org.eu.nl.syu.yareader.library
 
 import android.net.Uri
 import android.os.Binder
-import android.os.Handler
+import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.models.BookEncryption
 
 /**
@@ -153,13 +153,13 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
     fun enumAppStorage(
         storageType: AppStorageType,
         listener: EnumStorageResultListener,
-        handler: Handler
+        queue: TaskQueue
     ) {
-        service.enumAppStorage(storageType, listener, handler)
+        service.enumAppStorage(storageType, listener, queue)
     }
 
-    fun registerProgressCallback(callback: ProcessingProgressCallback, handler: Handler) {
-        service.registerProgressCallback(callback, handler)
+    fun registerProgressCallback(callback: ProcessingProgressCallback, queue: TaskQueue) {
+        service.registerProgressCallback(callback, queue)
     }
 
     fun unregisterProgressCallback() {

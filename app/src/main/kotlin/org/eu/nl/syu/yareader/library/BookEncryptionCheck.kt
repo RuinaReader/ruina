@@ -20,7 +20,6 @@ package org.eu.nl.syu.yareader.library
 
 import android.content.Context
 import android.net.Uri
-import android.os.Looper
 import androidx.core.net.toUri
 import java.io.File
 import java.io.FileInputStream
@@ -30,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.AndroidUtils
+import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.models.BookEncryption
@@ -54,7 +54,7 @@ internal fun skipsEncryptedBooks(context: Context): Boolean {
     // setting nobody can see must not quietly keep books out of the library.
     val manager = ExtensionManager.get(context)
     if (manager.extensions.value == null) {
-        check(Looper.myLooper() != Looper.getMainLooper()) { "extensions are not waited for on the main thread" }
+        check(!TaskQueues.main.isCurrent) { "extensions are not waited for on the main thread" }
         runBlocking { manager.extensions.first { it != null } }
     }
     return manager.decryptableSchemes().isEmpty()

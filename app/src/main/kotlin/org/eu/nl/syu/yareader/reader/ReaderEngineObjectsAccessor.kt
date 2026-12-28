@@ -25,7 +25,6 @@
 
 package org.eu.nl.syu.yareader.reader
 
-import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.ReaderEngine
@@ -41,7 +40,6 @@ import org.eu.nl.syu.yareader.engine.ReaderEngines
 class ReaderEngineObjectsAccessor {
 
     class EngineObjects {
-        var isBackgroundThreadInitialized: Boolean = false
         var engine: ReaderEngine? = null
     }
 
@@ -54,12 +52,6 @@ class ReaderEngineObjectsAccessor {
 
         private fun initData(data: EngineObjects) {
             log.verbose("Build main application objects: enter...")
-            if (!data.isBackgroundThreadInitialized) {
-                if (BackgroundThread.bootstrap())
-                    data.isBackgroundThreadInitialized = true
-                else
-                    log.error("BackgroundThread bootstrap failed!")
-            }
             if (null == data.engine)
                 data.engine = ReaderEngines.active.createEngine().apply {
                     setLogLevel(ProgramLogging.currentEngineLevel().engineLevel)
@@ -69,7 +61,7 @@ class ReaderEngineObjectsAccessor {
 
         fun leaseEngineObjects(): EngineObjects {
             synchronized(mLocker) {
-                if (null == mData.engine || !mData.isBackgroundThreadInitialized) {
+                if (null == mData.engine) {
                     initData(mData)
                 }
                 mInstanceCount++

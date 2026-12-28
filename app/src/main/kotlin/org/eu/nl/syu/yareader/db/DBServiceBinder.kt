@@ -27,9 +27,8 @@ package org.eu.nl.syu.yareader.db
 
 import android.database.SQLException
 import android.os.Binder
-import android.os.Handler
-import android.os.Looper
 import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
+import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -48,11 +47,7 @@ import org.eu.nl.syu.yareader.audio.AudiobookProgress
  */
 class DBServiceBinder(val service: DBService) : Binder() {
 
-    // Return a Handler that posts to the caller's looper when available,
-    // otherwise fall back to the main looper. Previously code used
-    // Handler(Looper.myLooper()!!) which throws NPE when the caller
-    // thread has no Looper (e.g. WorkManager worker thread).
-    private fun callerHandler(): Handler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
+    private fun callerQueue() = TaskQueues.currentOrMain()
 
     fun isDatabaseReady(): Boolean {
         return service.isDatabaseOpened()
@@ -61,7 +56,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
     fun databaseOpenError(): SQLException? = service.databaseOpenError()
 
     fun loadBookInfo(fileInfo: FileInfo, callback: DBService.BookInfoLoadingCallback) {
-        service.loadBookInfo(FileInfo(fileInfo), callback, callerHandler())
+        service.loadBookInfo(FileInfo(fileInfo), callback, callerQueue())
     }
 
     /**
@@ -72,7 +67,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * If the callback is not null, the callback will be called even if no books are saved.
      */
     fun saveBookInfo(bookInfo: BookInfo, callback: DBService.BooleanResultCallback? = null) {
-        service.saveBookInfo(BookInfo(bookInfo), callback, callerHandler())
+        service.saveBookInfo(BookInfo(bookInfo), callback, callerQueue())
     }
 
     /**
@@ -86,7 +81,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         books: Collection<BookInfo>,
         callback: DBService.BooksOperationCallback? = null
     ) {
-        service.saveMultipleBookInfo(books, callback, callerHandler())
+        service.saveMultipleBookInfo(books, callback, callerQueue())
     }
 
     /**
@@ -97,7 +92,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be null.
      */
     fun findBooks(bookInfo: BookInfo, callback: DBService.BookSearchCallback) {
-        service.findBooks(bookInfo, callback, callerHandler())
+        service.findBooks(bookInfo, callback, callerQueue())
     }
 
     /**
@@ -108,7 +103,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be null.
      */
     fun findBooksByPathName(path: String, callback: DBService.BookSearchCallback) {
-        service.findBooksByPathName(path, callback, callerHandler())
+        service.findBooksByPathName(path, callback, callerQueue())
     }
 
     /**
@@ -119,22 +114,22 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no books are found. In this case, the `books` callback argument will be null.
      */
     fun findBooksByFingerprint(fingerprint: String, callback: DBService.BookSearchCallback) {
-        service.findBooksByFingerprint(fingerprint, callback, callerHandler())
+        service.findBooksByFingerprint(fingerprint, callback, callerQueue())
     }
 
     /**
      * Load the paths of all books in the library.
      */
     fun loadBookPaths(callback: DBService.BookPathsCallback) {
-        service.loadBookPaths(callback, callerHandler())
+        service.loadBookPaths(callback, callerQueue())
     }
 
     fun loadMissingBooks(callback: DBService.BooksLoadingCallback) {
-        service.loadMissingBooks(callback, callerHandler())
+        service.loadMissingBooks(callback, callerQueue())
     }
 
     fun updateMissingBooks(foundPaths: Set<String>, callback: DBService.StringResultCallback? = null) {
-        service.updateMissingBooks(foundPaths, callback, callerHandler())
+        service.updateMissingBooks(foundPaths, callback, callerQueue())
     }
 
     fun updateBookPathByFingerprint(
@@ -150,20 +145,20 @@ class DBServiceBinder(val service: DBService) : Binder() {
             newDirPath,
             newFileName,
             callback,
-            callerHandler()
+            callerQueue()
         )
     }
 
     fun markBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
-        service.markBookMissing(bookId, callback, callerHandler())
+        service.markBookMissing(bookId, callback, callerQueue())
     }
 
     fun setBookEncryption(bookId: Long, encryption: BookEncryption, callback: DBService.BooleanResultCallback? = null) {
-        service.setBookEncryption(bookId, encryption, callback, callerHandler())
+        service.setBookEncryption(bookId, encryption, callback, callerQueue())
     }
 
     fun clearBookMissing(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
-        service.clearBookMissing(bookId, callback, callerHandler())
+        service.clearBookMissing(bookId, callback, callerQueue())
     }
 
     fun portBookInfo(
@@ -171,7 +166,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         targetBookId: Long,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.portBookInfo(sourceBookId, targetBookId, callback, callerHandler())
+        service.portBookInfo(sourceBookId, targetBookId, callback, callerQueue())
     }
 
     /**
@@ -180,21 +175,21 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param callback callback to run when cover data is loaded
      */
     fun getBookCoverData(bookInfo: BookInfo, callback: DBService.BookCoverDataResultCallback) {
-        service.getBookCoverData(bookInfo, callback, callerHandler())
+        service.getBookCoverData(bookInfo, callback, callerQueue())
     }
 
     fun loadOverviewCacheRecord(
         cacheKey: String,
         callback: DBService.OverviewCacheRecordLoadingCallback
     ) {
-        service.loadOverviewCacheRecord(cacheKey, callback, callerHandler())
+        service.loadOverviewCacheRecord(cacheKey, callback, callerQueue())
     }
 
     fun loadRecentOverviewCacheRecords(
         maxCount: Int,
         callback: DBService.OverviewCacheRecordsLoadingCallback
     ) {
-        service.loadRecentOverviewCacheRecords(maxCount, callback, callerHandler())
+        service.loadRecentOverviewCacheRecords(maxCount, callback, callerQueue())
     }
 
     /**
@@ -208,14 +203,14 @@ class DBServiceBinder(val service: DBService) : Binder() {
         data: ByteArray?,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.saveBookCoverData(bookInfo, data, callback, callerHandler())
+        service.saveBookCoverData(bookInfo, data, callback, callerQueue())
     }
 
     fun saveOverviewCacheRecord(
         record: OverviewCacheRecord,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.saveOverviewCacheRecord(record, callback, callerHandler())
+        service.saveOverviewCacheRecord(record, callback, callerQueue())
     }
 
     /**
@@ -229,7 +224,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         covers: Map<BookInfo, ByteArray?>,
         callback: DBService.BooksOperationCallback? = null
     ) {
-        service.saveMultipleBookCoverData(covers, callback, callerHandler())
+        service.saveMultipleBookCoverData(covers, callback, callerQueue())
     }
 
     /**
@@ -237,23 +232,23 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param callback callback with success result
      */
     fun clearAllBookCovers(callback: DBService.BooleanResultCallback? = null) {
-        service.clearAllBookCovers(callback, callerHandler())
+        service.clearAllBookCovers(callback, callerQueue())
     }
 
     fun clearOverviewCache(callback: DBService.BooleanResultCallback? = null) {
-        service.clearOverviewCache(callback, callerHandler())
+        service.clearOverviewCache(callback, callerQueue())
     }
 
     fun clearOverviewCacheByBookId(bookId: Long, callback: DBService.BooleanResultCallback? = null) {
-        service.clearOverviewCacheByBookId(bookId, callback, callerHandler())
+        service.clearOverviewCacheByBookId(bookId, callback, callerQueue())
     }
 
     fun clearOverviewCacheByPathKey(pathKey: String, callback: DBService.BooleanResultCallback? = null) {
-        service.clearOverviewCacheByPathKey(pathKey, callback, callerHandler())
+        service.clearOverviewCacheByPathKey(pathKey, callback, callerQueue())
     }
 
     fun clearOverviewCacheByType(cacheType: String, callback: DBService.BooleanResultCallback? = null) {
-        service.clearOverviewCacheByType(cacheType, callback, callerHandler())
+        service.clearOverviewCacheByType(cacheType, callback, callerQueue())
     }
 
     /**
@@ -264,7 +259,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no recent books are found. In this case, the `books` callback argument will be empty.
      */
     fun loadRecentBooks(maxCount: Int, callback: DBService.BooksLoadingCallback) {
-        service.loadRecentBooks(maxCount, callback, callerHandler())
+        service.loadRecentBooks(maxCount, callback, callerQueue())
     }
 
     /**
@@ -275,7 +270,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called regardless of result.
      */
     fun removeBooksFromRecent(bookInfo: BookInfo, callback: DBService.BooleanResultCallback) {
-        service.removeBooksFromRecent(bookInfo, callback, callerHandler())
+        service.removeBooksFromRecent(bookInfo, callback, callerQueue())
     }
 
     /**
@@ -287,7 +282,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         books: Collection<BookInfo>,
         callback: DBService.BooksOperationCallback? = null
     ) {
-        service.removeMultipleBooksFromRecent(books, callback, callerHandler())
+        service.removeMultipleBooksFromRecent(books, callback, callerQueue())
     }
 
     /**
@@ -303,7 +298,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         filters: DBService.BookFilters,
         callback: DBService.BooksLoadingCallback
     ) {
-        service.loadBookList(sorting, filters, callback, callerHandler())
+        service.loadBookList(sorting, filters, callback, callerQueue())
     }
 
     /**
@@ -312,7 +307,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param callback callback to run at the end of operation
      */
     fun removeBookInfo(bookInfo: BookInfo, callback: DBService.BooleanResultCallback? = null) {
-        service.removeBookInfo(bookInfo, callback, callerHandler())
+        service.removeBookInfo(bookInfo, callback, callerQueue())
     }
 
     /**
@@ -324,7 +319,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         books: Collection<BookInfo>,
         callback: DBService.BooksOperationCallback? = null
     ) {
-        service.removeMultipleBookInfo(books, callback, callerHandler())
+        service.removeMultipleBookInfo(books, callback, callerQueue())
     }
 
     /**
@@ -336,7 +331,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         handbookType: DBService.HandbookType,
         callback: DBService.HandbookLoadingCallback
     ) {
-        service.getHandbook(handbookType, callback, callerHandler())
+        service.getHandbook(handbookType, callback, callerQueue())
     }
 
     /**
@@ -347,7 +342,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no history are found. In this case, the `history` callback argument will be null.
      */
     fun loadBookSearchHistory(maxCount: Int, callback: DBService.SearchHistoryLoadingCallback) {
-        service.loadBookSearchHistory(maxCount, callback, callerHandler())
+        service.loadBookSearchHistory(maxCount, callback, callerQueue())
     }
 
     /**
@@ -361,7 +356,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.saveBookSearchHistoryItem(searchItem, callback, callerHandler())
+        service.saveBookSearchHistoryItem(searchItem, callback, callerQueue())
     }
 
     /**
@@ -375,7 +370,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.removeBookSearchHistoryItem(searchItem, callback, callerHandler())
+        service.removeBookSearchHistoryItem(searchItem, callback, callerQueue())
     }
 
     /**
@@ -385,7 +380,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called on any result.
      */
     fun clearBookSearchHistoryItem(callback: DBService.BooleanResultCallback? = null) {
-        service.clearBookSearchHistoryItem(callback, callerHandler())
+        service.clearBookSearchHistoryItem(callback, callerQueue())
     }
 
     /**
@@ -402,7 +397,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         sorting: DBService.BooksSorting,
         callback: DBService.BookSearchCallback
     ) {
-        service.searchBooks(searchQuery, sorting, callback, callerHandler())
+        service.searchBooks(searchQuery, sorting, callback, callerQueue())
     }
 
     /**
@@ -413,11 +408,11 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no history are found. In this case, the `history` callback argument will be null.
      */
     fun loadTextSearchHistory(maxCount: Int, callback: DBService.SearchHistoryLoadingCallback) {
-        service.loadTextSearchHistory(maxCount, callback, callerHandler())
+        service.loadTextSearchHistory(maxCount, callback, callerQueue())
     }
 
     fun loadDefinitionHistory(maxCount: Int, callback: DBService.SearchHistoryLoadingCallback) {
-        service.loadDefinitionHistory(maxCount, callback, callerHandler())
+        service.loadDefinitionHistory(maxCount, callback, callerQueue())
     }
 
     /**
@@ -431,14 +426,14 @@ class DBServiceBinder(val service: DBService) : Binder() {
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.saveTextSearchHistoryItem(searchItem, callback, callerHandler())
+        service.saveTextSearchHistoryItem(searchItem, callback, callerQueue())
     }
 
     fun saveDefinitionHistoryItem(
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.saveDefinitionHistoryItem(searchItem, callback, callerHandler())
+        service.saveDefinitionHistoryItem(searchItem, callback, callerQueue())
     }
 
     /**
@@ -452,7 +447,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.removeTextSearchHistoryItem(searchItem, callback, callerHandler())
+        service.removeTextSearchHistoryItem(searchItem, callback, callerQueue())
     }
 
     /**
@@ -462,18 +457,18 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called on any result.
      */
     fun clearTextSearchHistoryItem(callback: DBService.BooleanResultCallback? = null) {
-        service.clearTextSearchHistoryItem(callback, callerHandler())
+        service.clearTextSearchHistoryItem(callback, callerQueue())
     }
 
     fun removeDefinitionHistoryItem(
         searchItem: DBService.SearchHistoryItem,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.removeDefinitionHistoryItem(searchItem, callback, callerHandler())
+        service.removeDefinitionHistoryItem(searchItem, callback, callerQueue())
     }
 
     fun clearDefinitionHistoryItem(callback: DBService.BooleanResultCallback? = null) {
-        service.clearDefinitionHistoryItem(callback, callerHandler())
+        service.clearDefinitionHistoryItem(callback, callerQueue())
     }
 
     /**
@@ -483,7 +478,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if no books are found. In this case, the `result` callback argument will be empty.
      */
     fun getCurrentBook(callback: DBService.StringResultCallback) {
-        service.getCurrentBook(callback, callerHandler())
+        service.getCurrentBook(callback, callerQueue())
     }
 
     /**
@@ -499,7 +494,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
         timestamp: Long,
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.setCurrentBook(filePath, timestamp, callback, callerHandler())
+        service.setCurrentBook(filePath, timestamp, callback, callerQueue())
     }
 
     /**
@@ -509,7 +504,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * The callback will be called even if error occurred. In this case, the `result` callback argument will be false.
      */
     fun unsetCurrentBook(callback: DBService.BooleanResultCallback? = null) {
-        service.unsetCurrentBook(callback, callerHandler())
+        service.unsetCurrentBook(callback, callerQueue())
     }
 
     /**
@@ -517,7 +512,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param callback callback to run at the end of the loading
      */
     fun loadAllReadingInfo(callback: DBService.BooksLoadingCallback) {
-        service.loadAllReadingInfo(callback, callerHandler())
+        service.loadAllReadingInfo(callback, callerQueue())
     }
 
     /**
@@ -531,61 +526,61 @@ class DBServiceBinder(val service: DBService) : Binder() {
         sessions: Collection<ReadingInfoBackup.ReadingHistoryEntry> = emptyList(),
         callback: DBService.BooleanResultCallback? = null
     ) {
-        service.restoreReadingInfo(books, mergeMode, sessions, callback, callerHandler())
+        service.restoreReadingInfo(books, mergeMode, sessions, callback, callerQueue())
     }
 
     fun saveReadingSession(session: ReadingSession, callback: DBService.BooleanResultCallback? = null) {
-        service.saveReadingSession(session, callback, callerHandler())
+        service.saveReadingSession(session, callback, callerQueue())
     }
 
     fun loadGlobalReadingHistory(callback: DBService.ReadingSessionsLoadingCallback) {
-        service.loadGlobalReadingHistory(callback, callerHandler())
+        service.loadGlobalReadingHistory(callback, callerQueue())
     }
 
     fun loadBookReadingHistory(bookId: Long, callback: DBService.ReadingSessionsLoadingCallback) {
-        service.loadBookReadingHistory(bookId, callback, callerHandler())
+        service.loadBookReadingHistory(bookId, callback, callerQueue())
     }
 
     fun deleteReadingSessionsByBookAndDay(bookId: Long, dayStart: Long, dayEnd: Long, callback: DBService.BooleanResultCallback? = null) {
-        service.deleteReadingSessionsByBookAndDay(bookId, dayStart, dayEnd, callback, callerHandler())
+        service.deleteReadingSessionsByBookAndDay(bookId, dayStart, dayEnd, callback, callerQueue())
     }
 
     fun saveAudiobooks(audiobooks: Collection<AudiobookInfo>, callback: DBService.BooleanResultCallback? = null) {
-        service.saveAudiobooks(audiobooks, callback, callerHandler())
+        service.saveAudiobooks(audiobooks, callback, callerQueue())
     }
 
     fun loadAudiobooks(callback: DBService.AudiobooksLoadingCallback) {
-        service.loadAudiobooks(callback, callerHandler())
+        service.loadAudiobooks(callback, callerQueue())
     }
 
     fun loadAudiobookById(audiobookId: Long, callback: DBService.AudiobookLoadingCallback) {
-        service.loadAudiobookById(audiobookId, callback, callerHandler())
+        service.loadAudiobookById(audiobookId, callback, callerQueue())
     }
 
     fun saveAudiobookProgress(progress: AudiobookProgress, callback: DBService.BooleanResultCallback? = null) {
-        service.saveAudiobookProgress(progress, callback, callerHandler())
+        service.saveAudiobookProgress(progress, callback, callerQueue())
     }
 
     fun loadAudiobookProgress(audiobookId: Long, callback: DBService.AudiobookProgressLoadingCallback) {
-        service.loadAudiobookProgress(audiobookId, callback, callerHandler())
+        service.loadAudiobookProgress(audiobookId, callback, callerQueue())
     }
 
     fun saveAudiobookSeries(series: AudioSeries, callback: DBService.LongResultCallback? = null) {
-        service.saveAudiobookSeries(series, callback, callerHandler())
+        service.saveAudiobookSeries(series, callback, callerQueue())
     }
 
     /**
      * Give a series another name. If there already is a series of that name, both become one.
      */
     fun renameSeries(name: String, newName: String, callback: DBService.BooleanResultCallback) {
-        service.renameSeries(name, newName, callback, callerHandler())
+        service.renameSeries(name, newName, callback, callerQueue())
     }
 
     /**
      * Take all books out of a series, which is gone after that.
      */
     fun disbandSeries(name: String, callback: DBService.BooleanResultCallback) {
-        service.disbandSeries(name, callback, callerHandler())
+        service.disbandSeries(name, callback, callerQueue())
     }
 
     /**
@@ -595,7 +590,7 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param changed when that was decided
      */
     fun saveSeriesIcon(name: String, bookId: Long?, picture: ByteArray?, changed: Long, callback: DBService.BooleanResultCallback) {
-        service.saveSeriesIcon(name, bookId, picture, changed, callback, callerHandler())
+        service.saveSeriesIcon(name, bookId, picture, changed, callback, callerQueue())
     }
 
     /**
@@ -604,22 +599,22 @@ class DBServiceBinder(val service: DBService) : Binder() {
      * @param canMove whether books may leave the series they are in; otherwise those stay there
      */
     fun groupIntoSeries(name: String, numbers: Map<Long, Int?>, canMove: Boolean, callback: DBService.BooleanResultCallback) {
-        service.groupIntoSeries(name, numbers, canMove, callback, callerHandler())
+        service.groupIntoSeries(name, numbers, canMove, callback, callerQueue())
     }
 
     /**
      * Put books into a series that exists already. Those that come from elsewhere have no number in it.
      */
     fun addBooksToSeries(bookIds: Collection<Long>, name: String, callback: DBService.BooleanResultCallback) {
-        service.addBooksToSeries(bookIds, name, callback, callerHandler())
+        service.addBooksToSeries(bookIds, name, callback, callerQueue())
     }
 
     fun loadSeriesIcons(callback: DBService.SeriesIconsLoadingCallback) {
-        service.loadSeriesIcons(callback, callerHandler())
+        service.loadSeriesIcons(callback, callerQueue())
     }
 
     fun loadSeriesPicture(name: String, callback: DBService.BookCoverDataResultCallback) {
-        service.loadSeriesPicture(name, callback, callerHandler())
+        service.loadSeriesPicture(name, callback, callerQueue())
     }
 
 }

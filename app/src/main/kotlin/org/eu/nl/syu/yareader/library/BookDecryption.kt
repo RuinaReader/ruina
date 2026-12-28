@@ -20,13 +20,13 @@ package org.eu.nl.syu.yareader.library
 
 import android.content.Context
 import android.net.Uri
-import android.os.Looper
 import java.io.File
 import java.io.RandomAccessFile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
@@ -102,7 +102,7 @@ internal fun canDecryptWithSavedKeys(context: Context, encryption: BookEncryptio
  * here may block it.
  */
 private fun requireBackgroundThread() {
-    check(Looper.myLooper() != Looper.getMainLooper()) {
+    check(!TaskQueues.main.isCurrent) {
         "a book cannot be decrypted from the main thread"
     }
     // The script of an extension needs the main thread, and the main thread sometimes waits for

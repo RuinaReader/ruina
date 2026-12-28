@@ -64,11 +64,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import android.os.Handler
-import android.os.Looper
 import androidx.core.net.toUri
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
@@ -1458,7 +1457,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                             binder.unregisterProgressCallback()
                             finish(!isFailed)
                         }
-                    }, Handler(Looper.getMainLooper()))
+                    }, TaskQueues.main)
                     binder.syncFolder(folder.toUri(), false)
                 }
             })

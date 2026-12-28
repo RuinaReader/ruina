@@ -26,20 +26,15 @@
 package org.eu.nl.syu.yareader.core
 
 import android.app.Service
-import android.os.Handler
 
 abstract class AbstractService(name: String) : Service() {
-    private var mThread = ServiceThread(name)
+    private val mQueue = ThreadTaskQueue(name)
 
     val name: String
-        get() = mThread.name
-
-    override fun onCreate() {
-        mThread.start()
-    }
+        get() = mQueue.name
 
     override fun onDestroy() {
-        mThread.stop(5000)
+        mQueue.close(5000)
     }
 
     /**
@@ -49,7 +44,7 @@ abstract class AbstractService(name: String) : Service() {
      */
     protected fun postTask(task: AbstractTask) {
         log.verbose("Posting task $task")
-        mThread.post(task)
+        mQueue.post(task::run)
     }
 
     /**
@@ -60,7 +55,7 @@ abstract class AbstractService(name: String) : Service() {
      */
     protected fun postTask(task: AbstractTask, delay: Long) {
         log.verbose("Posting task $task with delay $delay")
-        mThread.postDelayed(task, delay)
+        mQueue.postDelayed(delay, task::run)
     }
 
     /**
@@ -69,7 +64,7 @@ abstract class AbstractService(name: String) : Service() {
      */
     protected fun postRunnable(runnable: Runnable) {
         log.verbose("Posting runnable")
-        mThread.post(runnable)
+        mQueue.post(runnable::run)
     }
 
     /**
@@ -80,22 +75,22 @@ abstract class AbstractService(name: String) : Service() {
      */
     protected fun postRunnable(runnable: Runnable, delay: Long) {
         log.verbose("Posting runnable with delay $delay")
-        mThread.postDelayed(runnable, delay)
+        mQueue.postDelayed(delay, runnable::run)
     }
 
     /**
-     * Send task to handler, if specified, otherwise run immediately.
+     * Send task to queue, if specified, otherwise run immediately.
      * Exceptions will be ignored, just dumped into log.
-     * @param handler is handler to send task to, null to run immediately
+     * @param queue is queue to send task to, null to run immediately
      * @param task is Runnable to execute
      */
-    protected fun sendTask(handler: Handler?, task: Runnable) {
+    protected fun sendTask(queue: TaskQueue?, task: Runnable) {
         try {
-            if (handler != null) {
-                log.verbose("Sending task to $handler")
-                handler.post(task)
+            if (queue != null) {
+                log.verbose("Sending task to $queue")
+                queue.post(task::run)
             } else {
-                log.verbose("No Handler provided: executing task in current thread")
+                log.verbose("No queue provided: executing task in current thread")
                 task.run()
             }
         } catch (e: Exception) {

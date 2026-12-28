@@ -68,6 +68,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
+import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.LibraryActivity
@@ -1212,16 +1213,16 @@ class TTSControlService : AbstractService("tts") {
         })
     }
 
-    fun retrieveState(callback: RetrieveStateCallback, handler: Handler?) {
+    fun retrieveState(callback: RetrieveStateCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveState") {
             override fun work() {
                 val result = getState_impl()
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun say(utterance: String?, callback: BooleanResultCallback?, handler: Handler?) {
+    fun say(utterance: String?, callback: BooleanResultCallback?, queue: TaskQueue?) {
         postTask(object : AbstractTask("say") {
             override fun work() {
                 // The dictionary of the user has the last word
@@ -1235,12 +1236,12 @@ class TTSControlService : AbstractService("tts") {
                     result = State.PLAYING == mState
                 }
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun pause(callback: BooleanResultCallback?, handler: Handler?) {
+    fun pause(callback: BooleanResultCallback?, queue: TaskQueue?) {
         postTask(object : AbstractTask("pause") {
             override fun work() {
                 var result: Boolean
@@ -1249,22 +1250,22 @@ class TTSControlService : AbstractService("tts") {
                     result = State.PAUSED == mState
                 }
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun stopUtterance(callback: BooleanResultCallback?, handler: Handler?) {
+    fun stopUtterance(callback: BooleanResultCallback?, queue: TaskQueue?) {
         postTask(object : AbstractTask("stopUtterance") {
             override fun work() {
                 val result = stopUtterance_impl(null)
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun stop(callback: BooleanResultCallback?, handler: Handler?) {
+    fun stop(callback: BooleanResultCallback?, queue: TaskQueue?) {
         postTask(object : AbstractTask("stop") {
             override fun work() {
                 var result: Boolean
@@ -1273,25 +1274,25 @@ class TTSControlService : AbstractService("tts") {
                     result = State.PAUSED == mState
                 }
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun retrieveAvailableEngines(callback: RetrieveEnginesListCallback, handler: Handler?) {
+    fun retrieveAvailableEngines(callback: RetrieveEnginesListCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveAvailableEngines") {
             override fun work() {
                 val result = getAvailableEngines_impl()
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun retrieveAvailableLocales(callback: RetrieveLocalesListCallback, handler: Handler?) {
+    fun retrieveAvailableLocales(callback: RetrieveLocalesListCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveAvailableLocales") {
             override fun work() {
                 val result = getAvailableLocales_impl()
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
@@ -1299,89 +1300,89 @@ class TTSControlService : AbstractService("tts") {
     fun retrieveAvailableVoices(
         locale: Locale,
         callback: RetrieveVoicesListCallback,
-        handler: Handler?
+        queue: TaskQueue?
     ) {
         postTask(object : AbstractTask("retrieveAvailableVoices") {
             override fun work() {
                 val result = getAvailableVoices_impl(locale)
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun retrieveLanguage(callback: StringResultCallback, handler: Handler?) {
+    fun retrieveLanguage(callback: StringResultCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveLanguage") {
             override fun work() {
                 val result = getLanguage_impl()
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun setLanguage(langTag: String, callback: BooleanResultCallback?, handler: Handler?) {
+    fun setLanguage(langTag: String, callback: BooleanResultCallback?, queue: TaskQueue?) {
         postTask(object : AbstractTask("setLanguage") {
             override fun work() {
                 val result = setLanguage_impl(langTag)
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun retrieveVoice(callback: RetrieveVoiceCallback, handler: Handler?) {
+    fun retrieveVoice(callback: RetrieveVoiceCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveLanguage") {
             override fun work() {
                 val result = getVoice_impl()
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun setVoice(voice: Voice, callback: BooleanResultCallback?, handler: Handler?) {
+    fun setVoice(voice: Voice, callback: BooleanResultCallback?, queue: TaskQueue?) {
         postTask(object : AbstractTask("setVoice") {
             override fun work() {
                 val result = setVoice_impl(voice)
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun setVoice(voiceName: String, callback: BooleanResultCallback?, handler: Handler?) {
+    fun setVoice(voiceName: String, callback: BooleanResultCallback?, queue: TaskQueue?) {
         postTask(object : AbstractTask("setVoice(name)") {
             override fun work() {
                 val result = setVoice_impl(voiceName)
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun retrieveSpeechRate(callback: FloatResultCallback, handler: Handler?) {
+    fun retrieveSpeechRate(callback: FloatResultCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveSpeechRate") {
             override fun work() {
                 val result = getSpeechRate_impl()
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun setSpeechRate(rate: Float, callback: BooleanResultCallback?, handler: Handler?) {
+    fun setSpeechRate(rate: Float, callback: BooleanResultCallback?, queue: TaskQueue?) {
         postTask(object : AbstractTask("setSpeechRate") {
             override fun work() {
                 val result = setSpeechRate_impl(rate)
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun retrieveVolume(callback: VolumeResultCallback, handler: Handler?) {
+    fun retrieveVolume(callback: VolumeResultCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveVolume") {
             override fun work() {
                 val maxVolume = getMaxVolume_impl()
                 val result: Int = getVolume_impl()
-                sendTask(handler) { callback.onResult(result, maxVolume) }
+                sendTask(queue) { callback.onResult(result, maxVolume) }
             }
         })
     }
@@ -1402,11 +1403,11 @@ class TTSControlService : AbstractService("tts") {
         mStatusListener = listener
     }
 
-    fun retrieveUseEndOfSentenceWorkaround(callback: BooleanResultCallback, handler: Handler?) {
+    fun retrieveUseEndOfSentenceWorkaround(callback: BooleanResultCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveUseEndOfSentenceWorkaround") {
             override fun work() {
                 val result = mUseEndOfSentenceWorkaround
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
@@ -1419,20 +1420,20 @@ class TTSControlService : AbstractService("tts") {
         })
     }
 
-    fun retrieveUseDictionary(callback: BooleanResultCallback, handler: Handler?) {
+    fun retrieveUseDictionary(callback: BooleanResultCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveUseDictionary") {
             override fun work() {
                 val result = mUseDictionary
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun retrieveDictionarySize(callback: IntResultCallback, handler: Handler?) {
+    fun retrieveDictionarySize(callback: IntResultCallback, queue: TaskQueue?) {
         postTask(object : AbstractTask("retrieveDictionarySize") {
             override fun work() {
                 val result = mReplaceDictionary.size
-                sendTask(handler) { callback.onResult(result) }
+                sendTask(queue) { callback.onResult(result) }
             }
         })
     }
@@ -1452,7 +1453,7 @@ class TTSControlService : AbstractService("tts") {
     fun setDictionary(
         dictionary: HashMap<String, String>,
         callback: BooleanResultCallback?,
-        handler: Handler?
+        queue: TaskQueue?
     ) {
         postTask(object : AbstractTask("setDictionary") {
             override fun work() {
@@ -1460,12 +1461,12 @@ class TTSControlService : AbstractService("tts") {
                 mReplaceDictionary.putAll(dictionary)
                 val result = saveDictionary()
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
 
-    fun importDictionary(uri: Uri, callback: BooleanResultCallback?, handler: Handler?) {
+    fun importDictionary(uri: Uri, callback: BooleanResultCallback?, queue: TaskQueue?) {
         postTask(object : AbstractTask("importDictionary") {
             override fun work() {
                 var result = false
@@ -1478,7 +1479,7 @@ class TTSControlService : AbstractService("tts") {
                     }
                 }
                 if (null != callback)
-                    sendTask(handler) { callback.onResult(result) }
+                    sendTask(queue) { callback.onResult(result) }
             }
         })
     }
