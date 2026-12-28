@@ -71,22 +71,26 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -102,6 +106,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.R
@@ -205,6 +210,7 @@ fun OnboardingScreen(
         }
     }
     val canSwipe = !isPermissionPage
+    val entrance = rememberEntrance(isCovered)
     val batteryIntent = remember(context) { BatteryOptimizationHelper.createRequestIntent(context) }
     val batteryOptimizationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -259,6 +265,7 @@ fun OnboardingScreen(
         bottomBar = {
             Row(
                 modifier = Modifier
+                    .entering(entrance, Entrance.LAST)
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 28.dp, vertical = 16.dp),
@@ -315,7 +322,7 @@ fun OnboardingScreen(
                 .padding(bottom = padding.calculateBottomPadding())
         ) { page ->
             when (page) {
-                0 -> ThemePage(viewModel, properties, isCovered)
+                0 -> ThemePage(viewModel, properties, entrance)
                 1 -> PermissionsPage(
                     hasAllFilesAccess = allFilesGranted,
                     onRequestAllFilesAccess = { requestAllFilesAccess() }
@@ -334,6 +341,11 @@ fun OnboardingScreen(
             }
         }
     }
+
+    // Who taps to skip the animation must not choose something that can't be seen yet
+    if (entrance.isRunning) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+    })
 
     when (val prompt = legacyPromptState) {
         LegacyPromptState.Hidden -> Unit
@@ -416,8 +428,7 @@ private fun PermissionsPage(
     hasAllFilesAccess: Boolean,
     onRequestAllFilesAccess: () -> Unit
 ) {
-    Chapter(
-        number = 2,
+    Step(
         title = stringResource(R.string.onboarding_permissions_title),
         subtitle = stringResource(R.string.onboarding_permissions_subtitle)
     ) {
@@ -443,34 +454,83 @@ private fun PermissionsPage(
 private fun ThemePage(
     viewModel: SettingsViewModel,
     properties: org.eu.nl.syu.yareader.settings.SRProperties,
-    isCovered: () -> Boolean
+    entrance: Entrance
 ) {
     val currentTheme = properties.getProperty(PropNames.App.THEME, SettingsManager.Theme.DAYNIGHT.name)
 
-    Chapter(
-        number = 1,
+    Step(
         title = stringResource(R.string.onboarding_theme_title),
         subtitle = stringResource(R.string.onboarding_theme_subtitle),
+        entrance = entrance,
         banner = {
             RuinaBanner(
-                modifier = Modifier
-                    .padding(horizontal = 28.dp)
-                    .widthIn(max = 360.dp)
-                    .shadow(6.dp, RectangleShape),
-                isCovered = isCovered
+                modifier = Modifier.entering(entrance, 0).padding(horizontal = 28.dp).widthIn(max = 360.dp),
+                isCovered = { entrance.time < BANNER_START }
             )
         }
     ) {
-        ThemeSamples(current = currentTheme, onSelect = { viewModel.setSetting(PropNames.App.THEME, it.name) })
+        Box(Modifier.entering(entrance, 4)) {
+            ThemeSamples(current = currentTheme, onSelect = { viewModel.setSetting(PropNames.App.THEME, it.name) })
+        }
     }
 }
 
-/** One step: it begins like a chapter, under the marbled paper of the cover. */
+/**
+ * After the opening animation of the very first start the page is empty for a moment. Then what is on it comes one
+ * after the other.
+ *
+ * @property time in seconds since the animation is gone.
+ */
+private class Entrance(isOver: Boolean) {
+    var time by mutableFloatStateOf(if (isOver) END else 0f)
+    val isRunning by derivedStateOf { time < END }
+
+    /** How much of the part with this [place] in the row is there. */
+    fun share(place: Int): Float {
+        val left = 1 - ((time - PAUSE - place * STEP) / LENGTH).coerceIn(0f, 1f)
+        return 1 - left * left * left
+    }
+
+    companion object {
+        const val PAUSE = .2f
+        const val STEP = .09f
+        const val LENGTH = .5f
+        const val LAST = 6
+        const val END = PAUSE + LAST * STEP + LENGTH
+        val OVER = Entrance(isOver = true)
+    }
+}
+
+/** When the ribbon begins to come out of the book, which is on the page by then. */
+private const val BANNER_START = Entrance.PAUSE + .35f
+
 @Composable
-private fun Chapter(
-    number: Int,
+private fun rememberEntrance(isCovered: () -> Boolean): Entrance {
+    val entrance = remember { Entrance(isOver = !isCovered()) }
+    LaunchedEffect(entrance) {
+        if (entrance.time >= Entrance.END) return@LaunchedEffect
+        snapshotFlow { isCovered() }.first { !it }
+        var last = withFrameNanos { it }
+        while (entrance.time < Entrance.END) withFrameNanos { now ->
+            entrance.time += ((now - last) / 1e9f).coerceAtMost(.05f)
+            last = now
+        }
+    }
+    return entrance
+}
+
+private fun Modifier.entering(entrance: Entrance, place: Int) = graphicsLayer {
+    val share = entrance.share(place)
+    alpha = share
+    translationY = (1 - share) * 18.dp.toPx()
+}
+
+/** One step, under the marbled paper of a cover. The first one has the [banner] there. */
+@Composable
+private fun Step(
     title: String,
     subtitle: String,
+    entrance: Entrance = Entrance.OVER,
     banner: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -483,24 +543,24 @@ private fun Chapter(
             modifier = Modifier.fillMaxWidth().height(if (banner != null) statusBar + 200.dp else 170.dp),
             contentAlignment = Alignment.Center
         ) {
-            Endpaper(BookColors.HOUSE.marble, 2f, modifier = Modifier.matchParentSize())
             if (banner != null) Box(Modifier.padding(top = statusBar)) { banner() }
+            else Endpaper(BookColors.HOUSE.marble, 2f, modifier = Modifier.matchParentSize())
         }
         Column(
-            modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 28.dp),
+            modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(start = 28.dp, top = 12.dp, end = 28.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = stringResource(R.string.onboarding_chapter, number),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                text = title,
+                modifier = Modifier.entering(entrance, 2),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold
             )
-            Text(text = title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 20.dp)
+                modifier = Modifier.entering(entrance, 3).padding(bottom = 20.dp)
             )
             content()
         }
@@ -541,8 +601,7 @@ private fun PageEdges(current: Int, count: Int) {
 private fun TouchActionsPage(
     viewModel: SettingsViewModel
 ) {
-    Chapter(
-        number = 4,
+    Step(
         title = stringResource(R.string.onboarding_touch_actions_title),
         subtitle = stringResource(R.string.onboarding_touch_actions_subtitle)
     ) {
@@ -567,8 +626,7 @@ private fun AudiobooksPage(
     viewModel: SettingsViewModel,
     properties: org.eu.nl.syu.yareader.settings.SRProperties
 ) {
-    Chapter(
-        number = 3,
+    Step(
         title = stringResource(R.string.onboarding_audiobooks_title),
         subtitle = stringResource(R.string.onboarding_audiobooks_subtitle)
     ) {
@@ -603,8 +661,7 @@ private fun SyncPage(
     onRequestAllFilesAccess: () -> Unit,
     onChangeLocation: () -> Unit,
 ) {
-    Chapter(
-        number = 5,
+    Step(
         title = stringResource(R.string.onboarding_sync_title),
         subtitle = stringResource(R.string.onboarding_sync_subtitle)
     ) {
@@ -677,8 +734,7 @@ private fun BackupPage(
     batteryIntent: Intent?,
     batteryOptimizationLauncher: androidx.activity.result.ActivityResultLauncher<Intent>
 ) {
-    Chapter(
-        number = 6,
+    Step(
         title = stringResource(R.string.onboarding_backup_title),
         subtitle = stringResource(R.string.onboarding_backup_subtitle)
     ) {

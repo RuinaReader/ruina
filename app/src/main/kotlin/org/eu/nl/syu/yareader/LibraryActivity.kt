@@ -631,10 +631,11 @@ open class LibraryActivity : AppCompatActivity() {
         val lastBook = LastBookSnapshot.read(this)
         // Not after a rotation or when the system brings the app back: that is no new start
         if (savedInstanceState == null) {
-            mStartupOpening = if (initialRouteRaw == LibraryRoutes.Reader && !initialBookPathRaw.isNullOrEmpty()) {
-                StartupOpening.createForFile(this, readerPaperColor(), readerInkColor(), initialBookPathRaw)
-            } else {
-                StartupOpening.create(this, lastBook.takeIf { startupModeParsed == ReaderStartupMode.LAST_BOOK })
+            mStartupOpening = when {
+                initialRouteRaw == LibraryRoutes.Reader && !initialBookPathRaw.isNullOrEmpty() ->
+                    StartupOpening.createForFile(this, readerPaperColor(), readerInkColor(), initialBookPathRaw)
+                resolveStartDestination(initialRouteRaw) == LibraryRoutes.Onboarding -> StartupOpening.createForFirstStart(this)
+                else -> StartupOpening.create(this, lastBook.takeIf { startupModeParsed == ReaderStartupMode.LAST_BOOK })
             }
             mStartupSettled.value = mStartupOpening != null
         }
@@ -749,7 +750,7 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
             val startDestination =
-                resolveStartDestination(initialRouteRaw, initialBookPathRaw, restoredReaderPathRaw)
+                resolveStartDestination(initialRouteRaw)
             val readerRouteState by mReaderRouteState
 
             val resolvingLastBook by readerViewModel.resolvingLastBook
@@ -3278,11 +3279,7 @@ open class LibraryActivity : AppCompatActivity() {
         private val log = SRLog.create("library")
     }
 
-    private fun resolveStartDestination(
-        initialRouteRaw: String?,
-        initialBookPathRaw: String?,
-        restoredReaderPathRaw: String?
-    ): String {
+    private fun resolveStartDestination(initialRouteRaw: String?): String {
         // Reader and BookInfo use type-safe routes, so they can't be start destinations.
         // Library is always the start destination; Reader/BookInfo are navigated to in LaunchedEffect.
         val resolved = when (initialRouteRaw) {

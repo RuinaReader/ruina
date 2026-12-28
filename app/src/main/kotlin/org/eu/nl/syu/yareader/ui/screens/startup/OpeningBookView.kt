@@ -31,7 +31,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import org.eu.nl.syu.yareader.R
+import androidx.annotation.DrawableRes
 import org.eu.nl.syu.yareader.core.SRLog
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
@@ -48,7 +48,7 @@ internal class OpeningBookView(
     context: Context,
     private val signals: OpeningSignals,
     private val createScene: (ClosedBook) -> OpeningScene,
-    private val isLaunch: Boolean,
+    @param:DrawableRes private val launchPicture: Int?,
     private val onFinished: () -> Unit
 ) : FrameLayout(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
     private val log = SRLog.create("opening")
@@ -71,8 +71,8 @@ internal class OpeningBookView(
     private var lastFrameAt = 0L
 
     init {
-        // The closed book, for the moments before the surface has something to show
-        if (isLaunch) setBackgroundResource(R.drawable.startup_window)
+        // For the moments before the surface has something to show
+        launchPicture?.let(::setBackgroundResource)
         surface.setZOrderOnTop(true)
         surface.holder.setFormat(PixelFormat.TRANSLUCENT)
         surface.holder.addCallback(this)

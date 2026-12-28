@@ -965,7 +965,6 @@
     <string name="status_bar_line_width">Line width</string>
     <string name="status_bar_line_thickness">Line thickness</string>
     <string name="incognito_mode_summary">What you read now is not remembered</string>
-    <string name="onboarding_chapter">Chapter %1$d</string>
     <string name="reader_own_style">The book’s own style</string>
     <string name="reader_own_style_summary">Turn this off if this book ignores your font or spacing</string>
 
