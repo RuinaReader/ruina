@@ -12,6 +12,7 @@ composeBom = "2026.06.00"
 composeMaterial3 = "1.5.0-alpha17"
 navigationCompose = "2.9.7"
 kotlinxSerialization = "1.10.0"
+kotlinxCoroutines = "1.10.2"
 palette = "1.0.0"
 junit = "4.13.2"
 androidxTestRunner = "1.7.0"
@@ -54,6 +55,7 @@ androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplaye
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 
 # Third-Party Libraries
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-palette = { group = "androidx.palette", name = "palette", version.ref = "palette" }

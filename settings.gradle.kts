@@ -24,5 +24,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "ruina"
 include(":app")
+include(":core")
+include(":desktop")
 include(":genrescollection")
 include(":mygesturedetector")
