@@ -28,6 +28,9 @@ object SettingsPrefs {
         return legacyKeyMap[key] ?: key
     }
 
+    /** The present names of settings that had another one once. */
+    internal val renamed: Set<String> by lazy { legacyKeyMap.values.toSet() }
+
     /** Gives old settings their present names. */
     fun migrate(store: KeyValueStore) {
         val current = store.all
@@ -49,7 +52,7 @@ object SettingsPrefs {
         store.change(changes)
     }
 
-    private const val PREF_KEY_LOGGING_DEFAULT_LOWERED = "app.logging.default.lowered"
+    internal const val PREF_KEY_LOGGING_DEFAULT_LOWERED = "app.logging.default.lowered"
     const val PREF_KEY_THEME = "app.ui.theme"
     const val PREF_KEY_LANG = "app.locale.name"
     const val PREF_KEY_FULLSCREEN = "app.fullscreen"
