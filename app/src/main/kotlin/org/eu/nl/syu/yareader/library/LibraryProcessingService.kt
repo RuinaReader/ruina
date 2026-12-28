@@ -75,6 +75,7 @@ import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
@@ -527,7 +528,7 @@ class LibraryProcessingService : AbstractService("library") {
                 val data = ArrayList<String>()
                 if (enumRes) {
                     for (f in files) {
-                        Utils.getPseudoFilePath(f)?.let { data.add(it) }
+                        AndroidUtils.getPseudoFilePath(f)?.let { data.add(it) }
                     }
                 }
                 handler.post { listener.onResult(data) }
@@ -664,8 +665,8 @@ class LibraryProcessingService : AbstractService("library") {
         val fileList = ArrayList<DocfFileItem>()
         // TODO: Check each file: if it is an archive, add each archive element to the list
         for (file in files) {
-            val itemPath = Utils.getNativeFile(file, true)?.absolutePath ?: run {
-                Utils.getPseudoFilePath(file)?.let { "stream:/${it}" } ?: run { "" }
+            val itemPath = AndroidUtils.getNativeFile(file, true)?.absolutePath ?: run {
+                AndroidUtils.getPseudoFilePath(file)?.let { "stream:/${it}" } ?: run { "" }
             }
             fileList.add(
                 DocfFileItem(
@@ -716,7 +717,7 @@ class LibraryProcessingService : AbstractService("library") {
                         .map { fileList[it] }
                         .filter { it.filePath.isNotEmpty() && it.status == LibraryProcessingBinder.ItemStatus.Unprocessed }
                         .mapNotNull { item ->
-                            val nativeFile = Utils.getNativeFile(item.docFile, true)
+                            val nativeFile = AndroidUtils.getNativeFile(item.docFile, true)
                             val basename = nativeFile?.name ?: item.docFile.name ?: ""
                             if (!isImportCandidate(basename, exclPatterns)) return@mapNotNull null
                             DecryptCandidate(
@@ -725,7 +726,7 @@ class LibraryProcessingService : AbstractService("library") {
                                 detect = { detectEncryption(applicationContext, item.docFile.uri) },
                                 read = {
                                     if (nativeFile != null) Utils.readFromFile(nativeFile)
-                                    else Utils.readFromDocFile(contentResolver, item.docFile)
+                                    else AndroidUtils.readFromDocFile(contentResolver, item.docFile)
                                 }
                             )
                         }
@@ -737,7 +738,7 @@ class LibraryProcessingService : AbstractService("library") {
                             val item = if (i < fileList.size) fileList[i] else break
                             if (item.filePath.isEmpty())
                                 item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-                            val nativeFile = Utils.getNativeFile(item.docFile, true)
+                            val nativeFile = AndroidUtils.getNativeFile(item.docFile, true)
                             val basename = nativeFile?.name ?: run { item.docFile.name ?: "" }
                             // Check if operation canceled, add file to process status
                             synchronized(mLocker) {
@@ -780,7 +781,7 @@ class LibraryProcessingService : AbstractService("library") {
                                     //  So, we copy the data from this input stream into an byte array
                                     // TODO: For big files (for example, >= 100MB)
                                     //  save this stream to temporary file instead of byte array
-                                    Utils.readFromDocFile(contentResolver, item.docFile)
+                                    AndroidUtils.readFromDocFile(contentResolver, item.docFile)
                                 } else
                                     null
                                 val decryptedData: ByteArray? = preDecrypted[item.filePath]
@@ -1699,8 +1700,8 @@ class LibraryProcessingService : AbstractService("library") {
         val fileList = ArrayList<DocfFileItem>()
         // TODO: Check each file: if it is an archive, add each archive element to the list
         for (file in files) {
-            val itemPath = Utils.getNativeFile(file, true)?.absolutePath ?: run {
-                Utils.getPseudoFilePath(file)?.let { "stream:/${it}" } ?: run { "" }
+            val itemPath = AndroidUtils.getNativeFile(file, true)?.absolutePath ?: run {
+                AndroidUtils.getPseudoFilePath(file)?.let { "stream:/${it}" } ?: run { "" }
             }
             fileList.add(
                 DocfFileItem(
@@ -1760,7 +1761,7 @@ class LibraryProcessingService : AbstractService("library") {
                 mProgressCallback?.let { mCallbackHandler?.post { it.onItemProcessing(item.filePath) } }
                 var isDuplicate = false
                 val srcHash = if (item.docFile.length() > 0)
-                    Utils.calcSHA256(contentResolver, item.docFile)
+                    AndroidUtils.calcSHA256(contentResolver, item.docFile)
                 else {
                     log.debug("Source font file is empty, ignoring")
                     ""
@@ -2166,7 +2167,7 @@ class LibraryProcessingService : AbstractService("library") {
 
     /** The kind of ticket a file would be, by the extension of its name, lowercased. */
     private fun ticketKindOf(item: DocfFileItem): String? {
-        val name = Utils.getNativeFile(item.docFile, true)?.name ?: item.docFile.name ?: return null
+        val name = AndroidUtils.getNativeFile(item.docFile, true)?.name ?: item.docFile.name ?: return null
         val dot = name.lastIndexOf('.')
         if (dot < 0 || dot == name.length - 1) return null
         return name.substring(dot + 1).lowercase()

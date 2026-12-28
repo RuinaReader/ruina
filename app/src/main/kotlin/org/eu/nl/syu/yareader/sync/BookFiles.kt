@@ -21,7 +21,7 @@ import android.content.Context
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.library.SyncFolderRules
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -40,7 +40,7 @@ internal object BookFiles {
         val engine = ReaderEngineObjectsAccessor.leaseEngineObjects()
         return try {
             val uri = book.fileInfo.getReadableUri(context) ?: return null
-            val data = Utils.readFromUri(context.contentResolver, uri) ?: return null
+            val data = AndroidUtils.readFromUri(context.contentResolver, uri) ?: return null
             BackgroundThread.await { read(context, data, path) }?.also { known[fingerprint] = it }
         } catch (e: Exception) {
             log.error("cannot look into a book", e)

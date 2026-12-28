@@ -67,7 +67,7 @@ import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
@@ -97,7 +97,7 @@ fun ImportScreen(
     val context = LocalContext.current
     var intBooksFound by remember { mutableIntStateOf(0) }
     var intFontsFound by remember { mutableIntStateOf(0) }
-    var permissionsGranted by remember { mutableStateOf(Utils.checkStoragePermissions(context)) }
+    var permissionsGranted by remember { mutableStateOf(AndroidUtils.checkStoragePermissions(context)) }
     var isImportProgressVisible by remember { mutableStateOf(false) }
     var pendingImportAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingImportTaskNameResId by remember { mutableStateOf<Int?>(null) }
@@ -151,7 +151,7 @@ fun ImportScreen(
     }
 
     val allFilesPermsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        val storagePerm = Utils.checkStoragePermissions(context)
+        val storagePerm = AndroidUtils.checkStoragePermissions(context)
         if (storagePerm) {
             permissionsGranted = true
         } else {
@@ -182,7 +182,7 @@ fun ImportScreen(
     }
 
     val ensurePostNotificationsAllowed = {
-        if (!Utils.checkPostNotificationPermissions(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (!AndroidUtils.checkPostNotificationPermissions(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             postNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -257,7 +257,7 @@ fun ImportScreen(
     val syncFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             result.data?.data?.let { uri ->
-                if (Utils.checkStoragePermissions(context)) {
+                if (AndroidUtils.checkStoragePermissions(context)) {
                     val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     context.contentResolver.takePersistableUriPermission(uri, takeFlags)
                     if (settingsViewModel.setupSyncFolder(uri, startSync = false)) {

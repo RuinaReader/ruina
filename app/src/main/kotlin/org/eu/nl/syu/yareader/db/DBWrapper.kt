@@ -47,6 +47,7 @@ import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudioSeries
@@ -3234,7 +3235,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         fileInfo.modificationTime = rs.getLong(16)
         bookInfo.flags = rs.getInt(17)
         bookInfo.language = rs.getStringWithNull(18)
-        bookInfo.description = Utils.sanitizeHtmlText(rs.getStringWithNull(19))
+        bookInfo.description = AndroidUtils.sanitizeHtmlText(rs.getStringWithNull(19))
         fileInfo.fingerprint = rs.getStringWithNull(20)
         bookInfo.isFileMissing = rs.getIntAllowNull(21, 0) != 0
         val defaultMode = ReaderEngines.active.defaultRenderingMode
@@ -3500,8 +3501,8 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
                         folderName = cursor.getString(folderNameCol),
                         title = cursor.getString(titleCol),
                         scannerTitle = cursor.getStringWithNull(scannerTitleCol),
-                        description = Utils.sanitizeHtmlText(cursor.getStringWithNull(descriptionCol)),
-                        scannerDescription = Utils.sanitizeHtmlText(cursor.getStringWithNull(scannerDescriptionCol)),
+                        description = AndroidUtils.sanitizeHtmlText(cursor.getStringWithNull(descriptionCol)),
+                        scannerDescription = AndroidUtils.sanitizeHtmlText(cursor.getStringWithNull(scannerDescriptionCol)),
                         coverUri = cursor.getString(coverUriCol),
                         scannerCoverUri = cursor.getStringWithNull(scannerCoverUriCol),
                         series = audiobookSeries,

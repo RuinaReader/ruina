@@ -34,7 +34,7 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.util.zip.ZipEntry
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.settings.PropNames
 
@@ -255,7 +255,7 @@ class FileInfo : Parcelable {
         
         val isSyncedFile = if (syncDirUriString.isNotEmpty()) {
             val syncDirUri = Uri.parse(syncDirUriString)
-            val syncDirFile = Utils.getNativeFile(syncDirUri, false)
+            val syncDirFile = AndroidUtils.getNativeFile(syncDirUri, false)
             if (syncDirFile != null) {
                 val syncFilesPath = File(syncDirFile, "files").absolutePath
                 val absolutePath = File(if (isArchive) archiveName!! else pathName!!).absolutePath

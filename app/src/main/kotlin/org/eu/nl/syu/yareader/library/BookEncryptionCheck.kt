@@ -29,6 +29,7 @@ import java.nio.channels.FileChannel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.models.BookEncryption
@@ -89,7 +90,7 @@ internal fun detectEncryption(context: Context, uri: Uri, entry: String? = null)
         context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
             // Not every app gives a real file: what can only be read from start to end has no size
             if (descriptor.statSize > 0) FileInputStream(descriptor.fileDescriptor).use { detect(it.channel, entry) }
-            else Utils.readFromUri(context.contentResolver, uri)?.let { EncryptionDetector.detect(ByteSource(it), entry) }
+            else AndroidUtils.readFromUri(context.contentResolver, uri)?.let { EncryptionDetector.detect(ByteSource(it), entry) }
         }
     }
 } catch (e: Exception) {

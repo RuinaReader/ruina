@@ -72,6 +72,7 @@ import org.eu.nl.syu.yareader.animation.ScrollAnimation
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Recyclable
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.engine.BatteryCharger
 import org.eu.nl.syu.yareader.engine.BatteryState
@@ -2431,7 +2432,7 @@ class ReaderView : SurfaceView, Recyclable {
         val color = attrs.getColor(2, Color.BLUE)
         var drawable = attrs.getDrawable(0)
         if (null != drawable) {
-            mTextSelectHandleLeftPadding.set(Utils.scanDrawableForVisibleArea(drawable))
+            mTextSelectHandleLeftPadding.set(AndroidUtils.scanDrawableForVisibleArea(drawable))
             drawable = DrawableCompat.wrap(drawable)
             DrawableCompat.setTint(drawable, color)
             mTextSelectHandleLeftBounds.set(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
@@ -2441,7 +2442,7 @@ class ReaderView : SurfaceView, Recyclable {
         attrs.recycle()
         if (null != drawable) {
             drawable = DrawableCompat.wrap(drawable)
-            mTextSelectHandleRightPadding.set(Utils.scanDrawableForVisibleArea(drawable))
+            mTextSelectHandleRightPadding.set(AndroidUtils.scanDrawableForVisibleArea(drawable))
             DrawableCompat.setTint(drawable, color)
             mTextSelectHandleRightBounds.set(
                 0,
@@ -4709,7 +4710,7 @@ class ReaderView : SurfaceView, Recyclable {
     }
 
     private fun setBackgroundTexture(backgroundImageId: String, color: Int) {
-        val backgrounds = Utils.getAvailableTextures(context)
+        val backgrounds = AndroidUtils.getAvailableTextures(context)
         for (info in backgrounds) {
             if (info.id == backgroundImageId) {
                 setBackgroundTexture(info, color)
@@ -4728,7 +4729,7 @@ class ReaderView : SurfaceView, Recyclable {
             mCurrentBackgroundColor = color
             var imageData: ByteArray? = null
             if (!background.isFile() && 0 != background.resId)
-                imageData = Utils.readRawResource(context, background.resId)
+                imageData = AndroidUtils.readRawResource(context, background.resId)
             else if (background.filePath?.isNotEmpty() == true)
                 imageData = Utils.readFromFile(File(background.filePath))
             mDoc.setPageBackgroundTexture(imageData, background.tiled)

@@ -21,7 +21,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
-import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.settings.PropNames
 import java.io.File
 
@@ -56,7 +56,7 @@ object SyncFolder {
      */
     fun path(context: Context, treeUri: Uri): File? {
         if (treeUri.scheme == "file") return treeUri.path?.let(::File)?.takeIf { it.isDirectory }
-        if (treeUri.authority != EXTERNAL_STORAGE_AUTHORITY || !Utils.checkStoragePermissions(context)) return null
+        if (treeUri.authority != EXTERNAL_STORAGE_AUTHORITY || !AndroidUtils.checkStoragePermissions(context)) return null
         val id = try {
             DocumentsContract.getTreeDocumentId(treeUri)
         } catch (_: IllegalArgumentException) {

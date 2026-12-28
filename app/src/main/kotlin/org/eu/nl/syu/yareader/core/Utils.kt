@@ -25,25 +25,6 @@
 
 package org.eu.nl.syu.yareader.core
 
-import android.Manifest
-import android.app.Activity
-import android.content.ContentResolver
-import android.content.Context
-import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Rect
-import android.graphics.drawable.Drawable
-import android.text.Html
-import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.os.SystemClock
-import android.util.DisplayMetrics
-import android.view.WindowManager
-import androidx.documentfile.provider.DocumentFile
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -55,11 +36,9 @@ import java.io.ObjectOutputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import kotlin.math.abs
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
-import org.eu.nl.syu.yareader.settings.SettingsManager
 
 object Utils {
 
@@ -81,16 +60,20 @@ object Utils {
         }
     }
 
-    var DPI = DisplayMetrics.DENSITY_DEFAULT
+    var DPI = 160
         private set
     var DPI_SCALE: Float = 1.0f
         private set
-    const val DPI_BASE = DisplayMetrics.DENSITY_DEFAULT.toFloat()
+    const val DPI_BASE = 160f
+
+    fun useDpi(dpi: Int) {
+        DPI = dpi
+        DPI_SCALE = dpi / DPI_BASE
+    }
 
     private var mFontFaceList: Array<String>? = null
 
     private const val READ_BUF_SZ = 4096
-    private val HTML_MARKUP_REGEX = Regex("(<[^>]+>|&(?:#\\d+|#x[0-9a-fA-F]+|[A-Za-z]+);)")
 
     fun parseInt(str: String?, defValue: Int): Int {
         return parseInt(str, defValue, Int.MIN_VALUE, Int.MAX_VALUE)
@@ -154,38 +137,6 @@ object Utils {
         }
     }
 
-    fun sanitizeHtmlText(value: String?): String? {
-        val candidate = value?.trim().orEmpty()
-        if (candidate.isBlank()) return null
-
-        val normalizedSeparators = candidate
-            .replace('\u2028', '\n')
-            .replace('\u2029', '\n')
-
-        val decoded = if (HTML_MARKUP_REGEX.containsMatchIn(normalizedSeparators)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                Html.fromHtml(normalizedSeparators, Html.FROM_HTML_MODE_LEGACY).toString()
-            } else {
-                @Suppress("DEPRECATION") // deprecated in api 24 but minapi is 23 so...
-                Html.fromHtml(normalizedSeparators).toString()
-            }
-        } else {
-            normalizedSeparators
-        }
-
-        return decoded
-            .replace('\u00A0', ' ')
-            .replace('\r', '\n')
-            .replace(Regex("\\n{3,}"), "\n\n")
-            .trim()
-            .ifBlank { null }
-    }
-
-    fun retrieveAndUseDPI(activity: Activity) {
-        DPI = activity.resources.configuration.densityDpi
-        DPI_SCALE = DPI.toFloat() / DPI_BASE
-    }
-
     fun convertUnits(value: Float, from: Units, to: Units): Float {
         // https://developer.android.com/guide/topics/resources/more-resources.html#Dimension
         // 72pt equals 1 inch
@@ -230,10 +181,10 @@ object Utils {
      * Returns milliseconds since boot, not counting time spent in deep sleep.
      * @return milliseconds since boot
      *
-     * @see android.os.SystemClock.uptimeMillis()
+     * On Android the same clock as SystemClock.uptimeMillis().
      */
     fun uptime(): Long {
-        return SystemClock.uptimeMillis()
+        return System.nanoTime() / 1_000_000
     }
 
     /**
@@ -267,23 +218,6 @@ object Utils {
             log.error("Cannot read file \"$f\": $e")
         }
         return data
-    }
-
-    fun readFromDocFile(contentResolver: ContentResolver, docFile: DocumentFile): ByteArray? {
-        return readFromUri(contentResolver, docFile.uri, docFile.length().toInt())
-    }
-
-    fun readFromUri(contentResolver: ContentResolver, fileUri: Uri, size: Int = -1): ByteArray? {
-        var binaryData: ByteArray? = null
-        try {
-            val inputStream = contentResolver.openInputStream(fileUri)
-                ?: throw RuntimeException("Failed to create input stream")
-            binaryData = readFromStream(inputStream, size)
-            inputStream.close()
-        } catch (e: Exception) {
-            log.error("Cannot read data from Uri \"$fileUri\": $e")
-        }
-        return binaryData
     }
 
     fun readFromStream(inputStream: InputStream, size: Int = -1): ByteArray? {
@@ -347,34 +281,6 @@ object Utils {
         return totalBytes
     }
 
-    fun getNativeFile(docFile: DocumentFile, checkPresence: Boolean = true): File? {
-        return getNativeFile(docFile.uri, checkPresence)
-    }
-
-    fun getNativeFile(uri: Uri, checkPresence: Boolean = true): File? {
-        if (uri.scheme == "file") {
-            uri.path?.let {
-                val file = File(it)
-                if (checkPresence && (!file.exists() || !file.canRead()))
-                    return null
-                return file
-            }
-        }
-        return null
-    }
-
-    fun readRawResource(context: Context, resId: Int): ByteArray? {
-        var data: ByteArray? = null
-        try {
-            val inputStream = context.resources.openRawResource(resId)
-            data = readFromStream(inputStream)
-            inputStream.close()
-        } catch (e: Exception) {
-            log.error("Failed to open resource $resId")
-        }
-        return data
-    }
-
     fun calcSHA256(file: File): String {
         try {
             val inputStream = FileInputStream(file)
@@ -383,23 +289,6 @@ object Utils {
             return hash
         } catch (e: Exception) {
             log.error("calcSHA256() failed: $e")
-        }
-        return ""
-    }
-
-    fun calcSHA256(contentResolver: ContentResolver, docFile: DocumentFile): String {
-        return calcSHA256(contentResolver, docFile.uri)
-    }
-
-    fun calcSHA256(contentResolver: ContentResolver, fileUri: Uri): String {
-        try {
-            val inputStream = contentResolver.openInputStream(fileUri)
-                ?: throw RuntimeException("Failed to create input stream")
-            val hash = calcSHA256(inputStream)
-            inputStream.close()
-            return hash
-        } catch (e: Exception) {
-            log.error("Cannot read data from Uri \"$fileUri\": $e")
         }
         return ""
     }
@@ -425,49 +314,6 @@ object Utils {
             log.error("calcSHA256() failed: $e")
         }
         return ""
-    }
-
-    fun getAvailableTextures(context: Context): Array<SettingsManager.PageBackgroundInfo> {
-        val list = ArrayList<SettingsManager.PageBackgroundInfo>()
-        //list.add(SettingsManager.BACKGROUND_NONE)
-        list.addAll(SettingsManager.INTERNAL_BACKGROUNDS)
-        list.addAll(findExtraTextures(context))
-        return list.toTypedArray()
-    }
-
-    private fun findExtraTextures(context: Context): Collection<SettingsManager.PageBackgroundInfo> {
-        val resList = ArrayList<SettingsManager.PageBackgroundInfo>()
-        val filesDir = context.filesDir
-        val extraBackgrounds = File(filesDir, "backgrounds")
-        if (extraBackgrounds.exists()) {
-            val filesList = extraBackgrounds.listFiles()
-            if (null != filesList) {
-                for (f in filesList) {
-                    if (f.isFile && f.exists()) {
-                        val name = f.name
-                        val lcName = name.lowercase()
-                        if (lcName.endsWith(".png") ||
-                            lcName.endsWith(".jpg") ||
-                            lcName.endsWith(".jpeg") ||
-                            lcName.endsWith(".gif")
-                        ) {
-                            val itemName = name.substring(0, name.lastIndexOf('.'))
-                            var tiled = false
-                            if (itemName.indexOf("tiled") != -1)
-                                tiled = true
-                            val item = SettingsManager.PageBackgroundInfo(
-                                id = f.absolutePath,
-                                name = itemName,
-                                tiled = tiled,
-                                filePath = f.absolutePath
-                            )
-                            resList.add(item)
-                        }
-                    }
-                }
-            }
-        }
-        return resList
     }
 
     fun isFontAvailable(fontFace: String): Boolean {
@@ -517,57 +363,6 @@ object Utils {
 
     fun findNearestValue(array: IntArray, value: Int): Int {
         return array[findNearestIndex(array, value)]
-    }
-
-    fun getScreenOrientation(activity: Activity): Int {
-        activity.window?.let {
-            return it.attributes.screenOrientation
-        }
-        return ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    }
-
-    fun applyScreenOrientation(activity: Activity, screenOrientation: Int) {
-        activity.requestedOrientation = screenOrientation
-        val wnd = activity.window
-        if (wnd != null) {
-            val attrs: WindowManager.LayoutParams = wnd.attributes
-            attrs.screenOrientation = screenOrientation
-            wnd.attributes = attrs
-        }
-    }
-
-    fun checkStoragePermissions(context: Context): Boolean {
-        // Check permission for external/shared storage
-        val res: Boolean
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            // API 23 (Android 6.0) - API 29 (Android 10)
-            val readExtStoragePermissionCheck =
-                context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
-            val writeExtStoragePermissionCheck =
-                context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            res = (PackageManager.PERMISSION_GRANTED == readExtStoragePermissionCheck) &&
-                    (PackageManager.PERMISSION_GRANTED == writeExtStoragePermissionCheck)
-        } else {
-            // API 30+ (Android 11+)
-            res = Environment.isExternalStorageManager()
-        }
-        return res
-    }
-
-    fun checkPostNotificationPermissions(context: Context): Boolean {
-        // Check permission to post notification
-        val res: Boolean
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            // before API 33 (before Android 13)
-            // already allowed after application installation
-            res = true
-        } else {
-            val postNotificationsPermissionCheck =
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-            // API 33+ (Android 13+)
-            res = PackageManager.PERMISSION_GRANTED == postNotificationsPermissionCheck
-        }
-        return res
     }
 
     fun saveBookDataToFile(destDir: File, bookInfo: BookInfo, data: ByteArray): BookInfo? {
@@ -799,37 +594,6 @@ object Utils {
             basename = basename.substring(separatorPos + 1)
         }
         return FilePathInfo(parentPath, basename, extension)
-    }
-
-    fun scanDrawableForVisibleArea(drawable: Drawable): Rect {
-        val w = drawable.intrinsicWidth
-        val h = drawable.intrinsicHeight
-        val area = Rect(w, h, 0, 0)
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val backupBounds = drawable.bounds
-        drawable.bounds = Rect(0, 0, w, h)
-        drawable.draw(canvas)
-        for (y in 0 until h) {
-            for (x in 0 until w) {
-                val color = bitmap.getPixel(x, y)
-                if (Color.alpha(color) != 0) {
-                    area.union(x, y)
-                }
-            }
-        }
-        drawable.bounds = backupBounds
-        return area
-    }
-
-    fun getPseudoFilePath(docFile: DocumentFile): String? {
-        // https://developer.android.com/reference/androidx/documentfile/provider/DocumentFile#getParentFile()
-        // The underlying android.provider.DocumentsProvider only defines a forward mapping
-        // from parent to child, so the reverse mapping of child to parent offered here is
-        // purely a convenience method, and it may be incorrect if the underlying tree structure changes.
-        val name = docFile.name
-        docFile.parentFile?.let { return getPseudoFilePath(it) + File.separator + name }
-        return name
     }
 
     fun byteArrayIsEquals(a1: ByteArray?, a2: ByteArray?): Boolean {

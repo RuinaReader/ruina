@@ -100,7 +100,7 @@ import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.ReaderEngines
@@ -592,7 +592,7 @@ internal fun BookSectionTitle(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun BookDescription(description: String, modifier: Modifier = Modifier) {
-    val text = remember(description) { Utils.sanitizeHtmlText(description).orEmpty().trim() }
+    val text = remember(description) { AndroidUtils.sanitizeHtmlText(description).orEmpty().trim() }
     if (text.isEmpty()) return
     var isExpanded by rememberSaveable { mutableStateOf(false) }
     var isCut by remember(text) { mutableStateOf(false) }

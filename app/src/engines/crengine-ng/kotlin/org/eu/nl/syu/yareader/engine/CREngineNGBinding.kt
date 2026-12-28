@@ -35,6 +35,7 @@ import org.eu.nl.syu.yareader.core.AssetFiles
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Triplet
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.dictionary.HyphenationDict
@@ -175,7 +176,7 @@ class CREngineNGBinding : ReaderEngine {
             val resId = dict.resourceId
             val file = dict.file
             if (0 != resId) {
-                data = Utils.readRawResource(mContext!!, resId)
+                data = AndroidUtils.readRawResource(mContext!!, resId)
             } else if (null != file) {
                 data = Utils.readFromFile(file)
             }

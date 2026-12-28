@@ -66,7 +66,7 @@ import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.StartupActivity
 import org.eu.nl.syu.yareader.audio.naturalCompare
-import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.ui.components.SearchField
@@ -80,7 +80,7 @@ import java.io.File
 fun FolderViewScreen(showIncognitoStrip: Boolean = false, onBack: () -> Unit) {
     val context = LocalContext.current
     val storages = remember { StorageEnumerator.storageEntries }
-    var hasPermission by remember { mutableStateOf(Utils.checkStoragePermissions(context)) }
+    var hasPermission by remember { mutableStateOf(AndroidUtils.checkStoragePermissions(context)) }
     var path by rememberSaveable { mutableStateOf(storages.firstOrNull()?.path.orEmpty()) }
     val root = storages.map { it.path }.filter { path.startsWith(it) }.maxByOrNull { it.length } ?: path
     val goUp = { path = File(path).parent ?: path }
@@ -97,7 +97,7 @@ fun FolderViewScreen(showIncognitoStrip: Boolean = false, onBack: () -> Unit) {
             showIncognitoStrip = showIncognitoStrip
         ) {
             if (!hasPermission) {
-                item { AskForPermission(onChanged = { hasPermission = Utils.checkStoragePermissions(context) }) }
+                item { AskForPermission(onChanged = { hasPermission = AndroidUtils.checkStoragePermissions(context) }) }
                 return@ChapterScreen
             }
             if (storages.size > 1) {

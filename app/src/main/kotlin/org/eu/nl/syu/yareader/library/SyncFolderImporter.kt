@@ -24,6 +24,7 @@ import java.io.File
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
@@ -153,7 +154,7 @@ class SyncFolderImporter(
             // Known to be skipped before a byte of it is read: nothing could decrypt it
             return ImportResult(ItemStatus.Encrypted, encryption)
         }
-        val data = Utils.readFromUri(context.contentResolver, file.uri, file.size.toInt())
+        val data = AndroidUtils.readFromUri(context.contentResolver, file.uri, file.size.toInt())
             ?: return ImportResult(ItemStatus.ReadFailed, encryption)
         var effectiveEncryption = encryption
         var bookData = data

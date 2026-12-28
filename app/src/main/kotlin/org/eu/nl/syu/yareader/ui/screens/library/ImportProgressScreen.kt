@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
@@ -82,13 +82,13 @@ fun ImportProgressScreen(
         var savedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         var isLocked = false
         if (activity != null) {
-            savedOrientation = Utils.getScreenOrientation(activity)
-            Utils.applyScreenOrientation(activity, activity.resources.configuration.orientation)
+            savedOrientation = AndroidUtils.getScreenOrientation(activity)
+            AndroidUtils.applyScreenOrientation(activity, activity.resources.configuration.orientation)
             isLocked = true
         }
         onDispose {
             if (isLocked && activity != null) {
-                Utils.applyScreenOrientation(activity, savedOrientation)
+                AndroidUtils.applyScreenOrientation(activity, savedOrientation)
             }
         }
     }

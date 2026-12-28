@@ -139,6 +139,7 @@ import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitSetBookEncryption
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.image.ImageExporter
@@ -2132,7 +2133,7 @@ open class LibraryActivity : AppCompatActivity() {
                 "initialPage=${navContextViewModel.initialPage}"
         )
 
-        Utils.retrieveAndUseDPI(this)
+        AndroidUtils.retrieveAndUseDPI(this)
 
         // Another window can show the library while a book is open in this one
         lifecycleScope.launch {

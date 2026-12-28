@@ -101,7 +101,7 @@ import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
-import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.models.DocumentFormat
@@ -159,7 +159,7 @@ fun OnboardingScreen(
     val isFirstPage = pagerState.currentPage == 0
     val isPermissionPage = pagerState.currentPage == OnboardingPage.Permissions.index
     val context = LocalContext.current
-    var allFilesGranted by remember { mutableStateOf(Utils.checkStoragePermissions(context)) }
+    var allFilesGranted by remember { mutableStateOf(AndroidUtils.checkStoragePermissions(context)) }
     var selectedSyncDir by remember { mutableStateOf(properties.getProperty(PropNames.App.SYNC_DIR, "")) }
     var legacyPromptState by remember { mutableStateOf<LegacyPromptState>(LegacyPromptState.Hidden) }
     var selectedLegacyBookPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -204,7 +204,7 @@ fun OnboardingScreen(
     val allFilesAccessLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
-        allFilesGranted = Utils.checkStoragePermissions(context)
+        allFilesGranted = AndroidUtils.checkStoragePermissions(context)
         if (allFilesGranted && pagerState.currentPage == OnboardingPage.Permissions.index) {
             scope.launch { pagerState.animateScrollToPage(OnboardingPage.Permissions.index + 1) }
         }
