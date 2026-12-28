@@ -20,11 +20,18 @@ kotlin {
 
 application {
     mainClass = "org.eu.nl.syu.yareader.desktop.MainKt"
+    // For the libraries of SQLite and the engine, and for the end of the program
+    applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
 }
 
 dependencies {
     implementation(project(":core"))
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.sqlite.bundled.jvm)
 
     testImplementation(libs.junit)
+}
+
+tasks.test {
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
