@@ -38,10 +38,15 @@ android {
     else
         crengineNgGitBinBasePath
 
+    // Tests that need Android, see tools/device-tests.sh. They run in an app of their own.
+    val isForDeviceTests = project.findProperty("deviceTests") == "true"
+    if (isForDeviceTests) testBuildType = "fast"
+
     val abiFilterProp = project.findProperty("android.injected.abiFilters") as? String
 
     defaultConfig {
-        applicationId = "org.eu.nl.syu.yareader"
+        applicationId = if (isForDeviceTests) "org.eu.nl.syu.yareader.devicetest" else "org.eu.nl.syu.yareader"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 23
         targetSdk = 35
 
@@ -251,4 +256,11 @@ dependencies {
     implementation(libs.androidx.compose.ui.text)
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+}
+
+// These would install the app on every connected phone and remove it with its library afterwards
+tasks.matching { it.name.startsWith("connected") && it.name.endsWith("AndroidTest") }.configureEach {
+    doFirst { throw GradleException("Use tools/device-tests.sh: it tests on one emulator, in an app of its own") }
 }
