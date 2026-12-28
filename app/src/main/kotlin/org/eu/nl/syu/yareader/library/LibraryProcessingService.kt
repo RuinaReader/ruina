@@ -67,7 +67,6 @@ import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
-import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.DocumentFormat
@@ -709,7 +708,6 @@ class LibraryProcessingService : AbstractService("library") {
                 val booksToSave = HashMap<BookInfo, DocfFileItem>()
                 val decryptedBookData = HashMap<DocfFileItem, ByteArray>()
                 val skipEncrypted = skipsEncryptedBooks(applicationContext)
-                val duplicatesToRemove = ArrayList<BookInfo>()
                 val bookCovers = HashMap<BookInfo, ByteArray>()
                 // Decrypted here and not in the loop below, which runs on BackgroundThread
                 val preDecrypted = decryptOnWorker(
@@ -927,17 +925,8 @@ class LibraryProcessingService : AbstractService("library") {
                                                             if (dubItem.isBookFileExists && dubItem.isBookFileAvailable)
                                                                 duplicatesToSkip.add(bi)
                                                             else {
-                                                                log.info("but this duplicate does not exist or is not readable, copy its bookmarks")
-                                                                val existBookmarks =
-                                                                    ArrayList<Bookmark>()
-                                                                for (bm in dubItem.allBookmarks) {
-                                                                    // make a deep copy
-                                                                    val newBm = Bookmark(bm)
-                                                                    newBm.id = null
-                                                                    existBookmarks.add(newBm)
-                                                                }
-                                                                bi.setBookmarks(existBookmarks)
-                                                                duplicatesToRemove.add(dubItem)
+                                                                // The database knows the book by its checksum, so everything about it is kept
+                                                                log.info("but this duplicate does not exist or is not readable, the new file takes its place")
                                                             }
                                                         }
                                                         if (i == bookInfoToSave.size - 1) {
@@ -977,29 +966,6 @@ class LibraryProcessingService : AbstractService("library") {
                         mProcessStatus.skippedCount = skippedCount
                     }
                     log.debug("Skipped $duplicatesCount duplicates")
-                }
-
-                if (duplicatesToRemove.isNotEmpty()) {
-                    // Remove outdated duplicates
-                    log.info("Remove outdated duplicates")
-                    synchronized(sema) {
-                        BackgroundThread.postBackground {
-                            mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                                override fun run(binder: DBServiceBinder) {
-                                    binder.removeMultipleBookInfo(
-                                        duplicatesToRemove,
-                                        object : DBService.BooksOperationCallback {
-                                            override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
-                                                synchronized(sema) {
-                                                    sema.notify()
-                                                }
-                                            }
-                                        })
-                                }
-                            })
-                        }
-                        sema.wait()
-                    }
                 }
 
                 if (booksToSave.isNotEmpty()) {
@@ -1282,7 +1248,6 @@ class LibraryProcessingService : AbstractService("library") {
                     break
                 // process each new file
                 val bookInfoToSave = ArrayList<BookInfo>()
-                val duplicatesToRemove = ArrayList<BookInfo>()
                 val bookCovers = HashMap<BookInfo, ByteArray>()
                 // Decrypted copies written by this part, so the ones that turn out to be duplicates
                 // can be taken away again instead of being left in private storage
@@ -1500,17 +1465,8 @@ class LibraryProcessingService : AbstractService("library") {
                                                             if (dubItem.isBookFileExists)
                                                                 duplicatesToSkip.add(bi)
                                                             else {
-                                                                log.info("but this duplicate does not exist, copy its bookmarks")
-                                                                val existBookmarks =
-                                                                    ArrayList<Bookmark>()
-                                                                for (bm in dubItem.allBookmarks) {
-                                                                    // make a deep copy
-                                                                    val newBm = Bookmark(bm)
-                                                                    newBm.id = null
-                                                                    existBookmarks.add(newBm)
-                                                                }
-                                                                bi.setBookmarks(existBookmarks)
-                                                                duplicatesToRemove.add(dubItem)
+                                                                // The database knows the book by its checksum, so everything about it is kept
+                                                                log.info("but this duplicate does not exist, the new file takes its place")
                                                             }
                                                         }
                                                         if (i == bookInfoToSave.size - 1) {
@@ -1563,29 +1519,6 @@ class LibraryProcessingService : AbstractService("library") {
                     for (path in decryptedPaths) {
                         if (path !in kept && File(path).delete())
                             log.debug("removed the unneeded decrypted copy '$path'")
-                    }
-                }
-
-                if (duplicatesToRemove.isNotEmpty()) {
-                    // Remove outdated duplicates
-                    log.info("Remove outdated duplicates")
-                    synchronized(sema) {
-                        BackgroundThread.postBackground {
-                            mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                                override fun run(binder: DBServiceBinder) {
-                                    binder.removeMultipleBookInfo(
-                                        duplicatesToRemove,
-                                        object : DBService.BooksOperationCallback {
-                                            override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
-                                                synchronized(sema) {
-                                                    sema.notify()
-                                                }
-                                            }
-                                        })
-                                }
-                            })
-                        }
-                        sema.wait()
                     }
                 }
 
