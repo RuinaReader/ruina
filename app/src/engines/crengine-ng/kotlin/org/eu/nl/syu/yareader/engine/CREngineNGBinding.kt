@@ -266,7 +266,7 @@ class CREngineNGBinding : ReaderEngine {
         setLogLevel_native(level)
     }
 
-    private external fun engineInit_native(sdk_int: Int, logLevel: Int)
+    private external fun engineInit_native(sdk_int: Int, logLevel: Int, systemFontDir: String?)
     private external fun engineCleanup_native()
     private external fun setLogLevel_native(level: Int)
     private external fun setCacheDir_native(path: String, size: Long): Boolean
@@ -307,6 +307,12 @@ class CREngineNGBinding : ReaderEngine {
         private val log = SRLog.create("crbind")
         private const val CACHE_DIR_SIZE: Long = 524288000 // 500Mb
         private val mSyncObject: Any = Any()
+
+        /**
+         * Where the system has its fonts; null to use only those of the app. Tests need that: otherwise the
+         * layout would depend on the device. Read when the engine is made.
+         */
+        internal var systemFontDir: String? = "/system/fonts/"
 
         // See <crengine-ng>/include/lvrend.h
         const val BLOCK_RENDERING_FLAGS_LEGACY = 0
@@ -446,6 +452,6 @@ class CREngineNGBinding : ReaderEngine {
     }
 
     init {
-        engineInit_native(Build.VERSION.SDK_INT, ProgramLogging.currentEngineLevel().engineLevel)
+        engineInit_native(Build.VERSION.SDK_INT, ProgramLogging.currentEngineLevel().engineLevel, systemFontDir)
     }
 }

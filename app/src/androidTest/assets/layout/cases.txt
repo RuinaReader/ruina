@@ -1,0 +1,24 @@
+epub-phone1x book=epub size=1080x1920 density=1
+epub-phone275 book=epub size=1080x2400 density=2.75
+epub-land1x book=epub size=1920x1080 density=1
+epub-land1x-onepage book=epub size=1920x1080 density=1 pages=1
+epub-wide2x book=epub size=2560x1600 density=2 wide=1 pages=2
+epub-size40 book=epub size=1080x2400 density=2.75 fontsize=40
+epub-nostyles book=epub size=1080x2400 density=2.75 styles=0
+epub-legacy book=epub size=1080x2400 density=2.75 dom=0 flags=0
+epub-flags0 book=epub size=1080x2400 density=2.75 flags=0
+epub-garamond book=epub size=1080x2400 density=2.75 font=EB_Garamond
+epub-size54 book=epub size=1080x2400 density=2.75 fontsize=54
+epub-pixels book=epub size=1080x2400 density=2.75 pixels=0,1,2,3,4,18,19,50,120,250
+fb2-phone1x book=fb2 size=1080x1920 density=1
+fb2-phone275 book=fb2 size=1080x2400 density=2.75
+fb2-land1x book=fb2 size=1920x1080 density=1
+fb2-land1x-onepage book=fb2 size=1920x1080 density=1 pages=1
+fb2-wide2x book=fb2 size=2560x1600 density=2 wide=1 pages=2
+fb2-size40 book=fb2 size=1080x2400 density=2.75 fontsize=40
+fb2-nostyles book=fb2 size=1080x2400 density=2.75 styles=0
+fb2-legacy book=fb2 size=1080x2400 density=2.75 dom=0 flags=0
+fb2-flags0 book=fb2 size=1080x2400 density=2.75 flags=0
+fb2-garamond book=fb2 size=1080x2400 density=2.75 font=EB_Garamond
+fb2-size54 book=fb2 size=1080x2400 density=2.75 fontsize=54
+fb2-pixels book=fb2 size=1080x2400 density=2.75 pixels=0,1,2,3,4,18,19,50,120,250

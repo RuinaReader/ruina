@@ -34,7 +34,7 @@ extern "C" {
 
 JNIEXPORT void JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineInit_1native(
-    JNIEnv *, jobject, jint, jint);
+        JNIEnv *, jobject, jint, jint, jstring);
 
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding

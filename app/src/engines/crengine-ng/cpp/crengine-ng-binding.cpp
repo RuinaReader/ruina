@@ -51,7 +51,6 @@
 #include "jnigraphicslib.h"
 
 #define LOG_TAG "cre-ng"
-#define SYSTEM_FONTS_DIR "/system/fonts/"
 
 bool InitFontsFromDir(const lString32 &fontDir);
 
@@ -67,11 +66,11 @@ extern "C" {
 /*
  * Class:     org.eu.nl.syu.yareader.engine_CREngineNGBinding
  * Method:    engineInit_native
- * Signature: (II)V
+ * Signature: (IILjava/lang/String;)V
  */
 JNIEXPORT void JNICALL
 Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineInit_1native(
-    JNIEnv *, jobject, jint sdk_int, jint log_level) {
+    JNIEnv *env_, jobject, jint sdk_int, jint log_level, jstring system_font_dir) {
   CRJNIEnv::sdk_int = sdk_int;
   // to catch crashes and remove current cache file on crash (SIGSEGV, etc.)
   crSetSignalHandler();
@@ -83,10 +82,11 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_engineInit_1native(
   // init engine: font manager, etc
   // Don't enumerate installed system fonts.
   InitFontManager(lString8::empty_str, false);
-  // Use only one platform independent font set
-  bool fonts_ok = InitFontsFromDir(cs32(SYSTEM_FONTS_DIR));
-  if (!fonts_ok)
-    CRLog::error("Cannot init crengine-ng (fonts)\n");
+  if (system_font_dir != nullptr) {
+    CRJNIEnv env(env_);
+    if (!InitFontsFromDir(env.fromJavaString(system_font_dir)))
+      CRLog::error("Cannot init crengine-ng (fonts)\n");
+  }
   // Initializing hyphenation manager without any dictionaries
   CRLog::info("initializing hyphenation manager");
   HyphMan::initDictionaries(lString32::empty_str); // don't look for
