@@ -36,6 +36,7 @@
 #include <lvimg.h>
 
 #include "lvfontglyphcache.h"
+#include "lvcolrv1.h"
 #include "../textlang.h"
 #include "lvgammacorrection.h"
 
@@ -2252,6 +2253,20 @@ void LVFreeTypeFace::updateTransform() {
     //        }
 }
 
+LVFontGlyphCacheItem* LVFreeTypeFace::withColors(LVFontGlyphCacheItem* item, lUInt32 index) {
+#if USE_HARFBUZZ == 1
+    // A glyph of the format COLR version 1 comes empty from FreeType. No colors without antialiasing: the page has 1 bit then.
+    if (item && !_drawMonochrome) {
+        LVFontGlyphCacheItem* picture = LVDrawColrV1Glyph(_face, _hb_font, index, item->local_cache, item->data, item->advance);
+        if (picture) {
+            LVFontGlyphCacheItem::freeItem(item);
+            return picture;
+        }
+    }
+#endif
+    return item;
+}
+
 LVFontGlyphCacheItem* LVFreeTypeFace::getGlyph(lUInt32 ch, lChar32 def_char, lUInt32 fallbackPassMask) {
     //FONT_GUARD
     FT_UInt ch_glyph_index = getCharIndex(ch, 0);
@@ -2320,6 +2335,7 @@ LVFontGlyphCacheItem* LVFreeTypeFace::getGlyph(lUInt32 ch, lChar32 def_char, lUI
             downScaleColorGlyphBitmap(_slot, _scale_mul, _scale_div, false);
         }
         item = newItem(&_glyph_cache, (lChar32)ch, _slot, _aa_mode, _gammaIndex); //, _drawMonochrome
+        item = withColors(item, ch_glyph_index);
         if (item) {
             if (_synth_weight_strength != 0) {
                 // Assume zero advance means it's a diacritic:
@@ -2394,6 +2410,7 @@ LVFontGlyphCacheItem* LVFreeTypeFace::getGlyphByIndex(lUInt32 index) {
             downScaleColorGlyphBitmap(_slot, _scale_mul, _scale_div, false);
         }
         item = newItem(&_glyph_cache2, index, _slot, _aa_mode, _gammaIndex);
+        item = withColors(item, index);
         if (item)
             _glyph_cache2.put(item);
     }

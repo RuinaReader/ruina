@@ -426,6 +426,9 @@ public:
     virtual void Clear();
 protected:
     void updateTransform();
+
+    /// The item with a picture in colors instead, if the glyph has one that FreeType doesn't draw. index: of the glyph in the font.
+    LVFontGlyphCacheItem* withColors(LVFontGlyphCacheItem* item, lUInt32 index);
     FT_UInt getCharIndex(lUInt32 code, lChar32 def_char);
     bool getGlyphIndexInfo(lUInt32 glyph_index, glyph_info_t* glyph);
     void DrawStretchedGlyph(LVDrawBuf* buf, int glyph_index, int x, int y, int w, int h, lUInt32* palette = NULL);

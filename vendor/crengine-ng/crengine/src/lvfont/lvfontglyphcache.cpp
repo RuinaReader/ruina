@@ -69,6 +69,7 @@ void LVFontGlobalGlyphCache::removeNoLock(LVFontGlyphCacheItem* item) {
         head = item->next_global;
     if (item == tail)
         tail = item->prev_global;
+    size -= item->getSize();
     if (!head || !tail)
         return;
     if (item->prev_global)
@@ -77,7 +78,6 @@ void LVFontGlobalGlyphCache::removeNoLock(LVFontGlyphCacheItem* item) {
         item->next_global->prev_global = item->prev_global;
     item->next_global = NULL;
     item->prev_global = NULL;
-    size -= item->getSize();
 }
 
 void LVFontGlobalGlyphCache::clear() {

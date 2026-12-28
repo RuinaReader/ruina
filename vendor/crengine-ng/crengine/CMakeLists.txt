@@ -93,6 +93,7 @@ set(CRENGINE_NG_SOURCES
     src/lvfont/lvfontdef.cpp
     src/lvfont/lvwin32font.cpp
     src/lvfont/lvwin32fontman.cpp
+    src/lvfont/lvcolrv1.cpp
     src/lvfont/lvfreetypeface.cpp
     src/lvfont/lvfreetypefontman.cpp
     src/lvdrawbuf/lvbasedrawbuf.cpp
