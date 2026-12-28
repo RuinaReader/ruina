@@ -1802,6 +1802,9 @@ open class LibraryActivity : AppCompatActivity() {
                                         onTtsPlay = {
                                             mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.TTS_PLAY)
                                         },
+                                        onTtsPlayPause = {
+                                            mRouteReaderView?.ttsPlayPauseFromUi()
+                                        },
                                         onShowGoPanel = {
                                             readerViewModel.goOpenRequestToken.value += 1
                                         },
