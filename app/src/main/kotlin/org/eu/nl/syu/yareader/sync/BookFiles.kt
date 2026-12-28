@@ -22,7 +22,7 @@ import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.library.SyncFolderRules
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
@@ -53,7 +53,7 @@ internal object BookFiles {
     }
 
     private fun read(context: Context, data: ByteArray, path: String): About? {
-        val view = activeReaderEngine.createDocument().apply { createDocView() }
+        val view = ReaderEngines.active.createDocument().apply { createDocView() }
         try {
             if (!view.loadDocument(data, path, true)) return null
             val info = BookInfo(path)

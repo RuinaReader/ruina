@@ -28,6 +28,8 @@ import java.util.zip.ZipEntry
  *
  *     val activeReaderEngine: ReaderEngineProvider
  *
+ * Only the start of the app uses that name, to fill [ReaderEngines]. All other code asks [ReaderEngines].
+ *
  * Reading positions and bookmarks are saved as the engine made them. An engine that can't read those
  * of another engine must reject them ([EngineDocument.goToPosition] returns false), not fail.
  */
@@ -58,4 +60,9 @@ interface ReaderEngineProvider {
 
     /** Name of the language for the user, empty if unknown. */
     fun getHumanReadableLocaleName(langTag: String): String
+}
+
+/** The engine in use. It is set once at the start of the app, so that shared code doesn't depend on an engine's sources. */
+object ReaderEngines {
+    lateinit var active: ReaderEngineProvider
 }

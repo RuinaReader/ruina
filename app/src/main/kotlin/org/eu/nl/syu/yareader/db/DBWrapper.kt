@@ -41,7 +41,7 @@ import org.eu.nl.syu.yareader.image.CoverImageUtils
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.models.SeriesIcon
@@ -3237,7 +3237,7 @@ class DBWrapper(private val db: SQLiteDatabase, private val context: Context) : 
         bookInfo.description = Utils.sanitizeHtmlText(rs.getStringWithNull(19))
         fileInfo.fingerprint = rs.getStringWithNull(20)
         bookInfo.isFileMissing = rs.getIntAllowNull(21, 0) != 0
-        val defaultMode = activeReaderEngine.defaultRenderingMode
+        val defaultMode = ReaderEngines.active.defaultRenderingMode
         bookInfo.domVersion = rs.getIntAllowNull(22, defaultMode.domVersion)
         bookInfo.blockRenderingFlags =
             rs.getIntAllowNull(23, defaultMode.blockRenderingFlags)

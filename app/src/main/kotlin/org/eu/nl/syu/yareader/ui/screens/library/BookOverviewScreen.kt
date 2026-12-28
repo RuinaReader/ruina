@@ -103,7 +103,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.engine.EngineDocument
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.extensions.ExtensionPlace
 import org.eu.nl.syu.yareader.image.BookCoverManager
@@ -676,7 +676,7 @@ private suspend fun loadChapters(context: android.content.Context, book: BookInf
     val deferred = CompletableDeferred<List<BookOverviewChapterUi>>()
     BackgroundThread.postBackground(Runnable {
         try {
-            val wrapper = activeReaderEngine.createDocument()
+            val wrapper = ReaderEngines.active.createDocument()
             wrapper.createDocView()
             try {
                 val path = book.fileInfo.pathNameWA ?: run {

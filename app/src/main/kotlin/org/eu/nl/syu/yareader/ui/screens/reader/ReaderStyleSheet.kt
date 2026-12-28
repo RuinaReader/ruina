@@ -73,7 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.eu.nl.syu.yareader.engine.EngineRenderingMode
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
@@ -295,8 +295,8 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
     val selectedFontIndex = fontFaces.indexOf(fontFace).coerceAtLeast(0)
 
     val fontWeight = props.getInt(PropNames.Engine.PROP_FONT_BASE_WEIGHT, 400)
-    val nativeWeights = remember(fontFace) { activeReaderEngine.getAvailableFontWeight(fontFace).toList() }
-    val synthWeights = remember { activeReaderEngine.getAvailableSynthFontWeight().toList() }
+    val nativeWeights = remember(fontFace) { ReaderEngines.active.getAvailableFontWeight(fontFace).toList() }
+    val synthWeights = remember { ReaderEngines.active.getAvailableSynthFontWeight().toList() }
     val mergedWeights = remember(nativeWeights, synthWeights) {
         val merged = ArrayList<Int>()
         var synthIdx = 0
@@ -536,7 +536,7 @@ private fun LanguageTab(
     val context = LocalContext.current
     val legacyRendering = isLegacyRendering(props)
     val humanBookLanguage = remember(bookLanguage) {
-        activeReaderEngine.getHumanReadableLocaleName(bookLanguage)
+        ReaderEngines.active.getHumanReadableLocaleName(bookLanguage)
     }
 
     val supportMulti = props.getBool(PropNames.Engine.PROP_TEXTLANG_EMBEDDED_LANGS_ENABLED, true)
@@ -643,7 +643,7 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
     val embeddedStyles = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, true)
     val useByDefault = embeddedStylesDef >= 0
     val embeddedFonts = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_FONTS, true)
-    val legacyMode = activeReaderEngine.legacyRenderingMode
+    val legacyMode = ReaderEngines.active.legacyRenderingMode
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -701,7 +701,7 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
                 label = stringResource(R.string.legacy_rendering),
                 checked = isLegacyRendering(props)
             ) { checked ->
-                val mode = if (checked) legacyMode else activeReaderEngine.defaultRenderingMode
+                val mode = if (checked) legacyMode else ReaderEngines.active.defaultRenderingMode
                 onCommit {
                     setInt(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION, mode.domVersion)
                     setInt(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS, mode.blockRenderingFlags)
@@ -1009,7 +1009,7 @@ private fun DiscreteNumberControl(
 }
 
 private fun isLegacyRendering(props: SRProperties): Boolean {
-    val provider = activeReaderEngine
+    val provider = ReaderEngines.active
     val defaultMode = provider.defaultRenderingMode
     val flags = props.getInt(
         PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,

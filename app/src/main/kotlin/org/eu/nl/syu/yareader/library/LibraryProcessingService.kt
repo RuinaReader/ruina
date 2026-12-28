@@ -71,7 +71,7 @@ import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.core.SRLog
@@ -788,7 +788,7 @@ class LibraryProcessingService : AbstractService("library") {
                                 if (null != nativeFile || null != fileData) {
                                     val docView = docViewInstance ?: run {
                                         log.debug("Creating EngineDocument")
-                                        val created = activeReaderEngine.createDocument().apply { createDocView() }
+                                        val created = ReaderEngines.active.createDocument().apply { createDocView() }
                                         docViewInstance = created
                                         created
                                     }
@@ -1196,7 +1196,7 @@ class LibraryProcessingService : AbstractService("library") {
         for (file in files) {
             var isArchive = false
             if (file.lowercase().endsWith(".zip")) {
-                val arcItems = activeReaderEngine.getArchiveItems(file)
+                val arcItems = ReaderEngines.active.getArchiveItems(file)
                 if (arcItems.isNotEmpty()) {
                     // This is archive
                     for (item in arcItems) {
@@ -1344,7 +1344,7 @@ class LibraryProcessingService : AbstractService("library") {
                                 val effectiveEncryption = if (decryptedData != null) BookEncryption.None else encryption
                                 val docView = docViewInstance ?: run {
                                     log.debug("Creating EngineDocument")
-                                    val created = activeReaderEngine.createDocument().apply { createDocView() }
+                                    val created = ReaderEngines.active.createDocument().apply { createDocView() }
                                     docViewInstance = created
                                     created
                                 }

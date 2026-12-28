@@ -29,7 +29,7 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.ProgramLogging
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.ReaderEngine
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 
 /**
  * Gives access to the rendering engine, starting it on first use.
@@ -61,7 +61,7 @@ class ReaderEngineObjectsAccessor {
                     log.error("BackgroundThread bootstrap failed!")
             }
             if (null == data.engine)
-                data.engine = activeReaderEngine.createEngine().apply {
+                data.engine = ReaderEngines.active.createEngine().apply {
                     setLogLevel(ProgramLogging.currentEngineLevel().engineLevel)
                 }
             log.verbose("Build main application objects: leave...")

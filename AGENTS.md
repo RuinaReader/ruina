@@ -220,7 +220,7 @@ Exactly one engine is compiled into the app:
 
 - `ReaderEngineProvider`: entry point of an engine; `ReaderEngine`: fonts, metadata, covers; `EngineDocument`: one open book.
 - Each engine has a folder `app/src/engines/<id>/`: `kotlin/`, and if needed `cpp/CMakeLists.txt` and `proguard-rules.pro`.
-- App code uses `activeReaderEngine`. Never name classes of an engine (`CREngineNGBinding`, `LVDocViewWrapper`) in `app/src/main`.
+- App code uses `ReaderEngines.active`, which `RuinaApplication` sets at the start. Never name classes of an engine (`CREngineNGBinding`, `LVDocViewWrapper`) in `app/src/main`.
 - To add an engine, follow [`ENGINES.md`](ENGINES.md). Update it when an interface or its use changes.
 - To build with it: `-PreaderEngine=<id>`, or `ORG_GRADLE_PROJECT_readerEngine=<id>` for `tools/dev-build.sh`. Default: `crengine-ng`.
 - Saved positions, bookmarks and rendering modes belong to the engine that made them; they are not converted, and the database does not record which engine that was.

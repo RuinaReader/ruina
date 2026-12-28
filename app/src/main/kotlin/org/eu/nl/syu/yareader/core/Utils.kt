@@ -65,7 +65,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.math.abs
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -834,7 +834,7 @@ object Utils {
                     }
                 }
                 // Set maximum supported DOM version & block rendering flags
-                val defaultMode = activeReaderEngine.defaultRenderingMode
+                val defaultMode = ReaderEngines.active.defaultRenderingMode
                 newBookInfo.domVersion = defaultMode.domVersion
                 newBookInfo.blockRenderingFlags = defaultMode.blockRenderingFlags
                 if (newBookInfo.fileInfo.fingerprint.isNullOrBlank()) {
@@ -942,7 +942,7 @@ object Utils {
                     }
                 }
                 // Set maximum supported DOM version & block rendering flags
-                val defaultMode = activeReaderEngine.defaultRenderingMode
+                val defaultMode = ReaderEngines.active.defaultRenderingMode
                 newBookInfo.domVersion = defaultMode.domVersion
                 newBookInfo.blockRenderingFlags = defaultMode.blockRenderingFlags
                 if (newBookInfo.fileInfo.fingerprint.isNullOrBlank()) {

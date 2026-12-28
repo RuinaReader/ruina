@@ -22,7 +22,7 @@ A reader engine opens books, lays out the text and draws the pages. The app know
    import java.util.zip.ZipEntry
    import java.util.zip.ZipFile
 
-   /** The app looks for exactly this name in this package. */
+   /** The start of the app (`RuinaApplication`) looks for exactly this name in this package. */
    val activeReaderEngine: ReaderEngineProvider = MyEngineProvider
 
    object MyEngineProvider : ReaderEngineProvider {

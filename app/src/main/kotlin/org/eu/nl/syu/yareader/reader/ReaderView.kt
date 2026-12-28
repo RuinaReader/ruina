@@ -79,7 +79,7 @@ import org.eu.nl.syu.yareader.engine.CacheUpdateResult
 import org.eu.nl.syu.yareader.engine.DocViewCallback
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.EngineTask
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
@@ -205,7 +205,7 @@ class ReaderView : SurfaceView, Recyclable {
         }
 
     // private & internal properties
-    private val mDoc = activeReaderEngine.createDocument()
+    private val mDoc = ReaderEngines.active.createDocument()
     private lateinit var mGestureDetector: MyGestureDetector
     private var mInitialized = false
     private var mBookInfo: BookInfo? = null
@@ -2202,13 +2202,13 @@ class ReaderView : SurfaceView, Recyclable {
                 if (props.haveProperty(PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION)) {
                     it.domVersion = props.getInt(
                         PropNames.Document.PROP_PER_DOC_REQUESTED_DOM_VERSION,
-                        activeReaderEngine.defaultRenderingMode.domVersion
+                        ReaderEngines.active.defaultRenderingMode.domVersion
                     )
                 }
                 if (props.haveProperty(PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS)) {
                     it.blockRenderingFlags = props.getInt(
                         PropNames.Document.PROP_PER_DOC_RENDER_BLOCK_RENDERING_FLAGS,
-                        activeReaderEngine.defaultRenderingMode.blockRenderingFlags
+                        ReaderEngines.active.defaultRenderingMode.blockRenderingFlags
                     )
                 }
                 val haveChanges: Boolean =
@@ -3181,8 +3181,8 @@ class ReaderView : SurfaceView, Recyclable {
                                 else
                                     newBookInfo.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
                                 // Set maximum supported DOM version & block rendering flags
-                                newBookInfo.domVersion = activeReaderEngine.defaultRenderingMode.domVersion
-                                newBookInfo.blockRenderingFlags = activeReaderEngine.defaultRenderingMode.blockRenderingFlags
+                                newBookInfo.domVersion = ReaderEngines.active.defaultRenderingMode.domVersion
+                                newBookInfo.blockRenderingFlags = ReaderEngines.active.defaultRenderingMode.blockRenderingFlags
 
                                 // It is saved when the document is open: only then its fingerprint is known,
                                 //  so that the same book under another path does not get a second record
@@ -3220,8 +3220,8 @@ class ReaderView : SurfaceView, Recyclable {
         else
             bi.flags and BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG.inv()
         // Set maximum supported DOM version & block rendering flags
-        bi.domVersion = activeReaderEngine.defaultRenderingMode.domVersion
-        bi.blockRenderingFlags = activeReaderEngine.defaultRenderingMode.blockRenderingFlags
+        bi.domVersion = ReaderEngines.active.defaultRenderingMode.domVersion
+        bi.blockRenderingFlags = ReaderEngines.active.defaultRenderingMode.blockRenderingFlags
         BackgroundThread.postBackground {
             BackgroundThread.postEngineTask(LoadDocumentTask(bi, stream, doneRunnable, errorRunnable))
         }

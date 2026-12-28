@@ -34,7 +34,7 @@ import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
 import org.eu.nl.syu.yareader.db.awaitUpdateMissingBooks
 import org.eu.nl.syu.yareader.engine.EngineDocument
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -111,7 +111,7 @@ class SyncFolderImporter(
                     ImportResult(ItemStatus.PdfNotSupported, encryption)
                 } else {
                     val view = docView ?: BackgroundThread.await {
-                        activeReaderEngine.createDocument().apply { createDocView() }
+                        ReaderEngines.active.createDocument().apply { createDocView() }
                     }.also { docView = it }
                     try {
                         importBook(view, file, path, isKnown, files.keys, encryption)

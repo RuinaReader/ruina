@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.Handbook
-import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.ui.components.SearchField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
@@ -148,7 +148,7 @@ private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode
     val named = remember(choices, mode, context, encrypted, notEncrypted) {
         choices.map { item ->
             val label = when (mode) {
-                SelectionMode.Language -> activeReaderEngine.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
+                SelectionMode.Language -> ReaderEngines.active.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
                 SelectionMode.Status -> when (item.id.toInt()) {
                     BookInfo.ReadingStatus.NONE.ordinal -> context.getString(R.string.unspecified)
                     BookInfo.ReadingStatus.IN_READING.ordinal -> context.getString(R.string.in_reading)
