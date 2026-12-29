@@ -57,10 +57,14 @@ internal class ReadAloud(
 ) : SoundTurns.Player {
     private val speech = program.speech
     private var flow: SentenceFlow? = null
+    private var sentences: BookSentences? = null
     private val jobs = ArrayList<Job>()
     private var cover: File? = null
 
-    private val isActive get() = flow != null
+    val isActive get() = flow != null
+
+    /** Where the sentence begins that is read */
+    val place get() = sentences?.place
     private var isStarting = false
     private var rate = speech.rate
     private var volume = speech.volume
@@ -90,6 +94,7 @@ internal class ReadAloud(
     private suspend fun begin() {
         session.setScrolled(true)
         val sentences = BookSentences(session)
+        this.sentences = sentences
         sentences.current()
         cover = saveCover()
         val flow = SentenceFlow(scope, speech.engine, sentences, speech::pronounce)
@@ -222,6 +227,7 @@ internal class ReadAloud(
         if (saving != null) save()
         flow?.stop()
         flow = null
+        sentences = null
         jobs.forEach { it.cancel() }
         jobs.clear()
         model.isReadingAloud.value = false

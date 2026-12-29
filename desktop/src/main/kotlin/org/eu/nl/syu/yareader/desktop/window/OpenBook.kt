@@ -159,6 +159,7 @@ internal class OpenBook(
             panels.begin(beginning.chapter, book.id?.let(reader.edited::take))
             model.completeBookLoading()
             takeFocus()
+            if (beginning.isReadAloud) readAloud.start()
             delay(REST_MILLIS)
             if (!main.incognitoMode.value) {
                 val chapters = panels.chapters().map { BookOverviewChapterUi(it.page, it.title, it.level) }

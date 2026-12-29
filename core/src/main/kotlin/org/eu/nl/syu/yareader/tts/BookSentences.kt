@@ -30,6 +30,9 @@ import org.eu.nl.syu.yareader.reader.Selection
 class BookSentences(private val session: ReaderSession) : SentenceSource {
     private var marked: Selection? = null
 
+    /** Where the marked sentence begins */
+    val place: String? get() = marked?.startXPtr
+
     override suspend fun current(): String? = marked?.text ?: mark(ReaderCommand.DCMD_SELECT_FIRST_SENTENCE)
 
     override suspend fun next(): String? = mark(ReaderCommand.DCMD_SELECT_NEXT_SENTENCE)

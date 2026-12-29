@@ -84,11 +84,14 @@ class DesktopReader(
     private val library: LibraryViewModel,
 ) {
     /** Where to begin the book that is opened next. Only once: whoever comes back to the reader wants to go on. */
-    internal class Beginning(val place: String?, val chapter: Int)
+    internal class Beginning(val place: String?, val chapter: Int, val isReadAloud: Boolean = false)
 
     private val scope = CoroutineScope(SupervisorJob() + TaskQueues.main.asDispatcher())
     val edited = EditedPositions(JsonFileStore.open(File(program.folders.state, "edited-positions.json")))
     private var beginning: Beginning? = null
+
+    /** The settings close the book: where to go on reading it aloud when the user comes back, by its path. */
+    private var pausedAloud: Pair<String, Beginning>? = null
     private var asked: Job? = null
     private var leftAt = Long.MIN_VALUE / 2
 
@@ -226,8 +229,9 @@ class DesktopReader(
         val isWindowInFront = LocalWindowInfo.current.isWindowFocused
         val isSystemDark = LocalSystemIsDark.current ?: false
         val book = remember(route.filePath) {
-            val beginning = beginning ?: Beginning(null, -1)
+            val beginning = beginning ?: pausedAloud?.takeIf { it.first == route.filePath }?.second ?: Beginning(null, -1)
             this.beginning = null
+            pausedAloud = null
             OpenBook(this, program, route, beginning, main, navController).also { current = it }
         }
         val settings = screens.settings
@@ -276,7 +280,10 @@ class DesktopReader(
                 onTtsNext = book.readAloud::next,
                 onTtsSetVolume = book.readAloud::useVolume,
                 onTtsSetSpeechRate = book.readAloud::useRate,
-                onTtsOpenOptions = { navController.navigate(LibraryRoutes.Settings) },
+                onTtsOpenOptions = {
+                    if (book.readAloud.isActive) pausedAloud = route.filePath to Beginning(book.readAloud.place, -1, isReadAloud = true)
+                    navController.navigate(LibraryRoutes.Settings)
+                },
                 onTtsStopAndClose = book.readAloud::stop,
                 onRequestTtsState = { book.readAloud.state },
                 onShowGoPanel = model::requestGoOpen,
