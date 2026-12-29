@@ -49,7 +49,7 @@ import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.components.EditField
-import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
+import org.eu.nl.syu.yareader.ui.components.ChapterActions
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.jetbrains.compose.resources.stringResource

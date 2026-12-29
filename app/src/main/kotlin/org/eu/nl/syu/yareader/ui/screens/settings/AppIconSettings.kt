@@ -43,7 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -107,7 +107,7 @@ private fun IconSample(icon: AppIcon, isSelected: Boolean, onSelect: () -> Unit,
                 .padding(5.dp)
                 .size(62.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(colorResource(icon.background)),
+                .background(icon.background),
             contentAlignment = Alignment.Center
         ) {
             // The home screen also cuts off the outer part of an icon

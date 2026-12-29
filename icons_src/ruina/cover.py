@@ -11,7 +11,9 @@ from pathlib import Path
 from PIL import Image, ImageFilter
 
 HERE = Path(__file__).resolve().parent
-TARGET = HERE.parent.parent / "app/src/main/res/drawable-nodpi/startup_cover.webp"
+ROOT = HERE.parent.parent
+# Android shows it before any code of the app runs
+TARGETS = [ROOT / "app/src/main/res/drawable-nodpi/startup_cover.webp", ROOT / "ui/src/commonMain/composeResources/drawable/startup_cover.webp"]
 SCALE = 3.05
 # The middle of the sun on the cover, and that of the mark
 LEFT, TOP = 347 - 54.6 * SCALE, 448 - 56.6 * SCALE
@@ -42,4 +44,5 @@ cover.alpha_composite(shadow)
 cover.alpha_composite(mark("url(#gold)", "#24396F"))
 with tempfile.NamedTemporaryFile(suffix=".png") as png:
     cover.convert("RGB").save(png.name)
-    subprocess.run(["cwebp", "-quiet", "-q", "88", "-m", "6", png.name, "-o", str(TARGET)], check=True)
+    for target in TARGETS:
+        subprocess.run(["cwebp", "-quiet", "-q", "88", "-m", "6", png.name, "-o", str(target)], check=True)

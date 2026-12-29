@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -164,7 +163,7 @@ private fun LoadingFailure(state: ReaderViewModel.ReaderLoadingUiState) {
         textAlign = TextAlign.Center
     )
     Text(
-        text = encryption?.message(LocalContext.current) ?: stringResource(Res.string.book_opening_failed_hint),
+        text = encryption?.message() ?: stringResource(Res.string.book_opening_failed_hint),
         modifier = Modifier.padding(top = 8.dp),
         style = MaterialTheme.typography.bodyMedium,
         textAlign = TextAlign.Center

@@ -987,4 +987,11 @@
     <string name="startup_unknown_error">Unknown startup error</string>
     <string name="error_no_details">No additional details</string>
     <string name="antialiasing_gray">Gray</string>
+    <string name="time_minutes_ago">%1$d min. ago</string>
+    <string name="time_hours_ago">%1$d hr. ago</string>
+    <string name="time_today">Today</string>
+    <string name="time_yesterday">Yesterday</string>
+    <string name="pick_folder">Choose a folder</string>
+    <string name="pick_picture">Choose a picture</string>
+    <string name="pick_books">Choose books</string>
 </resources>

@@ -67,12 +67,11 @@ class DesktopProgram private constructor(
 
     val backup = Backup(library, settings, DesktopBackupDevice, sync, File(folders.state, "series-icons.json"))
 
-    val services = DesktopServices(settings, storage, library, JsonFileStore.open(File(folders.state, "series-suggestions.json")))
+    private val extensions = BookExtensions.None
+    private val decryption = BookDecryption(extensions, settings, sources, folders.temporary)
+    val services = DesktopServices(settings, storage, library, decryption, { libraryFolder }, JsonFileStore.open(File(folders.state, "series-suggestions.json")))
 
     fun importJob(listener: ImportListener): ImportJob {
-        // Extensions come later
-        val extensions = BookExtensions.None
-        val decryption = BookDecryption(extensions, settings, sources, folders.temporary)
         return ImportJob(storage, library, extensions, decryption, sources, folders.temporary, isPdfSupported = false, listener)
     }
 

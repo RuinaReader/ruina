@@ -18,12 +18,18 @@
 
 package org.eu.nl.syu.yareader.image
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Paint
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.core.net.toUri
 import java.io.ByteArrayOutputStream
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.engine.PixelAllocator
 import org.eu.nl.syu.yareader.engine.PixelTarget
 
@@ -50,10 +56,34 @@ actual fun ImageBitmap.encodePng(): ByteArray? = ByteArrayOutputStream().use { o
     if (asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 0, output)) output.toByteArray() else null
 }
 
+actual fun ImageBitmap.encodeJpeg(quality: Int): ByteArray? = ByteArrayOutputStream().use { output ->
+    if (asAndroidBitmap().compress(Bitmap.CompressFormat.JPEG, quality, output)) output.toByteArray() else null
+}
+
+actual fun loadPicture(address: String): ImageBitmap? =
+    PictureLoader.load((AppServices.current as HasContext).context, address.toUri())?.asImageBitmap()
+
+/** What the services of Android have for this module. */
+interface HasContext {
+    val context: Context
+}
+
 actual val coverAllocator: PixelAllocator = BitmapAllocator(Bitmap.Config.RGB_565)
 
 actual val pictureAllocator: PixelAllocator = BitmapAllocator()
 
 actual fun PixelTarget.toImageBitmap(): ImageBitmap = bitmap.asImageBitmap()
+
+actual fun ImageBitmap.finish(): ImageBitmap {
+    val drawn = asAndroidBitmap()
+    return drawn.copy(Bitmap.Config.ARGB_8888, false).also { drawn.recycle() }.asImageBitmap()
+}
+
+actual fun ImageBitmap.release() = asAndroidBitmap().recycle()
+
+private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+
+actual fun DrawScope.drawBent(picture: ImageBitmap, columns: Int, corners: FloatArray) =
+    drawContext.canvas.nativeCanvas.drawBitmapMesh(picture.asAndroidBitmap(), columns, 1, corners, 0, null, 0, smooth)
 
 internal actual val ImageBitmap.memorySize: Int get() = asAndroidBitmap().byteCount

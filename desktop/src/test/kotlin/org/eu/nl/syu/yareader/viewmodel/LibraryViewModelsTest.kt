@@ -64,7 +64,7 @@ class LibraryViewModelsTest {
     private val place = ImportPlace()
     private val home = place.temporary.parentFile
     private val services =
-        DesktopServices(place.settings, place.storage, place.database, JsonFileStore.open(File(home, "suggestions.json")))
+        DesktopServices(place.settings, place.storage, place.database, place.decryption, { place.folder.root }, JsonFileStore.open(File(home, "suggestions.json")))
     private val models = ViewModelStore()
     private lateinit var model: LibraryViewModel
 

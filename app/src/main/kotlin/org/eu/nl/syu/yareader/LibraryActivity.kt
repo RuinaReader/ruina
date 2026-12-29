@@ -105,6 +105,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.eu.nl.syu.yareader.image.ImageNames
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.AssetResources
@@ -163,6 +164,9 @@ import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.ui.components.book.BookPlaces
 import org.eu.nl.syu.yareader.ui.components.message
 import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.AudiobookParts
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.ListeningBar
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.audiobookGraph
 import org.eu.nl.syu.yareader.ui.screens.debug.debugGraph
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
@@ -170,7 +174,9 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewChapterUi
 import org.eu.nl.syu.yareader.ui.screens.library.EditedPositions
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookRoute
+import org.eu.nl.syu.yareader.ui.screens.importexport.importGraph
 import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderFonts
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
@@ -254,6 +260,10 @@ open class LibraryActivity : AppCompatActivity() {
 
     private val mWindow = object : AppWindow {
         override val covers get() = mBookCovers
+        override val audiobooks = AudiobookParts(
+            shelf = { onOpen, onPlay -> AudiobooksScreen(onOpenAudiobook = onOpen, onOpenPlayer = onPlay) },
+            bar = { onOpenPlayer -> ListeningBar(onOpenPlayer) }
+        )
         override val isCovered get() = mStartupOpening != null
         override val isReaderJustClosed get() = SystemClock.uptimeMillis() - mReaderLeftAt < 2000
 
@@ -272,6 +282,15 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         override fun replayFirstStart() = this@LibraryActivity.replayFirstStart()
+
+        override val libraryFolderName: String?
+            get() = settingsViewModel.properties.value.getProperty(PropNames.App.SYNC_DIR, "").ifEmpty { null }?.let(::folderName)
+
+        override suspend fun chooseLibraryFolder(address: String) = settingsViewModel.setupSyncFolder(address.toUri(), startSync = false)
+
+        override suspend fun searchLibraryFolder() = settingsViewModel.searchSyncFolder()
+
+        override fun syncNow() = settingsViewModel.syncNow()
     }
 
     private val mActivityControl = object : ActivityControl {
@@ -791,13 +810,14 @@ open class LibraryActivity : AppCompatActivity() {
             val bookTint by LastBookSnapshot.tint.collectAsState()
             val statusItems = AppStatusBarCoordinator.items.collectAsState()
             val screens = remember(navController) {
-                AppScreens(mWindow, navController, viewModel, libraryViewModel, settingsViewModel, mDBServiceAccessor, settings, statusItems)
+                AppScreens(mWindow, navController, viewModel, libraryViewModel, mDBServiceAccessor, settings, statusItems)
             }
             val graph: NavGraphBuilder.() -> Unit = remember(screens) {
                 {
                     libraryGraph(screens, initialPage = { navContextViewModel.initialPage })
                     audiobookGraph(screens)
-                    settingsGraph(screens)
+                    importGraph(screens, settingsViewModel)
+                    settingsGraph(screens, settingsViewModel)
                     debugGraph(screens, navContextViewModel, startupViewModel)
                     composable<ReaderRoute> { entry -> ReaderPage(entry.toRoute<ReaderRoute>(), screens) }
                 }
@@ -866,7 +886,7 @@ open class LibraryActivity : AppCompatActivity() {
                             val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, fileUri) }
                             if (encryption != null && encryption.isEncrypted) {
                                 // The book that is open stays open
-                                val dialog = MessageDialog(textOf(Res.string.encrypted_book_title), encryption.message(this@LibraryActivity))
+                                val dialog = MessageDialog(textOf(Res.string.encrypted_book_title), encryption.message())
                                 dialog.setButton(MessageDialog.StandardButtons.Close)
                                 dialog.showDialog()
                             } else {
@@ -1377,18 +1397,18 @@ open class LibraryActivity : AppCompatActivity() {
                     },
                     onSelectionExtensionAction = { button ->
                         readerViewModel.selectionCallbacks.value?.getText?.invoke()?.takeIf { it.isNotEmpty() }?.let { text ->
-                            button.run(this@LibraryActivity, text = text, book = mRouteReaderView?.getBookInfoAtCurrentPage())
+                            button.run(text = text, book = mRouteReaderView?.getBookInfoAtCurrentPage())
                         }
                     },
                     onExtensionAction = { button ->
-                        button.run(this@LibraryActivity, book = mRouteReaderView?.getBookInfoAtCurrentPage())
+                        button.run(book = mRouteReaderView?.getBookInfoAtCurrentPage())
                     },
                     onSaveAllImages = {
                         val readerView = mRouteReaderView ?: return@ReaderScreen
                         val bookInfo = readerView.getBookInfo()
                         val bookTitle = bookInfo?.title
                         val bookId = bookInfo?.id
-                        val subfolder = ImageExporter.bookSubfolderName(bookTitle, bookId)
+                        val subfolder = ImageNames.bookSubfolderName(bookTitle, bookId)
                         val appPrefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
                         val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
                         if (syncDirUriString.isEmpty()) {
@@ -2161,7 +2181,7 @@ open class LibraryActivity : AppCompatActivity() {
 
                 is BookOpenPreflightResult.Encrypted -> {
                     readerViewModel.clearBookLoading()
-                    val dialog = MessageDialog(textOf(Res.string.encrypted_book_title), preflight.encryption.message(this@LibraryActivity))
+                    val dialog = MessageDialog(textOf(Res.string.encrypted_book_title), preflight.encryption.message())
                     dialog.setButton(MessageDialog.StandardButtons.Close)
                     dialog.showDialog()
                 }
@@ -2538,7 +2558,7 @@ open class LibraryActivity : AppCompatActivity() {
     private fun showIconInRecents(icon: AppIcon) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         @Suppress("DEPRECATION") // What came after it needs Android 13
-        setTaskDescription(ActivityManager.TaskDescription(textOf(Res.string.app_name), icon.icon))
+        setTaskDescription(ActivityManager.TaskDescription(textOf(Res.string.app_name), icon.launcherIcon))
     }
 
     /** Keeps a picture of the open page: the next start begins with it. */
@@ -2581,7 +2601,7 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && isLeft()) mAppIcon?.apply(this)
+        if (!isChangingConfigurations && isLeft()) mAppIcon?.showOnHomeScreen(this)
     }
 
     /**

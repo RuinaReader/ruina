@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import org.eu.nl.syu.yareader.backup.ReadingInfoExportOptions
+import org.eu.nl.syu.yareader.ui.components.ChapterActions
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
@@ -143,21 +144,6 @@ internal fun ReadingInfoExportScreen(viewModel: SettingsViewModel, showIncognito
                     onCheckedChange = { options = options.copy(compressionEnabled = it) }
                 )
             }
-        }
-    }
-}
-
-/** The buttons at the bottom of a screen on which something is prepared and then done. */
-@Composable
-internal fun ChapterActions(action: String, onAction: () -> Unit, onCancel: (() -> Unit)?, enabled: Boolean = true) {
-    Row(
-        modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (onCancel != null) TextButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
-        Button(onClick = onAction, enabled = enabled, shape = MaterialTheme.shapes.small) {
-            Text(text = action, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.titleMedium)
         }
     }
 }

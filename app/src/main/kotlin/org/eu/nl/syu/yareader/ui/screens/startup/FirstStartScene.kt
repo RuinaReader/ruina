@@ -61,9 +61,10 @@ internal class FirstStartScene(context: Context, private val book: ClosedBook, p
     }
 
     // The parts of the drawing, in the order in which it is painted
-    private val drawing = context.resources.openRawResource(AppIcon.DEFAULT.banner).bufferedReader().useLines { lines ->
-        lines.map { it.split('\t') }.filter { it.size == 5 }.toList()
-    }
+    private val drawing = AppIcon.partsOf(
+        // Without waiting: this is on the screen before anything else
+        context.assets.open("composeResources/org.eu.nl.syu.yareader.ui.resources/files/${AppIcon.DEFAULT.bannerFile}").use { it.readBytes().decodeToString() }
+    )
     private val solid = drawing.filter { it[0] == "mark" && it[2] == "none" }
     private val paper = solid[0][1].toColorInt()
     private val goldSide = solid[3][1].toColorInt()

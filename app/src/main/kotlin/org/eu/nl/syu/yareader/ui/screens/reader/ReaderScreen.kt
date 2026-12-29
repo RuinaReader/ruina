@@ -128,7 +128,7 @@ import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ArrivalCard
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
-import org.eu.nl.syu.yareader.ui.components.KeepFullscreen
+import org.eu.nl.syu.yareader.ui.platform.KeepFullscreen
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.reader.StatusBarItem
 import org.eu.nl.syu.yareader.reader.StatusBarLayout

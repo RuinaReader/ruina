@@ -64,7 +64,7 @@ import org.eu.nl.syu.yareader.ui.components.rememberListReorder
 import org.eu.nl.syu.yareader.ui.components.reorderable
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
+import org.eu.nl.syu.yareader.ui.components.ChapterActions
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata

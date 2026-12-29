@@ -25,21 +25,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import org.eu.nl.syu.yareader.ui.icons.Icons
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -48,12 +38,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
@@ -65,23 +51,16 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
+import org.eu.nl.syu.yareader.library.ImportProgress
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.components.MessageDialog
-import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
-import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
-import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.screens.library.ImportProgressScreen
-import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
-import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.textOf
-import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
 
 private val log = SRLog.create("library.import")
 
@@ -103,6 +82,7 @@ fun ImportScreen(
     var pendingImportTaskNameResId by remember { mutableStateOf<StringResource?>(null) }
 
     val libraryProcessingAccessor = remember { LibraryProcessingAccessor(context) }
+    var progress by remember { mutableStateOf<ImportProgress?>(null) }
 
     // Handlers to update counts
     val refreshCounts = {
@@ -118,6 +98,9 @@ fun ImportScreen(
     DisposableEffect(Unit) {
         libraryProcessingAccessor.bind()
         refreshCounts()
+        libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
+            override fun run(binder: LibraryProcessingBinder) = BackgroundThread.postGUI { progress = binder.progress }
+        })
         onDispose {
             libraryProcessingAccessor.unbind()
         }
@@ -268,149 +251,60 @@ fun ImportScreen(
     }
 
     if (isImportProgressVisible) {
+        KeepOrientation()
         ImportProgressScreen(
-            modifier = modifier,
-            showIncognitoStrip = showIncognitoStrip,
-            libraryProcessingAccessor = libraryProcessingAccessor,
-            initialTaskNameResId = pendingImportTaskNameResId,
-            onStartProcessing = {
+            progress = progress,
+            task = pendingImportTaskNameResId,
+            onStart = {
                 val action = pendingImportAction
                 pendingImportAction = null
                 pendingImportTaskNameResId = null
-                if (action != null) {
-                    BackgroundThread.postBackground { action.invoke() }
-                }
+                if (action != null) BackgroundThread.postBackground(action)
             },
+            showIncognitoStrip = showIncognitoStrip,
             onBack = onBack,
-            onClose = closeProgress
+            onClose = closeProgress,
+            modifier = modifier
         )
         return
     }
-    ChapterScreen(
-        title = stringResource(Res.string.import_title),
+    val openFolder: (ManagedActivityResultLauncher<Intent, ActivityResult>) -> Unit = { it.launch(openFolderPicker) }
+    ImportChoices(
+        folderName = syncDir.ifEmpty { null }?.let(::folderName),
+        isPermissionGranted = permissionsGranted,
+        isAutoImportEnabled = settings.getBool(PropNames.App.SYNC_AUTO_IMPORT, true),
+        onAutoImportChanged = { settingsViewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, it.toString()) },
+        onRequestPermission = { requestAllFilesAccess() },
+        onSelectFolder = { openFolder(syncFolderLauncher) },
+        onSync = { startImport(Res.string.sync_folder) { settingsViewModel.syncNow() } },
+        onForceImport = { startImport(Res.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) } },
+        booksFound = intBooksFound,
+        onCopyFolder = { openFolder(folderCopyLauncher) },
+        onCopyFiles = {
+            fileCopyLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                type = "*/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            })
+        },
+        onLinkFolder = if (BuildConfig.ENABLE_INT_FM) {
+            { if (permissionsGranted) openFolder(folderLinkLauncher) else requestAllFilesAccess() }
+        } else null,
+        fontsFound = intFontsFound,
+        onImportFonts = { openFolder(importFontsLauncher) },
         onBack = onBack,
         modifier = modifier,
         showIncognitoStrip = showIncognitoStrip
-    ) {
-        item {
-            SyncFolder(
-                folderName = syncDir.ifEmpty { null }?.let(::folderName),
-                isPermissionGranted = permissionsGranted,
-                isAutoImportEnabled = settings.getBool(PropNames.App.SYNC_AUTO_IMPORT, true),
-                onAutoImportChanged = { settingsViewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, it.toString()) },
-                onRequestPermission = { requestAllFilesAccess() },
-                onSelectFolder = { syncFolderLauncher.launch(openFolderPicker) },
-                onSync = { startImport(Res.string.sync_folder) { settingsViewModel.syncNow() } },
-                onForceImport = { startImport(Res.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) } }
-            )
-        }
-        item {
-            ChapterSection(stringResource(Res.string.import_other_ways))
-            ClickablePreference(
-                title = stringResource(Res.string.import_copy_folder_title),
-                summary = stringResource(Res.string.import_copy_folder_description, intBooksFound),
-                onClick = { folderCopyLauncher.launch(openFolderPicker) }
-            )
-            ClickablePreference(
-                title = stringResource(Res.string.import_copy_file_title),
-                summary = stringResource(Res.string.import_copy_file_description),
-                onClick = {
-                    fileCopyLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        type = "*/*"
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                    })
-                }
-            )
-            if (BuildConfig.ENABLE_INT_FM) {
-                ClickablePreference(
-                    title = stringResource(Res.string.import_link_folder_title),
-                    summary = stringResource(
-                        if (permissionsGranted) Res.string.import_link_folder_description else Res.string.import_permission_needed
-                    ),
-                    onClick = { if (permissionsGranted) folderLinkLauncher.launch(openFolderPicker) else requestAllFilesAccess() }
-                )
-            }
-        }
-        item {
-            ChapterSection(stringResource(Res.string.import_fonts_title))
-            ClickablePreference(
-                title = stringResource(Res.string.import_fonts_action_title),
-                summary = stringResource(Res.string.import_fonts_action_description, intFontsFound),
-                onClick = { importFontsLauncher.launch(openFolderPicker) }
-            )
-        }
-    }
+    )
 }
 
-/** The folder whose books are the library: most people never need anything else on this screen. */
+/** Android would make the activity again, and the page with it. */
 @Composable
-private fun SyncFolder(
-    folderName: String?,
-    isPermissionGranted: Boolean,
-    isAutoImportEnabled: Boolean,
-    onAutoImportChanged: (Boolean) -> Unit,
-    onRequestPermission: () -> Unit,
-    onSelectFolder: () -> Unit,
-    onSync: () -> Unit,
-    onForceImport: () -> Unit
-) {
-    Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            text = stringResource(
-                if (isPermissionGranted) Res.string.import_sync_folder_description
-                else Res.string.for_this_to_work_you_must_grant_permission_to_access_external_storage
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (isPermissionGranted && folderName != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(onClickLabel = stringResource(Res.string.change_folder), onClick = onSelectFolder)
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    text = folderName,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontFamily = Literata,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(Res.string.import_change),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-        val (label, action) = when {
-            !isPermissionGranted -> Res.string.request_permissions to onRequestPermission
-            folderName == null -> Res.string.select_sync_folder to onSelectFolder
-            else -> Res.string.import_look_for_books to onSync
-        }
-        Button(onClick = action, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = MaterialTheme.shapes.small) {
-            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-        }
-    }
-    if (isPermissionGranted && folderName != null) {
-        SwitchPreference(
-            title = stringResource(Res.string.auto_import_on_start),
-            summary = stringResource(Res.string.import_auto_summary),
-            checked = isAutoImportEnabled,
-            onCheckedChange = onAutoImportChanged
-        )
-        ClickablePreference(
-            title = stringResource(Res.string.import_read_again),
-            summary = stringResource(Res.string.import_read_again_summary),
-            onClick = onForceImport
-        )
+private fun KeepOrientation() {
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(activity) {
+        val saved = AndroidUtils.getScreenOrientation(activity)
+        AndroidUtils.applyScreenOrientation(activity, activity.resources.configuration.orientation)
+        onDispose { AndroidUtils.applyScreenOrientation(activity, saved) }
     }
 }
 

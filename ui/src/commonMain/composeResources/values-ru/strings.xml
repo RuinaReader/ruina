@@ -548,4 +548,11 @@
     <string name="selection_show_panel">Показать панель</string>
     <string name="browse_empty">В этой папке нет книг</string>
     <string name="browse_hint">Коснитесь книги, чтобы открыть её.</string>
+    <string name="time_minutes_ago">%1$d мин. назад</string>
+    <string name="time_hours_ago">%1$d ч. назад</string>
+    <string name="time_today">Сегодня</string>
+    <string name="time_yesterday">Вчера</string>
+    <string name="pick_folder">Выберите папку</string>
+    <string name="pick_picture">Выберите изображение</string>
+    <string name="pick_books">Выберите книги</string>
 </resources>

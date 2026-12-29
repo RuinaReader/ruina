@@ -41,16 +41,16 @@ import org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES
 import org.eu.nl.syu.yareader.ui.screens.licenses.LicenseDetailScreen
 import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
-import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
+import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
-fun NavGraphBuilder.settingsGraph(app: AppScreens) {
+fun NavGraphBuilder.settingsGraph(app: AppScreens, settingsModel: SettingsViewModel) {
     val navController = app.navController
 
     composable(LibraryRoutes.Settings) {
         // The way back of the system has to apply the settings too. The screen goes back between its own pages by itself
         BackHandler(onBack = app::leaveSettings)
         Surface(modifier = Modifier.fillMaxSize()) {
-            SettingsScreen(viewModel = app.settingsModel, showIncognitoStrip = app.hasStatusStrip, onBack = app::leaveSettings)
+            SettingsScreen(viewModel = settingsModel, showIncognitoStrip = app.hasStatusStrip, onBack = app::leaveSettings)
         }
     }
 
@@ -58,23 +58,19 @@ fun NavGraphBuilder.settingsGraph(app: AppScreens) {
     composable(LibraryRoutes.HomeSettings) {
         BackHandler(onBack = app::leaveSettings)
         Surface(modifier = Modifier.fillMaxSize()) {
-            HomeSettings(app.settingsModel, app.hasStatusStrip, onBack = app::leaveSettings)
+            HomeSettings(settingsModel, app.hasStatusStrip, onBack = app::leaveSettings)
         }
     }
     composable(LibraryRoutes.Devices) {
         BackHandler(onBack = app::leaveSettings)
         Surface(modifier = Modifier.fillMaxSize()) {
             DeviceSyncSettings(
-                app.settingsModel, app.hasStatusStrip,
+                settingsModel, app.hasStatusStrip,
                 onShowQuestions = { navController.navigate(LibraryRoutes.SyncQuestions) },
                 onBack = app::leaveSettings
             )
         }
     }
-    composable(LibraryRoutes.SyncQuestions) {
-        SyncQuestionsScreen(showIncognitoStrip = app.hasStatusStrip, onBack = app::back)
-    }
-
     composable(LibraryRoutes.About) {
         Surface(modifier = Modifier.fillMaxSize()) {
             AboutScreen(
@@ -106,7 +102,7 @@ fun NavGraphBuilder.settingsGraph(app: AppScreens) {
         val context = LocalContext.current
         Surface(modifier = Modifier.fillMaxSize()) {
             OnboardingScreen(
-                viewModel = app.settingsModel,
+                viewModel = settingsModel,
                 isCovered = { app.window.isCovered },
                 onComplete = {
                     app.window.applySettings()

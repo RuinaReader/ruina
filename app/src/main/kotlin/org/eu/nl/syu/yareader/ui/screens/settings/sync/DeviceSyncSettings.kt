@@ -17,7 +17,6 @@
  */
 package org.eu.nl.syu.yareader.ui.screens.settings.sync
 
-import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +51,7 @@ import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.platform.dayAndTime
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.components.EditField
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
@@ -121,7 +121,7 @@ internal fun DeviceSyncSettings(
                         state.isRunning -> stringResource(Res.string.device_sync_running)
                         problem != null -> stringResource(problemText(problem))
                         state.lastRun == 0L -> null
-                        else -> stringResource(Res.string.device_sync_last_run, whenText(state.lastRun))
+                        else -> stringResource(Res.string.device_sync_last_run, dayAndTime(state.lastRun))
                     },
                     enabled = !state.isRunning,
                     onClick = { DeviceSync.current.runNow() }
@@ -191,7 +191,7 @@ private fun OtherDevice(device: DeviceSync.Device, onRemove: () -> Unit) {
             Text(text = device.name, style = MaterialTheme.typography.titleMedium)
             Text(
                 text = if (device.isTooNew) stringResource(Res.string.device_sync_too_new)
-                else stringResource(Res.string.device_sync_last_change, whenText(device.updatedAt)),
+                else stringResource(Res.string.device_sync_last_change, dayAndTime(device.updatedAt)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (device.isTooNew) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -210,13 +210,4 @@ private fun problemText(problem: DeviceSync.Problem) = when (problem) {
     DeviceSync.Problem.NoFolder -> Res.string.device_sync_problem_folder
     DeviceSync.Problem.CannotWrite -> Res.string.device_sync_problem_write
     DeviceSync.Problem.Database -> Res.string.device_sync_problem_database
-}
-
-/** "Today, 21:40" or a date. */
-@Composable
-internal fun whenText(time: Long): String {
-    val context = LocalContext.current
-    return remember(time) {
-        DateUtils.getRelativeDateTimeString(context, time, DateUtils.DAY_IN_MILLIS, DateUtils.WEEK_IN_MILLIS, 0).toString()
-    }
 }

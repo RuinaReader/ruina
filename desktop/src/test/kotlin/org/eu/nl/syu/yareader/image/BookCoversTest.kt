@@ -52,7 +52,7 @@ import org.junit.Test
 class BookCoversTest {
     private val place = ImportPlace()
     private val services =
-        DesktopServices(place.settings, place.storage, place.database, JsonFileStore.open(File(place.temporary.parentFile, "suggestions.json")))
+        DesktopServices(place.settings, place.storage, place.database, place.decryption, { place.folder.root }, JsonFileStore.open(File(place.temporary.parentFile, "suggestions.json")))
     private val questions = AtomicInteger()
     private val covers = BookCovers(object : LibraryAccess {
         override fun withLibrary(action: (LibraryDatabase) -> Unit) {

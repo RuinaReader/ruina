@@ -43,6 +43,8 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
         AppFonts
     }
 
+    val progress: ImportProgress get() = service.progress
+
     fun copyFolder(folderUri: Uri) {
         service.copyFolder(folderUri)
     }

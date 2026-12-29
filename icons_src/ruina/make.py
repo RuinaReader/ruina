@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Makes the icons of the app from the drawings next to this file. Run it after a change of a drawing.
 
-Needs rsvg-convert and cwebp. A new icon also needs an entry in AppIcon.kt and an activity-alias in AndroidManifest.xml.
+Needs rsvg-convert and cwebp. A new icon also needs an entry in AppIcon.kt, with the colours
+of values/app_icons.xml, one in LauncherIcon.kt and an activity-alias in AndroidManifest.xml.
 """
 import re
 import subprocess
@@ -12,6 +13,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 RES = ROOT / "app/src/main/res"
+# What all systems show of an icon in the app
+SHARED = ROOT / "ui/src/commonMain/composeResources"
 STORE = ROOT / "fastlane/metadata/android/en-US/images"
 DEFAULT = "midnight"
 SVG = "{http://www.w3.org/2000/svg}"
@@ -83,6 +86,7 @@ for file in sorted((HERE / "logo").glob("ruina-*.svg")):
     ink = next(p.get("fill") for p in mark if p.get("d").startswith("M37.43,71.85"))
     colors.append((name, background, ink))
     write(RES / f"drawable/app_icon_{name}_foreground.xml", vector(paths(mark), PLACE))
+    write(SHARED / f"drawable/app_icon_{name}.xml", vector(paths(mark), PLACE))
     write(
         RES / f"mipmap-anydpi-v26/app_icon_{name}.xml",
         '<?xml version="1.0" encoding="utf-8"?>\n' + NOTE +
@@ -103,7 +107,7 @@ for file in sorted((HERE / "logo").glob("ruina-*.svg")):
         render(square, 512, STORE / "icon.png")
         render(square, 512, ROOT / "app/src/gplay/ic_launcher-playstore.png")
 
-    write(RES / f"raw/app_icon_{name}_banner.txt", banner_parts(HERE / f"banner/{file.name.replace('ruina-', 'ruina-banner-')}"))
+    write(SHARED / f"files/app_icon_{name}_banner.txt", banner_parts(HERE / f"banner/{file.name.replace('ruina-', 'ruina-banner-')}"))
 
 write(
     RES / "values/app_icons.xml",

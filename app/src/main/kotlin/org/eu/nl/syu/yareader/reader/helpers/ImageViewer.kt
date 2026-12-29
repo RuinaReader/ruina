@@ -36,6 +36,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.widget.Toast
+import org.eu.nl.syu.yareader.image.ImageNames
 import org.eu.nl.syu.mygesturedetector.MyGestureDetector
 import org.eu.nl.syu.yareader.helpers.OnCloseListener
 import org.eu.nl.syu.yareader.core.BackgroundThread
@@ -415,9 +416,9 @@ internal class ImageViewer(
         }
 
         val bookTitle = mBookTitle
-        val subfolder = ImageExporter.bookSubfolderName(bookTitle, mBookId)
+        val subfolder = ImageNames.bookSubfolderName(bookTitle, mBookId)
         val fileName = if (bookTitle != null) {
-            val sanitizedTitle = ImageExporter.sanitizeFileName(bookTitle)
+            val sanitizedTitle = ImageNames.sanitizeFileName(bookTitle)
             "${sanitizedTitle}_image_${System.currentTimeMillis()}.png"
         } else {
             String.format("embedded_image_%d.png", System.currentTimeMillis())

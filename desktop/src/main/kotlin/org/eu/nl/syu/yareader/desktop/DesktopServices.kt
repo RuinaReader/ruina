@@ -22,14 +22,21 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.platform.Font
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.eu.nl.syu.yareader.AppServices
+import org.eu.nl.syu.yareader.LastPage
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.LibraryConnection
 import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
+import org.eu.nl.syu.yareader.extensions.AppExtensions
+import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
+import org.eu.nl.syu.yareader.library.PlainFolder
 import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.settings.KeyValueStore
@@ -41,6 +48,8 @@ class DesktopServices(
     override val settings: KeyValueStore,
     override val storage: BookStorage,
     private val library: LibraryAccess,
+    override val decryption: BookDecryption,
+    private val libraryFolder: () -> File?,
     suggestions: KeyValueStore,
 ) : AppServices {
     override val seriesSuggestions = SeriesSuggestions(suggestions)
@@ -53,6 +62,21 @@ class DesktopServices(
 
     private fun readResource(path: String): ByteArray? =
         javaClass.classLoader.getResourceAsStream("composeResources/org.eu.nl.syu.yareader.ui.resources/$path")?.use { it.readBytes() }
+
+    // Extensions come later
+    override val extensions = AppExtensions.None
+    override val lastPage = LastPage.None
+
+    override fun savePicture(data: ByteArray, folder: String, name: String): Boolean? {
+        val library = libraryFolder() ?: return null
+        return try {
+            PlainFolder(library).create("images/$folder", name, data.inputStream(), data.size.toLong())
+            true
+        } catch (e: IOException) {
+            log.error("cannot save the picture '$name'", e)
+            false
+        }
+    }
 
     override val areAnimationsOn get() = true
 
@@ -76,4 +100,8 @@ class DesktopServices(
 
     // Nothing is kept outside of the library
     override fun forget(books: Collection<BookInfo>) = Unit
+
+    private companion object {
+        val log = SRLog.create("services")
+    }
 }

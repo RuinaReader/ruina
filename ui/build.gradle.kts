@@ -22,12 +22,16 @@ kotlin {
         compilerOptions.jvmTarget = JvmTarget.fromTarget("25")
     }
     sourceSets {
+        // The way back
+        all { languageSettings.optIn("androidx.compose.ui.ExperimentalComposeUiApi") }
         commonMain.dependencies {
             api(project(":core"))
             api(libs.compose.runtime)
             api(libs.compose.foundation)
             api(libs.compose.ui)
             api(libs.compose.material3)
+            api(libs.compose.material)
+            api(libs.compose.backhandler)
             api(libs.compose.resources)
             api(libs.compose.viewmodel)
             api(libs.compose.navigation)

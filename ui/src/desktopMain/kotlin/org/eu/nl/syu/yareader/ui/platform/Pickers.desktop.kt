@@ -1,0 +1,58 @@
+/*
+ * Ruina - An open-source ebook reader
+ * Copyright (C) 2026 Ruina Contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.eu.nl.syu.yareader.ui.platform
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
+
+/** How this program lets the user choose files. */
+interface DesktopPickers {
+    /** @return their paths, none if the user has changed their mind */
+    suspend fun pick(what: Choice): List<String>
+
+    enum class Choice { FOLDER, PICTURE, BOOKS }
+
+    companion object {
+        /** Set at the start. */
+        lateinit var current: DesktopPickers
+    }
+}
+
+@Composable
+private fun rememberPicker(what: DesktopPickers.Choice, onPicked: (String) -> Unit): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val answer by rememberUpdatedState(onPicked)
+    return { scope.launch { DesktopPickers.current.pick(what).firstOrNull()?.let { answer(it) } } }
+}
+
+@Composable
+actual fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit = rememberPicker(DesktopPickers.Choice.FOLDER, onPicked)
+
+@Composable
+actual fun rememberPicturePicker(onPicked: (String) -> Unit): () -> Unit = rememberPicker(DesktopPickers.Choice.PICTURE, onPicked)
+
+/** Here a program may read what its user may read. */
+@Composable
+actual fun rememberStorageAccess(onAnswered: () -> Unit): StorageAccess = object : StorageAccess {
+    override val isGranted get() = true
+    override fun request() = Unit
+}

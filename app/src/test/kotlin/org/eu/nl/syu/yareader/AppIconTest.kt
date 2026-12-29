@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader
 
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
@@ -32,6 +33,14 @@ class AppIconTest {
     @Test
     fun everyIconHasItsAliasInTheManifest() {
         assertEquals(AppIcon.entries.map { listOf(it.alias, (it == AppIcon.DEFAULT).toString(), it.code) }, aliases)
+    }
+
+    /** The colours are known to the launcher and to the app. */
+    @Test
+    fun theColorsAreThoseOfTheDrawings() {
+        val colors = Regex("""name="app_icon_(\w+)">#(\w{6})<""").findAll(File("src/main/res/values/app_icons.xml").readText())
+            .associate { it.groupValues[1] to Color(it.groupValues[2].toLong(16) or 0xFF000000) }
+        assertEquals(colors, AppIcon.entries.flatMap { listOf("${it.code}_background" to it.background, "${it.code}_ink" to it.ink) }.toMap())
     }
 
     @Test

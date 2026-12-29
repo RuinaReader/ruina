@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader.image
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import org.eu.nl.syu.yareader.engine.PixelAllocator
 import org.eu.nl.syu.yareader.engine.PixelTarget
 
@@ -32,6 +33,16 @@ expect fun decodePicture(data: ByteArray, width: Int): ImageBitmap?
 
 expect fun ImageBitmap.encodePng(): ByteArray?
 
+expect fun ImageBitmap.encodeJpeg(quality: Int): ByteArray?
+
+/**
+ * A picture that the user has chosen, the right way up, and large enough to be enlarged a few times as a cover.
+ *
+ * @param address from the picker of pictures.
+ * @return null if it can't be read.
+ */
+expect fun loadPicture(address: String): ImageBitmap?
+
 /** For covers that the engine draws: many are kept, so they are small where the system can do that. */
 expect val coverAllocator: PixelAllocator
 
@@ -39,6 +50,20 @@ expect val pictureAllocator: PixelAllocator
 
 /** What the engine has drawn with one of the allocators. */
 expect fun PixelTarget.toImageBitmap(): ImageBitmap
+
+/** For a picture that was drawn and doesn't change any more: the graphics chip gets it only once. This one is not used again. */
+expect fun ImageBitmap.finish(): ImageBitmap
+
+/** Gives its memory back at once, if there are many of them one after another. */
+expect fun ImageBitmap.release()
+
+/**
+ * Draws a picture that is bent upwards and downwards.
+ *
+ * @param columns how many parts it is cut into.
+ * @param corners x and y of the upper corners of all parts, from the left, and then of the lower ones.
+ */
+expect fun DrawScope.drawBent(picture: ImageBitmap, columns: Int, corners: FloatArray)
 
 /** In bytes. */
 internal expect val ImageBitmap.memorySize: Int

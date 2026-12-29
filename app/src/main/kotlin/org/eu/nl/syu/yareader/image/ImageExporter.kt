@@ -45,7 +45,7 @@ class ImageExporter(private val context: Context) {
             ?: return null
 
         val targetDir = if (!bookSubfolder.isNullOrBlank()) {
-            val sanitizedSubfolder = sanitizeFileName(bookSubfolder)
+            val sanitizedSubfolder = ImageNames.sanitizeFileName(bookSubfolder)
             imagesDir.findFile(sanitizedSubfolder)
                 ?: imagesDir.createDirectory(sanitizedSubfolder)
                 ?: imagesDir
@@ -53,7 +53,7 @@ class ImageExporter(private val context: Context) {
             imagesDir
         }
 
-        val sanitized = sanitizeFileName(fileName)
+        val sanitized = ImageNames.sanitizeFileName(fileName)
         val mimeType = guessMimeType(sanitized)
         val file = targetDir.createFile(mimeType, sanitized) ?: return null
 
@@ -90,7 +90,7 @@ class ImageExporter(private val context: Context) {
 
         // Create book-specific subdirectory if title provided
         val targetDir = if (!bookTitle.isNullOrBlank()) {
-            val bookDirName = sanitizeFileName(bookTitle)
+            val bookDirName = ImageNames.sanitizeFileName(bookTitle)
             imagesDir.findFile(bookDirName)
                 ?: imagesDir.createDirectory(bookDirName)
                 ?: imagesDir
@@ -102,8 +102,8 @@ class ImageExporter(private val context: Context) {
         for ((index, img) in images.withIndex()) {
             val data = img.data ?: continue
             if (data.isEmpty()) continue
-            val name = generateFileName(img.refName, index)
-            val sanitized = sanitizeFileName(name)
+            val name = ImageNames.generateFileName(img.refName, index)
+            val sanitized = ImageNames.sanitizeFileName(name)
             val mimeType = guessMimeType(sanitized)
             val file = targetDir.createFile(mimeType, sanitized) ?: continue
             try {
@@ -120,43 +120,6 @@ class ImageExporter(private val context: Context) {
 
     companion object {
         const val IMAGES_DIR_NAME = "images"
-
-        /**
-         * Build a subfolder name from a book title and optional ID.
-         * The ID ensures the folder remains identifiable even if the title changes.
-         * Format: "sanitizedTitle_bookId" or just "sanitizedTitle" if no ID.
-         */
-        fun bookSubfolderName(title: String?, bookId: Long?): String {
-            val sanitized = sanitizeFileName(title ?: "unknown")
-            return if (bookId != null && bookId > 0) {
-                "${sanitized}_$bookId"
-            } else {
-                sanitized
-            }
-        }
-
-        /**
-         * Generate a file name from a refName, falling back to index-based naming.
-         */
-        fun generateFileName(refName: String, index: Int): String {
-            if (refName.isNotBlank()) {
-                // Extract the base name from path-like refs (e.g., "OEBPS/images/cover.png" -> "cover.png")
-                val baseName = refName.substringAfterLast('/').substringAfterLast('\\')
-                if (baseName.isNotBlank() && baseName.contains('.')) {
-                    return baseName
-                }
-            }
-            return String.format("image_%03d.png", index)
-        }
-
-        /**
-         * Sanitize a file name by replacing path separators and special characters.
-         */
-        fun sanitizeFileName(name: String): String {
-            return name.replace(Regex("[/\\\\:*?\"<>|]"), "_")
-                .replace(Regex("\\s+"), "_")
-                .take(200) // limit length
-        }
 
         /**
          * Guess MIME type from file extension.

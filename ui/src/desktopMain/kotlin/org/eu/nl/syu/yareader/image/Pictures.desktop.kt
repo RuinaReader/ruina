@@ -21,19 +21,31 @@ package org.eu.nl.syu.yareader.image
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.nativeCanvas
+import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.max
+import kotlin.math.roundToInt
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.PixelAllocator
 import org.eu.nl.syu.yareader.engine.PixelTarget
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterMipmap
 import org.jetbrains.skia.FilterMode
+import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.MipmapMode
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.VertexMode
 
 actual fun imageOf(pixels: IntArray, width: Int, height: Int): ImageBitmap {
     val bytes = ByteBuffer.allocate(pixels.size * BufferTarget.BYTES).order(ByteOrder.LITTLE_ENDIAN)
@@ -55,18 +67,42 @@ actual fun decodePicture(data: ByteArray, width: Int): ImageBitmap? {
     } catch (_: IllegalArgumentException) {
         return null
     }
-    val scaled = Bitmap()
-    picture.use {
-        scaled.allocPixels(ImageInfo.makeN32Premul(width, (width * it.height / it.width).coerceAtLeast(1)))
-        val pixels = scaled.peekPixels() ?: return null
-        if (!it.scalePixels(pixels, FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), false)) return null
-    }
-    scaled.setImmutable()
-    return scaled.asComposeImageBitmap()
+    return picture.use { it.scaled(width, (width * it.height / it.width).coerceAtLeast(1)) }
 }
 
 actual fun ImageBitmap.encodePng(): ByteArray? =
     Image.makeFromBitmap(asSkiaBitmap()).use { it.encodeToData(EncodedImageFormat.PNG)?.bytes }
+
+actual fun ImageBitmap.encodeJpeg(quality: Int): ByteArray? =
+    Image.makeFromBitmap(asSkiaBitmap()).use { it.encodeToData(EncodedImageFormat.JPEG, quality)?.bytes }
+
+/** Enough to be enlarged a few times and still be sharp as a cover, pixels. */
+private const val LONGEST_SIDE = 2400
+
+actual fun loadPicture(address: String): ImageBitmap? = try {
+    // Skia turns it as the camera was held
+    Image.makeFromEncoded(File(address).readBytes()).use { picture ->
+        val scale = (LONGEST_SIDE / max(picture.width, picture.height).toFloat()).coerceAtMost(1f)
+        picture.scaled((picture.width * scale).roundToInt().coerceAtLeast(1), (picture.height * scale).roundToInt().coerceAtLeast(1))
+    }
+} catch (e: IOException) {
+    log.error("cannot read a picture", e)
+    null
+} catch (e: IllegalArgumentException) {
+    log.error("this is no picture", e)
+    null
+}
+
+private val log = SRLog.create("picture")
+
+private fun Image.scaled(width: Int, height: Int): ImageBitmap? {
+    val scaled = Bitmap()
+    scaled.allocPixels(ImageInfo.makeN32Premul(width, height))
+    val pixels = scaled.peekPixels() ?: return null
+    if (!scalePixels(pixels, FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), false)) return null
+    scaled.setImmutable()
+    return scaled.asComposeImageBitmap()
+}
 
 actual val coverAllocator: PixelAllocator = BufferTarget.ALLOCATOR
 
@@ -76,6 +112,26 @@ actual fun PixelTarget.toImageBitmap(): ImageBitmap {
     val bytes = ByteArray(width * height * BufferTarget.BYTES)
     (this as BufferTarget).pixels.duplicate().rewind().get(bytes)
     return bitmapOf(bytes, ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL))
+}
+
+actual fun ImageBitmap.finish(): ImageBitmap = apply { asSkiaBitmap().setImmutable() }
+
+actual fun ImageBitmap.release() = asSkiaBitmap().close()
+
+actual fun DrawScope.drawBent(picture: ImageBitmap, columns: Int, corners: FloatArray) {
+    // Two triangles for each part
+    val order = ShortArray(columns * 6) { i ->
+        val column = i / 6
+        (column + when (i % 6) { 0 -> 0; 1, 3 -> 1; 2, 5 -> columns + 1; else -> columns + 2 }).toShort()
+    }
+    val places = FloatArray(corners.size) { i ->
+        val corner = i / 2
+        if (i % 2 == 0) picture.width * (corner % (columns + 1)) / columns.toFloat() else if (corner > columns) picture.height.toFloat() else 0f
+    }
+    Paint().use { paint ->
+        paint.shader = picture.asSkiaBitmap().makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR)
+        drawContext.canvas.nativeCanvas.drawVertices(VertexMode.TRIANGLES, corners, null, places, order, BlendMode.SRC_OVER, paint)
+    }
 }
 
 internal actual val ImageBitmap.memorySize: Int get() = width * height * BufferTarget.BYTES

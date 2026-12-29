@@ -19,13 +19,37 @@
 package org.eu.nl.syu.yareader
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.eu.nl.syu.yareader.db.LibraryConnection
+import org.eu.nl.syu.yareader.extensions.AppExtensions
+import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
+
+/** What is kept of the page on which the last book was left. */
+interface LastPage {
+    /** Changes when there are other words. */
+    val version: StateFlow<Int>
+
+    /** @return the first words of the page on which [book] was left, or nothing if another one was read last. Takes a moment. */
+    fun readQuote(book: BookInfo): String
+
+    /** Gives the program the colours of [book], the one that is read now. */
+    fun dress(book: BookInfo, look: BookLook)
+
+    /** Where nothing is kept. */
+    object None : LastPage {
+        override val version = MutableStateFlow(0)
+        override fun readQuote(book: BookInfo) = ""
+        override fun dress(book: BookInfo, look: BookLook) = Unit
+    }
+}
 
 /** What the screens need of the program around them. */
 interface AppServices {
@@ -42,6 +66,12 @@ interface AppServices {
     /** What moves without need stays still if the user has said so to the system. */
     val areAnimationsOn: Boolean
 
+    val extensions: AppExtensions
+
+    val decryption: BookDecryption
+
+    val lastPage: LastPage
+
     /** Emits when an import has changed the library. */
     val libraryImports: Flow<*>
 
@@ -53,6 +83,14 @@ interface AppServices {
 
     /** For books that were deleted: what is kept about them outside of the library. */
     fun forget(books: Collection<BookInfo>)
+
+    /**
+     * Keeps a picture where the user finds it, in the folder of the library. Takes a moment.
+     *
+     * @param folder for the pictures of one book.
+     * @return false if it can't be written there, null if the user hasn't chosen such a folder.
+     */
+    fun savePicture(data: ByteArray, folder: String, name: String): Boolean?
 
     /** Says something in passing, over whatever is on the screen. Can be called from any thread. */
     fun showMessage(text: String)

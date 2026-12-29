@@ -61,18 +61,6 @@ import org.eu.nl.syu.yareader.ui.textOf
 
 private val log = SRLog.create("extensions")
 
-/** An extension on this device. */
-data class InstalledExtension(
-    val manifest: ExtensionManifest,
-    val isEnabled: Boolean,
-    /** The values of its settings, by key. There is one for every setting. */
-    val values: Map<String, String>,
-    /** The names of the files that the user has chosen, by the key of the setting. Those without a file are missing. */
-    val files: Map<String, String> = emptyMap()
-) {
-    val id: String get() = manifest.id
-}
-
 /** An extension that has been read from a file and waits for the user to agree. */
 class ExtensionOffer internal constructor(
     val manifest: ExtensionManifest,
@@ -93,7 +81,7 @@ class ExtensionFileTooBigException(val maxBytes: Int) : IOException("the file ha
 data class ExtensionMessage(val extensionName: String, val title: String, val text: String)
 
 /** The extensions of the app: what is installed, what is set, and the way to run them. */
-class ExtensionManager private constructor(private val context: Context) : BookExtensions {
+class ExtensionManager private constructor(private val context: Context) : AppExtensions {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store = ExtensionStore(context)
 
@@ -116,7 +104,7 @@ class ExtensionManager private constructor(private val context: Context) : BookE
     private val _extensions = MutableStateFlow<List<InstalledExtension>?>(null)
 
     /** All installed extensions, by name. It is null until they have been read. */
-    val extensions: StateFlow<List<InstalledExtension>?> = _extensions.asStateFlow()
+    override val extensions: StateFlow<List<InstalledExtension>?> = _extensions.asStateFlow()
 
     private val _message = MutableStateFlow<ExtensionMessage?>(null)
 
@@ -236,7 +224,7 @@ class ExtensionManager private constructor(private val context: Context) : BookE
     }
 
     /** Starts an action. If it fails, the user is told. */
-    fun runAction(extensionId: String, actionId: String, input: ExtensionActionInput) {
+    override fun runAction(extensionId: String, actionId: String, input: ExtensionActionInput) {
         val name = find(extensionId)?.manifest?.name?.get() ?: return
         scope.launch {
             try {

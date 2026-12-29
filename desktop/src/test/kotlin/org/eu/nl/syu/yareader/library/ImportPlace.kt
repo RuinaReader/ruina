@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.library
 
 import java.io.File
 import java.nio.file.Files
+import org.eu.nl.syu.yareader.extensions.BookExtensions
 import org.eu.nl.syu.yareader.desktop.library.DesktopLibrary
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
@@ -40,6 +41,7 @@ class ImportPlace {
     val sources = DecryptedSources(JsonFileStore.open(File(home, "sources.json")))
     val temporary = File(home, "temporary")
     val database = DesktopLibrary(ThreadTaskQueue("db"), File(home, "base.db"), File(home, "sqlite"))
+    val decryption = BookDecryption(BookExtensions.None, settings, sources, temporary)
     val storage = BookStorage(ownFolder, library = { PlainFolder(folder.root) })
 
     /** All files in the program's own folder, also unfinished ones. */

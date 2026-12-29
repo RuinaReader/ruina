@@ -18,8 +18,10 @@
 
 package org.eu.nl.syu.yareader
 
+import android.content.Context
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -28,19 +30,26 @@ import kotlinx.coroutines.flow.Flow
 import org.eu.nl.syu.yareader.core.animationsEnabled
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.LibraryConnection
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.image.HasContext
+import org.eu.nl.syu.yareader.image.ImageExporter
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.LibraryProcessingService
 import org.eu.nl.syu.yareader.library.SeriesSuggestions
+import org.eu.nl.syu.yareader.library.bookDecryption
 import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.PreferencesStore
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.settings.androidSettings
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 
-class AndroidServices(private val app: RuinaApplication) : AppServices {
+class AndroidServices(private val app: RuinaApplication) : AppServices, HasContext {
+    override val context: Context get() = app
     override val settings: KeyValueStore by lazy { store("settings") }
     override val storage: BookStorage get() = app.bookStorage
     override val seriesSuggestions by lazy { SeriesSuggestions(store(SeriesSuggestions.STORE)) }
@@ -48,6 +57,13 @@ class AndroidServices(private val app: RuinaApplication) : AppServices {
         val fonts = listOf("literata_regular" to FontWeight.Normal, "literata_semibold" to FontWeight.SemiBold)
         val literata = fonts.map { (name, weight) -> Font("composeResources/org.eu.nl.syu.yareader.ui.resources/font/$name.ttf", app.assets, weight) }
         PrintedText(FontFamily(literata), createFontFamilyResolver(app))
+    }
+    override val extensions get() = ExtensionManager.get(app)
+    override val decryption get() = bookDecryption(app)
+    override val lastPage = object : LastPage {
+        override val version get() = LastBookSnapshot.quoteVersion
+        override fun readQuote(book: BookInfo) = LastBookSnapshot.readQuote(app, book)
+        override fun dress(book: BookInfo, look: BookLook) = LastBookSnapshot.dress(app, book, look)
     }
     override val areAnimationsOn get() = animationsEnabled(app)
     override val libraryImports: Flow<*> get() = LibraryProcessingService.libraryChanges
@@ -59,6 +75,11 @@ class AndroidServices(private val app: RuinaApplication) : AppServices {
     override fun settingsManager(listener: SettingsManager.OnSettingsChangeListener?): SettingsManager = androidSettings(app, listener)
 
     override fun forget(books: Collection<BookInfo>) = LastBookSnapshot.forget(app, books)
+
+    override fun savePicture(data: ByteArray, folder: String, name: String): Boolean? {
+        val library = settings.getString(PropNames.App.SYNC_DIR)?.ifEmpty { null } ?: return null
+        return ImageExporter(app).exportImageToSyncDir(library.toUri(), data, name, folder) != null
+    }
 
     override fun showMessage(text: String) = ContextCompat.getMainExecutor(app).execute { Toast.makeText(app, text, Toast.LENGTH_LONG).show() }
 }
