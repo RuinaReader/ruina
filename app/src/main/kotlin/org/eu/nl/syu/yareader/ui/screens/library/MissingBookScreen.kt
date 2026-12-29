@@ -73,7 +73,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.library.FileState
@@ -95,9 +94,6 @@ import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-
-@Serializable
-data class MissingBookRoute(val filePath: String, val bookId: Long? = null)
 
 private enum class FolderSearch { NotDone, Running, NotThere, Failed }
 

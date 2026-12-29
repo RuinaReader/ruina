@@ -105,10 +105,7 @@ Routes:
 
 - `BookInfoRoute(filePath: String, fromReader: Boolean = false, bookId: Long? = null)`
 
-Loading strategy (in LibraryActivity composable):
-
-1. If `route.bookId` is non-null, call `binder.findBooks(BookInfo().apply { id = route.bookId })` and take the first result.
-2. Fallback to `binder.findBooksByPathName(lookupPath)` if id lookup returns nothing.
+`AppScreens.findBook(id, path)` does this: the id first, then the path. Use it for every screen that gets a book by its route.
 
 Call sites that create `BookInfoRoute` must pass `bookId = bookInfo.id` whenever available.
 
@@ -215,6 +212,14 @@ mygesturedetector/           # Custom gesture detection library
 private val _items = MutableStateFlow<List<T>>(emptyList())
 val items: StateFlow<List<T>> = _items.asStateFlow()
 ```
+
+### Screens and Navigation
+
+- `AppRoot` in `:ui` is what is around all screens: theme, status strip, transitions, dialogs. Each group of screens has a file: `LibraryGraph.kt`, `AudiobookGraph.kt`, `SettingsGraph.kt`, `DebugGraph.kt`. Add a screen there, not in `LibraryActivity`
+- They get everything from `AppScreens`, and ask the window through `AppWindow` (`openBook`, `applySettings`). Read `AppScreens.settings` inside of a screen, never while the graph is built
+- Only the reader is still in `LibraryActivity` (`ReaderPage`)
+- Routes are in `:ui`, those without values in `LibraryRoutes`. Never rename or move a route class: Android keeps its name when it closes the app to bring it back
+- A question or an error is a `MessageDialog`; a short notice is `AppServices.current.showMessage(text)`
 
 ### Navigation Route Pattern
 

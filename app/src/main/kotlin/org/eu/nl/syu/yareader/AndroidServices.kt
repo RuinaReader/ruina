@@ -18,6 +18,8 @@
 
 package org.eu.nl.syu.yareader
 
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.Flow
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.LibraryConnection
@@ -45,4 +47,6 @@ class AndroidServices(private val app: RuinaApplication) : AppServices {
     override fun settingsManager(listener: SettingsManager.OnSettingsChangeListener?): SettingsManager = androidSettings(app, listener)
 
     override fun forget(books: Collection<BookInfo>) = LastBookSnapshot.forget(app, books)
+
+    override fun showMessage(text: String) = ContextCompat.getMainExecutor(app).execute { Toast.makeText(app, text, Toast.LENGTH_LONG).show() }
 }

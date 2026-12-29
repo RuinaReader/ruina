@@ -57,6 +57,7 @@ import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BookSortType
 import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.awaitAddBooksToSeries
+import org.eu.nl.syu.yareader.db.MissingChange
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitDisbandSeries
@@ -67,6 +68,7 @@ import org.eu.nl.syu.yareader.db.awaitGroupIntoSeries
 import org.eu.nl.syu.yareader.db.awaitLoadSeriesIcons
 import org.eu.nl.syu.yareader.db.awaitPortBookInfo
 import org.eu.nl.syu.yareader.db.awaitRecentBooks
+import org.eu.nl.syu.yareader.db.awaitRecordMissingBooks
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBooksFromRecent
 import org.eu.nl.syu.yareader.db.awaitRenameSeries
@@ -481,6 +483,18 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
 
     fun dismissMissingBook() {
         _missingBook.value = null
+    }
+
+    fun treatAsMissing(book: BookInfo) {
+        val change = MissingChange(book.id ?: return, book.fileInfo.pathNameWA ?: return, isMissing = true)
+        viewModelScope.launch {
+            dbServiceAccessor.awaitRecordMissingBooks(listOf(change))
+            requestLibraryRefresh()
+        }
+    }
+
+    fun saveEditedBook(book: BookInfo) = dbServiceAccessor.withLibrary { library ->
+        library.saveBookInfo(book) { isSaved -> if (isSaved) requestLibraryRefresh() }
     }
 
     fun portMissingBookData(source: BookInfo, target: BookInfo, onComplete: (Boolean) -> Unit = {}) {

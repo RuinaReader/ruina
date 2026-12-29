@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader.desktop
 
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.db.LibraryAccess
@@ -49,6 +50,13 @@ class DesktopServices(
 
     override fun settingsManager(listener: SettingsManager.OnSettingsChangeListener?) =
         SettingsManager(settings, DesktopBackupDevice.screen, listener)
+
+    /** For the window to show, one after another. */
+    val messages = Channel<String>(Channel.UNLIMITED)
+
+    override fun showMessage(text: String) {
+        messages.trySend(text)
+    }
 
     // Nothing is kept outside of the library
     override fun forget(books: Collection<BookInfo>) = Unit

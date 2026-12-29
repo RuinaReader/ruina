@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader
 
 import android.content.Intent
 import android.os.Bundle
+import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.navigation.AppNavigationEvent
 import org.eu.nl.syu.yareader.navigation.LibraryLaunchSource
 import org.eu.nl.syu.yareader.navigation.LibraryReturnTarget
@@ -54,7 +55,7 @@ class MainActivity : LibraryActivity() {
                     putExtra(LibraryActivity.EXTRA_PAGE_NO, 0)
                     putExtra(LibraryActivity.EXTRA_LAUNCH_SOURCE, LibraryLaunchSource.EXTERNAL.name)
                     putExtra(LibraryActivity.EXTRA_RETURN_TARGET, LibraryReturnTarget.NONE.name)
-                    putExtra(LibraryActivity.EXTRA_INITIAL_ROUTE, LibraryActivity.ROUTE_READER)
+                    putExtra(LibraryActivity.EXTRA_INITIAL_ROUTE, LibraryRoutes.Reader)
                     putExtra(LibraryActivity.EXTRA_INITIAL_BOOK_PATH, openUri.toString())
                     putExtra(LibraryActivity.EXTRA_STARTUP_MODE, ReaderStartupMode.NONE.name)
                 })

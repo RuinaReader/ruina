@@ -48,6 +48,9 @@ interface AppServices {
     /** For books that were deleted: what is kept about them outside of the library. */
     fun forget(books: Collection<BookInfo>)
 
+    /** Says something in passing, over whatever is on the screen. Can be called from any thread. */
+    fun showMessage(text: String)
+
     companion object {
         /** Set at the start, before the first screen. */
         lateinit var current: AppServices

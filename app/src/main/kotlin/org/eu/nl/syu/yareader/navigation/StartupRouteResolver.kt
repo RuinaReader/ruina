@@ -59,7 +59,7 @@ object StartupRouteResolver {
                     pageNo = 0,
                     launchSource = LibraryLaunchSource.STARTUP,
                     returnTarget = LibraryReturnTarget.NONE,
-                    initialRoute = LibraryActivity.ROUTE_READER,
+                    initialRoute = LibraryRoutes.Reader,
                     readerStartupMode = ReaderStartupMode.LAST_BOOK
                 ),
                 closeCurrentAfterNavigate = true

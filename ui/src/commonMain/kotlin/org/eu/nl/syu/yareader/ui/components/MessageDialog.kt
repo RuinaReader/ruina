@@ -25,7 +25,6 @@
 
 package org.eu.nl.syu.yareader.ui.components
 
-import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -206,7 +205,7 @@ class MessageDialog() {
             mButtons.removeAt(idx)
     }
 
-    fun showDialog(context: Context) {
+    fun showDialog() {
         val title = mTitle ?: mTitleId?.let { textOf(it) }
         val message = mMessage ?: mMessageId?.let { textOf(it) }
         val helperText = mInputHelperText ?: mInputHelperTextId?.let { textOf(it) }

@@ -173,7 +173,7 @@ object NavigationCoordinator {
                     throw IllegalArgumentException("readerSessionId must be null for non-READER launchSource")
                 }
                 if (event.readerStartupMode == ReaderStartupMode.LAST_BOOK &&
-                    event.initialRoute != LibraryActivity.ROUTE_READER
+                    event.initialRoute != LibraryRoutes.Reader
                 ) {
                     throw IllegalArgumentException("readerStartupMode=LAST_BOOK requires initialRoute=reader")
                 }

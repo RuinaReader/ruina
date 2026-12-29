@@ -51,7 +51,7 @@ import java.util.*
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.launch
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.awaitBookReadingHistory
 import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
 import org.eu.nl.syu.yareader.db.awaitFindBooks
@@ -114,7 +114,7 @@ private fun getDayBoundaries(timestamp: Long): Pair<Long, Long> {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadingHistoryScreen(
-    dbServiceAccessor: DBServiceAccessor?,
+    dbServiceAccessor: LibraryAccess?,
     bookId: Long? = null,
     showIncognitoStrip: Boolean = false,
     onNavigateBack: () -> Unit
@@ -319,7 +319,7 @@ fun HistoryItemView(
     bookId: Long?,
     cloth: Color,
     bookTitleCache: MutableMap<Long, String>,
-    dbServiceAccessor: DBServiceAccessor?,
+    dbServiceAccessor: LibraryAccess?,
     onLongPress: () -> Unit
 ) {
     val cachedTitle = bookTitleCache[item.bookId]

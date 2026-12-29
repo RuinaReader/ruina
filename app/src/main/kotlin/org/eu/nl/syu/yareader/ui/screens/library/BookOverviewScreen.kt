@@ -91,7 +91,7 @@ import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.AndroidUtils
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
@@ -143,7 +143,7 @@ fun BookOverviewScreen(
     onShowBookmarks: (BookInfo) -> Unit,
     onOpenChapter: (BookInfo, Int) -> Unit,
     onDeleteBook: (BookInfo) -> Unit,
-    dbServiceAccessor: DBServiceAccessor? = null,
+    dbServiceAccessor: LibraryAccess? = null,
     onBookDecrypted: (BookInfo) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -317,7 +317,7 @@ fun BookOverviewScreen(
 private fun DecryptBookDialog(
     book: BookInfo,
     encryption: BookEncryption,
-    dbServiceAccessor: DBServiceAccessor?,
+    dbServiceAccessor: LibraryAccess?,
     onDismiss: () -> Unit,
     onDecrypted: (BookInfo) -> Unit
 ) {
@@ -638,7 +638,7 @@ private fun ChapterRow(chapter: BookOverviewChapterUi, side: Dp, onClick: () -> 
 private suspend fun loadCachedChapters(
     context: android.content.Context,
     book: BookInfo,
-    dbServiceAccessor: DBServiceAccessor?
+    dbServiceAccessor: LibraryAccess?
 ): List<BookOverviewChapterUi> {
     BookOverviewCache.load(dbServiceAccessor, book)?.let { return it }
     val chapters = loadChapters(context, book)

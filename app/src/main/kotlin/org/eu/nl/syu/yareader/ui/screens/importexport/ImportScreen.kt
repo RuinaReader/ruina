@@ -132,7 +132,7 @@ fun ImportScreen(
             permissionsGranted = true
         } else {
             permissionsGranted = false
-            MessageDialog(Res.string.warning, Res.string.cant_read_storage).showDialog(context)
+            MessageDialog(Res.string.warning, Res.string.cant_read_storage).showDialog()
         }
     }
 
@@ -142,7 +142,7 @@ fun ImportScreen(
             permissionsGranted = true
         } else {
             permissionsGranted = false
-            MessageDialog(Res.string.warning, Res.string.cant_read_storage).showDialog(context)
+            MessageDialog(Res.string.warning, Res.string.cant_read_storage).showDialog()
         }
     }
 
@@ -222,7 +222,7 @@ fun ImportScreen(
                     val dialog = MessageDialog(Res.string.error)
                     dialog.setMessage(textOf(Res.string.failed_to_convert_document_tree_path_to_absolute_folder_path_, libUri.path.orEmpty()))
                     dialog.setButton(MessageDialog.StandardButtons.Ok)
-                    dialog.showDialog(context)
+                    dialog.showDialog()
                 }
             }
         }
@@ -250,7 +250,7 @@ fun ImportScreen(
                         startImport(Res.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) }
                     }
                 } else {
-                    MessageDialog(Res.string.warning, Res.string.for_this_to_work_you_must_grant_permission_to_access_external_storage).showDialog(context)
+                    MessageDialog(Res.string.warning, Res.string.for_this_to_work_you_must_grant_permission_to_access_external_storage).showDialog()
                 }
             }
         }
