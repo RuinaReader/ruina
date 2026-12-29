@@ -20,13 +20,25 @@ package org.eu.nl.syu.yareader.ui.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 
 /** There is room for larger covers, or for two things next to each other. */
 val isWideWindow: Boolean
-    @Composable @ReadOnlyComposable get() = LocalWindowInfo.current.containerDpSize.width >= 600.dp
+    @Composable @ReadOnlyComposable get() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
+
+/** Whether the desktop prefers dark programs, null if this system answers that by itself or not at all. */
+val LocalSystemIsDark = compositionLocalOf<Boolean?> { null }
+
+/**
+ * What Escape does before it goes back, where there is a keyboard. Not for the back gesture of Android: there the
+ * keyboard on the screen takes the first one.
+ */
+@Composable
+expect fun EscapeHandler(enabled: Boolean, onEscape: () -> Unit)
 
 /** For a dialog that takes the whole window, and also what is behind the bars of the system. */
 expect fun fullWindowDialog(dismissOnClickOutside: Boolean = true): DialogProperties

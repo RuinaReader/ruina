@@ -44,3 +44,6 @@ actual fun KeepFullscreen(isFullscreen: Boolean) {
         onDispose { }
     }
 }
+
+@Composable
+actual fun EscapeHandler(enabled: Boolean, onEscape: () -> Unit) = Unit

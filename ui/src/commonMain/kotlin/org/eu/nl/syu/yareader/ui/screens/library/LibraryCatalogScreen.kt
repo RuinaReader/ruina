@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import org.eu.nl.syu.yareader.AppServices
+import org.eu.nl.syu.yareader.ui.platform.EscapeHandler
 import org.eu.nl.syu.yareader.ui.platform.fullWindowDialog
 import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.models.normalizeSeriesName
@@ -316,6 +317,9 @@ fun LibraryCatalogScreen(
             }
         )
     }
+
+    EscapeHandler(isSelectionMode) { clearSelection() }
+    EscapeHandler(searchFocused) { focusManager.clearFocus() }
 
     LaunchedEffect(isSelectionMode) {
         onSelectionModeChanged(isSelectionMode)

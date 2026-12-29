@@ -315,6 +315,8 @@ object PropNames {
 
         // The icon on the home screen and in the app, a code of AppIcon
         const val APP_ICON = "app.icon"
+        // On a desktop: how large everything but the pages of books is drawn, in percent
+        const val INTERFACE_SCALE = "app.interface.scale"
         const val ONBOARDING_COMPLETE = "app.onboarding.complete"
     }
 

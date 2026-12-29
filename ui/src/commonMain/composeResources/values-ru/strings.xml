@@ -555,4 +555,5 @@
     <string name="pick_folder">Выберите папку</string>
     <string name="pick_picture">Выберите изображение</string>
     <string name="pick_books">Выберите книги</string>
+    <string name="window_failed">Что-то пошло не так, и Ruina придётся закрыть.\n\n%1$s</string>
 </resources>

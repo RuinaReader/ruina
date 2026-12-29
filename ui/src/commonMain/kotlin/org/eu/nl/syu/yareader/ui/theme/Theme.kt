@@ -34,6 +34,7 @@ import com.materialkolor.scheme.DynamicScheme
 import com.materialkolor.scheme.SchemeTonalSpot
 import com.materialkolor.scheme.Variant
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.platform.LocalSystemIsDark
 import kotlin.math.min
 
 /**
@@ -205,7 +206,7 @@ fun RuinaTheme(
     val isDarkTheme = when (themeMode) {
         SettingsManager.Theme.LIGHT -> false
         SettingsManager.Theme.DARK -> true
-        SettingsManager.Theme.DAYNIGHT -> isSystemInDarkTheme()
+        SettingsManager.Theme.DAYNIGHT -> LocalSystemIsDark.current ?: isSystemInDarkTheme()
     }
 
     val systemScheme = if (themeColorCode == SettingsManager.ThemeColor.DYNAMIC.code) systemColorScheme(isDarkTheme) else null

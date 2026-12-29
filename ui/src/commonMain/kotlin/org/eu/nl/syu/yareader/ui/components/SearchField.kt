@@ -30,10 +30,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import org.eu.nl.syu.yareader.ui.platform.EscapeHandler
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -41,10 +47,12 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SearchField(query: String, hint: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
+    var isFocused by remember { mutableStateOf(false) }
+    EscapeHandler(isFocused) { focus.clearFocus() }
     TextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().onFocusChanged { isFocused = it.isFocused },
         placeholder = { Text(hint) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = if (query.isEmpty()) null else {

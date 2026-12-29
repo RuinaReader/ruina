@@ -20,12 +20,15 @@ package org.eu.nl.syu.yareader.desktop.window
 
 import java.awt.Component
 import java.awt.Container
+import java.awt.Frame
 import java.awt.Point
 import java.awt.Window
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import javax.accessibility.Accessible
 import javax.accessibility.AccessibleContext
 import javax.swing.SwingUtilities
@@ -37,7 +40,7 @@ import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
  * the screens by hand, also in a session without a screen (`kwin_wayland --virtual --xwayland`). Run it with the class
  * path of the tests, and with HOME somewhere else than your own library.
  *
- * tap <text or x,y> · hold · right · type <text> · key <name, as in CTRL+F> · scroll <lines> · list · size <w>x<h> ·
+ * tap <text or x,y> · hold · right · type <text> · key <name, as in CTRL+F> · scroll <lines> · list · size <w>x<h> · maximize ·
  * answer <paths, with : between them>, for all file dialogs from now on · close
  */
 fun main(arguments: Array<String>) {
@@ -60,6 +63,7 @@ private class LookCommand(line: String) {
             "scroll" -> scroll(window)
             "list" -> onWindow { found(window).joinToString("\n") { (text, at) -> "${at.x},${at.y}\t$text" } }
             "size" -> onWindow { value.split('x').map(String::toInt).let { (w, h) -> window.setSize(w, h) } }.let { "resized" }
+            "maximize" -> onWindow { (window as Frame).extendedState = Frame.MAXIMIZED_BOTH }.let { "maximized" }
             "answer" -> {
                 DesktopPickers.current = object : DesktopPickers {
                     override suspend fun pick(what: DesktopPickers.Choice) = value.split(':').filter { it.isNotEmpty() }
@@ -76,9 +80,10 @@ private class LookCommand(line: String) {
     private fun now() = System.currentTimeMillis()
 
     private fun <T> onWindow(action: () -> T): T {
-        var result: Result<T>? = null
-        SwingUtilities.invokeAndWait { result = runCatching(action) }
-        return result!!.getOrThrow()
+        val result = CompletableFuture<T>()
+        SwingUtilities.invokeLater { runCatching(action).fold(result::complete, result::completeExceptionally) }
+        // What opens a dialog of Java only returns when that is closed
+        return result.get(2, TimeUnit.SECONDS)
     }
 
     /** What a screen reader would read, and where its middle is in the window. */

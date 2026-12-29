@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader.ui.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.window.DialogProperties
 
 actual fun fullWindowDialog(dismissOnClickOutside: Boolean) =
@@ -26,3 +27,6 @@ actual fun fullWindowDialog(dismissOnClickOutside: Boolean) =
 
 @Composable
 actual fun KeepFullscreen(isFullscreen: Boolean) = Unit
+
+@Composable
+actual fun EscapeHandler(enabled: Boolean, onEscape: () -> Unit) = BackHandler(enabled, onEscape)

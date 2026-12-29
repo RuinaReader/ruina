@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.desktop.window
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -35,9 +34,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
@@ -65,9 +61,6 @@ class LibraryWindowTest {
     private lateinit var window: LibraryWindow
     private var giveBackQueues = {}
     private val language = Locale.getDefault()
-    private val models = object : ViewModelStoreOwner {
-        override val viewModelStore = ViewModelStore()
-    }
 
     @Before
     fun start() {
@@ -91,7 +84,7 @@ class LibraryWindowTest {
 
     @After
     fun end() {
-        runBlocking(Dispatchers.Main) { models.viewModelStore.clear() }
+        runBlocking(Dispatchers.Main) { window.close() }
         program.imports.close()
         program.library.close()
         program.instance.close()
@@ -113,7 +106,7 @@ class LibraryWindowTest {
     }
 
     private fun use(steps: DesktopComposeUiTest.() -> Unit) = runDesktopComposeUiTest(width = 1100, height = 900) {
-        setContent { CompositionLocalProvider(LocalViewModelStoreOwner provides models) { window.Content() } }
+        setContent { window.Content() }
         try {
             steps()
         } catch (e: Throwable) {

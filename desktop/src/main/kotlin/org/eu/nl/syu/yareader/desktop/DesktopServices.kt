@@ -33,6 +33,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.LibraryConnection
 import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
+import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
 import org.eu.nl.syu.yareader.extensions.AppExtensions
 import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
@@ -43,7 +44,10 @@ import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
 
-/** @param suggestions where the answers about series are kept */
+/**
+ * @param suggestions where the answers about series are kept
+ * @param mayMove whether the user likes animations
+ */
 class DesktopServices(
     override val settings: KeyValueStore,
     override val storage: BookStorage,
@@ -51,6 +55,8 @@ class DesktopServices(
     override val decryption: BookDecryption,
     private val libraryFolder: () -> File?,
     suggestions: KeyValueStore,
+    override val lastPage: LastPage = LastPage.None,
+    private val mayMove: () -> Boolean = { true },
 ) : AppServices {
     override val seriesSuggestions = SeriesSuggestions(suggestions)
 
@@ -65,7 +71,6 @@ class DesktopServices(
 
     // Extensions come later
     override val extensions = AppExtensions.None
-    override val lastPage = LastPage.None
 
     override fun savePicture(data: ByteArray, folder: String, name: String): Boolean? {
         val library = libraryFolder() ?: return null
@@ -78,7 +83,7 @@ class DesktopServices(
         }
     }
 
-    override val areAnimationsOn get() = true
+    override val areAnimationsOn get() = mayMove()
 
     /** Whoever imports books emits here. */
     override val libraryImports = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -98,8 +103,9 @@ class DesktopServices(
         messages.trySend(text)
     }
 
-    // Nothing is kept outside of the library
-    override fun forget(books: Collection<BookInfo>) = Unit
+    override fun forget(books: Collection<BookInfo>) {
+        (lastPage as? DesktopLastPage)?.forget(books)
+    }
 
     private companion object {
         val log = SRLog.create("services")

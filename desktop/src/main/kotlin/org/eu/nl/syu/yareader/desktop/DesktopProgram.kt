@@ -29,6 +29,7 @@ import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
 import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
+import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
 import org.eu.nl.syu.yareader.desktop.library.DesktopLibrary
 import org.eu.nl.syu.yareader.desktop.library.DesktopSync
 import org.eu.nl.syu.yareader.desktop.library.LibraryImports
@@ -38,6 +39,7 @@ import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.SingleInstance
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
+import org.eu.nl.syu.yareader.desktop.window.DesktopPreferences
 import org.eu.nl.syu.yareader.extensions.BookExtensions
 import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
@@ -71,7 +73,12 @@ class DesktopProgram private constructor(
 
     private val extensions = BookExtensions.None
     private val decryption = BookDecryption(extensions, settings, sources, folders.temporary)
-    val services = DesktopServices(settings, storage, library, decryption, { libraryFolder }, JsonFileStore.open(File(folders.state, "series-suggestions.json")))
+    val preferences = DesktopPreferences()
+    val lastPage = DesktopLastPage(JsonFileStore.open(File(folders.state, "last-book.json")))
+    val services = DesktopServices(
+        settings, storage, library, decryption, { libraryFolder }, JsonFileStore.open(File(folders.state, "series-suggestions.json")),
+        lastPage, mayMove = preferences::areAnimationsOn
+    )
 
     val imports = LibraryImports(this, JsonFileStore.open(File(folders.state, "library.json")))
 

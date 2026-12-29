@@ -30,13 +30,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModelStore
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
@@ -47,6 +48,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.ui.AppRoot
 import org.eu.nl.syu.yareader.ui.AppScreens
 import org.eu.nl.syu.yareader.ui.AppWindow
@@ -57,7 +59,17 @@ import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 
 /** The library in the window, and what its screens ask of the program. */
-class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) : AppWindow {
+class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) : AppWindow, AutoCloseable {
+    private val models = ViewModelStore()
+
+    // They listen from their first moment only if they are made on the thread of the window
+    private val main by lazy { MainViewModel().also { models.put("main", it) } }
+    private val library by lazy { LibraryViewModel().also { models.put("library", it) } }
+    val settings: StateFlow<SRProperties> get() = main.settings
+
+    /** On the thread of the window. */
+    override fun close() = models.clear()
+
     override val covers = BookCovers(program.library, program.storage, engine, program.services.printedText)
 
     // Those come later
@@ -69,12 +81,15 @@ class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) :
     override fun openBook(book: BookInfo, bookmark: Bookmark?, chapter: Int) =
         program.services.showMessage("There is no reader for Linux yet")
 
+    /** Files that the program was started with, or got from another start. */
+    fun open(files: List<File>) {
+        if (files.isNotEmpty()) program.services.showMessage("There is no reader for Linux yet")
+    }
+
     override fun onBookEdited(before: BookInfo, after: BookInfo) = Unit
 
-    private val settings = program.services.settingsManager()
-
     override fun applySettings() {
-        settings.reloadSettings(true)
+        main.getSettingsManager().reloadSettings(true)
         program.imports.watch()
     }
 
@@ -85,8 +100,8 @@ class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) :
             val folder = File(address).canonicalFile
             if (!File(folder, SyncFolder.BOOKS).run { isDirectory || mkdirs() }) throw IOException("no folder for books can be made")
             if (!program.settings.change(PropNames.App.SYNC_DIR to folder.path)) throw IOException("the settings can't be written")
-            settings.reloadSettings(true)
-            program.imports.watch()
+            main.getSettingsManager().reloadSettings(true)
+            // It is watched after the search that comes next
             true
         } catch (e: IOException) {
             log.error("'$address' can't be the library", e)
@@ -104,8 +119,6 @@ class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) :
     @Composable
     fun Content() {
         val navController = rememberNavController()
-        val main = viewModel { MainViewModel() }
-        val library = viewModel { LibraryViewModel() }
         val settings = main.settings.collectAsState()
         val statusItems = AppStatusBarCoordinator.items.collectAsState()
         val screens = remember(navController) { AppScreens(this, navController, main, library, program.library, settings, statusItems) }
@@ -126,7 +139,7 @@ class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) :
             navController = navController,
             startDestination = LibraryRoutes.Library,
             settings = settings.value,
-            bookTint = null,
+            bookTint = program.lastPage.tint.collectAsState().value,
             overlays = { Messages() },
             screens = graph
         )

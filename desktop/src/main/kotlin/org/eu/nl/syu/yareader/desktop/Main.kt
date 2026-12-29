@@ -18,13 +18,9 @@
 
 package org.eu.nl.syu.yareader.desktop
 
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.application
-import androidx.compose.ui.window.rememberWindowState
 import java.io.File
 import java.io.IOException
+import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking
 import org.eu.nl.syu.yareader.core.BackgroundThread
@@ -32,14 +28,15 @@ import org.eu.nl.syu.yareader.core.LogOutput
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
+import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
 import org.eu.nl.syu.yareader.desktop.window.LibraryWindow
-import org.eu.nl.syu.yareader.desktop.window.PortalPickers
+import org.eu.nl.syu.yareader.desktop.window.MainWindow
+import org.eu.nl.syu.yareader.desktop.window.WindowMemory
 import org.eu.nl.syu.yareader.desktop.window.WindowTaskQueue
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
-import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
 
 fun main(arguments: Array<String>) {
     if (arguments.firstOrNull() == LibraryCommand.NAME) {
@@ -50,14 +47,22 @@ fun main(arguments: Array<String>) {
         }
         program.end(LibraryCommand(program, ::println).run(arguments.drop(1)))
     }
-    val program = start(WindowTaskQueue(), arguments.map { File(it).absoluteFile }) ?: return
+    val toOpen = arguments.map { File(it).absoluteFile }
+    val program = start(WindowTaskQueue(), toOpen) ?: return
+    program.end.handleShutdown()
+    val preferences = thread(name = "preferences") { program.preferences.start() }
     try {
         runBlocking { BackgroundThread.await { DesktopEngine.setUp(program.files, program.folders) } }
     } catch (e: IOException) {
         System.err.println(e.message)
         program.end(1)
     }
-    show(program)
+    // The window would be light for a moment. A desktop that doesn't answer isn't worth more
+    preferences.join(1000)
+    val library = LibraryWindow(program, checkNotNull(ReaderEngineObjectsAccessor.leaseEngineObjects().engine))
+    library.open(toOpen)
+    program.imports.watch()
+    MainWindow(program, library, WindowMemory(JsonFileStore.open(File(program.folders.state, "window.json")))).show()
     program.end()
 }
 
@@ -67,21 +72,4 @@ private fun start(main: TaskQueue, toOpen: List<File>): DesktopProgram? = try {
 } catch (e: IOException) {
     System.err.println(e.message)
     exitProcess(1)
-}
-
-/** Returns when the window is closed. */
-private fun show(program: DesktopProgram) {
-    val library = LibraryWindow(program, checkNotNull(ReaderEngineObjectsAccessor.leaseEngineObjects().engine))
-    program.imports.watch()
-    // Java would end the program in its own way, see ProgramEnd
-    application(exitProcessOnExit = false) {
-        Window(
-            onCloseRequest = ::exitApplication,
-            state = rememberWindowState(size = DpSize(1000.dp, 760.dp)),
-            title = "Ruina"
-        ) {
-            DesktopPickers.current = PortalPickers { window.windowHandle }
-            library.Content()
-        }
-    }
 }

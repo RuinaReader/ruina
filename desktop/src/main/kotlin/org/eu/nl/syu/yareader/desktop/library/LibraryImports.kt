@@ -89,16 +89,22 @@ class LibraryImports(private val program: DesktopProgram, private val memory: Ke
     }
 
     /**
-     * Looks for new, moved and lost books in the folder of the library.
+     * Looks for new, moved and lost books in the folder of the library, and watches it from then on. For a folder that
+     * was just chosen it has to be this order: otherwise the watching may find the books first, and this would tell the
+     * user that there are none.
      *
      * @param isForced reads again those that are known
      */
     fun searchLibrary(isForced: Boolean = false) = start(ImportKind.LibraryFolder) {
         val folder = program.libraryFolder ?: return@start
         val watcher = watcher
-        val result = job.searchLibraryFolder(folder.path, isForced) { watcher?.isBeingWritten(File(folder, it.path)) == true }
-        if (result.isComplete && !result.isCanceled) memory.change(SIGNATURE to result.signature)
-        changedBooks = result.missingChanged
+        try {
+            val result = job.searchLibraryFolder(folder.path, isForced) { watcher?.isBeingWritten(File(folder, it.path)) == true }
+            if (result.isComplete && !result.isCanceled) memory.change(SIGNATURE to result.signature)
+            changedBooks = result.missingChanged
+        } finally {
+            watch()
+        }
     }
 
     /** How many books or fonts there are in the program's own folders. */
@@ -124,7 +130,11 @@ class LibraryImports(private val program: DesktopProgram, private val memory: Ke
         val hasBegun = progress.begin(kind)
         if (!hasBegun) progress.refuse()
         return scope.async {
-            if (!hasBegun) return@async false
+            if (!hasBegun) {
+                // For a folder that was chosen while another import runs
+                watch()
+                return@async false
+            }
             val running = Running(program.importJob(progress))
             try {
                 running.work()

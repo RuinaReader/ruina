@@ -218,8 +218,10 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `AppRoot` in `:ui` is what is around all screens: theme, status strip, transitions, dialogs. Each group of screens has a file: `LibraryGraph.kt`, `AudiobookGraph.kt`, `SettingsGraph.kt`, `DebugGraph.kt`. Add a screen there, not in `LibraryActivity`
 - They get everything from `AppScreens`, and ask the window through `AppWindow` (`openBook`, `applySettings`). Read `AppScreens.settings` inside of a screen, never while the graph is built
 - Only the reader is still in `LibraryActivity` (`ReaderPage`)
-- On Linux `LibraryWindow` is the window. Pages that it doesn't have yet are in its list `UNFINISHED`
-- What the systems do in their own way is in `ui/platform` of `:ui`: file dialogs, times, full windows. The way back is `androidx.compose.ui.backhandler`
+- On Linux `LibraryWindow` holds the screens, pages that it doesn't have yet are in its list `UNFINISHED`. `MainWindow` is the window around it: place, full screen, scale, keys that work everywhere, errors
+- The size of the interface on Linux is the scale of the screen (`ScreenScale`, Java doesn't know it) times the setting `INTERFACE_SCALE`, as `LocalDensity`. So measure with `isWideWindow` or `LocalDensity`, never with `containerDpSize`
+- What Escape does before it goes back is an `EscapeHandler`. It is nothing on Android
+- What the systems do in their own way is in `ui/platform` of `:ui`: file dialogs, times, full windows, whether the desktop is dark (`LocalSystemIsDark`, on Linux from `DesktopPreferences`). The way back is `androidx.compose.ui.backhandler`
 - `viewModel()` needs a block that makes the model: without it, it only works on Android
 - Routes are in `:ui`, those without values in `LibraryRoutes`. Never rename or move a route class: Android keeps its name when it closes the app to bring it back
 - A question or an error is a `MessageDialog`; a short notice is `AppServices.current.showMessage(text)`
