@@ -50,6 +50,7 @@ import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -198,10 +199,11 @@ private fun Title(title: String) {
             text = title,
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleLarge,
-            fontSize = 24.sp,
+            // A second line would cover the page
+            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 24.sp, stepSize = 1.sp),
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
     }
