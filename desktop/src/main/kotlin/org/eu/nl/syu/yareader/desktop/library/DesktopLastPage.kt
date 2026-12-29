@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.desktop.library
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.eu.nl.syu.yareader.LastPage
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.settings.KeyValueStore
@@ -32,9 +33,14 @@ class DesktopLastPage(private val memory: KeyValueStore) : LastPage {
     private val _tint = MutableStateFlow(memory.getString(COLORS)?.split(' ')?.mapNotNull(String::toIntOrNull)?.takeIf { it.size == 2 }?.let { BookTint(it[0], it[1]) })
     val tint: StateFlow<BookTint?> = _tint.asStateFlow()
 
-    // The words of the page come with the reader
     override val version = MutableStateFlow(0)
-    override fun readQuote(book: BookInfo) = ""
+    override fun readQuote(book: BookInfo) = memory.getString(QUOTE)?.takeIf { memory.getString(QUOTED) == nameOf(book) }.orEmpty()
+
+    /** @param quote from the page on which the book was left */
+    fun remember(book: BookInfo, quote: String) {
+        memory.changeSoon(QUOTED to nameOf(book), QUOTE to quote)
+        version.update { it + 1 }
+    }
 
     override fun dress(book: BookInfo, look: BookLook) {
         val tint = BookTint(look.colors.ground, look.colors.accent)
@@ -45,6 +51,7 @@ class DesktopLastPage(private val memory: KeyValueStore) : LastPage {
 
     /** For books that were deleted. */
     fun forget(books: Collection<BookInfo>) {
+        if (books.any { nameOf(it) == memory.getString(QUOTED) }) memory.change(QUOTED to null, QUOTE to null)
         val last = memory.getString(BOOK) ?: return
         if (books.none { nameOf(it) == last }) return
         _tint.value = null
@@ -56,5 +63,7 @@ class DesktopLastPage(private val memory: KeyValueStore) : LastPage {
     private companion object {
         const val BOOK = "book"
         const val COLORS = "colors"
+        const val QUOTED = "quoted"
+        const val QUOTE = "quote"
     }
 }

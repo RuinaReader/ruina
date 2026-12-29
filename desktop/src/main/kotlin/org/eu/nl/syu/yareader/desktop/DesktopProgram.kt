@@ -27,10 +27,12 @@ import org.eu.nl.syu.yareader.backup.Backup
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
 import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
 import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
 import org.eu.nl.syu.yareader.desktop.library.DesktopLibrary
+import org.eu.nl.syu.yareader.desktop.library.DesktopScreen
 import org.eu.nl.syu.yareader.desktop.library.DesktopSync
 import org.eu.nl.syu.yareader.desktop.library.LibraryImports
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
@@ -40,6 +42,7 @@ import org.eu.nl.syu.yareader.desktop.platform.SingleInstance
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
 import org.eu.nl.syu.yareader.desktop.window.DesktopPreferences
+import org.eu.nl.syu.yareader.desktop.window.ScreenScale
 import org.eu.nl.syu.yareader.extensions.BookExtensions
 import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
@@ -68,9 +71,10 @@ class DesktopProgram private constructor(
 
     val storage = BookStorage(folders.books, library = { libraryFolder?.let(::PlainFolder) })
     private val sources = DecryptedSources(JsonFileStore.open(File(folders.state, "decrypted-sources.json")))
+    val screen = DesktopScreen(ScreenScale.read())
     val sync = DeviceSync(DesktopSync(library, storage, sources, File(folders.state, "sync/memory.json")) { libraryFolder })
 
-    val backup = Backup(library, settings, DesktopBackupDevice, sync, File(folders.state, "series-icons.json"))
+    val backup = Backup(library, settings, DesktopBackupDevice(screen), sync, File(folders.state, "series-icons.json"))
 
     private val extensions = BookExtensions.None
     private val decryption = BookDecryption(extensions, settings, sources, folders.temporary)
@@ -79,8 +83,12 @@ class DesktopProgram private constructor(
     val services = DesktopServices(
         settings, storage, library, decryption, { libraryFolder }, files,
         PageBackgrounds(File(folders.data, "backgrounds"), files), JsonFileStore.open(File(folders.state, "series-suggestions.json")),
-        lastPage, mayMove = preferences::areAnimationsOn
+        lastPage, screen, mayMove = preferences::areAnimationsOn
     )
+
+    /** Set by the window: saves the open book. Returns when the library has been asked to do that. */
+    @Volatile
+    var closeReader: () -> Unit = {}
 
     val imports = LibraryImports(this, JsonFileStore.open(File(folders.state, "library.json")))
 
@@ -92,6 +100,8 @@ class DesktopProgram private constructor(
     init {
         AppServices.current = services
         DeviceSync.current = sync
+        Utils.useDpi(screen.dpi)
+        end.addStep("reader", 5.seconds, isUrgent = true) { closeReader() }
         end.addStep("imports", 2.seconds) { imports.close() }
         end.addStep("sync", 10.seconds) { runBlocking { sync.close() } }
         end.addStep("library", 5.seconds, isUrgent = true) { library.close() }

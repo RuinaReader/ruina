@@ -18,32 +18,46 @@
 
 package org.eu.nl.syu.yareader.desktop.window
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.withKeyDown
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
 import org.eu.nl.syu.yareader.engine.TestEngine
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -61,6 +75,7 @@ class LibraryWindowTest {
     private lateinit var window: LibraryWindow
     private var giveBackQueues = {}
     private val language = Locale.getDefault()
+    private var copied = ""
 
     @Before
     fun start() {
@@ -79,13 +94,21 @@ class LibraryWindowTest {
         write("files/house.fb2", "A Quiet House", "Mara Lind")
         write("files/tower/gate.fb2", "The Lower Gate", "Ivo Brandt", "The Tower", 1)
         write("files/tower/stair.fb2", "The Long Stair", "Ivo Brandt", "The Tower", 2)
+        write("files/night.fb2", "A Long Night", "Mara Lind", text = (1..400).joinToString("") { "<p>Paragraph $it says that the night is long and quiet.</p>" })
+        DesktopActions.current = object : DesktopActions {
+            override fun browse(url: String) = true
+            override fun copy(text: String) = true.also { copied = text }
+        }
         window = LibraryWindow(program, engine)
     }
 
     @After
     fun end() {
-        runBlocking(Dispatchers.Main) { window.close() }
+        // In the order of the program
+        program.closeReader()
         program.imports.close()
+        runBlocking(Dispatchers.Main) { window.close() }
+        runBlocking { program.sync.close() }
         program.library.close()
         program.instance.close()
         giveBackQueues()
@@ -93,7 +116,7 @@ class LibraryWindowTest {
         home.deleteRecursively()
     }
 
-    private fun write(path: String, title: String, author: String, series: String? = null, number: Int = 0) {
+    private fun write(path: String, title: String, author: String, series: String? = null, number: Int = 0, text: String = "<p>The text of $title.</p>") {
         val sequence = series?.let { "<sequence name=\"$it\" number=\"$number\"/>" }.orEmpty()
         val file = File(books, path)
         file.parentFile.mkdirs()
@@ -101,11 +124,12 @@ class LibraryWindowTest {
             """<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info>
             <genre>sf</genre><author><first-name>${author.substringBefore(' ')}</first-name><last-name>${author.substringAfter(' ')}</last-name></author>
             <book-title>$title</book-title><lang>en</lang>$sequence</title-info></description>
-            <body><section><title><p>One</p></title><p>The text of $title.</p></section></body></FictionBook>"""
+            <body><section><title><p>One</p></title>$text</section></body></FictionBook>"""
         )
     }
 
-    private fun use(steps: DesktopComposeUiTest.() -> Unit) = runDesktopComposeUiTest(width = 1100, height = 900) {
+    /** By itself, the framework goes on with a coroutine on any thread, and two of them sometimes wait for each other for ever. */
+    private fun use(steps: DesktopComposeUiTest.() -> Unit) = runDesktopComposeUiTest(width = 1100, height = 900, effectContext = StandardTestDispatcher()) {
         setContent { window.Content() }
         try {
             steps()
@@ -124,6 +148,8 @@ class LibraryWindowTest {
     private fun DesktopComposeUiTest.await(what: SemanticsMatcher) =
         waitUntil("$what is shown", 15_000) { onAllNodes(what).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
 
+    private fun DesktopComposeUiTest.isShown(name: String) = onAllNodes(named(name) and hasClickAction()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+
     private fun DesktopComposeUiTest.await(name: String) = await(named(name))
 
     private fun DesktopComposeUiTest.awaitGone(name: String) =
@@ -138,7 +164,7 @@ class LibraryWindowTest {
     private fun DesktopComposeUiTest.chooseFolder() {
         tap("Add books")
         tap("Select sync folder")
-        await("Added: 3")
+        await("Added: 4")
         tap("Done")
         tap("Back")
         tap("Ebooks")
@@ -183,6 +209,110 @@ class LibraryWindowTest {
         await("This week")
     }
 
+    private fun DesktopComposeUiTest.read(title: String): OpenBook {
+        tap(title)
+        waitUntil("$title can be read", 15_000) { READING.any { isShown(it) } }
+        tap(READING.first { isShown(it) })
+        waitUntil("$title is open", 15_000) { window.reader.current?.session?.state?.value?.let { it.isOpen && it.pageCount > 0 } == true }
+        waitUntil("nothing is in front of the page", 15_000) { !window.reader.model.bookLoadingState.value.visible }
+        return window.reader.current!!
+    }
+
+    private fun DesktopComposeUiTest.awaitPage(book: OpenBook, what: String, isRight: (Int) -> Boolean) =
+        waitUntil("$what is shown", 10_000) { isRight(book.session.state.value.page) }
+
+    private val page get() = SemanticsMatcher("the page") { it.config.getOrNull(SemanticsProperties.TestTag) == DesktopReader.PAGE }
+
+    private fun DesktopComposeUiTest.press(key: Key, isCtrl: Boolean = false) {
+        // The page gets the keys as soon as it is in front
+        waitUntil("the page has the focus", 5_000) { onAllNodes(page and isFocused()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        onNode(page).performKeyInput { if (isCtrl) withKeyDown(Key.CtrlLeft) { pressKey(key) } else pressKey(key) }
+    }
+
+    @Test
+    fun bookIsReadAndFoundAgainWhereItWasLeft() = use {
+        chooseFolder()
+        var book = read("A Long Night")
+        val pages = book.session.state.value.pageCount
+        assertTrue("$pages pages", pages > 5)
+        assertEquals(1, book.session.state.value.page)
+        // The window is wide enough for two
+        press(Key.DirectionRight)
+        awaitPage(book, "page 3") { it == 3 }
+        press(Key.Spacebar)
+        press(Key.PageDown)
+        awaitPage(book, "page 7") { it == 7 }
+        press(Key.DirectionLeft)
+        awaitPage(book, "page 5") { it == 5 }
+        press(Key.MoveEnd)
+        awaitPage(book, "the end") { it >= pages - 1 }
+        press(Key.DirectionRight)
+        press(Key.MoveHome)
+        awaitPage(book, "the start") { it == 1 }
+        onNode(page).performMouseInput {
+            moveTo(center)
+            scroll(1f)
+        }
+        awaitPage(book, "page 3 with the wheel") { it == 3 }
+        onNode(page).performMouseInput { click(Offset(width * .9f, height * .5f)) }
+        awaitPage(book, "page 5 with a click at the side") { it == 5 }
+        runOnIdle { book.goToPage(6) }
+        runOnIdle { book.goToPage(8) }
+        awaitPage(book, "page 7, as 6 was there already") { it == 7 }
+        runOnIdle { book.goToPage(5) }
+        awaitPage(book, "page 5 again") { it == 5 }
+        val size = window.settings.value.getInt(PropNames.Engine.PROP_FONT_SIZE, 0)
+        press(Key.Equals, isCtrl = true)
+        waitUntil("larger letters need more pages", 10_000) { book.session.state.value.pageCount > pages }
+        assertTrue(window.settings.value.getInt(PropNames.Engine.PROP_FONT_SIZE, 0) > size)
+        press(Key.Zero, isCtrl = true)
+        waitUntil("as before", 10_000) { book.session.state.value.pageCount == pages }
+        awaitPage(book, "the same place") { it == 5 }
+
+        window.reader.model.requestMenuOpen()
+        tap("Library")
+        waitUntil("the book is closed", 5_000) { window.reader.current == null }
+        waitUntil("the place is known", 10_000) { runBlocking { program.library.awaitFindBooksByPathName("stream:/files/night.fb2") }.single().lastPosition?.posText?.startsWith("5/") == true }
+        tap("Back")
+        book = read("A Long Night")
+        assertEquals(5, book.session.state.value.page)
+        assertTrue(program.lastPage.readQuote(book.session.book!!).contains("the night is long and quiet"))
+    }
+
+    @Test
+    fun textIsSelectedWithTheMouse() = use {
+        chooseFolder()
+        val book = read("A Long Night")
+        val middle = Offset(300f, 400f)
+        onNode(page).performMouseInput {
+            moveTo(middle)
+            press()
+            moveBy(Offset(-150f, -90f))
+            release()
+        }
+        waitUntil("text is selected", 5_000) { book.session.selection.isThere }
+        // From the bottom to the top, and still in the right order
+        val upwards = book.session.selection.current!!.text!!
+        tap("Copy")
+        assertEquals(upwards, copied)
+        waitUntil("nothing is selected", 5_000) { !book.session.selection.isThere }
+        onNode(page).performMouseInput {
+            moveTo(middle + Offset(-150f, -90f))
+            press()
+            moveBy(Offset(150f, 90f))
+            release()
+        }
+        waitUntil("text is selected again", 5_000) { book.session.selection.isThere }
+        press(Key.C, isCtrl = true)
+        assertEquals(upwards, copied)
+        onNode(page).performMouseInput { click(middle) }
+        waitUntil("a click ends it", 5_000) { !book.session.selection.isThere }
+        assertEquals(1, book.session.state.value.page)
+        onNode(page).performMouseInput { doubleClick(middle) }
+        waitUntil("a word is selected", 5_000) { book.session.selection.isThere }
+        assertTrue(copied.contains(book.session.selection.current!!.text!!))
+    }
+
     @Test
     fun searchFindsAndDeletingRemovesTheFile() = use {
         chooseFolder()
@@ -199,5 +329,9 @@ class LibraryWindowTest {
         waitUntil("the file is gone", 5_000) { !File(books, "files/house.fb2").exists() }
         assertTrue(File(books, "files/tower/gate.fb2").exists())
         assertFalse(program.imports.progress.isBusy)
+    }
+
+    private companion object {
+        val READING = listOf("Start reading", "Continue from page 5")
     }
 }

@@ -18,25 +18,19 @@
 
 package org.eu.nl.syu.yareader.desktop.library
 
+import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.backup.BackupDevice
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.settings.PropNames.App
 import org.eu.nl.syu.yareader.settings.ScreenUnits
 import org.eu.nl.syu.yareader.settings.SettingsManager
 
 /** What the program knows about settings from another device. Speech and dictionaries aren't there yet, so theirs stay as they are. */
-object DesktopBackupDevice : BackupDevice {
+class DesktopBackupDevice(override val screen: DesktopScreen) : BackupDevice {
     override val isPhone get() = false
 
-    override val screen = object : ScreenUnits {
-        // Until there is a window that knows better
-        override val smallestWidthDp get() = 800
-        override fun dpToPx(dp: Int) = dp.toFloat()
-        override fun spToPx(sp: Float) = sp
-    }
-
-    private val PICTURES = SettingsManager.INTERNAL_BACKGROUNDS.map { it.id } + SettingsManager.BACKGROUND_NONE.id
 
     override suspend fun find(setting: String, name: String): String? = when (setting) {
         App.BACKGROUND_IMAGE, App.BACKGROUND_IMAGE_DAY, App.BACKGROUND_IMAGE_NIGHT -> name.takeIf { it in PICTURES }
@@ -46,5 +40,25 @@ object DesktopBackupDevice : BackupDevice {
 
     private suspend fun fonts(): Set<String> = BackgroundThread.await {
         ReaderEngineObjectsAccessor.peekEngineObjects()?.engine?.getFontFaceList()?.toSet().orEmpty()
+    }
+
+    private companion object {
+        val PICTURES = SettingsManager.INTERNAL_BACKGROUNDS.map { it.id } + SettingsManager.BACKGROUND_NONE.id
+    }
+}
+
+/** @property scale how much larger than usual the desktop wants everything */
+class DesktopScreen(val scale: Float) : ScreenUnits {
+    /** That of a tablet: a window has margins like one. */
+    override val smallestWidthDp get() = 800
+    override fun dpToPx(dp: Int) = dp * scale
+    override fun spToPx(sp: Float) = sp * scale
+
+    /** What the engine takes by itself is for the narrow pixels of a phone. */
+    override val fontSize get() = (FONT_SIZE * scale).roundToInt()
+    val dpi get() = (Utils.DPI_BASE * scale).roundToInt()
+
+    private companion object {
+        const val FONT_SIZE = 20
     }
 }

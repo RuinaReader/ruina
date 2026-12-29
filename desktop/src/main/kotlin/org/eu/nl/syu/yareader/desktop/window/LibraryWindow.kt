@@ -31,15 +31,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.engine.ReaderEngine
 import org.eu.nl.syu.yareader.image.BookCovers
@@ -49,17 +55,20 @@ import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
+import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.AppRoot
 import org.eu.nl.syu.yareader.ui.AppScreens
 import org.eu.nl.syu.yareader.ui.AppWindow
 import org.eu.nl.syu.yareader.ui.AudiobookParts
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
+import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 
 /** The library in the window, and what its screens ask of the program. */
-class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) : AppWindow, AutoCloseable {
+class LibraryWindow(private val program: DesktopProgram, private val engine: ReaderEngine) : AppWindow, AutoCloseable {
     private val models = ViewModelStore()
 
     // They listen from their first moment only if they are made on the thread of the window
@@ -67,26 +76,48 @@ class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) :
     private val library by lazy { LibraryViewModel().also { models.put("library", it) } }
     val settings: StateFlow<SRProperties> get() = main.settings
 
+    val reader by lazy { DesktopReader(program, engine, ReaderViewModel().also { models.put("reader", it) }, main, library) }
+    private var navController: NavController? = null
+
+    init {
+        // Before anybody reads the settings. Those for speech, dictionaries and the keys of a phone mean nothing here
+        val defaults = with(SettingsManager.Defaults) { MAIN + TAP_ACTIONS_ST + TAP_ACTIONS_LT + TAP_ACTIONS_DT } - PropNames.App.DICTIONARY
+        program.settings.change(defaults.filterKeys { it !in program.settings })
+        program.closeReader = {
+            runBlocking {
+                withContext(TaskQueues.main.asDispatcher()) { reader.close() }
+                // It is saved from the thread of the engine
+                BackgroundThread.await { }
+            }
+        }
+    }
+
     /** On the thread of the window. */
-    override fun close() = models.clear()
+    override fun close() {
+        reader.close()
+        models.clear()
+    }
 
     override val covers = BookCovers(program.library, program.storage, engine, program.services.printedText)
+
+    override val isReaderJustClosed get() = reader.isJustClosed
 
     // Those come later
     override val audiobooks: AudiobookParts? = null
     override val isCovered = false
-    override val isReaderJustClosed = false
     override fun replayFirstStart() = Unit
 
-    override fun openBook(book: BookInfo, bookmark: Bookmark?, chapter: Int) =
-        program.services.showMessage("There is no reader for Linux yet")
+    override fun openBook(book: BookInfo, bookmark: Bookmark?, chapter: Int) {
+        navController?.let { reader.open(book, it, bookmark, chapter) }
+    }
 
     /** Files that the program was started with, or got from another start. */
     fun open(files: List<File>) {
-        if (files.isNotEmpty()) program.services.showMessage("There is no reader for Linux yet")
+        if (files.isNotEmpty()) program.services.showMessage("Only books of the library can be opened yet")
     }
 
-    override fun onBookEdited(before: BookInfo, after: BookInfo) = Unit
+    /** The reader isn't open behind another page, so it only has to know which page was typed in. */
+    override fun onBookEdited(before: BookInfo, after: BookInfo) = reader.edited.remember(before, after)
 
     override fun applySettings() {
         main.getSettingsManager().reloadSettings(true)
@@ -118,7 +149,7 @@ class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) :
 
     @Composable
     fun Content() {
-        val navController = rememberNavController()
+        val navController = rememberNavController().also { this.navController = it }
         val settings = main.settings.collectAsState()
         val statusItems = AppStatusBarCoordinator.items.collectAsState()
         val screens = remember(navController) { AppScreens(this, navController, main, library, program.library, settings, statusItems) }
@@ -126,6 +157,7 @@ class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) :
             {
                 libraryGraph(screens, initialPage = { 0 })
                 importGraph(screens, program.imports)
+                composable<ReaderRoute> { entry -> reader.Content(entry.toRoute<ReaderRoute>(), screens) }
                 for (route in UNFINISHED) composable(route) {
                     LaunchedEffect(Unit) {
                         program.services.showMessage("This page isn't there for Linux yet")

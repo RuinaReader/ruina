@@ -34,7 +34,7 @@ import org.eu.nl.syu.yareader.LastPage
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.LibraryConnection
-import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
+import org.eu.nl.syu.yareader.desktop.library.DesktopScreen
 import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.extensions.AppExtensions
@@ -45,6 +45,7 @@ import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.settings.KeyValueStore
+import org.eu.nl.syu.yareader.settings.ScreenUnits
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderFonts
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
@@ -64,6 +65,7 @@ class DesktopServices(
     override val pageBackgrounds: PageBackgrounds,
     suggestions: KeyValueStore,
     override val lastPage: LastPage = LastPage.None,
+    private val screen: ScreenUnits = DesktopScreen(1f),
     private val mayMove: () -> Boolean = { true },
 ) : AppServices {
     override val seriesSuggestions = SeriesSuggestions(suggestions)
@@ -108,7 +110,7 @@ class DesktopServices(
     }
 
     override fun settingsManager(listener: SettingsManager.OnSettingsChangeListener?) =
-        SettingsManager(settings, DesktopBackupDevice.screen, listener)
+        SettingsManager(settings, screen, listener)
 
     /** For the window to show, one after another. */
     val messages = Channel<String>(Channel.UNLIMITED)

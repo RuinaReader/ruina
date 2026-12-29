@@ -218,6 +218,8 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `AppRoot` in `:ui` is what is around all screens: theme, status strip, transitions, dialogs. Each group of screens has a file: `LibraryGraph.kt`, `AudiobookGraph.kt`, `SettingsGraph.kt`, `DebugGraph.kt`. Add a screen there, not in `LibraryActivity`
 - They get everything from `AppScreens`, and ask the window through `AppWindow` (`openBook`, `applySettings`). Read `AppScreens.settings` inside of a screen, never while the graph is built
 - `ReaderScreen` of `:ui` is everything around the page of a book; the page itself is its slot `page`. On Android `LibraryActivity` (`ReaderPage`) fills it with `ReaderView`
+- On Linux `DesktopReader` fills it: `OpenBook` is one book in the window with its mouse and keys (`PageInput.kt`), `BookPage` shows its pages. The book is closed as soon as another screen is shown, and opened again on the way back
+- What the panels of the reader want to know or change is in `ReaderPanels`, for both systems
 - On Linux `LibraryWindow` holds the screens, pages that it doesn't have yet are in its list `UNFINISHED`. `MainWindow` is the window around it: place, full screen, scale, keys that work everywhere, errors
 - The size of the interface on Linux is the scale of the screen (`ScreenScale`, Java doesn't know it) times the setting `INTERFACE_SCALE`, as `LocalDensity`. So measure with `isWideWindow` or `LocalDensity`, never with `containerDpSize`
 - What Escape does before it goes back is an `EscapeHandler`. It is nothing on Android

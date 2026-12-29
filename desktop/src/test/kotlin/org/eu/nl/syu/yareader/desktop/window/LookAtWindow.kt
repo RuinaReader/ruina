@@ -40,7 +40,7 @@ import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
  * the screens by hand, also in a session without a screen (`kwin_wayland --virtual --xwayland`). Run it with the class
  * path of the tests, and with HOME somewhere else than your own library.
  *
- * tap <text or x,y> · hold · right · type <text> · key <name, as in CTRL+F> · scroll <lines> · list · size <w>x<h> · maximize ·
+ * tap <text or x,y> · twice · hold · right · drag <x,y> <x,y> · type <text> · key <name, as in CTRL+F> · scroll <lines> · list · size <w>x<h> · maximize ·
  * answer <paths, with : between them>, for all file dialogs from now on · close
  */
 fun main(arguments: Array<String>) {
@@ -57,6 +57,8 @@ private class LookCommand(line: String) {
         when (name) {
             "tap" -> press(window, MouseEvent.BUTTON1)
             "right" -> press(window, MouseEvent.BUTTON3)
+            "twice" -> press(window, MouseEvent.BUTTON1).also { Thread.sleep(60) }.also { press(window, MouseEvent.BUTTON1) }
+            "drag" -> drag(window)
             "hold" -> press(window, MouseEvent.BUTTON1, 800)
             "type" -> value.forEach { send(window) { c -> KeyEvent(c, KeyEvent.KEY_TYPED, now(), 0, KeyEvent.VK_UNDEFINED, it) } }.let { "typed" }
             "key" -> key(window)
@@ -127,6 +129,22 @@ private class LookCommand(line: String) {
         return "${at.x},${at.y}"
     }
 
+    private fun drag(window: Window): String {
+        val (from, to) = value.split(' ').map { it.split(',').map(String::toInt).let { (x, y) -> Point(x, y) } }
+        val component = target(window, from)
+        fun mouse(kind: Int, at: Point, modifiers: Int = InputEvent.BUTTON1_DOWN_MASK) = onWindow {
+            val local = SwingUtilities.convertPoint(window, at, component)
+            component.dispatchEvent(MouseEvent(component, kind, now(), modifiers, local.x, local.y, 1, false, if (kind == MouseEvent.MOUSE_DRAGGED) 0 else MouseEvent.BUTTON1))
+        }
+        mouse(MouseEvent.MOUSE_PRESSED, from)
+        for (step in 1..DRAG_STEPS) {
+            mouse(MouseEvent.MOUSE_DRAGGED, Point(from.x + (to.x - from.x) * step / DRAG_STEPS, from.y + (to.y - from.y) * step / DRAG_STEPS))
+            Thread.sleep(20)
+        }
+        mouse(MouseEvent.MOUSE_RELEASED, to, 0)
+        return "dragged"
+    }
+
     private fun send(window: Window, event: (Component) -> KeyEvent) = onWindow {
         val component = window.mostRecentFocusOwner ?: firstLeaf(window)
         component.dispatchEvent(event(component))
@@ -160,5 +178,9 @@ private class LookCommand(line: String) {
             )
         }
         return "scrolled"
+    }
+
+    private companion object {
+        const val DRAG_STEPS = 10
     }
 }

@@ -65,6 +65,7 @@ import javax.swing.JOptionPane
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.core.SRLog
@@ -81,7 +82,7 @@ import org.jetbrains.compose.resources.painterResource
 
 /** The window of the program, with everything that has to do with the desktop around it. */
 class MainWindow(private val program: DesktopProgram, private val library: LibraryWindow, private val memory: WindowMemory) {
-    private val screenScale = ScreenScale.read()
+    private val screenScale = program.screen.scale
 
     /** Returns when the window is closed. */
     @OptIn(ExperimentalComposeUiApi::class)
@@ -92,12 +93,13 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
                 val state = rememberState()
                 val icon = AppIcon.of(library.settings.collectAsState().value.getProperty(PropNames.App.APP_ICON))
                 val image = painterResource(icon.mark)
+                library.reader.onExit = ::exitApplication
                 Window(
                     onCloseRequest = ::exitApplication,
                     state = state,
                     title = textOf(Res.string.app_name),
                     icon = remember(image) { IconPainter(icon, image) },
-                    onPreviewKeyEvent = { event -> onKey(event, state, ::exitApplication) }
+                    onPreviewKeyEvent = { event -> onKey(event, ::exitApplication) }
                 ) {
                     Frame(state) { CompositionLocalProvider(LocalAppIcon provides icon) { library.Content() } }
                 }
@@ -136,6 +138,16 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
         // If Java knows the scale of the screen after all, it is in there already
         val scale = chosen * (if (base.density == 1f) screenScale else 1f)
         LaunchedEffect(window, scale) { window.minimumSize = Dimension((340 * scale).toInt(), (420 * scale).toInt()) }
+        LaunchedEffect(state) {
+            snapshotFlow { state.placement == WindowPlacement.Fullscreen }.collect { library.reader.isFullScreen.value = it }
+        }
+        LaunchedEffect(state) {
+            library.reader.isFullScreen.drop(1).collect { isWanted ->
+                if (isWanted == (state.placement == WindowPlacement.Fullscreen)) return@collect
+                if (isWanted) beforeFullScreen = state.placement
+                state.placement = if (isWanted) WindowPlacement.Fullscreen else beforeFullScreen
+            }
+        }
         LaunchedEffect(window) {
             DesktopPickers.current = PortalPickers { window.windowHandle }
             program.instance.onOpen { files ->
@@ -153,16 +165,10 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
 
     private var beforeFullScreen = WindowPlacement.Floating
 
-    private fun onKey(event: KeyEvent, state: WindowState, close: () -> Unit): Boolean {
+    private fun onKey(event: KeyEvent, close: () -> Unit): Boolean {
         val isPressed = event.type == KeyEventType.KeyDown
         when {
-            event.key == Key.F11 -> if (isPressed) {
-                if (state.placement == WindowPlacement.Fullscreen) state.placement = beforeFullScreen
-                else {
-                    beforeFullScreen = state.placement
-                    state.placement = WindowPlacement.Fullscreen
-                }
-            }
+            event.key == Key.F11 -> if (isPressed) library.reader.toggleFullScreen()
             event.key == Key.Q && event.isCtrlPressed -> if (isPressed) close()
             event.key == Key.DirectionLeft && event.isAltPressed -> if (isPressed) goBack(event)
             else -> return false
