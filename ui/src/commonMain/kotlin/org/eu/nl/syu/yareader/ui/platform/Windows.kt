@@ -68,3 +68,9 @@ expect fun SystemBars(color: Color, colorAfterwards: Color)
 /** Whether a camera is cut out of the middle of the upper edge. A status bar there has to go around it. */
 @Composable
 expect fun hasCameraInTheMiddle(): Boolean
+
+/** Whether the system says if programs should be dark. */
+expect val isDarkKnownFromSystem: Boolean
+
+/** The system has colours of its own that programs may use. */
+expect val hasSystemColors: Boolean

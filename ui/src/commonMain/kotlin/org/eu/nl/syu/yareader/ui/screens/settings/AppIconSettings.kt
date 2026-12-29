@@ -42,8 +42,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -56,13 +54,11 @@ import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
 
 /** The icon on the home screen, which is also on the bookplate in the app. */
 @Composable
-internal fun AppIconSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
+fun AppIconSettings(viewModel: SettingsModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
     val current = AppIcon.of(properties.getProperty(PropNames.App.APP_ICON))
     ChapterScreen(

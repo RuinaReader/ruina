@@ -211,7 +211,13 @@ class LibraryWindowTest {
             tap(wayBack)
         }
         tap("Settings")
-        await("This page isn't there for Linux yet")
+        tap("Appearance")
+        await("Size of the interface")
+        for (i in 1..2) tap("Back")
+        tap("About")
+        tap("Open source licenses")
+        tap("zlib")
+        await("Copyright notice:")
         tap("Home")
         await("This week")
     }

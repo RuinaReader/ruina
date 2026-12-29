@@ -18,16 +18,15 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings
 
-import android.os.Build
-import androidx.annotation.StyleRes
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.platform.hasSystemColors
+import org.eu.nl.syu.yareader.ui.platform.isDarkKnownFromSystem
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 
 // What the settings are called on the screen, and which of them this device can do
 
-val SUPPORTED_THEMES = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+val SUPPORTED_THEMES = if (isDarkKnownFromSystem)
     arrayOf(SettingsManager.Theme.DAYNIGHT, SettingsManager.Theme.LIGHT, SettingsManager.Theme.DARK)
 else
     arrayOf(SettingsManager.Theme.LIGHT, SettingsManager.Theme.DARK)
@@ -36,7 +35,7 @@ val SUPPORTED_THEME_COLORS = listOfNotNull(
     SettingsManager.ThemeColor.BOOK,
     SettingsManager.ThemeColor.ICON,
     // The system has colours of its own since Android 12
-    SettingsManager.ThemeColor.DYNAMIC.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+    SettingsManager.ThemeColor.DYNAMIC.takeIf { hasSystemColors },
     SettingsManager.ThemeColor.DEFAULT,
     SettingsManager.ThemeColor.CUSTOM
 )
@@ -96,12 +95,4 @@ val SettingsManager.ScreenOrientation.nameResId: StringResource
         SettingsManager.ScreenOrientation.LANDSCAPE_REVERSE -> Res.string.reverse_landscape
         SettingsManager.ScreenOrientation.SENSOR -> Res.string.by_sensor
         SettingsManager.ScreenOrientation.SYSTEM_SENSOR -> Res.string.by_system
-    }
-
-@get:StyleRes
-val SettingsManager.Theme.themeId: Int
-    get() = when (this) {
-        SettingsManager.Theme.DAYNIGHT -> R.style.AppTheme_DayNight
-        SettingsManager.Theme.LIGHT -> R.style.AppTheme_Light
-        SettingsManager.Theme.DARK -> R.style.AppTheme_Dark
     }

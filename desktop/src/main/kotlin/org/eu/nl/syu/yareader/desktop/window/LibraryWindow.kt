@@ -67,6 +67,7 @@ import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.ui.AppRoot
 import org.eu.nl.syu.yareader.ui.AppScreens
 import org.eu.nl.syu.yareader.ui.AppWindow
@@ -76,7 +77,10 @@ import org.eu.nl.syu.yareader.ui.components.LocalSidebar
 import org.eu.nl.syu.yareader.ui.components.Sidebar
 import org.eu.nl.syu.yareader.ui.components.SidebarState
 import org.eu.nl.syu.yareader.ui.platform.isWideWindow
+import org.eu.nl.syu.yareader.ui.screens.aboutGraph
 import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
+import org.eu.nl.syu.yareader.ui.screens.settings.HomeSettings
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
@@ -93,7 +97,12 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     val reader by lazy { DesktopReader(program, engine, ReaderViewModel().also { models.put("reader", it) }, main, library) }
     private var navController: NavController? = null
-    private val sidebar = SidebarState()
+    private val sidebar = SidebarState().apply {
+        if (program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB) == "1")
+            tab = program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB)?.toIntOrNull()?.coerceIn(0, 1) ?: 0
+    }
+    private val settingsModel by lazy { DesktopSettings(program, engine, main) }
+    private val parts = DesktopSettings.Parts()
 
     init {
         // Before anybody reads the settings. Those for speech, dictionaries and the keys of a phone mean nothing here
@@ -190,6 +199,9 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                 libraryGraph(screens, initialPage = { 0 })
                 importGraph(screens, program.imports)
                 composable<ReaderRoute> { entry -> reader.Content(entry.toRoute<ReaderRoute>(), screens) }
+                aboutGraph(screens, parts.version, onReplayIntro = null)
+                composable(LibraryRoutes.Settings) { SettingsScreen(settingsModel, parts, screens.hasStatusStrip, onBack = screens::leaveSettings) }
+                composable(LibraryRoutes.HomeSettings) { HomeSettings(settingsModel, screens.hasStatusStrip, onBack = screens::leaveSettings) }
                 for (route in UNFINISHED) composable(route) {
                     LaunchedEffect(Unit) {
                         program.services.showMessage("This page isn't there for Linux yet")
@@ -253,6 +265,6 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     private companion object {
         val log = SRLog.create("window")
-        val UNFINISHED = with(LibraryRoutes) { listOf(Settings, HomeSettings, Devices, About, Browse, Debug) }
+        val UNFINISHED = with(LibraryRoutes) { listOf(Devices, Browse, Debug) }
     }
 }

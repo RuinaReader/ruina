@@ -34,6 +34,7 @@ import org.eu.nl.syu.yareader.LastPage
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.LibraryConnection
+import org.eu.nl.syu.yareader.desktop.library.HtmlText
 import org.eu.nl.syu.yareader.desktop.library.DesktopScreen
 import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
@@ -84,6 +85,8 @@ class DesktopServices(
         val sample = ReaderFonts.sample(face) ?: return FontFamily(SystemFont(face))
         return FontFamily(Font(File(files.folder, sample)))
     }
+
+    override fun readLicense(name: String): String = HtmlText.of(files.open("licenses/$name").use { it.reader().readText() })
 
     // Extensions come later
     override val extensions = AppExtensions.None

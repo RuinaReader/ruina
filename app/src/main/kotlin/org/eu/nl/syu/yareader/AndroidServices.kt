@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader
 import android.content.Context
 import android.graphics.Typeface
 import android.widget.Toast
+import androidx.core.text.HtmlCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.compose.ui.text.font.Font
@@ -56,6 +57,10 @@ class AndroidServices(private val app: RuinaApplication) : AppServices, HasConte
     override val settings: KeyValueStore by lazy { store("settings") }
     override val storage: BookStorage get() = app.bookStorage
     override val seriesSuggestions by lazy { SeriesSuggestions(store(SeriesSuggestions.STORE)) }
+    override fun readLicense(name: String): String = app.assets.open("licenses/$name").use { file ->
+        HtmlCompat.fromHtml(file.reader().readText(), HtmlCompat.FROM_HTML_MODE_LEGACY).toString()
+    }
+
     override val printedText by lazy {
         val fonts = listOf("literata_regular" to FontWeight.Normal, "literata_semibold" to FontWeight.SemiBold)
         val literata = fonts.map { (name, weight) -> Font("composeResources/org.eu.nl.syu.yareader.ui.resources/font/$name.ttf", app.assets, weight) }

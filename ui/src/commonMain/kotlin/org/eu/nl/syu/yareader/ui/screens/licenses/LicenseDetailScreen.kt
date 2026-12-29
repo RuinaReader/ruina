@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.licenses
 
-import android.content.Context
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -28,26 +27,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.text.HtmlCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.theme.Literata
-import java.io.BufferedReader
-import java.io.InputStreamReader
 
 @Composable
 fun LicenseDetailScreen(license: LicenseEntry, onNavigateBack: () -> Unit) {
-    val context = LocalContext.current
     // Some are very long: only the paragraphs in view are laid out
     val paragraphs by produceState(emptyList<String>(), license.assetFileName) {
         value = withContext(Dispatchers.IO) {
-            loadAssetAsPlainText(context, "licenses/${license.assetFileName}").split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }
+            AppServices.current.readLicense(license.assetFileName).split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }
         }
     }
     ChapterScreen(title = license.displayName, subtitle = license.licenseName, onBack = onNavigateBack) {
@@ -61,17 +56,5 @@ fun LicenseDetailScreen(license: LicenseEntry, onNavigateBack: () -> Unit) {
                 )
             }
         }
-    }
-}
-
-private fun loadAssetAsPlainText(context: Context, assetPath: String): String {
-    return try {
-        val html = context.assets.open(assetPath).use { input ->
-            BufferedReader(InputStreamReader(input)).use { it.readText() }
-        }
-        // Convert HTML to plain text for Compose display
-        HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_LEGACY).toString()
-    } catch (e: Exception) {
-        "(Failed to load license text: ${e.message})"
     }
 }

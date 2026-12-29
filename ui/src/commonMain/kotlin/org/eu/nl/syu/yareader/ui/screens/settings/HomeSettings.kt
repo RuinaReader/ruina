@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -50,13 +49,11 @@ import org.eu.nl.syu.yareader.ui.components.reorderable
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.HomeLayout
 import org.eu.nl.syu.yareader.ui.screens.library.HomePart
-import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
 
 /** What stands on Home, and in which order. */
 @Composable
-internal fun HomeSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
+fun HomeSettings(viewModel: SettingsModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
     val saved = properties.getProperty(PropNames.App.HOME_LAYOUT)
     val layout = remember(saved) { HomeLayout.of(saved) }

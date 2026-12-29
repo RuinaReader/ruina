@@ -91,6 +91,7 @@ import org.eu.nl.syu.yareader.backup.furthest
 import org.eu.nl.syu.yareader.backup.keepFurther
 import org.eu.nl.syu.yareader.backup.writeTo
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsModel
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.textOf
@@ -131,7 +132,7 @@ import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 
-class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+class SettingsViewModel(application: Application) : AndroidViewModel(application), SettingsModel {
     private val log = SRLog.create("settings.viewmodel")
     private val importInProgress = AtomicBoolean(false)
 
@@ -142,7 +143,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     private val _properties = MutableStateFlow(SRProperties())
-    val properties: StateFlow<SRProperties> = _properties.asStateFlow()
+    override val properties: StateFlow<SRProperties> = _properties.asStateFlow()
 
     private val _ttsEngines = MutableStateFlow<Map<String, String>>(emptyMap())
     val ttsEngines: StateFlow<Map<String, String>> = _ttsEngines.asStateFlow()
@@ -154,10 +155,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val ttsVoices: StateFlow<Map<String, String>> = _ttsVoices.asStateFlow()
 
     private val _fontFamilies = MutableStateFlow<List<String>>(emptyList())
-    val fontFamilies: StateFlow<List<String>> = _fontFamilies.asStateFlow()
+    override val fontFamilies: StateFlow<List<String>> = _fontFamilies.asStateFlow()
 
     private val _monospaceFontFamilies = MutableStateFlow<List<String>>(emptyList())
-    val monospaceFontFamilies: StateFlow<List<String>> = _monospaceFontFamilies.asStateFlow()
+    override val monospaceFontFamilies: StateFlow<List<String>> = _monospaceFontFamilies.asStateFlow()
 
     private val _dictionarySize = MutableStateFlow(0)
     val dictionarySize: StateFlow<Int> = _dictionarySize.asStateFlow()
@@ -224,7 +225,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         syncProgramLogging(_properties.value)
     }
 
-    fun setSetting(name: String, value: String) {
+    override fun setSetting(name: String, value: String) {
         val current = _properties.value
         if (current.getProperty(name) == value) return
         
@@ -1159,7 +1160,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         _importInfoDialogMessage.value = null
     }
 
-    fun clearCoverCache(onSuccess: () -> Unit) {
+    override fun clearCoverCache() {
         dbServiceAccessor.withLibrary { binder ->
             binder.clearAllBookCovers { result ->
                 BackgroundThread.postGUI {
@@ -1167,7 +1168,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         BookCovers.clearMemory()
                         BookLooks.clear()
                         Toast.makeText(getApplication(), textOf(Res.string.cover_cache_cleared), Toast.LENGTH_SHORT).show()
-                        onSuccess()
                     } else {
                         Toast.makeText(getApplication(), textOf(Res.string.cover_cache_clear_failed), Toast.LENGTH_LONG).show()
                     }
@@ -1176,14 +1176,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun clearOverviewCache(onSuccess: () -> Unit) {
+    override fun clearOverviewCache() {
         dbServiceAccessor.withLibrary { binder ->
             binder.clearOverviewCache { result ->
                 BackgroundThread.postGUI {
                     if (result) {
                         BookOverviewCache.clearMemoryCache()
                         Toast.makeText(getApplication(), textOf(Res.string.overview_cache_cleared), Toast.LENGTH_SHORT).show()
-                        onSuccess()
                     } else {
                         Toast.makeText(getApplication(), textOf(Res.string.overview_cache_clear_failed), Toast.LENGTH_LONG).show()
                     }

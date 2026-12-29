@@ -71,6 +71,9 @@ interface AppServices {
     /** @return the font that the engine calls [face], for a sample of it. Another one if it isn't known here. */
     fun pageFont(face: String): FontFamily
 
+    /** @return what the file [name] says, one of those in `assets/licenses` */
+    fun readLicense(name: String): String
+
     /** What moves without need stays still if the user has said so to the system. */
     val areAnimationsOn: Boolean
 

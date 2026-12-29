@@ -26,7 +26,6 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
@@ -35,10 +34,7 @@ import androidx.navigation.compose.composable
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.ui.AppScreens
-import org.eu.nl.syu.yareader.ui.screens.AboutScreen
-import org.eu.nl.syu.yareader.ui.screens.OpenSourceLicensesScreen
-import org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES
-import org.eu.nl.syu.yareader.ui.screens.licenses.LicenseDetailScreen
+import org.eu.nl.syu.yareader.ui.screens.aboutGraph
 import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
@@ -46,12 +42,13 @@ import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 fun NavGraphBuilder.settingsGraph(app: AppScreens, settingsModel: SettingsViewModel) {
     val navController = app.navController
+    val parts = AndroidSettingsParts(settingsModel)
 
     composable(LibraryRoutes.Settings) {
         // The way back of the system has to apply the settings too. The screen goes back between its own pages by itself
         BackHandler(onBack = app::leaveSettings)
         Surface(modifier = Modifier.fillMaxSize()) {
-            SettingsScreen(viewModel = settingsModel, showIncognitoStrip = app.hasStatusStrip, onBack = app::leaveSettings)
+            SettingsScreen(viewModel = settingsModel, parts = parts, showIncognitoStrip = app.hasStatusStrip, onBack = app::leaveSettings)
         }
     }
 
@@ -76,32 +73,7 @@ fun NavGraphBuilder.settingsGraph(app: AppScreens, settingsModel: SettingsViewMo
     composable(LibraryRoutes.ConnectDevice) {
         ConnectDeviceScreen(showIncognitoStrip = app.hasStatusStrip, onBack = app::back)
     }
-    composable(LibraryRoutes.About) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            AboutScreen(
-                version = BuildConfig.VERSION_NAME,
-                showIncognitoStrip = app.hasStatusStrip,
-                onNavigateBack = { app.backOr(LibraryRoutes.Library) },
-                onReplayIntro = app.window::replayFirstStart,
-                onOpenOpenSourceLicenses = { navController.navigate(LibraryRoutes.OpenSourceLicenses) }
-            )
-        }
-    }
-    composable(LibraryRoutes.OpenSourceLicenses) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            OpenSourceLicensesScreen(
-                showIncognitoStrip = app.hasStatusStrip,
-                onNavigateBack = { app.backOr(LibraryRoutes.About) },
-                onComponentSelected = { id -> navController.navigate("${LibraryRoutes.OpenSourceLicenses}/$id") }
-            )
-        }
-    }
-    composable("${LibraryRoutes.OpenSourceLicenses}/{componentId}") { entry ->
-        val id = entry.arguments?.getString("componentId")
-        val license = LICENSES.firstOrNull { it.id == id }
-        if (license != null) LicenseDetailScreen(license = license, onNavigateBack = app::back)
-        else LaunchedEffect(Unit) { app.back() }
-    }
+    aboutGraph(app, BuildConfig.VERSION_NAME, BuildConfig.BUILD_TYPE.takeIf { BuildConfig.DEBUG }, onReplayIntro = app.window::replayFirstStart)
 
     composable(LibraryRoutes.Onboarding) {
         val context = LocalContext.current

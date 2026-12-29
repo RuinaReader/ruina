@@ -95,3 +95,8 @@ actual fun hasCameraInTheMiddle(): Boolean {
         it.top <= 0 && it.right >= width / 3 && it.left <= width * 2 / 3
     }
 }
+
+actual val isDarkKnownFromSystem = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
+// Since Android 12
+actual val hasSystemColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

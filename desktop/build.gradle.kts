@@ -58,8 +58,15 @@ dependencies {
     testImplementation(libs.compose.ui.test)
 }
 
+// The same number as on Android
+val version = providers.exec {
+    workingDir = rootDir
+    commandLine("git", "rev-list", "--count", "HEAD")
+}.standardOutput.asText.map { it.trim() }
+
 tasks.named<JavaExec>("run") {
     systemProperties(programFiles)
+    jvmArgumentProviders.add { listOf("-Druina.version=${version.get()}") }
 }
 
 tasks.test {

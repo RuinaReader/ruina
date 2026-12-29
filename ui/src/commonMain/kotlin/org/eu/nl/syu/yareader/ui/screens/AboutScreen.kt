@@ -51,7 +51,6 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.ui.components.IncognitoButton
-import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.resources.*
@@ -67,9 +66,10 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun AboutScreen(
     version: String,
+    buildType: String? = null,
     showIncognitoStrip: Boolean = false,
     onNavigateBack: () -> Unit,
-    onReplayIntro: () -> Unit,
+    onReplayIntro: (() -> Unit)?,
     onOpenOpenSourceLicenses: () -> Unit
 ) {
     val links = LocalUriHandler.current
@@ -90,7 +90,7 @@ fun AboutScreen(
             Text(
                 text = listOfNotNull(
                     stringResource(Res.string.version_s, version),
-                    stringResource(Res.string.build_type_s, BuildConfig.BUILD_TYPE).takeIf { BuildConfig.DEBUG }
+                    buildType?.let { stringResource(Res.string.build_type_s, it) }
                 ).joinToString("\n"),
                 modifier = Modifier.padding(horizontal = 28.dp),
                 style = MaterialTheme.typography.bodyMedium,
@@ -111,12 +111,14 @@ fun AboutScreen(
                     summary = stringResource(Res.string.about_licenses_summary),
                     onClick = onOpenOpenSourceLicenses
                 )
-                HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                ClickablePreference(
-                    title = stringResource(Res.string.about_replay_intro),
-                    summary = stringResource(Res.string.about_replay_intro_summary),
-                    onClick = onReplayIntro
-                )
+                if (onReplayIntro != null) {
+                    HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    ClickablePreference(
+                        title = stringResource(Res.string.about_replay_intro),
+                        summary = stringResource(Res.string.about_replay_intro_summary),
+                        onClick = onReplayIntro
+                    )
+                }
             }
         }
         BackButton(onNavigateBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp))

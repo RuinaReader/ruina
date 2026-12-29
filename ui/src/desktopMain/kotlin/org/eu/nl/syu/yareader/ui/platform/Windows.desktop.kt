@@ -42,3 +42,7 @@ actual fun SystemBars(color: Color, colorAfterwards: Color) = Unit
 
 @Composable
 actual fun hasCameraInTheMiddle() = false
+
+actual val isDarkKnownFromSystem = true
+
+actual val hasSystemColors = false
