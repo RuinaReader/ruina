@@ -235,7 +235,10 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `ReaderView` of `:app` shows the pages on Android and has the gestures, keys and the voice. What it wants of the window is in `ReaderHost`: navigation, messages, device
 - `PageMotion` moves a page by the time that has passed. Never move it by a number of pixels per frame, screens differ
 - `ReaderSessionTest` runs with the real engine on both systems
-- Links, pictures and bookmarks in the text answer to a long press
+- Links, pictures and bookmarks in the text answer to a long press. On Linux links and bookmarks to a click, pictures to a double click
+- A picture in front of the page is `OpenPicture` in `ReaderViewModel`, shown by `PictureView`. The page keeps the keys and passes them on
+- A file that Linux opens from anywhere is looked for in the library by its contents, and copied if it isn't there: `isFromOutside` of `ReaderSession.load`
+- Emoji with outlines and gradients (COLR version 1) are drawn by `lvcolrv1.cpp` of the engine. `EmojiTest` compares them with pictures of a browser
 
 ### Covers and drawing
 
