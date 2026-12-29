@@ -1100,6 +1100,31 @@ bool ldomXPointerEx::isFirstVisibleTextInBlock() {
 
 // sentence navigation
 
+/// returns true if the dot at this place belongs to a title ("Mr.") or an initial ("H. G. Wells"), so the sentence goes on
+static bool isDotOfAbbreviation(const lString32& text, int dot) {
+    static const char* const titles[] = { "Mr", "Mrs", "Ms", "Dr", "Prof", "St", "Mt", "Capt", "Lt", "Sgt", "Rev", "Messrs", NULL };
+    if (dot < 1 || dot >= text.length() || text[dot] != '.')
+        return false;
+    int start = dot;
+    while (start > 0 && ((text[start - 1] >= 'A' && text[start - 1] <= 'Z') || (text[start - 1] >= 'a' && text[start - 1] <= 'z')))
+        start--;
+    // The end of a longer word with other letters
+    if (start > 0 && lGetCharProps(text[start - 1]) & CH_PROP_ALPHA)
+        return false;
+    const int length = dot - start;
+    // "I" is far more often a word than an initial
+    if (length == 1)
+        return text[start] >= 'A' && text[start] <= 'Z' && text[start] != 'I' && (start == 0 || IsUnicodeSpace(text[start - 1]));
+    for (int i = 0; titles[i]; i++) {
+        int k = 0;
+        while (k < length && titles[i][k] && text[start + k] == (lChar32)titles[i][k])
+            k++;
+        if (k == length && !titles[i][k])
+            return true;
+    }
+    return false;
+}
+
 /// returns true if points to beginning of sentence
 bool ldomXPointerEx::isSentenceStart() {
     if (isNull())
@@ -1115,6 +1140,7 @@ bool ldomXPointerEx::isSentenceStart() {
     lChar32 prevPrevNonSpace = 0;
     lChar32 prevNonSpace = 0;
     int prevNonSpace_i = -1;
+    bool isAbbreviated = false;
     for (; i > 0; i--) {
         lChar32 ch = text[i - 1];
         if (!IsUnicodeSpace(ch)) {
@@ -1124,6 +1150,7 @@ bool ldomXPointerEx::isSentenceStart() {
         }
     }
     if (prevNonSpace) {
+        isAbbreviated = isDotOfAbbreviation(text, prevNonSpace_i);
         for (i = prevNonSpace_i; i > 0; i--) {
             lChar32 ch = text[i - 1];
             if (!IsUnicodeSpace(ch)) {
@@ -1140,6 +1167,7 @@ bool ldomXPointerEx::isSentenceStart() {
                 lChar32 ch = prevText[j];
                 if (!IsUnicodeSpace(ch)) {
                     prevNonSpace = ch;
+                    isAbbreviated = isDotOfAbbreviation(prevText, j);
                     for (int k = j; k > 0; k--) {
                         ch = prevText[k - 1];
                         if (!IsUnicodeSpace(ch)) {
@@ -1165,6 +1193,8 @@ bool ldomXPointerEx::isSentenceStart() {
     }
 
     if (!IsUnicodeSpace(currCh) && IsUnicodeSpaceOrNull(prevCh)) {
+        if (isAbbreviated)
+            return false;
         switch (prevNonSpace) {
             case 0:
             case '.':
@@ -1202,7 +1232,7 @@ bool ldomXPointerEx::isSentenceEnd() {
     lChar32 currCh = i < textLen ? text[i] : 0;
     lChar32 prevCh = i > 0 ? text[i - 1] : 0;
     lChar32 prevPrevCh = i > 1 ? text[i - 2] : 0;
-    if (IsUnicodeSpaceOrNull(currCh)) {
+    if (IsUnicodeSpaceOrNull(currCh) && !isDotOfAbbreviation(text, i - 1)) {
         switch (prevCh) {
             case 0:
             case '.':

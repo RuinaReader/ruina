@@ -76,6 +76,7 @@ import org.eu.nl.syu.yareader.playback.MediaCommand
 import org.eu.nl.syu.yareader.playback.MediaControls
 import org.eu.nl.syu.yareader.playback.NowPlaying
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
+import org.eu.nl.syu.yareader.reader.ReaderCommand
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
 import org.eu.nl.syu.yareader.ui.screens.reader.PICTURE
@@ -201,10 +202,10 @@ class LibraryWindowTest {
         onAllNodes(named(name) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
     }
 
-    private fun DesktopComposeUiTest.chooseFolder() {
+    private fun DesktopComposeUiTest.chooseFolder(books: Int = 4) {
         tap("Add books")
         tap("Choose your book folder")
-        await("Added: 4")
+        await("Added: $books")
         tap("Done")
         tap("Back")
         tap("Ebooks")
@@ -441,12 +442,38 @@ class LibraryWindowTest {
         assertEquals("in silence", said, service.texts.size)
         runOnIdle { book.readAloud.useRate(2f) }
         waitUntil("the speed is saved", 5_000) { window.settings.value.getProperty(PropNames.App.TTS_SPEED) == "2.00" }
+        fun number(book: OpenBook) = runBlocking { BackgroundThread.await { book.session.document.getSelection()?.text } }?.let { Regex("[0-9]+").find(it)?.value?.toInt() }
+        val left = number(book)
+        tap("Options")
+        waitUntil("the settings are there", 10_000) { window.reader.current == null }
+        tap("Back")
+        await("Start reading")
+        waitUntil("it goes on at the same sentence", 10_000) { window.reader.current?.let(::number) == left }
         tap("Stop")
         waitUntil("nothing is shown any more", 5_000) { shown == null }
-        waitUntil("the page is a page again", 5_000) { book.session.images.isPageMode }
+        waitUntil("the page is a page again", 5_000) { window.reader.current!!.session.images.isPageMode }
         service.close()
 
         program.speech.engine.close()
+    }
+
+    @Test
+    fun titlesAndInitialsDoNotEndSentences() = use {
+        write("files/visit.fb2", "A Visit", "Mara Lind", text = "<p>Then Mr. Hill met Dr. J. K. Stone. It was I. They left with St. <i>John</i> at noon.</p><p>All was good again.</p>")
+        chooseFolder(books = 5)
+        val book = read("A Visit")
+        val sentences = runBlocking {
+            BackgroundThread.await {
+                val found = ArrayList<String>()
+                var command = ReaderCommand.DCMD_SELECT_FIRST_SENTENCE
+                while (book.session.document.processCommand(command, ReaderCommand.DCMD_SELECT_FLAG_DONT_CHANGE_POS) && found.size < 10) {
+                    found += book.session.document.getSelection()!!.text!!.trim()
+                    command = ReaderCommand.DCMD_SELECT_NEXT_SENTENCE
+                }
+                found
+            }
+        }
+        assertEquals(listOf("Then Mr. Hill met Dr. J. K. Stone.", "It was I.", "They left with St. John at noon.", "All was good again."), sentences.takeLast(4))
     }
 
     @Test
