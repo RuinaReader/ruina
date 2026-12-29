@@ -41,7 +41,10 @@ enum hinting_mode_t
 {
     HINTING_MODE_DISABLED = 0,
     HINTING_MODE_BYTECODE_INTERPRETOR,
-    HINTING_MODE_AUTOHINT
+    HINTING_MODE_AUTOHINT,
+    /// For screens with large pixels: like HINTING_MODE_AUTOHINT, which only sharpens letters vertically,
+    /// but they aren't moved to whole pixels, so the gaps between them stay even.
+    HINTING_MODE_AUTOHINT_FINE
 };
 
 enum shaping_mode_t

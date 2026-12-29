@@ -24,6 +24,7 @@
  */
 
 #include <crlog.h>
+#include <lvcolordrawbuf.h>
 #include <lvfntman.h>
 #include <lvstreamutils.h>
 #include <lvstring8collection.h>
@@ -31,6 +32,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
+#include <vector>
 
 #ifndef FONTS_DIR
 #define FONTS_DIR "./"
@@ -93,6 +95,42 @@ TEST(FontManFuncsTests, TestCheckFontLangCompat) {
     EXPECT_EQ(fontMan->checkFontLangCompat(cs8("NotExistingFont"), cs8("invalid")), font_lang_compat_invalid_tag);
 
     CRLog::info("Finished TestCheckFontLangCompat");
+    CRLog::info("================================");
+}
+
+TEST(FontManFuncsTests, TestFinePositions) {
+    CRLog::info("================================");
+    CRLog::info("Starting TestFinePositions");
+
+    const lString32 text = cs32("minimum illumination of the whole filling");
+    const int len = text.length();
+    hinting_mode_t hinting = fontMan->GetHintingMode();
+    shaping_mode_t shaping = fontMan->GetShapingMode();
+    const shaping_mode_t modes[] = { SHAPING_MODE_HARFBUZZ_LIGHT, SHAPING_MODE_HARFBUZZ };
+    for (int m = 0; m < 2; m++) {
+        fontMan->SetShapingMode(modes[m]);
+        // The exact width, from letters that are so large that rounding doesn't matter
+        fontMan->SetHintingMode(HINTING_MODE_DISABLED);
+        std::vector<lUInt16> exact(len), widths(len);
+        std::vector<lUInt8> flags(len);
+        LVFontRef large = fontMan->GetFont(20 * 20, 400, false, css_ff_sans_serif, cs8("FreeSans"));
+        ASSERT_EQ(large->measureText(text.c_str(), len, exact.data(), flags.data(), 60000, '?', NULL, 0, false), len);
+
+        fontMan->SetHintingMode(HINTING_MODE_AUTOHINT_FINE);
+        LVFontRef font = fontMan->GetFont(20, 400, false, css_ff_sans_serif, cs8("FreeSans"));
+        ASSERT_EQ(font->measureText(text.c_str(), len, widths.data(), flags.data(), 3000, '?', NULL, 0, false), len);
+        for (int i = 0; i < len; i++)
+            EXPECT_NEAR(widths[i], exact[i] / 20.0, 1.0) << "mode " << modes[m] << ", letter " << i;
+
+        // What is drawn is as wide as what was measured
+        LVColorDrawBuf buf(600, 60, 32);
+        lUInt32 colors[] = { 0 };
+        EXPECT_EQ(font->DrawTextString(&buf, 5, 5, text.c_str(), len, '?', colors), widths[len - 1]);
+    }
+    fontMan->SetHintingMode(hinting);
+    fontMan->SetShapingMode(shaping);
+
+    CRLog::info("Finished TestFinePositions");
     CRLog::info("================================");
 }
 

@@ -35,7 +35,7 @@ object SettingChoices {
     val bookmarkHighlight = listOf("0" to Res.string.none, "1" to Res.string.highlighting, "2" to Res.string.underline)
     val toolbarPosition = listOf("0" to Res.string.disabled, "1" to Res.string.top, "2" to Res.string.bottom)
     val viewMode = listOf("1" to Res.string.mode_by_page, "0" to Res.string.mode_scroll)
-    val fontHinting = listOf("0" to Res.string.disabled, "1" to Res.string.bytecode, "2" to Res.string.auto_hinting)
+    val fontHinting = listOf("0" to Res.string.disabled, "1" to Res.string.bytecode, "2" to Res.string.auto_hinting, "3" to Res.string.auto_hinting_even)
     val textShaping = listOf("0" to Res.string.fast_rendering, "1" to Res.string.full_features)
 }
 

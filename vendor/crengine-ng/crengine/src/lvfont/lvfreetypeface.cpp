@@ -464,9 +464,33 @@ struct LVCharTriplet
 
 struct LVCharPosInfo
 {
-    lInt16 offset;
-    lInt16 advance;
+    // Pixels, or 1/64 of them if letters have fine positions
+    lInt32 offset;
+    lInt32 advance;
 };
+
+/// Collects advances of 1/64 pixels, and gives whole ones that never are more than half a pixel off.
+class FinePen
+{
+    lInt32 _rest;
+public:
+    FinePen()
+            : _rest(0) { }
+    /// Position in the pixel, 1/64 of it; may be negative.
+    lInt32 rest() const {
+        return _rest;
+    }
+    int advance(lInt32 by) {
+        lInt32 to = _rest + by;
+        int px = FONT_METRIC_TO_PX(to);
+        _rest = to - px * 64;
+        return px;
+    }
+};
+
+// How many places a letter can have in a pixel, and how a picture of it is found in the cache
+#define FINE_PLACES           4
+#define FINE_KEY(glyph, place) ((lUInt32)(glyph) | ((lUInt32)(place) << 28))
 
 inline lUInt32 getHash(const struct LVCharTriplet& triplet) {
     // lUInt32 hash = (((
@@ -628,7 +652,7 @@ void LVFreeTypeFace::setHintingMode(hinting_mode_t mode) {
             flags |= FT_LOAD_NO_AUTOHINT;
         } else if (_hintingMode == HINTING_MODE_AUTOHINT) {
             flags |= FT_LOAD_FORCE_AUTOHINT;
-        } else if (_hintingMode == HINTING_MODE_DISABLED) {
+        } else if (_hintingMode == HINTING_MODE_DISABLED || _hintingMode == HINTING_MODE_AUTOHINT_FINE) {
             flags |= FT_LOAD_NO_AUTOHINT | FT_LOAD_NO_HINTING;
         }
         hb_ft_font_set_load_flags(_hb_font, flags);
@@ -810,7 +834,7 @@ bool LVFreeTypeFace::loadFromBuffer(LVByteArrayRef buf, int index, int size, css
                 flags |= FT_LOAD_NO_AUTOHINT;
             } else if (_hintingMode == HINTING_MODE_AUTOHINT) {
                 flags |= FT_LOAD_FORCE_AUTOHINT;
-            } else if (_hintingMode == HINTING_MODE_DISABLED) {
+            } else if (_hintingMode == HINTING_MODE_DISABLED || _hintingMode == HINTING_MODE_AUTOHINT_FINE) {
                 flags |= FT_LOAD_NO_AUTOHINT | FT_LOAD_NO_HINTING;
             }
             hb_ft_font_set_load_flags(_hb_font, flags);
@@ -956,7 +980,7 @@ bool LVFreeTypeFace::loadFromFile(const char* fname, int index, int size, css_fo
                 flags |= FT_LOAD_NO_AUTOHINT;
             } else if (_hintingMode == HINTING_MODE_AUTOHINT) {
                 flags |= FT_LOAD_FORCE_AUTOHINT;
-            } else if (_hintingMode == HINTING_MODE_DISABLED) {
+            } else if (_hintingMode == HINTING_MODE_DISABLED || _hintingMode == HINTING_MODE_AUTOHINT_FINE) {
                 flags |= FT_LOAD_NO_AUTOHINT | FT_LOAD_NO_HINTING;
             }
             hb_ft_font_set_load_flags(_hb_font, flags);
@@ -1096,11 +1120,15 @@ bool LVFreeTypeFace::hbCalcCharWidth(LVCharPosInfo* posInfo, const LVCharTriplet
             FT_UInt ch_glyph_index = FT_Get_Char_Index(_face, triplet.Char);
             if (glyph_info[cluster].codepoint == ch_glyph_index) {
                 if (_scale_mul != 1 || _scale_div != 1) {
-                    posInfo->offset = (lInt16)FONT_METRIC_TO_PX(_scale_mul * glyph_pos[cluster].x_offset / _scale_div);
-                    posInfo->advance = (lInt16)FONT_METRIC_TO_PX(_scale_mul * glyph_pos[cluster].x_advance / _scale_div);
+                    posInfo->offset = _scale_mul * glyph_pos[cluster].x_offset / _scale_div;
+                    posInfo->advance = _scale_mul * glyph_pos[cluster].x_advance / _scale_div;
                 } else {
-                    posInfo->offset = (lInt16)FONT_METRIC_TO_PX(glyph_pos[cluster].x_offset);
-                    posInfo->advance = (lInt16)FONT_METRIC_TO_PX(glyph_pos[cluster].x_advance);
+                    posInfo->offset = glyph_pos[cluster].x_offset;
+                    posInfo->advance = glyph_pos[cluster].x_advance;
+                }
+                if (!hasFinePositions()) {
+                    posInfo->offset = FONT_METRIC_TO_PX(posInfo->offset);
+                    posInfo->advance = FONT_METRIC_TO_PX(posInfo->advance);
                 }
                 return true;
             }
@@ -1111,7 +1139,7 @@ bool LVFreeTypeFace::hbCalcCharWidth(LVCharPosInfo* posInfo, const LVCharTriplet
     glyph_info_t glyph;
     if (getGlyphInfo(triplet.Char, &glyph, def_char, fallbackPassMask)) {
         posInfo->offset = 0;
-        posInfo->advance = glyph.width;
+        posInfo->advance = hasFinePositions() ? glyph.width * 64 : glyph.width;
         return true;
     }
     return false;
@@ -1153,7 +1181,7 @@ bool LVFreeTypeFace::getGlyphIndexInfo(lUInt32 glyph_index, LVFont::glyph_info_t
     rend_flags |= (!_drawMonochrome ? getLoadTargetForAA(_aa_mode) : FT_LOAD_TARGET_MONO);
     if (_hintingMode == HINTING_MODE_BYTECODE_INTERPRETOR) {
         rend_flags |= FT_LOAD_NO_AUTOHINT;
-    } else if (_hintingMode == HINTING_MODE_AUTOHINT) {
+    } else if (_hintingMode == HINTING_MODE_AUTOHINT || _hintingMode == HINTING_MODE_AUTOHINT_FINE) {
         rend_flags |= FT_LOAD_FORCE_AUTOHINT;
     } else if (_hintingMode == HINTING_MODE_DISABLED) {
         rend_flags |= FT_LOAD_NO_AUTOHINT | FT_LOAD_NO_HINTING;
@@ -1341,7 +1369,7 @@ void LVFreeTypeFace::DrawStretchedGlyph(LVDrawBuf* buf, int glyph_index, int x, 
     int rend_flags = FT_LOAD_RENDER | (!_drawMonochrome ? FT_LOAD_TARGET_LIGHT : FT_LOAD_TARGET_MONO);
     if (_hintingMode == HINTING_MODE_BYTECODE_INTERPRETOR) {
         rend_flags |= FT_LOAD_NO_AUTOHINT;
-    } else if (_hintingMode == HINTING_MODE_AUTOHINT) {
+    } else if (_hintingMode == HINTING_MODE_AUTOHINT || _hintingMode == HINTING_MODE_AUTOHINT_FINE) {
         rend_flags |= FT_LOAD_FORCE_AUTOHINT;
     } else if (_hintingMode == HINTING_MODE_DISABLED) {
         rend_flags |= FT_LOAD_NO_AUTOHINT | FT_LOAD_NO_HINTING;
@@ -1894,6 +1922,7 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
         // glyphs) with the fallback font, and update the wrongs width
         // and flags.
 
+        FinePen pen;
         int cur_cluster = 0;
         unsigned int hg = 0; // index in glyph_info/glyph_pos
         int hcl = 0;         // cluster glyph at hg
@@ -1965,13 +1994,13 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
                             // And go on with the found glyph now that we fixed what was before
                         }
                         // Glyph found in this font
-                        advance = FONT_METRIC_TO_PX(glyph_pos[hg].x_advance);
+                        advance = hasFinePositions() ? pen.advance(glyph_pos[hg].x_advance) : FONT_METRIC_TO_PX(glyph_pos[hg].x_advance);
                     } else {
 #ifdef DEBUG_MEASURE_TEXT
                         printf("(glyph not found) ");
 #endif
                         // Keep the advance of .notdef/tofu in case there is no fallback font to correct them
-                        advance = FONT_METRIC_TO_PX(glyph_pos[hg].x_advance);
+                        advance = hasFinePositions() ? pen.advance(glyph_pos[hg].x_advance) : FONT_METRIC_TO_PX(glyph_pos[hg].x_advance);
                         if (t_notdef_start < 0) {
                             t_notdef_start = t;
                         }
@@ -2072,6 +2101,7 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
 #endif
     } else if (_shapingMode == SHAPING_MODE_HARFBUZZ_LIGHT) {
         // HarfBuzz light rendering mode
+        FinePen pen;
         struct LVCharTriplet triplet;
         struct LVCharPosInfo posInfo;
         triplet.Char = 0;
@@ -2102,7 +2132,7 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
                     continue; /* ignore errors */
                 }
             }
-            cur_width = prev_width + posInfo.advance;
+            cur_width = prev_width + (hasFinePositions() ? pen.advance(posInfo.advance) : posInfo.advance);
             if (posInfo.advance == 0) {
                 // Assume zero advance means it's a diacritic, and we should not apply
                 // any letter spacing on this char (now, and when justifying)
@@ -2267,7 +2297,19 @@ LVFontGlyphCacheItem* LVFreeTypeFace::withColors(LVFontGlyphCacheItem* item, lUI
     return item;
 }
 
+int LVFreeTypeFace::finePlace(int position, int& place) {
+    const int step = 64 / FINE_PLACES;
+    int steps = position + step / 2 + 64 * 1024; // never negative
+    steps = steps / step;
+    place = steps % FINE_PLACES;
+    return steps / FINE_PLACES - 1024;
+}
+
 LVFontGlyphCacheItem* LVFreeTypeFace::getGlyph(lUInt32 ch, lChar32 def_char, lUInt32 fallbackPassMask) {
+    return getGlyph(ch, def_char, fallbackPassMask, 0);
+}
+
+LVFontGlyphCacheItem* LVFreeTypeFace::getGlyph(lUInt32 ch, lChar32 def_char, lUInt32 fallbackPassMask, int place) {
     //FONT_GUARD
     FT_UInt ch_glyph_index = getCharIndex(ch, 0);
     if (ch_glyph_index == 0) {
@@ -2282,20 +2324,22 @@ LVFontGlyphCacheItem* LVFreeTypeFace::getGlyph(lUInt32 ch, lChar32 def_char, lUI
             return fallback->getGlyph(ch, def_char, fallbackPassMask | _fallback_mask);
         }
     }
-    LVFontGlyphCacheItem* item = _glyph_cache.get(ch);
+    if (!FT_IS_SCALABLE(_face) || FT_HAS_COLOR(_face))
+        place = 0;
+    LVFontGlyphCacheItem* item = _glyph_cache.get(FINE_KEY(ch, place));
     if (!item) {
         int rend_flags = FT_LOAD_RENDER | (!_drawMonochrome ? getLoadTargetForAA(_aa_mode)
                                                             : (FT_LOAD_TARGET_MONO)); //|FT_LOAD_MONOCHROME|FT_LOAD_FORCE_AUTOHINT
         if (_hintingMode == HINTING_MODE_BYTECODE_INTERPRETOR) {
             rend_flags |= FT_LOAD_NO_AUTOHINT;
-        } else if (_hintingMode == HINTING_MODE_AUTOHINT) {
+        } else if (_hintingMode == HINTING_MODE_AUTOHINT || _hintingMode == HINTING_MODE_AUTOHINT_FINE) {
             rend_flags |= FT_LOAD_FORCE_AUTOHINT;
         } else if (_hintingMode == HINTING_MODE_DISABLED) {
             rend_flags |= FT_LOAD_NO_AUTOHINT | FT_LOAD_NO_HINTING;
         }
         if (FT_HAS_COLOR(_face))
             rend_flags |= FT_LOAD_COLOR;
-        if (_synth_weight > 0 || _italic == 2) { // Don't render yet
+        if (_synth_weight > 0 || _italic == 2 || place > 0) { // Don't render yet
             rend_flags &= ~FT_LOAD_RENDER;
             // Also disable any hinting, as it would be wrong after embolden.
             // But it feels this is now fine after switching to FT_LOAD_TARGET_LIGHT.
@@ -2326,7 +2370,9 @@ LVFontGlyphCacheItem* LVFreeTypeFace::getGlyph(lUInt32 ch, lChar32 def_char, lUI
         if (_italic == 2) {
             FT_GlyphSlot_Oblique(_slot);
         }
-        if (FT_IS_SCALABLE(_face) && (_synth_weight > 0 || _italic == 2)) {
+        if (place > 0 && _slot->format == FT_GLYPH_FORMAT_OUTLINE)
+            FT_Outline_Translate(&_slot->outline, place * 64 / FINE_PLACES, 0);
+        if (FT_IS_SCALABLE(_face) && (_synth_weight > 0 || _italic == 2 || place > 0)) {
             // Render now that transformations are applied
             FT_Render_Glyph(_slot, _drawMonochrome ? FT_RENDER_MODE_MONO : getRenderModeForAA(_aa_mode));
         }
@@ -2334,7 +2380,7 @@ LVFontGlyphCacheItem* LVFreeTypeFace::getGlyph(lUInt32 ch, lChar32 def_char, lUI
             // Downscale fixed-size color glyph & update metrics
             downScaleColorGlyphBitmap(_slot, _scale_mul, _scale_div, false);
         }
-        item = newItem(&_glyph_cache, (lChar32)ch, _slot, _aa_mode, _gammaIndex); //, _drawMonochrome
+        item = newItem(&_glyph_cache, (lChar32)FINE_KEY(ch, place), _slot, _aa_mode, _gammaIndex); //, _drawMonochrome
         item = withColors(item, ch_glyph_index);
         if (item) {
             if (_synth_weight_strength != 0) {
@@ -2353,23 +2399,25 @@ LVFontGlyphCacheItem* LVFreeTypeFace::getGlyph(lUInt32 ch, lChar32 def_char, lUI
 
 #if USE_HARFBUZZ == 1
 
-LVFontGlyphCacheItem* LVFreeTypeFace::getGlyphByIndex(lUInt32 index) {
+LVFontGlyphCacheItem* LVFreeTypeFace::getGlyphByIndex(lUInt32 index, int place) {
     //FONT_GUARD
-    LVFontGlyphCacheItem* item = _glyph_cache2.get(index);
+    if (!FT_IS_SCALABLE(_face) || FT_HAS_COLOR(_face))
+        place = 0;
+    LVFontGlyphCacheItem* item = _glyph_cache2.get(FINE_KEY(index, place));
     if (!item) {
         // glyph not found in cache, rendering...
         int rend_flags = FT_LOAD_RENDER | (!_drawMonochrome ? getLoadTargetForAA(_aa_mode)
                                                             : (FT_LOAD_TARGET_MONO)); //|FT_LOAD_MONOCHROME|FT_LOAD_FORCE_AUTOHINT
         if (_hintingMode == HINTING_MODE_BYTECODE_INTERPRETOR) {
             rend_flags |= FT_LOAD_NO_AUTOHINT;
-        } else if (_hintingMode == HINTING_MODE_AUTOHINT) {
+        } else if (_hintingMode == HINTING_MODE_AUTOHINT || _hintingMode == HINTING_MODE_AUTOHINT_FINE) {
             rend_flags |= FT_LOAD_FORCE_AUTOHINT;
         } else if (_hintingMode == HINTING_MODE_DISABLED) {
             rend_flags |= FT_LOAD_NO_AUTOHINT | FT_LOAD_NO_HINTING;
         }
         if (FT_HAS_COLOR(_face))
             rend_flags |= FT_LOAD_COLOR;
-        if (_synth_weight > 0 || _italic == 2) { // Don't render yet
+        if (_synth_weight > 0 || _italic == 2 || place > 0) { // Don't render yet
             rend_flags &= ~FT_LOAD_RENDER;
             // Also disable any hinting, as it would be wrong after embolden.
             // But it feels this is now fine after switching to FT_LOAD_TARGET_LIGHT.
@@ -2401,7 +2449,9 @@ LVFontGlyphCacheItem* LVFreeTypeFace::getGlyphByIndex(lUInt32 index) {
         if (_italic == 2) {
             FT_GlyphSlot_Oblique(_slot);
         }
-        if (FT_IS_SCALABLE(_face) && (_synth_weight > 0 || _italic == 2)) {
+        if (place > 0 && _slot->format == FT_GLYPH_FORMAT_OUTLINE)
+            FT_Outline_Translate(&_slot->outline, place * 64 / FINE_PLACES, 0);
+        if (FT_IS_SCALABLE(_face) && (_synth_weight > 0 || _italic == 2 || place > 0)) {
             // Render now that transformations are applied
             FT_Render_Glyph(_slot, _drawMonochrome ? FT_RENDER_MODE_MONO : getRenderModeForAA(_aa_mode));
         }
@@ -2409,7 +2459,7 @@ LVFontGlyphCacheItem* LVFreeTypeFace::getGlyphByIndex(lUInt32 index) {
             // Downscale fixed-size color glyph & update metrics
             downScaleColorGlyphBitmap(_slot, _scale_mul, _scale_div, false);
         }
-        item = newItem(&_glyph_cache2, index, _slot, _aa_mode, _gammaIndex);
+        item = newItem(&_glyph_cache2, FINE_KEY(index, place), _slot, _aa_mode, _gammaIndex);
         item = withColors(item, index);
         if (item)
             _glyph_cache2.put(item);
@@ -2869,6 +2919,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
 #if USE_HARFBUZZ == 1
     if (_shapingMode == SHAPING_MODE_HARFBUZZ) {
         // Full HarfBuzz text shaping
+        FinePen pen;
 
         // See measureText() for more comments on how to work with Harfbuzz,
         // as we do and must work the same way here.
@@ -3098,7 +3149,9 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
                 // Draw glyphs of this same cluster
                 int prev_x = x;
                 for (i = hg; i < hg2; i++) {
-                    LVFontGlyphCacheItem* item = getGlyphByIndex(glyph_info[i].codepoint);
+                    int place = 0;
+                    int offset = hasFinePositions() ? finePlace(pen.rest() + glyph_pos[i].x_offset, place) : FONT_METRIC_TO_PX(glyph_pos[i].x_offset);
+                    LVFontGlyphCacheItem* item = getGlyphByIndex(glyph_info[i].codepoint, place);
                     if (item) {
                         if (transform_stretch) {
                             // Stretched drawing of glyph to the x/y/w/h provided (used with MathML)
@@ -3112,7 +3165,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
                             printf("%x(x=%d+%d,w=%d) ", glyph_info[i].codepoint, x,
                                    item->origin_x + FONT_METRIC_TO_PX(glyph_pos[i].x_offset), FONT_METRIC_TO_PX(glyph_pos[i].x_advance));
 #endif
-                            buf->BlendBitmap(x + item->origin_x + FONT_METRIC_TO_PX(glyph_pos[i].x_offset),
+                            buf->BlendBitmap(x + item->origin_x + offset,
                                              y + _baseline - item->origin_y - FONT_METRIC_TO_PX(glyph_pos[i].y_offset),
                                              item->bmp,
                                              item->bmp_fmt,
@@ -3120,7 +3173,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
                                              item->bmp_height,
                                              item->bmp_pitch,
                                              palette);
-                            x += FONT_METRIC_TO_PX(glyph_pos[i].x_advance);
+                            x += hasFinePositions() ? pen.advance(glyph_pos[i].x_advance) : FONT_METRIC_TO_PX(glyph_pos[i].x_advance);
                         }
                     }
 #ifdef DEBUG_DRAW_TEXT
@@ -3165,6 +3218,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
         }
     } else if (_shapingMode == SHAPING_MODE_HARFBUZZ_LIGHT) {
         // HarfBuzz light rendering mode
+        FinePen pen;
         struct LVCharTriplet triplet;
         struct LVCharPosInfo posInfo;
         triplet.Char = 0;
@@ -3186,7 +3240,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
             LVFontGlyphCacheItem* item = getGlyph(ch, def_char, fallbackPassMask);
             if (!item)
                 continue;
-            if ((item && !isHyphen) || i == (unsigned int)len) { // only draw soft hyphens at end of string
+            if (!isHyphen || i == (unsigned int)len) { // only draw soft hyphens at end of string
                 triplet.prevChar = triplet.Char;
                 triplet.Char = ch;
                 if (i < (unsigned int)(len - 1))
@@ -3196,7 +3250,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
                 if (!_width_cache2.get(triplet, posInfo)) {
                     if (!hbCalcCharWidth(&posInfo, triplet, def_char, fallbackPassMask)) {
                         posInfo.offset = 0;
-                        posInfo.advance = item->advance;
+                        posInfo.advance = hasFinePositions() ? item->advance * 64 : item->advance;
                     }
                     _width_cache2.set(triplet, posInfo);
                 }
@@ -3208,7 +3262,15 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
                     x += w;
                 } else {
                     // Regular drawing of glyph at the baseline
-                    buf->BlendBitmap(x + item->origin_x + posInfo.offset,
+                    int offset = posInfo.offset;
+                    if (hasFinePositions()) {
+                        int place;
+                        offset = finePlace(pen.rest() + posInfo.offset, place);
+                        item = getGlyph(ch, def_char, fallbackPassMask, place);
+                        if (!item)
+                            continue;
+                    }
+                    buf->BlendBitmap(x + item->origin_x + offset,
                                      y + _baseline - item->origin_y,
                                      item->bmp,
                                      item->bmp_fmt,
@@ -3221,7 +3283,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
                         // Assume zero advance means it's a diacritic, and we should not apply
                         // any letter spacing on this char (now, and when justifying)
                     } else {
-                        x += posInfo.advance + letter_spacing_w;
+                        x += (hasFinePositions() ? pen.advance(posInfo.advance) : posInfo.advance) + letter_spacing_w;
                     }
                 }
             }

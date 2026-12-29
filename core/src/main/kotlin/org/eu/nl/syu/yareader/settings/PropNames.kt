@@ -367,7 +367,7 @@ object PropNames {
         // Font antialiasing: 0 - none, 1 - only big (gray), 2 - all (gray), 3 - all (gray), 4 - LCD RGB, 5 - LCD BGR, 8 - LCD RGB (vertical), 9 - LCD BGR (vertical)
         const val PROP_FONT_ANTIALIASING = "font.antialiasing.mode"
 
-        // Font hinting: 0 - disabled, 1 - bytecode, 2 - autohinting
+        // Font hinting: 0 - disabled, 1 - bytecode, 2 - autohinting, 3 - autohinting without moving letters to whole pixels
         const val PROP_FONT_HINTING = "font.hinting.mode"
 
         // Text shaping type: integer, 0 - simple shaping using FreeType only, 1 - Light HarfBuzz shaping without ligatures, 2 - HarfBuzz shaping with ligatures, RTL

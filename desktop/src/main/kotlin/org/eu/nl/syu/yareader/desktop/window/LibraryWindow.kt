@@ -84,7 +84,9 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     init {
         // Before anybody reads the settings. Those for speech, dictionaries and the keys of a phone mean nothing here
-        val defaults = with(SettingsManager.Defaults) { MAIN + TAP_ACTIONS_ST + TAP_ACTIONS_LT + TAP_ACTIONS_DT } - PropNames.App.DICTIONARY
+        val defaults = with(SettingsManager.Defaults) { MAIN + TAP_ACTIONS_ST + TAP_ACTIONS_LT + TAP_ACTIONS_DT } - PropNames.App.DICTIONARY +
+            // The pixels of a computer are large: without it letters are soft, and the gaps between them uneven
+            (PropNames.Engine.PROP_FONT_HINTING to "3")
         program.settings.change(defaults.filterKeys { it !in program.settings })
         program.closeReader = {
             runBlocking {

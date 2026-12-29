@@ -432,8 +432,18 @@ protected:
     FT_UInt getCharIndex(lUInt32 code, lChar32 def_char);
     bool getGlyphIndexInfo(lUInt32 glyph_index, glyph_info_t* glyph);
     void DrawStretchedGlyph(LVDrawBuf* buf, int glyph_index, int x, int y, int w, int h, lUInt32* palette = NULL);
+    /// Whether letters are placed between pixels, see HINTING_MODE_AUTOHINT_FINE
+    bool hasFinePositions() const {
+        return _hintingMode == HINTING_MODE_AUTOHINT_FINE;
+    }
+    /// \param position 1/64 pixels
+    /// \param place gets which picture of a letter fits best there
+    /// \return where to draw that, in whole pixels
+    static int finePlace(int position, int& place);
+    /// \param place in a pixel, see finePlace()
+    LVFontGlyphCacheItem* getGlyph(lUInt32 ch, lChar32 def_char, lUInt32 fallbackPassMask, int place);
 #if USE_HARFBUZZ == 1
-    LVFontGlyphCacheItem* getGlyphByIndex(lUInt32 index);
+    LVFontGlyphCacheItem* getGlyphByIndex(lUInt32 index, int place = 0);
     lChar32 filterChar(lChar32 code, lChar32 def_char = 0);
     bool hbCalcCharWidth(struct LVCharPosInfo* posInfo, const struct LVCharTriplet& triplet,
                          lChar32 def_char, lUInt32 fallbackPassMask);

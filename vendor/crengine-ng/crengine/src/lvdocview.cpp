@@ -7222,7 +7222,7 @@ void LVDocView::propsUpdateDefaults(CRPropRef props) {
     props->setBoolDef(PROP_EMBEDDED_FONTS, true);
     props->setBoolDef(PROP_TXT_OPTION_PREFORMATTED, false);
 #endif
-    props->limitValueMinMax(PROP_FONT_HINTING, 0, 2, 0);
+    props->limitValueMinMax(PROP_FONT_HINTING, 0, 3, 0);
     props->limitValueMinMax(PROP_FONT_SHAPING, 0, 2, 1);
     props->limitValueMinMax(PROP_LANDSCAPE_PAGES, 1, 2, 2);
     props->setBoolDef(PROP_PAGE_VIEW_MODE, true);
@@ -7360,7 +7360,7 @@ CRPropRef LVDocView::propsApply(CRPropRef props) {
             }
         } else if (name == PROP_FONT_HINTING) {
             int mode = props->getIntDef(PROP_FONT_HINTING, (int)HINTING_MODE_AUTOHINT);
-            if (mode >= HINTING_MODE_DISABLED && mode <= HINTING_MODE_AUTOHINT) {
+            if (mode >= HINTING_MODE_DISABLED && mode <= HINTING_MODE_AUTOHINT_FINE) {
                 //CRLog::debug("Setting hinting mode to %d", mode);
                 fontMan->SetHintingMode((hinting_mode_t)mode);
                 REQUEST_RENDER("propsApply - font hinting")

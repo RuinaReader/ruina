@@ -145,6 +145,7 @@
     <string name="disabled">Disabled</string>
     <string name="bytecode">Bytecode</string>
     <string name="auto_hinting">Auto hinting</string>
+    <string name="auto_hinting_even">Auto hinting, even spacing</string>
     <string name="status_title">Title</string>
     <string name="status_chapter_marks">Chapter marks</string>
     <string name="status_time">Time</string>
