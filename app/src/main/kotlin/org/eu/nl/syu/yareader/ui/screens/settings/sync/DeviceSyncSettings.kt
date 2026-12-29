@@ -120,8 +120,7 @@ internal fun DeviceSyncSettings(
         return OtherBooksScreen(it.name, it.books.onlyThere, showIncognitoStrip) { booksOf = null }
     }
     ChapterScreen(
-        stringResource(R.string.device_sync_title), onBack, showIncognitoStrip = showIncognitoStrip,
-        isTitleOnMarble = others.isNotEmpty() && folder.isNotEmpty()
+        stringResource(R.string.device_sync_title), onBack, showIncognitoStrip = showIncognitoStrip
     ) {
         if (folder.isEmpty()) item {
             Explanation(stringResource(R.string.device_sync_description))

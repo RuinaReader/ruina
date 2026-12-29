@@ -248,13 +248,22 @@ fun RuinaTheme(
     }
 
     val view = LocalView.current
+    val lastSurface = remember { intArrayOf(colorScheme.surface.toArgb()) }
     if (!view.isInEditMode) {
+        @Suppress("DEPRECATION")
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                @Suppress("DEPRECATION")
                 window.statusBarColor = colorScheme.surface.toArgb()
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDarkTheme
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !isDarkTheme
+                // The reader leaves it in the colour that the app had then. While a book is open, it is that of the page
+                val surface = colorScheme.surface.toArgb()
+                if (surface != lastSurface[0] && window.navigationBarColor == lastSurface[0]) {
+                    window.navigationBarColor = surface
+                    controller.isAppearanceLightNavigationBars = !isDarkTheme
+                }
+                lastSurface[0] = surface
             }
         }
     }
