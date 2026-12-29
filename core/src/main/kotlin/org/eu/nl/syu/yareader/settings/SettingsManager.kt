@@ -265,15 +265,7 @@ class SettingsManager(
     }
 
     private fun loadSettings() {
-        SettingsPrefs.migrate(store)
-        if (SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED !in store) {
-            // The system colours used to be what you got without choosing: start with those of the book, once
-            val changes = hashMapOf(SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED to "1")
-            if (store.getString(PropNames.App.THEME_COLOR) == ThemeColor.DYNAMIC.code)
-                changes[PropNames.App.THEME_COLOR] = ThemeColor.BOOK.code
-            store.change(changes)
-        }
-        ReadingDefaults.updateSpacing(store)
+        migrate(store)
         val saved = SRProperties().apply { store.all.forEach { (key, value) -> setProperty(key, value?.toString() ?: "") } }
         val statusBar = StatusBarLayout.fromSwitches { key -> if (saved.containsKey(key)) saved.getBool(key, true) else null }
         store.change((ReadingDefaults.forScreen(screen) + statusBar.toProperties()).filterKeys { it !in store })
@@ -593,6 +585,19 @@ class SettingsManager(
 
     companion object {
         private val log = SRLog.create("sttgs")
+
+        /** Settings that an older app has stored, also those in one of its backups. */
+        fun migrate(store: KeyValueStore) {
+            SettingsPrefs.migrate(store)
+            if (SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED !in store) {
+                // The system colours used to be what you got without choosing: start with those of the book, once
+                val changes = hashMapOf(SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED to "1")
+                if (store.getString(PropNames.App.THEME_COLOR) == ThemeColor.DYNAMIC.code)
+                    changes[PropNames.App.THEME_COLOR] = ThemeColor.BOOK.code
+                store.change(changes)
+            }
+            ReadingDefaults.updateSpacing(store)
+        }
 
         val INTERNAL_BACKGROUNDS: Array<PageBackgroundInfo> = arrayOf(
             PageBackgroundInfo("bg_paper2", resource = "backgrounds/bg_paper2.jpg"),

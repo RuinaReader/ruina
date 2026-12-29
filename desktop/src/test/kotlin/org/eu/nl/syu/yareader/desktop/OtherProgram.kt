@@ -22,7 +22,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** Runs an object of these tests that has a `main` as a program of its own, which can be killed. */
-class OtherProgram(main: Any, vararg args: String, folder: File? = null) : AutoCloseable {
+class OtherProgram(main: Any, vararg args: String, folder: File? = null, environment: Map<String, String> = emptyMap()) : AutoCloseable {
 
     val process: Process = ProcessBuilder(
         File(System.getProperty("java.home"), "bin/java").path,
@@ -31,7 +31,7 @@ class OtherProgram(main: Any, vararg args: String, folder: File? = null) : AutoC
         // As this one was started: they say where the engine is
         *System.getProperties().filter { "${it.key}".startsWith("ruina.") }.map { "-D${it.key}=${it.value}" }.toTypedArray(),
         main.javaClass.name, *args
-    ).directory(folder).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+    ).directory(folder).apply { environment().putAll(environment) }.redirectError(ProcessBuilder.Redirect.INHERIT).start()
 
     private val output = process.inputReader()
 

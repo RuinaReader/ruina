@@ -192,6 +192,11 @@ class DeviceSync(private val platform: SyncPlatform) {
     /** Lets an exchange that is running finish; no other begins afterwards. */
     suspend fun close() = mutex.withLock { isClosed = true }
 
+    /** When the icon of each series was chosen, as far as it is known from any device. Empty if nothing is exchanged. */
+    suspend fun iconChoices(): Map<String, Long> = withContext(Dispatchers.IO) {
+        mutex.withLock { remember().takeIf { it.isEnabled }?.icons?.shared?.mapValues { it.value.at }.orEmpty() }
+    }
+
     fun runNow() {
         scope.launch { run(isForced = true) }
     }

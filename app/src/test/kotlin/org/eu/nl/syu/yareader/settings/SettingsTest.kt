@@ -31,17 +31,6 @@ import org.junit.Test
 
 class SettingsTest {
 
-    private class MemoryStore(vararg values: Pair<String, Any?>) : KeyValueStore {
-        private val map = hashMapOf(*values)
-        override val all get() = HashMap(map)
-        override fun contains(key: String) = key in map
-        override fun getString(key: String) = map[key] as? String
-        override fun change(values: Map<String, Any?>): Boolean {
-            for ((key, value) in values) if (value == null) map.remove(key) else map[key] = value
-            return true
-        }
-    }
-
     private class Screen(override val smallestWidthDp: Int, val density: Float) : ScreenUnits {
         override fun dpToPx(dp: Int) = dp * density
         override fun spToPx(sp: Float) = sp * density

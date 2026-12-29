@@ -18,6 +18,29 @@
 
 package org.eu.nl.syu.yareader.desktop
 
-fun main() {
-    println("Ruina for the desktop is not finished yet.")
+import java.io.IOException
+import kotlin.system.exitProcess
+import org.eu.nl.syu.yareader.core.LogOutput
+import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
+import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
+import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
+
+fun main(arguments: Array<String>) {
+    if (arguments.firstOrNull() != LibraryCommand.NAME) {
+        println("Ruina for the desktop is not finished yet.")
+        return
+    }
+    SRLog.output = LogOutput { _, _, _ -> }
+    val program = try {
+        DesktopProgram.start(ProgramFiles.find(), XdgFolders(System.getenv()), ThreadTaskQueue("main queue"))
+    } catch (e: IOException) {
+        System.err.println(e.message)
+        exitProcess(1)
+    }
+    if (program == null) {
+        System.err.println("Ruina is running")
+        exitProcess(1)
+    }
+    program.end(LibraryCommand(program, ::println).run(arguments.drop(1)))
 }

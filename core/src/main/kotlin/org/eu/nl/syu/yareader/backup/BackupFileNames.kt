@@ -18,9 +18,6 @@
 
 package org.eu.nl.syu.yareader.backup
 
-import android.content.Context
-import android.os.Environment
-import java.io.File
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -51,16 +48,6 @@ object BackupFileNames {
                 "${PREFIX}_${timestamp}.json"
             }
         }
-    }
-
-    fun defaultExportFile(context: Context, compressed: Boolean = true, date: Date = Date()): File {
-        val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
-        val exportDir = File(baseDir, BACKUP_DIR_NAME)
-        return File(exportDir, fileName(false, compressed, date))
-    }
-
-    fun defaultExportPath(context: Context, compressed: Boolean = true, date: Date = Date()): String {
-        return defaultExportFile(context, compressed, date).absolutePath
     }
 
     /** Also with what Android has added to the name: a second ending, or a number in brackets. */

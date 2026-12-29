@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.backup.backup
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueue
@@ -197,6 +198,7 @@ class LibraryProcessingService : Service() {
             }
             val result = progress.status
             log.debug("total files - ${result.totalFiles}; added - ${result.addedCount}; skipped - ${result.skippedCount}")
+            if (kind != ImportKind.ImportFonts && result.addedCount > 0) backup(applicationContext, database).addPendingIcons()
             if (kind != ImportKind.ImportFonts) notifyLibraryChanged(result.addedCount + running.changedBooks)
             if (!isQuiet) show(NOTIFICATION_RESULT_ID) { buildResultNotification(subject, kind) }
             progress.end()

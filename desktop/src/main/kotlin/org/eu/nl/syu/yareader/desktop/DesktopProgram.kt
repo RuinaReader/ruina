@@ -22,10 +22,12 @@ import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
+import org.eu.nl.syu.yareader.backup.Backup
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
+import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
 import org.eu.nl.syu.yareader.desktop.library.DesktopLibrary
 import org.eu.nl.syu.yareader.desktop.library.DesktopSync
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
@@ -61,6 +63,8 @@ class DesktopProgram private constructor(
     val storage = BookStorage(folders.books, library = { libraryFolder?.let(::PlainFolder) })
     private val sources = DecryptedSources(JsonFileStore.open(File(folders.state, "decrypted-sources.json")))
     val sync = DeviceSync(DesktopSync(library, storage, sources, File(folders.state, "sync/memory.json")) { libraryFolder })
+
+    val backup = Backup(library, settings, DesktopBackupDevice, sync, File(folders.state, "series-icons.json"))
 
     fun importJob(listener: ImportListener): ImportJob {
         // Extensions come later

@@ -52,7 +52,9 @@ object ReadingDefaults {
     /** As the time in the status bar of the system. The engine would take the size for a computer screen. */
     private const val STATUS_FONT_SP = 13f
 
-    fun nearestMargin(px: Int): Int = MARGINS.minBy { abs(it - px) }
+    fun nearestMargin(px: Int): Int = nearestMargin(px.toFloat())
+
+    fun nearestMargin(px: Float): Int = MARGINS.minBy { abs(it - px) }
 
     /** Above and below less is enough, as in most books. */
     fun verticalMargin(horizontal: Int): Int = nearestMargin((horizontal * .6f).roundToInt())

@@ -27,14 +27,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worker(context, workerParams) {
     private val log = SRLog.create("auto_backup")
@@ -61,65 +59,19 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
     }
 
     private fun performBackup(autoBackupDir: DocumentFile): Boolean {
-        // We need to access DBService to get reading info.
-        // Since we are in a worker, we should probably do this synchronously if possible or use a latch.
         val context = applicationContext
-        val dbServiceAccessor = DBServiceAccessor(context as ContextWrapper)
-        var booksList: Collection<BookInfo>? = null
-        val latch = CountDownLatch(1)
-
+        val database = DBServiceAccessor(context as ContextWrapper)
         try {
-            dbServiceAccessor.bind()
-
-            dbServiceAccessor.withLibrary { binder ->
-                binder.loadAllReadingInfo { books ->
-                    booksList = books
-                    latch.countDown()
-                }
-            }
-
-            if (!latch.await(30, TimeUnit.SECONDS)) {
-                log.warn("performBackup() timed out waiting for DB service")
+            database.bind()
+            val contents = runBlocking { withTimeoutOrNull(TIMEOUT_MS) { backup(context, database).make() } }
+            if (contents == null || contents.books.isEmpty()) {
+                log.warn(if (contents == null) "the database doesn't answer" else "there is nothing to back up")
                 return false
             }
-
-            val books = booksList ?: run {
-                log.warn("performBackup() did not receive any book data from DB service")
-                return false
-            }
-
-            var sessionsList: List<ReadingSession>? = null
-            val sessionsLatch = CountDownLatch(1)
-            dbServiceAccessor.withLibrary { binder ->
-                binder.loadGlobalReadingHistory { sessions ->
-                    sessionsList = sessions
-                    sessionsLatch.countDown()
-                }
-            }
-            if (!sessionsLatch.await(30, TimeUnit.SECONDS)) {
-                log.warn("performBackup() timed out waiting for reading history")
-                return false
-            }
-
-            val fingerprintByBookId = books.mapNotNull { book ->
-                val bookId = book.id ?: return@mapNotNull null
-                val fingerprint = book.fileInfo.fingerprint ?: return@mapNotNull null
-                bookId to fingerprint
-            }.toMap()
-            val sessions = (sessionsList ?: emptyList()).mapNotNull { session ->
-                val fingerprint = fingerprintByBookId[session.bookId] ?: return@mapNotNull null
-                ReadingHistoryEntry(fingerprint, session.startTime, session.duration)
-            }
-
             val fileName = BackupFileNames.fileName(auto = true, compressed = true)
             // With another type Android would add an ending of its own to the name
             val file = autoBackupDir.createFile("application/gzip", fileName) ?: return false
-            val rootJson = ReadingInfoBackup.toJson(
-                books,
-                sessions,
-                ReadingInfoBackup.settingsToJson(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
-            )
-            val isWritten = ReadingInfoBackup.writeJson(context, file.uri, rootJson, true)
+            val isWritten = contents.writeTo(context, file.uri)
             // It will be tried again, under another name
             if (!isWritten) file.delete()
             return isWritten
@@ -127,7 +79,7 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
             log.error("performBackup() failed", e)
             return false
         } finally {
-            dbServiceAccessor.unbind()
+            database.unbind()
         }
     }
 
@@ -140,6 +92,7 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
 
     companion object {
         private const val NAME = "auto_backup"
+        private const val TIMEOUT_MS = 60_000L
 
         /** @param frequency what is chosen in the settings; 0 for no automatic backups. */
         private fun intervalOf(frequency: String?): Long = when (frequency?.toIntOrNull()) {

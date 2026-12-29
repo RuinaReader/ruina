@@ -244,6 +244,14 @@ dbServiceAccessor.withLibrary { library ->               // elsewhere
 
 `ImportJob` in `:core` copies, links and searches for books; `BookImporter` reads one file; `LibraryProcessingService` only runs it on Android and shows it. It waits for the engine, the database and extensions, so never start it on one of the `TaskQueues`. `ImportTest` runs on both systems.
 
+## Backup
+
+`Backup` in `:core` makes and restores backups, `BackupFile` is their format, `BackupSettings` decides what of the settings may go to another device.
+
+- Released apps must be able to read new files: never change what is there, only add sections. `ReleasedAppReadsBackupTest` checks it.
+- Every setting needs a `SettingKind`. One without it never leaves the device.
+- An old backup never replaces the icon of a series that was chosen later. Icons whose books aren't there yet wait in a file and are tried again after each import.
+
 ## Sync between devices
 
 Read "For developers" in `docs/device-sync.md` before changing anything in `sync/`, or anything that saves a whole `BookInfo` it has loaded earlier.

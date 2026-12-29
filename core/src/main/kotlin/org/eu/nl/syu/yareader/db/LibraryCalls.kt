@@ -72,9 +72,13 @@ suspend fun LibraryAccess.awaitFindBooksByFingerprint(fingerprint: String): List
 suspend fun LibraryAccess.awaitLoadAllReadingInfo(): List<BookInfo> =
     ask { answer -> loadAllReadingInfo { answer(it?.toList().orEmpty()) } }
 
-/** Adds the reading data of [books] and the [sessions] that are not known yet. */
-suspend fun LibraryAccess.awaitRestoreReadingInfo(books: Collection<BookInfo>, sessions: Collection<ReadingHistoryEntry>): Boolean =
-    ask { answer -> restoreReadingInfo(books, true, sessions, answer) }
+/**
+ * Adds the reading data of [books] and the [sessions] that are not known yet.
+ * @param mergeMode bookmarks that aren't among the new ones stay
+ */
+suspend fun LibraryAccess.awaitRestoreReadingInfo(
+    books: Collection<BookInfo>, sessions: Collection<ReadingHistoryEntry>, mergeMode: Boolean = true,
+): Boolean = ask { answer -> restoreReadingInfo(books, mergeMode, sessions, answer) }
 
 /** For a file that has been moved: it is recognized by its contents. */
 suspend fun LibraryAccess.awaitUpdateBookPath(fingerprint: String, path: String, folder: String?, name: String?): Boolean =

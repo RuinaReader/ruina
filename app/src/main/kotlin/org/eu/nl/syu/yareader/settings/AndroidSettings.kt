@@ -25,7 +25,7 @@ import android.util.TypedValue
 fun androidSettings(context: Context, listener: SettingsManager.OnSettingsChangeListener? = null) =
     SettingsManager(PreferencesStore(context, "settings"), AndroidScreenUnits(context), listener)
 
-private class AndroidScreenUnits(context: Context) : ScreenUnits {
+class AndroidScreenUnits(context: Context) : ScreenUnits {
     private val resources = context.resources
 
     override val smallestWidthDp: Int
