@@ -39,15 +39,14 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
+import org.eu.nl.syu.yareader.settings.KeyValueStore
 
 /**
  * A small store in a JSON file, which is always in memory. Values are texts, numbers, yes or no, or sets of texts.
  *
- * It has the functions of `settings.KeyValueStore`, and will implement it as soon as that is in :core.
- *
  * Get it from [open]: two stores of one file would undo each other's changes.
  */
-class JsonFileStore internal constructor(file: File) {
+class JsonFileStore internal constructor(file: File) : KeyValueStore {
 
     // The user may keep the real file elsewhere and have a link here. Replacing the link would break that
     private val file: Path = file.canonicalFile.toPath()
@@ -66,21 +65,21 @@ class JsonFileStore internal constructor(file: File) {
     }
 
     /** A copy: later changes don't show in it. */
-    val all: Map<String, Any?>
+    override val all: Map<String, Any?>
         // Values of an unknown kind are only kept for the version of the app that knows them
         get() = synchronized(values) { values.filterValues { it !is JsonElement } }
 
-    operator fun contains(key: String): Boolean = synchronized(values) { key in values }
+    override operator fun contains(key: String): Boolean = synchronized(values) { key in values }
 
     /** Null also if the value isn't a text. */
-    fun getString(key: String): String? = synchronized(values) { values[key] as? String }
+    override fun getString(key: String): String? = synchronized(values) { values[key] as? String }
 
     /**
      * Changes the given keys and no others, all at once; null removes one. Never give it everything from an older copy:
      * other parts of the app save on their own, and that would be undone.
      * @return false if it could not be written. The change is still in memory, and the next one writes it too
      */
-    fun change(values: Map<String, Any?>): Boolean {
+    override fun change(values: Map<String, Any?>): Boolean {
         val changed = HashSet<String>()
         val result = synchronized(this.values) {
             for ((key, value) in values) {
@@ -94,8 +93,6 @@ class JsonFileStore internal constructor(file: File) {
         if (changed.isNotEmpty()) listeners.forEach { it(changed) }
         return result
     }
-
-    fun change(vararg values: Pair<String, Any?>): Boolean = change(values.toMap())
 
     /**
      * Is told which keys have changed, on the thread that changed them, after they were written. Close the result to

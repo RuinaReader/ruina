@@ -28,6 +28,8 @@ class OtherProgram(main: Any, vararg args: String, folder: File? = null) : AutoC
         File(System.getProperty("java.home"), "bin/java").path,
         "--enable-native-access=ALL-UNNAMED", "-Xmx128m", "-XX:TieredStopAtLevel=1",
         "-cp", System.getProperty("java.class.path").split(File.pathSeparator).joinToString(File.pathSeparator) { File(it).absolutePath },
+        // As this one was started: they say where the engine is
+        *System.getProperties().filter { "${it.key}".startsWith("ruina.") }.map { "-D${it.key}=${it.value}" }.toTypedArray(),
         main.javaClass.name, *args
     ).directory(folder).redirectError(ProcessBuilder.Redirect.INHERIT).start()
 

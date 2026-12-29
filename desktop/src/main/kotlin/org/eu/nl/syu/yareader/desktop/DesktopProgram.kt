@@ -1,0 +1,79 @@
+/*
+ * Ruina - An open-source ebook reader
+ * Copyright (C) 2026 Ruina Contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.eu.nl.syu.yareader.desktop
+
+import java.io.File
+import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
+import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.TaskQueue
+import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
+import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
+import org.eu.nl.syu.yareader.desktop.platform.ProgramEnd
+import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
+import org.eu.nl.syu.yareader.desktop.platform.SingleInstance
+import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
+import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
+
+/** The running program: what has to be there before anything else, made in the only safe order. */
+class DesktopProgram private constructor(
+    val files: ProgramFiles,
+    val folders: XdgFolders,
+    val instance: SingleInstance,
+    val settings: JsonFileStore,
+) {
+    /** Steps are added by whatever is started later; giving back the lock is always the last one. */
+    val end = ProgramEnd { message, cause -> if (cause == null) log.error(message) else log.error(message, cause) }
+
+    /** Ends the program. */
+    fun end(status: Int = 0): Nothing {
+        end.addStep("lock", 1.seconds) { instance.close() }
+        end.end(status)
+    }
+
+    companion object {
+        private val log = SRLog.create("program")
+
+        /**
+         * @param main the queue that may touch the screen
+         * @param toOpen files that the program was started with
+         * @return null if the program runs already. It has got the files then, and this start is over
+         * @throws IOException if the folders can't be used, or the program that runs already doesn't answer
+         */
+        @Throws(IOException::class)
+        fun start(files: ProgramFiles, folders: XdgFolders, main: TaskQueue, toOpen: List<File> = emptyList()): DesktopProgram? {
+            folders.create()
+            // Before the settings are read: two programs would undo each other's changes
+            val instance = when (val result = SingleInstance.start(folders, toOpen)) {
+                is SingleInstance.Result.Started -> result.instance
+                SingleInstance.Result.HandedOver -> return null
+                SingleInstance.Result.NotAnswering -> throw IOException("Ruina runs already, but it doesn't answer")
+            }
+            folders.emptyTemporary()
+            val settings = JsonFileStore.open(File(folders.settings, "settings.json"))
+            settings.damagedFile?.let { log.error("the settings were damaged, the file is '$it' now") }
+            TaskQueues.main = main
+            TaskQueues.engine = ThreadTaskQueue("engine")
+            TaskQueues.finder = { if (main.isCurrent) main else ThreadTaskQueue.current() }
+            DesktopEngine.install(files)
+            return DesktopProgram(files, folders, instance, settings)
+        }
+    }
+}

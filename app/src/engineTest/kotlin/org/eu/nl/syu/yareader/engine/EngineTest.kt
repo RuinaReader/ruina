@@ -18,9 +18,7 @@
 
 package org.eu.nl.syu.yareader.engine
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.Properties
-import org.eu.nl.syu.yareader.image.BitmapAllocator
 import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.reader.ReaderCommand
@@ -29,10 +27,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
 
 /** The way between Kotlin and C++. */
-@RunWith(AndroidJUnit4::class)
 class EngineTest {
 
     private fun <T> withDocument(block: (EngineDocument) -> T): T = TestEngine.run {
@@ -84,7 +80,7 @@ class EngineTest {
             TestEngine.engine.drawBookCover(null, 300, 450, true, null, "Title", "Author", null, 0, allocator)
         assertNull(draw { _, _ -> null })
         assertNull(draw { _, _ -> error("test") })
-        val cover = draw(BitmapAllocator())
+        val cover = draw(TestEngine.allocator)
         assertNotNull(cover)
         assertEquals(300 to 450, cover!!.width to cover.height)
     }
@@ -100,11 +96,11 @@ class EngineTest {
             document.processCommand(ReaderCommand.DCMD_GO_PAGE, page)
             if (document.getPositionProps(null, true)!!.imageCount == 0) null
             else (0 until 1920 step step).firstNotNullOfOrNull { y ->
-                document.getEmbeddedImage(540, y, BitmapAllocator())
+                document.getEmbeddedImage(540, y, TestEngine.allocator)
             }
         }
         assertTrue(picture!!.width >= 8 && picture.height >= 8)
-        assertNull(document.getEmbeddedImage(0, 0, BitmapAllocator()))
+        assertNull(document.getEmbeddedImage(0, 0, TestEngine.allocator))
         // Points of the document move with the page
         val point = document.docToWindowPoint(10, 20)
         assertNotNull(point)

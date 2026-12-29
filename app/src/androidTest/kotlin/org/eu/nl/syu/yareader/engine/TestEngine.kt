@@ -20,10 +20,13 @@ package org.eu.nl.syu.yareader.engine
 
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.nio.ByteBuffer
 import kotlinx.coroutines.runBlocking
 import org.eu.nl.syu.yareader.core.AssetFiles
 import org.eu.nl.syu.yareader.core.AssetResources
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.image.BitmapAllocator
+import org.eu.nl.syu.yareader.image.bitmap
 import org.eu.nl.syu.yareader.image.engineFolders
 import org.eu.nl.syu.yareader.models.DocumentFormat
 
@@ -32,6 +35,11 @@ object TestEngine {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val books = File(context.filesDir, "testbooks").apply { mkdirs() }
+
+    val allocator: PixelAllocator = BitmapAllocator()
+
+    fun pixels(picture: PixelTarget): ByteArray =
+        ByteArray(picture.bitmap.byteCount).also { picture.bitmap.copyPixelsToBuffer(ByteBuffer.wrap(it)) }
 
     fun asset(name: String): ByteArray = instrumentation.context.assets.open(name).use { it.readBytes() }
 

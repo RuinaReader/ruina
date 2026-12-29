@@ -48,6 +48,14 @@ interface ReaderEngine {
 
     fun initFontsFromDir(dir: String): Boolean
 
+    /**
+     * Adds the fonts that the system knows, except those whose names the engine has already. Pages would otherwise break
+     * elsewhere than on other devices. On Android the engine finds them by itself.
+     *
+     * @return false if there are none, or the engine can't do that
+     */
+    fun addSystemFonts(): Boolean = false
+
     fun getFontFaceList(): Array<String>
 
     fun getFontFaceListFiltered(family: EngineFontFamily, langTag: String): Array<String>

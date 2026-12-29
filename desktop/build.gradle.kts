@@ -12,7 +12,19 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
+// What is installed with the program, see ProgramFiles
+val programFiles = mapOf(
+    "ruina.resources" to rootProject.file("app/src/main/assets"),
+    // Made by tools/engine-build/build-desktop.sh
+    "ruina.engine" to rootProject.file("native-libs/desktop/linux-x86_64/libcrengine_ng_jni.so")
+)
+
 kotlin {
+    // Tests that :app has too
+    sourceSets.test {
+        kotlin.srcDir(rootProject.file("app/src/engineTest/kotlin"))
+        resources.srcDir(rootProject.file("app/src/androidTest/assets"))
+    }
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget("25")
     }
@@ -26,6 +38,7 @@ application {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":engine"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.sqlite.bundled.jvm)
 
@@ -37,6 +50,11 @@ dependencies {
     testImplementation(libs.junit)
 }
 
+tasks.named<JavaExec>("run") {
+    systemProperties(programFiles)
+}
+
 tasks.test {
+    systemProperties(programFiles)
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }

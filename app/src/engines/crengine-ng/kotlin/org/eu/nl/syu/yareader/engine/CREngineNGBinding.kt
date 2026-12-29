@@ -100,6 +100,8 @@ class CREngineNGBinding : ReaderEngine {
         }
     }
 
+    override fun addSystemFonts(): Boolean = synchronized(mSyncObject) { registerSystemFonts_native(getFontFaceList_native()) }
+
     override fun getFontFaceList(): Array<String> {
         synchronized(mSyncObject) {
             return getFontFaceList_native()
@@ -244,6 +246,9 @@ class CREngineNGBinding : ReaderEngine {
         setLogLevel_native(level)
     }
 
+    /** @param exceptFaces names of fonts that are known already */
+    private external fun registerSystemFonts_native(exceptFaces: Array<String>): Boolean
+
     private external fun engineInit_native(logLevel: Int, systemFontDir: String?)
     private external fun engineCleanup_native()
     private external fun setLogLevel_native(level: Int)
@@ -289,10 +294,10 @@ class CREngineNGBinding : ReaderEngine {
         private val mSyncObject: Any = Any()
 
         /**
-         * Where the system has its fonts; null to use only those of the app. Tests need that: otherwise the
-         * layout would depend on the device. Read when the engine is made.
+         * Where the system has its fonts; null to use only those of the app, or where the system is asked instead
+         * ([addSystemFonts]). Tests need that: otherwise the layout would depend on the device. Read when the engine is made.
          */
-        var systemFontDir: String? = "/system/fonts/"
+        var systemFontDir: String? = "/system/fonts/".takeIf { File(it).isDirectory }
 
         // See <crengine-ng>/include/lvrend.h
         const val BLOCK_RENDERING_FLAGS_LEGACY = 0
@@ -426,7 +431,7 @@ class CREngineNGBinding : ReaderEngine {
         private external fun getHumanReadableLocaleName_native(langTag: String): String
 
         init {
-            System.loadLibrary("crengine_ng_jni")
+            libraryFile?.let { System.load(it.absolutePath) } ?: System.loadLibrary("crengine_ng_jni")
             DOM_VERSION_CURRENT = getDOMVersionCurrent_native()
         }
     }

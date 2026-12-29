@@ -62,6 +62,13 @@ interface ReaderEngineProvider {
     fun getHumanReadableLocaleName(langTag: String): String
 }
 
+/**
+ * Where the native library of the engine is. Set before the engine is used for the first time. Null where the system finds it
+ * by its name, as Android does.
+ */
+@Volatile
+var libraryFile: java.io.File? = null
+
 /** The engine in use. It is set once at the start of the app, so that shared code doesn't depend on an engine's sources. */
 object ReaderEngines {
     lateinit var active: ReaderEngineProvider

@@ -18,13 +18,10 @@
 
 package org.eu.nl.syu.yareader.engine
 
-import android.graphics.Bitmap
 import java.io.File
-import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.Properties
 import kotlin.math.roundToInt
-import org.eu.nl.syu.yareader.image.BitmapTarget
 import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.library.updateBookInfo
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -39,6 +36,8 @@ import org.junit.runners.Parameterized
 /**
  * Do pages still begin and end where they did? The expected ones were made on 28 December 2026 on a phone, and are the
  * same on Linux: `ruina-phase0/layout/REPORT.md`. Only the fonts of the app are used, so they don't depend on the device.
+ *
+ * This file is a part of the tests of both `:app` and `:desktop`.
  *
  * If a change of the layout is wanted, the files in `assets/layout` have to be made anew.
  */
@@ -72,12 +71,11 @@ class LayoutTest(private val name: String, private val options: Map<String, Stri
     }
 
     private fun pixels(): List<String> = open().use { book ->
-        val bitmap = Bitmap.createBitmap(book.width, book.height, Bitmap.Config.ARGB_8888)
+        val picture = TestEngine.allocator.allocate(book.width, book.height)!!
         options.getValue("pixels").split(",").map { page ->
             book.goTo(page.toInt())
-            check(book.document.renderPage(BitmapTarget(bitmap)))
-            val bytes = ByteArray(bitmap.byteCount).also { bitmap.copyPixelsToBuffer(ByteBuffer.wrap(it)) }
-            "page $page ${sha256(bytes)}"
+            check(book.document.renderPage(picture))
+            "page $page ${sha256(TestEngine.pixels(picture))}"
         }
     }
 
