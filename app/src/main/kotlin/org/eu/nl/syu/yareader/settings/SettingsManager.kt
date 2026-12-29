@@ -173,6 +173,9 @@ class SettingsManager(var context: Context) {
     enum class ThemeColor(val code: String, val nameResId: Int) {
         /** From the cover of the book that is being read */
         BOOK("book", R.string.book_colors),
+
+        /** From the icon of the app */
+        ICON("icon", R.string.icon_colors),
         DYNAMIC("dynamic", R.string.dynamic_colors),
         DEFAULT("default", R.string.default_colors),
         CUSTOM("custom", R.string.custom_colors)
@@ -287,7 +290,10 @@ class SettingsManager(var context: Context) {
 
     private fun loadSettings() {
         val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val isNew = appPrefs.all.isEmpty()
         SettingsPrefs.migrateSharedPreferences(appPrefs)
+        // Only who is new begins with the colours of the icon; nobody else finds the app in other colours
+        if (isNew) appPrefs.edit { putString(PropNames.App.THEME_COLOR, ThemeColor.ICON.code) }
         if (!appPrefs.contains(SettingsPrefs.PREF_KEY_BOOK_COLORS_OFFERED)) {
             // The system colours used to be what you got without choosing: start with those of the book, once
             val current = appPrefs.getString(PropNames.App.THEME_COLOR, null)
@@ -638,6 +644,7 @@ class SettingsManager(var context: Context) {
             arrayOf(Theme.LIGHT, Theme.DARK)
 
         val SUPPORTED_THEME_COLORS = listOfNotNull(
+            ThemeColor.ICON,
             ThemeColor.BOOK,
             // The system has colours of its own since Android 12
             ThemeColor.DYNAMIC.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },

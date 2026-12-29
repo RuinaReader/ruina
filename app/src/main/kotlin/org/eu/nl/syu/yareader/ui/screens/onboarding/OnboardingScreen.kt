@@ -120,11 +120,11 @@ import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.components.RuinaBanner
-import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.TapActionsEditor
 import org.eu.nl.syu.yareader.ui.screens.settings.ThemeSamples
+import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 private data class LegacyBackupItem(
@@ -544,7 +544,7 @@ private fun Step(
             contentAlignment = Alignment.Center
         ) {
             if (banner != null) Box(Modifier.padding(top = statusBar)) { banner() }
-            else Endpaper(BookColors.HOUSE.marble, 2f, modifier = Modifier.matchParentSize())
+            else Endpaper(LocalMarble.current, 2f, modifier = Modifier.matchParentSize())
         }
         Column(
             modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(start = 28.dp, top = 12.dp, end = 28.dp),

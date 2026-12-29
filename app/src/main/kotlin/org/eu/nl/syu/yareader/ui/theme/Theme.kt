@@ -219,7 +219,7 @@ fun RuinaTheme(
     }
 
     val context = LocalContext.current
-    val colorScheme = remember(themeColorCode, customSeedHex, bookTint, isDarkTheme, context) {
+    val colorScheme = remember(themeColorCode, customSeedHex, bookTint, appIcon, isDarkTheme, context) {
         when (themeColorCode) {
             SettingsManager.ThemeColor.DYNAMIC.code -> when {
                 // Before Android 12 the system has no colours to offer
@@ -238,8 +238,13 @@ fun RuinaTheme(
             }
 
             SettingsManager.ThemeColor.DEFAULT.code -> bookColorScheme(HouseTint, isDarkTheme)
+            SettingsManager.ThemeColor.ICON.code -> bookColorScheme(IconColors.of(appIcon).tint, isDarkTheme)
             else -> bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
         }
+    }
+
+    val marble = remember(colorScheme, themeColorCode, appIcon) {
+        if (themeColorCode == SettingsManager.ThemeColor.ICON.code) IconColors.of(appIcon).marble else colorScheme.marble()
     }
 
     val view = LocalView.current
@@ -254,7 +259,7 @@ fun RuinaTheme(
         }
     }
 
-    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme, LocalAppIcon provides appIcon) {
+    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme, LocalAppIcon provides appIcon, LocalMarble provides marble) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

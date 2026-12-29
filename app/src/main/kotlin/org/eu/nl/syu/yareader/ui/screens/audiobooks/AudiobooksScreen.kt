@@ -78,7 +78,6 @@ import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.effectiveDisplayName
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.playback.AudioPlayer
-import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.tape.CASE_RATIO
 import org.eu.nl.syu.yareader.ui.components.tape.Cassette
@@ -88,6 +87,7 @@ import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 import kotlin.math.roundToInt
 
 /** The shelf with the cassettes, and on top the one that is heard now. */
@@ -261,7 +261,7 @@ private fun ShelfTape(book: AudiobookInfo, isWide: Boolean, onClick: () -> Unit)
 @Composable
 private fun NoAudiobooks(isScanning: Boolean, onLookAgain: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Endpaper(BookColors.HOUSE.marble, 2f, strength = .3f, modifier = Modifier.matchParentSize())
+        Endpaper(LocalMarble.current, 2f, strength = .3f, modifier = Modifier.matchParentSize())
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Cassette(null, stringResource(R.string.audio_empty_tape), "", heard = { 0f }, isPlaying = isScanning, modifier = Modifier.width(250.dp))
             Text(

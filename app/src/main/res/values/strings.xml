@@ -860,6 +860,7 @@
         <item>past the last of the trees,</item>
         <item>somebody had left a light on.</item>
     </string-array>
+    <string name="icon_colors">Match the app icon</string>
     <string name="book_colors">From your book</string>
     <string name="opening_animation">Opening animation</string>
     <string name="opening_animation_all">Story and books</string>

@@ -54,13 +54,13 @@ import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
-import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.library.Bookplate
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
+import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 
 /** The page with the small print, behind the bookplate. */
 @Composable
@@ -80,7 +80,7 @@ fun AboutScreen(
             val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(modifier = Modifier.fillMaxWidth().height(300.dp + statusBar), contentAlignment = Alignment.Center) {
                 Endpaper(
-                    BookColors.HOUSE.marble, 2f,
+                    LocalMarble.current, 2f,
                     strength = if (LocalIsDarkTheme.current) .55f else .8f,
                     modifier = Modifier.matchParentSize()
                 )

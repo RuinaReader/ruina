@@ -92,7 +92,6 @@ import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.components.book.MarbledPaper
 import org.eu.nl.syu.yareader.ui.components.book.StandingBook
@@ -106,6 +105,7 @@ import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncStatus
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
+import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -543,7 +543,7 @@ private fun readingTime(duration: Long): String {
 @Composable
 private fun NoCurrentBook(hasBooks: Boolean, side: Dp, onShowBooks: () -> Unit, onOpenImport: () -> Unit) {
     Box {
-        Endpaper(BookColors.HOUSE.marble, 2f, strength = .3f, modifier = Modifier.matchParentSize())
+        Endpaper(LocalMarble.current, 2f, strength = .3f, modifier = Modifier.matchParentSize())
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = 64.dp),
             horizontalAlignment = Alignment.CenterHorizontally

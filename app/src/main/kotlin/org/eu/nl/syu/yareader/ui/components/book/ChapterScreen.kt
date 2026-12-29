@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
+import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 
 /** The space beside the text of a chapter. What goes from edge to edge brings its own. */
 internal val CHAPTER_MARGIN = 28.dp
@@ -89,7 +90,7 @@ internal fun ChapterScreen(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     showIncognitoStrip: Boolean = false,
-    marble: IntArray? = BookColors.HOUSE.marble,
+    marble: IntArray? = LocalMarble.current,
     seed: Float = 2f,
     state: LazyListState = rememberLazyListState(),
     bar: (@Composable () -> Unit)? = null,
