@@ -56,7 +56,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -76,7 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.LocalAppIcon
+import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.core.animationsEnabled
 import org.eu.nl.syu.yareader.sync.direct.DirectSync
 import org.eu.nl.syu.yareader.ui.theme.Literata
@@ -90,7 +89,7 @@ import kotlin.math.sin
 internal enum class Tie { Same, Behind, Disagree }
 
 /** @property note one short line below the name. */
-internal data class MappedDevice(val id: String, val name: String, val note: String, val isTablet: Boolean)
+internal data class MappedDevice(val id: String, val name: String, val note: String, val isTablet: Boolean, val icon: AppIcon)
 
 /**
  * The user's devices and how they stand to each other. Two are next to each other, three in a triangle, more in a circle.
@@ -101,11 +100,12 @@ internal data class MappedDevice(val id: String, val name: String, val note: Str
 @Composable
 internal fun DeviceMap(devices: List<MappedDevice>, tie: (String, String) -> Tie, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val line = MaterialTheme.colorScheme.primary
+    val broken = MaterialTheme.colorScheme.error
     BoxWithConstraints(modifier.fillMaxWidth().height(heightFor(devices.size))) {
         val places = remember(devices.size, maxWidth) { placesFor(devices.size, minOf(maxWidth, 460.dp), maxWidth) }
         Canvas(Modifier.fillMaxSize()) {
             for (a in devices.indices) for (b in a + 1 until devices.size)
-                drawTie(places[a].toPx(this), devices[a], places[b].toPx(this), devices[b], tie(devices[a].id, devices[b].id), line)
+                drawTie(places[a].toPx(this), devices[a], places[b].toPx(this), devices[b], tie(devices[a].id, devices[b].id), line, broken)
         }
         WalkingBook { passage ->
             val there = devices.indexOfFirst { it.id == passage.device }
@@ -151,7 +151,7 @@ private fun placesFor(count: Int, width: Dp, whole: Dp): List<DpOffset> {
 
 private fun DpOffset.toPx(scope: DrawScope) = with(scope) { Offset(x.toPx(), y.toPx()) }
 
-private fun DrawScope.drawTie(from: Offset, one: MappedDevice, to: Offset, other: MappedDevice, tie: Tie, color: Color) {
+private fun DrawScope.drawTie(from: Offset, one: MappedDevice, to: Offset, other: MappedDevice, tie: Tie, color: Color, broken: Color) {
     val length = hypot(to.x - from.x, to.y - from.y)
     // How far the line stays away from the middle of a device, so that it begins at the same distance from every edge
     fun edge(device: MappedDevice): Float {
@@ -170,42 +170,39 @@ private fun DrawScope.drawTie(from: Offset, one: MappedDevice, to: Offset, other
         Tie.Same -> drawLine(color, start, end, width, StrokeCap.Round)
         Tie.Behind -> drawLine(color, start, end, width, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(.1f, 7.dp.toPx())))
         Tie.Disagree -> {
-            val gap = 15.dp.toPx()
-            drawLine(color, start, at(middle - gap), width, StrokeCap.Round)
-            drawLine(color, at(middle + gap), end, width, StrokeCap.Round)
-            drawStar(at(middle), 13.dp.toPx(), color)
+            val gap = 17.dp.toPx()
+            val along = (to - from) / length
+            val across = Offset(-along.y, along.x)
+            // The two ends have come apart, and what was between them lies around as crumbs
+            for ((edge, side) in listOf(start to -1f, end to 1f)) {
+                val torn = at(middle + side * gap)
+                val bend = at(middle + side * (gap + 9.dp.toPx()))
+                drawLine(broken, edge, bend, width * 1.5f, StrokeCap.Round)
+                drawLine(broken, bend, torn + across * (side * 6.dp.toPx()), width * 1.5f, StrokeCap.Round)
+            }
+            for ((x, y, turn) in listOf(Triple(-8f, 5f, 12f), Triple(0f, -2f, 40f), Triple(8f, -6f, 68f))) {
+                val at = at(middle + x.dp.toPx()) + across * y.dp.toPx()
+                val side = 5.dp.toPx()
+                rotate(turn, at) { drawRect(broken, at - Offset(side / 2, side / 2), Size(side, side)) }
+            }
         }
     }
 }
 
-/** The one of the icon, more or less. */
-private fun DrawScope.drawStar(middle: Offset, size: Float, color: Color) = rotate(-22f, middle) {
-    val path = Path().apply {
-        moveTo(middle.x, middle.y - size * 1.25f)
-        quadraticTo(middle.x + size * .18f, middle.y - size * .18f, middle.x + size, middle.y)
-        quadraticTo(middle.x + size * .18f, middle.y + size * .18f, middle.x, middle.y + size * 1.25f)
-        quadraticTo(middle.x - size * .18f, middle.y + size * .18f, middle.x - size, middle.y)
-        quadraticTo(middle.x - size * .18f, middle.y - size * .18f, middle.x, middle.y - size * 1.25f)
-        close()
-    }
-    drawPath(path, color)
-}
-
 @Composable
 private fun DeviceShape(device: MappedDevice, modifier: Modifier) {
-    val icon = LocalAppIcon.current
     Box(modifier, contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(if (device.isTablet) 9.dp else 11.dp)
         Box(
             Modifier
                 .size(device.size)
                 .clip(shape)
-                .background(colorResource(icon.background))
+                .background(colorResource(device.icon.background))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
             contentAlignment = Alignment.Center
         ) {
             // The drawing has the empty edge of an icon around it
-            Image(painterResource(icon.mark), contentDescription = null, modifier = Modifier.requiredSize(if (device.isTablet) 86.dp else 60.dp))
+            Image(painterResource(device.icon.mark), contentDescription = null, modifier = Modifier.requiredSize(if (device.isTablet) 86.dp else 60.dp))
         }
     }
 }

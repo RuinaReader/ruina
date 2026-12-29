@@ -23,32 +23,45 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 internal class Choice(
-    val label: String, val color: Color, val textColor: Color, val isEnabled: Boolean = true, val onClick: () -> Unit
+    val label: String, val color: Color, val textColor: Color, val isEnabled: Boolean = true, val icon: ImageVector? = null, val onClick: () -> Unit
 )
 
 /**
  * The answers of a dialog as one block, below each other. For three or more: two fit next to each other as usual.
  *
  * What does nothing belongs at the bottom, where it is hit by accident most easily, and never what can't be undone.
+ *
+ * @param head what the choices are about, as the first part of the block.
  */
 @Composable
-internal fun ChoiceBlock(vararg choices: Choice) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+internal fun ChoiceBlock(vararg choices: Choice, modifier: Modifier = Modifier, head: (@Composable () -> Unit)? = null) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (head != null) Surface(
+            shape = RoundedCornerShape(topStart = OUTER, topEnd = OUTER, bottomStart = INNER, bottomEnd = INNER),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            modifier = Modifier.fillMaxWidth(),
+            content = head
+        )
         choices.forEachIndexed { index, choice ->
-            val top = if (index == 0) OUTER else INNER
+            val top = if (index == 0 && head == null) OUTER else INNER
             val bottom = if (index == choices.lastIndex) OUTER else INNER
             Button(
                 onClick = choice.onClick,
@@ -58,6 +71,7 @@ internal fun ChoiceBlock(vararg choices: Choice) {
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
             ) {
+                if (choice.icon != null) Icon(choice.icon, contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(20.dp))
                 Text(
                     text = choice.label,
                     style = MaterialTheme.typography.titleMedium,

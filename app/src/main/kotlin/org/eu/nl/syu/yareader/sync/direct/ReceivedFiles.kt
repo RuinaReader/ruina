@@ -56,7 +56,7 @@ class ReceivedFiles(private val folder: File, private val ownDevice: () -> Strin
     private val known = HashMap<String, Known>()
 
     private fun own(): List<SyncStore.Entry> = folder.listFiles { file -> file.isFile && isOurs(file.name) }.orEmpty()
-        .map { file -> SyncStore.Entry(file.name, "${file.lastModified()}:${file.length()}") { file.inputStream() } }
+        .map { file -> SyncStore.Entry(file.name, "${file.lastModified()}:${file.length()}", isShared = false) { file.inputStream() } }
 
     /** The shared folder and what is here as if they were one, each file in its newest version. */
     inner class Store(private val shared: SyncStore?) : SyncStore {
@@ -69,7 +69,7 @@ class ReceivedFiles(private val folder: File, private val ownDevice: () -> Strin
             val byName = here.associateByTo(LinkedHashMap()) { it.name }
             for (entry in there) {
                 val other = byName[entry.name]
-                if (other == null || !entry.isStatus || stampOf(entry, "shared") >= stampOf(other, "here")) byName[entry.name] = entry
+                byName[entry.name] = if (other == null || !entry.isStatus || stampOf(entry, "shared") >= stampOf(other, "here")) entry else other.shared()
             }
             return byName.values.toList()
         }

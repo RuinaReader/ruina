@@ -122,6 +122,8 @@ data class DeviceState(
     val revision: Long = 0L,
     /** What to draw for it: "phone" or "tablet". */
     val kind: String? = null,
+    /** The code of the app icon that is chosen there. */
+    val icon: String? = null,
     /** By fingerprint. */
     val books: Map<String, BookState> = emptyMap(),
     /** The icons of series, by name; null for one that has been taken away. */

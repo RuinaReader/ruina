@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader.sync.direct
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -88,7 +89,7 @@ class DirectTest {
     private val seed = Pairing.random(PairingCode.SEED_SIZE)
     private val code = PairingCode(Address("ab".repeat(32)), seed)
 
-    private fun test(block: suspend () -> Unit) = runBlocking { withTimeout(20_000) { withContext(Dispatchers.Default) { block() } } }
+    private fun test(block: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(20_000) { withContext(Dispatchers.Default) { block() } } }
 
     private suspend fun seal(a: Pipe, b: Pipe, ofA: ByteArray = secret, ofB: ByteArray = secret, purposeB: String = "test") = coroutineScope {
         val one = async { SealedPipe.open(a, ofA, "test", isCaller = true) }
@@ -309,6 +310,35 @@ class DirectTest {
             until("the news arrive") { two.revision(x) == 2L }
             until("a picture that isn't used any more goes") { name !in two.names() }
         }
+    }
+
+    @Test
+    fun whatCameBeforeTheConnectionBrokeIsUsed() = test {
+        val one = End(x)
+        val two = End(y)
+        one.files.store.write("$x.json", state(x, 1))
+        one.files.store.write("$z.json", state(z, 1))
+        val (lineA, lineB) = Line.pair()
+        val (a, b) = seal(lineA, lineB)
+        var given = 0
+        val breaking = object : SharedFiles by one.files {
+            override fun read(name: String): ByteArray? = if (given++ == 0) one.files.read(name) else throw IOException("gone")
+        }
+        val reported = ArrayList<SharedFile>()
+        val giving = launch {
+            try {
+                PeerTalk(a, breaking, onReceived = {}).run(one.changes)
+            } catch (_: IOException) {
+                a.close()
+            }
+        }
+        try {
+            PeerTalk(b, two.files, onReceived = { reported += it }).run(two.changes)
+        } catch (_: IOException) {
+        }
+        giving.join()
+        assertEquals("one file has arrived", 1, two.names().size)
+        assertEquals("and it is known", two.names(), reported.map { it.name }.toSet())
     }
 
     @Test

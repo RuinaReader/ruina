@@ -18,10 +18,12 @@
 
 package org.eu.nl.syu.yareader.sync.direct
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -110,8 +112,22 @@ class PeerTalk(
 
     private suspend fun receive() {
         val offered = ArrayList<SharedFile>()
-        var expected = emptySet<String>()
         val received = ArrayList<SharedFile>()
+        suspend fun report() {
+            if (received.isEmpty()) return
+            onReceived(received.toList())
+            received.clear()
+        }
+        try {
+            receive(offered, received, ::report)
+        } finally {
+            // What came before the connection broke isn't offered again
+            withContext(NonCancellable) { report() }
+        }
+    }
+
+    private suspend fun receive(offered: MutableList<SharedFile>, received: MutableList<SharedFile>, report: suspend () -> Unit) {
+        var expected = emptySet<String>()
         while (true) {
             val message = pipe.receive()
             if (message.isEmpty()) throw IOException("an empty message")
@@ -124,7 +140,10 @@ class PeerTalk(
                             val wanted = offered.filter { it.size in 0..MAX_SIZE && files.isWanted(it) }
                             offered.clear()
                             expected = wanted.mapTo(HashSet()) { it.name }
-                            if (wanted.isEmpty()) onSettled()
+                            if (wanted.isEmpty()) {
+                                report()
+                                onSettled()
+                            }
                             else wanted.chunked(ITEMS_IN_PART).forEach { part -> tasks.trySend(Task.Ask(part.map { it.name })) }
                         }
                     }
@@ -140,8 +159,7 @@ class PeerTalk(
                         }
                         expected = expected - file.name
                         if (expected.isEmpty() && received.isNotEmpty()) {
-                            onReceived(received.toList())
-                            received.clear()
+                            report()
                             onSettled()
                         }
                     }

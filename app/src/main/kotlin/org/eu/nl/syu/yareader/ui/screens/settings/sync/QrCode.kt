@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -50,6 +51,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -88,8 +90,8 @@ internal fun QrCode(text: String, description: String, modifier: Modifier = Modi
     BoxWithConstraints(
         modifier
             .aspectRatio(1f)
-            .background(Color.White, RoundedCornerShape(28.dp))
-            .padding(24.dp)
+            .background(Color.White, RoundedCornerShape(16.dp))
+            .padding(20.dp)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
@@ -161,12 +163,13 @@ private const val EYE = 7
 private val GOLD = Color(0xFF7A5A17)
 private val INK = Color(0xFF1B2438)
 
-/** What the camera sees, until there is a code in it. */
+/** What the camera sees, until there is a code in it. The corners say where to hold it. */
 @Composable
-internal fun CodeScanner(modifier: Modifier = Modifier, onRead: (String) -> Unit) {
+internal fun CodeScanner(modifier: Modifier = Modifier, onBroken: () -> Unit = {}, onRead: (String) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val read by rememberUpdatedState(onRead)
+    val broken by rememberUpdatedState(onBroken)
     val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
     DisposableEffect(owner) {
         val worker = Executors.newSingleThreadExecutor()
@@ -184,6 +187,7 @@ internal fun CodeScanner(modifier: Modifier = Modifier, onRead: (String) -> Unit
                 future.get().bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             } catch (e: Exception) {
                 SRLog.create("scanner").error("the camera can't be used", e)
+                broken()
             }
         }, main)
         onDispose {
@@ -192,7 +196,26 @@ internal fun CodeScanner(modifier: Modifier = Modifier, onRead: (String) -> Unit
             worker.shutdown()
         }
     }
-    AndroidView(factory = { view }, modifier = modifier)
+    Box(modifier.clipToBounds()) {
+        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+        Canvas(Modifier.fillMaxSize()) { drawFrame() }
+    }
+}
+
+private fun DrawScope.drawFrame() {
+    val gap = size.width * .14f
+    val arm = size.width * .13f
+    val round = 14.dp.toPx()
+    val frame = Path()
+    for ((x, right) in listOf(gap to 1f, size.width - gap to -1f)) for ((y, down) in listOf(gap to 1f, size.height - gap to -1f)) {
+        frame.moveTo(x, y + arm * down)
+        frame.lineTo(x, y + round * down)
+        frame.quadraticTo(x, y, x + round * right, y)
+        frame.lineTo(x + arm * right, y)
+    }
+    // Light on dark, so that it can be seen on everything
+    drawPath(frame, Color.Black.copy(alpha = .45f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(frame, Color.White, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
 }
 
 internal class CodeReader {

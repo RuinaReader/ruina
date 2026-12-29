@@ -59,6 +59,7 @@ import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.direct.DirectSync
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.library.normalizeSeriesName
@@ -76,9 +77,14 @@ import java.util.UUID
 object DeviceSync {
     /**
      * @property isTooNew it has a newer version of the app, whose file can't be read here.
+     * @property isShared its file is in the shared folder, and has not only come through a direct connection.
+     * @property icon the code of the app icon that is chosen there.
      * @property same the devices that know the same as this one about all the books they share.
      */
-    data class Device(val id: String, val name: String, val updatedAt: Long, val isTooNew: Boolean, val kind: String? = null, val same: Set<String> = emptySet())
+    data class Device(val id: String, val name: String, val updatedAt: Long, val isTooNew: Boolean, val kind: String? = null, val icon: String? = null, val same: Set<String> = emptySet(), val isShared: Boolean = true, val books: Shares = Shares())
+
+    /** How many books two devices have in common, and how many only one of them has. */
+    data class Shares(val both: Int = 0, val onlyHere: Int = 0, val onlyThere: Int = 0)
 
     /** What one device says about a book. */
     data class Version(val deviceId: String, val deviceName: String, val isHere: Boolean, val book: BookState)
@@ -123,7 +129,9 @@ object DeviceSync {
         val isUnshared: Boolean = false,
         val icons: IconMemory = IconMemory(),
         /** How often this device has written its file. */
-        val revision: Long = 0L
+        val revision: Long = 0L,
+        /** The icon that the other devices show for this one. */
+        val icon: String? = null
     )
 
     private class Answer(val fingerprint: String, val deviceId: String)
@@ -353,7 +361,7 @@ object DeviceSync {
                     val seen = files.filter { !it.name.startsWith(before.device) }.sortedBy { it.name }.joinToString("|") { "${it.name}:${it.stamp}" }
                     val hasOwnFile = files.any { it.name == fileName(before.device) }
                     // The questions are not kept, so the first look after the start is always a complete one
-                    val isKnown = onlyIfNews && hasOwnFile && !before.isUnshared && seen == before.seen && _state.value.lastRun != 0L
+                    val isKnown = onlyIfNews && hasOwnFile && !before.isUnshared && seen == before.seen && iconOf(context) == before.icon && _state.value.lastRun != 0L
                     if (!isKnown) {
                         if (database.awaitDatabaseReady() is DatabaseStartupResult.Ready)
                             exchange(context, store, files, seen, before, database, answers, isForced || !hasOwnFile)
@@ -400,7 +408,7 @@ object DeviceSync {
                 val text = file.read() ?: continue
                 val device = SyncJson.decodeFromString<DeviceHeader>(text)
                 val isTooNew = device.format > DeviceState.FORMAT
-                devices.add(Device(device.device, device.name, device.updatedAt, isTooNew))
+                devices.add(Device(device.device, device.name, device.updatedAt, isTooNew, isShared = file.isShared))
                 if (!isTooNew) others.add(SyncJson.decodeFromString<DeviceState>(text))
             } catch (e: IllegalArgumentException) {
                 // It may have been caught while it was being written; the next change of it brings us back
@@ -557,14 +565,15 @@ object DeviceSync {
             changed += iconExchange.changed
         }
 
-        val isNews = isForced || before.isUnshared || known != before.books || iconMemory.shared != before.icons.shared
-        val memory = before.copy(books = known, records = records, seen = seen, lastRun = now, isUnshared = isNews, icons = iconMemory)
+        val icon = iconOf(context)
+        val isNews = isForced || before.isUnshared || known != before.books || iconMemory.shared != before.icons.shared || icon != before.icon
+        val memory = before.copy(books = known, records = records, seen = seen, lastRun = now, isUnshared = isNews, icons = iconMemory, icon = icon)
         // First what is remembered: a file that is ahead of it would look like a change made by nobody
         keep(context, memory)
         iconExchange.writePictures(iconMemory)
         if (isNews) {
             val revision = memory.revision + 1
-            val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, revision = revision, kind = kindOf(context), books = known, series = iconMemory.shared)
+            val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, revision = revision, kind = kindOf(context), icon = icon, books = known, series = iconMemory.shared)
             store.write(own, SyncJson.encodeToString(DeviceState.serializer(), state).toByteArray())
             keep(context, memory.copy(isUnshared = false, revision = revision))
             DirectSync.onStatusWritten()
@@ -575,16 +584,31 @@ object DeviceSync {
         val all = others.associateBy({ it.device }, { it.books }) + (before.device to known)
         val described = devices.map { device ->
             val own = all[device.id] ?: return@map device
-            device.copy(kind = others.firstOrNull { it.device == device.id }?.kind, same = all.filter { (id, books) -> id != device.id && isSame(own, books) }.keys)
+            val state = others.firstOrNull { it.device == device.id }
+            device.copy(
+                kind = state?.kind, icon = state?.icon, same = all.filter { (id, books) -> id != device.id && isSame(own, books) }.keys,
+                books = shares(known, own)
+            )
         }
         _state.update { it.copy(devices = described.sortedBy { device -> device.name.lowercase() }, books = bookList.size, questions = questions, lastRun = now) }
         if (changed > 0) _libraryChanges.tryEmit(Unit)
     }
 
+    /** A book that only one of them has makes no difference: the files of books don't go everywhere by themselves. */
     private fun isSame(a: Map<String, BookState>, b: Map<String, BookState>): Boolean = a.all { (fingerprint, book) ->
         val other = b[fingerprint] ?: return@all true
-        SyncMerge.knowsAll(other, book) && SyncMerge.knowsAll(book, other)
+        book.removed.value || other.removed.value || SyncMerge.knowsAll(other, book) && SyncMerge.knowsAll(book, other)
     }
+
+    private fun shares(here: Map<String, BookState>, there: Map<String, BookState>): Shares {
+        val mine = here.filterValues { !it.removed.value }.keys
+        val theirs = there.filterValues { !it.removed.value }.keys
+        val both = mine.count { it in theirs }
+        return Shares(both, mine.size - both, theirs.size - both)
+    }
+
+    private fun iconOf(context: Context): String? =
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(PropNames.App.APP_ICON, null)?.ifEmpty { null }
 
     private fun kindOf(context: Context) = if (context.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"
 

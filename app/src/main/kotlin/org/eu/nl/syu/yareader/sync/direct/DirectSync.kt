@@ -370,7 +370,8 @@ object DirectSync {
             // Only one of the two calls at first. Otherwise there would often be two connections
             if (carrier.address.key > peer.key) delay(if (pause == 0) 4_000 else 1_000)
             if (connections[id] == null) {
-                setLink(id, Link.Connecting)
+                // It goes on trying for as long as the app is open, but that is no news
+                if (pause == 0) setLink(id, Link.Connecting)
                 try {
                     val nearby = listOfNotNull(found[peer.key.take(Nearby.KEY_LENGTH)]) + peer.nearby
                     val pipe = carrier.connect(peer.address.copy(nearby = nearby.distinct(), meetingPoint = peer.meetingPoint.takeIf { memory?.onlyNearby != true }))

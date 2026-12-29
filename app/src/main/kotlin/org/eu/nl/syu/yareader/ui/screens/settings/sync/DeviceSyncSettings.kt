@@ -22,20 +22,18 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,19 +44,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.eu.nl.syu.yareader.AppIcon
+import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.sync.direct.DirectSync
+import org.eu.nl.syu.yareader.ui.components.Choice
+import org.eu.nl.syu.yareader.ui.components.ChoiceBlock
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
@@ -108,24 +115,21 @@ internal fun DeviceSyncSettings(
         } else {
             item {
                 if (others.isEmpty()) Explanation(stringResource(R.string.device_sync_description))
-                else {
-                    val here = MappedDevice(state.id, state.name, stringResource(R.string.device_sync_this_device), isTablet())
-                    DeviceMap(
-                        listOf(here) + others.map { MappedDevice(it.id, it.name, it.note(), it.isTablet) },
-                        tie = { a, b -> tieOf(state, a, b) },
-                        onOpen = { opened = it },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                Box(Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp)) {
+                    ChoiceBlock(
+                        *actions(state, others.isEmpty(), onShowQuestions, onConnect) { isInOptions = true },
+                        head = if (others.isEmpty()) null else ({
+                            Column(Modifier.padding(vertical = 20.dp)) {
+                                val here = MappedDevice(state.id, state.name, stringResource(R.string.device_sync_this_device), isTablet(), LocalAppIcon.current)
+                                DeviceMap(
+                                    listOf(here) + others.map { MappedDevice(it.id, it.name, it.note(), it.isTablet, it.icon) },
+                                    tie = { a, b -> tieOf(state, a, b) },
+                                    onOpen = { opened = it }
+                                )
+                                Verdict(state, others)
+                            }
+                        })
                     )
-                    Verdict(state, others, onShowQuestions)
-                }
-            }
-            item {
-                Column(Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp)) {
-                    if (DirectSync.isPossible) {
-                        if (others.isEmpty()) Button(onConnect, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.direct_add)) }
-                        else OutlinedButton(onConnect, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.direct_add_another)) }
-                    }
-                    TextButton({ isInOptions = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.device_sync_options)) }
                 }
             }
         }
@@ -139,8 +143,21 @@ internal fun DeviceSyncSettings(
     }
 }
 
+@Composable
+private fun actions(state: DeviceSync.State, isAlone: Boolean, onShowQuestions: () -> Unit, onConnect: () -> Unit, onOptions: () -> Unit): Array<Choice> {
+    val colors = MaterialTheme.colorScheme
+    return listOfNotNull(
+        if (state.questions.isEmpty()) null
+        else Choice(stringResource(R.string.device_sync_decide), colors.error, colors.onError, onClick = onShowQuestions),
+        if (!DirectSync.isPossible) null
+        else if (isAlone) Choice(stringResource(R.string.direct_add), colors.primary, colors.onPrimary, icon = Icons.Outlined.QrCodeScanner, onClick = onConnect)
+        else Choice(stringResource(R.string.direct_add_another), colors.surfaceContainerHighest, colors.onSurface, icon = Icons.Outlined.QrCodeScanner, onClick = onConnect),
+        Choice(stringResource(R.string.device_sync_options), colors.surfaceContainerHighest, colors.onSurface, icon = Icons.Outlined.Tune, onClick = onOptions)
+    ).toTypedArray()
+}
+
 /** A device however it is connected. */
-private class OtherDevice(val id: String, val name: String, val isTablet: Boolean, val link: DirectSync.Link?, val lastMet: Long, val updatedAt: Long, val isTooNew: Boolean)
+private class OtherDevice(val id: String, val name: String, val isTablet: Boolean, val icon: AppIcon, val books: DeviceSync.Shares, val link: DirectSync.Link?, val lastMet: Long, val updatedAt: Long, val isTooNew: Boolean, val isShared: Boolean)
 
 private fun otherDevices(state: DeviceSync.State, direct: DirectSync.State): List<OtherDevice> {
     val known = state.devices.associateBy { it.id }
@@ -148,7 +165,7 @@ private fun otherDevices(state: DeviceSync.State, direct: DirectSync.State): Lis
     return (peers.keys + known.keys.takeIf { state.isEnabled }.orEmpty()).map { id ->
         val file = known[id]
         val peer = peers[id]
-        OtherDevice(id, peer?.name ?: file!!.name, file?.kind == "tablet", peer?.link, peer?.lastMet ?: 0L, file?.updatedAt ?: 0L, file?.isTooNew == true)
+        OtherDevice(id, file?.name ?: peer!!.name, file?.kind == "tablet", AppIcon.of(file?.icon), file?.books ?: DeviceSync.Shares(), peer?.link, peer?.lastMet ?: 0L, file?.updatedAt ?: 0L, file?.isTooNew == true, file?.isShared == true)
     }.sortedBy { it.name.lowercase() }
 }
 
@@ -169,12 +186,12 @@ private fun OtherDevice.note(): String = when (link) {
     DirectSync.Link.Direct, DirectSync.Link.Relayed -> stringResource(R.string.direct_link_direct)
     DirectSync.Link.Connecting -> stringResource(R.string.direct_link_connecting)
     DirectSync.Link.Away -> if (lastMet == 0L) stringResource(R.string.direct_link_never) else stringResource(R.string.direct_link_away, shortTime(lastMet))
-    null -> stringResource(R.string.device_sync_by_syncthing)
+    null -> stringResource(if (isShared) R.string.device_sync_by_syncthing else R.string.device_sync_by_other)
 }
 
 /** The picture in one sentence. */
 @Composable
-private fun Verdict(state: DeviceSync.State, others: List<OtherDevice>, onShowQuestions: () -> Unit) {
+private fun Verdict(state: DeviceSync.State, others: List<OtherDevice>) {
     val problem = state.problem
     val behind = others.filter { tieOf(state, state.id, it.id) == Tie.Behind }
     val tooNew = others.firstOrNull { it.isTooNew }
@@ -184,22 +201,25 @@ private fun Verdict(state: DeviceSync.State, others: List<OtherDevice>, onShowQu
             pluralStringResource(R.plurals.sync_questions_waiting, state.questions.size, state.questions.size) to stringResource(R.string.sync_questions_open)
         tooNew != null -> tooNew.name to stringResource(R.string.device_sync_too_new)
         behind.isNotEmpty() -> stringResource(R.string.device_sync_behind, behind.joinToString { it.name }) to
-            stringResource(if (behind.any { it.link != null }) R.string.device_sync_behind_direct else R.string.device_sync_behind_syncthing)
-        else -> stringResource(R.string.device_sync_same) to pluralStringResource(R.plurals.device_sync_same_books, state.books, state.books)
+            stringResource(
+                when {
+                    behind.any { it.link != null } -> R.string.device_sync_behind_direct
+                    behind.any { it.isShared } -> R.string.device_sync_behind_syncthing
+                    else -> R.string.device_sync_behind_other
+                }
+            )
+        else -> others.minOf { it.books.both }.let { stringResource(R.string.device_sync_same) to pluralStringResource(R.plurals.device_sync_same_books, it, it) }
     }
-    val needsAnswer = problem == null && state.questions.isNotEmpty()
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp),
-        shape = MaterialTheme.shapes.large,
-        color = if (needsAnswer) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = if (needsAnswer) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        enabled = needsAnswer,
-        onClick = onShowQuestions
+    val isWrong = problem != null || state.questions.isNotEmpty()
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontFamily = Literata, fontWeight = FontWeight.SemiBold)
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = .8f))
-        }
+        Text(
+            title, style = MaterialTheme.typography.titleLarge, fontFamily = Literata, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            color = if (isWrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+        )
+        Text(text, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -211,10 +231,15 @@ private fun DeviceDetails(device: OtherDevice, tie: Tie, onClose: () -> Unit) {
     else listOfNotNull(
         when (device.link) {
             DirectSync.Link.Relayed -> stringResource(R.string.direct_link_relayed)
-            null -> stringResource(R.string.device_sync_by_syncthing_long)
+            null -> stringResource(if (device.isShared) R.string.device_sync_by_syncthing_long else R.string.device_sync_by_other_long)
             else -> device.note()
         },
         stringResource(if (tie == Tie.Same) R.string.device_sync_has_same else if (tie == Tie.Behind) R.string.device_sync_has_not_latest else R.string.sync_questions_open),
+        if (device.updatedAt == 0L) null else listOfNotNull(
+            pluralStringResource(R.plurals.device_sync_books_both, device.books.both, device.books.both),
+            if (device.books.onlyHere == 0) null else stringResource(R.string.device_sync_books_here, device.books.onlyHere),
+            if (device.books.onlyThere == 0) null else stringResource(R.string.device_sync_books_there, device.books.onlyThere)
+        ).joinToString(" "),
         if (device.updatedAt > 0) stringResource(R.string.device_sync_last_change, whenText(device.updatedAt)) else null
     )
     AlertDialog(
