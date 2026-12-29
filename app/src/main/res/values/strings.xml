@@ -972,8 +972,8 @@
     <string name="incognito_eye">Show the eye</string>
     <string name="incognito_eye_home">Only on Home</string>
     <string name="incognito_eye_everywhere">Everywhere</string>
-    <string name="incognito_eye_always">Keep the eye there</string>
-    <string name="incognito_eye_always_summary">Tap it to turn incognito mode on or off</string>
+    <string name="incognito_eye_always">Also show the eye when incognito is off</string>
+    <string name="incognito_eye_always_summary">Then you can turn it on with a tap, too</string>
     <string name="incognito_gray">Gray paper</string>
     <string name="incognito_gray_summary">Marbled paper loses its colors in incognito mode</string>
     <string name="bookmark_width">Bookmarks on books</string>
