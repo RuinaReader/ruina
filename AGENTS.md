@@ -226,6 +226,15 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - Routes are in `:ui`, those without values in `LibraryRoutes`. Never rename or move a route class: Android keeps its name when it closes the app to bring it back
 - A question or an error is a `MessageDialog`; a short notice is `AppServices.current.showMessage(text)`
 
+### The reader
+
+- `ReaderSession` in `:core` is everything about the open book: loading, pages, commands, place, selection, bookmarks, reading time. It knows no view; what it shows is in `state`, and it draws on a `PageSurface`. Put logic there, not in a view
+- It is used on the main thread and works on the thread of the engine. Changes of title, series or bookmarks made elsewhere while the book is open have to be told to it (`onBookEdited`, `onSeriesChanged`)
+- `ReaderView` of `:app` shows the pages on Android and has the gestures, keys and the voice. What it wants of the window is in `ReaderHost`: navigation, messages, device
+- `PageMotion` moves a page by the time that has passed. Never move it by a number of pixels per frame, screens differ
+- `ReaderSessionTest` runs with the real engine on both systems
+- Links, pictures and bookmarks in the text answer to a long press
+
 ### Covers and drawing
 
 - `BookCovers` loads covers, `BookLooks` adds colours and page edges. Pictures are `ImageBitmap`; what each system does in its own way is in `Pictures.kt`
