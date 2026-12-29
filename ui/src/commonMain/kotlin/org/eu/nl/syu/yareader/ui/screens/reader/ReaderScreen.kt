@@ -473,7 +473,7 @@ fun ReaderScreen(
             }
             showReaderStyle -> showReaderStyle = false
             showReaderSelection -> onSelectionClose()
-            else -> Unit
+            tapZoneVisible -> readerViewModel.hideTapZoneOverlay()
         }
     }
 
