@@ -19,9 +19,13 @@
 package org.eu.nl.syu.yareader.desktop.window
 
 import androidx.compose.runtime.Composable
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
@@ -36,12 +40,18 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsModel
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsParts
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsSubScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import org.jetbrains.compose.resources.StringResource
 
 /** The settings as the window shows them. A change is there at once: there are no buttons that apply it. */
-class DesktopSettings(private val program: DesktopProgram, private val engine: ReaderEngine, private val main: MainViewModel) : SettingsModel {
+class DesktopSettings(
+    private val program: DesktopProgram, private val engine: ReaderEngine, private val main: MainViewModel,
+    /** @return false if it can't be used */
+    private val useFolder: suspend (String) -> Boolean
+) : SettingsModel {
     override val properties: StateFlow<SRProperties> = main.settings
 
     private val fonts = MutableStateFlow(emptyList<String>())
@@ -59,6 +69,18 @@ class DesktopSettings(private val program: DesktopProgram, private val engine: R
     override fun setSetting(name: String, value: String) {
         main.updateSetting(name, value)
         if (value != "1") FORGOTTEN[name]?.let { program.settings.change(it to null) }
+    }
+
+    private val scope = CoroutineScope(Dispatchers.Main)
+
+    override fun chooseFolder(address: String) {
+        scope.launch { if (useFolder(address)) program.imports.searchLibrary() else program.services.showMessage(textOf(Res.string.folder_not_usable)) }
+    }
+
+    override fun nameOfFolder(address: String): String = File(address).name
+
+    override fun onBooksArrived() {
+        program.imports.searchLibrary()
     }
 
     override fun clearCoverCache() = program.library.withLibrary { library ->
@@ -85,11 +107,17 @@ class DesktopSettings(private val program: DesktopProgram, private val engine: R
     private fun tell(isDone: Boolean, done: StringResource, failed: StringResource) = program.services.showMessage(textOf(if (isDone) done else failed))
 
     /** What Linux doesn't have yet has no entry. */
-    class Parts : SettingsParts {
+    class Parts(private val model: () -> SettingsModel) : SettingsParts {
         override val version: String = System.getProperty("ruina.version").orEmpty()
         override val rescanAudiobooks = null
 
-        override fun page(screen: SettingsSubScreen, showIncognitoStrip: Boolean, onNavigate: (SettingsSubScreen) -> Unit, onBack: () -> Unit): (@Composable () -> Unit)? = null
+        override fun page(screen: SettingsSubScreen, showIncognitoStrip: Boolean, onNavigate: (SettingsSubScreen) -> Unit, onBack: () -> Unit): (@Composable () -> Unit)? = when (screen) {
+            is SettingsSubScreen.DeviceSync -> ({
+                DeviceSyncSettings(model(), showIncognitoStrip, { onNavigate(SettingsSubScreen.SyncQuestions) }, { onNavigate(SettingsSubScreen.ConnectDevice) }, onBack)
+            })
+            is SettingsSubScreen.ConnectDevice -> ({ ConnectDeviceScreen(showIncognitoStrip, onBack) })
+            else -> null
+        }
     }
 
     private companion object {

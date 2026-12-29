@@ -143,6 +143,9 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     private val connections = ConcurrentHashMap<String, Closeable>()
     private val found = ConcurrentHashMap<String, String>()
 
+    /** Which version of this device's own file the others have, while they are connected. */
+    private val reached = ConcurrentHashMap<String, String>()
+
     /** Can still be used. */
     @Volatile
     private var offer: Offer? = null
@@ -186,6 +189,17 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
         keep(memory.copy(peers = memory.peers.filter { it.id != id }))
         connections.remove(id)?.close()
         sync.removeDevice(id)
+    }
+
+    private val ownFile get() = "$ownId.json"
+
+    /** Returns when all devices that are connected have what this one wrote last. */
+    internal suspend fun awaitSent() {
+        while (connections.isNotEmpty()) {
+            val newest = files?.list()?.firstOrNull { it.name == ownFile } ?: return
+            if (connections.keys.all { reached[it] == newest.hash }) return
+            delay(50)
+        }
     }
 
     /** [DeviceSync] has written something new. */
@@ -486,12 +500,16 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
                     },
                     books = delivery ?: openDelivery(platform),
                     onSent = { _passages.tryEmit(Passage(peer.id, isToHere = false)) },
-                    onSettled = { met(peer.id) }
+                    onSettled = { met(peer.id) },
+                    onOffered = { offered -> offered.firstOrNull { it.name == ownFile }?.let { reached[peer.id] = it.hash } }
                 ).run(changes, bookChanges)
                 watch.cancel()
             }
         } finally {
-            if (connections.remove(peer.id, pipe)) setLink(peer.id, Link.Away)
+            if (connections.remove(peer.id, pipe)) {
+                reached.remove(peer.id)
+                setLink(peer.id, Link.Away)
+            }
             // Another device may have what was coming from this one
             bookChanges.tryEmit(Unit)
         }

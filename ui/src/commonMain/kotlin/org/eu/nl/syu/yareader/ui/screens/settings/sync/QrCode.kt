@@ -18,12 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.sync
 
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.ImageProxy
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,14 +30,10 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -51,17 +41,12 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -74,8 +59,6 @@ import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import org.eu.nl.syu.yareader.LocalAppIcon
-import org.eu.nl.syu.yareader.core.SRLog
-import java.util.concurrent.Executors
 import kotlin.math.floor
 
 /**
@@ -162,72 +145,12 @@ private const val EYE = 7
 private val GOLD = Color(0xFF7A5A17)
 private val INK = Color(0xFF1B2438)
 
-/** What the camera sees, until there is a code in it. The corners say where to hold it. */
-@Composable
-internal fun CodeScanner(modifier: Modifier = Modifier, onBroken: () -> Unit = {}, onRead: (String) -> Unit) {
-    val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
-    val read by rememberUpdatedState(onRead)
-    val broken by rememberUpdatedState(onBroken)
-    val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
-    DisposableEffect(owner) {
-        val worker = Executors.newSingleThreadExecutor()
-        val main = ContextCompat.getMainExecutor(context)
-        val future = ProcessCameraProvider.getInstance(context)
-        var isGone = false
-        future.addListener({
-            if (isGone) return@addListener
-            try {
-                val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
-                val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-                val reader = CodeReader()
-                analysis.setAnalyzer(worker) { image -> image.use(reader::read)?.let { text -> main.execute { if (!isGone) read(text) } } }
-                future.get().unbindAll()
-                future.get().bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-            } catch (e: Exception) {
-                SRLog.create("scanner").error("the camera can't be used", e)
-                broken()
-            }
-        }, main)
-        onDispose {
-            isGone = true
-            if (future.isDone) runCatching { future.get().unbindAll() }
-            worker.shutdown()
-        }
-    }
-    Box(modifier.clipToBounds()) {
-        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
-        Canvas(Modifier.fillMaxSize()) { drawFrame() }
-    }
-}
-
-private fun DrawScope.drawFrame() {
-    val gap = size.width * .14f
-    val arm = size.width * .13f
-    val round = 14.dp.toPx()
-    val frame = Path()
-    for ((x, right) in listOf(gap to 1f, size.width - gap to -1f)) for ((y, down) in listOf(gap to 1f, size.height - gap to -1f)) {
-        frame.moveTo(x, y + arm * down)
-        frame.lineTo(x, y + round * down)
-        frame.quadraticTo(x, y, x + round * right, y)
-        frame.lineTo(x + arm * right, y)
-    }
-    // Light on dark, so that it can be seen on everything
-    drawPath(frame, Color.Black.copy(alpha = .45f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
-    drawPath(frame, Color.White, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
-}
-
+/** Finds a code in a picture. */
 internal class CodeReader {
     private val reader = QRCodeReader()
     private val hints = mapOf(DecodeHintType.TRY_HARDER to true)
 
     /** The brightness alone is enough. */
-    fun read(image: ImageProxy): String? {
-        val plane = image.planes[0]
-        val bytes = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
-        return read(bytes, plane.rowStride, image.width, image.height)
-    }
-
     fun read(brightness: ByteArray, rowStride: Int, width: Int, height: Int): String? = try {
         val source = PlanarYUVLuminanceSource(brightness, rowStride, height, 0, 0, width, height, false)
         reader.decode(BinaryBitmap(HybridBinarizer(source)), hints).text

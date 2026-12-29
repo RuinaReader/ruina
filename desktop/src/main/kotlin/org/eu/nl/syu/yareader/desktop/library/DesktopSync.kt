@@ -29,6 +29,7 @@ import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.SyncPlatform
 import org.eu.nl.syu.yareader.sync.SyncStore
+import org.eu.nl.syu.yareader.sync.direct.DirectPlatform
 
 /** What the exchange with other devices needs from this program. */
 class DesktopSync(
@@ -37,6 +38,8 @@ class DesktopSync(
     override val sources: DecryptedSources,
     override val memoryFile: File,
     private val settings: KeyValueStore,
+    /** Null for a program that doesn't connect, such as a test. */
+    override val direct: DirectPlatform? = null,
     private val libraryFolder: () -> File?,
 ) : SyncPlatform {
 
@@ -46,7 +49,8 @@ class DesktopSync(
             ?: lines("/proc/sys/kernel/hostname").firstOrNull()?.trim()?.ifEmpty { null }
             ?: "Linux"
 
-    override val kind get() = "computer"
+    /** What the maker says that it is: a laptop, or something with a screen of its own. */
+    override val kind: String by lazy { if (lines("/sys/class/dmi/id/chassis_type").firstOrNull()?.trim()?.toIntOrNull() in LAPTOPS) "laptop" else "computer" }
 
     override val icon get() = settings.getString(PropNames.App.APP_ICON)?.ifEmpty { null }
 
@@ -71,4 +75,9 @@ class DesktopSync(
 
     // There are no screens yet that keep anything
     override suspend fun onBooksRemoved(library: LibraryAccess, books: Collection<BookInfo>) = Unit
+
+    private companion object {
+        /** Portable, laptop, notebook, small notebook, tablet, convertible and detachable, as the standard for that numbers them. */
+        val LAPTOPS = setOf(8, 9, 10, 14, 30, 31, 32)
+    }
 }

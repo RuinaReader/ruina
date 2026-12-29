@@ -69,7 +69,9 @@ class PeerTalk(
     private val onReceived: suspend (List<SharedFile>) -> Unit,
     private val books: SharedBooks? = null,
     private val onSent: () -> Unit = {},
-    private val onSettled: suspend () -> Unit = {}
+    private val onSettled: suspend () -> Unit = {},
+    /** Everything that the other device has now, also what it has got from this one. */
+    private val onOffered: (List<SharedFile>) -> Unit = {}
 ) {
     private sealed interface Task {
         data object Tell : Task
@@ -285,6 +287,7 @@ class PeerTalk(
                         offered += SyncJson.decodeFromString(ListSerializer(SharedFile.serializer()), message.text(2))
                         if (offered.size > MAX_FILES) throw IOException("too many files")
                         if (message[1].toInt() == 1) {
+                            onOffered(offered.toList())
                             val wanted = offered.filter { it.size in 0..MAX_SIZE && files.isWanted(it) }
                             offered.clear()
                             expected = wanted.mapTo(HashSet()) { it.name }

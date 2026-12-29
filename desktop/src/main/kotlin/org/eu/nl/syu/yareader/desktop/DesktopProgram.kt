@@ -52,6 +52,7 @@ import org.eu.nl.syu.yareader.library.ImportListener
 import org.eu.nl.syu.yareader.library.PlainFolder
 import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.desktop.sync.DesktopDirect
 import org.eu.nl.syu.yareader.library.Trash
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.DeviceSync
@@ -75,7 +76,7 @@ class DesktopProgram private constructor(
     )
     private val sources = DecryptedSources(JsonFileStore.open(File(folders.state, "decrypted-sources.json")))
     val screen = DesktopScreen(ScreenScale.read())
-    val sync = DeviceSync(DesktopSync(library, storage, sources, File(folders.state, "sync/memory.json"), settings) { libraryFolder })
+    val sync = DeviceSync(DesktopSync(library, storage, sources, File(folders.state, "sync/memory.json"), settings, DesktopDirect(File(folders.state, "devices"), storage, settings)) { libraryFolder })
 
     val backup = Backup(library, settings, DesktopBackupDevice(screen), sync, File(folders.state, "series-icons.json"))
 
@@ -93,6 +94,10 @@ class DesktopProgram private constructor(
     @Volatile
     var closeReader: () -> Unit = {}
 
+    /** Without one, the program has a single thing to do and has not read anything. */
+    @Volatile
+    var hasWindow = false
+
     val imports = LibraryImports(this, JsonFileStore.open(File(folders.state, "library.json")))
 
     fun importJob(listener: ImportListener): ImportJob {
@@ -106,7 +111,7 @@ class DesktopProgram private constructor(
         Utils.useDpi(screen.dpi)
         end.addStep("reader", 5.seconds, isUrgent = true) { closeReader() }
         end.addStep("imports", 2.seconds) { imports.close() }
-        end.addStep("sync", 10.seconds) { runBlocking { sync.close() } }
+        end.addStep("sync", 10.seconds) { runBlocking { if (hasWindow) sync.finish() else sync.close() } }
         end.addStep("library", 5.seconds, isUrgent = true) { library.close() }
     }
 

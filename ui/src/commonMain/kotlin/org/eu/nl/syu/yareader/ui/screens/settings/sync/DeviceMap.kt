@@ -62,7 +62,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -78,7 +77,7 @@ import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.AppIcon
-import org.eu.nl.syu.yareader.core.animationsEnabled
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.sync.direct.DirectSync
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import kotlin.math.PI
@@ -91,11 +90,26 @@ import kotlin.math.sin
 /** What two devices are to each other. */
 internal enum class Tie { Same, Behind, Disagree }
 
+/** They are drawn as what they are. */
+internal enum class DeviceKind(val size: DpSize, val round: Dp, val mark: Dp) {
+    Phone(DpSize(46.dp, 78.dp), 11.dp, 60.dp), Tablet(DpSize(66.dp, 84.dp), 9.dp, 86.dp), Laptop(DpSize(82.dp, 54.dp), 5.dp, 62.dp), Computer(DpSize(88.dp, 58.dp), 5.dp, 64.dp);
+
+    companion object {
+        /** What the devices call themselves. Older versions knew only phones and tablets. */
+        fun of(name: String?) = when (name) {
+            "tablet" -> Tablet
+            "laptop" -> Laptop
+            "computer" -> Computer
+            else -> Phone
+        }
+    }
+}
+
 /**
  * @property note one short line below the name.
  * @property isAway it can't be reached at the moment.
  */
-internal data class MappedDevice(val id: String, val name: String, val note: String, val isTablet: Boolean, val icon: AppIcon, val isAway: Boolean = false)
+internal data class MappedDevice(val id: String, val name: String, val note: String, val kind: DeviceKind, val icon: AppIcon, val isAway: Boolean = false)
 
 /**
  * The user's devices and how they stand to each other. Two are next to each other, three in a triangle, more in a circle.
@@ -138,7 +152,6 @@ internal fun DeviceMap(devices: List<MappedDevice>, tie: (String, String) -> Tie
 private val ICON = 96.dp
 private val TEXT = 136.dp
 private val GAP = 16.dp
-private val MappedDevice.size get() = if (isTablet) DpSize(66.dp, 84.dp) else DpSize(46.dp, 78.dp)
 
 private fun heightFor(count: Int): Dp = when {
     count <= 2 -> 156.dp
@@ -173,7 +186,7 @@ private fun DrawScope.drawTie(
     val length = hypot(to.x - from.x, to.y - from.y)
     // How far the line stays away from the middle of a device, so that it begins at the same distance from every edge
     fun edge(device: MappedDevice): Float {
-        val size = device.size
+        val size = device.kind.size
         return length * minOf((size.width / 2 + GAP).toPx() / abs(to.x - from.x), (size.height / 2 + GAP / 4).toPx() / abs(to.y - from.y))
     }
     val cut = edge(one)
@@ -214,22 +227,34 @@ private fun DrawScope.drawTie(
 @Composable
 private fun DeviceShape(device: MappedDevice, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        val shape = RoundedCornerShape(if (device.isTablet) 9.dp else 11.dp)
+        val shape = RoundedCornerShape(device.kind.round)
         Box(
             Modifier
-                .size(device.size)
+                .size(device.kind.size)
                 .clip(shape)
                 .background(device.icon.background)
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .6f), shape),
             contentAlignment = Alignment.Center
         ) {
             // The drawing has the empty edge of an icon around it
-            Image(painterResource(device.icon.mark), contentDescription = null, modifier = Modifier.requiredSize(if (device.isTablet) 86.dp else 60.dp))
+            Image(painterResource(device.icon.mark), contentDescription = null, modifier = Modifier.requiredSize(device.kind.mark))
+        }
+        when (device.kind) {
+            DeviceKind.Laptop -> Box(Modifier.offset(y = device.kind.size.height / 2 + 3.dp), contentAlignment = Alignment.TopCenter) {
+                Foot(device.kind.size.width + 14.dp, 5.dp)
+                // To open it
+                Box(Modifier.requiredSize(16.dp, 2.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            }
+            DeviceKind.Computer -> Column(Modifier.offset(y = device.kind.size.height / 2 + 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.requiredSize(12.dp, 8.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = .7f)))
+                Foot(38.dp, 4.dp)
+            }
+            else -> Unit
         }
         if (device.isAway) Icon(
             Icons.Outlined.LinkOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
-                .offset(device.size.width / 2 - 2.dp, device.size.height / 2 - 4.dp)
+                .offset(device.kind.size.width / 2 - 2.dp, device.kind.size.height / 2 - 4.dp)
                 .size(28.dp)
                 .background(MaterialTheme.colorScheme.background, CircleShape)
                 .padding(3.dp)
@@ -238,6 +263,10 @@ private fun DeviceShape(device: MappedDevice, modifier: Modifier) {
         )
     }
 }
+
+@Composable
+private fun Foot(width: Dp, height: Dp) =
+    Box(Modifier.requiredSize(width, height).clip(RoundedCornerShape(bottomStart = height, bottomEnd = height)).background(MaterialTheme.colorScheme.outline))
 
 @Composable
 private fun DeviceText(device: MappedDevice, align: TextAlign, modifier: Modifier) {
@@ -257,11 +286,10 @@ private fun DeviceText(device: MappedDevice, align: TextAlign, modifier: Modifie
 /** What is on its way just now, one after the other. [walked] says how far it is. */
 @Composable
 private fun rememberPassage(walked: Animatable<Float, *>, isShown: (DirectSync.Passage) -> Boolean): State<DirectSync.Passage?> {
-    val context = LocalContext.current
     val shown by rememberUpdatedState(isShown)
     val current = remember { mutableStateOf<DirectSync.Passage?>(null) }
     LaunchedEffect(Unit) {
-        if (!animationsEnabled(context)) return@LaunchedEffect
+        if (!AppServices.current.areAnimationsOn) return@LaunchedEffect
         DeviceSync.current.direct.passages.collect { passage ->
             if (!shown(passage)) return@collect
             walked.snapTo(0f)

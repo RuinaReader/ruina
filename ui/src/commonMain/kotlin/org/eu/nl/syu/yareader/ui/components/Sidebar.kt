@@ -101,7 +101,8 @@ fun Sidebar(state: SidebarState, app: AppScreens) {
     val current = when {
         route.startsWith(LibraryRoutes.Bookmarks) -> LibraryRoutes.Bookmarks
         route == LibraryRoutes.History -> route
-        route in listOf(LibraryRoutes.Settings, LibraryRoutes.HomeSettings, LibraryRoutes.Devices, LibraryRoutes.ConnectDevice) -> LibraryRoutes.Settings
+        route in listOf(LibraryRoutes.Devices, LibraryRoutes.ConnectDevice, LibraryRoutes.SyncQuestions) -> LibraryRoutes.Devices
+        route in listOf(LibraryRoutes.Settings, LibraryRoutes.HomeSettings) -> LibraryRoutes.Settings
         route in listOf(LibraryRoutes.About, LibraryRoutes.OpenSourceLicenses) -> LibraryRoutes.About
         else -> null
     }
@@ -142,6 +143,7 @@ fun Sidebar(state: SidebarState, app: AppScreens) {
                     app.main.showReadingHistory()
                     show(LibraryRoutes.History)
                 }
+                Place(stringResource(Res.string.device_sync_title), Icons.Outlined.Devices, current == LibraryRoutes.Devices, hasNames) { show(LibraryRoutes.Devices) }
             }
             IncognitoPlace(hasNames)
             Place(stringResource(Res.string.action_settings), Icons.Outlined.Settings, current == LibraryRoutes.Settings, hasNames) { show(LibraryRoutes.Settings) }

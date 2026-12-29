@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.sync
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -56,14 +56,14 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsModel
 import org.eu.nl.syu.yareader.ui.theme.Literata
-import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Books that can still be brought back. */
 @Composable
-internal fun DeletedBooksScreen(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
+fun DeletedBooksScreen(viewModel: SettingsModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val storage = AppServices.current.storage
     val trash = remember { checkNotNull(storage.trash) }
     val scope = rememberCoroutineScope()

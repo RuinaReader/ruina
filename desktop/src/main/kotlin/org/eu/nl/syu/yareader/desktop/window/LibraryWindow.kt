@@ -81,6 +81,8 @@ import org.eu.nl.syu.yareader.ui.screens.aboutGraph
 import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
 import org.eu.nl.syu.yareader.ui.screens.settings.HomeSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
@@ -101,8 +103,8 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
         if (program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB) == "1")
             tab = program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB)?.toIntOrNull()?.coerceIn(0, 1) ?: 0
     }
-    private val settingsModel by lazy { DesktopSettings(program, engine, main) }
-    private val parts = DesktopSettings.Parts()
+    private val settingsModel by lazy { DesktopSettings(program, engine, main, ::chooseLibraryFolder) }
+    private val parts = DesktopSettings.Parts { settingsModel }
 
     init {
         // Before anybody reads the settings. Those for speech, dictionaries and the keys of a phone mean nothing here
@@ -110,6 +112,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             // The pixels of a computer are large: without it letters are soft, and the gaps between them uneven
             (PropNames.Engine.PROP_FONT_HINTING to "3")
         program.settings.change(defaults.filterKeys { it !in program.settings })
+        program.hasWindow = true
         program.closeReader = {
             runBlocking {
                 withContext(TaskQueues.main.asDispatcher()) { reader.close() }
@@ -202,6 +205,15 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                 aboutGraph(screens, parts.version, onReplayIntro = null)
                 composable(LibraryRoutes.Settings) { SettingsScreen(settingsModel, parts, screens.hasStatusStrip, onBack = screens::leaveSettings) }
                 composable(LibraryRoutes.HomeSettings) { HomeSettings(settingsModel, screens.hasStatusStrip, onBack = screens::leaveSettings) }
+                composable(LibraryRoutes.Devices) {
+                    DeviceSyncSettings(
+                        settingsModel, screens.hasStatusStrip,
+                        onShowQuestions = { navController.navigate(LibraryRoutes.SyncQuestions) },
+                        onConnect = { navController.navigate(LibraryRoutes.ConnectDevice) },
+                        onBack = screens::leaveSettings
+                    )
+                }
+                composable(LibraryRoutes.ConnectDevice) { ConnectDeviceScreen(screens.hasStatusStrip, onBack = screens::back) }
                 for (route in UNFINISHED) composable(route) {
                     LaunchedEffect(Unit) {
                         program.services.showMessage("This page isn't there for Linux yet")
@@ -228,6 +240,9 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
         // Not before the pages are there
         LaunchedEffect(navController) {
             this@LibraryWindow.navController = navController
+            // Other devices are met for as long as the window is open
+            program.sync.direct.onShown()
+            program.sync.check()
             open(waiting)
             waiting = emptyList()
         }
@@ -265,6 +280,6 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     private companion object {
         val log = SRLog.create("window")
-        val UNFINISHED = with(LibraryRoutes) { listOf(Devices, Browse, Debug) }
+        val UNFINISHED = with(LibraryRoutes) { listOf(Browse, Debug) }
     }
 }

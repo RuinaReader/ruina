@@ -83,7 +83,7 @@ interface SyncPlatform {
     /** What the direct connection needs, null if there can't be one here. */
     val direct: DirectPlatform? get() = null
 
-    /** "phone", "tablet" or "computer", for the picture of this device. */
+    /** "phone", "tablet", "laptop" or "computer", for the picture of this device. */
     val kind: String
 
     /** The app icon that is chosen here, null if it is the usual one. */
@@ -175,6 +175,9 @@ class DeviceSync(private val platform: SyncPlatform) {
 
     private class Answer(val fingerprint: String, val deviceId: String)
 
+    /** What this device is, as the others see it. */
+    val kind: String get() = platform.kind
+
     /** Without another app in between. */
     val direct = DirectSync(platform.direct, this)
 
@@ -223,6 +226,14 @@ class DeviceSync(private val platform: SyncPlatform) {
 
     /** As [runNow], and returns when it is done. */
     suspend fun runAndWait() = scope.launch { run(isForced = true) }.join()
+
+    /** For a program that ends: what was read last still goes out, to the devices that are there. */
+    suspend fun finish() {
+        withTimeoutOrNull(SAVE_TIMEOUT_MS) { while (synchronized(holds) { holds.isNotEmpty() }) delay(SAVE_CHECK_MS) }
+        scope.launch { run() }.join()
+        withTimeoutOrNull(SENDING_MS) { direct.awaitSent() }
+        close()
+    }
 
     /** Lets an exchange that is running finish; no other begins afterwards. */
     suspend fun close() = mutex.withLock { isClosed = true }
@@ -844,6 +855,7 @@ class DeviceSync(private val platform: SyncPlatform) {
         private const val SHARED_PATH = "${SyncFolder.BOOKS}/"
         private const val REQUEST_DELAY_MS = 700L
         private const val SAVE_TIMEOUT_MS = 10_000L
+        private const val SENDING_MS = 4_000L
         private const val SAVE_CHECK_MS = 50L
 
         /** The one of the app, set at its start. */

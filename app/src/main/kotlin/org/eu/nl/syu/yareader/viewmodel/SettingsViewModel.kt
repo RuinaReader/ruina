@@ -357,8 +357,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val syncForceImportRequested = AtomicBoolean(false)
 
-    /** There is something new in the folder that the user wants to have in the library. */
-    fun onBooksArrived() = requestSync(false)
+    override fun chooseFolder(address: String) = setSyncDirectory(address.toUri())
+
+    override fun nameOfFolder(address: String): String = folderName(address)
+
+    override fun onBooksArrived() = requestSync(false)
 
     private fun requestSync(forceImport: Boolean) {
         if (forceImport) {

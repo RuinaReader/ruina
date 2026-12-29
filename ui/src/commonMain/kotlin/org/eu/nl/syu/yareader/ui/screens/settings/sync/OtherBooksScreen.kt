@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.sync
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,7 +52,6 @@ import org.jetbrains.compose.resources.stringResource
 /** Books that are on another device only, to get them from there. */
 @Composable
 internal fun OtherBooksScreen(deviceName: String, books: List<DeviceSync.Elsewhere>, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
     var picked by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val count = books.count { it.fingerprint in picked }
     BackHandler(onBack = onBack)

@@ -28,7 +28,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -194,7 +193,11 @@ class LibraryImports(private val program: DesktopProgram, private val memory: Ke
                     delay(CHECK_INTERVAL)
                 }
             }
-            else awaitCancellation()
+            // Books that the user got from another device are wanted all the same
+            else program.sync.direct.arrivedBooks.collect {
+                while (progress.isBusy) delay(CHANGE_DELAY)
+                searchLibrary().await()
+            }
         } finally {
             this.watcher = null
             watcher?.close()

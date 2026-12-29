@@ -470,6 +470,7 @@
     <string name="backup_weekly">Weekly</string>
     <string name="sync_folders_created">Folders created: %1$s</string>
     <string name="sync_folder">Sync folder</string>
+    <string name="folder_not_usable">This folder can't be used. Ruina has to be allowed to write in it.</string>
     <string name="auto_import_on_start">Add new books automatically</string>
     <string name="auto_import_on_start_summary">New books in the folder appear by themselves</string>
     <string name="select_sync_folder">Select sync folder</string>
@@ -1014,6 +1015,7 @@
     <string name="direct_remove_text">These two devices won't find each other any more. What was already shared stays on both.</string>
     <string name="connect_title">Connect a device</string>
     <string name="connect_intro">Open this page on both devices. One shows a code, the other one scans it.</string>
+    <string name="connect_intro_computer">Show a code here and scan it with your phone or tablet. Between two computers, copy the code on one and paste it on the other.</string>
     <string name="connect_show">Show a code</string>
     <string name="connect_scan">Scan a code</string>
     <string name="connect_scan_hint">Point the camera at the code on the other device.</string>

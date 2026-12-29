@@ -30,6 +30,15 @@ interface SettingsModel {
 
     fun setSetting(name: String, value: String)
 
+    /** @param address as the picker for folders gives it. Tells the user by itself how it went. */
+    fun chooseFolder(address: String)
+
+    /** What the user calls the folder: its address says more than anybody wants to know. */
+    fun nameOfFolder(address: String): String
+
+    /** There is something new in the folder that the user wants to have in the library. */
+    fun onBooksArrived()
+
     /** Tell the user by themselves how it went. */
     fun clearCoverCache()
     fun clearOverviewCache()

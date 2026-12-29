@@ -17,9 +17,6 @@
  */
 package org.eu.nl.syu.yareader.ui.screens.settings.sync
 
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,9 +44,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -71,37 +67,35 @@ import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.platform.dayAndTime
+import org.eu.nl.syu.yareader.ui.platform.rememberFolderPicker
 import org.eu.nl.syu.yareader.ui.platform.dayAndTime
+import org.eu.nl.syu.yareader.ui.platform.rememberFolderPicker
 import org.eu.nl.syu.yareader.ui.platform.shortTime
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.components.EditField
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsModel
 import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
-import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
-import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Reading the same books on several devices: who they are, and whether they all have the same. */
 @Composable
-internal fun DeviceSyncSettings(
-    viewModel: SettingsViewModel,
+fun DeviceSyncSettings(
+    viewModel: SettingsModel,
     showIncognitoStrip: Boolean,
     onShowQuestions: () -> Unit,
     onConnect: () -> Unit,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
     val state by DeviceSync.current.state.collectAsState()
     val direct by DeviceSync.current.direct.state.collectAsState()
     val properties by viewModel.properties.collectAsState()
     val folder = properties.getProperty(PropNames.App.SYNC_DIR).orEmpty()
-    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri?.let { viewModel.setSyncDirectory(it) }
-    }
+    val pickFolder = rememberFolderPicker(viewModel::chooseFolder)
     var isInOptions by rememberSaveable { mutableStateOf(false) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var booksOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -124,7 +118,7 @@ internal fun DeviceSyncSettings(
             ClickablePreference(
                 title = stringResource(Res.string.select_sync_folder),
                 summary = stringResource(Res.string.device_sync_needs_folder),
-                onClick = { folderLauncher.launch(null) }
+                onClick = pickFolder
             )
         } else item {
             val options = Choice(stringResource(Res.string.device_sync_options), MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, icon = Icons.Outlined.Tune) { isInOptions = true }
@@ -134,9 +128,9 @@ internal fun DeviceSyncSettings(
                     val add = Choice(stringResource(Res.string.direct_add), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, icon = Icons.Outlined.QrCodeScanner, onClick = onConnect)
                     ChoiceBlock(*listOfNotNull(add.takeIf { DeviceSync.current.direct.isPossible }, options).toTypedArray())
                 } else {
-                    val here = MappedDevice(state.id, state.name, stringResource(Res.string.device_sync_this_device), isTablet(), LocalAppIcon.current)
+                    val here = MappedDevice(state.id, state.name, stringResource(Res.string.device_sync_this_device), DeviceKind.of(DeviceSync.current.kind), LocalAppIcon.current)
                     DeviceMap(
-                        listOf(here) + others.map { MappedDevice(it.id, it.name, it.note(), it.isTablet, it.icon, isAway = it.link == DirectSync.Link.Away) },
+                        listOf(here) + others.map { MappedDevice(it.id, it.name, it.note(), it.kind, it.icon, isAway = it.link == DirectSync.Link.Away) },
                         tie = { a, b -> tieOf(state, a, b) },
                         onOpen = { opened = it }
                     )
@@ -157,7 +151,7 @@ internal fun DeviceSyncSettings(
 }
 
 /** A device however it is connected. */
-private class OtherDevice(val id: String, val name: String, val isTablet: Boolean, val icon: AppIcon, val books: DeviceSync.Shares, val link: DirectSync.Link?, val lastMet: Long, val updatedAt: Long, val isTooNew: Boolean, val isShared: Boolean)
+private class OtherDevice(val id: String, val name: String, val kind: DeviceKind, val icon: AppIcon, val books: DeviceSync.Shares, val link: DirectSync.Link?, val lastMet: Long, val updatedAt: Long, val isTooNew: Boolean, val isShared: Boolean)
 
 private fun otherDevices(state: DeviceSync.State, direct: DirectSync.State): List<OtherDevice> {
     val known = state.devices.associateBy { it.id }
@@ -165,7 +159,7 @@ private fun otherDevices(state: DeviceSync.State, direct: DirectSync.State): Lis
     return (peers.keys + known.keys.takeIf { state.isEnabled }.orEmpty()).map { id ->
         val file = known[id]
         val peer = peers[id]
-        OtherDevice(id, file?.name ?: peer!!.name, file?.kind == "tablet", AppIcon.of(file?.icon), file?.books ?: DeviceSync.Shares(), peer?.link, peer?.lastMet ?: 0L, file?.updatedAt ?: 0L, file?.isTooNew == true, file?.isShared == true)
+        OtherDevice(id, file?.name ?: peer!!.name, DeviceKind.of(file?.kind), AppIcon.of(file?.icon), file?.books ?: DeviceSync.Shares(), peer?.link, peer?.lastMet ?: 0L, file?.updatedAt ?: 0L, file?.isTooNew == true, file?.isShared == true)
     }.sortedBy { it.name.lowercase() }
 }
 
@@ -176,9 +170,6 @@ private fun tieOf(state: DeviceSync.State, a: String, b: String): Tie {
     val device = state.devices.firstOrNull { it.id == (other ?: a) } ?: return Tie.Behind
     return if ((if (other != null) here else b) in device.same) Tie.Same else Tie.Behind
 }
-
-@Composable
-private fun isTablet() = LocalConfiguration.current.smallestScreenWidthDp >= 600
 
 /** How it is connected, in a few words. */
 @Composable
@@ -251,7 +242,6 @@ private fun StatusCard(state: DeviceSync.State, others: List<OtherDevice>, onSho
 
 @Composable
 private fun DeviceDetails(device: OtherDevice, tie: Tie, onShowBooks: () -> Unit, onClose: () -> Unit) {
-    val context = LocalContext.current
     var isLeaving by remember { mutableStateOf(false) }
     val lines = if (isLeaving) listOf(stringResource(if (device.link != null) Res.string.direct_remove_text else Res.string.device_sync_remove_text))
     else listOfNotNull(
@@ -293,8 +283,7 @@ private fun DeviceDetails(device: OtherDevice, tie: Tie, onShowBooks: () -> Unit
 }
 
 @Composable
-private fun DeviceOptions(viewModel: SettingsViewModel, state: DeviceSync.State, direct: DirectSync.State, folder: String, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
+private fun DeviceOptions(viewModel: SettingsModel, state: DeviceSync.State, direct: DirectSync.State, folder: String, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
     var isInTrash by rememberSaveable { mutableStateOf(false) }
     if (isInTrash) return DeletedBooksScreen(viewModel, showIncognitoStrip) { isInTrash = false }
@@ -358,7 +347,7 @@ private fun DeviceOptions(viewModel: SettingsViewModel, state: DeviceSync.State,
         }
         item {
             ChapterSection(stringResource(Res.string.device_sync_setup))
-            Explanation(stringResource(Res.string.device_sync_setup_text, "${folderName(folder)}/${SyncFolder.BOOKS}"))
+            Explanation(stringResource(Res.string.device_sync_setup_text, "${viewModel.nameOfFolder(folder)}/${SyncFolder.BOOKS}"))
         }
     }
 }
