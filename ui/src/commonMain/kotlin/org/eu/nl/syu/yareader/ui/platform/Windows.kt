@@ -33,6 +33,10 @@ import androidx.compose.ui.window.DialogProperties
 val isWideWindow: Boolean
     @Composable @ReadOnlyComposable get() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
 
+/** There is also room for names beside the pages. */
+val isWindowRoomy: Boolean
+    @Composable @ReadOnlyComposable get() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 920.dp
+
 /** Whether the desktop prefers dark programs, null if this system answers that by itself or not at all. */
 val LocalSystemIsDark = compositionLocalOf<Boolean?> { null }
 

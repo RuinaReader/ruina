@@ -205,14 +205,13 @@ class LibraryWindowTest {
         tap("Edit")
         await("Edit book")
         for (i in 1..3) tap("Back")
-        tap("More")
+        // The sidebar stays beside all of them
         for ((page, wayBack) in listOf("Bookmarks" to "Back", "Reading History" to "Back")) {
             tap(page)
             tap(wayBack)
         }
         tap("Settings")
         await("This page isn't there for Linux yet")
-        tap("Audiobooks")
         tap("Home")
         await("This week")
     }

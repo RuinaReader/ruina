@@ -66,6 +66,7 @@ import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.ui.components.LocalSidebar
 import org.eu.nl.syu.yareader.ui.components.RibbonDestination
 import org.eu.nl.syu.yareader.ui.components.RibbonNavigationBar
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
@@ -107,7 +108,9 @@ fun LibraryScreen(
     val appPrefs = AppServices.current.settings
     val rememberLastTab = appPrefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB) == "1"
     val audiobooksEnabled = appPrefs.getString(PropNames.App.AUDIOBOOKS_ENABLED) != "0"
-    var selectedTab by rememberSaveable {
+    val sidebar = LocalSidebar.current
+    val hasSidebar = sidebar?.isShown == true
+    val chosenTab = rememberSaveable {
         mutableIntStateOf(
             (if (rememberLastTab) {
                 appPrefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB)?.toIntOrNull()
@@ -116,6 +119,9 @@ fun LibraryScreen(
             })?.coerceIn(0, 3) ?: initialPage.coerceIn(0, 3)
         )
     }
+    // The last one is what the sidebar has too
+    val selectedTab = if (sidebar == null) chosenTab.intValue else if (hasSidebar && sidebar.tab == 3) 0 else sidebar.tab
+    val showTab = { tab: Int -> if (sidebar == null) chosenTab.intValue = tab else sidebar.tab = tab }
     var isLibrarySelectionMode by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
@@ -156,7 +162,7 @@ fun LibraryScreen(
         bottomBar = {
             Column {
                 audiobooks?.bar(onOpenAudioPlayer)
-                RibbonNavigationBar(destinations, selectedTab, onSelect = { selectedTab = it })
+                if (!hasSidebar) RibbonNavigationBar(destinations, selectedTab, onSelect = showTab)
             }
         }
     ) { paddingValues ->
@@ -172,7 +178,7 @@ fun LibraryScreen(
                     onOpenBook = onOpenBook,
                     onOpenBookInfo = onOpenBookInfo,
                     onShowHistory = onShowHistory,
-                    onShowBooks = { selectedTab = 1 },
+                    onShowBooks = { showTab(1) },
                     onOpenImport = onOpenImport,
                     onShowSyncQuestions = onShowSyncQuestions,
                     layout = remember(homeLayout) { HomeLayout.of(homeLayout) },
@@ -211,8 +217,8 @@ fun LibraryScreen(
                     onShowDebug = onShowDebug
                 )
             }
-            // Home has its own place for it, and the last tab the switch
-            if (selectedTab in 1..2) {
+            // Home has its own place for it, and the last tab the switch, like the sidebar
+            if (selectedTab in 1..2 && !hasSidebar) {
                 IncognitoButton(
                     Modifier.align(Alignment.BottomStart).padding(16.dp).shadow(6.dp, CircleShape).background(MaterialTheme.colorScheme.background, CircleShape)
                 )
@@ -272,7 +278,6 @@ private fun LibraryTabScreen(
     }
     Box(modifier = Modifier.fillMaxSize().pullRefresh(refreshState)) {
         LibraryCatalogScreen(
-            
             viewModel = viewModel,
             bookCoverManager = bookCoverManager,
             tapAction = tapAction,
@@ -281,7 +286,9 @@ private fun LibraryTabScreen(
             onOpenSeries = onOpenSeries,
             onDeleteBooks = onDeleteBooks,
             onSelectionModeChanged = onSelectionModeChanged,
-            onOpenImport = onOpenImport
+            onOpenImport = onOpenImport,
+            onOpenBrowse = onOpenBrowse,
+            onRefresh = onRefreshLibrary
         )
 
         PullRefreshIndicator(
@@ -304,7 +311,7 @@ private fun LibraryTabScreen(
 
         ExpandableLibraryFabMenu(
             modifier = Modifier.align(Alignment.BottomEnd),
-            visible = !isSelectionMode,
+            visible = !isSelectionMode && LocalSidebar.current?.isShown != true,
             expanded = isFabExpanded,
             onExpandedChanged = { isFabExpanded = it },
             onOpenImport = onOpenImport,

@@ -74,7 +74,8 @@ val LocalIncognito = staticCompositionLocalOf { Incognito() }
 @Composable
 fun IncognitoButton(modifier: Modifier = Modifier) {
     val incognito = LocalIncognito.current
-    if (!incognito.hasEye || !incognito.isEverywhere) return
+    // The sidebar has it on every page
+    if (!incognito.hasEye || !incognito.isEverywhere || LocalSidebar.current?.isShown == true) return
     CoverButton(incognito.icon, stringResource(incognito.action), onClick = { incognito.toggle() }, modifier)
 }
 

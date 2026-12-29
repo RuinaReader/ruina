@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import org.eu.nl.syu.yareader.ui.components.bookMenu
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.platform.EscapeHandler
 import org.eu.nl.syu.yareader.ui.platform.fullWindowDialog
@@ -99,7 +100,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -125,7 +128,12 @@ import org.eu.nl.syu.yareader.db.BookSortType
 import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.sync.BookMode
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.ui.components.LocalSidebar
+import org.eu.nl.syu.yareader.ui.components.MenuEntry
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
+import org.eu.nl.syu.yareader.ui.components.WithMenu
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -190,7 +198,9 @@ fun LibraryCatalogScreen(
     onOpenSeries: (BookInfo) -> Unit,
     onDeleteBooks: (Collection<BookInfo>, isEverywhere: Boolean) -> Unit,
     onSelectionModeChanged: (Boolean) -> Unit,
-    onOpenImport: () -> Unit
+    onOpenImport: () -> Unit,
+    onOpenBrowse: () -> Unit,
+    onRefresh: () -> Unit
 ) {
     val books by viewModel.catalogBooks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -211,6 +221,8 @@ fun LibraryCatalogScreen(
     var isSelectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedBookKeys by rememberSaveable { mutableStateOf(setOf<String>()) }
     var showDeleteSelectionDialog by rememberSaveable { mutableStateOf(false) }
+    // From the menu of a single one, without selecting it
+    var booksToDelete by remember { mutableStateOf<List<BookInfo>?>(null) }
     var seriesAction by rememberSaveable { mutableStateOf<SeriesAction?>(null) }
     val suggestions by viewModel.seriesSuggestions.collectAsState()
     var showSuggestions by rememberSaveable { mutableStateOf(false) }
@@ -272,6 +284,16 @@ fun LibraryCatalogScreen(
         }
     }
 
+    fun menuOf(entry: CatalogListEntry) = buildList {
+        if (entry.seriesName != null) {
+            add(MenuEntry(Res.string.series_open, Icons.Outlined.CollectionsBookmark) { onOpenSeries(entry.book) })
+        } else {
+            addAll(bookMenu({ onOpenBook(entry.book) }, { onOpenBookInfo(entry.book) }))
+        }
+        add(MenuEntry(Res.string.library_select, Icons.Filled.Check) { selectEntry(entry) })
+        if (entry.seriesName == null) add(MenuEntry(Res.string.delete, Icons.Outlined.Delete, isDangerous = true) { booksToDelete = entry.selectedBooks })
+    }
+
     val selectedEntries = catalogEntries.filter { selectedBookKeys.contains(it.selectionKey) }
     val selectedBooks = selectedEntries.flatMap { it.selectedBooks }
     // One series on its own can be changed as a whole
@@ -331,6 +353,13 @@ fun LibraryCatalogScreen(
         onSelectionModeChanged(isSelectionMode)
     }
 
+    booksToDelete?.let { chosen ->
+        DeleteBooksDialog(chosen, onDismiss = { booksToDelete = null }) { isEverywhere ->
+            booksToDelete = null
+            onDeleteBooks(chosen, isEverywhere)
+        }
+    }
+
     if (showDeleteSelectionDialog) {
         DeleteBooksDialog(selectedBooks, onDismiss = { showDeleteSelectionDialog = false }) { isEverywhere ->
             showDeleteSelectionDialog = false
@@ -360,6 +389,23 @@ fun LibraryCatalogScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
+            val sidebar = LocalSidebar.current
+            if (sidebar?.isShown == true) ShelfToolbar(
+                sidebar = sidebar,
+                query = searchQuery,
+                onSearch = viewModel::updateSearchQuery,
+                onSearchFocused = { searchFocused = it },
+                sorting = sorting,
+                onSort = viewModel::updateSorting,
+                filterCount = activeFilterCount,
+                onShowFilters = {
+                    filterSessionId += 1
+                    showFilters = true
+                },
+                onRefresh = onRefresh,
+                onImport = onOpenImport,
+                onBrowse = onOpenBrowse
+            ) else {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -506,6 +552,7 @@ fun LibraryCatalogScreen(
                     }
                 }
             }
+            }
 
             if (isLoading && books.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -527,6 +574,8 @@ fun LibraryCatalogScreen(
                     // The grid stays with the book that was the first one, and what comes before it would not be seen
                     if (hasNotice && gridState.firstVisibleItemIndex <= 1 && gridState.firstVisibleItemScrollOffset == 0) gridState.scrollToItem(0)
                 }
+                val window = LocalWindowInfo.current
+                Box(Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Adaptive(if (wide) 132.dp else 100.dp),
@@ -547,7 +596,7 @@ fun LibraryCatalogScreen(
                         }
                     }
                     items(catalogEntries, key = { it.selectionKey }, contentType = { it.seriesBooks != null }) { entry ->
-                        CatalogBook(
+                        WithMenu(entries = { menuOf(entry) }) { CatalogBook(
                             entry = entry,
                             icon = entry.seriesName?.let { seriesIcons[it] },
                             bookCoverManager = bookCoverManager,
@@ -555,11 +604,17 @@ fun LibraryCatalogScreen(
                             isSelectionMode = isSelectionMode,
                             selected = selectedBookKeys.contains(entry.selectionKey),
                             onClick = {
-                                if (entry.seriesName != null && !isSelectionMode) onOpenSeries(entry.book) else executeItemTap(entry)
+                                when {
+                                    hasMouse && window.keyboardModifiers.isCtrlPressed -> if (isSelectionMode) toggleSelected(entry) else selectEntry(entry)
+                                    entry.seriesName != null && !isSelectionMode -> onOpenSeries(entry.book)
+                                    else -> executeItemTap(entry)
+                                }
                             },
                             onLongClick = { selectEntry(entry) }
-                        )
+                        ) }
                     }
+                }
+                PageScrollbar(gridState)
                 }
             }
         }

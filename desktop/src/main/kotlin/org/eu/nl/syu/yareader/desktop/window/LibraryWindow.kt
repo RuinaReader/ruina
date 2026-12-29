@@ -31,10 +31,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.lifecycle.ViewModelStore
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import java.io.File
@@ -64,6 +72,10 @@ import org.eu.nl.syu.yareader.ui.AppScreens
 import org.eu.nl.syu.yareader.ui.AppWindow
 import org.eu.nl.syu.yareader.ui.AudiobookParts
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
+import org.eu.nl.syu.yareader.ui.components.LocalSidebar
+import org.eu.nl.syu.yareader.ui.components.Sidebar
+import org.eu.nl.syu.yareader.ui.components.SidebarState
+import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -81,6 +93,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     val reader by lazy { DesktopReader(program, engine, ReaderViewModel().also { models.put("reader", it) }, main, library) }
     private var navController: NavController? = null
+    private val sidebar = SidebarState()
 
     init {
         // Before anybody reads the settings. Those for speech, dictionaries and the keys of a phone mean nothing here
@@ -186,13 +199,16 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             }
         }
         LaunchedEffect(library) { library.requestLibraryRefresh() }
-        CompositionLocalProvider(LocalAppIcon provides AppIcon.of(settings.value.getProperty(PropNames.App.APP_ICON))) {
+        val page = navController.currentBackStackEntryAsState().value?.destination
+        sidebar.isShown = isWideWindow && page?.hasRoute<ReaderRoute>() == false
+        CompositionLocalProvider(LocalSidebar provides sidebar, LocalAppIcon provides AppIcon.of(settings.value.getProperty(PropNames.App.APP_ICON))) {
             AppRoot(
                 navController = navController,
                 startDestination = LibraryRoutes.Library,
                 settings = settings.value,
                 bookTint = program.lastPage.tint.collectAsState().value,
                 onSetIncognito = main::setIncognitoMode,
+                beside = { Sidebar(sidebar, screens) },
                 overlays = { Messages() },
                 screens = graph
             )
@@ -203,6 +219,29 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             open(waiting)
             waiting = emptyList()
         }
+    }
+
+    /** The keys that work on every page, but not while a book is open: there they belong to the book. */
+    fun onKey(event: KeyEvent): Boolean {
+        val controller = navController ?: return false
+        if (controller.currentDestination?.hasRoute<ReaderRoute>() != false) return false
+        fun showTab(tab: Int) {
+            sidebar.tab = tab
+            controller.popBackStack(LibraryRoutes.Library, inclusive = false)
+        }
+        val action: () -> Unit = when {
+            event.key == Key.F5 -> ::syncNow
+            !event.isCtrlPressed -> return false
+            event.key == Key.F -> ({
+                showTab(1)
+                sidebar.searches++
+            })
+            event.key == Key.One -> ({ showTab(0) })
+            event.key == Key.Two -> ({ showTab(1) })
+            else -> return false
+        }
+        if (event.type == KeyEventType.KeyDown) action()
+        return true
     }
 
     @Composable

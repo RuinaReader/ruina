@@ -572,6 +572,13 @@
     <string name="import_error_busy">Another import is already running. Wait for it to finish, then try again.</string>
     <string name="library_empty_title">No books yet</string>
     <string name="library_empty_message">Choose the folder where you keep your books, or add them one by one.</string>
+    <string name="incognito_short">Incognito</string>
+    <string name="library_refresh">Look for new books</string>
+    <string name="library_select">Select</string>
+    <string name="series_open">Open series</string>
+    <string name="row_back">Back</string>
+    <string name="row_forward">Further</string>
+    <string name="book_read">Read</string>
     <string name="library_empty_action">Add books</string>
     <string name="library_no_matches_title">No matching books</string>
     <string name="library_no_matches_message">Try another search, or clear the filters.</string>

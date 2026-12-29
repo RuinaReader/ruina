@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.components.book
 
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
@@ -270,7 +271,7 @@ private fun DrawScope.drawCheck(width: Float, ground: Float, ratio: Float, mark:
 private val EDGE = 4.dp
 private const val DEFAULT_RATIO = 2f / 3f
 
-/** What is pressed is lifted a little. Unlike an animated state it costs nothing until it is needed. */
+/** What is pressed is lifted a little, and what the mouse is on somewhat less. Unlike an animated state it costs nothing until it is needed. */
 object LiftIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = LiftNode(interactionSource)
     override fun hashCode(): Int = -1
@@ -282,11 +283,18 @@ private class LiftNode(private val interactions: InteractionSource) : Modifier.N
 
     override fun onAttach() {
         coroutineScope.launch {
+            var isPressed = false
+            var isBelowMouse = false
             interactions.interactions.collect { interaction ->
                 when (interaction) {
-                    is PressInteraction.Press -> launch { lift.animateTo(1f, tween(110)) }
-                    is PressInteraction.Release, is PressInteraction.Cancel -> launch { lift.animateTo(0f, tween(180)) }
+                    is PressInteraction.Press -> isPressed = true
+                    is PressInteraction.Release, is PressInteraction.Cancel -> isPressed = false
+                    is HoverInteraction.Enter -> isBelowMouse = true
+                    is HoverInteraction.Exit -> isBelowMouse = false
+                    else -> return@collect
                 }
+                val height = if (isPressed) 1f else if (isBelowMouse) .6f else 0f
+                launch { lift.animateTo(height, tween(if (height > lift.value) 110 else 180)) }
             }
         }
     }

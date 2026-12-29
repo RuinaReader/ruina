@@ -45,6 +45,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -154,6 +155,7 @@ fun ChapterScreen(
                 }
                 content()
             }
+            PageScrollbar(state)
             // Once the page has come up to the title, that needs a ground of its own to be read on
             Spacer(
                 modifier = Modifier.fillMaxWidth().height(clock + HEAD_HEIGHT + 12.dp).drawBehind {

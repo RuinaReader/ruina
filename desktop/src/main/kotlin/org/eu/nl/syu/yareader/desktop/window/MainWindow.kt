@@ -171,7 +171,7 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
             event.key == Key.F11 -> if (isPressed) library.reader.toggleFullScreen()
             event.key == Key.Q && event.isCtrlPressed -> if (isPressed) close()
             event.key == Key.DirectionLeft && event.isAltPressed -> if (isPressed) goBack(event)
-            else -> return false
+            else -> return library.onKey(event)
         }
         return true
     }

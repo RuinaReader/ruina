@@ -18,6 +18,14 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -45,6 +53,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
+import org.eu.nl.syu.yareader.ui.components.bookMenu
+import org.eu.nl.syu.yareader.ui.components.WithMenu
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -106,6 +118,8 @@ import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 import org.eu.nl.syu.yareader.ui.theme.gray
 import org.eu.nl.syu.yareader.ui.components.HomeIncognitoButton
 import org.eu.nl.syu.yareader.ui.components.LocalIncognito
+import org.eu.nl.syu.yareader.ui.components.LocalSidebar
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.jetbrains.compose.resources.stringResource
 import java.text.SimpleDateFormat
@@ -153,7 +167,8 @@ fun HomeScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val side = if (wide) 40.dp else 20.dp
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll)) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     // An empty library always says what to do
@@ -169,7 +184,7 @@ fun HomeScreen(
                     modifier = Modifier.align(Alignment.TopEnd).padding(end = if (wide) 20.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HomeIncognitoButton()
+                    if (LocalSidebar.current?.isShown != true) HomeIncognitoButton()
                     if (layout.shows(HomePart.SyncStatus)) SyncStatus(onShowDevices)
                 }
             }
@@ -195,6 +210,7 @@ fun HomeScreen(
                 Text(stringResource(Res.string.home_customize), modifier = Modifier.padding(start = 8.dp))
             }
         }
+        PageScrollbar(scroll)
     }
 }
 
@@ -210,7 +226,10 @@ private fun BookRow(
 ) {
     if (books.isEmpty()) return
     SectionTitle(stringResource(part.title), Modifier.padding(start = side, end = side, top = 28.dp))
+    val row = rememberLazyListState()
+    Box {
     LazyRow(
+        state = row,
         contentPadding = PaddingValues(start = side, end = side, top = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(if (wide) 24.dp else 16.dp),
         verticalAlignment = Alignment.Bottom
@@ -218,6 +237,29 @@ private fun BookRow(
         items(books, key = { it.id ?: it.fileInfo.pathNameWA ?: it.hashCode() }) { book ->
             SmallBook(book, covers, if (wide) 150.dp else 112.dp, onOpenBook, onOpenBookInfo)
         }
+    }
+    if (hasMouse) RowArrows(row, Modifier.matchParentSize().padding(horizontal = 8.dp).padding(bottom = 62.dp))
+    }
+}
+
+/** A mouse has no way to push a row to the side. */
+@Composable
+private fun RowArrows(state: LazyListState, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    fun push(direction: Int) {
+        scope.launch { state.animateScrollBy(direction * state.layoutInfo.viewportSize.width * .7f) }
+    }
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (state.canScrollBackward) RowArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.row_back)) { push(-1) }
+        Spacer(Modifier.weight(1f))
+        if (state.canScrollForward) RowArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.row_forward)) { push(1) }
+    }
+}
+
+@Composable
+private fun RowArrow(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 4.dp) {
+        Icon(icon, contentDescription = label, modifier = Modifier.padding(8.dp).size(24.dp))
     }
 }
 
@@ -285,7 +327,7 @@ private fun CurrentBook(
             } else {
                 StandingBook(look = look, readFraction = book.readFraction, angle = { turn.value }, modifier = bookModifier)
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f, fill = false).widthIn(max = 620.dp)) {
                 BookName(book, if (wide) 28f else 19f)
                 if (wide && showsPassage && quote.isNotEmpty()) {
                     Quote(quote, 22f, Modifier.padding(top = 20.dp))
@@ -374,19 +416,19 @@ private fun SmallBook(
     onOpenBookInfo: (BookInfo) -> Unit
 ) {
     val look by rememberBookLook(book, covers, with(LocalDensity.current) { width.roundToPx() })
-    Column(
+    WithMenu(entries = { bookMenu({ onOpenBook(book) }, { onOpenBookInfo(book) }) }) { Column(
         modifier = Modifier
             .width(width)
             .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                interactionSource = null,
+                indication = LiftIndication,
                 onLongClick = { onOpenBookInfo(book) },
                 onClick = { onOpenBook(book) }
             )
     ) {
         Box(modifier = Modifier.padding(top = 4.dp)) { FlatBook(look, book.readFraction, Modifier.bookPlace(book, look)) }
         BookCaption(book, Modifier.padding(top = 14.dp))
-    }
+    } }
 }
 
 @Composable

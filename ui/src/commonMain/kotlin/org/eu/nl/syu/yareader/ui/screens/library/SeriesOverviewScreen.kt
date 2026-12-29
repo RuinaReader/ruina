@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.backhandler.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -45,6 +46,10 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import org.eu.nl.syu.yareader.ui.components.bookMenu
+import org.eu.nl.syu.yareader.ui.components.WithMenu
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.Button
@@ -181,14 +186,17 @@ fun SeriesOverviewScreen(
                     }
                 }
                 items(books, key = { it.id ?: it.fileInfo.pathNameWA ?: it.hashCode() }, contentType = { "book" }) { book ->
-                    SeriesBook(
-                        book = book,
-                        cover = rememberShelfCover(book, bookCoverManager, widthPx),
-                        onClick = { onOpenBookInfo(book) },
-                        onLongClick = { onOpenBook(book) }
-                    )
+                    WithMenu(entries = { bookMenu({ onOpenBook(book) }, { onOpenBookInfo(book) }) }) {
+                        SeriesBook(
+                            book = book,
+                            cover = rememberShelfCover(book, bookCoverManager, widthPx),
+                            onClick = { onOpenBookInfo(book) },
+                            onLongClick = { onOpenBook(book) }
+                        )
+                    }
                 }
             }
+            PageScrollbar(state)
             if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
             Row(
@@ -241,7 +249,8 @@ private fun SeriesHeader(
                     .height(band + ENDPAPER_TAIL)
             )
             if (isWide) {
-                Row(modifier = Modifier.padding(top = band - 200.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+                // The first book of the fan leans out of it, which is no harm beside the edge of a screen
+                Row(modifier = Modifier.padding(top = band - 200.dp, start = if (hasMouse) 28.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
                     fan(Modifier.width(330.dp))
                     SeriesTitle(name, books, next, 36f, onOpenBook, Modifier.weight(1f).padding(top = 224.dp))
                 }
@@ -298,7 +307,7 @@ private fun SeriesTitle(
             val number = next.seriesNumber
             Button(
                 onClick = { onOpenBook(next) },
-                modifier = Modifier.padding(top = 20.dp).fillMaxWidth().heightIn(min = 54.dp),
+                modifier = Modifier.padding(top = 20.dp).widthIn(max = if (hasMouse) 320.dp else Dp.Unspecified).fillMaxWidth().heightIn(min = 54.dp),
                 shape = MaterialTheme.shapes.small
             ) {
                 Text(

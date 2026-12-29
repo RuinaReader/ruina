@@ -23,6 +23,9 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import androidx.compose.ui.unit.max
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.backhandler.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +48,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.AlertDialog
@@ -200,8 +205,9 @@ fun BookOverviewScreen(
     }
 
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
-        val side = if (isWide) 40.dp else 20.dp
-        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            // Lines as long as a large window is wide can't be read
+            val side = if (isWide) max(40.dp, (maxWidth - 1000.dp) / 2) else 20.dp
             val state = rememberLazyListState()
             LazyColumn(
                 state = state,
@@ -290,6 +296,7 @@ fun BookOverviewScreen(
                     }
                 }
             }
+            PageScrollbar(state)
             if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             BackButton(onClose, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
             IncognitoButton(Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = side - 8.dp, top = 8.dp))
@@ -477,7 +484,7 @@ private fun ReadButton(book: BookInfo, onOpenBook: () -> Unit, modifier: Modifie
     val page = book.lastPosition?.posText?.substringBefore('/')?.trim()?.toIntOrNull()
     Button(
         onClick = onOpenBook,
-        modifier = modifier.fillMaxWidth().heightIn(min = 54.dp),
+        modifier = modifier.widthIn(max = if (hasMouse) 320.dp else Dp.Unspecified).fillMaxWidth().heightIn(min = 54.dp),
         shape = MaterialTheme.shapes.small
     ) {
         Text(
@@ -503,7 +510,7 @@ private fun BookTools(
 ) {
     var showMore by remember { mutableStateOf(false) }
     val extensionActions = rememberExtensionActions(ExtensionPlace.BOOK)
-    Row(modifier = Modifier.fillMaxWidth()) {
+    Row(modifier = Modifier.widthIn(max = if (hasMouse) 440.dp else Dp.Unspecified).fillMaxWidth()) {
         BookTool(Icons.Outlined.BookmarkBorder, stringResource(Res.string.action_bookmarks), onShowBookmarks, Modifier.weight(1f))
         BookTool(Icons.Outlined.History, stringResource(Res.string.action_history), onShowHistory, Modifier.weight(1f))
         BookTool(Icons.Outlined.Edit, stringResource(Res.string.book_edit), onEdit, Modifier.weight(1f))
