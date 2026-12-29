@@ -139,8 +139,8 @@ class BackupTransfer(
         val isDone = backup.restore(contents, mergeMode)
         onRestored()
         val message = if (isDone) Res.string.reading_info_imported_successfully else Res.string.failed_to_import_reading_info
-        files.say(textOf(message), isLong = false)
-        _summary.value = if (notes.isEmpty()) {
+        files.say(textOf(message), isLong = !isDone)
+        if (isDone) _summary.value = if (notes.isEmpty()) {
             textOf(Res.string.import_summary_no_skips)
         } else {
             notes.joinToString("\n", textOf(Res.string.import_summary_title) + "\n\n") { "- $it" }
@@ -262,8 +262,8 @@ class BackupTransfer(
                 val localLast = local.lastPosition
                 val importedLast = imported.lastPosition
                 val selectedLast = selected.lastPosition ?: (localLast?.let { Bookmark(it) } ?: importedLast?.let { Bookmark(it) })
+                val fieldChoices = preview.choiceByFieldKey
                 if (selectedLast != null) {
-                    val fieldChoices = preview.choiceByFieldKey
                     when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.PercentRead)]) {
                         ReadingInfoImportChoice.Local -> localLast?.let { selectedLast.percent = it.percent }
                         ReadingInfoImportChoice.Imported -> importedLast?.let { selectedLast.percent = it.percent }
@@ -276,44 +276,44 @@ class BackupTransfer(
                         ReadingInfoImportChoice.Custom,
                         null -> Unit
                     }
-                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Title)]) {
-                        ReadingInfoImportChoice.Local -> selected.title = local.title
-                        ReadingInfoImportChoice.Imported -> selected.title = imported.title
-                        ReadingInfoImportChoice.Custom,
-                        null -> Unit
-                    }
-                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Authors)]) {
-                        ReadingInfoImportChoice.Local -> local.authors?.let { selected.authors = HashSet(it) }
-                        ReadingInfoImportChoice.Imported -> imported.authors?.let { selected.authors = HashSet(it) }
-                        ReadingInfoImportChoice.Custom,
-                        null -> Unit
-                    }
-                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.ReadingStatus)]) {
-                        ReadingInfoImportChoice.Local -> selected.readingStatus = local.readingStatus
-                        ReadingInfoImportChoice.Imported -> selected.readingStatus = imported.readingStatus
-                        ReadingInfoImportChoice.Custom,
-                        null -> Unit
-                    }
-                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Series)]) {
-                        ReadingInfoImportChoice.Local -> selected.series = local.series
-                        ReadingInfoImportChoice.Imported -> selected.series = imported.series
-                        ReadingInfoImportChoice.Custom,
-                        null -> Unit
-                    }
-                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Rating)]) {
-                        ReadingInfoImportChoice.Local -> selected.rating = local.rating
-                        ReadingInfoImportChoice.Imported -> selected.rating = imported.rating
-                        ReadingInfoImportChoice.Custom,
-                        null -> Unit
-                    }
-                    when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Bookmarks)]) {
-                        ReadingInfoImportChoice.Local -> selected.setBookmarks(local.allBookmarks)
-                        ReadingInfoImportChoice.Imported -> selected.setBookmarks(imported.allBookmarks)
-                        ReadingInfoImportChoice.Custom,
-                        null -> Unit
-                    }
-                    selected.setLastPosition(selectedLast)
                 }
+                when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Title)]) {
+                    ReadingInfoImportChoice.Local -> selected.title = local.title
+                    ReadingInfoImportChoice.Imported -> selected.title = imported.title
+                    ReadingInfoImportChoice.Custom,
+                    null -> Unit
+                }
+                when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Authors)]) {
+                    ReadingInfoImportChoice.Local -> local.authors?.let { selected.authors = HashSet(it) }
+                    ReadingInfoImportChoice.Imported -> imported.authors?.let { selected.authors = HashSet(it) }
+                    ReadingInfoImportChoice.Custom,
+                    null -> Unit
+                }
+                when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.ReadingStatus)]) {
+                    ReadingInfoImportChoice.Local -> selected.readingStatus = local.readingStatus
+                    ReadingInfoImportChoice.Imported -> selected.readingStatus = imported.readingStatus
+                    ReadingInfoImportChoice.Custom,
+                    null -> Unit
+                }
+                when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Series)]) {
+                    ReadingInfoImportChoice.Local -> selected.series = local.series
+                    ReadingInfoImportChoice.Imported -> selected.series = imported.series
+                    ReadingInfoImportChoice.Custom,
+                    null -> Unit
+                }
+                when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Rating)]) {
+                    ReadingInfoImportChoice.Local -> selected.rating = local.rating
+                    ReadingInfoImportChoice.Imported -> selected.rating = imported.rating
+                    ReadingInfoImportChoice.Custom,
+                    null -> Unit
+                }
+                when (fieldChoices[ReadingInfoImportChoiceKey(fingerprint, ReadingInfoImportField.Bookmarks)]) {
+                    ReadingInfoImportChoice.Local -> selected.setBookmarks(local.allBookmarks)
+                    ReadingInfoImportChoice.Imported -> selected.setBookmarks(imported.allBookmarks)
+                    ReadingInfoImportChoice.Custom,
+                    null -> Unit
+                }
+                selectedLast?.let(selected::setLastPosition)
             }
             finalBooks.add(selected)
         }

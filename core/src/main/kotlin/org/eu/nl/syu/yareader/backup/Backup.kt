@@ -56,6 +56,9 @@ class Backup(
     private val sync: DeviceSync,
     private val pendingFile: File,
 ) {
+    /** Stands in the names of the automatic backups: devices with the same folder must not delete those of each other. */
+    suspend fun deviceMark(): String = sync.ownId().take(MARK_LENGTH)
+
     /** All that a backup can contain. What of it gets into a file is decided when that is written. */
     suspend fun make(): BackupContents {
         val books = library.awaitLoadAllReadingInfo()
@@ -197,6 +200,7 @@ class Backup(
     }
 
     companion object {
+        const val MARK_LENGTH = 6
         private val log = SRLog.create("backup")
 
         /** Of all pictures together, before they are written as text. */

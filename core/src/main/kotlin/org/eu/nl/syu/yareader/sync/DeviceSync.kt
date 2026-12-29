@@ -214,6 +214,11 @@ class DeviceSync(private val platform: SyncPlatform) {
         }
     }
 
+    /** What tells this device from all others, also if nothing is exchanged. */
+    suspend fun ownId(): String = withContext(Dispatchers.IO) {
+        mutex.withLock { remember().also { if (!platform.memoryFile.exists()) keep(it) }.device }
+    }
+
     /** Reads the settings, for the screens. */
     fun load() {
         scope.launch { mutex.withLock { remember() } }

@@ -61,4 +61,13 @@ class BackupFileNamesTest {
         assertEquals(names.takeLast(1), kept(names, 0, twoDays))
         assertEquals(names, kept(names, 5, 0L))
     }
+
+    @Test
+    fun leavesTheBackupsOfOtherDevicesAlone() {
+        val old = listOf("yareader_2026-12-20_10-49-40_auto.json.gz", "ruina_2026-12-22_10-49-40_auto.json.gz")
+        val mine = listOf("ruina_2026-12-24_10-49-40_auto_ab12cd.json.gz", "ruina_2026-12-26_10-49-40_auto_ab12cd (1).json.gz")
+        val theirs = listOf("ruina_2026-12-21_10-49-40_auto_00ff00.json.gz", "ruina_2026-12-27_10-49-40_auto_00ff00.json.gz")
+        assertEquals((old + mine.take(1)).toSet(), BackupFileNames.outdatedAutoBackups(old + mine + theirs, 1, twoDays, "ab12cd").toSet())
+        assertTrue(BackupFileNames.isAutoBackupFileName(BackupFileNames.fileName(auto = true, device = "ab12cd")))
+    }
 }

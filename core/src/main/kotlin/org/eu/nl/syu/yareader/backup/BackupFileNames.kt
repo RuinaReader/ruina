@@ -33,14 +33,12 @@ object BackupFileNames {
     private const val OLD_PREFIX = "yareader"
     private const val DATE_PATTERN = "yyyy-MM-dd_HH-mm-ss"
 
-    fun fileName(auto: Boolean = false, compressed: Boolean = true, date: Date = Date()): String {
+    /** @param device which one made it, as in [Backup.deviceMark]; only for automatic backups. */
+    fun fileName(auto: Boolean = false, compressed: Boolean = true, date: Date = Date(), device: String = ""): String {
         val timestamp = SimpleDateFormat(DATE_PATTERN, Locale.US).format(date)
         return if (auto) {
-            if (compressed) {
-                "${PREFIX}_${timestamp}_auto.json.gz"
-            } else {
-                "${PREFIX}_${timestamp}_auto.json"
-            }
+            val mark = if (device.isEmpty()) "" else "_$device"
+            if (compressed) "${PREFIX}_${timestamp}_auto$mark.json.gz" else "${PREFIX}_${timestamp}_auto$mark.json"
         } else {
             if (compressed) {
                 "${PREFIX}_${timestamp}.json.gz"
@@ -78,9 +76,10 @@ object BackupFileNames {
      * are about [intervalMs] apart: many that were made shortly after each other must not displace the older ones.
      *
      * @param count how many are kept.
+     * @param device the backups of others are left alone. Those without a mark were made before there was one.
      */
-    fun outdatedAutoBackups(names: Collection<String>, count: Int, intervalMs: Long): List<String> {
-        val byTime = names.mapNotNull { name -> autoBackupTime(name)?.let { name to it } }.sortedByDescending { it.second }
+    fun outdatedAutoBackups(names: Collection<String>, count: Int, intervalMs: Long, device: String = ""): List<String> {
+        val byTime = names.filter { deviceOf(it).let { mark -> mark.isEmpty() || mark == device } }.mapNotNull { name -> autoBackupTime(name)?.let { name to it } }.sortedByDescending { it.second }
         var kept = 0
         var last = Long.MAX_VALUE
         return byTime.filter { (_, time) ->
@@ -94,5 +93,7 @@ object BackupFileNames {
         }.map { it.first }
     }
 
-    private val AUTO_BACKUP_NAME = Regex("(?:$PREFIX|$OLD_PREFIX)_(\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d)_auto( \\(\\d+\\))?(\\.json|\\.gz)+")
+    private fun deviceOf(name: String) = AUTO_BACKUP_NAME.matchEntire(name)?.groupValues?.get(2).orEmpty()
+
+    private val AUTO_BACKUP_NAME = Regex("(?:$PREFIX|$OLD_PREFIX)_(\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d)_auto(?:_([0-9a-f]+))?( \\(\\d+\\))?(\\.json|\\.gz)+")
 }

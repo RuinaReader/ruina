@@ -28,6 +28,7 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import java.util.concurrent.TimeUnit
@@ -48,17 +49,18 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
         val autoBackupDir = root.findFile(BackupFileNames.AUTO_BACKUP_DIR_NAME) ?: root.createDirectory(BackupFileNames.AUTO_BACKUP_DIR_NAME) ?: return Result.failure()
 
         // Perform backup
-        val success = performBackup(autoBackupDir)
+        val device = runBlocking { DeviceSync.current.ownId() }.take(Backup.MARK_LENGTH)
+        val success = performBackup(autoBackupDir, device)
         if (!success) return Result.retry()
 
         // Prune old backups
         val maxBackups = appPrefs.getString(PropNames.App.SYNC_BACKUP_COUNT, "5")?.toIntOrNull() ?: 5
-        pruneOldBackups(autoBackupDir, maxBackups, BackupFileNames.autoBackupInterval(appPrefs.getString(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")))
+        pruneOldBackups(autoBackupDir, device, maxBackups, BackupFileNames.autoBackupInterval(appPrefs.getString(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")))
 
         return Result.success()
     }
 
-    private fun performBackup(autoBackupDir: DocumentFile): Boolean {
+    private fun performBackup(autoBackupDir: DocumentFile, device: String): Boolean {
         val context = applicationContext
         val database = DBServiceAccessor(context as ContextWrapper)
         try {
@@ -68,7 +70,7 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
                 log.warn(if (contents == null) "the database doesn't answer" else "there is nothing to back up")
                 return false
             }
-            val fileName = BackupFileNames.fileName(auto = true, compressed = true)
+            val fileName = BackupFileNames.fileName(auto = true, compressed = true, device = device)
             // With another type Android would add an ending of its own to the name
             val file = autoBackupDir.createFile("application/gzip", fileName) ?: return false
             val isWritten = contents.writeTo(context, file.uri)
@@ -83,9 +85,9 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
         }
     }
 
-    private fun pruneOldBackups(folder: DocumentFile, count: Int, intervalMinutes: Long) {
+    private fun pruneOldBackups(folder: DocumentFile, device: String, count: Int, intervalMinutes: Long) {
         val files = folder.listFiles().mapNotNull { file -> file.name?.let { it to file } }.toMap()
-        val outdated = BackupFileNames.outdatedAutoBackups(files.keys, count, TimeUnit.MINUTES.toMillis(intervalMinutes))
+        val outdated = BackupFileNames.outdatedAutoBackups(files.keys, count, TimeUnit.MINUTES.toMillis(intervalMinutes), device)
         for (name in outdated) files[name]?.delete()
         if (outdated.isNotEmpty()) log.info("${outdated.size} old backups deleted")
     }

@@ -46,11 +46,12 @@ class AutoBackup(private val backup: Backup, private val settings: KeyValueStore
 
         val contents = backup.make()
         if (contents.books.isEmpty()) return@withContext false
-        if (!contents.writeTo(File(folder, BackupFileNames.fileName(auto = true, date = Date(now))))) return@withContext false
+        val device = backup.deviceMark()
+        if (!contents.writeTo(File(folder, BackupFileNames.fileName(auto = true, date = Date(now), device = device)))) return@withContext false
         memory.change(LAST to now.toString())
 
         val count = settings.getString(PropNames.App.SYNC_BACKUP_COUNT)?.toIntOrNull() ?: 5
-        val outdated = BackupFileNames.outdatedAutoBackups(folder.list().orEmpty().toList(), count, interval)
+        val outdated = BackupFileNames.outdatedAutoBackups(folder.list().orEmpty().toList(), count, interval, device)
         for (name in outdated) File(folder, name).delete()
         log.info("a backup was made, ${outdated.size} old ones deleted")
         true
