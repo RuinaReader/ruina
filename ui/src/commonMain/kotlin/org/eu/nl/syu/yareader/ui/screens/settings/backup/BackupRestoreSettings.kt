@@ -18,39 +18,73 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.backup
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportPreview
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.platform.rememberBackupPicker
+import org.eu.nl.syu.yareader.ui.platform.rememberFolderPicker
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsModel
+import org.eu.nl.syu.yareader.ui.screens.settings.SettingsSubScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeletedBooksScreen
-import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.eu.nl.syu.yareader.viewmodel.BackupTransfer
 import org.jetbrains.compose.resources.stringResource
 
+/** Backups, or what the one that was just chosen would change. */
 @Composable
-internal fun BackupRestoreSettings(
-    viewModel: SettingsViewModel,
+fun BackupPage(viewModel: SettingsModel, backups: BackupTransfer, showIncognitoStrip: Boolean, onExportReadingInfo: () -> Unit, onBack: () -> Unit) {
+    val preview by backups.importPreview.collectAsState()
+    if (preview.isReviewing) ReadingInfoImportReviewScreen(backups, showIncognitoStrip, onBack)
+    else BackupRestoreSettings(viewModel, backups, showIncognitoStrip, onExportReadingInfo, onBack)
+}
+
+private val ReadingInfoImportPreview.isReviewing get() = loading || committing || conflicts.isNotEmpty() || errorMessage != null
+
+/** @return true if the way back from [screen] ended something there, or can't be gone now */
+fun BackupTransfer.staysOn(screen: SettingsSubScreen): Boolean {
+    when {
+        screen is SettingsSubScreen.BackupRestore && importPreview.value.isReviewing -> cancelImport()
+        screen is SettingsSubScreen.ExportReadingInfo && exportState.value.inProgress -> Unit
+        else -> return false
+    }
+    return true
+}
+
+/** What there is to say after an import. */
+@Composable
+fun ImportSummary(backups: BackupTransfer) {
+    val message = backups.summary.collectAsState().value ?: return
+    AlertDialog(
+        onDismissRequest = backups::dismissSummary,
+        title = { Text(stringResource(Res.string.import_summary_dialog_title)) },
+        text = { Text(message) },
+        confirmButton = { TextButton(onClick = backups::dismissSummary) { Text(stringResource(Res.string.close)) } }
+    )
+}
+
+@Composable
+private fun BackupRestoreSettings(
+    viewModel: SettingsModel,
+    backups: BackupTransfer,
     showIncognitoStrip: Boolean,
     onExportReadingInfo: () -> Unit,
     onBack: () -> Unit
 ) {
     val properties by viewModel.properties.collectAsState()
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { viewModel.importReadingInfo(it) }
-    }
-    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri?.let { viewModel.setSyncDirectory(it) }
-    }
+    val pickBackup = rememberBackupPicker(backups::import)
+    val pickFolder = rememberFolderPicker(viewModel::chooseFolder)
 
     var isInTrash by rememberSaveable { mutableStateOf(false) }
     if (isInTrash) return DeletedBooksScreen(viewModel, showIncognitoStrip) { isInTrash = false }
@@ -60,8 +94,8 @@ internal fun BackupRestoreSettings(
             val folder = properties.getProperty(PropNames.App.SYNC_DIR).orEmpty()
             ClickablePreference(
                 title = stringResource(Res.string.sync_dir),
-                summary = if (folder.isEmpty()) stringResource(Res.string.sync_dir_summary) else folderName(folder),
-                onClick = { folderLauncher.launch(null) }
+                summary = if (folder.isEmpty()) stringResource(Res.string.sync_dir_summary) else viewModel.nameOfFolder(folder),
+                onClick = pickFolder
             )
             if (folder.isNotEmpty()) ClickablePreference(
                 title = stringResource(Res.string.deleted_books),
@@ -98,13 +132,8 @@ internal fun BackupRestoreSettings(
             ClickablePreference(
                 title = stringResource(Res.string.import_reading_info),
                 summary = stringResource(Res.string.import_reading_info_summary),
-                // Exports are compressed (.json.gz), and every file manager has another name for that type
-                onClick = { importLauncher.launch(arrayOf("*/*")) }
+                onClick = pickBackup
             )
         }
     }
 }
-
-/** What the user called the folder: the address of it says more than anybody wants to know. */
-internal fun folderName(address: String): String =
-    Uri.decode(Uri.parse(address).lastPathSegment ?: address).substringAfter(':').trim('/').ifEmpty { Uri.decode(address) }

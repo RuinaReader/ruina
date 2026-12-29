@@ -178,7 +178,7 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewChapterUi
 import org.eu.nl.syu.yareader.ui.screens.library.MissingBookRoute
 import org.eu.nl.syu.yareader.ui.screens.importexport.importGraph
 import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
-import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
+import org.eu.nl.syu.yareader.backup.folderName
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderFonts
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderLoadingScreen
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute

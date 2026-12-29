@@ -22,19 +22,22 @@ import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.backup.BackupDevice
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.dictionary.WordLookup
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.settings.PropNames.App
 import org.eu.nl.syu.yareader.settings.ScreenUnits
 import org.eu.nl.syu.yareader.settings.SettingsManager
 
-/** What the program knows about settings from another device. Speech and dictionaries aren't there yet, so theirs stay as they are. */
+/** What the program knows about settings from another device. Speech isn't there yet, so its settings stay as they are. */
 class DesktopBackupDevice(override val screen: DesktopScreen) : BackupDevice {
     override val isPhone get() = false
 
 
     override suspend fun find(setting: String, name: String): String? = when (setting) {
         App.BACKGROUND_IMAGE, App.BACKGROUND_IMAGE_DAY, App.BACKGROUND_IMAGE_NIGHT -> name.takeIf { it in PICTURES }
-        App.TTS_ENGINE, App.TTS_VOICE, App.DICTIONARY -> null
+        App.TTS_ENGINE, App.TTS_VOICE -> null
+        // The command itself doesn't come with it
+        App.DICTIONARY -> name.takeIf { id -> WordLookup.entries.any { it.id == id && it != WordLookup.COMMAND } }
         else -> name.takeIf { it in fonts() }
     }
 

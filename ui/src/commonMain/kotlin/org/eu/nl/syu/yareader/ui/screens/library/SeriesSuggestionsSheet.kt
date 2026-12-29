@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +58,7 @@ import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.library.SeriesSuggestion
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -110,53 +113,57 @@ fun SeriesSuggestionsSheet(viewModel: LibraryViewModel, bookCoverManager: BookCo
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        LazyColumn(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            items(suggestions, key = { "${it.name}|${it.books.first().book.id}" }) { suggestion ->
-                Column(modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) {
-                    Text(
-                        text = question(suggestion),
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        items(suggestion.books, key = { bookItemStableKey(it.book) }) { (book, number) ->
-                            ShelfBook(
-                                cover = rememberShelfCover(book, bookCoverManager, widthPx),
-                                behind = emptyList(),
-                                title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
-                                subtitle = number?.let { stringResource(Res.string.series_book_number, it) }.orEmpty(),
-                                readFraction = null,
-                                selected = false,
-                                modifier = Modifier.width(96.dp).semantics(mergeDescendants = true) { }
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.align(Alignment.End).padding(horizontal = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TextButton(onClick = { viewModel.declineSeries(suggestion) }, enabled = !isBusy) {
-                            Text(stringResource(Res.string.series_found_decline))
-                        }
-                        Button(
-                            onClick = {
-                                isBusy = true
-                                viewModel.acceptSeries(suggestion) { isDone ->
-                                    isBusy = false
-                                    if (!isDone) AppServices.current.showMessage(textOf(Res.string.series_change_failed))
-                                }
-                            },
-                            enabled = !isBusy,
-                            shape = MaterialTheme.shapes.small
+        Box {
+            val list = rememberLazyListState()
+            LazyColumn(state = list, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(suggestions, key = { "${it.name}|${it.books.first().book.id}" }) { suggestion ->
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) {
+                        Text(
+                            text = question(suggestion),
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Text(stringResource(if (suggestion.isNew) Res.string.series_found_accept else Res.string.series_found_add))
+                            items(suggestion.books, key = { bookItemStableKey(it.book) }) { (book, number) ->
+                                ShelfBook(
+                                    cover = rememberShelfCover(book, bookCoverManager, widthPx),
+                                    behind = emptyList(),
+                                    title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
+                                    subtitle = number?.let { stringResource(Res.string.series_book_number, it) }.orEmpty(),
+                                    readFraction = null,
+                                    selected = false,
+                                    modifier = Modifier.width(96.dp).semantics(mergeDescendants = true) { }
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.align(Alignment.End).padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TextButton(onClick = { viewModel.declineSeries(suggestion) }, enabled = !isBusy) {
+                                Text(stringResource(Res.string.series_found_decline))
+                            }
+                            Button(
+                                onClick = {
+                                    isBusy = true
+                                    viewModel.acceptSeries(suggestion) { isDone ->
+                                        isBusy = false
+                                        if (!isDone) AppServices.current.showMessage(textOf(Res.string.series_change_failed))
+                                    }
+                                },
+                                enabled = !isBusy,
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                Text(stringResource(if (suggestion.isNew) Res.string.series_found_accept else Res.string.series_found_add))
+                            }
                         }
                     }
                 }
             }
+            PageScrollbar(list)
         }
     }
 }

@@ -20,7 +20,9 @@ package org.eu.nl.syu.yareader.desktop.window
 
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
+import java.io.File
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import org.eu.nl.syu.yareader.core.SRLog
 
 /** What a screen asks of the desktop around the program. Another one can be set for tests. */
@@ -28,6 +30,13 @@ interface DesktopActions {
     /** Opens a page in the browser. @return false if that didn't work */
     fun browse(url: String): Boolean
     fun copy(text: String): Boolean
+
+    /**
+     * Starts a program as it is, without a shell.
+     *
+     * @param onFailed if it can't be started, or gives up at once. On any thread
+     */
+    fun run(command: List<String>, onFailed: () -> Unit)
 
     companion object {
         var current: DesktopActions = Real
@@ -42,6 +51,24 @@ interface DesktopActions {
         } catch (e: IOException) {
             log.error("cannot open '$url'", e)
             false
+        }
+
+        override fun run(command: List<String>, onFailed: () -> Unit) {
+            try {
+                val process = ProcessBuilder(command).directory(File(System.getProperty("user.home"))).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+                process.outputStream.close()
+                // Later, nobody would know any more what the message is about
+                process.onExit().completeOnTimeout(null, 5, TimeUnit.SECONDS).thenAccept { ended ->
+                    if (ended != null && ended.exitValue() != 0) {
+                        log.warn("'${command.first()}' ended with ${ended.exitValue()}")
+                        onFailed()
+                    }
+                }
+            } catch (e: IOException) {
+                log.error("cannot start '${command.first()}'", e)
+                onFailed()
+            }
         }
 
         override fun copy(text: String): Boolean = try {

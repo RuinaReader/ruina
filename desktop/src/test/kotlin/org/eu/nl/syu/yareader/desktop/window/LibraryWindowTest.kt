@@ -47,6 +47,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import java.io.File
 import java.nio.file.Files
+import java.time.LocalTime
 import java.util.Locale
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.Dispatchers
@@ -55,8 +56,11 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
+import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
+import org.eu.nl.syu.yareader.desktop.platform.ProgramLog
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
 import org.eu.nl.syu.yareader.engine.TestEngine
 import org.eu.nl.syu.yareader.image.encodePng
@@ -84,6 +88,8 @@ class LibraryWindowTest {
     private var giveBackQueues = {}
     private val language = Locale.getDefault()
     private var copied = ""
+    private val asked = ArrayList<List<String>>()
+    private val saved = File(home, "saved/backup.json.gz")
 
     @Before
     fun start() {
@@ -97,14 +103,18 @@ class LibraryWindowTest {
         }
         program = DesktopProgram.start(ProgramFiles.find(), XdgFolders(emptyMap(), home), WindowTaskQueue())!!
         DesktopPickers.current = object : DesktopPickers {
-            override suspend fun pick(what: DesktopPickers.Choice) = listOf(books.path)
+            override suspend fun pick(what: DesktopPickers.Choice) = listOf(if (what == DesktopPickers.Choice.BACKUP) saved.path else books.path)
+            override suspend fun save(name: String) = saved.path
         }
         write("files/house.fb2", "A Quiet House", "Mara Lind")
         write("files/tower/gate.fb2", "The Lower Gate", "Ivo Brandt", "The Tower", 1)
         write("files/tower/stair.fb2", "The Long Stair", "Ivo Brandt", "The Tower", 2)
         write("files/night.fb2", "A Long Night", "Mara Lind", text = (1..400).joinToString("") { "<p>Paragraph $it says that the night is long and quiet.</p>" })
         DesktopActions.current = object : DesktopActions {
-            override fun browse(url: String) = true
+            override fun browse(url: String) = true.also { asked += listOf(url) }
+            override fun run(command: List<String>, onFailed: () -> Unit) {
+                asked += command
+            }
             override fun copy(text: String) = true.also { copied = text }
         }
         window = LibraryWindow(program, engine)
@@ -220,6 +230,84 @@ class LibraryWindowTest {
         await("Copyright notice:")
         tap("Home")
         await("This week")
+    }
+
+    @Test
+    fun foldersOfTheComputerCanBeWalkedThrough() = use {
+        File(home, "Books/notes.pdf.txt~").writeText("no book")
+        File(home, ".hidden").mkdir()
+        chooseFolder()
+        tap("Add books")
+        tap("Browse")
+        await("Home folder")
+        assertFalse(isShown(".hidden"))
+        tap("Books")
+        assertFalse(isShown("notes.pdf.txt~"))
+        tap("files")
+        await("night.fb2")
+        tap("Back")
+        tap("files")
+        tap("night.fb2")
+        awaitBook("A Long Night")
+    }
+
+    @Test
+    fun backupBringsBackWhatWasChanged() = use {
+        chooseFolder()
+        fun night() = runBlocking { program.library.awaitFindBooksByPathName("stream:/files/night.fb2") }.single()
+        fun rate(stars: Int) = runBlocking { program.library.awaitSaveBookInfo(night().also { it.rating = stars }) }
+        rate(4)
+        tap("Settings")
+        tap("Backup & Restore")
+        tap("Export reading info")
+        tap("Destination")
+        await(saved.path)
+        tap("Export")
+        await("Successfully exported!")
+        tap("Done")
+        assertTrue(saved.isFile)
+        rate(2)
+        tap("Import reading info")
+        await("A Long Night")
+        tap("Apply import")
+        await("Import Summary")
+        tap("Close")
+        assertEquals(4, night().rating)
+
+        program.settings.change(PropNames.App.SYNC_BACKUP_FREQUENCY to "3")
+        runBlocking {
+            assertTrue(program.autoBackup.makeIfDue())
+            assertFalse(program.autoBackup.makeIfDue())
+        }
+        assertEquals(1, File(books, "autobackup").list()!!.size)
+    }
+
+    @Test
+    fun wordsAreLookedUpWhereTheUserWantsIt() = use {
+        chooseFolder()
+        tap("Settings")
+        tap("Control")
+        tap("Dictionary")
+        tap("Try it")
+        tap("Wiktionary")
+        tap("Try it")
+        tap("A program on this computer")
+        await(hasSetTextAction())
+        onNode(hasSetTextAction()).performTextInput("words --in 'my books'")
+        waitUntil("it is stored", 5_000) { window.settings.value.getProperty(PropNames.App.DICTIONARY_COMMAND) == "words --in 'my books'" }
+        tap("Try it")
+        val address = "https://en.wiktionary.org/w/index.php?search=ruin"
+        assertEquals(listOf(listOf("https://www.google.com/search?q=define%20ruin"), listOf(address), listOf("words", "--in", "my books", "ruin")), asked)
+    }
+
+    @Test
+    fun theLogCanBeReadAndIsWrittenToFiles() = use {
+        chooseFolder()
+        program.logBook.keep(ProgramLog.Line(LocalTime.NOON, SRLog.WARN, "test", "something is odd"))
+        tap("Settings")
+        tap("Debug")
+        tap("Program log")
+        await(hasText("12:00:00.000 test: something is odd"))
     }
 
     private fun DesktopComposeUiTest.read(title: String): OpenBook {

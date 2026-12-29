@@ -29,7 +29,15 @@ interface DesktopPickers {
     /** @return their paths, none if the user has changed their mind */
     suspend fun pick(what: Choice): List<String>
 
-    enum class Choice { FOLDER, PICTURE, BOOKS }
+    /**
+     * Asks before another file is replaced.
+     *
+     * @param name for the new file; the user can change it
+     * @return its path, null if the user has changed their mind
+     */
+    suspend fun save(name: String): String?
+
+    enum class Choice { FOLDER, PICTURE, BOOKS, BACKUP }
 
     companion object {
         /** Set at the start. */
@@ -49,6 +57,16 @@ actual fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit = rememb
 
 @Composable
 actual fun rememberPicturePicker(onPicked: (String) -> Unit): () -> Unit = rememberPicker(DesktopPickers.Choice.PICTURE, onPicked)
+
+@Composable
+actual fun rememberBackupPicker(onPicked: (String) -> Unit): () -> Unit = rememberPicker(DesktopPickers.Choice.BACKUP, onPicked)
+
+@Composable
+actual fun rememberSavePicker(onPicked: (String) -> Unit): (String) -> Unit {
+    val scope = rememberCoroutineScope()
+    val answer by rememberUpdatedState(onPicked)
+    return { name -> scope.launch { DesktopPickers.current.save(name)?.let { answer(it) } } }
+}
 
 /** Here a program may read what its user may read. */
 @Composable

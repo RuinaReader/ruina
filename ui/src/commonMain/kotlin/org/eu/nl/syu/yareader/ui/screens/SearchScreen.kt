@@ -20,8 +20,10 @@ package org.eu.nl.syu.yareader.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import org.eu.nl.syu.yareader.ui.icons.Icons
@@ -47,6 +49,7 @@ import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
@@ -184,29 +187,33 @@ fun SearchHistoryList(
     history: List<SearchHistoryItem>,
     onHistoryClick: (SearchHistoryItem) -> Unit
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(history) { item ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onHistoryClick(item) }
-                    .padding(horizontal = 28.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Filled.History,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 18.dp)
-                )
-                Text(
-                    text = item.searchQuery,
-                    style = TextStyle(fontFamily = Literata, fontSize = 17.sp),
-                    modifier = Modifier.weight(1f)
-                )
-                if (item.caseSensitivity) Text("Aa", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Box {
+        val list = rememberLazyListState()
+        LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+            items(history) { item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onHistoryClick(item) }
+                        .padding(horizontal = 28.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Filled.History,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 18.dp)
+                    )
+                    Text(
+                        text = item.searchQuery,
+                        style = TextStyle(fontFamily = Literata, fontSize = 17.sp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (item.caseSensitivity) Text("Aa", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
+        PageScrollbar(list)
     }
 }
 
@@ -226,28 +233,32 @@ fun SearchResultsList(
 
     // As if somebody went over the words with a marker
     val marker = SpanStyle(background = MaterialTheme.colorScheme.primary.copy(alpha = .28f))
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(results) { item ->
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 28.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onResultClick(item) }
-                    .padding(horizontal = 28.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = remember(item, query, caseSensitive, marker) { mark(item.textFragment, query, caseSensitive, marker) },
-                    style = TextStyle(fontFamily = Literata, fontSize = 17.sp, lineHeight = 25.sp)
-                )
-                val place = numberFormat.format(item.percent.toFloat() / 10000f)
-                Text(
-                    text = if (item.title.isBlank()) place else "${item.title.trim()} · $place",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    Box {
+        val list = rememberLazyListState()
+        LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+            items(results) { item ->
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 28.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onResultClick(item) }
+                        .padding(horizontal = 28.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = remember(item, query, caseSensitive, marker) { mark(item.textFragment, query, caseSensitive, marker) },
+                        style = TextStyle(fontFamily = Literata, fontSize = 17.sp, lineHeight = 25.sp)
+                    )
+                    val place = numberFormat.format(item.percent.toFloat() / 10000f)
+                    Text(
+                        text = if (item.title.isBlank()) place else "${item.title.trim()} · $place",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
+        PageScrollbar(list)
     }
 }
 

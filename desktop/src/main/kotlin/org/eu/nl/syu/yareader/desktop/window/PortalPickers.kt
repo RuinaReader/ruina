@@ -23,6 +23,7 @@ import java.io.File
 import java.net.URI
 import java.util.UUID
 import javax.swing.JFileChooser
+import javax.swing.JOptionPane
 import javax.swing.filechooser.FileNameExtensionFilter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -53,10 +54,20 @@ import org.freedesktop.dbus.types.Variant
  */
 class PortalPickers(private val window: () -> Long?) : DesktopPickers {
 
-    override suspend fun pick(what: Choice): List<String> {
-        val answer = withContext(Dispatchers.IO) {
+    override suspend fun pick(what: Choice): List<String> =
+        ask(titleOf(what)) { parent, title, token -> OpenFile(parent, title, optionsFor(what, token)) } ?: withContext(Dispatchers.Main) { askJava(what) }
+
+    override suspend fun save(name: String): String? {
+        val options = mapOf("current_name" to Variant(name))
+        val answer = ask(textOf(Res.string.pick_destination)) { parent, title, token -> SaveFile(parent, title, options + ("handle_token" to Variant(token))) }
+        return if (answer != null) answer.firstOrNull() else withContext(Dispatchers.Main) { askJavaWhereToSave(name) }
+    }
+
+    /** @return null if there is no portal that could be asked */
+    private suspend fun ask(title: String, question: PortalFileChooser.(parent: String, title: String, token: String) -> Unit): List<String>? =
+        withContext(Dispatchers.IO) {
             try {
-                askPortal(what)
+                askPortal(title, question)
             } catch (e: DBusException) {
                 log.warn("there is no portal for files", e)
                 null
@@ -65,10 +76,8 @@ class PortalPickers(private val window: () -> Long?) : DesktopPickers {
                 null
             }
         }
-        return answer ?: withContext(Dispatchers.Main) { askJava(what) }
-    }
 
-    private suspend fun askPortal(what: Choice): List<String>? {
+    private suspend fun askPortal(title: String, question: PortalFileChooser.(parent: String, title: String, token: String) -> Unit): List<String>? {
         val address = System.getenv("DBUS_SESSION_BUS_ADDRESS") ?: return null
         DBusConnectionBuilder.forAddress(address).withShared(false).build().use { bus ->
             val token = "ruina" + UUID.randomUUID().toString().replace("-", "")
@@ -77,7 +86,7 @@ class PortalPickers(private val window: () -> Long?) : DesktopPickers {
             val answer = CompletableDeferred<List<String>>()
             bus.addSigHandler(PortalRequest.Response::class.java) { if (it.path == request) answer.complete(it.files) }
             val portal = bus.getRemoteObject("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", PortalFileChooser::class.java)
-            portal.OpenFile(window()?.let { "x11:%x".format(it) }.orEmpty(), titleOf(what), optionsFor(what, token))
+            portal.question(window()?.let { "x11:%x".format(it) }.orEmpty(), title, token)
             return answer.await()
         }
     }
@@ -103,11 +112,25 @@ class PortalPickers(private val window: () -> Long?) : DesktopPickers {
         return (if (what == Choice.BOOKS) chooser.selectedFiles.toList() else listOf(chooser.selectedFile)).map(File::getPath)
     }
 
+    private fun askJavaWhereToSave(name: String): String? {
+        val chooser = JFileChooser().apply {
+            dialogTitle = textOf(Res.string.pick_destination)
+            selectedFile = File(currentDirectory, name)
+        }
+        if (chooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) return null
+        val file = chooser.selectedFile
+        // This dialog doesn't ask by itself, as those of desktops do
+        val mayReplace = !file.exists() ||
+            JOptionPane.showConfirmDialog(null, textOf(Res.string.replace_file, file.name), chooser.dialogTitle, JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION
+        return file.path.takeIf { mayReplace }
+    }
+
     private fun titleOf(what: Choice) = textOf(
         when (what) {
             Choice.FOLDER -> Res.string.pick_folder
             Choice.PICTURE -> Res.string.pick_picture
             Choice.BOOKS -> Res.string.pick_books
+            Choice.BACKUP -> Res.string.pick_backup
         }
     )
 
@@ -115,6 +138,7 @@ class PortalPickers(private val window: () -> Long?) : DesktopPickers {
         Choice.FOLDER -> emptyList()
         Choice.PICTURE -> listOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
         Choice.BOOKS -> DocumentFormat.entries.flatMap { it.extensions.toList() }.map { it.removePrefix(".") }.distinct()
+        Choice.BACKUP -> listOf("json.gz", "json")
     }
 
     private companion object {
@@ -126,6 +150,7 @@ class PortalPickers(private val window: () -> Long?) : DesktopPickers {
 @DBusInterfaceName("org.freedesktop.portal.FileChooser")
 interface PortalFileChooser : DBusInterface {
     fun OpenFile(parent: String, title: String, options: Map<String, @JvmSuppressWildcards Variant<*>>): DBusPath
+    fun SaveFile(parent: String, title: String, options: Map<String, @JvmSuppressWildcards Variant<*>>): DBusPath
 }
 
 @DBusInterfaceName("org.freedesktop.portal.Request")

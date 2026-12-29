@@ -47,7 +47,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -58,6 +60,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
+import org.eu.nl.syu.yareader.dictionary.WordLookup
 import org.eu.nl.syu.yareader.engine.ReaderEngine
 import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.library.SyncFolder
@@ -107,8 +110,8 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
     private val parts = DesktopSettings.Parts { settingsModel }
 
     init {
-        // Before anybody reads the settings. Those for speech, dictionaries and the keys of a phone mean nothing here
-        val defaults = with(SettingsManager.Defaults) { MAIN + TAP_ACTIONS_ST + TAP_ACTIONS_LT + TAP_ACTIONS_DT } - PropNames.App.DICTIONARY +
+        // Before anybody reads the settings. Those for speech and the keys of a phone mean nothing here
+        val defaults = with(SettingsManager.Defaults) { MAIN + TAP_ACTIONS_ST + TAP_ACTIONS_LT + TAP_ACTIONS_DT } + (PropNames.App.DICTIONARY to WordLookup.GOOGLE.id) +
             // The pixels of a computer are large: without it letters are soft, and the gaps between them uneven
             (PropNames.Engine.PROP_FONT_HINTING to "3")
         program.settings.change(defaults.filterKeys { it !in program.settings })
@@ -200,7 +203,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
         val graph: NavGraphBuilder.() -> Unit = remember(screens) {
             {
                 libraryGraph(screens, initialPage = { 0 })
-                importGraph(screens, program.imports)
+                importGraph(screens, program.imports, ComputerFolders(program.folders.home, { program.libraryFolder }, onOpen = { open(listOf(it)) }))
                 composable<ReaderRoute> { entry -> reader.Content(entry.toRoute<ReaderRoute>(), screens) }
                 aboutGraph(screens, parts.version, onReplayIntro = null)
                 composable(LibraryRoutes.Settings) { SettingsScreen(settingsModel, parts, screens.hasStatusStrip, onBack = screens::leaveSettings) }
@@ -214,12 +217,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                     )
                 }
                 composable(LibraryRoutes.ConnectDevice) { ConnectDeviceScreen(screens.hasStatusStrip, onBack = screens::back) }
-                for (route in UNFINISHED) composable(route) {
-                    LaunchedEffect(Unit) {
-                        program.services.showMessage("This page isn't there for Linux yet")
-                        navController.popBackStack()
-                    }
-                }
+                composable(LibraryRoutes.Debug) { LogPage(program.logBook, parts.version, screens.hasStatusStrip, onBack = screens::back) }
             }
         }
         LaunchedEffect(library) { library.requestLibraryRefresh() }
@@ -236,6 +234,12 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                 overlays = { Messages() },
                 screens = graph
             )
+        }
+        LaunchedEffect(settings.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY)) {
+            while (true) {
+                program.autoBackup.makeIfDue()
+                delay(15.minutes)
+            }
         }
         // Not before the pages are there
         LaunchedEffect(navController) {
@@ -280,6 +284,5 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     private companion object {
         val log = SRLog.create("window")
-        val UNFINISHED = with(LibraryRoutes) { listOf(Browse, Debug) }
     }
 }

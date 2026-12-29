@@ -118,6 +118,10 @@ object PropNames {
         // Dictionary name
         const val DICTIONARY = "app.dictionary.current"
 
+        // On a desktop: an address of the user's own to look words up, and a command
+        const val DICTIONARY_ADDRESS = "app.dictionary.address"
+        const val DICTIONARY_COMMAND = "app.dictionary.command"
+
         // Single selection action
         const val SELECTION_ACTION = "app.selection.action"
 

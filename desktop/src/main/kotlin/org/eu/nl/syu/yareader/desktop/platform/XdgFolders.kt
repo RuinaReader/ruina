@@ -35,7 +35,7 @@ class XdgFolders(
     // The specification: a path that isn't absolute must be ignored
     private fun folder(variable: String): File? = environment[variable]?.let(::File)?.takeIf { it.isAbsolute }
 
-    private val home = folder("HOME") ?: userHome
+    val home = folder("HOME") ?: userHome
 
     override val settings = File(folder("XDG_CONFIG_HOME") ?: File(home, ".config"), NAME)
     override val data = File(folder("XDG_DATA_HOME") ?: File(home, ".local/share"), NAME)
@@ -70,7 +70,7 @@ class XdgFolders(
     }
 
     /** From the file in which desktops keep the names of the user's folders, in the user's language. */
-    private fun documents(): File {
+    fun documents(): File {
         val file = File(settings.parentFile, "user-dirs.dirs")
         val line = try {
             file.readLines().lastOrNull { it.trim().startsWith("XDG_DOCUMENTS_DIR=") }

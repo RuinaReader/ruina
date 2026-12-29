@@ -58,14 +58,14 @@ import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
-import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.eu.nl.syu.yareader.viewmodel.BackupTransfer
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** What an import would change, and for every book which of the two versions to keep. */
 @Composable
-internal fun ReadingInfoImportReviewScreen(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val preview by viewModel.importPreview.collectAsState()
+internal fun ReadingInfoImportReviewScreen(backups: BackupTransfer, showIncognitoStrip: Boolean, onBack: () -> Unit) {
+    val preview by backups.importPreview.collectAsState()
     val isBusy = preview.loading || preview.committing
     val isEmpty = preview.errorMessage != null && preview.importedCount == 0
     ChapterScreen(
@@ -79,7 +79,7 @@ internal fun ReadingInfoImportReviewScreen(viewModel: SettingsViewModel, showInc
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,
         bar = if (isBusy || isEmpty) null else {
-            { ChapterActions(stringResource(Res.string.import_review_apply), viewModel::confirmReadingInfoImport, viewModel::cancelReadingInfoImport) }
+            { ChapterActions(stringResource(Res.string.import_review_apply), backups::confirmImport, backups::cancelImport) }
         }
     ) {
         if (isBusy) {
@@ -97,21 +97,21 @@ internal fun ReadingInfoImportReviewScreen(viewModel: SettingsViewModel, showInc
             }
         }
         if (isEmpty) return@ChapterScreen
-        item { ImportMode(preview, viewModel::setReadingInfoImportMode) }
+        item { ImportMode(preview, backups::setMode) }
         if (preview.conflicts.isNotEmpty()) {
             item {
                 ChapterSection(stringResource(Res.string.import_review_differences))
                 Row(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN - 12.dp)) {
-                    TextButton(onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Local) }) {
+                    TextButton(onClick = { backups.choose(ReadingInfoImportChoice.Local) }) {
                         Text(stringResource(Res.string.import_review_keep_local_all))
                     }
-                    TextButton(onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Imported) }) {
+                    TextButton(onClick = { backups.choose(ReadingInfoImportChoice.Imported) }) {
                         Text(stringResource(Res.string.import_review_use_imported_all))
                     }
                 }
             }
         }
-        items(preview.conflicts, key = { it.fingerprint }) { conflict -> Conflict(conflict, preview, viewModel) }
+        items(preview.conflicts, key = { it.fingerprint }) { conflict -> Conflict(conflict, preview, backups) }
     }
 }
 
@@ -150,7 +150,7 @@ private fun ImportMode(preview: ReadingInfoImportPreview, onChange: (ReadingInfo
 }
 
 @Composable
-private fun Conflict(conflict: ReadingInfoImportConflict, preview: ReadingInfoImportPreview, viewModel: SettingsViewModel) {
+private fun Conflict(conflict: ReadingInfoImportConflict, preview: ReadingInfoImportPreview, backups: BackupTransfer) {
     val choice = preview.choiceByFingerprint[conflict.fingerprint] ?: ReadingInfoImportChoice.Imported
     Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
@@ -167,9 +167,9 @@ private fun Conflict(conflict: ReadingInfoImportConflict, preview: ReadingInfoIm
                 ?: if (choice == ReadingInfoImportChoice.Local) choice else ReadingInfoImportChoice.Imported
             Difference(change, chosen, onChoose = { version ->
                 if (field == null) {
-                    viewModel.setReadingInfoImportChoice(conflict.fingerprint, version)
+                    backups.choose(conflict.fingerprint, version)
                 } else {
-                    viewModel.setReadingInfoImportChoice(conflict.fingerprint, field, version)
+                    backups.choose(conflict.fingerprint, field, version)
                 }
             })
         }

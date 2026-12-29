@@ -43,12 +43,16 @@ import org.eu.nl.syu.yareader.ui.resources.indexing_process
 import org.eu.nl.syu.yareader.ui.resources.sync_folder
 import org.eu.nl.syu.yareader.ui.screens.importexport.ImportChoices
 import org.eu.nl.syu.yareader.ui.screens.importexport.ImportProgressScreen
+import org.eu.nl.syu.yareader.ui.screens.library.DeviceFolders
+import org.eu.nl.syu.yareader.ui.screens.library.FolderViewScreen
 import org.jetbrains.compose.resources.StringResource
 
 private class Import(val title: StringResource, val start: () -> Unit)
 
 /** Where books come from. */
-fun NavGraphBuilder.importGraph(app: AppScreens, imports: LibraryImports) {
+fun NavGraphBuilder.importGraph(app: AppScreens, imports: LibraryImports, folders: DeviceFolders) {
+    composable(LibraryRoutes.Browse) { FolderViewScreen(folders, app.hasStatusStrip, onBack = app::back) }
+
     composable(LibraryRoutes.Import) {
         val scope = rememberCoroutineScope()
         var running by remember { mutableStateOf<Import?>(null) }

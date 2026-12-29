@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.Bookplate
 import org.eu.nl.syu.yareader.ui.components.book.Endpaper
@@ -73,9 +74,10 @@ fun AboutScreen(
     onOpenOpenSourceLicenses: () -> Unit
 ) {
     val links = LocalUriHandler.current
+    val scroll = rememberScrollState()
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding().padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -121,6 +123,7 @@ fun AboutScreen(
                 }
             }
         }
+        PageScrollbar(scroll)
         BackButton(onNavigateBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp))
         IncognitoButton(Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = 12.dp, top = 8.dp))
     }

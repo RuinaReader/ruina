@@ -18,6 +18,8 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.IconButton
@@ -77,6 +79,7 @@ import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.ui.SettingChoices
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textOf
 import org.jetbrains.compose.resources.StringResource
@@ -137,16 +140,21 @@ fun ReaderStyleSheet(
                 }
             }
         }
-        Box(modifier = Modifier.weight(1f).padding(start = 24.dp, top = 12.dp, end = 24.dp)) {
-            when (selectedTab) {
-                0 -> CommonTab(props = props, onCommit = ::commit)
-                1 -> FontTab(props = props, onCommit = ::commit)
-                2 -> IndentsTab(props = props, onCommit = ::commit)
-                3 -> OtherTab(props = props, onCommit = ::commit)
-                4 -> ReaderStatusBarTab(props = props, fontFaces = fontFaces, onCommit = ::commit)
-                5 -> LanguageTab(props = props, bookLanguage = bookLanguage, onCommit = ::commit)
-                6 -> DocumentTab(props = props, onCommit = ::commit)
+        Box(modifier = Modifier.weight(1f)) {
+            // Each tab begins at its top
+            val scroll = key(selectedTab) { rememberScrollState() }
+            Box(modifier = Modifier.padding(start = 24.dp, top = 12.dp, end = 24.dp)) {
+                when (selectedTab) {
+                    0 -> CommonTab(props = props, scroll = scroll, onCommit = ::commit)
+                    1 -> FontTab(props = props, scroll = scroll, onCommit = ::commit)
+                    2 -> IndentsTab(props = props, scroll = scroll, onCommit = ::commit)
+                    3 -> OtherTab(props = props, scroll = scroll, onCommit = ::commit)
+                    4 -> ReaderStatusBarTab(props = props, scroll = scroll, fontFaces = fontFaces, onCommit = ::commit)
+                    5 -> LanguageTab(props = props, scroll = scroll, bookLanguage = bookLanguage, onCommit = ::commit)
+                    6 -> DocumentTab(props = props, scroll = scroll, onCommit = ::commit)
+                }
             }
+            PageScrollbar(scroll)
         }
     }
 }
@@ -162,7 +170,7 @@ private fun rememberFontFaces(): List<String> = remember {
 }
 
 @Composable
-private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
+private fun CommonTab(props: SRProperties, scroll: ScrollState, onCommit: (SRProperties.() -> Unit) -> Unit) {
     val number = remember { java.text.NumberFormat.getNumberInstance(SettingsManager.activeLang.locale) }
     number.minimumFractionDigits = 0
     number.maximumFractionDigits = 1
@@ -182,7 +190,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
     val backgrounds = remember { AppServices.current.pageBackgrounds.all() }
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState())
+        modifier = Modifier.verticalScroll(scroll)
             .padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -273,7 +281,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
 }
 
 @Composable
-private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
+private fun FontTab(props: SRProperties, scroll: ScrollState, onCommit: (SRProperties.() -> Unit) -> Unit) {
     val number = remember { java.text.NumberFormat.getNumberInstance(SettingsManager.activeLang.locale) }
     number.minimumFractionDigits = 0
     number.maximumFractionDigits = 1
@@ -335,7 +343,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
     val selectedWeightIndex = mergedWeights.indexOf(fontWeight).let { if (it >= 0) it else 0 }
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier.verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         LabeledEnumSelector(
@@ -418,9 +426,9 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
 }
 
 @Composable
-private fun IndentsTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
+private fun IndentsTab(props: SRProperties, scroll: ScrollState, onCommit: (SRProperties.() -> Unit) -> Unit) {
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier.verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         DiscreteNumberControl(
@@ -462,7 +470,7 @@ private fun IndentsTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) 
 }
 
 @Composable
-private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
+private fun OtherTab(props: SRProperties, scroll: ScrollState, onCommit: (SRProperties.() -> Unit) -> Unit) {
     val fontHintingLabels = SettingChoices.fontHinting.map { stringResource(it.second) }
     val shapingLabels = SettingChoices.textShaping.map { stringResource(it.second) }
 
@@ -477,7 +485,7 @@ private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
     val maxLetterSpacing = props.getInt(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, 0)
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier.verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         LabeledEnumSelector(
@@ -526,6 +534,7 @@ private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
 @Composable
 private fun LanguageTab(
     props: SRProperties,
+    scroll: ScrollState,
     bookLanguage: String,
     onCommit: (SRProperties.() -> Unit) -> Unit
 ) {
@@ -562,7 +571,7 @@ private fun LanguageTab(
     val dictIndex = dicts.indexOfFirst { it.code == currentDictCode }.let { if (it >= 0) it else 0 }
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier.verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
@@ -633,7 +642,7 @@ private fun LanguageTab(
 }
 
 @Composable
-private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
+private fun DocumentTab(props: SRProperties, scroll: ScrollState, onCommit: (SRProperties.() -> Unit) -> Unit) {
     val embeddedStylesDef = props.getInt(PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF, -1)
     val embeddedStyles = props.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, true)
     val useByDefault = embeddedStylesDef >= 0
@@ -641,7 +650,7 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
     val legacyMode = ReaderEngines.active.legacyRenderingMode
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier.verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(

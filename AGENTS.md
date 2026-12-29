@@ -221,7 +221,7 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `ReaderScreen` of `:ui` is everything around the page of a book; the page itself is its slot `page`. On Android `LibraryActivity` (`ReaderPage`) fills it with `ReaderView`
 - On Linux `DesktopReader` fills it: `OpenBook` is one book in the window with its mouse and keys (`PageInput.kt`), `BookPage` shows its pages. The book is closed as soon as another screen is shown, and opened again on the way back
 - What the panels of the reader want to know or change is in `ReaderPanels`, for both systems
-- On Linux `LibraryWindow` holds the screens, pages that it doesn't have yet are in its list `UNFINISHED`. `MainWindow` is the window around it: place, full screen, scale, keys that work everywhere, errors
+- On Linux `LibraryWindow` holds the screens. `MainWindow` is the window around it: place, full screen, scale, keys that work everywhere, errors
 - The size of the interface on Linux is the scale of the screen (`ScreenScale`, Java doesn't know it) times the setting `INTERFACE_SCALE`, as `LocalDensity`. So measure with `isWideWindow` or `LocalDensity`, never with `containerDpSize`
 - What Escape does before it goes back is an `EscapeHandler`. It is nothing on Android
 - What the systems do in their own way is in `ui/platform` of `:ui`: file dialogs, times, full windows, whether the desktop is dark (`LocalSystemIsDark`, on Linux from `DesktopPreferences`). The way back is `androidx.compose.ui.backhandler`

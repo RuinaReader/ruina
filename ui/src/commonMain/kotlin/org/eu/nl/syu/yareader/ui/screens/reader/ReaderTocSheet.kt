@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.jetbrains.compose.resources.stringResource
@@ -86,34 +87,37 @@ fun ReaderTocSheet(
             fontFamily = Literata,
             fontWeight = FontWeight.SemiBold
         )
-        LazyColumn(state = list, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            itemsIndexed(entries, contentType = { index, _ -> if (index == current) "current" else "chapter" }) { index, entry ->
-                val isCurrent = index == current
-                val progressText = progress?.let { stringResource(Res.string.toc_chapter_progress, (it * 100).roundToInt()) }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelectPage(entry.page) }
-                        .semantics {
-                            selected = isCurrent
-                            if (isCurrent && progressText != null) stateDescription = progressText
+        Box {
+            LazyColumn(state = list, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                itemsIndexed(entries, contentType = { index, _ -> if (index == current) "current" else "chapter" }) { index, entry ->
+                    val isCurrent = index == current
+                    val progressText = progress?.let { stringResource(Res.string.toc_chapter_progress, (it * 100).roundToInt()) }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectPage(entry.page) }
+                            .semantics {
+                                selected = isCurrent
+                                if (isCurrent && progressText != null) stateDescription = progressText
+                            }
+                    ) {
+                        TocLine(entry, isCurrent, LocalContentColor.current, MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (isCurrent) {
+                            // The same line once more in the colours for the ribbon, and only as far as the ribbon goes
+                            val ink = MaterialTheme.colorScheme.onPrimary
+                            TocLine(
+                                entry, isCurrent = true, titleColor = ink, pageColor = ink,
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clearAndSetSemantics {}
+                                    .underRibbon(MaterialTheme.colorScheme.primary) { reach.value }
+                            )
                         }
-                ) {
-                    TocLine(entry, isCurrent, LocalContentColor.current, MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (isCurrent) {
-                        // The same line once more in the colours for the ribbon, and only as far as the ribbon goes
-                        val ink = MaterialTheme.colorScheme.onPrimary
-                        TocLine(
-                            entry, isCurrent = true, titleColor = ink, pageColor = ink,
-                            modifier = Modifier
-                                .matchParentSize()
-                                .clearAndSetSemantics {}
-                                .underRibbon(MaterialTheme.colorScheme.primary) { reach.value }
-                        )
                     }
+                    HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
+            PageScrollbar(list)
         }
     }
 }

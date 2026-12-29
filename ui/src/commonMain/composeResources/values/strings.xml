@@ -158,6 +158,13 @@
     <string name="title_debug">Debug</string>
     <string name="enable_program_logging">Enable program logging</string>
     <string name="enable_program_logging_summary">Write logs to a file in the sync folder logs directory.</string>
+    <string name="program_log_files">Write the log to files</string>
+    <string name="program_log_files_summary">One for each start. The last 10 are kept.</string>
+    <string name="program_log">Program log</string>
+    <string name="program_log_hint">What the program has noted since it was started</string>
+    <string name="program_log_copy">Copy all</string>
+    <string name="program_log_folder">Open the folder</string>
+    <string name="program_log_empty">Nothing yet. A higher logging level notes more.</string>
     <string name="program_logging_level">Program logging level</string>
     <string name="logging_level_off">Off</string>
     <string name="logging_level_error">Error</string>
@@ -330,6 +337,19 @@
     <string name="failed_to_start_dictionary__">Failed to start dictionary "%1$s"</string>
     <string name="dictionary">Dictionary</string>
     <string name="dictionaries">Dictionaries</string>
+    <string name="dictionary_hint">Where a word is looked up when you select it and choose Define.</string>
+    <string name="dictionary_own_page">Another web page</string>
+    <string name="dictionary_own_command">A program on this computer</string>
+    <string name="dictionary_address">Address</string>
+    <string name="dictionary_address_hint">%1$s stands for the word, as in https://en.wiktionary.org/wiki/%1$s</string>
+    <string name="dictionary_command_line">Command</string>
+    <string name="dictionary_command_hint">The word is added at the end. The program needs a window of its own: what it writes to a terminal can't be seen here.</string>
+    <string name="dictionary_no_address">The address for looking up words isn't complete. It is in Settings, Control, Dictionary.</string>
+    <string name="dictionary_no_command">The command for looking up words isn't complete. It is in Settings, Control, Dictionary.</string>
+    <string name="dictionary_command_failed">"%1$s" didn't work</string>
+    <string name="dictionary_try">Try it</string>
+    <string name="dictionary_try_summary">Looks up the word "%1$s"</string>
+    <string name="dictionary_sample">ruin</string>
     <string name="start_reading">Start reading</string>
     <string name="pause_reading">Pause reading</string>
     <string name="reading_paused">Paused</string>
@@ -794,9 +814,12 @@
     <!-- Settings -->
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_general_summary">Library, reading and what opens at the start</string>
+    <string name="settings_general_summary_computer">Library, new books and reading time</string>
     <string name="settings_appearance_summary">Theme, colors, animations and language</string>
+    <string name="settings_appearance_summary_computer">Theme, colors, icon and size</string>
     <string name="settings_rendering_summary">Pages, footnotes and fonts</string>
     <string name="settings_control_summary">Taps, selected text and keys</string>
+    <string name="settings_control_summary_computer">Clicks and the dictionary</string>
     <string name="settings_read_aloud_summary">Voice, language and pronunciation</string>
     <string name="settings_backup_summary">Folder, automatic backups, export and import</string>
     <string name="settings_debug_summary">Program log and caches</string>
@@ -866,6 +889,11 @@
     <string name="selection_show_panel">Show the panel</string>
     <string name="browse_empty">No books in this folder</string>
     <string name="browse_hint">Tap a book to open it.</string>
+    <string name="browse_hint_mouse">Click a book to open it.</string>
+    <string name="browse_closed">You have no access to this folder</string>
+    <string name="browse_home">Home folder</string>
+    <string name="browse_library">Library</string>
+    <string name="browse_computer">Whole computer</string>
     <string name="encrypted_book">Encrypted</string>
     <string name="encrypted_book_title">This book is encrypted</string>
     <string name="encrypted_book_message">Ruina can't open encrypted books. Open it in the store or library app you got it from.</string>
@@ -1165,6 +1193,9 @@
     <string name="pick_folder">Choose a folder</string>
     <string name="pick_picture">Choose a picture</string>
     <string name="pick_books">Choose books</string>
+    <string name="pick_backup">Choose a backup</string>
+    <string name="pick_destination">Where to save it</string>
+    <string name="replace_file">"%1$s" is there already. Replace it?</string>
     <string name="window_failed">Something went wrong, and Ruina has to close.\n\n%1$s</string>
     <string name="reader_select_with_mouse">To select text, drag the mouse over it or click a word twice</string>
 </resources>

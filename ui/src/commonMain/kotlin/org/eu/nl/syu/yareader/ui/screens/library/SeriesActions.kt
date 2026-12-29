@@ -37,9 +37,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import org.eu.nl.syu.yareader.AppServices
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.platform.fullWindowDialog
 import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.ui.icons.Icons
@@ -431,27 +433,32 @@ private fun SeriesIconSheet(
             FilledTonalButton(onClick = onPickPicture) { Text(stringResource(Res.string.series_icon_from_phone)) }
             if (icon != null) TextButton(onClick = onReset) { Text(stringResource(Res.string.series_icon_reset)) }
         }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(if (isWide) 132.dp else 100.dp),
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(books, key = { bookItemStableKey(it) }) { book ->
-                val isChosen = icon?.bookId != null && icon.bookId == book.id
-                ShelfBook(
-                    cover = rememberShelfCover(book, bookCoverManager, widthPx),
-                    behind = emptyList(),
-                    title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
-                    subtitle = book.seriesNumber?.let { stringResource(Res.string.series_book_number, it) }.orEmpty(),
-                    readFraction = null,
-                    selected = isChosen,
-                    modifier = Modifier
-                        .clickable { onChoose(book) }
-                        .semantics(mergeDescendants = true) { selected = isChosen }
-                )
+        Box {
+            val grid = rememberLazyGridState()
+            LazyVerticalGrid(
+                state = grid,
+                columns = GridCells.Adaptive(if (isWide) 132.dp else 100.dp),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(books, key = { bookItemStableKey(it) }) { book ->
+                    val isChosen = icon?.bookId != null && icon.bookId == book.id
+                    ShelfBook(
+                        cover = rememberShelfCover(book, bookCoverManager, widthPx),
+                        behind = emptyList(),
+                        title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
+                        subtitle = book.seriesNumber?.let { stringResource(Res.string.series_book_number, it) }.orEmpty(),
+                        readFraction = null,
+                        selected = isChosen,
+                        modifier = Modifier
+                            .clickable { onChoose(book) }
+                            .semantics(mergeDescendants = true) { selected = isChosen }
+                    )
+                }
             }
+            PageScrollbar(grid)
         }
     }
 }
@@ -501,30 +508,35 @@ fun AddToSeriesSheet(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(if (isWide) 132.dp else 100.dp),
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(series, key = { it.first }) { (name, booksOfSeries) ->
-                val first = booksOfSeries.representative() ?: return@items
-                val icon = icons[name]
-                val front = booksOfSeries.chosenFor(icon) ?: first
-                ShelfBook(
-                    cover = if (icon?.isPicture == true) rememberSeriesPicture(name, icon, first, bookCoverManager, widthPx)
-                        else rememberShelfCover(front, bookCoverManager, widthPx),
-                    behind = emptyList(),
-                    title = name,
-                    subtitle = pluralStringResource(Res.plurals.library_series_books, booksOfSeries.size, booksOfSeries.size),
-                    readFraction = null,
-                    selected = false,
-                    modifier = Modifier
-                        .clickable(enabled = !isAdding, role = Role.Button) { add(name) }
-                        .semantics(mergeDescendants = true) { }
-                )
+        Box {
+            val grid = rememberLazyGridState()
+            LazyVerticalGrid(
+                state = grid,
+                columns = GridCells.Adaptive(if (isWide) 132.dp else 100.dp),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(series, key = { it.first }) { (name, booksOfSeries) ->
+                    val first = booksOfSeries.representative() ?: return@items
+                    val icon = icons[name]
+                    val front = booksOfSeries.chosenFor(icon) ?: first
+                    ShelfBook(
+                        cover = if (icon?.isPicture == true) rememberSeriesPicture(name, icon, first, bookCoverManager, widthPx)
+                            else rememberShelfCover(front, bookCoverManager, widthPx),
+                        behind = emptyList(),
+                        title = name,
+                        subtitle = pluralStringResource(Res.plurals.library_series_books, booksOfSeries.size, booksOfSeries.size),
+                        readFraction = null,
+                        selected = false,
+                        modifier = Modifier
+                            .clickable(enabled = !isAdding, role = Role.Button) { add(name) }
+                            .semantics(mergeDescendants = true) { }
+                    )
+                }
             }
+            PageScrollbar(grid)
         }
     }
 }

@@ -18,15 +18,23 @@
 
 package org.eu.nl.syu.yareader.ui.screens.importexport
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import java.io.File
+import org.eu.nl.syu.yareader.MainActivity
+import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.ui.AppScreens
+import org.eu.nl.syu.yareader.ui.screens.library.DeviceFolders
 import org.eu.nl.syu.yareader.ui.screens.library.FolderViewScreen
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
@@ -44,7 +52,16 @@ fun NavGraphBuilder.importGraph(app: AppScreens, settingsModel: SettingsViewMode
 
     composable(LibraryRoutes.Browse) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            FolderViewScreen(showIncognitoStrip = app.hasStatusStrip, onBack = app::back)
+            FolderViewScreen(StorageFolders(LocalContext.current), showIncognitoStrip = app.hasStatusStrip, onBack = app::back)
         }
     }
+}
+
+/** The storages of the phone: its own, and cards. */
+private class StorageFolders(private val context: Context) : DeviceFolders {
+    override val roots get() = StorageEnumerator.storageEntries.map { DeviceFolders.Root(it.label, it.path) }
+
+    override fun open(book: File) = context.startActivity(
+        Intent(Intent.ACTION_VIEW, Uri.fromFile(book), context, MainActivity::class.java).setPackage(context.packageName)
+    )
 }

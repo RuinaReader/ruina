@@ -69,6 +69,7 @@ private class LookCommand(line: String) {
             "answer" -> {
                 DesktopPickers.current = object : DesktopPickers {
                     override suspend fun pick(what: DesktopPickers.Choice) = value.split(':').filter { it.isNotEmpty() }
+                    override suspend fun save(name: String) = value.ifEmpty { null }
                 }
                 "will answer"
             }

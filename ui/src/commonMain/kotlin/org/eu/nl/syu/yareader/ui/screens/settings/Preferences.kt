@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.ui.screens.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -174,26 +176,29 @@ fun ChoiceDialog(
                     style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Default)
                 )
                 if (choices.size > 6) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                LazyColumn(state = state, modifier = Modifier.weight(1f, fill = false).selectableGroup()) {
-                    items(choices, key = { it.first }) { (value, label) ->
-                        val isCurrent = value == current
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .selectable(selected = isCurrent, role = Role.RadioButton) { onChoose(value) }
-                                .heightIn(min = 52.dp)
-                                .padding(horizontal = 24.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = isCurrent, onClick = null)
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
+                Box(Modifier.weight(1f, fill = false)) {
+                    LazyColumn(state = state, modifier = Modifier.selectableGroup()) {
+                        items(choices, key = { it.first }) { (value, label) ->
+                            val isCurrent = value == current
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(selected = isCurrent, role = Role.RadioButton) { onChoose(value) }
+                                    .heightIn(min = 52.dp)
+                                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(selected = isCurrent, onClick = null)
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
+                    PageScrollbar(state)
                 }
                 if (choices.size > 6) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(horizontal = 14.dp, vertical = 8.dp)) {

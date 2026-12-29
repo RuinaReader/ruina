@@ -45,6 +45,19 @@ actual fun rememberPicturePicker(onPicked: (String) -> Unit): () -> Unit {
     return { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
+@Composable
+actual fun rememberBackupPicker(onPicked: (String) -> Unit): () -> Unit {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) onPicked(uri.toString()) }
+    // Exports are compressed (.json.gz), and every file manager has another name for that type
+    return { picker.launch(arrayOf("*/*")) }
+}
+
+@Composable
+actual fun rememberSavePicker(onPicked: (String) -> Unit): (String) -> Unit {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> if (uri != null) onPicked(uri.toString()) }
+    return { picker.launch(it) }
+}
+
 private val OLD_PERMISSIONS = arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
 @Composable

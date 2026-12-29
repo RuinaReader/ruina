@@ -77,6 +77,7 @@ import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.jetbrains.compose.resources.StringResource
@@ -106,43 +107,47 @@ internal fun ReaderTextBasics(
     onCommit: (SRProperties.() -> Unit) -> Unit,
     onShowAll: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 20.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        PaperRow(props, onCommit)
-        SizeRow(props, onCommit)
-        if (fontFaces.isNotEmpty()) FontRow(props, fontFaces, onCommit)
-        val lineSpacing: @Composable (Modifier, Boolean) -> Unit = { place, isInLine ->
-            val spacing = props.getInt(PropNames.Engine.PROP_INTERLINE_SPACE, 100)
-            ChoiceRow(
-                label = stringResource(Res.string.line_spacing),
-                count = LINE_SPACINGS.size,
-                selected = LINE_SPACINGS.indexOf(spacing),
-                describe = { "${LINE_SPACINGS[it]} %" },
-                onSelect = { onCommit { setInt(PropNames.Engine.PROP_INTERLINE_SPACE, LINE_SPACINGS[it]) } },
-                modifier = place,
-                isInLine = isInLine
-            ) { index, color -> drawLines(color, 3.2f + index * 1.5f, 0f) }
-        }
-        BoxWithConstraints(Modifier.padding(horizontal = 24.dp)) {
-            // Next to each other on a phone, the choices would be too narrow to hit
-            if (maxWidth >= 480.dp) Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                lineSpacing(Modifier.weight(1f), false)
-                MarginsChoice(props, onCommit, Modifier.weight(1f), isInLine = false)
-            } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                lineSpacing(Modifier, true)
-                MarginsChoice(props, onCommit, Modifier, isInLine = true)
+    Box(propagateMinConstraints = true) {
+        val scroll = rememberScrollState()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .padding(top = 20.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            PaperRow(props, onCommit)
+            SizeRow(props, onCommit)
+            if (fontFaces.isNotEmpty()) FontRow(props, fontFaces, onCommit)
+            val lineSpacing: @Composable (Modifier, Boolean) -> Unit = { place, isInLine ->
+                val spacing = props.getInt(PropNames.Engine.PROP_INTERLINE_SPACE, 100)
+                ChoiceRow(
+                    label = stringResource(Res.string.line_spacing),
+                    count = LINE_SPACINGS.size,
+                    selected = LINE_SPACINGS.indexOf(spacing),
+                    describe = { "${LINE_SPACINGS[it]} %" },
+                    onSelect = { onCommit { setInt(PropNames.Engine.PROP_INTERLINE_SPACE, LINE_SPACINGS[it]) } },
+                    modifier = place,
+                    isInLine = isInLine
+                ) { index, color -> drawLines(color, 3.2f + index * 1.5f, 0f) }
+            }
+            BoxWithConstraints(Modifier.padding(horizontal = 24.dp)) {
+                // Next to each other on a phone, the choices would be too narrow to hit
+                if (maxWidth >= 480.dp) Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    lineSpacing(Modifier.weight(1f), false)
+                    MarginsChoice(props, onCommit, Modifier.weight(1f), isInLine = false)
+                } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    lineSpacing(Modifier, true)
+                    MarginsChoice(props, onCommit, Modifier, isInLine = true)
+                }
+            }
+            OwnStyleRow(props, onCommit)
+            TextButton(onClick = onShowAll, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(20.dp))
+                Text(stringResource(Res.string.reader_all_text_settings))
             }
         }
-        OwnStyleRow(props, onCommit)
-        TextButton(onClick = onShowAll, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(20.dp))
-            Text(stringResource(Res.string.reader_all_text_settings))
-        }
+        PageScrollbar(scroll)
     }
 }
 
