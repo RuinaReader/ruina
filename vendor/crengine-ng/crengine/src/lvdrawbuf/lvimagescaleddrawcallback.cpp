@@ -24,9 +24,7 @@
 #include "lvimagescaleddrawcallback.h"
 #include "lvdrawbuf_utils.h"
 
-#ifndef ANDROID
 #include <lvimg.h> // CRe::qSmoothScaleImage()
-#endif
 
 #include <stdlib.h>
 #include <string.h>
@@ -114,6 +112,8 @@ int* LVImageScaledDrawCallback::GenNinePatchMap(int src_len, int dst_len, int fr
     return map;
 }
 
+static const lInt64 MAX_SMOOTH_PIXELS = 24 * 1000 * 1000;
+
 LVImageScaledDrawCallback::LVImageScaledDrawCallback(LVBaseDrawBuf* dstbuf, LVImageSourceRef img, int x, int y, int width, int height, bool dith, bool inv, bool smooth)
         : src(img)
         , dst(dstbuf)
@@ -136,6 +136,9 @@ LVImageScaledDrawCallback::LVImageScaledDrawCallback(LVBaseDrawBuf* dstbuf, LVIm
         isNinePatch = true;
         ninePatch = np->frame;
     }
+    // The whole picture has to be in memory for it
+    if (smoothscale && (lInt64)src_dx * src_dy > MAX_SMOOTH_PIXELS)
+        smoothscale = false;
     // If smoothscaling was requested, but no scaling was needed, disable the post-processing pass
     if (smoothscale && src_dx == dst_dx && src_dy == dst_dy) {
         smoothscale = false;
@@ -155,8 +158,8 @@ LVImageScaledDrawCallback::LVImageScaledDrawCallback(LVBaseDrawBuf* dstbuf, LVIm
     }
     // If we have a smoothscale post-processing pass, we'll need to build a buffer of the *full* decoded image.
     if (smoothscale) {
-        // Byte-sized buffer, we're 32bpp, so, 4 bytes per pixel.
-        decoded = new lUInt8[src_dy * (src_dx * 4)];
+        // Byte-sized buffer, we're 32bpp, so, 4 bytes per pixel. Empty, because a damaged picture may end early.
+        decoded = new lUInt8[src_dy * (src_dx * 4)]();
     }
 }
 
@@ -445,7 +448,6 @@ bool LVImageScaledDrawCallback::OnLineDecoded(LVImageSource*, int y, lUInt32* da
 
 void LVImageScaledDrawCallback::OnEndDecode(LVImageSource* obj, bool) {
     // If we're not smooth scaling, we're done!
-#ifndef ANDROID
     if (!smoothscale) {
         return;
     }
@@ -477,5 +479,4 @@ void LVImageScaledDrawCallback::OnEndDecode(LVImageSource* obj, bool) {
         */
     // And now that it's been rendered we can free the scaled buffer (it was allocated by CRe::qSmoothScaleImage).
     CRe::qSmoothScaleImageFree(sdata);
-#endif
 }

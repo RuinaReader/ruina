@@ -248,6 +248,10 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_renderPage_1native(
   if (drawbuf == nullptr)
     return;
   if (!wrapper->isPdfDocumentOpened()) {
+#ifndef ANDROID
+    // Large pixels show it when some of a picture are left out. Not for slow devices: it takes time with each page
+    drawbuf->setSmoothScalingImages(true);
+#endif
     docview->Draw(*drawbuf, false);
     return;
   }

@@ -373,6 +373,7 @@ Java_org_eu_nl_syu_yareader_engine_CREngineNGBinding_drawBookCover_1native(
     CRLog::error("drawBookCover_native(): no picture to draw into");
     return nullptr;
   }
+  lock.buf()->setSmoothScalingImages(true);
   LVDrawBookCover(*lock.buf(), image, respectAspectRatio, fontFace, title,
                   authors, seriesName, seriesNumber);
   CRLog::debug("drawBookCover_native() finished");
