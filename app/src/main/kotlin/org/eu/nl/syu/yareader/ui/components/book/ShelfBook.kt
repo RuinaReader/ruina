@@ -161,7 +161,7 @@ internal fun ShelfBook(
                 layout(constraints.maxWidth, constraints.constrainHeight(height)) { text.place(0, top) }
             }
     ) {
-        Text(text = title, style = TITLE_STYLE, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(text = title, style = TITLE_STYLE.copy(fontFamily = Literata), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
@@ -175,7 +175,7 @@ internal fun ShelfBook(
 }
 
 private val TITLE_STYLE =
-    TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 19.sp)
+    TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 19.sp)
 
 private fun CacheDrawScope.drawShelf(
     cover: ShelfCover,

@@ -40,10 +40,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.res.ResourcesCompat
 import kotlinx.coroutines.delay
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.animationsEnabled
+import org.eu.nl.syu.yareader.ui.theme.literataTypeface
 import kotlin.random.Random
 
 /** How much is left to see of a cover when the file of the book is gone. */
@@ -55,7 +54,7 @@ internal const val MISSING_COVER_ALPHA = .38f
  */
 @Stable
 internal class MissingMark(context: Context, private val disc: Color, private val ink: Color) {
-    private val typeface = ResourcesCompat.getFont(context, R.font.literata_semibold) ?: Typeface.SERIF
+    private val typeface = literataTypeface(context, isBold = true)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.typeface = typeface
         it.textAlign = Paint.Align.CENTER

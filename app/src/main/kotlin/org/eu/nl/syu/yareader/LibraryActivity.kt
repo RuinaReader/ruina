@@ -81,8 +81,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.VisibilityOff
+import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -244,7 +243,7 @@ import org.eu.nl.syu.yareader.ui.screens.startup.TappedBook
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionMessageHost
 import org.eu.nl.syu.yareader.ui.textOf
-import org.eu.nl.syu.yareader.ui.theme.RuinaTheme
+import org.eu.nl.syu.yareader.ui.components.AppTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
@@ -903,7 +902,7 @@ open class LibraryActivity : AppCompatActivity() {
             }
 
             val bookTint by LastBookSnapshot.tint.collectAsState()
-            RuinaTheme(
+            AppTheme(
                 themeMode = theme,
                 themeColorCode = themeColorCode,
                 customSeedHex = customSeedHex,

@@ -19,7 +19,6 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
 import android.graphics.Color
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.IconButton
@@ -41,9 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
+import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -810,7 +807,7 @@ private fun LabeledPalette(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.Add,
+                    Icons.Filled.Add,
                     contentDescription = stringResource(Res.string.custom_color),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant

@@ -61,20 +61,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.BatteryFull
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Search
+import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -193,12 +183,12 @@ private fun BookmarkOverlay(
                     Row {
                         IconButton(onClick = onToggleExpanded) {
                             Icon(
-                                if (expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                                if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
                                 contentDescription = stringResource(Res.string.action_show_menu)
                             )
                         }
                         IconButton(onClick = onClose) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.close))
                         }
                     }
                 }
@@ -659,7 +649,7 @@ fun ReaderScreen(
                                 modifier = Modifier.padding(end = 4.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (batteryState.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
+                                    imageVector = if (batteryState.isCharging) Icons.Filled.BatteryChargingFull else Icons.Filled.BatteryFull,
                                     contentDescription = stringResource(Res.string.status_battery),
                                     modifier = Modifier.padding(end = 2.dp)
                                 )
@@ -670,10 +660,10 @@ fun ReaderScreen(
                             }
                         }
                         IconButton(onClick = { showReaderMenu = true }) {
-                            Icon(Icons.Default.Menu, contentDescription = stringResource(Res.string.action_menu))
+                            Icon(Icons.Filled.Menu, contentDescription = stringResource(Res.string.action_menu))
                         }
                         IconButton(onClick = onOpenSearch) {
-                            Icon(Icons.Default.Search, contentDescription = stringResource(Res.string.action_search))
+                            Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.action_search))
                         }
                     },
                     // The bar is a part of the paper

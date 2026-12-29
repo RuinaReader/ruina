@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,6 +132,7 @@ internal fun Cassette(
     val appear = remember { Animatable(if (look == null) 0f else 1f) }
     LaunchedEffect(look != null) { if (look != null) appear.animateTo(1f, tween(320)) }
     val texts = rememberTextMeasurer(4)
+    val face = Literata
     val colors = look?.colors ?: BookColors.HOUSE
     // What moves lies in layers of its own, and the rest is kept as pictures behind and in front of it
     BoxWithConstraints(modifier = modifier.aspectRatio(CASSETTE_RATIO).graphicsLayer { alpha = appear.value }.drawBehind { drawShadow() }) {
@@ -156,7 +158,7 @@ internal fun Cassette(
             )
         }
         Spacer(kept.drawWithCache {
-            val front = Front(this, colors, plastic, look?.marble, texts, title, author, length)
+            val front = Front(this, colors, plastic, look?.marble, texts, face, title, author, length)
             onDrawBehind { front.draw(this) }
         })
     }
@@ -346,6 +348,7 @@ private class Front(
     private val plastic: Color,
     private val marble: ImageBitmap?,
     texts: TextMeasurer,
+    face: FontFamily,
     title: String,
     author: String,
     length: String
@@ -371,18 +374,18 @@ private class Front(
     private val lengthText = with(scope) {
         texts.measure(
             length.uppercase(),
-            TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = (22f * u).toSp(), letterSpacing = .1.em, color = INK.copy(alpha = .62f))
+            TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = (22f * u).toSp(), letterSpacing = .1.em, color = INK.copy(alpha = .62f))
         )
     }
     private val titleText = with(scope) {
         texts.measure(
-            title, TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = ((if (title.length > 32) 33f else 42f) * u).toSp(), color = INK),
+            title, TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = ((if (title.length > 32) 33f else 42f) * u).toSp(), color = INK),
             overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = (724f * u).toInt().coerceAtLeast(1))
         )
     }
     private val authorText = with(scope) {
         texts.measure(
-            author, TextStyle(fontFamily = Literata, fontSize = (25f * u).toSp(), color = INK.copy(alpha = .72f)),
+            author, TextStyle(fontFamily = face, fontSize = (25f * u).toSp(), color = INK.copy(alpha = .72f)),
             overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = (540f * u).toInt().coerceAtLeast(1))
         )
     }

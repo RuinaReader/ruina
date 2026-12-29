@@ -29,13 +29,13 @@ import android.graphics.Shader
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textsOf
+import org.eu.nl.syu.yareader.ui.theme.literataTypeface
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -114,7 +114,7 @@ internal class StoryScene(
         val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
         ink.color = 0xFF1C2F60.toInt()
         ink.textSize = width * .083f
-        ink.typeface = ResourcesCompat.getFont(context, R.font.literata_regular)
+        ink.typeface = literataTypeface(context)
         @Suppress("DEPRECATION")
         val layout = StaticLayout(
             text, ink, (width * .74f).toInt(), Layout.Alignment.ALIGN_CENTER, 1.18f, 0f, false

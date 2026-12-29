@@ -29,13 +29,12 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.annotation.WorkerThread
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withTranslation
-import org.eu.nl.syu.yareader.R
 import kotlin.math.abs
+import org.eu.nl.syu.yareader.ui.theme.literataTypeface
 
 /** What a book without a cover gets: a cloth binding with a stamped pattern, made from its title. */
 internal object ClothBinding {
@@ -93,7 +92,7 @@ internal object ClothBinding {
 
         val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
         ink.color = foil
-        ink.typeface = ResourcesCompat.getFont(context, R.font.literata_semibold)
+        ink.typeface = literataTypeface(context, isBold = true)
         val room = (label.width() * .88f).toInt().coerceAtLeast(1)
         var size = w * .125f
         var name: StaticLayout
@@ -105,7 +104,7 @@ internal object ClothBinding {
         } while ((name.height > label.height() * .68f || broken) && size > w * .05f)
         val small = TextPaint(ink)
         small.textSize = w * .055f
-        small.typeface = ResourcesCompat.getFont(context, R.font.literata_regular)
+        small.typeface = literataTypeface(context)
         val by = layout(author, small, room, 1)
         val total = name.height + (if (author.isBlank()) 0f else by.height + h * .025f)
         val left = label.centerX() - room / 2f

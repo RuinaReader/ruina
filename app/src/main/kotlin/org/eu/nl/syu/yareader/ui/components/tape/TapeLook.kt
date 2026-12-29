@@ -43,18 +43,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.ClothBinding
 import org.eu.nl.syu.yareader.ui.components.book.MarbledPaper
 import org.eu.nl.syu.yareader.ui.components.book.mixColor
+import org.eu.nl.syu.yareader.ui.theme.literataTypeface
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -157,7 +156,7 @@ internal object TapeLooks {
         paint.strokeWidth = w * .008f
         canvas.drawRect(label.left + w * .03f, label.top + w * .03f, label.right - w * .03f, label.bottom - w * .03f, paint)
         val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = ResourcesCompat.getFont(context, R.font.literata_semibold) ?: Typeface.SERIF
+            typeface = literataTypeface(context, isBold = true)
             color = Color.rgb(0x2B, 0x23, 0x1C)
         }
         fun write(text: String, size: Float, lines: Int): StaticLayout {

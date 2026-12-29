@@ -165,7 +165,7 @@ Call sites that create `BookInfoRoute` must pass `bookId = bookInfo.id` whenever
 |---|---|---|
 | `:core` (plain Kotlin) | Models, settings, engine interfaces, files of books, rules of sync and extensions: all that Android and Linux share | Android, Compose, Swing, `java.nio.file`, `java.util.Base64`, texts for users |
 | `:engine` (plain Kotlin) | The adapter of the engine, from `app/src/engines/<id>/kotlin` | What a second engine would share |
-| `:ui` (Compose Multiplatform) | Texts, and all of the interface that Android and Linux share | `android.*`, Swing |
+| `:ui` (Compose Multiplatform) | Texts, icons, theme, and all of the interface that Android and Linux share | `android.*`, Swing |
 | `:app` | What only Android has | Shared logic |
 | `:desktop` | What only the app for Linux has | Shared logic |
 
@@ -240,6 +240,7 @@ All texts are in `ui/src/commonMain/composeResources/values` and `values-ru`, no
 - Values only as `%1$s` or `%1$d`. Anything else, such as `%s` or `%.2f`, is shown as it is; `TextFormatsTest` finds it. A single `%` is just a percent sign.
 - No escapes for quotes: write `'`, not `\'`.
 - A text without a translation is shown in English.
+- Icons are in `Icons.kt` of `:ui`, one line each. Its comment says where to get another one.
 
 ## Database
 

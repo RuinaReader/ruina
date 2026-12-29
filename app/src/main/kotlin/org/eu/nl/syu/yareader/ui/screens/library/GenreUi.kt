@@ -21,8 +21,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 import android.content.Context
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon

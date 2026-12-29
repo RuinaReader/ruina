@@ -29,6 +29,10 @@ kotlin {
             api(libs.compose.ui)
             api(libs.compose.material3)
             api(libs.compose.resources)
+            implementation(libs.material.color.utilities)
+        }
+        androidMain.dependencies {
+            implementation(libs.androidx.core.ktx)
         }
         getByName("desktopTest").dependencies {
             implementation(libs.junit)

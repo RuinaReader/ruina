@@ -25,13 +25,12 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withTranslation
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.mixColor
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textOf
+import org.eu.nl.syu.yareader.ui.theme.literataTypeface
 import kotlin.math.exp
 import kotlin.math.min
 
@@ -58,19 +57,19 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
         val width = min(book.width - book.dp(48f), book.dp(480f)).toInt()
         // The size of text that was chosen for the phone applies here too, within the room there is
         val scale = context.resources.configuration.fontScale.coerceIn(.85f, 1.3f)
-        title = layOut(subject.title, R.font.literata_semibold, 20f * scale, light, width, 1)
+        title = layOut(subject.title, true, 20f * scale, light, width, 1)
         notes = listOf(
             NOTE_AFTER to subject.note,
             SLOW_AFTER to textOf(Res.string.book_opening_slow),
             VERY_SLOW_AFTER to textOf(Res.string.book_opening_very_slow)
-        ).mapNotNull { (after, text) -> layOut(text, R.font.literata_regular, 14f * scale, quiet, width, 2)?.let { after to it } }
+        ).mapNotNull { (after, text) -> layOut(text, false, 14f * scale, quiet, width, 2)?.let { after to it } }
     }
 
     @Suppress("DEPRECATION")
-    private fun layOut(text: String, font: Int, size: Float, color: Int, width: Int, lines: Int): StaticLayout? {
+    private fun layOut(text: String, isBold: Boolean, size: Float, color: Int, width: Int, lines: Int): StaticLayout? {
         if (text.isBlank()) return null
         val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
-        ink.typeface = ResourcesCompat.getFont(context, font)
+        ink.typeface = literataTypeface(context, isBold)
         ink.textSize = book.dp(size)
         ink.color = color
         val short = TextUtils.ellipsize(text, ink, width * lines * .94f, TextUtils.TruncateAt.END)

@@ -18,8 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.components.book
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
+import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable

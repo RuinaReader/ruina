@@ -18,31 +18,22 @@
 
 package org.eu.nl.syu.yareader.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
-import com.google.android.material.color.utilities.DynamicScheme
-import com.google.android.material.color.utilities.Hct
-import com.google.android.material.color.utilities.SchemeTonalSpot
-import com.google.android.material.color.utilities.TonalPalette
-import com.google.android.material.color.utilities.Variant
-import org.eu.nl.syu.yareader.AppIcon
-import org.eu.nl.syu.yareader.LocalAppIcon
+import com.materialkolor.hct.Hct
+import com.materialkolor.palettes.TonalPalette
+import com.materialkolor.scheme.DynamicScheme
+import com.materialkolor.scheme.SchemeTonalSpot
+import com.materialkolor.scheme.Variant
 import org.eu.nl.syu.yareader.settings.SettingsManager
-import androidx.core.graphics.toColorInt
 import kotlin.math.min
 
 /**
@@ -57,7 +48,7 @@ data class BookTint(val ground: Int, val accent: Int)
 /** The navy cloth and gold foil of the app icon. */
 private val HouseTint = BookTint(ground = 0xFF1C2F60.toInt(), accent = 0xFFF0C26B.toInt())
 
-private fun bookColorScheme(tint: BookTint, isDark: Boolean): ColorScheme {
+internal fun bookColorScheme(tint: BookTint, isDark: Boolean): ColorScheme {
     val ground = Hct.fromInt(tint.ground)
     val accent = Hct.fromInt(tint.accent)
     // Grey covers stay grey; the others colour the background just enough to be noticed
@@ -185,7 +176,7 @@ fun PaperTheme(paper: Color, content: @Composable () -> Unit) {
     }
 }
 
-private fun paperColorScheme(paper: Color, accent: Color): ColorScheme {
+internal fun paperColorScheme(paper: Color, accent: Color): ColorScheme {
     val ground = Hct.fromInt(paper.toArgb())
     val ink = Hct.fromInt(accent.toArgb())
     val neutral = min(ground.chroma, 12.0)
@@ -209,7 +200,6 @@ fun RuinaTheme(
     themeColorCode: String = SettingsManager.ThemeColor.DYNAMIC.code,
     customSeedHex: String = "FF000000",
     bookTint: BookTint? = null,
-    appIcon: AppIcon = AppIcon.DEFAULT,
     content: @Composable () -> Unit
 ) {
     val isDarkTheme = when (themeMode) {
@@ -218,47 +208,41 @@ fun RuinaTheme(
         SettingsManager.Theme.DAYNIGHT -> isSystemInDarkTheme()
     }
 
-    val context = LocalContext.current
-    val colorScheme = remember(themeColorCode, customSeedHex, bookTint, isDarkTheme, context) {
+    val systemScheme = if (themeColorCode == SettingsManager.ThemeColor.DYNAMIC.code) systemColorScheme(isDarkTheme) else null
+    val colorScheme = remember(themeColorCode, customSeedHex, bookTint, isDarkTheme, systemScheme) {
         when (themeColorCode) {
-            SettingsManager.ThemeColor.DYNAMIC.code -> when {
-                // Before Android 12 the system has no colours to offer
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
-                isDarkTheme -> dynamicDarkColorScheme(context)
-                else -> dynamicLightColorScheme(context)
-            }
-
-            SettingsManager.ThemeColor.CUSTOM.code -> {
-                val seedInt = try {
-                    "#$customSeedHex".toColorInt()
-                } catch (_: Exception) {
-                    android.graphics.Color.BLACK
-                }
-                dynamicColorSchemeFromSeed(Color(seedInt), isDarkTheme)
-            }
-
+            SettingsManager.ThemeColor.CUSTOM.code -> dynamicColorSchemeFromSeed(colorOfHex(customSeedHex) ?: Color.Black, isDarkTheme)
             SettingsManager.ThemeColor.DEFAULT.code -> bookColorScheme(HouseTint, isDarkTheme)
-            else -> bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
+            else -> systemScheme ?: bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
         }
     }
+    SystemBarColors(colorScheme.surface, isDarkTheme)
 
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window
-            if (window != null) {
-                @Suppress("DEPRECATION")
-                window.statusBarColor = colorScheme.surface.toArgb()
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDarkTheme
-            }
-        }
-    }
-
-    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme, LocalAppIcon provides appIcon) {
+    val literata = literata()
+    val typography = remember(literata) { typography(literata) }
+    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme, LocalLiterata provides literata) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = typography,
             content = content
         )
     }
 }
+
+/** Of "RRGGBB" or "AARRGGBB". */
+internal fun colorOfHex(hex: String): Color? {
+    if (hex.any { it.digitToIntOrNull(16) == null }) return null
+    return when (hex.length) {
+        6 -> Color(hex.toInt(16) or 0xFF000000.toInt())
+        8 -> Color(hex.toUInt(16).toInt())
+        else -> null
+    }
+}
+
+/** The colours of the system, or null if it has none to offer. */
+@Composable
+internal expect fun systemColorScheme(isDark: Boolean): ColorScheme?
+
+/** Around the app, where the system shows the time and the battery. */
+@Composable
+internal expect fun SystemBarColors(ground: Color, isDark: Boolean)
