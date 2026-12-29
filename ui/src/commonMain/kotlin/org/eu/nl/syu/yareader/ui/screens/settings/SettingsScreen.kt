@@ -33,21 +33,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import org.eu.nl.syu.yareader.ui.icons.Icons
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,22 +64,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import java.util.Locale
 import org.eu.nl.syu.yareader.ui.screens.reader.ChoiceButtons
 import org.eu.nl.syu.yareader.AppIcon
@@ -100,8 +90,6 @@ import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.SettingChoices
 import org.eu.nl.syu.yareader.ui.names
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
-import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.theme.Literata
@@ -1276,118 +1264,11 @@ private fun TapActionsSettings(
         SettingsManager.PressOrTapType.DOUBLE -> Res.string.tap_zones_double
     }
     ChapterScreen(stringResource(title), onBack, subtitle = stringResource(Res.string.tap_zones_hint), showIncognitoStrip = showIncognitoStrip) {
+        if (type == SettingsManager.PressOrTapType.NORMAL) item {
+            TapPresets(viewModel, Modifier.padding(horizontal = CHAPTER_MARGIN).padding(top = 12.dp))
+        }
         item {
             TapActionsEditor(viewModel = viewModel, type = type, modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp))
         }
     }
 }
-
-/** A page of a book, divided into the parts that can be tapped. */
-@Composable
-fun TapActionsEditor(
-    viewModel: SettingsModel,
-    type: SettingsManager.PressOrTapType,
-    modifier: Modifier = Modifier
-) {
-    val properties by viewModel.properties.collectAsState()
-    val actions = ReaderActionRegistry.AVAILABLE_ACTIONS.associate { it.id to stringResource(it.nameResId) }
-    var selectedZone by rememberSaveable { mutableIntStateOf(-1) }
-
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val line = MaterialTheme.colorScheme.outlineVariant
-        Surface(
-            modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth().aspectRatio(.78f),
-            shape = MaterialTheme.shapes.extraSmall,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shadowElevation = 3.dp
-        ) {
-            Column(
-                modifier = Modifier.drawBehind {
-                    val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
-                    for (i in 1..2) {
-                        val x = size.width * i / 3
-                        val y = size.height * i / 3
-                        drawLine(line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx(), pathEffect = dashes)
-                        drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = dashes)
-                    }
-                }
-            ) {
-                for (row in 0..2) {
-                    Row(modifier = Modifier.weight(1f)) {
-                        for (column in 0..2) {
-                            val zone = row * 3 + column
-                            val action = properties.getProperty(getTapZonePropName(zone, type)) ?: NO_ACTION
-                            TapZone(
-                                name = stringResource(getTapZoneNameResId(zone)),
-                                action = actions[action] ?: action,
-                                isUsed = action != NO_ACTION,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                                onClick = { selectedZone = zone }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (selectedZone in 0..8) {
-        val property = getTapZonePropName(selectedZone, type)
-        ChoiceDialog(
-            title = stringResource(getTapZoneNameResId(selectedZone)).substringAfter(": ").replaceFirstChar { it.uppercase() },
-            entries = actions,
-            current = properties.getProperty(property) ?: NO_ACTION,
-            onChoose = {
-                viewModel.setSetting(property, it)
-                selectedZone = -1
-            },
-            onDismiss = { selectedZone = -1 }
-        )
-    }
-}
-
-private const val NO_ACTION = "NONE"
-
-@Composable
-private fun TapZone(name: String, action: String, isUsed: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Box(
-        modifier = modifier
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(8.dp)
-            .semantics(mergeDescendants = true) { contentDescription = name },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = action,
-            style = TextStyle(fontFamily = Literata, fontSize = 15.sp, lineHeight = 19.sp, textAlign = TextAlign.Center),
-            color = if (isUsed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f),
-            maxLines = 4,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-private fun getTapZonePropName(zone: Int, type: SettingsManager.PressOrTapType): String {
-    val prefix = PropNames.App.TAP_ZONE_ACTIONS_TAP_BASE
-    return when (type) {
-        SettingsManager.PressOrTapType.NORMAL -> "$prefix$zone"
-        SettingsManager.PressOrTapType.LONG -> "${prefix}long.$zone"
-        SettingsManager.PressOrTapType.DOUBLE -> "${prefix}double.$zone"
-    }
-}
-
-private fun getTapZoneNameResId(zone: Int): StringResource {
-    return when (zone) {
-        0 -> Res.string._1_upper_left
-        1 -> Res.string._2_middle_top
-        2 -> Res.string._3_upper_right
-        3 -> Res.string._4_middle_left
-        4 -> Res.string._5_screen_center
-        5 -> Res.string._6_middle_right
-        6 -> Res.string._7_lower_left
-        7 -> Res.string._8_middle_bottom
-        8 -> Res.string._9_lower_right
-        else -> Res.string.stub
-    }
-}
-
