@@ -35,8 +35,6 @@ import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.engine.TestEngine
-import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ErrorStatus
-import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.testfolder.TestFolder
@@ -91,20 +89,15 @@ class ImportPageTest {
     private fun ownCopies() = context.getDir("books", Context.MODE_PRIVATE).listFiles().orEmpty().filter { it.isFile }
 
     /** What the page shows in the end. */
-    private fun run(action: (LibraryProcessingBinder) -> Unit): LibraryProcessingBinder.ProcessStatus {
+    private fun run(action: (LibraryProcessingBinder) -> Unit): ImportStatus {
         val done = CountDownLatch(1)
         lateinit var binder: LibraryProcessingBinder
         instrumentation.runOnMainSync {
             service.runWithService(object : LibraryProcessingAccessor.Callback {
                 override fun run(it: LibraryProcessingBinder) {
                     binder = it
-                    it.registerProgressCallback(object : LibraryProcessingBinder.ProcessingProgressCallback {
-                        override fun onStarted() = Unit
-                        override fun onItemProcessing(item: String) = Unit
-                        override fun onItemProcessed(item: String, status: ItemStatus) = Unit
-                        override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) = Unit
+                    it.registerProgressCallback(object : ImportObserver {
                         override fun onDone() = done.countDown()
-                        override fun onError(errorStatus: ErrorStatus) = Unit
                     }, TaskQueues.main)
                     action(it)
                 }
@@ -125,7 +118,7 @@ class ImportPageTest {
         val before = chosen.files()
 
         val status = run { it.copyFolder(chosen.tree) }
-        assertEquals(ErrorStatus.None, status.lastError)
+        assertEquals(ImportError.None, status.lastError)
         assertEquals(listOf(4, 2, 2), listOf(status.totalFiles, status.addedCount, status.skippedCount))
         val byName = status.processedItems.mapKeys { it.key.substringAfterLast('/') }
         assertEquals(setOf("test.epub", "test.fb2", "again.fb2", "notes.jpg"), byName.keys)
@@ -152,7 +145,7 @@ class ImportPageTest {
         chosen.write("test.epub", TestEngine.asset("books/test.epub"))
         chosen.forbid()
         val status = run { it.copyFolder(chosen.tree) }
-        assertEquals(ErrorStatus.NoPermissions, status.lastError)
+        assertEquals(ImportError.NoPermissions, status.lastError)
         assertEquals(0, status.totalFiles)
     }
 
@@ -160,10 +153,10 @@ class ImportPageTest {
     fun linksAFolderWithoutCopies() {
         val book = File(linked, "novels/test.epub").apply { parentFile!!.mkdirs(); writeBytes(TestEngine.asset("books/test.epub")) }
         val status = run { it.indexFolder(linked.path) }
-        assertEquals(ErrorStatus.None, status.lastError)
+        assertEquals(ImportError.None, status.lastError)
         assertEquals(listOf(book.path), books().map { (it.fileInfo.address!!.place as BookAddress.Place.OnDevice).path })
         assertTrue(ownCopies().isEmpty())
-        assertEquals(ErrorStatus.NoPermissions, run { it.indexFolder(File(linked, "gone").path) }.lastError)
+        assertEquals(ImportError.NoPermissions, run { it.indexFolder(File(linked, "gone").path) }.lastError)
     }
 
     @Test

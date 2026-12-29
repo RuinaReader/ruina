@@ -26,8 +26,10 @@
 package org.eu.nl.syu.yareader.library
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.PendingIntent
+import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -42,6 +44,7 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,1710 +54,177 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import org.eu.nl.syu.genrescollection.GenresCollection
-import org.eu.nl.syu.yareader.core.AbstractService
-import org.eu.nl.syu.yareader.core.AbstractTask
-import org.eu.nl.syu.yareader.core.BackgroundThread
-import org.eu.nl.syu.yareader.core.TaskQueue
-import org.eu.nl.syu.yareader.core.TaskQueues
-import org.eu.nl.syu.yareader.extensions.ExtensionFulfillResult
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
-import org.eu.nl.syu.yareader.models.BookAddress
-import org.eu.nl.syu.yareader.models.BookEncryption
-import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.models.isEncrypted
-import org.eu.nl.syu.yareader.sync.DeviceSync
-import org.eu.nl.syu.yareader.engine.EngineDocument
-import org.eu.nl.syu.yareader.engine.EngineInput
-import org.eu.nl.syu.yareader.models.DocumentFormat
-import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.io.RandomAccessFile
-import java.util.regex.Pattern
+import org.eu.nl.syu.yareader.engine.ReaderEngine
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.models.BookAddress
+import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.sync.DeviceSync
 
+/** Runs the imports, one at a time, and shows them as notifications. What an import does is in [ImportJob]. */
+class LibraryProcessingService : Service() {
+    private val binder = LibraryProcessingBinder(this)
+    private val database = DBServiceAccessor(this)
+    private lateinit var notifications: NotificationManagerCompat
 
-class LibraryProcessingService : AbstractService("library") {
+    // Not on a thread with a queue: the database would deliver its answers to the thread that is waiting for them
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val progress = ImportProgress()
 
-    /**
-     * @property filePath for the user, and to tell the files apart. It may be made up: only [address] says where the file is.
-     * @property name of the file, without its folder
-     * @property size null if it isn't known
-     */
-    private class FileItem(val address: BookAddress, val filePath: String, val name: String, val size: Long? = null) {
-        var status = LibraryProcessingBinder.ItemStatus.Unprocessed
-    }
-
-    private class InternalProcessStatus {
-        var started: Boolean
-        var completed: Boolean
-        var canceled: Boolean
-        var currentItem: String
-        var processedItems: MutableMap<String, LibraryProcessingBinder.ItemStatus>
-        var encryptedItems: MutableMap<String, BookEncryption>
-        var percent: Int
-        var addedCount: Int
-        var skippedCount: Int
-        var totalFiles: Int
-        var lastOperation: LibraryProcessingBinder.OperationType
-        var lastError: LibraryProcessingBinder.ErrorStatus
-
-        fun reset() {
-            started = false
-            completed = false
-            canceled = false
-            currentItem = ""
-            processedItems = HashMap()
-            encryptedItems = HashMap()
-            percent = 0
-            addedCount = 0
-            skippedCount = 0
-            totalFiles = 0
-            lastOperation = LibraryProcessingBinder.OperationType.None
-            lastError = LibraryProcessingBinder.ErrorStatus.None
-        }
-
-        init {
-            started = false
-            completed = false
-            canceled = false
-            currentItem = ""
-            processedItems = HashMap()
-            encryptedItems = HashMap()
-            percent = 0
-            addedCount = 0
-            skippedCount = 0
-            totalFiles = 0
-            lastOperation = LibraryProcessingBinder.OperationType.None
-            lastError = LibraryProcessingBinder.ErrorStatus.None
-        }
-    }
-
-    // Binder given to clients
-    private val mBinder = LibraryProcessingBinder(this)
-
-    private val mLocker = Any()
-    private lateinit var mNotificationManagerCompat: NotificationManagerCompat
-    private val mDBServiceAccessor = DBServiceAccessor(this)
-    private var mBusy = false
-    private var mIsSyncing = false
-    private val mSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var mStopRequested = false
-    private var mProcessStatus = InternalProcessStatus()
-    private var mProgressCallback: LibraryProcessingBinder.ProcessingProgressCallback? = null
-    private var mCallbackQueue: TaskQueue? = null
-
-    private val mSyncActionReceiver: BroadcastReceiver = object : BroadcastReceiver() {
+    private val cancelReceiver: BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val action = intent.action
-            log.debug("received action: $action")
-            if (LIB_ACTION_CANCEL == action) {
-                requestStop()
-            }
+            log.debug("received action: ${intent.action}")
+            if (LIB_ACTION_CANCEL == intent.action) progress.requestStop()
         }
-    }
-
-
-    fun runOn(runnable: Runnable) {
-        postRunnable(runnable)
     }
 
     override fun onCreate() {
         super.onCreate()
         log.debug("library processing service created")
-        mDBServiceAccessor.bind()
-        mNotificationManagerCompat = NotificationManagerCompat.from(this)
+        database.bind()
+        notifications = NotificationManagerCompat.from(this)
         // Register the channel with the system
         // You can't change the importance or other notification behaviors after this (excluding channel ID change)
-        mNotificationManagerCompat.createNotificationChannel(
-            NotificationChannelCompat.Builder(
-                NOTIFICATION_CHANNEL_ID,
-                NotificationManagerCompat.IMPORTANCE_LOW
-            )
+        notifications.createNotificationChannel(
+            NotificationChannelCompat.Builder(NOTIFICATION_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
                 .setName("LtReader Library")
                 .setDescription("LtReader Library processing")
                 .build()
         )
-        val filter = IntentFilter()
-        filter.addAction(LIB_ACTION_CANCEL)
-        ContextCompat.registerReceiver(
-            this,
-            mSyncActionReceiver,
-            filter,
-            ContextCompat.RECEIVER_EXPORTED
-        )
-        loadProcessState()
-        mProcessStatus.started = false
-        // An import can be requested before the main screen has started the engine
-        postTask(object : AbstractTask("initEngine") {
-            override fun work() {
-                ReaderEngineObjectsAccessor.releaseEngineObject(
-                    ReaderEngineObjectsAccessor.leaseEngineObjects()
-                )
-            }
-        })
+        ContextCompat.registerReceiver(this, cancelReceiver, IntentFilter(LIB_ACTION_CANCEL), ContextCompat.RECEIVER_EXPORTED)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // If the system kills the service after onStartCommand() returns, recreate the service and call onStartCommand(),
-        //  but do not redeliver the last intent.
-        return START_STICKY
-    }
+    // If the system kills the service, it is made again, but it doesn't get the last intent once more
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
-    override fun onBind(intent: Intent?): IBinder? {
-        return mBinder
-    }
+    override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onDestroy() {
         log.debug("LibraryProcessingService.Destroy()")
-        requestStop()
-        mSyncScope.cancel()
-        saveProcessState()
+        progress.requestStop()
+        scope.cancel()
         try {
-            unregisterReceiver(mSyncActionReceiver)
+            unregisterReceiver(cancelReceiver)
         } catch (_: Exception) {
         }
-        mDBServiceAccessor.unbind()
-        mNotificationManagerCompat.cancel(NOTIFICATION_PROGRESS_ID)
-        mNotificationManagerCompat.deleteNotificationChannel(NOTIFICATION_CHANNEL_ID)
+        database.unbind()
+        notifications.cancel(NOTIFICATION_PROGRESS_ID)
+        notifications.deleteNotificationChannel(NOTIFICATION_CHANNEL_ID)
         super.onDestroy()
-    }
-
-    override fun onLowMemory() {
-        super.onLowMemory()
-        log.debug("LibraryProcessingService.onLowMemory()")
     }
 
     // service functions
 
-    internal fun registerProgressCallback(
-        callback: LibraryProcessingBinder.ProcessingProgressCallback,
-        queue: TaskQueue
-    ) {
-        mProgressCallback = callback
-        mCallbackQueue = queue
+    internal fun copyFolder(folderUri: Uri) = start(ImportKind.FolderCopy, folderUri.path.orEmpty()) { engine ->
+        job(engine).copyBooks(filesIn(folderUri))
     }
 
-    internal fun unregisterProgressCallback() {
-        mProgressCallback = null
-        mCallbackQueue = null
+    internal fun copyFile(fileUri: Uri) = start(ImportKind.FileCopy, fileUri.path.orEmpty()) { engine ->
+        val name = nameOf(applicationContext, fileUri)
+        job(engine).copyBooks(listOf(ImportItem(addressOf(fileUri), name, name)))
     }
 
-    internal fun copyFolder(folderUri: Uri) {
-        synchronized(mLocker) {
-            if (mBusy) {
-                mProgressCallback?.let {
-                    mCallbackQueue?.post {
-                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
-                    }
-                }
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                return
-            }
-            mProcessStatus.reset()
-            mStopRequested = false
-            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderCopy
-            mBusy = true
-        }
-        postTask(object : AbstractTask("copyFolder") {
-            override fun work() {
-                val pseudoFolderName = "${folderUri.path}"
-                val files = filesIn(folderUri)
-                copyFilesImpl(pseudoFolderName, files)
-                synchronized(mLocker) {
-                    mBusy = false
-                }
-            }
-        })
+    internal fun indexFolder(folderPath: String) = start(ImportKind.FolderLink, folderPath) { engine ->
+        job(engine).linkBooks(File(folderPath))
     }
 
-    internal fun copyFile(fileUri: Uri) {
-        synchronized(mLocker) {
-            if (mBusy) {
-                mProgressCallback?.let {
-                    mCallbackQueue?.post {
-                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
-                    }
-                }
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                return
-            }
-            mProcessStatus.reset()
-            mStopRequested = false
-            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FileCopy
-            mBusy = true
-        }
-        postTask(object : AbstractTask("copyFile") {
-            override fun work() {
-                val pseudoFileName = "${fileUri.path}"
-                val name = nameOf(this@LibraryProcessingService, fileUri)
-                copyFilesImpl(pseudoFileName, listOf(FileItem(addressOf(fileUri), name, name)))
-                synchronized(mLocker) {
-                    mBusy = false
-                }
-            }
-        })
-    }
-
-    internal fun indexFolder(folderPath: String) {
-        synchronized(mLocker) {
-            if (mBusy) {
-                mProgressCallback?.let {
-                    mCallbackQueue?.post {
-                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
-                    }
-                }
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                return
-            }
-            mProcessStatus.reset()
-            mStopRequested = false
-            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderLink
-            mBusy = true
-        }
-        postTask(object : AbstractTask("indexFolder") {
-            override fun work() {
-                indexFolderImpl(folderPath)
-                synchronized(mLocker) {
-                    mBusy = false
-                }
-            }
-        })
-    }
-
-    internal fun syncFolder(treeUri: Uri, forceImport: Boolean = false) {
-        synchronized(mLocker) {
-            if (mBusy) {
-                // If this is another synchronization, its progress and results are what the caller needs
-                if (!mIsSyncing) {
-                    mProgressCallback?.let {
-                        mCallbackQueue?.post {
-                            it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
-                        }
-                    }
-                    mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                }
-                return
-            }
-            mProcessStatus.reset()
-            mStopRequested = false
-            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.FolderLink
-            mBusy = true
-            mIsSyncing = true
-        }
-        // Not on the service thread: onDestroy() waits for it on the main thread, which delivers
-        // the answers of the database that the synchronization is waiting for
-        mSyncScope.launch {
-            try {
-                syncFolderImpl(treeUri, forceImport)
-            } catch (e: CancellationException) {
-                log.info("synchronization is canceled, the service is being destroyed")
-                throw e
-            } catch (e: Exception) {
-                log.error("syncFolder() failed", e)
-                synchronized(mLocker) {
-                    mProcessStatus.completed = true
-                    mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.ReadDataFailed
-                }
-                mProgressCallback?.let {
-                    mCallbackQueue?.post {
-                        it.onError(LibraryProcessingBinder.ErrorStatus.ReadDataFailed)
-                        it.onDone()
-                    }
-                }
-            } finally {
-                synchronized(mLocker) {
-                    mBusy = false
-                    mIsSyncing = false
-                }
-            }
+    internal fun syncFolder(treeUri: Uri, forceImport: Boolean) {
+        // If this is another search of the folder, its progress and results are what the caller needs
+        if (progress.isBusy && progress.kind == ImportKind.LibraryFolder) return
+        start(ImportKind.LibraryFolder, treeUri.lastPathSegment?.substringAfterLast(':') ?: "$treeUri") { engine ->
+            // The user can choose another folder while this runs
+            val result = job(engine, bookStorageIn(treeUri)).searchLibraryFolder(treeUri.toString(), forceImport)
+            if (result.isComplete && !result.isCanceled) SyncFolder.rememberSignature(applicationContext, result.signature)
+            changedBooks = result.missingChanged
         }
     }
 
-    internal fun importFonts(folderUri: Uri) {
-        synchronized(mLocker) {
-            if (mBusy) {
-                mProgressCallback?.let {
-                    mCallbackQueue?.post {
-                        it.onError(LibraryProcessingBinder.ErrorStatus.Busy)
-                    }
-                }
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Busy
-                return
-            }
-            mProcessStatus.reset()
-            mStopRequested = false
-            mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.ImportFonts
-            mBusy = true
-        }
-        postTask(object : AbstractTask("importFonts") {
-            override fun work() {
-                val pseudoFolderName = "${folderUri.path}"
-                val files = filesIn(folderUri)
-                importFontsImpl(pseudoFolderName, files)
-                synchronized(mLocker) {
-                    mBusy = false
-                }
-            }
-        })
-    }
-
-    internal fun enumAppStorage(
-        storageType: LibraryProcessingBinder.AppStorageType,
-        listener: LibraryProcessingBinder.EnumStorageResultListener,
-        queue: TaskQueue
-    ) {
-        postTask(object : AbstractTask("enumAppStorage") {
-            override fun work() {
-                val dir = when (storageType) {
-                    LibraryProcessingBinder.AppStorageType.AppLibrary -> getDir(
-                        "books",
-                        MODE_PRIVATE
-                    )
-
-                    LibraryProcessingBinder.AppStorageType.AppFonts -> File(
-                        applicationContext.filesDir,
-                        "fonts"
-                    )
-                }
-                val data = PlainFolder(dir).allFiles().files.map { it.path }
-                queue.post { listener.onResult(data) }
-            }
-        })
-    }
-
-    internal fun isBusy(): Boolean {
-        synchronized(mLocker) {
-            return mBusy
+    internal fun importFonts(folderUri: Uri) = start(ImportKind.ImportFonts, folderUri.path.orEmpty()) { engine ->
+        val folder = File(filesDir, "fonts")
+        if (FontImport(bookStorage, folder, progress).copyFonts(filesIn(folderUri)) > 0) {
+            val isDone = BackgroundThread.await { engine?.initFontsFromDir(folder) }
+            log.info("registration of the new fonts: $isDone")
         }
     }
 
-    internal val processStatus: LibraryProcessingBinder.ProcessStatus
-        get() {
-            synchronized(mLocker) {
-                return LibraryProcessingBinder.ProcessStatus(
-                    mProcessStatus.started,
-                    mProcessStatus.completed,
-                    mProcessStatus.canceled,
-                    mBusy,
-                    mProcessStatus.currentItem,
-                    HashMap(mProcessStatus.processedItems),
-                    HashMap(mProcessStatus.encryptedItems),
-                    mProcessStatus.percent,
-                    mProcessStatus.addedCount,
-                    mProcessStatus.skippedCount,
-                    mProcessStatus.totalFiles,
-                    mProcessStatus.lastOperation,
-                    mProcessStatus.lastError
-                )
+    internal fun enumAppStorage(storageType: LibraryProcessingBinder.AppStorageType, queue: TaskQueue, onResult: (Collection<String>) -> Unit) {
+        scope.launch {
+            val folder = when (storageType) {
+                LibraryProcessingBinder.AppStorageType.AppLibrary -> getDir("books", MODE_PRIVATE)
+                LibraryProcessingBinder.AppStorageType.AppFonts -> File(filesDir, "fonts")
             }
-        }
-
-    internal fun requestStop() {
-        synchronized(mLocker) {
-            mStopRequested = true
+            val data = PlainFolder(folder).allFiles().files.map { it.path }
+            queue.post { onResult(data) }
         }
     }
 
     // private implementation
 
-    private fun saveProcessState() {
-        log.debug("saving process state")
-        val prefs = getSharedPreferences("library", Context.MODE_PRIVATE)
-        val editor = prefs.edit()
-        val processedItems = synchronized(mLocker) { HashMap(mProcessStatus.processedItems) }
-        editor.putBoolean("state.started", mProcessStatus.started)
-        editor.putBoolean("state.completed", mProcessStatus.completed)
-        editor.putBoolean("state.canceled", mProcessStatus.canceled)
-        editor.putString("state.currentItem", mProcessStatus.currentItem)
-        editor.putInt("state.percent", mProcessStatus.percent)
-        editor.putInt("state.addedCount", mProcessStatus.addedCount)
-        editor.putInt("state.skippedCount", mProcessStatus.skippedCount)
-        editor.putInt("state.totalFiles", mProcessStatus.totalFiles)
-        editor.putString("state.lastOperation", mProcessStatus.lastOperation.name)
-        editor.putString("state.lastError", mProcessStatus.lastError.name)
-        var i = 0
-        for ((item, status) in processedItems) {
-            editor.putString("state.item.$i.name", item)
-            editor.putString("state.item.$i.status", status.name)
-            i++
-        }
-        editor.apply()
+    private class Running {
+        /** Besides those that were added. */
+        var changedBooks = 0
     }
 
-    private fun loadProcessState() {
-        val prefs = getSharedPreferences("library", Context.MODE_PRIVATE)
-        if (!prefs.contains("state.started")) {
-            log.debug("the process state has not yet been saved")
-            return
+    private fun start(kind: ImportKind, subject: String, work: suspend Running.(ReaderEngine?) -> Unit) {
+        if (!progress.begin(kind)) return progress.refuse()
+        val isQuiet = kind == ImportKind.LibraryFolder
+        progress.onEachFinished = { status, count, total ->
+            // Nobody needs to hear about books that were there before
+            if (!isQuiet || status != ItemStatus.SkippedCopy) show(NOTIFICATION_PROGRESS_ID) { buildProgressNotification(subject, kind, count, total) }
         }
-        mProcessStatus.started = prefs.getBoolean("state.started", false)
-        mProcessStatus.completed = prefs.getBoolean("state.completed", false)
-        mProcessStatus.canceled = prefs.getBoolean("state.canceled", false)
-        prefs.getString("state.currentItem", null)?.let { mProcessStatus.currentItem = it }
-        mProcessStatus.percent = prefs.getInt("state.percent", 0)
-        mProcessStatus.addedCount = prefs.getInt("state.addedCount", 0)
-        mProcessStatus.skippedCount = prefs.getInt("state.skippedCount", 0)
-        mProcessStatus.totalFiles = prefs.getInt("state.totalFiles", 0)
-        prefs.getString("state.lastOperation", null)?.let {
+        scope.launch {
+            if (!isQuiet) show(NOTIFICATION_PROGRESS_ID) { buildProgressNotification(subject, kind, -1, -1) }
+            val running = Running()
+            // An import can be requested before the main screen has started the engine
+            val engine = ReaderEngineObjectsAccessor.leaseEngineObjects()
             try {
-                mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.valueOf(it)
-            } catch (_: Exception) {
-                mProcessStatus.lastOperation = LibraryProcessingBinder.OperationType.None
+                running.work(engine.engine)
+            } catch (e: CancellationException) {
+                log.info("the import is canceled, the service is being destroyed")
+                throw e
+            } catch (e: Exception) {
+                log.error("the import has failed", e)
+                progress.onError(ImportError.ReadDataFailed)
+            } finally {
+                ReaderEngineObjectsAccessor.releaseEngineObject(engine)
+                notifications.cancel(NOTIFICATION_PROGRESS_ID)
             }
-        }
-        prefs.getString("state.lastError", null)?.let {
-            try {
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.valueOf(it)
-            } catch (_: Exception) {
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.None
-            }
-        }
-        var i = 0
-        while (prefs.contains("state.item.$i.name")) {
-            var item = ""
-            var state = LibraryProcessingBinder.ItemStatus.Failed
-            prefs.getString("state.item.$i.name", null)?.let { item = it }
-            prefs.getString("state.item.$i.status", null)?.let {
-                state = try {
-                    LibraryProcessingBinder.ItemStatus.valueOf(it)
-                } catch (_: Exception) {
-                    LibraryProcessingBinder.ItemStatus.Failed
-                }
-            }
-            if (item.isNotEmpty()) {
-                mProcessStatus.processedItems[item] = state
-            } else {
-                break
-            }
-            i++
+            val result = progress.status
+            log.debug("total files - ${result.totalFiles}; added - ${result.addedCount}; skipped - ${result.skippedCount}")
+            if (kind != ImportKind.ImportFonts) notifyLibraryChanged(result.addedCount + running.changedBooks)
+            if (!isQuiet) show(NOTIFICATION_RESULT_ID) { buildResultNotification(subject, kind) }
+            progress.end()
         }
     }
 
-    private fun copyFilesImpl(name: String, files: List<FileItem>) {
-        val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            ActivityCompat.checkSelfPermission(
-                this@LibraryProcessingService,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        else true
-        val operation =
-            if (files.size > 1) LibraryProcessingBinder.OperationType.FolderCopy else LibraryProcessingBinder.OperationType.FileCopy
-        if (allowNotify) {
-            val notification = buildProgressNotification(name, operation, -1, -1)
-            mNotificationManagerCompat.notify(NOTIFICATION_PROGRESS_ID, notification)
-        }
-        synchronized(mLocker) {
-            mProcessStatus.started = true
-        }
-        mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
-
-        // TODO: Check each file: if it is an archive, add each archive element to the list
-        val fileList = ArrayList(files)
-        synchronized(mLocker) {
-            mProcessStatus.totalFiles = fileList.size
-        }
-
-        val exclPatterns = ArrayList<Pattern>().also {
-            for (pattern in SCANDIR_IGNORE_FILE_PATTERNS)
-                it.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE))
-        }
-
-        var addedCount = 0
-        var skippedCount = 0
-        var canceled = false
-        var docViewInstance: EngineDocument? = null
-
-        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-        val sema = Object()
-        val storage = bookStorage
-        val genresCollection = GenresCollection.getInstance()
-
-        // A download ticket is redeemed first, and the book it stands for is imported in its place
-        val ticketFolders = redeemTickets(fileList)
-
-        // Split file processing into several parts to reduce memory consumption (for book covers)
-        if (fileList.isNotEmpty()) {
-            val partsCount = (fileList.size + MAX_PART_SIZE - 1) / MAX_PART_SIZE
-            for (partNo in 0 until partsCount) {
-                if (canceled)
-                    break
-                // process each new file
-                val bookInfoToSave = ArrayList<BookInfo>()
-                val booksToSave = HashMap<BookInfo, FileItem>()
-                val decryptedBookData = HashMap<FileItem, ByteArray>()
-                val skipEncrypted = skipsEncryptedBooks(applicationContext)
-                val bookCovers = HashMap<BookInfo, ByteArray>()
-                // Decrypted here and not in the loop below, which runs on BackgroundThread
-                val preDecrypted = decryptOnWorker(
-                    (partNo * MAX_PART_SIZE until minOf(fileList.size, (partNo + 1) * MAX_PART_SIZE))
-                        .map { fileList[it] }
-                        .filter { it.filePath.isNotEmpty() && it.status == LibraryProcessingBinder.ItemStatus.Unprocessed }
-                        .mapNotNull { item ->
-                            if (!isImportCandidate(item.name, exclPatterns)) return@mapNotNull null
-                            DecryptCandidate(item.filePath, item.address)
-                        }
-                )
-                synchronized(sema) {
-                    BackgroundThread.postBackground {
-                        for (j in 0 until MAX_PART_SIZE) {
-                            val i = partNo * MAX_PART_SIZE + j
-                            val item = if (i < fileList.size) fileList[i] else break
-                            if (item.filePath.isEmpty())
-                                item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-                            val basename = item.name
-                            // Check if operation canceled, add file to process status
-                            synchronized(mLocker) {
-                                canceled = mStopRequested
-                                mProcessStatus.processedItems[item.filePath] = item.status
-                            }
-                            if (canceled) {
-                                log.info("Canceled")
-                                break
-                            }
-                            // Check file extension & skip unsupported files. A status set already,
-                            // such as that of a ticket that could not be redeemed, is kept.
-                            if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
-                                val docType = DocumentFormat.byExtension(basename)
-                                if (null == docType || DocumentFormat.NONE == docType)
-                                    item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-                                for (pattern in exclPatterns) {
-                                    if (pattern.matcher(basename).matches())
-                                        item.status = LibraryProcessingBinder.ItemStatus.Excluded
-                                }
-                            }
-                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.address) else null
-                            if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
-                                // Try to open
-                                log.debug("Trying to open file ${item.filePath}")
-                                synchronized(mLocker) {
-                                    mProcessStatus.currentItem = item.filePath
-                                }
-                                mProgressCallback?.let {
-                                    mCallbackQueue?.post {
-                                        it.onItemProcessing(
-                                            item.filePath
-                                        )
-                                    }
-                                }
-                                val decryptedData: ByteArray? = preDecrypted[item.filePath]
-                                val effectiveEncryption = if (decryptedData != null) BookEncryption.None else encryption
-                                val opened = storage.open(item.address)
-                                if (opened is OpenResult.Opened) {
-                                    val docView = docViewInstance ?: run {
-                                        log.debug("Creating EngineDocument")
-                                        val created = ReaderEngines.active.createDocument().apply { createDocView() }
-                                        docViewInstance = created
-                                        created
-                                    }
-                                    val openRes = opened.book.use { openForImport(docView, it, item.address, basename, decryptedData) }
-                                    if (openRes) {
-                                        log.debug("  successfully")
-                                        val bookInfo = BookInfo(item.address.toText())
-                                        docView.updateBookInfo(bookInfo, item.address, basename, genresCollection)
-                                        bookInfo.encryption = effectiveEncryption
-                                        if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
-                                            synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
-                                        }
-                                        if (skipEncrypted && effectiveEncryption.isEncrypted) {
-                                            // Nothing could take the encryption off, and the user doesn't want it
-                                            item.status = LibraryProcessingBinder.ItemStatus.Encrypted
-                                            skippedCount++
-                                        } else {
-                                        item.status = LibraryProcessingBinder.ItemStatus.Ok
-                                        addedCount++
-                                        // Add book to save list
-                                        booksToSave[bookInfo] = item
-                                        if (decryptedData != null)
-                                            decryptedBookData[item] = decryptedData
-                                        // Add book info to save to DB
-                                        bookInfoToSave.add(bookInfo)
-                                        // Retrieve book cover
-                                        docView.getBookCoverData()
-                                            ?.let { bookCovers.put(bookInfo, it) }
-                                        }
-                                    } else {
-                                        log.debug("  failed")
-                                        if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
-                                            synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
-                                        }
-                                        item.status = openFailureStatus(basename, effectiveEncryption)
-                                        skippedCount++
-                                    }
-                                } else {
-                                    log.debug("${item.filePath}: data read failed")
-                                    item.status = LibraryProcessingBinder.ItemStatus.ReadFailed
-                                    skippedCount++
-                                }
-                            } else {
-                                skippedCount++
-                            }
-                            if (allowNotify) {
-                                val notification =
-                                    buildProgressNotification(name, operation, i + 1, fileList.size)
-                                mNotificationManagerCompat.notify(
-                                    NOTIFICATION_PROGRESS_ID,
-                                    notification
-                                )
-                            }
-                            synchronized(mLocker) {
-                                mProcessStatus.processedItems[item.filePath] = item.status
-                                mProcessStatus.percent = 100 * (i + 1) / fileList.size
-                                mProcessStatus.addedCount = addedCount
-                                mProcessStatus.skippedCount = skippedCount
-                            }
-                            // call callback in handler
-                            mProgressCallback?.let {
-                                mCallbackQueue?.post {
-                                    it.onItemProcessed(item.filePath, item.status)
-                                    it.onProgress(
-                                        100 * (i + 1) / fileList.size,
-                                        addedCount,
-                                        skippedCount,
-                                        fileList.size
-                                    )
-                                }
-                            }
-                        }
-                        synchronized(sema) {
-                            sema.notify()
-                        }
-                    }
-                    sema.wait()
-                }
-
-                // Find duplicates
-                if (bookInfoToSave.isNotEmpty()) {
-                    // Find duplicates in bookInfoToSaved itself
-                    log.debug("Finding duplicates")
-                    val countBefore = bookInfoToSave.size
-                    val newList = ArrayList<BookInfo>()
-                    for ((i, bi) in bookInfoToSave.withIndex()) {
-                        var isDuplicate = false
-                        for (j in 0 until i) {
-                            val item = bookInfoToSave[j]
-                            if (!bi.fileInfo.fingerprint.isNullOrEmpty() &&
-                                item.fileInfo.fingerprint == bi.fileInfo.fingerprint
-                            ) {
-                                isDuplicate = true
-                                break
-                            }
-                        }
-                        if (!isDuplicate)
-                            newList.add(bi)
-                        else {
-                            booksToSave.remove(bi)?.let { markAsDuplicate(it) }
-                            log.debug("duplicate found (in the list itself): $bi")
-                        }
-                    }
-                    if (newList.size != bookInfoToSave.size) {
-                        bookInfoToSave.clear()
-                        bookInfoToSave.addAll(newList)
-                    }
-                    newList.clear()
-                    // Find duplicates in DB
-                    val duplicatesToSkip = ArrayList<BookInfo>()
-                    synchronized(sema) {
-                        BackgroundThread.postBackground {
-                            for ((i, bi) in bookInfoToSave.withIndex()) {
-                                val fingerprint = bi.fileInfo.fingerprint
-                                if (!fingerprint.isNullOrEmpty()) {
-                                    mDBServiceAccessor.withLibrary { binder ->
-                                        binder.findBooksByFingerprint(
-                                            fingerprint
-                                        ) { books ->
-                                                if (!books.isNullOrEmpty()) {
-                                                    val dubItem = books.iterator().next()
-                                                    log.info("duplicate found (in DB): $dubItem")
-                                                    if (storage.hasFileOf(dubItem))
-                                                        duplicatesToSkip.add(bi)
-                                                    else {
-                                                        // The database knows the book by its checksum, so everything about it is kept
-                                                        log.info("but this duplicate does not exist or is not readable, the new file takes its place")
-                                                    }
-                                                }
-                                                if (i == bookInfoToSave.size - 1) {
-                                                    // Last item
-                                                    synchronized(sema) {
-                                                        sema.notify()
-                                                    }
-                                                }
-                                            }
-                                    }
-                                } else {
-                                    if (i == bookInfoToSave.size - 1) {
-                                        // Last item
-                                        synchronized(sema) {
-                                            sema.notify()
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        sema.wait()
-                    }
-                    if (duplicatesToSkip.isNotEmpty()) {
-                        bookInfoToSave.removeAll(duplicatesToSkip.toSet())
-                        for (book in duplicatesToSkip) {
-                            booksToSave.remove(book)?.let { markAsDuplicate(it) }
-                            bookCovers.remove(book)
-                        }
-                    }
-                    val duplicatesCount = countBefore - bookInfoToSave.size
-                    addedCount -= duplicatesCount
-                    skippedCount += duplicatesCount
-                    synchronized(mLocker) {
-                        mProcessStatus.addedCount = addedCount
-                        mProcessStatus.skippedCount = skippedCount
-                    }
-                    log.debug("Skipped $duplicatesCount duplicates")
-                }
-
-                if (booksToSave.isNotEmpty()) {
-                    // Saving (copy) new books
-                    log.debug("Saving (copy) new books to library...")
-                    bookInfoToSave.clear()
-                    for ((bi, file) in booksToSave) {
-                        try {
-                            val decrypted = decryptedBookData.remove(file)
-                            val bookInfo = if (decrypted != null) {
-                                storage.addOwnCopy(bi, decrypted.inputStream(), decrypted.size.toLong())
-                            } else {
-                                storage.read(file.address) { book -> book.stream().use { storage.addOwnCopy(bi, it) } }
-                            }
-                            if (null != bookInfo) {
-                                log.info("data saved to $bookInfo")
-                                bookInfoToSave.add(bookInfo)
-                                val coverData = bookCovers[bi]
-                                bookCovers.remove(bi)
-                                coverData?.let { bookCovers[bookInfo] = it }
-                            } else {
-                                bookCovers.remove(bi)
-                                file.status = LibraryProcessingBinder.ItemStatus.Failed
-                                log.error("${file.address}: failed to save binary data to file")
-                                skippedCount++
-                                addedCount--
-                            }
-                        } catch (e: Exception) {
-                            bookCovers.remove(bi)
-                            file.status = LibraryProcessingBinder.ItemStatus.Failed
-                            log.error("${file.address}: failed to open stream data")
-                            log.error("$e")
-                            skippedCount++
-                            addedCount--
-                        }
-                        if (LibraryProcessingBinder.ItemStatus.Failed == file.status) {
-                            synchronized(mLocker) {
-                                mProcessStatus.processedItems[file.filePath] = file.status
-                            }
-                        }
-                    }
-                    synchronized(mLocker) {
-                        mProcessStatus.addedCount = addedCount
-                        mProcessStatus.skippedCount = skippedCount
-                    }
-                    log.info("Saved ${bookInfoToSave.size} files")
-                }
-
-                if (bookInfoToSave.isNotEmpty()) {
-                    // Save to DB
-                    log.debug("Saving new book info to DB...")
-                    synchronized(sema) {
-                        BackgroundThread.postBackground {
-                            mDBServiceAccessor.withLibrary { binder ->
-                                binder.saveMultipleBookInfo(
-                                    bookInfoToSave
-                                ) { result ->
-                                        // filter not saved books
-                                        val covers = HashMap<BookInfo, ByteArray?>()
-                                        result?.let {
-                                            for ((bi, res) in result) {
-                                                if (res)
-                                                    bookCovers[bi]?.let { covers[bi] = it }
-                                                else
-                                                    bi.fileInfo.address?.let(storage::undoAdd)
-                                            }
-                                        }
-                                        if (covers.isNotEmpty()) {
-                                            binder.saveMultipleBookCoverData(
-                                                bookCovers
-                                            ) { result ->
-                                                    synchronized(sema) {
-                                                        sema.notify()
-                                                    }
-                                                }
-                                        } else {
-                                            synchronized(sema) {
-                                                sema.notify()
-                                            }
-                                        }
-                                    }
-                            }
-                        }
-                        sema.wait()
-                    }
-                    log.debug("Saving to DB complete")
-                }
-            }
-        }
-
-        // Recycle EngineDocument
-        docViewInstance?.let {
-            synchronized(sema) {
-                BackgroundThread.postBackground {
-                    log.debug("Recycling EngineDocument")
-                    it.recycle()
-                    synchronized(sema) {
-                        sema.notify()
-                    }
-                }
-                sema.wait()
-            }
-        }
-
-        if (canceled) {
-            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.Canceled) } }
-            synchronized(mLocker) {
-                mProcessStatus.canceled = true
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Canceled
-                mStopRequested = false
-            }
-        }
-
-        // The books are copied into the library by now
-        for (folder in ticketFolders) folder.deleteRecursively()
-
-        log.debug("document processing completed")
-        notifyLibraryChanged(addedCount)
-        log.debug("total files - ${fileList.size}; added - $addedCount; skipped - $skippedCount")
-
-        synchronized(mLocker) {
-            mProcessStatus.completed = true
-        }
-        if (allowNotify) {
-            mNotificationManagerCompat.cancel(NOTIFICATION_PROGRESS_ID)
-            val resultNotification = buildResultNotification(name, operation)
-            mNotificationManagerCompat.notify(NOTIFICATION_RESULT_ID, resultNotification)
-        }
-        mProgressCallback?.let {
-            mCallbackQueue?.post {
-                if (!canceled)
-                    it.onProgress(100, addedCount, skippedCount, fileList.size)
-                it.onDone()
-            }
-        }
-    }
-
-    private fun indexFolderImpl(folderPath: String) {
-        val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            ActivityCompat.checkSelfPermission(
-                this@LibraryProcessingService,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        else true
-        if (allowNotify) {
-            val notification = buildProgressNotification(
-                folderPath,
-                LibraryProcessingBinder.OperationType.FolderLink,
-                -1,
-                -1
-            )
-            mNotificationManagerCompat.notify(NOTIFICATION_PROGRESS_ID, notification)
-        }
-        synchronized(mLocker) {
-            mProcessStatus.started = true
-        }
-        mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
-
-        val linkedFolder = PlainFolder(File(folderPath))
-        val found = linkedFolder.allFiles()
-        val files = found.files.mapNotNull { linkedFolder.localFile(it.path)?.absolutePath }
-        if (!found.isComplete) {
-            synchronized(mLocker) {
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.NoPermissions
-            }
-            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.NoPermissions) } }
-        }
-        if (allowNotify) {
-            val notification =
-                buildProgressNotification(
-                    folderPath,
-                    LibraryProcessingBinder.OperationType.FolderLink,
-                    0,
-                    files.size
-                )
-            mNotificationManagerCompat.notify(NOTIFICATION_PROGRESS_ID, notification)
-        }
-        log.info("${files.size} files found")
-
-        // Check each file: if it is an archive, add each archive element to the list
-        val storage = bookStorage
-        val fileList = ArrayList<FileItem>()
-        for (file in files) {
-            var isArchive = false
-            if (file.lowercase().endsWith(".zip")) {
-                val arcItems = ReaderEngines.active.getArchiveItems(file)
-                if (arcItems.isNotEmpty()) {
-                    // This is archive
-                    for (item in arcItems) {
-                        val address = BookAddress(BookAddress.Place.OnDevice(file), item.name)
-                        fileList.add(FileItem(address, address.toText(), item.name))
-                    }
-                    isArchive = true
-                }
-            }
-            if (!isArchive)
-                fileList.add(FileItem(storage.addressOf(File(file)), file, File(file).name))
-        }
-        val names = fileList.associate { it.address.toText() to it.filePath }
-        synchronized(mLocker) {
-            mProcessStatus.totalFiles = files.size
-        }
-        log.info("${files.size} items including files inside archives")
-
-        // find books in DB
-        @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-        val sema = Object()
-        if (fileList.isNotEmpty()) {
-            log.info("search in DB previously added...")
-            var existCount = 0
-            synchronized(sema) {
-                BackgroundThread.postBackground {
-                    mDBServiceAccessor.withLibrary { binder ->
-                        for ((i, file) in fileList.withIndex()) {
-                            binder.findBooksByPathName(
-                                file.address.toText()
-                            ) { books ->
-                                    if (null == books) {
-                                        // this book not found
-                                    } else {
-                                        // We are searching for a book by an existing file name
-                                        // If book info is found in the database, then the book file exists by definition
-                                        file.status =
-                                            LibraryProcessingBinder.ItemStatus.SkippedCopy
-                                        existCount++
-                                    }
-                                    if (i == fileList.size - 1) {
-                                        // Last item processed
-                                        synchronized(sema) {
-                                            sema.notify()
-                                        }
-                                    }
-                                }
-                        }
-                    }
-                }
-                // wait DB operations complete
-                sema.wait()
-            }
-            log.info("search complete, $existCount books already in DB (from ${fileList.size})")
-        }
-
-        val exclPatterns = ArrayList<Pattern>().also {
-            for (pattern in SCANDIR_IGNORE_FILE_PATTERNS)
-                it.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE))
-        }
-
-        var addedCount = 0
-        var skippedCount = 0
-        var canceled = false
-        var docViewInstance: EngineDocument? = null
-        val genresCollection = GenresCollection.getInstance()
-
-        // Split file processing into several parts to reduce memory consumption (for book covers)
-        if (fileList.isNotEmpty()) {
-            val partsCount = (fileList.size + MAX_PART_SIZE - 1) / MAX_PART_SIZE
-            for (partNo in 0 until partsCount) {
-                if (canceled)
-                    break
-                // process each new file
-                val bookInfoToSave = ArrayList<BookInfo>()
-                val bookCovers = HashMap<BookInfo, ByteArray>()
-                // Decrypted copies written by this part, so the ones that turn out to be duplicates
-                // can be taken away again instead of being left in private storage
-                val decryptedCopies = HashSet<BookAddress>()
-                val skipEncrypted = skipsEncryptedBooks(applicationContext)
-                // Decrypted here and not in the loop below, which runs on BackgroundThread
-                val preDecrypted = decryptOnWorker(
-                    (partNo * MAX_PART_SIZE until minOf(fileList.size, (partNo + 1) * MAX_PART_SIZE))
-                        .map { fileList[it] }
-                        .filter { it.status == LibraryProcessingBinder.ItemStatus.Unprocessed }
-                        .filter { isImportCandidate(File(it.filePath).name, exclPatterns) }
-                        .map { item ->
-                            DecryptCandidate(item.filePath, item.address)
-                        }
-                )
-                synchronized(sema) {
-                    BackgroundThread.postBackground {
-                        for (j in 0 until MAX_PART_SIZE) {
-                            val i = partNo * MAX_PART_SIZE + j
-                            val item = if (i < fileList.size) fileList[i] else break
-                            // Check if operation canceled, add file to process status
-                            synchronized(mLocker) {
-                                canceled = mStopRequested
-                                mProcessStatus.processedItems[item.filePath] = item.status
-                            }
-                            if (canceled) {
-                                log.info("Canceled")
-                                break
-                            }
-                            val pos = item.filePath.lastIndexOf(File.separatorChar)
-                            val basename = if (pos >= 0)
-                                item.filePath.substring(pos + 1)
-                            else
-                                item.filePath
-                            // Check file extension & skip unsupported files
-                            val docType = DocumentFormat.byExtension(basename)
-                            if (null == docType || DocumentFormat.NONE == docType)
-                                item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-                            for (pattern in exclPatterns) {
-                                if (pattern.matcher(basename).matches())
-                                    item.status = LibraryProcessingBinder.ItemStatus.Excluded
-                            }
-                            val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.address) else null
-                            if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
-                                // Try to open
-                                log.debug("Trying to open file ${item.filePath}")
-                                synchronized(mLocker) {
-                                    mProcessStatus.currentItem = item.filePath
-                                }
-                                mProgressCallback?.let {
-                                    mCallbackQueue?.post {
-                                        it.onItemProcessing(
-                                            item.filePath
-                                        )
-                                    }
-                                }
-                                val decryptedData: ByteArray? = preDecrypted[item.filePath]
-                                val effectiveEncryption = if (decryptedData != null) BookEncryption.None else encryption
-                                val docView = docViewInstance ?: run {
-                                    log.debug("Creating EngineDocument")
-                                    val created = ReaderEngines.active.createDocument().apply { createDocView() }
-                                    docViewInstance = created
-                                    created
-                                }
-                                // No CSS applied, we just need to check if the document can be opened
-                                val openRes = storage.read(item.address) { openForImport(docView, it, item.address, it.name, decryptedData) } == true
-                                if (openRes) {
-                                    val bookInfo = BookInfo(item.address.toText())
-                                    docView.updateBookInfo(bookInfo, item.address.file, item.address.file.toText().substringAfterLast('/'), genresCollection)
-                                    bookInfo.encryption = effectiveEncryption
-                                    var savedInfo: BookInfo? = bookInfo
-                                    if (decryptedData != null) {
-                                        val saved = storage.addOwnCopy(
-                                            bookInfo.apply { this.encryption = BookEncryption.None },
-                                            decryptedData.inputStream(),
-                                            decryptedData.size.toLong()
-                                        )
-                                        if (saved != null) {
-                                            saved.encryption = BookEncryption.None
-                                            saved.fileInfo.address?.let { decryptedCopies.add(it) }
-                                            savedInfo = saved
-                                        } else {
-                                            log.error("${item.filePath}: failed to save decrypted data to file")
-                                            item.status = LibraryProcessingBinder.ItemStatus.Failed
-                                            skippedCount++
-                                            savedInfo = null
-                                        }
-                                    } else if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
-                                        synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
-                                        if (skipEncrypted) {
-                                            // Nothing could take the encryption off, and the user doesn't want it
-                                            item.status = LibraryProcessingBinder.ItemStatus.Encrypted
-                                            skippedCount++
-                                            savedInfo = null
-                                        }
-                                    }
-                                    savedInfo?.let { info ->
-                                        log.debug("  successfully")
-                                        item.status = LibraryProcessingBinder.ItemStatus.Ok
-                                        addedCount++
-                                        // Add book info to save to DB
-                                        bookInfoToSave.add(info)
-                                        // Retrieve book cover
-                                        docView.getBookCoverData()?.let { bookCovers.put(info, it) }
-                                    }
-                                } else {
-                                    log.debug("  failed")
-                                    if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
-                                        synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
-                                    }
-                                    item.status = openFailureStatus(basename, effectiveEncryption)
-                                    skippedCount++
-                                }
-                            } else {
-                                skippedCount++
-                            }
-                            if (allowNotify) {
-                                val notification =
-                                    buildProgressNotification(
-                                        folderPath,
-                                        LibraryProcessingBinder.OperationType.FolderLink,
-                                        i + 1,
-                                        fileList.size
-                                    )
-                                mNotificationManagerCompat.notify(
-                                    NOTIFICATION_PROGRESS_ID,
-                                    notification
-                                )
-                            }
-                            synchronized(mLocker) {
-                                mProcessStatus.processedItems[item.filePath] = item.status
-                                mProcessStatus.percent = 100 * (i + 1) / fileList.size
-                                mProcessStatus.addedCount = addedCount
-                                mProcessStatus.skippedCount = skippedCount
-                            }
-                            // call callback in handler
-                            mProgressCallback?.let {
-                                mCallbackQueue?.post {
-                                    it.onItemProcessed(item.filePath, item.status)
-                                    it.onProgress(
-                                        100 * (i + 1) / fileList.size,
-                                        addedCount,
-                                        skippedCount,
-                                        fileList.size
-                                    )
-                                }
-                            }
-                        }
-                        synchronized(sema) {
-                            sema.notify()
-                        }
-                    }
-                    // wait doc view operations complete
-                    sema.wait()
-                }
-
-                // Find duplicates
-                if (bookInfoToSave.isNotEmpty()) {
-                    // Find duplicates in bookInfoToSaved itself
-                    log.debug("Finding duplicates")
-                    val countBefore = bookInfoToSave.size
-                    val newList = ArrayList<BookInfo>()
-                    for ((i, bi) in bookInfoToSave.withIndex()) {
-                        var duplicate: BookInfo? = null
-                        for (j in 0 until i) {
-                            val item = bookInfoToSave[j]
-                            if (!bi.fileInfo.fingerprint.isNullOrEmpty() &&
-                                item.fileInfo.fingerprint == bi.fileInfo.fingerprint
-                            ) {
-                                duplicate = item
-                                break
-                            }
-                        }
-                        duplicate?.let {
-                            log.debug("duplicate found (in the list itself): $bi")
-                            it.fileInfo.pathNameWA?.let {
-                                synchronized(mLocker) {
-                                    mProcessStatus.processedItems[names[it] ?: it] =
-                                        LibraryProcessingBinder.ItemStatus.SkippedCopy
-                                }
-                            }
-                        } ?: run {
-                            newList.add(bi)
-                        }
-                    }
-                    if (newList.size != bookInfoToSave.size) {
-                        bookInfoToSave.clear()
-                        bookInfoToSave.addAll(newList)
-                    }
-                    newList.clear()
-                    // Find duplicates in DB
-                    val duplicatesToSkip = ArrayList<BookInfo>()
-                    synchronized(sema) {
-                        BackgroundThread.postBackground {
-                            for ((i, bi) in bookInfoToSave.withIndex()) {
-                                val fingerprint = bi.fileInfo.fingerprint
-                                if (!fingerprint.isNullOrEmpty()) {
-                                    mDBServiceAccessor.withLibrary { binder ->
-                                        binder.findBooksByFingerprint(
-                                            fingerprint
-                                        ) { books ->
-                                                if (!books.isNullOrEmpty()) {
-                                                    val dubItem = books.iterator().next()
-                                                    log.info("duplicate found (in DB): $dubItem")
-                                                    if (storage.hasFileOf(dubItem))
-                                                        duplicatesToSkip.add(bi)
-                                                    else {
-                                                        // The database knows the book by its checksum, so everything about it is kept
-                                                        log.info("but this duplicate does not exist, the new file takes its place")
-                                                    }
-                                                }
-                                                if (i == bookInfoToSave.size - 1) {
-                                                    // Last item
-                                                    synchronized(sema) {
-                                                        sema.notify()
-                                                    }
-                                                }
-                                            }
-                                    }
-                                } else {
-                                    if (i == bookInfoToSave.size - 1) {
-                                        // Last item
-                                        synchronized(sema) {
-                                            sema.notify()
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        sema.wait()
-                    }
-                    if (duplicatesToSkip.isNotEmpty()) {
-                        bookInfoToSave.removeAll(duplicatesToSkip.toSet())
-                        for (book in duplicatesToSkip) {
-                            book.fileInfo.pathNameWA?.let {
-                                synchronized(mLocker) {
-                                    mProcessStatus.processedItems[names[it] ?: it] =
-                                        LibraryProcessingBinder.ItemStatus.SkippedCopy
-                                }
-                            }
-                            bookCovers.remove(book)
-                        }
-                    }
-                    val duplicatesCount = countBefore - bookInfoToSave.size
-                    addedCount -= duplicatesCount
-                    skippedCount += duplicatesCount
-                    synchronized(mLocker) {
-                        mProcessStatus.addedCount = addedCount
-                        mProcessStatus.skippedCount = skippedCount
-                    }
-                    log.debug("Skipped $duplicatesCount duplicates")
-                }
-
-                // A decrypted copy whose book was already in the library was written for nothing
-                val kept = bookInfoToSave.mapNotNullTo(HashSet()) { it.fileInfo.address }
-                for (copy in decryptedCopies) if (copy !in kept) storage.undoAdd(copy)
-
-                if (bookInfoToSave.isNotEmpty()) {
-                    // Save to DB
-                    log.debug("Saving new book info to DB...")
-                    synchronized(sema) {
-                        BackgroundThread.postBackground {
-                            mDBServiceAccessor.withLibrary { binder ->
-                                binder.saveMultipleBookInfo(
-                                    bookInfoToSave
-                                ) { result ->
-                                        // filter not saved books
-                                        val covers = HashMap<BookInfo, ByteArray?>()
-                                        result?.let {
-                                            for ((bi, res) in result) {
-                                                if (res)
-                                                    bookCovers[bi]?.let { covers[bi] = it }
-                                                else
-                                                    bi.fileInfo.address?.takeIf { it in decryptedCopies }?.let(storage::undoAdd)
-                                            }
-                                        }
-                                        if (covers.isNotEmpty()) {
-                                            binder.saveMultipleBookCoverData(
-                                                bookCovers
-                                            ) { result ->
-                                                    synchronized(sema) {
-                                                        sema.notify()
-                                                    }
-                                                }
-                                        } else {
-                                            synchronized(sema) {
-                                                sema.notify()
-                                            }
-                                        }
-                                    }
-                            }
-                        }
-                        sema.wait()
-                    }
-                    log.debug("Saving to DB complete")
-                }
-            }
-        }
-
-        // Recycle EngineDocument
-        docViewInstance?.let {
-            synchronized(sema) {
-                BackgroundThread.postBackground {
-                    log.debug("Recycling EngineDocument")
-                    it.recycle()
-                    synchronized(sema) {
-                        sema.notify()
-                    }
-                }
-                sema.wait()
-            }
-        }
-
-        if (canceled) {
-            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.Canceled) } }
-            synchronized(mLocker) {
-                mProcessStatus.canceled = true
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Canceled
-                mStopRequested = false
-            }
-        }
-
-        log.debug("document processing completed")
-        notifyLibraryChanged(addedCount)
-        log.debug("total files - ${fileList.size}; added - $addedCount; skipped - $skippedCount")
-
-        synchronized(mLocker) {
-            mProcessStatus.completed = true
-        }
-        if (allowNotify) {
-            mNotificationManagerCompat.cancel(NOTIFICATION_PROGRESS_ID)
-            val resultNotification = buildResultNotification(
-                folderPath,
-                LibraryProcessingBinder.OperationType.FolderLink
-            )
-            mNotificationManagerCompat.notify(NOTIFICATION_RESULT_ID, resultNotification)
-        }
-        mProgressCallback?.let {
-            mCallbackQueue?.post {
-                if (!canceled)
-                    it.onProgress(100, addedCount, skippedCount, fileList.size)
-                it.onDone()
-            }
-        }
-    }
-
-    private fun importFontsImpl(name: String, files: List<FileItem>) {
-        val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            ActivityCompat.checkSelfPermission(
-                this@LibraryProcessingService,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        else true
-        val operation = LibraryProcessingBinder.OperationType.ImportFonts
-        if (allowNotify) {
-            val notification = buildProgressNotification(name, operation, -1, -1)
-            mNotificationManagerCompat.notify(NOTIFICATION_PROGRESS_ID, notification)
-        }
-        synchronized(mLocker) {
-            mProcessStatus.started = true
-        }
-        mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
-
-        // TODO: Check each file: if it is an archive, add each archive element to the list
-        val fileList = ArrayList(files)
-        synchronized(mLocker) {
-            mProcessStatus.totalFiles = fileList.size
-        }
-
-        val destFontsDir = File(applicationContext.filesDir, "fonts")
-        destFontsDir.mkdirs()
-        var addedCount = 0
-        var skippedCount = 0
-        var canceled = false
-        val storage = bookStorage
-
-        for ((i, item) in fileList.withIndex()) {
-            // Check if operation canceled, add file to process status
-            synchronized(mLocker) {
-                canceled = mStopRequested
-            }
-            // Check if operation canceled, add file to process status
-            if (canceled) {
-                log.info("Canceled")
-                mProcessStatus.processedItems[item.filePath] = item.status
-                break
-            }
-            // process each new file
-            val pathInfo = Utils.parseFilePath(item.filePath)
-            if (pathInfo.isEmpty())
-                item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-            var extMatch = false
-            if (pathInfo.basename.isNotEmpty() && pathInfo.extension.isNotEmpty()) {
-                for (ext in ALLOWED_FONTS_EXT) {
-                    if (0 == ext.compareTo(pathInfo.extension, true)) {
-                        extMatch = true
-                        break
-                    }
-                }
-            }
-            if (!extMatch)
-                item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-            if ((item.size ?: 0) > 200 * 1024 * 1024) {
-                // The file is too large ( > 200 Mb ), most likely it is not a font
-                item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-            }
-            if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
-                // TODO: implement work with *.zip archives (extracting fonts from them)
-                log.debug("Processing font file ${item.filePath}")
-                synchronized(mLocker) {
-                    mProcessStatus.currentItem = item.filePath
-                }
-                mProgressCallback?.let { mCallbackQueue?.post { it.onItemProcessing(item.filePath) } }
-                var isDuplicate = false
-                val srcHash = if (item.size == 0L) "" else storage.read(item.address) { font -> font.stream().use(Utils::calcSHA256) }.orEmpty()
-                if (srcHash.isNotEmpty()) {
-                    var idx = 0
-                    var targetName = "${pathInfo.basename}.${pathInfo.extension}"
-                    var targetFile = File(destFontsDir, targetName)
-                    while (targetFile.exists() && idx < 100) {
-                        val destHash = Utils.calcSHA256(targetFile)
-                        if (destHash == srcHash) {
-                            isDuplicate = true
-                            break
-                        } else {
-                            idx++
-                            targetName = "${pathInfo.basename}-${idx}.${pathInfo.extension}"
-                            targetFile = File(destFontsDir, targetName)
-                        }
-                    }
-                    if (!isDuplicate) {
-                        if (idx < 100) {
-                            // Make file copy
-                            try {
-                                storage.read(item.address) { font ->
-                                    font.stream().use { source -> FileOutputStream(targetFile).use { copyChecked(source, it, item.size) } }
-                                } ?: throw IOException("cannot read '${item.address}'")
-                                item.status = LibraryProcessingBinder.ItemStatus.Ok
-                                addedCount++
-                                log.info("Font $targetName copied successfully")
-                            } catch (e: Exception) {
-                                log.error("Failed to copy font file $targetName: $e")
-                                targetFile.delete()
-                                item.status = LibraryProcessingBinder.ItemStatus.Failed
-                                skippedCount++
-                            }
-                        } else {
-                            log.error("Can't make free file name for $targetFile")
-                            item.status = LibraryProcessingBinder.ItemStatus.Failed
-                            skippedCount++
-                        }
-                    } else {
-                        log.info("A copy of file $targetName already exists")
-                        item.status = LibraryProcessingBinder.ItemStatus.SkippedCopy
-                        skippedCount++
-                    }
-                } else {
-                    log.error("Failed to calculate hash for source font file ")
-                    item.status = LibraryProcessingBinder.ItemStatus.Failed
-                    skippedCount++
-                }
-            } else {
-                log.debug("Skip unsupported file ${item.filePath}")
-                skippedCount++
-            }
-            if (allowNotify) {
-                val notification =
-                    buildProgressNotification(name, operation, i + 1, fileList.size)
-                mNotificationManagerCompat.notify(NOTIFICATION_PROGRESS_ID, notification)
-            }
-            synchronized(mLocker) {
-                mProcessStatus.processedItems[item.filePath] = item.status
-                mProcessStatus.percent = 100 * (i + 1) / fileList.size
-                mProcessStatus.addedCount = addedCount
-                mProcessStatus.skippedCount = skippedCount
-            }
-            // call callback in handler
-            mProgressCallback?.let {
-                mCallbackQueue?.post {
-                    it.onItemProcessed(item.filePath, item.status)
-                    it.onProgress(
-                        100 * (i + 1) / fileList.size,
-                        addedCount,
-                        skippedCount,
-                        fileList.size
-                    )
-                }
-            }
-        }
-
-        if (canceled) {
-            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.Canceled) } }
-            synchronized(mLocker) {
-                mProcessStatus.canceled = true
-                mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.Canceled
-                mStopRequested = false
-            }
-        }
-
-        log.info("document processing completed")
-        log.info("total files - ${fileList.size}; added - $addedCount; skipped - $skippedCount")
-
-        if (addedCount > 0) {
-            // Register new fonts in ReaderEngine.
-            val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-            val registerRes = engineObjects.engine?.initFontsFromDir(destFontsDir)
-            if (registerRes == true)
-                log.info("Successful registration of new fonts")
-            else
-                log.info("Failed to register new fonts")
-            ReaderEngineObjectsAccessor.releaseEngineObject(engineObjects)
-        }
-
-        synchronized(mLocker) {
-            mProcessStatus.completed = true
-        }
-        if (allowNotify) {
-            mNotificationManagerCompat.cancel(NOTIFICATION_PROGRESS_ID)
-            val resultNotification = buildResultNotification(name, operation)
-            mNotificationManagerCompat.notify(NOTIFICATION_RESULT_ID, resultNotification)
-        }
-        mProgressCallback?.let {
-            mCallbackQueue?.post {
-                if (!canceled)
-                    it.onProgress(100, addedCount, skippedCount, fileList.size)
-                it.onDone()
-            }
-        }
-    }
+    private fun job(engine: ReaderEngine?, storage: BookStorage = bookStorage) = ImportJob(
+        storage,
+        database,
+        ExtensionManager.get(applicationContext),
+        bookDecryption(applicationContext),
+        decryptedSources(applicationContext),
+        temporary = File(cacheDir, "import"),
+        isPdfSupported = engine?.isPdfSupportEnabled() ?: false,
+        listener = progress,
+    )
 
     /** All files in the folder that the user has chosen, or those that can be read. What can't is reported. */
-    private fun filesIn(folderUri: Uri): List<FileItem> {
+    private fun filesIn(folderUri: Uri): List<ImportItem> {
         val folder = folderAt(this, folderUri)
-        val found = folder.allFiles()
-        if (!found.isComplete) {
-            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.NoPermissions) } }
-            synchronized(mLocker) { mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.NoPermissions }
-        }
+        val found = folder.allFiles(progress::isStopRequested)
+        if (!found.isComplete) progress.onError(ImportError.NoPermissions)
         log.info("${found.files.size} files found")
         val folderName = folderUri.lastPathSegment.orEmpty().substringAfterLast(':').trim('/').substringAfterLast('/')
         return found.files.mapNotNull { entry ->
             val address = entry.platformId?.let { addressOf(Uri.parse(it)) }
                 ?: folder.localFile(entry.path)?.let { BookAddress(BookAddress.Place.OnDevice(it.absolutePath)) }
-            address?.let { FileItem(it, "$folderName/${entry.path}".trimStart('/'), entry.name, entry.size) }
-        }
-    }
-
-    private fun addressOf(uri: Uri) =
-        BookAddress(if (uri.scheme == "file") BookAddress.Place.OnDevice(uri.path.orEmpty()) else BookAddress.Place.FromOutside(uri.toString()))
-
-    private suspend fun syncFolderImpl(treeUri: Uri, forceImport: Boolean) {
-        val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            ActivityCompat.checkSelfPermission(
-                this@LibraryProcessingService,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        else true
-        val folderName = treeUri.lastPathSegment?.substringAfterLast(':') ?: "$treeUri"
-
-        fun notifyProgress(current: Int, total: Int) {
-            if (allowNotify) {
-                mNotificationManagerCompat.notify(
-                    NOTIFICATION_PROGRESS_ID,
-                    buildProgressNotification(
-                        folderName,
-                        LibraryProcessingBinder.OperationType.FolderLink,
-                        current,
-                        total
-                    )
-                )
-            }
-        }
-
-        fun reportError(status: LibraryProcessingBinder.ErrorStatus) {
-            synchronized(mLocker) { mProcessStatus.lastError = status }
-            mProgressCallback?.let { mCallbackQueue?.post { it.onError(status) } }
-        }
-
-        synchronized(mLocker) {
-            mProcessStatus.started = true
-        }
-        mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
-
-        var totalCount = 0
-        var processedCount = 0
-        var addedCount = 0
-        val listener = object : SyncFolderImporter.Listener {
-            override fun isStopRequested(): Boolean = synchronized(mLocker) { mStopRequested }
-
-            override fun onBooksFound(count: Int) {
-                totalCount = count
-                synchronized(mLocker) { mProcessStatus.totalFiles = count }
-            }
-
-            override fun onBookStarted(path: String) {
-                synchronized(mLocker) { mProcessStatus.currentItem = path }
-                mProgressCallback?.let { mCallbackQueue?.post { it.onItemProcessing(path) } }
-            }
-
-            override fun onEncryptedBook(path: String, encryption: BookEncryption) {
-                synchronized(mLocker) { mProcessStatus.encryptedItems[path] = encryption }
-            }
-
-            override fun onBookFinished(
-                path: String,
-                status: LibraryProcessingBinder.ItemStatus
-            ) {
-                processedCount++
-                if (LibraryProcessingBinder.ItemStatus.Ok == status ||
-                    LibraryProcessingBinder.ItemStatus.Updated == status
-                )
-                    addedCount++
-                val percent = 100 * processedCount / totalCount
-                val added = addedCount
-                val skipped = processedCount - addedCount
-                synchronized(mLocker) {
-                    mProcessStatus.processedItems[path] = status
-                    mProcessStatus.percent = percent
-                    mProcessStatus.addedCount = added
-                    mProcessStatus.skippedCount = skipped
-                }
-                // Nobody needs to hear about books that were there before
-                if (LibraryProcessingBinder.ItemStatus.SkippedCopy != status) notifyProgress(processedCount, totalCount)
-                mProgressCallback?.let {
-                    mCallbackQueue?.post {
-                        it.onItemProcessed(path, status)
-                        it.onProgress(percent, added, skipped, totalCount)
-                    }
-                }
-            }
-        }
-
-        var missingChanged = 0
-        val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-        try {
-            val importer = SyncFolderImporter(
-                applicationContext,
-                mDBServiceAccessor,
-                engineObjects.engine?.isPdfSupportEnabled() ?: false
-            )
-            val result = importer.import(treeUri, forceImport, listener)
-            missingChanged = result.missingChanged
-            if (result.isComplete && !result.isCanceled) SyncFolder.rememberSignature(applicationContext, result.signature)
-            if (!result.isComplete)
-                reportError(LibraryProcessingBinder.ErrorStatus.NoPermissions)
-            if (result.isCanceled) {
-                synchronized(mLocker) { mProcessStatus.canceled = true }
-                reportError(LibraryProcessingBinder.ErrorStatus.Canceled)
-            }
-        } finally {
-            ReaderEngineObjectsAccessor.releaseEngineObject(engineObjects)
-            mNotificationManagerCompat.cancel(NOTIFICATION_PROGRESS_ID)
-        }
-        synchronized(mLocker) {
-            mProcessStatus.completed = true
-            mProcessStatus.percent = 100
-        }
-        notifyLibraryChanged(addedCount + missingChanged)
-        mProgressCallback?.let { mCallbackQueue?.post { it.onDone() } }
-    }
-
-    /** @param decrypted what is opened instead of the file, if that is encrypted */
-    private fun openForImport(document: EngineDocument, book: BookHandle, address: BookAddress, name: String, decrypted: ByteArray?): Boolean = try {
-        if (decrypted != null) document.loadDocument(EngineInput.InMemory(decrypted), name, null, true)
-        else document.loadDocument(book.forEngine(), name, address.entryToOpen, true)
-    } catch (e: IOException) {
-        log.error("cannot read '$address'", e)
-        false
-    } catch (_: OutOfMemoryError) {
-        log.error("'$address' is too big for the memory of this device")
-        false
-    }
-
-    private fun markAsDuplicate(item: FileItem) {
-        item.status = LibraryProcessingBinder.ItemStatus.SkippedCopy
-        synchronized(mLocker) {
-            mProcessStatus.processedItems[item.filePath] = item.status
+            address?.let { ImportItem(it, "$folderName/${entry.path}".trimStart('/'), entry.name, entry.size) }
         }
     }
 
@@ -1766,155 +236,16 @@ class LibraryProcessingService : AbstractService("library") {
         }
     }
 
-    /**
-     * Decrypts, on the calling worker thread, whichever of [candidates] an extension can decrypt.
-     *
-     * This must never run on [BackgroundThread]. An extension's script needs the main thread, and the
-     * main thread sometimes waits for BackgroundThread (the table of contents of the open book, for
-     * one), so waiting for a script there can freeze the app for good.
-     *
-     * @return the decrypted bytes, by the [DecryptCandidate.key] they came from.
-     */
-    private fun decryptOnWorker(candidates: List<DecryptCandidate>): Map<String, ByteArray> {
-        check(!TaskQueues.main.isCurrent) { "books are not decrypted on the main thread" }
-        val decrypted = HashMap<String, ByteArray>()
-        for (candidate in candidates) {
-            if (synchronized(mLocker) { mStopRequested }) break
-            val encryption = detectEncryption(applicationContext, candidate.address) ?: continue
-            if (!encryption.isEncrypted) continue
-            if (!canDecryptWithSavedKeys(applicationContext, encryption)) {
-                log.debug("'${candidate.key}' is ${encryption.name}: not decrypted, as that is off or no extension can")
-                continue
-            }
-            // An extension would get the whole archive, and the book would take its place
-            if (candidate.address.entryInArchive != null) continue
-            val data = bookStorage.read(candidate.address) { book -> book.stream().use { it.readBytes() } } ?: continue
-            val plain = decryptBookWithSavedKeys(applicationContext, encryption, data)
-            if (plain == null) log.info("'${candidate.key}' could not be decrypted")
-            else decrypted[candidate.key] = plain
-        }
-        return decrypted
-    }
-
-    /**
-     * Swaps each download ticket in [fileList] for the book an extension redeems it for.
-     *
-     * The app knows nothing of any kind of ticket: a file is a ticket when the extension of its name
-     * is a kind that an installed extension declares in "fulfills". Runs on this worker thread, never
-     * on BackgroundThread, as redeeming waits for a script and for servers.
-     *
-     * @return folders of downloaded books, to delete once they are copied into the library.
-     */
-    private fun redeemTickets(fileList: MutableList<FileItem>): List<File> {
-        check(!TaskQueues.main.isCurrent) { "tickets are not redeemed on the main thread" }
-        if (fileList.none { ticketKindOf(it) != null }) return emptyList()
-        val manager = ExtensionManager.get(applicationContext)
-        if (manager.extensions.value == null) runBlocking { manager.extensions.first { it != null } }
-        val kinds = manager.fulfillableKinds()
-        if (kinds.isEmpty()) return emptyList()
-        val folders = ArrayList<File>()
-        for (index in fileList.indices) {
-            if (synchronized(mLocker) { mStopRequested }) break
-            val item = fileList[index]
-            val kind = ticketKindOf(item)?.takeIf { it in kinds } ?: continue
-            synchronized(mLocker) { mProcessStatus.currentItem = item.filePath }
-            mProgressCallback?.let { mCallbackQueue?.post { it.onItemProcessing(item.filePath) } }
-            val folder = File(cacheDir, "tickets/${System.nanoTime()}").apply { mkdirs() }
-            folders.add(folder)
-            val book = redeemTicket(manager, kind, item, folder)
-            if (book == null) {
-                item.status = LibraryProcessingBinder.ItemStatus.TicketFailed
-                continue
-            }
-            fileList[index] = FileItem(BookAddress(BookAddress.Place.OnDevice(book.absolutePath)), book.absolutePath, book.name)
-        }
-        return folders
-    }
-
-    /** @return the book the ticket stood for, in [folder], or null if no extension could get it. */
-    private fun redeemTicket(manager: ExtensionManager, kind: String, item: FileItem, folder: File): File? {
-        val ticket = File(folder, "ticket")
-        val output = File(folder, "book")
-        try {
-            bookStorage.read(item.address) { file -> file.stream().use { source -> ticket.outputStream().use { source.copyTo(it) } } } ?: return null
-        } catch (e: Exception) {
-            log.error("cannot read the ticket '${item.filePath}': $e")
-            return null
-        }
-        return when (val result = runBlocking { manager.fulfillBook(kind, ticket, output) }) {
-            is ExtensionFulfillResult.Success -> {
-                // The engine goes by the extension of the name, so the book is given a proper one
-                val name = bookFileName(result.suggestedName, output, item)
-                val book = File(folder, name)
-                if (output.renameTo(book)) book else null
-            }
-            is ExtensionFulfillResult.Failed -> {
-                log.info("${result.extensionId} could not redeem '${item.filePath}': ${result.reason}")
-                null
-            }
-            ExtensionFulfillResult.NotHandled -> null
-        }
-    }
-
-    /** What a redeemed book is called: the extension's suggestion if it makes sense, else the ticket's name. */
-    private fun bookFileName(suggested: String?, book: File, ticket: FileItem): String {
-        val clean = suggested?.trim()?.takeIf { it.isNotEmpty() && '/' !in it && '\\' !in it && it != "." && it != ".." }
-        if (clean != null && DocumentFormat.byExtension(clean).let { it != null && it != DocumentFormat.NONE }) return clean
-        val base = (clean ?: ticket.name).substringBeforeLast('.').ifEmpty { "book" }
-        val shape = try {
-            RandomAccessFile(book, "r").use { handle ->
-                bookShapeOf(ByteSource(handle.length()) { offset, count ->
-                    try {
-                        ByteArray(count).also { handle.seek(offset); handle.readFully(it) }
-                    } catch (_: Exception) {
-                        null
-                    }
-                })
-            }
-        } catch (_: Exception) {
-            null
-        }
-        return when (shape) {
-            BookShape.Mobipocket -> "$base.mobi"
-            else -> "$base.epub"
-        }
-    }
-
-    /** The kind of ticket a file would be, by the extension of its name, lowercased. */
-    private fun ticketKindOf(item: FileItem): String? {
-        val name = item.name
-        val dot = name.lastIndexOf('.')
-        if (dot < 0 || dot == name.length - 1) return null
-        return name.substring(dot + 1).lowercase()
-    }
-
-    /** A file that may be decrypted, found again afterwards by [key]. */
-    private class DecryptCandidate(val key: String, val address: BookAddress)
-
-    /** Whether the engine will be asked to open a file of this name at all. */
-    private fun isImportCandidate(basename: String, exclPatterns: List<Pattern>): Boolean {
-        val docType = DocumentFormat.byExtension(basename)
-        if (docType == null || DocumentFormat.NONE == docType) return false
-        return exclPatterns.none { it.matcher(basename).matches() }
-    }
-
-    /**
-     * @return status for a file that the engine could not open
-     */
-    private fun openFailureStatus(fileName: String, encryption: BookEncryption?): LibraryProcessingBinder.ItemStatus {
-        if (encryption.isEncrypted) return LibraryProcessingBinder.ItemStatus.Encrypted
-        val isPdf = DocumentFormat.PDF == DocumentFormat.byExtension(fileName)
-        val isPdfSupported = ReaderEngineObjectsAccessor.peekEngineObjects()
-            ?.engine?.isPdfSupportEnabled() ?: false
-        return if (isPdf && !isPdfSupported)
-            LibraryProcessingBinder.ItemStatus.PdfNotSupported
-        else
-            LibraryProcessingBinder.ItemStatus.Failed
+    @SuppressLint("MissingPermission")
+    private fun show(id: Int, build: () -> Notification) {
+        val isAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (isAllowed) notifications.notify(id, build())
     }
 
     private fun buildProgressNotification(
         subject: String,
-        operation: LibraryProcessingBinder.OperationType,
+        kind: ImportKind,
         current: Int,
         total: Int
     ): Notification {
@@ -1923,24 +254,24 @@ class LibraryProcessingService : AbstractService("library") {
         builder = builder.setDefaults(0)
         builder = builder.setSmallIcon(R.drawable.ic_logo)
         builder = builder.setContentTitle(title)
-        val contextText = when (operation) {
-            LibraryProcessingBinder.OperationType.None -> ""
-            LibraryProcessingBinder.OperationType.FolderCopy -> getString(
+        val contextText = when (kind) {
+            ImportKind.None -> ""
+            ImportKind.FolderCopy -> getString(
                 R.string.copying_folder___to_the_program_library,
                 subject
             )
 
-            LibraryProcessingBinder.OperationType.FileCopy -> getString(
+            ImportKind.FileCopy -> getString(
                 R.string.copying_file___to_the_program_library,
                 subject
             )
 
-            LibraryProcessingBinder.OperationType.FolderLink -> getString(
+            ImportKind.FolderLink, ImportKind.LibraryFolder -> getString(
                 R.string.indexing_folder_,
                 subject
             )
 
-            LibraryProcessingBinder.OperationType.ImportFonts -> getString(
+            ImportKind.ImportFonts -> getString(
                 R.string.import_fonts_from_folder_,
                 subject
             )
@@ -1984,31 +315,31 @@ class LibraryProcessingService : AbstractService("library") {
 
     private fun buildResultNotification(
         subject: String,
-        operation: LibraryProcessingBinder.OperationType
+        kind: ImportKind
     ): Notification {
         val title = getString(R.string.app_name)
         var builder = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
         builder = builder.setDefaults(0)
         builder = builder.setSmallIcon(R.drawable.ic_logo)
         builder = builder.setContentTitle(title)
-        val contextText = when (operation) {
-            LibraryProcessingBinder.OperationType.None -> ""
-            LibraryProcessingBinder.OperationType.FolderCopy -> getString(
+        val contextText = when (kind) {
+            ImportKind.None -> ""
+            ImportKind.FolderCopy -> getString(
                 R.string.copying_the_folder___to_the_program_library_is_complete,
                 subject
             )
 
-            LibraryProcessingBinder.OperationType.FileCopy -> getString(
+            ImportKind.FileCopy -> getString(
                 R.string.copying_file___to_the_program_library_is_complete,
                 subject
             )
 
-            LibraryProcessingBinder.OperationType.FolderLink -> getString(
+            ImportKind.FolderLink, ImportKind.LibraryFolder -> getString(
                 R.string.indexing_of_folder___is_complete,
                 subject
             )
 
-            LibraryProcessingBinder.OperationType.ImportFonts -> getString(
+            ImportKind.ImportFonts -> getString(
                 R.string.import_fonts_from_folder___is_complete,
                 subject
             )
@@ -2030,7 +361,6 @@ class LibraryProcessingService : AbstractService("library") {
         private const val NOTIFICATION_PROGRESS_ID = 1
         private const val NOTIFICATION_RESULT_ID = 2
         private const val NOTIFICATION_CHANNEL_ID = "LtReader Lib C1";
-        private const val MAX_PART_SIZE = 10
 
         private val mLibraryChanges = MutableSharedFlow<Int>(
             extraBufferCapacity = 1,
@@ -2039,20 +369,5 @@ class LibraryProcessingService : AbstractService("library") {
 
         /** Emits the number of added or updated books when an import has changed the library. */
         val libraryChanges: SharedFlow<Int> = mLibraryChanges.asSharedFlow()
-
-        private val SCANDIR_IGNORE_FILE_PATTERNS = arrayOf(
-            "^index\\.txt$",
-            "^info\\.txt$",
-            "^0_index\\.txt$",
-            "^readme\\.txt$",
-            "^.*\\.nfo$"
-        )
-        private val ALLOWED_FONTS_EXT = arrayOf(
-            "ttf",
-            "ttc",
-            "otf",
-            "pfa",
-            "pfb"
-        )
     }
 }

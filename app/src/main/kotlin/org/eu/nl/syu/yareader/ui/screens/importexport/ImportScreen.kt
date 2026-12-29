@@ -108,22 +108,8 @@ fun ImportScreen(
         val queue = TaskQueues.main
         libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
             override fun run(binder: LibraryProcessingBinder) {
-                binder.enumAppStorage(
-                    LibraryProcessingBinder.AppStorageType.AppLibrary,
-                    object : LibraryProcessingBinder.EnumStorageResultListener {
-                        override fun onResult(data: Collection<String>) {
-                            intBooksFound = data.size
-                        }
-                    }, queue
-                )
-                binder.enumAppStorage(
-                    LibraryProcessingBinder.AppStorageType.AppFonts,
-                    object : LibraryProcessingBinder.EnumStorageResultListener {
-                        override fun onResult(data: Collection<String>) {
-                            intFontsFound = data.size
-                        }
-                    }, queue
-                )
+                binder.enumAppStorage(LibraryProcessingBinder.AppStorageType.AppLibrary, queue) { intBooksFound = it.size }
+                binder.enumAppStorage(LibraryProcessingBinder.AppStorageType.AppFonts, queue) { intFontsFound = it.size }
             }
         })
     }

@@ -119,6 +119,20 @@ class LibraryDatabase(private val queue: TaskQueue, open: () -> DBWrapper) {
     }
 
     /**
+     * Saves books that were just read, each with its cover. One that can't be saved doesn't stop the others.
+     * @param callback gets for each book, in the same order, whether it is saved
+     */
+    fun saveNewBooks(books: List<Pair<BookInfo, ByteArray?>>, callback: (List<Boolean>) -> Unit) {
+        ask("saveNewBooks", books.map { false }, callback) { library ->
+            val infos = books.map { it.first }
+            // Not by looking them up in the answer: a book is another key once it is saved
+            val isSaved = library.saveBookInfos(infos).values.toList().takeIf { it.size == books.size } ?: infos.map { library.saveBookInfo(it) }
+            for ((index, book) in books.withIndex()) if (isSaved[index] && book.second != null) library.saveBookCoverData(book.first, book.second)
+            isSaved
+        }
+    }
+
+    /**
      * Find books by fingerprint or by book metadata (if fingerprint not specified)
      * @param bookInfo book metadata
      * @param callback callback to run at the end of the search

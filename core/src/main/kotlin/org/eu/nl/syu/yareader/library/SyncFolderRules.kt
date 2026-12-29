@@ -36,11 +36,13 @@ object SyncFolderRules {
         return !(isTopLevel && name.lowercase() in APP_FOLDERS)
     }
 
-    fun isBook(name: String): Boolean {
-        if (name.startsWith(".") || name.lowercase() in IGNORED_NAMES)
-            return false
-        val format = DocumentFormat.byExtension(name)
-        return null != format && DocumentFormat.NONE != format
+    fun isBook(name: String): Boolean = !name.startsWith(".") && whyNotBook(name) == null
+
+    /** @return null if a file of this name can be a book. */
+    fun whyNotBook(name: String): ItemStatus? = when {
+        name.lowercase() in IGNORED_NAMES || name.endsWith(".nfo", ignoreCase = true) -> ItemStatus.Excluded
+        (DocumentFormat.byExtension(name) ?: DocumentFormat.NONE) == DocumentFormat.NONE -> ItemStatus.UnsupportedType
+        else -> null
     }
 
     /**

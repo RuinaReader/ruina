@@ -22,6 +22,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookAddress.Place
@@ -56,6 +58,9 @@ class LibraryScan(val books: List<FolderEntry>, val isComplete: Boolean, val isS
      */
     val isConclusive: Boolean get() = isComplete && !isStopped && books.isNotEmpty()
 }
+
+/** @property fingerprint as the engine would write it. Only if the file is an archive, the book in it has another one. */
+class PreparedCopy internal constructor(val file: File, val fingerprint: String)
 
 /**
  * Finds, opens, adds, moves and deletes the files of books, wherever they are. No file is ever replaced by another. Not for the main thread: it can take a while.
@@ -134,15 +139,41 @@ class BookStorage(
      */
     @Throws(IOException::class)
     fun add(source: InputStream, wishedName: String, target: Target, size: Long? = null): BookAddress = when (target) {
-        is Target.Own -> {
-            if (!ownFolder.isDirectory && !ownFolder.mkdirs()) throw IOException("cannot create $ownFolder")
-            ownAddress(PlainFolder(ownFolder).create("", wishedName, source, size))
-        }
+        is Target.Own -> ownAddress(ownFolder().create("", wishedName, source, size))
         is Target.Library -> {
             val folder = libraryForBooks()
             val path = libraryPath(target)
             BookAddress.inLibrary("$path/${folder.create(path, wishedName, source, size)}")
         }
+    }
+
+    /**
+     * Makes a copy that belongs to the app, but doesn't have its name yet: that is only known when the book was read.
+     * It is given to [add], or to [discard].
+     */
+    @Throws(IOException::class)
+    fun prepareCopy(source: InputStream, size: Long? = null): PreparedCopy {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val file = ownFolder().prepare("", DigestInputStream(source, digest), size)
+        return PreparedCopy(file, "sha256:" + digest.digest().joinToString("") { "%02x".format(it) })
+    }
+
+    @Throws(IOException::class)
+    fun add(copy: PreparedCopy, wishedName: String): BookAddress = ownAddress(ownFolder().finish(copy.file, "", wishedName))
+
+    fun discard(copy: PreparedCopy) {
+        copy.file.delete()
+    }
+
+    /** Moves one of the app's own copies to a [folder] beside them, where no book looks for it. @return false if it stays. */
+    fun putAside(address: BookAddress, folder: String): Boolean {
+        val path = (address.place as? Place.OnDevice)?.let { ownPath(File(it.path)) } ?: return false
+        return ownFolder().move(path, folder, path.substringAfterLast('/')) != null
+    }
+
+    private fun ownFolder(): PlainFolder {
+        if (!ownFolder.isDirectory && !ownFolder.mkdirs() && !ownFolder.isDirectory) throw IOException("cannot create $ownFolder")
+        return PlainFolder(ownFolder)
     }
 
     @Throws(IOException::class)

@@ -240,6 +240,10 @@ dbServiceAccessor.withLibrary { library ->               // elsewhere
 - An upgrade adds only what is missing, and lets errors out. Never catch them in `LibrarySchema`.
 - Tests in `app/src/sharedTest` run on a device and on Linux.
 
+## Import
+
+`ImportJob` in `:core` copies, links and searches for books; `BookImporter` reads one file; `LibraryProcessingService` only runs it on Android and shows it. It waits for the engine, the database and extensions, so never start it on one of the `TaskQueues`. `ImportTest` runs on both systems.
+
 ## Sync between devices
 
 Read "For developers" in `docs/device-sync.md` before changing anything in `sync/`, or anything that saves a whole `BookInfo` it has loaded earlier.

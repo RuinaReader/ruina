@@ -28,7 +28,6 @@ package org.eu.nl.syu.yareader.library
 import android.net.Uri
 import android.os.Binder
 import org.eu.nl.syu.yareader.core.TaskQueue
-import org.eu.nl.syu.yareader.models.BookEncryption
 
 /**
  * Class used for the client Binder.  Because we know this service always
@@ -39,91 +38,9 @@ import org.eu.nl.syu.yareader.models.BookEncryption
  */
 class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() {
 
-    enum class ItemStatus {
-        Ok,
-        Updated,
-        Unprocessed,
-        UnsupportedType,
-        Failed,
-        ReadFailed,
-        SaveFailed,
-        PdfNotSupported,
-        SkippedCopy,
-        Excluded,
-
-        /** Not added because it is encrypted. */
-        Encrypted,
-
-        /** A download ticket that no extension could redeem for its book. */
-        TicketFailed
-    }
-
-    enum class ErrorStatus {
-        None,
-        Busy,
-        Canceled,
-        NoPermissions,
-        StreamFailed,
-        ReadDataFailed;
-    }
-
-    enum class OperationType {
-        None,
-        FolderCopy,
-        FileCopy,
-        FolderLink,
-        ImportFonts;
-    }
-
     enum class AppStorageType {
         AppLibrary,
         AppFonts
-    }
-
-    interface ProcessingProgressCallback {
-        fun onStarted()
-        fun onItemProcessing(item: String)
-        fun onItemProcessed(item: String, status: ItemStatus)
-        fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int)
-        fun onDone()
-        fun onError(errorStatus: ErrorStatus)
-    }
-
-    interface EnumStorageResultListener {
-        fun onResult(data: Collection<String>)
-    }
-
-    class ProcessStatus(
-        val started: Boolean,
-        val completed: Boolean,
-        val canceled: Boolean,
-        val isBusy: Boolean,
-        val currentItem: String,
-        val processedItems: Map<String, ItemStatus>,
-        /** The encrypted ones among the [processedItems], whether they were added or not. */
-        val encryptedItems: Map<String, BookEncryption>,
-        val percent: Int,
-        val addedCount: Int,
-        val skippedCount: Int,
-        val totalFiles: Int,
-        val lastOperation: OperationType,
-        val lastError: ErrorStatus
-    ) {
-        constructor() : this(
-            false,
-            false,
-            false,
-            false,
-            "",
-            HashMap(),
-            HashMap(),
-            0,
-            0,
-            0,
-            0,
-            OperationType.None,
-            ErrorStatus.None
-        )
     }
 
     fun copyFolder(folderUri: Uri) {
@@ -150,31 +67,24 @@ class LibraryProcessingBinder(val service: LibraryProcessingService) : Binder() 
         service.importFonts(folderUri)
     }
 
-    fun enumAppStorage(
-        storageType: AppStorageType,
-        listener: EnumStorageResultListener,
-        queue: TaskQueue
-    ) {
-        service.enumAppStorage(storageType, listener, queue)
+    /** @param onResult gets the names of the files, on the [queue] */
+    fun enumAppStorage(storageType: AppStorageType, queue: TaskQueue, onResult: (Collection<String>) -> Unit) {
+        service.enumAppStorage(storageType, queue, onResult)
     }
 
-    fun registerProgressCallback(callback: ProcessingProgressCallback, queue: TaskQueue) {
-        service.registerProgressCallback(callback, queue)
+    fun registerProgressCallback(callback: ImportObserver, queue: TaskQueue) {
+        service.progress.observe(callback, queue)
     }
 
     fun unregisterProgressCallback() {
-        service.unregisterProgressCallback()
+        service.progress.stopObserving()
     }
 
     fun requestStop() {
-        service.requestStop()
+        service.progress.requestStop()
     }
 
-    fun isBusy(): Boolean {
-        return service.isBusy()
-    }
+    fun isBusy(): Boolean = service.progress.isBusy
 
-    fun getProcessStatus(): ProcessStatus {
-        return service.processStatus
-    }
+    fun getProcessStatus(): ImportStatus = service.progress.status
 }

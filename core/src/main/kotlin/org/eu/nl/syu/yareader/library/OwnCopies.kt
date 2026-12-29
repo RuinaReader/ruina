@@ -37,14 +37,19 @@ private val log = SRLog.create("owncopies")
  * @param size of the [source], if it is known
  * @return the same book with the address of the copy, not saved yet; null if that failed, and then there is no copy either
  */
-fun BookStorage.addOwnCopy(book: BookInfo, source: InputStream, size: Long? = null): BookInfo? = try {
-    val address = add(source, nameOfOwnCopy(book), BookStorage.Target.Own, size)
-    val file = File(address.toText())
-    if (file.length() > 0) {
-        copyOf(book, file, address)
+fun BookStorage.addOwnCopy(book: BookInfo, source: InputStream, size: Long? = null): BookInfo? = addOwnCopy(book) { prepareCopy(source, size) }
+
+/** As above, with a copy that is there already. It is used up in any case. */
+fun BookStorage.addOwnCopy(book: BookInfo, copy: PreparedCopy): BookInfo? = addOwnCopy(book) { copy }
+
+private inline fun BookStorage.addOwnCopy(book: BookInfo, prepare: () -> PreparedCopy): BookInfo? = try {
+    val copy = prepare()
+    if (copy.file.length() > 0) {
+        val address = add(copy, nameOfOwnCopy(book))
+        copyOf(book, File(address.toText()), address, copy.fingerprint)
     } else {
         log.error("the file of '$book' is empty")
-        undoAdd(address)
+        discard(copy)
         null
     }
 } catch (e: Exception) {
@@ -52,7 +57,7 @@ fun BookStorage.addOwnCopy(book: BookInfo, source: InputStream, size: Long? = nu
     null
 }
 
-private fun copyOf(book: BookInfo, file: File, place: BookAddress): BookInfo {
+private fun copyOf(book: BookInfo, file: File, place: BookAddress, fingerprint: String): BookInfo {
     val copy = BookInfo(book)
     val info = copy.fileInfo
     val entry = if (info.isArchive) info.pathName else null
@@ -66,7 +71,7 @@ private fun copyOf(book: BookInfo, file: File, place: BookAddress): BookInfo {
         info.modificationTime = file.lastModified()
         info.size = file.length()
     }
-    if (info.fingerprint.isNullOrBlank()) Utils.calcSHA256(file).ifBlank { null }?.let { info.fingerprint = it }
+    if (info.fingerprint.isNullOrBlank()) info.fingerprint = fingerprint
     // Inside the app it is only called by its fingerprint
     book.fileInfo.fileName?.let { copy.extraData = originalName(it) }
     val mode = ReaderEngines.active.defaultRenderingMode

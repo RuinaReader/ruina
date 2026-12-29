@@ -111,6 +111,8 @@ import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.library.path
 import org.eu.nl.syu.yareader.library.knownSignature
 import org.eu.nl.syu.yareader.library.BookStorage
+import org.eu.nl.syu.yareader.library.ImportError
+import org.eu.nl.syu.yareader.library.ImportObserver
 import org.eu.nl.syu.yareader.library.bookStorageIn
 import org.eu.nl.syu.yareader.library.signature
 import org.eu.nl.syu.yareader.library.SyncFolderWatcher
@@ -1421,16 +1423,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }
             libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                 override fun run(binder: LibraryProcessingBinder) {
-                    binder.registerProgressCallback(object : LibraryProcessingBinder.ProcessingProgressCallback {
-                        override fun onStarted() {}
-                        override fun onItemProcessing(item: String) {}
-                        override fun onItemProcessed(item: String, status: LibraryProcessingBinder.ItemStatus) {}
-                        override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) {}
+                    binder.registerProgressCallback(object : ImportObserver {
 
-                        override fun onError(errorStatus: LibraryProcessingBinder.ErrorStatus) {
-                            isFailed = errorStatus != LibraryProcessingBinder.ErrorStatus.None
+                        override fun onError(error: ImportError) {
+                            isFailed = error != ImportError.None
                             // Something else is running, and this search has not even begun
-                            if (errorStatus == LibraryProcessingBinder.ErrorStatus.Busy) finish(false)
+                            if (error == ImportError.Busy) finish(false)
                         }
 
                         override fun onDone() {

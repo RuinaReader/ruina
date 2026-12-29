@@ -171,9 +171,8 @@ interface BookHandle : Closeable {
 }
 
 /** A normal file. */
-class PlainFile(private val file: File) : BookHandle {
+class PlainFile(val file: File, override val name: String = file.name) : BookHandle {
     private val input = FileInputStream(file)
-    override val name: String get() = file.name
     override fun stream(): InputStream = FileInputStream(file)
     override fun parts() = input.channel.parts()
     override fun forEngine() = EngineInput.OnDisk(file)
@@ -201,19 +200,36 @@ class PlainFolder(private val root: File) : FolderAccess {
 
     override fun create(folder: String, name: String, source: InputStream, size: Long?): String {
         checkFileName(name)
+        return finish(prepare(folder, source, size), folder, name)
+    }
+
+    /** The first half of [create]: a file that nobody sees yet. [finish] it, or delete it. */
+    @Throws(IOException::class)
+    fun prepare(folder: String, source: InputStream, size: Long? = null): File {
         val parent = makeFolder(folder)
         deleteOldParts(parent)
         val part = File.createTempFile(PART_PREFIX, PART_SUFFIX, parent)
+        var isComplete = false
         try {
             FileOutputStream(part).use {
                 copyChecked(source, it, size)
                 // Without this, a full disk or a power failure can leave a file that only looks complete
                 it.fd.sync()
             }
-            return give(part, parent, name) ?: throw IOException("cannot rename the copy of $name")
+            isComplete = true
+            return part
         } finally {
-            part.delete()
+            if (!isComplete) part.delete()
         }
+    }
+
+    /** Gives a file of [prepare] its [name], or another one if that is taken. @return the name that it has. */
+    @Throws(IOException::class)
+    fun finish(part: File, folder: String, name: String): String = try {
+        checkFileName(name)
+        give(part, makeFolder(folder), name) ?: throw IOException("cannot rename the copy of $name")
+    } finally {
+        part.delete()
     }
 
     override fun move(path: String, toFolder: String, name: String): String? {

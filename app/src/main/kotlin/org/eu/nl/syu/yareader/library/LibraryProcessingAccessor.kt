@@ -53,18 +53,6 @@ class LibraryProcessingAccessor(private var context: Context) {
     }
 
     /**
-     * Post runnable to run in a background DB service thread.
-     * @param runnable runnable to post
-     */
-    fun runOnService(runnable: Runnable) {
-        synchronized(mLocker) {
-            if (null != mBinder) {
-                mBinder?.service?.runOn(runnable)
-            }
-        }
-    }
-
-    /**
      * Bind service to using initial contextWrapper
      */
     fun bind(boundCallback: Callback? = null) {

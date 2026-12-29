@@ -24,6 +24,7 @@ import java.io.StringReader
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 import javax.xml.parsers.SAXParserFactory
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.xml.sax.Attributes
 import org.xml.sax.InputSource
@@ -258,3 +259,6 @@ private fun ByteArray.u16le(at: Int): Int = u8(at) or (u8(at + 1) shl 8)
 private fun ByteArray.u32le(at: Int): Long = u16le(at).toLong() or (u16le(at + 2).toLong() shl 16)
 
 private fun ByteArray.u32be(at: Int): Long = (u8(at).toLong() shl 24) or (u8(at + 1).toLong() shl 16) or (u8(at + 2).toLong() shl 8) or u8(at + 3).toLong()
+
+/** The book may be inside an archive. @return null if the file can't be read. */
+fun BookStorage.detectEncryption(address: BookAddress): BookEncryption? = read(address) { EncryptionDetector.detect(it.parts(), address.entryInArchive) }

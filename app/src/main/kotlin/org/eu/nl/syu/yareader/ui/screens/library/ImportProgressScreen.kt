@@ -40,9 +40,12 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.library.ImportError
+import org.eu.nl.syu.yareader.library.ImportKind
+import org.eu.nl.syu.yareader.library.ImportObserver
+import org.eu.nl.syu.yareader.library.ItemStatus
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
-import org.eu.nl.syu.yareader.library.LibraryProcessingBinder.ItemStatus
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
@@ -99,19 +102,17 @@ fun ImportProgressScreen(
         // Something else was going on already, so that this import is not begun
         var isRefused = false
 
-        val progressCallback = object : LibraryProcessingBinder.ProcessingProgressCallback {
+        val progressCallback = object : ImportObserver {
             // What was copied into the folder of the books is found there by the automatic search, which begins right
             // after the import and would report to this page that there is nothing new
             private var isOver = false
 
-            override fun onStarted() {}
 
             override fun onItemProcessing(item: String) {
                 if (isOver) return
                 currentItem = item
             }
 
-            override fun onItemProcessed(item: String, status: LibraryProcessingBinder.ItemStatus) {}
 
             override fun onProgress(percent: Int, addedCount: Int, skippedCount: Int, totalFiles: Int) {
                 if (isOver) return
@@ -136,16 +137,16 @@ fun ImportProgressScreen(
                 })
             }
 
-            override fun onError(errorStatus: LibraryProcessingBinder.ErrorStatus) {
+            override fun onError(error: ImportError) {
                 if (isOver) return
                 // Busy with this import: it is the automatic search that is told so
-                if (errorStatus == LibraryProcessingBinder.ErrorStatus.Busy && !isRefused) return
-                errorResId = when (errorStatus) {
-                    LibraryProcessingBinder.ErrorStatus.None -> null
-                    LibraryProcessingBinder.ErrorStatus.Busy -> R.string.import_error_busy
-                    LibraryProcessingBinder.ErrorStatus.NoPermissions -> R.string.import_error_folder
-                    LibraryProcessingBinder.ErrorStatus.Canceled -> R.string.canceled
-                    LibraryProcessingBinder.ErrorStatus.StreamFailed, LibraryProcessingBinder.ErrorStatus.ReadDataFailed -> R.string.failed_to_get_object_contents
+                if (error == ImportError.Busy && !isRefused) return
+                errorResId = when (error) {
+                    ImportError.None -> null
+                    ImportError.Busy -> R.string.import_error_busy
+                    ImportError.NoPermissions -> R.string.import_error_folder
+                    ImportError.Canceled -> R.string.canceled
+                    ImportError.ReadDataFailed -> R.string.failed_to_get_object_contents
                 }
             }
         }
@@ -158,13 +159,13 @@ fun ImportProgressScreen(
                 start?.invoke()
                 val status = binder.getProcessStatus()
                 BackgroundThread.postGUI {
-                    val isActive = status.isBusy || (status.started && !status.completed)
-                    currentTaskNameResId = currentTaskNameResId ?: when (status.lastOperation) {
-                        LibraryProcessingBinder.OperationType.None -> null
-                        LibraryProcessingBinder.OperationType.FolderCopy,
-                        LibraryProcessingBinder.OperationType.FileCopy -> R.string.copy_process
-                        LibraryProcessingBinder.OperationType.FolderLink -> R.string.indexing_process
-                        LibraryProcessingBinder.OperationType.ImportFonts -> R.string.copy_fonts
+                    val isActive = status.isBusy
+                    currentTaskNameResId = currentTaskNameResId ?: when (status.kind) {
+                        ImportKind.None -> null
+                        ImportKind.FolderCopy,
+                        ImportKind.FileCopy -> R.string.copy_process
+                        ImportKind.FolderLink, ImportKind.LibraryFolder -> R.string.indexing_process
+                        ImportKind.ImportFonts -> R.string.copy_fonts
                     }
                     if (isActive) {
                         completed = status.completed

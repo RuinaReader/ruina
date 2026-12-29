@@ -108,8 +108,9 @@ import org.eu.nl.syu.yareader.extensions.ExtensionPlace
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.library.BookDecryptOutcome
 import org.eu.nl.syu.yareader.library.DecryptFailure
-import org.eu.nl.syu.yareader.library.canDecryptBooks
-import org.eu.nl.syu.yareader.library.decryptLibraryBook
+import org.eu.nl.syu.yareader.library.bookDecryption
+import org.eu.nl.syu.yareader.library.bookStorage
+import org.eu.nl.syu.yareader.library.canDecrypt
 import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.models.BookEncryption
@@ -262,7 +263,7 @@ fun BookOverviewScreen(
                     item {
                         // Re-read once the extensions have been loaded, which takes a moment at start
                         val installed by ExtensionManager.get(context).extensions.collectAsState()
-                        val canDecrypt = remember(installed, bookEncryption) { canDecryptBooks(context, bookEncryption) }
+                        val canDecrypt = remember(installed, bookEncryption) { ExtensionManager.get(context).canDecrypt(bookEncryption) }
                         Column(modifier = Modifier.padding(start = side, end = side, top = 28.dp)) {
                             BookSectionTitle(stringResource(R.string.encrypted_book_title))
                             Text(
@@ -347,7 +348,7 @@ private fun DecryptBookDialog(
         isDecrypting = true
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                decryptLibraryBook(context, dbServiceAccessor, book)
+                bookDecryption(context).decryptLibraryBook(context.bookStorage, dbServiceAccessor, book)
             }
             isDecrypting = false
             when (outcome) {

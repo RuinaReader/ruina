@@ -88,42 +88,11 @@ class ExtensionOffer internal constructor(
 /** The user has chosen a file that is bigger than the extension wants it. */
 class ExtensionFileTooBigException(val maxBytes: Int) : IOException("the file has more than $maxBytes bytes")
 
-/** What came of asking extensions to decrypt a book. */
-sealed class ExtensionDecryptResult {
-    /** No extension handled this scheme. */
-    object NotHandled : ExtensionDecryptResult()
-
-    /** The output now holds the decrypted book. */
-    data class Success(val extensionId: String) : ExtensionDecryptResult()
-
-    /** @property reason is "missingKey", "wrongKey", "damaged", "unsupported", or a message for the author of the extension. */
-    data class Failed(val extensionId: String, val reason: String) : ExtensionDecryptResult()
-}
-
-/** What came of asking extensions for the book that a ticket is for. */
-sealed class ExtensionFulfillResult {
-    /** No extension handled this kind of ticket. */
-    object NotHandled : ExtensionFulfillResult()
-
-    /**
-     * The output now holds the book.
-     *
-     * @property suggestedName what its file could be called. It is only a name, without folders, and can be used as it is.
-     */
-    data class Success(val extensionId: String, val suggestedName: String?) : ExtensionFulfillResult()
-
-    /**
-     * @property reason is "missingKey", "wrongKey", "damaged", "unsupported", "expired", "network", or a message for the
-     *   author of the extension.
-     */
-    data class Failed(val extensionId: String, val reason: String) : ExtensionFulfillResult()
-}
-
 /** A text that an extension shows. */
 data class ExtensionMessage(val extensionName: String, val title: String, val text: String)
 
 /** The extensions of the app: what is installed, what is set, and the way to run them. */
-class ExtensionManager private constructor(private val context: Context) {
+class ExtensionManager private constructor(private val context: Context) : BookExtensions {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store = ExtensionStore(context)
 
@@ -348,11 +317,15 @@ class ExtensionManager private constructor(private val context: Context) {
         it.isEnabled && ExtensionHook.SPEECH in it.manifest.hooks && (speechFailures[it.id] ?: 0) < MAX_SPEECH_FAILURES
     }
 
+    override suspend fun awaitLoaded() {
+        extensions.first { it != null }
+    }
+
     /**
      * Which encryption schemes the enabled extensions say they can remove. Empty if none can.
      * Like [canDecryptBooks], it is about the current value of [extensions], so it changes with that.
      */
-    fun decryptableSchemes(): Set<String> = decryptExtensions().flatMapTo(LinkedHashSet()) { it.manifest.decrypts }
+    override fun decryptableSchemes(): Set<String> = decryptExtensions().flatMapTo(LinkedHashSet()) { it.manifest.decrypts }
 
     /** Whether any enabled extension has the decrypt hook. */
     fun canDecryptBooks(): Boolean = decryptExtensions().isNotEmpty()
@@ -366,7 +339,7 @@ class ExtensionManager private constructor(private val context: Context) {
      * @param encryption the app's BookEncryption name, lowerCamelCase.
      * @return the first failure if no extension succeeds.
      */
-    suspend fun decryptBook(encryption: String, input: File, output: File, book: BookInfo?): ExtensionDecryptResult {
+    override suspend fun decryptBook(encryption: String, input: File, output: File, book: BookInfo?): ExtensionDecryptResult {
         // Before anything is deleted
         require(input.canonicalPath != output.canonicalPath) { "a book can't be decrypted into itself" }
         return decrypting.withLock {
@@ -389,7 +362,7 @@ class ExtensionManager private constructor(private val context: Context) {
      * Which kinds of tickets the enabled extensions say they can turn into books. Empty if none can.
      * Like [canFulfill], it is about the current value of [extensions], so it changes with that.
      */
-    fun fulfillableKinds(): Set<String> = fulfillExtensions().flatMapTo(LinkedHashSet()) { it.manifest.fulfills }
+    override fun fulfillableKinds(): Set<String> = fulfillExtensions().flatMapTo(LinkedHashSet()) { it.manifest.fulfills }
 
     /** Whether any enabled extension has the fulfill hook. */
     fun canFulfill(): Boolean = fulfillExtensions().isNotEmpty()
@@ -404,7 +377,7 @@ class ExtensionManager private constructor(private val context: Context) {
      * @param kind such as "acsm".
      * @return the first failure if no extension succeeds.
      */
-    suspend fun fulfillBook(kind: String, input: File, output: File): ExtensionFulfillResult {
+    override suspend fun fulfillBook(kind: String, input: File, output: File): ExtensionFulfillResult {
         // Before anything is deleted
         require(input.canonicalPath != output.canonicalPath) { "a ticket can't be replaced by its book" }
         return fulfilling.withLock {

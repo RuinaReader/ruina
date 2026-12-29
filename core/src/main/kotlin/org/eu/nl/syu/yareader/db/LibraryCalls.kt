@@ -141,6 +141,9 @@ suspend fun LibraryAccess.awaitRecordMissingBooks(changes: List<MissingChange>):
 suspend fun LibraryAccess.awaitSaveBookInfo(bookInfo: BookInfo): Boolean =
     ask { answer -> saveBookInfo(BookInfo(bookInfo), answer) }
 
+suspend fun LibraryAccess.awaitSaveNewBooks(books: List<Pair<BookInfo, ByteArray?>>): List<Boolean> =
+    ask { answer -> saveNewBooks(books, answer) }
+
 suspend fun LibraryAccess.awaitSaveBookCoverData(bookInfo: BookInfo, data: ByteArray?): Boolean =
     ask { answer -> saveBookCoverData(bookInfo, data, answer) }
 

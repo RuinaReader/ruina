@@ -34,7 +34,7 @@ import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
-import org.eu.nl.syu.yareader.library.DecryptedSources
+import org.eu.nl.syu.yareader.library.decryptedSources
 import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.testfolder.TestFolder
@@ -93,7 +93,7 @@ class PrivateBooksTest {
     })
 
     private fun move(isOpen: (BookInfo) -> Boolean = { false }) = await {
-        PrivateBooks.move(context.bookStorage, database, isOpen) { from, to -> DecryptedSources.moved(context, from, to) }
+        PrivateBooks.move(context.bookStorage, database, isOpen, decryptedSources(context)::moved)
     }
 
     private fun assertNothingHasMoved() {
@@ -106,7 +106,7 @@ class PrivateBooksTest {
     fun aBookIsMoved() {
         add(copy.path, "1")
         await { database.awaitSetCurrentBook(copy.path) }
-        DecryptedSources.record(context, "stream:/files/locked.epub", copy.path)
+        decryptedSources(context).record("stream:/files/locked.epub", copy.path)
         move()
         val book = books().single()
         assertEquals("stream:/files/Dune (2).epub", book.fileInfo.pathNameWA)
@@ -116,7 +116,7 @@ class PrivateBooksTest {
         assertFalse(copy.exists())
         assertEquals("stream:/files/Dune (2).epub", await { database.awaitCurrentBook() })
         // Its source isn't a new book now
-        assertEquals(setOf("stream:/files/locked.epub"), DecryptedSources.stillInLibrary(context, setOf(book.fileInfo.pathNameWA!!)))
+        assertEquals(setOf("stream:/files/locked.epub"), decryptedSources(context).stillInLibrary(setOf(book.fileInfo.pathNameWA!!)))
     }
 
     @Test
