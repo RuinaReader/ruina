@@ -41,6 +41,10 @@ import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.SingleInstance
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
+import org.eu.nl.syu.yareader.desktop.sound.DesktopSpeech
+import org.eu.nl.syu.yareader.desktop.sound.MprisControls
+import org.eu.nl.syu.yareader.desktop.sound.SoundTurns
+import org.eu.nl.syu.yareader.desktop.sync.DesktopDirect
 import org.eu.nl.syu.yareader.desktop.window.DesktopPreferences
 import org.eu.nl.syu.yareader.desktop.window.ScreenScale
 import org.eu.nl.syu.yareader.extensions.BookExtensions
@@ -50,10 +54,10 @@ import org.eu.nl.syu.yareader.library.DecryptedSources
 import org.eu.nl.syu.yareader.library.ImportJob
 import org.eu.nl.syu.yareader.library.ImportListener
 import org.eu.nl.syu.yareader.library.PlainFolder
+import org.eu.nl.syu.yareader.library.Trash
+import org.eu.nl.syu.yareader.playback.MediaControls
 import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
-import org.eu.nl.syu.yareader.desktop.sync.DesktopDirect
-import org.eu.nl.syu.yareader.library.Trash
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.DeviceSync
 
@@ -90,6 +94,17 @@ class DesktopProgram private constructor(
         lastPage, screen, mayMove = preferences::areAnimationsOn
     )
 
+    val speech = DesktopSpeech(folders, settings)
+
+    /** Another one for tests, before the first use. */
+    internal var mediaControls: () -> MediaControls = { MprisControls() }
+    private val startedSound = lazy { SoundTurns(mediaControls()) { showWindow() } }
+    val sound: SoundTurns by startedSound
+
+    /** Set by the window: brings it to the front. */
+    @Volatile
+    var showWindow: () -> Unit = {}
+
     /** Set by the window: saves the open book. Returns when the library has been asked to do that. */
     @Volatile
     var closeReader: () -> Unit = {}
@@ -110,6 +125,10 @@ class DesktopProgram private constructor(
         DeviceSync.current = sync
         Utils.useDpi(screen.dpi)
         end.addStep("reader", 5.seconds, isUrgent = true) { closeReader() }
+        end.addStep("sound", 3.seconds) {
+            speech.close()
+            if (startedSound.isInitialized()) sound.close()
+        }
         end.addStep("imports", 2.seconds) { imports.close() }
         end.addStep("sync", 10.seconds) { runBlocking { if (hasWindow) sync.finish() else sync.close() } }
         end.addStep("library", 5.seconds, isUrgent = true) { library.close() }

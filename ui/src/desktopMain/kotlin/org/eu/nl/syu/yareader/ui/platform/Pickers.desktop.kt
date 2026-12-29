@@ -29,7 +29,7 @@ interface DesktopPickers {
     /** @return their paths, none if the user has changed their mind */
     suspend fun pick(what: Choice): List<String>
 
-    enum class Choice { FOLDER, PICTURE, BOOKS }
+    enum class Choice { FOLDER, PICTURE, BOOKS, PRONUNCIATIONS }
 
     companion object {
         /** Set at the start. */

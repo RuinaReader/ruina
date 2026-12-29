@@ -108,12 +108,14 @@ class PortalPickers(private val window: () -> Long?) : DesktopPickers {
             Choice.FOLDER -> Res.string.pick_folder
             Choice.PICTURE -> Res.string.pick_picture
             Choice.BOOKS -> Res.string.pick_books
+            Choice.PRONUNCIATIONS -> Res.string.pick_pronunciations
         }
     )
 
     private fun patternsFor(what: Choice): List<String> = when (what) {
         Choice.FOLDER -> emptyList()
         Choice.PICTURE -> listOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+        Choice.PRONUNCIATIONS -> listOf("txt", "json", "dic", "map")
         Choice.BOOKS -> DocumentFormat.entries.flatMap { it.extensions.toList() }.map { it.removePrefix(".") }.distinct()
     }
 

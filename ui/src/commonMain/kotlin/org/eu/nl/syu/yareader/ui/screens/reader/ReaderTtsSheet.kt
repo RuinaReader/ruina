@@ -55,7 +55,7 @@ fun ReaderTtsSheet(
 ) {
     val safeMaxVolume = state.maxVolume.coerceAtLeast(1)
     val safeVolume = state.volume.coerceIn(0, safeMaxVolume)
-    val safeSpeechRate = state.speechRate.coerceIn(0.3f, 3.5f)
+    val safeSpeechRate = state.speechRate.coerceIn(state.speechRates)
     val volumePercent = (100f * safeVolume / safeMaxVolume).roundToInt()
 
     Column(
@@ -94,8 +94,8 @@ fun ReaderTtsSheet(
         SliderRow(Icons.Outlined.Speed, stringResource(Res.string.rate_arg, "%.2f".format(safeSpeechRate))) {
             Slider(
                 value = safeSpeechRate,
-                onValueChange = { onSetSpeechRate(it.coerceIn(0.3f, 3.5f)) },
-                valueRange = 0.3f..3.5f
+                onValueChange = { onSetSpeechRate(it.coerceIn(state.speechRates)) },
+                valueRange = state.speechRates
             )
         }
 

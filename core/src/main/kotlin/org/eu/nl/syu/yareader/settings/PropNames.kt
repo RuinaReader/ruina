@@ -189,6 +189,12 @@ object PropNames {
         // Force use specific TTS voice (if automatic language set is unused)
         const val TTS_VOICE = "app.tts.voice"
 
+        // Which speech service of Linux speaks, a name of SpeechService
+        const val TTS_SERVICE = "app.tts.service"
+
+        // How loud it speaks, in percent. Only where the app doesn't change the volume of the whole device
+        const val TTS_VOLUME = "app.tts.volume"
+
         // Automatic setting of TTS language according to book language
         const val TTS_USE_DOC_LANG = "app.tts.use.doc.lang"
 

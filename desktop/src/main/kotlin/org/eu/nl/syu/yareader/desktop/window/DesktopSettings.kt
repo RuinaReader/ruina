@@ -19,24 +19,41 @@
 package org.eu.nl.syu.yareader.desktop.window
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
+import org.eu.nl.syu.yareader.desktop.sound.DesktopSpeech
+import org.eu.nl.syu.yareader.desktop.sound.SPEECH_RATE_RANGE
+import org.eu.nl.syu.yareader.desktop.sound.SpeechService
 import org.eu.nl.syu.yareader.engine.EngineFontFamily
 import org.eu.nl.syu.yareader.engine.ReaderEngine
 import org.eu.nl.syu.yareader.image.BookCovers
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
+import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.ui.components.book.BookLooks
+import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
+import org.eu.nl.syu.yareader.ui.screens.settings.ReadAloudSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsModel
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsParts
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsSubScreen
@@ -45,6 +62,7 @@ import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The settings as the window shows them. A change is there at once: there are no buttons that apply it. */
 class DesktopSettings(
@@ -106,8 +124,56 @@ class DesktopSettings(
 
     private fun tell(isDone: Boolean, done: StringResource, failed: StringResource) = program.services.showMessage(textOf(if (isDone) done else failed))
 
+    @Composable
+    private fun ReadAloudPart(showIncognitoStrip: Boolean, onBack: () -> Unit) {
+        val settings by properties.collectAsState()
+        val service = settings.getProperty(PropNames.App.TTS_SERVICE) ?: SpeechService.AUTOMATIC.name
+        val language = settings.getProperty(PropNames.App.TTS_FORCE_LANGUAGE).orEmpty()
+        var problem by remember { mutableStateOf<String?>(null) }
+        val languages = remember { mutableStateMapOf<String, String>() }
+        val voices by produceState(emptyMap<String, String>(), service, language) {
+            val speech = program.speech
+            speech.configure(null)
+            problem = speech.engine.prepare()?.let(DesktopSpeech::textOf)
+            val spoken = speech.engine.voices().map { it.language }.distinct()
+            languages.clear()
+            languages += spoken.associateWith { Locale.forLanguageTag(it).getDisplayName(SettingsManager.activeLang.locale).ifEmpty { it } }
+            value = speech.engine.voices(language.ifEmpty { null }).associate { it.id to if (language.isEmpty()) "${it.name} (${it.language})" else it.name }
+        }
+        val scope = rememberCoroutineScope()
+        ReadAloudSettings(
+            properties = settings,
+            engine = service,
+            engines = mapOf(
+                SpeechService.AUTOMATIC.name to stringResource(Res.string.speech_service_automatic),
+                SpeechService.SYSTEM.name to stringResource(Res.string.speech_service_system),
+                SpeechService.OWN.name to stringResource(Res.string.speech_service_own)
+            ),
+            languages = languages.toList().sortedBy { it.second }.toMap(),
+            voices = voices,
+            onEngine = { setSetting(PropNames.App.TTS_SERVICE, it) },
+            onLanguage = {
+                setSetting(PropNames.App.TTS_FORCE_LANGUAGE, it)
+                setSetting(PropNames.App.TTS_VOICE, "")
+            },
+            onVoice = { setSetting(PropNames.App.TTS_VOICE, it) },
+            onSetting = ::setSetting,
+            onImport = {
+                scope.launch {
+                    val file = DesktopPickers.current.pick(DesktopPickers.Choice.PRONUNCIATIONS).firstOrNull() ?: return@launch
+                    val isDone = withContext(Dispatchers.IO) { program.speech.importDictionary(File(file)) }
+                    tell(isDone, Res.string.the_file_was_imported_successfully, Res.string.failed_to_import_file_)
+                }
+            },
+            showIncognitoStrip = showIncognitoStrip,
+            onBack = onBack,
+            problem = problem,
+            speeds = SPEECH_RATE_RANGE
+        )
+    }
+
     /** What Linux doesn't have yet has no entry. */
-    class Parts(private val model: () -> SettingsModel) : SettingsParts {
+    class Parts(private val model: () -> DesktopSettings) : SettingsParts {
         override val version: String = System.getProperty("ruina.version").orEmpty()
         override val rescanAudiobooks = null
 
@@ -115,6 +181,7 @@ class DesktopSettings(
             is SettingsSubScreen.DeviceSync -> ({
                 DeviceSyncSettings(model(), showIncognitoStrip, { onNavigate(SettingsSubScreen.SyncQuestions) }, { onNavigate(SettingsSubScreen.ConnectDevice) }, onBack)
             })
+            is SettingsSubScreen.TTS -> ({ model().ReadAloudPart(showIncognitoStrip, onBack) })
             is SettingsSubScreen.ConnectDevice -> ({ ConnectDeviceScreen(showIncognitoStrip, onBack) })
             else -> null
         }

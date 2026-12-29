@@ -1167,4 +1167,14 @@
     <string name="pick_books">Choose books</string>
     <string name="window_failed">Something went wrong, and Ruina has to close.\n\n%1$s</string>
     <string name="reader_select_with_mouse">To select text, drag the mouse over it or click a word twice</string>
+    <string name="pick_pronunciations">Choose a dictionary</string>
+    <string name="speech_speed">Speed</string>
+    <string name="speech_service_automatic">Automatic</string>
+    <string name="speech_service_system">Speech service of the system</string>
+    <string name="speech_service_own">Ruina’s own speech service</string>
+    <string name="speech_not_installed">No program for speech was found. Install speech-dispatcher and a voice for it, such as espeak-ng, and try again.</string>
+    <string name="speech_switched_off">The speech service of your system, speech-dispatcher, is switched off. Allow it to start in its settings, or choose Ruina’s own service in Settings → Read Aloud.</string>
+    <string name="speech_no_voice">speech-dispatcher has no voice. Install one, such as espeak-ng, and try again.</string>
+    <string name="speech_not_working">The speech service, speech-dispatcher, doesn’t answer.</string>
+    <string name="speech_needs_pipewire">There can be gaps between sentences. With PipeWire there would be none.</string>
 </resources>

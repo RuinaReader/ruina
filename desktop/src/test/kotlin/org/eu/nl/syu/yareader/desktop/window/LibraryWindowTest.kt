@@ -58,10 +58,15 @@ import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
+import org.eu.nl.syu.yareader.desktop.sound.FakeSpeechService
+import org.eu.nl.syu.yareader.desktop.sound.SpeechPrograms
 import org.eu.nl.syu.yareader.engine.TestEngine
 import org.eu.nl.syu.yareader.image.encodePng
 import org.eu.nl.syu.yareader.image.imageOf
 import org.eu.nl.syu.yareader.image.pictureAllocator
+import org.eu.nl.syu.yareader.playback.MediaCommand
+import org.eu.nl.syu.yareader.playback.MediaControls
+import org.eu.nl.syu.yareader.playback.NowPlaying
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
@@ -85,6 +90,11 @@ class LibraryWindowTest {
     private val language = Locale.getDefault()
     private var copied = ""
 
+    /** What the desktop shows as its player */
+    @Volatile
+    private var shown: NowPlaying? = null
+    private var mediaKeys: (MediaCommand) -> Unit = {}
+
     @Before
     fun start() {
         Locale.setDefault(Locale.US)
@@ -106,6 +116,13 @@ class LibraryWindowTest {
         DesktopActions.current = object : DesktopActions {
             override fun browse(url: String) = true
             override fun copy(text: String) = true.also { copied = text }
+        }
+        program.mediaControls = {
+            object : MediaControls {
+                override fun show(item: NowPlaying?) = let { shown = item }
+                override fun onCommand(listener: (MediaCommand) -> Unit) = let { mediaKeys = listener }
+                override fun close() = Unit
+            }
         }
         window = LibraryWindow(program, engine)
     }
@@ -298,6 +315,45 @@ class LibraryWindowTest {
         book = read("A Long Night")
         assertEquals(5, book.session.state.value.page)
         assertTrue(program.lastPage.readQuote(book.session.book!!).contains("the night is long and quiet"))
+    }
+
+    @Test
+    fun bookIsReadAloud() = use {
+        chooseFolder()
+        val service = FakeSpeechService(File(home, "speech").toPath()) { FakeSpeechService.Behaviour.Takes(120) }
+        program.speech.programs = SpeechPrograms(mapOf("SPEECHD_ADDRESS" to "unix_socket:$home/speech"))
+        File(home, "words.txt").writeText("night knight\n")
+        assertTrue(program.speech.importDictionary(File(home, "words.txt")))
+        val book = read("A Long Night")
+        runOnIdle { book.act(ReaderActionRegistry.TTS_PLAY) }
+        await("Start reading")
+        assertEquals("nothing is said before that", 0, service.texts.size)
+        tap("Start reading")
+        waitUntil("the page follows", 30_000) { service.texts.size > 25 && book.session.state.value.percent > 0 }
+        assertTrue(service.texts[2], service.texts[2].contains("says that the knight is long and quiet."))
+        assertTrue("each sentence once", service.texts.zipWithNext().none { (one, next) -> one == next })
+        assertTrue("SET self LANGUAGE en" in service.received)
+        assertEquals("A Long Night" to true, shown?.run { title to isPlaying })
+
+        mediaKeys(MediaCommand.Toggle)
+        waitUntil("the media key pauses it", 5_000) { shown?.isPlaying == false }
+        val said = service.texts.size
+        val marked = runBlocking { BackgroundThread.await { book.session.document.getSelection()!!.text!! } }
+        mediaKeys(MediaCommand.Next)
+        tap("Skip to next")
+        waitUntil("two sentences further", 5_000) {
+            val now = runBlocking { BackgroundThread.await { book.session.document.getSelection()!!.text!! } }
+            Regex("[0-9]+").find(now)!!.value.toInt() == Regex("[0-9]+").find(marked)!!.value.toInt() + 2
+        }
+        assertEquals("in silence", said, service.texts.size)
+        runOnIdle { book.readAloud.useRate(2f) }
+        waitUntil("the speed is saved", 5_000) { window.settings.value.getProperty(PropNames.App.TTS_SPEED) == "2.00" }
+        tap("Stop")
+        waitUntil("nothing is shown any more", 5_000) { shown == null }
+        waitUntil("the page is a page again", 5_000) { book.session.images.isPageMode }
+        service.close()
+
+        program.speech.engine.close()
     }
 
     @Test
