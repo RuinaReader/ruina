@@ -119,6 +119,10 @@ class DesktopSettings(
         }
     }
 
+    fun tryDictionary(word: String) {
+        Dictionary.lookUp(program, properties.value, word)
+    }
+
     private fun tell(isDone: Boolean, done: StringResource, failed: StringResource) = program.services.showMessage(textOf(if (isDone) done else failed))
 
     /** What Linux doesn't have yet has no entry. */
@@ -135,6 +139,7 @@ class DesktopSettings(
                 BackupPage(model(), model().backups, showIncognitoStrip, { onNavigate(SettingsSubScreen.ExportReadingInfo) }, onBack)
             })
             is SettingsSubScreen.ExportReadingInfo -> ({ ReadingInfoExportScreen(model().backups, showIncognitoStrip, onBack) })
+            is SettingsSubScreen.Dictionary -> ({ DictionarySettings(model(), model()::tryDictionary, showIncognitoStrip, onBack) })
             else -> null
         }
 

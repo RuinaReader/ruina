@@ -60,6 +60,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
+import org.eu.nl.syu.yareader.dictionary.WordLookup
 import org.eu.nl.syu.yareader.engine.ReaderEngine
 import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.library.SyncFolder
@@ -109,8 +110,8 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
     private val parts = DesktopSettings.Parts { settingsModel }
 
     init {
-        // Before anybody reads the settings. Those for speech, dictionaries and the keys of a phone mean nothing here
-        val defaults = with(SettingsManager.Defaults) { MAIN + TAP_ACTIONS_ST + TAP_ACTIONS_LT + TAP_ACTIONS_DT } - PropNames.App.DICTIONARY +
+        // Before anybody reads the settings. Those for speech and the keys of a phone mean nothing here
+        val defaults = with(SettingsManager.Defaults) { MAIN + TAP_ACTIONS_ST + TAP_ACTIONS_LT + TAP_ACTIONS_DT } + (PropNames.App.DICTIONARY to WordLookup.GOOGLE.id) +
             // The pixels of a computer are large: without it letters are soft, and the gaps between them uneven
             (PropNames.Engine.PROP_FONT_HINTING to "3")
         program.settings.change(defaults.filterKeys { it !in program.settings })

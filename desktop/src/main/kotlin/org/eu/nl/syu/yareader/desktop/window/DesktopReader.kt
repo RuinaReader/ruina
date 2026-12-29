@@ -51,7 +51,6 @@ import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
-import org.eu.nl.syu.yareader.dictionary.definitionSearchUrl
 import org.eu.nl.syu.yareader.dictionary.normalizeDefinitionQuery
 import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.engine.ReaderEngine
@@ -190,7 +189,7 @@ class DesktopReader(
 
     private fun define(text: String) {
         val query = normalizeDefinitionQuery(text)?.ifEmpty { null } ?: return program.services.showMessage(textOf(Res.string.the_text_is_not_yet_selected))
-        if (browse(definitionSearchUrl(query))) {
+        if (Dictionary.lookUp(program, settings, query)) {
             program.library.withLibrary { it.saveDefinitionHistoryItem(SearchHistoryItem(Utils.timeStamp(), query)) }
         }
     }

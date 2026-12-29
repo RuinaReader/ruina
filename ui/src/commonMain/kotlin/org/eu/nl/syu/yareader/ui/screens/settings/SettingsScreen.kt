@@ -114,6 +114,7 @@ sealed class SettingsSubScreen(val key: String) {
     object GenericFonts : SettingsSubScreen("fonts")
     data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen("taps.${type.name}")
     object KeyActions : SettingsSubScreen("keys")
+    object Dictionary : SettingsSubScreen("dictionary")
     object Rendering : SettingsSubScreen("rendering")
     object TTS : SettingsSubScreen("tts")
     object Extensions : SettingsSubScreen("extensions")
@@ -125,7 +126,7 @@ sealed class SettingsSubScreen(val key: String) {
 
     companion object {
         private val all by lazy {
-            listOf(Main, General, Appearance, Home, Icon, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, ConnectDevice, Debug, GenericFonts, KeyActions, Rendering, TTS, Extensions) +
+            listOf(Main, General, Appearance, Home, Icon, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, ConnectDevice, Debug, GenericFonts, KeyActions, Dictionary, Rendering, TTS, Extensions) +
                 SettingsManager.PressOrTapType.entries.map(::TapActions)
         }
 
@@ -360,7 +361,7 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
     val ofPhones = listOf(
         Res.string.fullscreen_mode, Res.string.reader_fullscreen_allow_cutout_overlap, Res.string.screen_orientation, Res.string.leave_screen_on_for_up_to,
         Res.string.action_on_startup, Res.string.interface_language, Res.string.toolbar_position, Res.string.night_mode, Res.string.double_tap_mode, Res.string.long_tap_mode,
-        Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen, Res.string.selection_action, Res.string.dictionary,
+        Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen, Res.string.selection_action,
         Res.string.touch_screen_actions_double_tap, Res.string.touch_screen_actions_long_tap, Res.string.enable_program_logging, Res.string.debug_rescan_audiobooks
     ).map { stringResource(it) }
 
@@ -426,7 +427,7 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         entry(stringResource(Res.string.library_item_single_tap_action), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.selection_action), SettingsSubScreen.Controls, control),
-        entry(stringResource(Res.string.dictionary), SettingsSubScreen.Controls, control),
+        entry(stringResource(Res.string.dictionary), if (parts.has(SettingsSubScreen.Dictionary)) SettingsSubScreen.Dictionary else SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.touch_screen_actions_double_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE), control, stringResource(Res.string.touch_screen_actions_double_tap)),
         entry(stringResource(Res.string.touch_screen_actions_single_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL), control, stringResource(Res.string.touch_screen_actions_single_tap)),
         entry(stringResource(Res.string.touch_screen_actions_long_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG), control, stringResource(Res.string.touch_screen_actions_long_tap)),
@@ -824,6 +825,14 @@ private fun ControlsSettings(
                     currentValue = properties.getProperty(PropNames.App.DICTIONARY),
                     entries = parts.dictionaries,
                     onValueChange = { viewModel.setSetting(PropNames.App.DICTIONARY, it) }
+                )
+            }
+            if (parts.has(SettingsSubScreen.Dictionary)) {
+                ChapterSection(stringResource(Res.string.settings_section_selection))
+                ClickablePreference(
+                    title = stringResource(Res.string.dictionary),
+                    summary = stringResource(Res.string.dictionary_hint),
+                    onClick = { onNavigate(SettingsSubScreen.Dictionary) }
                 )
             }
             ChapterSection(stringResource(Res.string.settings_section_zones))

@@ -85,6 +85,7 @@ class LibraryWindowTest {
     private var giveBackQueues = {}
     private val language = Locale.getDefault()
     private var copied = ""
+    private val asked = ArrayList<List<String>>()
     private val saved = File(home, "saved/backup.json.gz")
 
     @Before
@@ -107,7 +108,10 @@ class LibraryWindowTest {
         write("files/tower/stair.fb2", "The Long Stair", "Ivo Brandt", "The Tower", 2)
         write("files/night.fb2", "A Long Night", "Mara Lind", text = (1..400).joinToString("") { "<p>Paragraph $it says that the night is long and quiet.</p>" })
         DesktopActions.current = object : DesktopActions {
-            override fun browse(url: String) = true
+            override fun browse(url: String) = true.also { asked += listOf(url) }
+            override fun run(command: List<String>, onFailed: () -> Unit) {
+                asked += command
+            }
             override fun copy(text: String) = true.also { copied = text }
         }
         window = LibraryWindow(program, engine)
@@ -273,6 +277,24 @@ class LibraryWindowTest {
             assertFalse(program.autoBackup.makeIfDue())
         }
         assertEquals(1, File(books, "autobackup").list()!!.size)
+    }
+
+    @Test
+    fun wordsAreLookedUpWhereTheUserWantsIt() = use {
+        chooseFolder()
+        tap("Settings")
+        tap("Control")
+        tap("Dictionary")
+        tap("Try it")
+        tap("Wiktionary")
+        tap("Try it")
+        tap("A program on this computer")
+        await(hasSetTextAction())
+        onNode(hasSetTextAction()).performTextInput("words --in 'my books'")
+        waitUntil("it is stored", 5_000) { window.settings.value.getProperty(PropNames.App.DICTIONARY_COMMAND) == "words --in 'my books'" }
+        tap("Try it")
+        val address = "https://en.wiktionary.org/w/index.php?search=ruin"
+        assertEquals(listOf(listOf("https://www.google.com/search?q=define%20ruin"), listOf(address), listOf("words", "--in", "my books", "ruin")), asked)
     }
 
     private fun DesktopComposeUiTest.read(title: String): OpenBook {
