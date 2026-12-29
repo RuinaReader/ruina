@@ -1015,7 +1015,7 @@
     <string name="direct_remove_text">These two devices won't find each other any more. What was already shared stays on both.</string>
     <string name="connect_title">Connect a device</string>
     <string name="connect_intro">Open this page on both devices. One shows a code, the other one scans it.</string>
-    <string name="connect_intro_computer">Show a code here and scan it with your phone or tablet. Between two computers, copy the code on one and paste it on the other.</string>
+    <string name="connect_intro_computer">Show a code here and scan it with your phone or tablet. Between two computers, enter it instead.</string>
     <string name="connect_show">Show a code</string>
     <string name="connect_scan">Scan a code</string>
     <string name="connect_scan_hint">Point the camera at the code on the other device.</string>
@@ -1023,9 +1023,15 @@
     <string name="connect_copy">Copy the code</string>
     <string name="connect_copied">Copied</string>
     <string name="connect_nothing_copied">Nothing is copied yet. Tap “Copy the code” on the other device and send it to yourself.</string>
-    <string name="connect_camera_not_allowed">Ruina isn't allowed to use the camera. Allow it in the settings, or copy the code on the other device, send it to yourself and paste it here.</string>
-    <string name="connect_no_camera">The camera can't be used. Copy the code on the other device, send it to yourself and paste it here.</string>
+    <string name="connect_camera_not_allowed">Ruina isn't allowed to use the camera. Allow it in the settings, or enter the code instead.</string>
+    <string name="connect_no_camera">The camera can't be used. Enter the code instead.</string>
     <string name="connect_allow_camera">Open the settings</string>
+    <string name="connect_type">Enter a code</string>
+    <string name="connect_type_hint">On the other device, tap “Letters” above the code. Then enter them here.</string>
+    <string name="connect_letters_wrong">One of these isn't right. Compare them with the other device again.</string>
+    <string name="connect_as_picture">QR code</string>
+    <string name="connect_as_letters">Letters</string>
+    <string name="connect_showing_letters">Choose “Enter a code” on your other device and type this.</string>
     <string name="connect_code">QR code for the other device</string>
     <string name="connect_preparing">One moment…</string>
     <string name="connect_showing">Scan this with your other device.</string>

@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -69,8 +70,12 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     sealed interface Meeting {
         data object Preparing : Meeting
 
-        /** This device shows the code. */
-        data class Showing(val code: String, val until: Long) : Meeting
+        /**
+         * This device shows the code.
+         *
+         * @property letters the same for a device that can't scan it, see [ShortCode].
+         */
+        data class Showing(val code: String, val letters: String, val until: Long) : Meeting
 
         /** Another one has the code and wants to be let in. */
         data class Asked(val name: String, val digits: String) : Meeting
@@ -243,17 +248,21 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
 
     // ---- connecting a new device
 
-    /** Shows a code that another device can scan. */
+    /** Shows a code that another device can scan, or its user type. */
     fun offer() = meet {
         val carrier = awaitCarrier() ?: return@meet fail(Failure.NoNetwork)
         // Without a meeting point the code would only work in this network, so it waits a little for one
         withTimeoutOrNull(MEETING_POINT_MS) { while (memory?.onlyNearby != true && carrier.address.meetingPoint == null) delay(100) }
         val code = PairingCode(carrier.address, Pairing.random(PairingCode.SEED_SIZE))
         val offer = Offer(code.secret, System.currentTimeMillis() + CODE_LASTS_MS)
-        this.offer = offer
-        show(Meeting.Showing(code.toString(), offer.until))
-        delay(CODE_LASTS_MS)
-        if (this.offer === offer) fail(Failure.Expired)
+        this@DirectSync.offer = offer
+        val letters = ShortCode.random()
+        show(Meeting.Showing(code.toString(), letters.letters, offer.until))
+        withTimeoutOrNull(CODE_LASTS_MS) {
+            launch { handOver(it, letters, code) { this@DirectSync.offer === offer } }
+            awaitCancellation()
+        }
+        if (this@DirectSync.offer === offer) fail(Failure.Expired)
     }
 
     /** The user says whether the device that has the code is the right one. */
@@ -261,11 +270,73 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
         asked?.answer?.complete(isRight)
     }
 
-    /** @param text what was read from the code of another device. */
+    /**
+     * Waits for a device whose user has typed the letters, and gives it the long code.
+     *
+     * @param isValid whether that one can still be used.
+     */
+    private suspend fun handOver(platform: DirectPlatform, letters: ShortCode, code: PairingCode, isValid: () -> Boolean) {
+        var place: Carrier? = null
+        var nearby: Closeable? = null
+        try {
+            place = IrohCarrier.open(letters.place, memory?.onlyNearby == true)
+            val address = place.address
+            address.nearby.firstNotNullOfOrNull { it.substringAfterLast(':').toIntOrNull() }?.let { port -> nearby = platform.lookNearby(address.key, port) { _, _ -> } }
+            repeat(MAX_ATTEMPTS) {
+                val pipe = place.accept() ?: return
+                try {
+                    pipe.use {
+                        val sealed = withTimeout(ANSWER_MS) { SealedPipe.open(pipe, letters.secret, FOR_LETTERS, isCaller = false) }
+                        if (!isValid()) return
+                        sealed.send(code.toString().toByteArray())
+                        // The other side closes it when it has the code
+                        withTimeoutOrNull(ANSWER_MS) { sealed.receive() }
+                    }
+                } catch (e: IOException) {
+                    log.debug("the letters were asked for: ${e.message?.take(160)}")
+                } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                    log.debug("somebody asked for the letters and said nothing")
+                }
+            }
+        } catch (e: IOException) {
+            // The code can still be scanned
+            log.warn("the code can't be typed: ${e.message}")
+        } finally {
+            runCatching { nearby?.close() }
+            place?.close()
+        }
+    }
+
+    /** @return the long code from the device that shows these letters, null if there is none. */
+    private suspend fun fetch(carrier: Carrier, letters: ShortCode): PairingCode? {
+        val key = IrohCarrier.nameOf(letters.place)
+        return withTimeoutOrNull(LETTERS_MS) {
+            while (true) {
+                try {
+                    // It is found in the same network, or else by a server of the carrier
+                    val pipe = withTimeoutOrNull(LETTERS_ATTEMPT_MS) { carrier.connect(Address(key, null, listOfNotNull(found[key.take(Nearby.KEY_LENGTH)]))) }
+                    if (pipe != null) return@withTimeoutOrNull pipe.use {
+                        PairingCode.parse(SealedPipe.open(pipe, letters.secret, FOR_LETTERS, isCaller = true).receive().toString(Charsets.UTF_8))
+                    }
+                } catch (e: IOException) {
+                    log.debug("nobody shows these letters yet: ${e.message?.take(160)}")
+                }
+                // It may only just have been found
+                withTimeoutOrNull(1_000) { news.first() }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            null
+        }
+    }
+
+    /** @param text what was read from the code of another device, or typed. */
     fun ask(text: String) = meet {
-        val code = PairingCode.parse(text) ?: return@meet fail(Failure.NotACode)
+        val letters = ShortCode.parse(text)
+        val scanned = PairingCode.parse(text)
+        if (letters == null && scanned == null) return@meet fail(Failure.NotACode)
         show(Meeting.Asking(null))
         val carrier = awaitCarrier() ?: return@meet fail(Failure.NoNetwork)
+        val code = scanned ?: fetch(carrier, letters!!) ?: return@meet fail(Failure.NotReached)
         if (code.address.key == carrier.address.key) return@meet fail(Failure.NotACode)
         try {
             val pipe = carrier.connect(code.address)
@@ -294,7 +365,7 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
         scope.launch { mutex.withLock { update() } }
     }
 
-    private fun meet(block: suspend (DirectPlatform) -> Unit) {
+    private fun meet(block: suspend CoroutineScope.(DirectPlatform) -> Unit) {
         if (platform == null) return
         meeting?.cancel()
         offer = null
@@ -584,12 +655,15 @@ class DirectSync(private val platform: DirectPlatform?, private val sync: Device
     private companion object {
         val log = SRLog.create("directsync")
         const val PURPOSE = "sync/1"
+        const val FOR_LETTERS = "letters/1"
 
         // The first byte of a connection says what it is for
         const val FOR_MEETING: Byte = 'M'.code.toByte()
         const val FOR_FILES: Byte = 'F'.code.toByte()
         const val CODE_LASTS_MS = 10 * 60_000L
         const val MAX_ATTEMPTS = 20
+        const val LETTERS_MS = 45_000L
+        const val LETTERS_ATTEMPT_MS = 10_000L
         const val STAY_MS = 3 * 60_000L
         const val ANSWER_MS = 15_000L
         const val CARRIER_MS = 15_000L

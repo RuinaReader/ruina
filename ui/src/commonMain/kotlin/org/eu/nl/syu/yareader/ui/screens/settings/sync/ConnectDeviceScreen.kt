@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -55,6 +58,8 @@ import org.eu.nl.syu.yareader.ui.icons.Icons
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.sync.direct.DirectSync.Failure
 import org.eu.nl.syu.yareader.sync.direct.DirectSync.Meeting
+import org.eu.nl.syu.yareader.sync.direct.PairingCode
+import org.eu.nl.syu.yareader.sync.direct.ShortCode
 import org.eu.nl.syu.yareader.ui.components.Choice
 import org.eu.nl.syu.yareader.ui.components.ChoiceBlock
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
@@ -73,12 +78,18 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ConnectDeviceScreen(showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val state by DeviceSync.current.direct.state.collectAsState()
-    var isScanning by rememberSaveable { mutableStateOf(false) }
-    // Null where codes are only pasted
-    val camera = rememberCodeCamera { isScanning = true }
-    BackHandler(isScanning && state.meeting == null) { isScanning = false }
+    // How the code of the other device is read
+    var way by rememberSaveable { mutableStateOf<Way?>(null) }
+    // Null where codes are only typed
+    val camera = rememberCodeCamera { way = Way.Scan }
+    BackHandler(way != null && state.meeting == null) { way = null }
     // Nobody touches a device that another one is looking at
     StayAwake(onGone = { DeviceSync.current.direct.endMeeting() })
+
+    fun read(code: String) {
+        way = null
+        DeviceSync.current.direct.ask(code)
+    }
 
     ChapterScreen(stringResource(Res.string.connect_title), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
@@ -89,53 +100,37 @@ fun ConnectDeviceScreen(showIncognitoStrip: Boolean, onBack: () -> Unit) {
             ) {
                 val meeting = state.meeting
                 when {
-                    meeting == null && isScanning && camera != null -> Scanning(camera) { text ->
-                        isScanning = false
-                        DeviceSync.current.direct.ask(text)
-                    }
-                    meeting == null -> Beginning(
+                    meeting != null -> Meeting(meeting, onAgain = { DeviceSync.current.direct.endMeeting() }, onBack)
+                    way == Way.Scan && camera != null -> Scanning(camera, onType = { way = Way.Type }, ::read)
+                    way == Way.Type -> Typing(::read)
+                    else -> Beginning(
                         onShow = { DeviceSync.current.direct.offer() },
-                        onScan = camera?.let { { if (it.isAllowed) isScanning = true else it.ask() } },
-                        onRead = { DeviceSync.current.direct.ask(it) }
+                        onScan = camera?.let { { if (it.isAllowed) way = Way.Scan else it.ask() } },
+                        onType = { way = Way.Type }
                     )
-                    else -> Meeting(meeting, onAgain = { DeviceSync.current.direct.endMeeting() }, onBack)
                 }
             }
         }
     }
 }
 
-/** @param onScan null where there is no camera for it. A code can only be pasted there. */
+private enum class Way { Scan, Type }
+
+/** @param onScan null where there is no camera for it. */
 @Composable
-private fun Beginning(onShow: () -> Unit, onScan: (() -> Unit)?, onRead: (String) -> Unit) {
-    val paste = rememberPaste(onRead)
+private fun Beginning(onShow: () -> Unit, onScan: (() -> Unit)?, onType: () -> Unit) {
     Say(stringResource(if (onScan != null) Res.string.connect_intro else Res.string.connect_intro_computer))
     ChoiceBlock(
-        choice(Res.string.connect_show, onClick = onShow),
-        if (onScan != null) choice(Res.string.connect_scan, onClick = onScan) else paste.choice
+        *listOfNotNull(
+            choice(Res.string.connect_show, onClick = onShow),
+            onScan?.let { choice(Res.string.connect_scan, onClick = it) },
+            choice(Res.string.connect_type, isMain = false, onClick = onType)
+        ).toTypedArray()
     )
-    if (paste.isNothingCopied) Say(stringResource(Res.string.connect_nothing_copied), isSmall = true)
-}
-
-private class Paste(val choice: Choice, val isNothingCopied: Boolean)
-
-@Composable
-private fun rememberPaste(onRead: (String) -> Unit): Paste {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    var isNothingCopied by remember { mutableStateOf(false) }
-    val choice = choice(Res.string.connect_paste, isMain = false, icon = Icons.Outlined.ContentPaste) {
-        scope.launch {
-            val text = textIn(clipboard)
-            isNothingCopied = text.isNullOrBlank()
-            if (!text.isNullOrBlank()) onRead(text)
-        }
-    }
-    return Paste(choice, isNothingCopied)
 }
 
 @Composable
-private fun Scanning(camera: CodeCamera, onRead: (String) -> Unit) {
+private fun Scanning(camera: CodeCamera, onType: () -> Unit, onRead: (String) -> Unit) {
     var isDone by remember { mutableStateOf(false) }
     fun take(text: String) {
         if (isDone) return
@@ -145,11 +140,36 @@ private fun Scanning(camera: CodeCamera, onRead: (String) -> Unit) {
     var isBroken by remember { mutableStateOf(false) }
     val canSee = camera.isAllowed && !isBroken
     Say(stringResource(if (canSee) Res.string.connect_scan_hint else if (isBroken) Res.string.connect_no_camera else Res.string.connect_camera_not_allowed))
-    val paste = rememberPaste(::take)
-    if (canSee) ChoiceBlock(paste.choice, modifier = Modifier.widthIn(max = blockWidth())) { camera.Picture(Modifier.fillMaxWidth().aspectRatio(1f), onBroken = { isBroken = true }, ::take) }
-    else if (isBroken) ChoiceBlock(paste.choice)
-    else ChoiceBlock(choice(Res.string.connect_allow_camera, onClick = camera::openSettings), paste.choice)
-    if (paste.isNothingCopied) Say(stringResource(Res.string.connect_nothing_copied), isSmall = true)
+    val type = choice(Res.string.connect_type, isMain = false, onClick = onType)
+    if (canSee) ChoiceBlock(type, modifier = Modifier.widthIn(max = blockWidth())) { camera.Picture(Modifier.fillMaxWidth().aspectRatio(1f), onBroken = { isBroken = true }, ::take) }
+    else if (isBroken) ChoiceBlock(type)
+    else ChoiceBlock(choice(Res.string.connect_allow_camera, onClick = camera::openSettings), type)
+}
+
+/** The letters that the other device shows. A long code that was copied there can be pasted too. */
+@Composable
+private fun Typing(onRead: (String) -> Unit) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var typed by rememberSaveable { mutableStateOf("") }
+    var note by remember { mutableStateOf<StringResource?>(null) }
+    fun take(text: String) {
+        note = null
+        if (PairingCode.parse(text) != null) return onRead(text)
+        typed = ShortCode.clean(text).take(ShortCode.LENGTH)
+        if (typed.length == ShortCode.LENGTH) ShortCode.parse(typed)?.let { onRead(it.letters) } ?: run { note = Res.string.connect_letters_wrong }
+    }
+    Say(stringResource(Res.string.connect_type_hint))
+    LetterField(typed, ::take, isWrong = note == Res.string.connect_letters_wrong, stringResource(Res.string.connect_type), Modifier.widthIn(max = 460.dp).fillMaxWidth())
+    note?.let { Say(stringResource(it), isSmall = true) }
+    ChoiceBlock(
+        choice(Res.string.connect_paste, isMain = false, icon = Icons.Outlined.ContentPaste) {
+            scope.launch {
+                val text = textIn(clipboard)
+                if (text.isNullOrBlank()) note = Res.string.connect_nothing_copied else take(text)
+            }
+        }
+    )
 }
 
 @Composable
@@ -159,9 +179,21 @@ private fun Meeting(meeting: Meeting, onAgain: () -> Unit, onBack: () -> Unit) {
         is Meeting.Showing -> {
             val clipboard = LocalClipboard.current
             val scope = rememberCoroutineScope()
+            var isInLetters by rememberSaveable { mutableStateOf(false) }
             var isCopied by remember(meeting.code) { mutableStateOf(false) }
-            Say(stringResource(Res.string.connect_showing))
-            ChoiceBlock(
+            Say(stringResource(if (isInLetters) Res.string.connect_showing_letters else Res.string.connect_showing))
+            SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = blockWidth()).fillMaxWidth()) {
+                listOf(Res.string.connect_as_picture, Res.string.connect_as_letters).forEachIndexed { index, label ->
+                    SegmentedButton(
+                        selected = isInLetters == (index == 1), onClick = { isInLetters = index == 1 },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2), label = { Text(stringResource(label)) }
+                    )
+                }
+            }
+            if (isInLetters) Letters(
+                meeting.letters, Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(vertical = 12.dp)
+            )
+            else ChoiceBlock(
                 choice(if (isCopied) Res.string.connect_copied else Res.string.connect_copy, isMain = false, icon = if (isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy) {
                     scope.launch {
                         clipboard.setClipEntry(secretClip(meeting.code))

@@ -133,6 +133,9 @@ internal class IrohCarrier private constructor(private val endpoint: Endpoint) :
         /** @return the secret by which this device is known from now on. */
         fun newKey(): ByteArray = SecretKey.generate().toBytes()
 
+        /** @return what others know a device by that has this secret key. */
+        suspend fun nameOf(key: ByteArray): String = withContext(Dispatchers.IO) { calling { SecretKey.fromBytes(key).public().toString() } }
+
         /** @param onlyNearby no server is asked for anything. Devices only meet in the same network. */
         suspend fun open(key: ByteArray, onlyNearby: Boolean): Carrier = withContext(Dispatchers.IO) {
             calling {
