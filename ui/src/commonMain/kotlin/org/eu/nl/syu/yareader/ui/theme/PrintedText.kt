@@ -34,26 +34,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /** Text for pictures, which are drawn away from the screen. All lengths are in pixels. */
 class PrintedText(private val literata: FontFamily, private val fonts: FontFamily.Resolver) {
 
-    /** @param size of the letters. Compose can't draw text without a size. */
+    /**
+     * @param size of the letters. Compose can't draw text without a size.
+     * @param line the height of a line, unspecified for that of the font.
+     */
     fun layout(
         text: String, color: Color, size: Float, width: Int = Constraints.Infinity, lines: Int = 1,
-        weight: FontWeight = FontWeight.SemiBold, family: FontFamily = literata
+        weight: FontWeight = FontWeight.SemiBold, family: FontFamily = literata, line: TextUnit = LINE
     ): TextLayoutResult = TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, 0).measure(
         text,
-        TextStyle(color, size.coerceAtLeast(1f).sp, weight, fontFamily = family, textAlign = TextAlign.Center, lineHeight = LINE.em),
+        TextStyle(color, size.coerceAtLeast(1f).sp, weight, fontFamily = family, textAlign = TextAlign.Center, lineHeight = line),
         TextOverflow.Ellipsis, maxLines = lines,
         constraints = if (width == Constraints.Infinity) Constraints() else Constraints.fixedWidth(width)
     )
 
     private companion object {
         /** A little closer than Literata has it. */
-        const val LINE = 1.45f
+        val LINE = 1.45f.em
     }
 }
 

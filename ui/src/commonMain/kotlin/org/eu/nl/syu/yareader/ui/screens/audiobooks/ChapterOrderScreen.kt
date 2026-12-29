@@ -18,7 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.screens.audiobooks
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -41,7 +41,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -52,10 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.audio.AudioChapter
-import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.orderedChapters
-import org.eu.nl.syu.yareader.playback.AudioPlayer
 import org.eu.nl.syu.yareader.ui.components.ListReorder
 import org.eu.nl.syu.yareader.ui.components.ReorderHandle
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
@@ -72,16 +69,14 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ChapterOrderScreen(bookId: Long, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { AudioLibrary.open(context) }
-    val books by AudioLibrary.books.collectAsState()
+    LaunchedEffect(Unit) { library.open() }
+    val books by library.books.collectAsState()
     val book = remember(bookId, books != null) { books?.firstOrNull { it.id == bookId } } ?: return
     OrderChapters(book, showIncognitoStrip, onBack)
 }
 
 @Composable
 private fun OrderChapters(book: AudiobookInfo, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val look by rememberTapeLook(book, with(LocalDensity.current) { 160.dp.roundToPx() })
     val before = remember(book) { book.orderedChapters() }
@@ -98,12 +93,12 @@ private fun OrderChapters(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
     fun save() {
         scope.launch {
             val id = book.id ?: return@launch
-            val latest = AudioLibrary.find(context, id) ?: return@launch
-            if (!AudioLibrary.reorder(context, latest, chapters.map { it.uri })) return@launch
+            val latest = library.find(id) ?: return@launch
+            if (!library.reorder(latest, chapters.map { it.uri })) return@launch
             // The player has the old order
-            if (AudioPlayer.now.value?.book?.id == id) {
-                val isPlaying = AudioPlayer.now.value?.isPlaying == true
-                AudioLibrary.find(context, id)?.let { AudioPlayer.open(context, it, play = isPlaying) }
+            if (player.now.value?.book?.id == id) {
+                val isPlaying = player.now.value?.isPlaying == true
+                library.find(id)?.let { player.open(it, play = isPlaying) }
             }
             onBack()
         }

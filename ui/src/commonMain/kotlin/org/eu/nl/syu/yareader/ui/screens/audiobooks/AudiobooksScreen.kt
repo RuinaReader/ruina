@@ -59,7 +59,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -70,11 +69,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.effectiveDisplayName
 import org.eu.nl.syu.yareader.audio.orderedChapters
-import org.eu.nl.syu.yareader.playback.AudioPlayer
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.tape.CASE_RATIO
 import org.eu.nl.syu.yareader.ui.components.tape.Cassette
@@ -96,11 +93,10 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun AudiobooksScreen(onOpenAudiobook: (Long) -> Unit, onOpenPlayer: (Long) -> Unit) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { AudioLibrary.open(context) }
-    val books by AudioLibrary.books.collectAsState()
-    val isScanning by AudioLibrary.isScanning.collectAsState()
-    val refresh = rememberPullRefreshState(isScanning, onRefresh = { AudioLibrary.rescan(context) })
+    LaunchedEffect(Unit) { library.open() }
+    val books by library.books.collectAsState()
+    val isScanning by library.isScanning.collectAsState()
+    val refresh = rememberPullRefreshState(isScanning, onRefresh = { library.rescan() })
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().pullRefresh(refresh)) {
         val isWide = maxWidth >= 600.dp
@@ -108,9 +104,9 @@ fun AudiobooksScreen(onOpenAudiobook: (Long) -> Unit, onOpenPlayer: (Long) -> Un
         val shown = books
         when {
             shown == null -> Unit
-            shown.isEmpty() -> NoAudiobooks(isScanning, onLookAgain = { AudioLibrary.rescan(context) })
+            shown.isEmpty() -> NoAudiobooks(isScanning, onLookAgain = { library.rescan() })
             else -> {
-                val now by AudioPlayer.now.collectAsState()
+                val now by player.now.collectAsState()
                 val current = shown.firstOrNull { it.id == now?.book?.id }
                     ?: shown.filter { it.progress != null && !isHeard(it.heardShare()) }.maxByOrNull { it.progress?.updatedAt ?: 0L }
                 val shelves = remember(shown) { shelves(shown) }
@@ -126,7 +122,7 @@ fun AudiobooksScreen(onOpenAudiobook: (Long) -> Unit, onOpenPlayer: (Long) -> Un
                     if (current != null) {
                         item(key = "current", span = { GridItemSpan(maxLineSpan) }) {
                             CurrentTape(current, isWide, side, onOpenPlayer = {
-                                if (now?.book?.id != current.id) AudioPlayer.open(context, current)
+                                if (now?.book?.id != current.id) player.open(current)
                                 current.id?.let(onOpenPlayer)
                             })
                         }
@@ -162,8 +158,8 @@ private fun shelves(books: List<AudiobookInfo>): List<Pair<String?, List<Audiobo
 private fun CurrentTape(book: AudiobookInfo, isWide: Boolean, side: Dp, onOpenPlayer: () -> Unit) {
     val width = if (isWide) 330.dp else 190.dp
     val look by rememberTapeLook(book, with(LocalDensity.current) { SHELF_WIDTH.roundToPx() })
-    val now by AudioPlayer.now.collectAsState()
-    val position by AudioPlayer.position.collectAsState()
+    val now by player.now.collectAsState()
+    val position by player.position.collectAsState()
     val playing = now?.takeIf { it.book.id == book.id }
     val chapters = remember(book) { book.orderedChapters() }
     val share = if (playing != null) heardShare(playing.chapters, playing.index, position) else book.heardShare()

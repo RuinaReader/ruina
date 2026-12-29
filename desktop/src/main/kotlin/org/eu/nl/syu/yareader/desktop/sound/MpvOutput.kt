@@ -39,7 +39,7 @@ class MpvOutput internal constructor(
     private val load: () -> LibMpv?,
     private val options: List<Pair<String, String>>,
 ) : AudioOutput {
-    constructor() : this({ LibMpv.load() }, DEVICE_OPTIONS)
+    constructor() : this({ LibMpv.load() }, System.getProperty("ruina.audio.output")?.let { listOf("ao" to it) } ?: DEVICE_OPTIONS)
 
     private val _state = MutableStateFlow(AudioState())
     override val state: StateFlow<AudioState> = _state.asStateFlow()
@@ -291,6 +291,7 @@ class MpvOutput internal constructor(
          * Without the list libmpv would also try to start a JACK server. Versions before 0.35 don't know PipeWire and refuse
          * the first one; the second is for them. Never `audio-fallback-to-null`: it "plays" when there is no device.
          */
+        // For tests, the system property ruina.audio.output names another one, such as "null"
         val DEVICE_OPTIONS = listOf(
             "ao" to "pulse,alsa",
             "ao" to "pipewire,pulse,alsa",

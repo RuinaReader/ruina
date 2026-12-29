@@ -122,6 +122,13 @@ class DesktopSettings(
         }
     }
 
+    private fun rescanAudiobooks() {
+        scope.launch {
+            program.audio.library.scan(isThorough = true)
+            program.services.showMessage(textOf(Res.string.done))
+        }
+    }
+
     private fun tell(isDone: Boolean, done: StringResource, failed: StringResource) = program.services.showMessage(textOf(if (isDone) done else failed))
 
     @Composable
@@ -175,7 +182,7 @@ class DesktopSettings(
     /** What Linux doesn't have yet has no entry. */
     class Parts(private val model: () -> DesktopSettings) : SettingsParts {
         override val version: String = System.getProperty("ruina.version").orEmpty()
-        override val rescanAudiobooks = null
+        override val rescanAudiobooks = { model().rescanAudiobooks() }
 
         override fun page(screen: SettingsSubScreen, showIncognitoStrip: Boolean, onNavigate: (SettingsSubScreen) -> Unit, onBack: () -> Unit): (@Composable () -> Unit)? = when (screen) {
             is SettingsSubScreen.DeviceSync -> ({

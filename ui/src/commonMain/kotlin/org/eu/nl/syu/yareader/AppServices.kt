@@ -22,12 +22,14 @@ import androidx.compose.ui.text.font.FontFamily
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.db.LibraryConnection
 import org.eu.nl.syu.yareader.extensions.AppExtensions
 import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.playback.AudiobookPlayer
 import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -82,6 +84,10 @@ interface AppServices {
     val decryption: BookDecryption
 
     val lastPage: LastPage
+
+    val audioLibrary: AudioLibrary
+
+    val audioPlayer: AudiobookPlayer
 
     /** Emits when an import has changed the library. */
     val libraryImports: Flow<*>

@@ -28,6 +28,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.PixelAllocator
@@ -60,14 +61,19 @@ private fun bitmapOf(bytes: ByteArray, info: ImageInfo): ImageBitmap = Bitmap().
     asComposeImageBitmap()
 }
 
-actual fun decodePicture(data: ByteArray, width: Int): ImageBitmap? {
-    // It can't decode what isn't a picture
-    val picture = try {
-        Image.makeFromEncoded(data)
-    } catch (_: IllegalArgumentException) {
-        return null
-    }
-    return picture.use { it.scaled(width, (width * it.height / it.width).coerceAtLeast(1)) }
+actual fun decodePicture(data: ByteArray, width: Int): ImageBitmap? =
+    decode(data)?.use { it.scaled(width, (width * it.height / it.width).coerceAtLeast(1)) }
+
+actual fun decodeLargePicture(data: ByteArray, side: Int): ImageBitmap? = decode(data)?.use { picture ->
+    val scale = (side / min(picture.width, picture.height).toFloat()).coerceAtMost(1f)
+    picture.scaled((picture.width * scale).roundToInt().coerceAtLeast(1), (picture.height * scale).roundToInt().coerceAtLeast(1))
+}
+
+/** Skia can't decode what isn't a picture. */
+private fun decode(data: ByteArray): Image? = try {
+    Image.makeFromEncoded(data)
+} catch (_: IllegalArgumentException) {
+    null
 }
 
 actual fun ImageBitmap.encodePng(): ByteArray? =

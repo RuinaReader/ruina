@@ -51,6 +51,15 @@ actual fun decodePicture(data: ByteArray, width: Int): ImageBitmap? {
     }
 }
 
+actual fun decodeLargePicture(data: ByteArray, side: Int): ImageBitmap? {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(data, 0, data.size, options)
+    options.inJustDecodeBounds = false
+    options.inSampleSize = 1
+    while (minOf(options.outWidth, options.outHeight) / (options.inSampleSize * 2) >= side) options.inSampleSize *= 2
+    return BitmapFactory.decodeByteArray(data, 0, data.size, options)?.asImageBitmap()
+}
+
 actual fun ImageBitmap.encodePng(): ByteArray? = ByteArrayOutputStream().use { output ->
     // Quality means nothing for PNG
     if (asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 0, output)) output.toByteArray() else null

@@ -69,7 +69,6 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
     composable(LibraryRoutes.Library) {
         val incognitoMode by app.main.incognitoMode.collectAsState()
         LibraryScreen(
-            audiobooks = app.window.audiobooks,
             onShowSettings = { navController.navigate(LibraryRoutes.Settings) },
             onShowAbout = { navController.navigate(LibraryRoutes.About) },
             onOpenImport = { navController.navigate(LibraryRoutes.Import) },

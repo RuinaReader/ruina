@@ -67,6 +67,7 @@ import kotlinx.coroutines.withContext
 import androidx.core.net.toUri
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.ui.resources.*
@@ -124,7 +125,6 @@ import org.eu.nl.syu.yareader.library.bookStorageIn
 import org.eu.nl.syu.yareader.library.signature
 import org.eu.nl.syu.yareader.library.SyncFolderWatcher
 import org.eu.nl.syu.yareader.sync.DeviceSync
-import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -576,7 +576,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _audioRescanInProgress.value = true
             try {
-                AudioLibrary.scan(getApplication(), isThorough = true)
+                AppServices.current.audioLibrary.scan(isThorough = true)
                 BackgroundThread.postGUI {
                     Toast.makeText(getApplication(), textOf(Res.string.done), Toast.LENGTH_SHORT).show()
                 }

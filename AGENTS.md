@@ -63,7 +63,11 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 
 - Complete audiobook browser and player
 - Audio metadata and chapter handling
-- Media3/ExoPlayer-based playback service
+- `AudiobookScanner` and `AudioLibrary` in `:core` find and keep the books, the screens in `:ui` control an `AudiobookPlayer`: Media3 on
+  Android (`AudioPlayer`), mpv on Linux (`DesktopAudioPlayer`)
+- **Books and chapters are known by their addresses**: on Android those of `DocumentFolder`, on Linux the paths below the folder `audio`.
+  Another address would be another book, without the user's progress
+- To test on Linux without sound: `-Druina.audio.output=null`
 - Dedicated screens and ViewModels for audiobook management
 
 ### Page Animation

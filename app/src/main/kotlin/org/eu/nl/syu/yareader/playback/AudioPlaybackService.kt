@@ -36,8 +36,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.MainActivity
-import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudioMediaIdCodec
 import org.eu.nl.syu.yareader.audio.AudiobookProgress
 import org.eu.nl.syu.yareader.ui.resources.*
@@ -58,8 +58,8 @@ class AudioPlaybackService : MediaSessionService() {
             .setAudioAttributes(voice, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
-            .setSeekBackIncrementMs(BACK)
-            .setSeekForwardIncrementMs(FORWARD)
+            .setSeekBackIncrementMs(AudiobookPlayer.BACK)
+            .setSeekForwardIncrementMs(AudiobookPlayer.FORWARD)
             .build()
         built.addListener(listener)
         player = built
@@ -108,7 +108,7 @@ class AudioPlaybackService : MediaSessionService() {
     private fun saveProgress() {
         val current = player ?: return
         val (book, chapter) = AudioMediaIdCodec.decode(current.currentMediaItem?.mediaId) ?: return
-        AudioLibrary.saveProgress(this, AudiobookProgress(book, chapter, current.currentPosition.coerceAtLeast(0L)))
+        AppServices.current.audioLibrary.saveProgress(AudiobookProgress(book, chapter, current.currentPosition.coerceAtLeast(0L)))
     }
 
     private val listener = object : Player.Listener {
@@ -120,10 +120,5 @@ class AudioPlaybackService : MediaSessionService() {
             // Not when a book is only put into the player
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) saveProgress()
         }
-    }
-
-    companion object {
-        const val BACK = 10_000L
-        const val FORWARD = 30_000L
     }
 }

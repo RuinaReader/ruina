@@ -41,6 +41,7 @@ import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.SingleInstance
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
+import org.eu.nl.syu.yareader.desktop.sound.DesktopAudio
 import org.eu.nl.syu.yareader.desktop.sound.DesktopSpeech
 import org.eu.nl.syu.yareader.desktop.sound.MprisControls
 import org.eu.nl.syu.yareader.desktop.sound.SoundTurns
@@ -87,11 +88,17 @@ class DesktopProgram private constructor(
     private val extensions = BookExtensions.None
     private val decryption = BookDecryption(extensions, settings, sources, folders.temporary)
     val preferences = DesktopPreferences()
+
+    /** Another one for tests: a page on which something moves is never finished. */
+    internal var mayMove: () -> Boolean = preferences::areAnimationsOn
     val lastPage = DesktopLastPage(JsonFileStore.open(File(folders.state, "last-book.json")))
+    val audio: DesktopAudio = DesktopAudio(
+        library, JsonFileStore.open(File(folders.state, "audiobooks.json")), { libraryFolder }, File(folders.cache, "covers"), { sound }, ::showMessage
+    )
     val services = DesktopServices(
         settings, storage, library, decryption, { libraryFolder }, files,
         PageBackgrounds(File(folders.data, "backgrounds"), files), JsonFileStore.open(File(folders.state, "series-suggestions.json")),
-        lastPage, screen, mayMove = preferences::areAnimationsOn
+        lastPage, screen, mayMove = { mayMove() }, audio = audio
     )
 
     val speech = DesktopSpeech(folders, settings)
@@ -125,6 +132,7 @@ class DesktopProgram private constructor(
         DeviceSync.current = sync
         Utils.useDpi(screen.dpi)
         end.addStep("reader", 5.seconds, isUrgent = true) { closeReader() }
+        end.addStep("audiobook", 3.seconds, isUrgent = true) { runBlocking { audio.close() } }
         end.addStep("sound", 3.seconds) {
             speech.close()
             if (startedSound.isInitialized()) sound.close()
@@ -133,6 +141,8 @@ class DesktopProgram private constructor(
         end.addStep("sync", 10.seconds) { runBlocking { if (hasWindow) sync.finish() else sync.close() } }
         end.addStep("library", 5.seconds, isUrgent = true) { library.close() }
     }
+
+    private fun showMessage(text: String) = services.showMessage(text)
 
     /** Ends the program. */
     fun end(status: Int = 0): Nothing {

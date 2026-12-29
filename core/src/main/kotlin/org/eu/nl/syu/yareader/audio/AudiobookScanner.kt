@@ -18,19 +18,22 @@
 
 package org.eu.nl.syu.yareader.audio
 
-import android.content.Context
-import android.net.Uri
-import android.provider.DocumentsContract
-import android.provider.DocumentsContract.Document
-import androidx.core.net.toUri
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.library.FolderAccess
+import org.eu.nl.syu.yareader.library.FolderEntry
 
 /**
- * Finds the audiobooks in the "audio" folder of the sync folder. A file is a book, a folder with files is
+ * Finds the audiobooks in the "audio" folder of the [library] folder. A file is a book, a folder with files is
  * a book with chapters, and a folder with such folders is a series.
+ *
+ * What the user has done with a book is kept by the addresses that it gets here. They are those that the players of this
+ * platform understand, and otherwise the path below the "audio" folder. **They must never change.**
  */
-internal class AudiobookScanner(private val context: Context) {
-    private class Entry(val id: String, val name: String, val isFolder: Boolean, val uri: Uri) {
+class AudiobookScanner(private val library: FolderAccess, private val read: (FolderEntry) -> AudioTrackMetadata) {
+    private class Entry(val file: FolderEntry) {
+        val name get() = file.name
+        val isFolder get() = file.isFolder
+        val address = file.platformId ?: file.path.removePrefix("$FOLDER/")
         val isAudio = !isFolder && name.substringAfterLast('.', "").lowercase() in AUDIO_TYPES
     }
 
@@ -40,31 +43,22 @@ internal class AudiobookScanner(private val context: Context) {
      * @param known the books by their folder that needn't be read again if they still have the same files.
      * @return null if the folder can't be read.
      */
-    fun scan(syncFolder: String, known: Map<String, AudiobookInfo>): List<AudiobookInfo>? {
-        val tree = syncFolder.toUri()
-        val audio = try {
-            val root = list(tree, DocumentsContract.getTreeDocumentId(tree))
-            root.firstOrNull { it.isFolder && it.name == FOLDER }?.id ?: run {
-                val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-                DocumentsContract.createDocument(context.contentResolver, parent, Document.MIME_TYPE_DIR, FOLDER)
-                return emptyList()
-            }
-        } catch (e: Exception) {
-            log.error("can't read the sync folder", e)
-            return null
-        }
+    fun scan(known: Map<String, AudiobookInfo>): List<AudiobookInfo>? {
+        val root = list("") ?: return null
+        val audio = root.firstOrNull { it.isFolder && it.name == FOLDER }
+            ?: return if (library.makeFolder(FOLDER)) emptyList() else null
         val found = ArrayList<AudiobookInfo>()
-        for (entry in listOrNull(tree, audio) ?: return null) {
+        for (entry in list(audio.file.path) ?: return null) {
             if (entry.isAudio) {
                 found += known.unchanged(entry, listOf(entry)) ?: fileBook(entry)
             } else if (entry.isFolder) {
-                val inside = listOrNull(tree, entry.id) ?: return null
+                val inside = list(entry.file.path) ?: return null
                 val files = inside.filter { it.isAudio }
                 if (files.isNotEmpty()) {
                     found += known.unchanged(entry, files) ?: folderBook(entry, files, inside, series = null)
                 } else {
                     for (folder in inside.filter { it.isFolder }) {
-                        val content = listOrNull(tree, folder.id) ?: return null
+                        val content = list(folder.file.path) ?: return null
                         val chapters = content.filter { it.isAudio }
                         if (chapters.isNotEmpty()) found += known.unchanged(folder, chapters) ?: folderBook(folder, chapters, content, series = entry)
                     }
@@ -75,32 +69,16 @@ internal class AudiobookScanner(private val context: Context) {
     }
 
     private fun Map<String, AudiobookInfo>.unchanged(entry: Entry, files: List<Entry>): AudiobookInfo? =
-        get(entry.uri.toString())?.takeIf { book ->
-            book.chapters.all { it.durationMs > 0 } && book.chapters.mapTo(HashSet()) { it.uri } == files.mapTo(HashSet()) { it.uri.toString() }
+        get(entry.address)?.takeIf { book ->
+            book.chapters.all { it.durationMs > 0 } && book.chapters.mapTo(HashSet()) { it.uri } == files.mapTo(HashSet()) { it.address }
         }
 
-    private fun listOrNull(tree: Uri, id: String): List<Entry>? = try {
-        list(tree, id)
-    } catch (e: Exception) {
-        log.error("can't read a folder with audiobooks", e)
-        null
-    }
-
-    /** All at once: asking each file for its name takes far longer. */
-    private fun list(tree: Uri, id: String): List<Entry> {
-        val entries = ArrayList<Entry>()
-        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
-        val cursor = context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, id), columns, null, null, null)
-            ?: error("no answer")
-        cursor.use {
-            while (it.moveToNext()) {
-                val child = it.getString(0)
-                val name = it.getString(1) ?: continue
-                if (name.startsWith(".")) continue
-                entries += Entry(child, name, it.getString(2) == Document.MIME_TYPE_DIR, DocumentsContract.buildDocumentUriUsingTree(tree, child))
-            }
-        }
-        return entries.sortedWith { left, right -> naturalCompare(left.name, right.name) }
+    /** @return null if it can't be read. */
+    private fun list(path: String): List<Entry>? {
+        val entries = library.list(path)
+        if (entries == null) log.error("can't read the folder '$path'")
+        return entries?.filter { it.name.isNotEmpty() && !it.name.startsWith(".") }?.map(::Entry)
+            ?.sortedWith { left, right -> naturalCompare(left.name, right.name) }
     }
 
     private fun fileBook(file: Entry): AudiobookInfo {
@@ -123,11 +101,11 @@ internal class AudiobookScanner(private val context: Context) {
             folder, title,
             artist = commonAudioText(chapters.map { it.artist }) ?: name.artist,
             album = album ?: name.album.takeIf { series == null },
-            coverUri = cover?.uri?.toString() ?: read.firstNotNullOfOrNull { it.coverUri },
+            coverUri = cover?.address ?: read.firstNotNullOfOrNull { it.coverUri },
             chapters = chapters,
             series = series?.let {
                 AudioSeries(
-                    rootPath = it.uri.toString(), name = it.name, displayName = it.name, scannerDisplayName = it.name,
+                    rootPath = it.address, name = it.name, displayName = it.name, scannerDisplayName = it.name,
                     lastScanTime = System.currentTimeMillis()
                 )
             }
@@ -143,7 +121,7 @@ internal class AudiobookScanner(private val context: Context) {
         chapters: List<AudioChapter>,
         series: AudioSeries?
     ) = AudiobookInfo(
-        folderPath = entry.uri.toString(), folderName = entry.name,
+        folderPath = entry.address, folderName = entry.name,
         title = title, scannerTitle = title,
         coverUri = coverUri, scannerCoverUri = coverUri,
         artist = artist, scannerArtist = artist,
@@ -155,14 +133,14 @@ internal class AudiobookScanner(private val context: Context) {
     )
 
     private fun readChapter(file: Entry, sortOrder: Int): Chapter {
-        val tags = AudioMetadataParser.read(context, file.uri, file.name)
+        val tags = read(file.file)
         val name = parseAudioName(file.name)
         fun String?.telling() = this?.takeUnless(::looksLikeGenericAudioTitle)
         val title = tags.title.telling()?.takeUnless { audioBaseName(it).equals(audioBaseName(file.name), ignoreCase = true) }
         val chapter = AudioChapter(
             title = firstNonBlank(title, name.title.telling(), bestEffortAudioTitle(file.name)) ?: audioBaseName(file.name),
             fileName = file.name,
-            uri = file.uri.toString(),
+            uri = file.address,
             sortOrder = sortOrder,
             trackNumber = tags.trackNumber ?: name.trackNumber,
             artist = firstNonBlank(tags.artist.telling(), name.artist.telling()),
@@ -171,8 +149,6 @@ internal class AudiobookScanner(private val context: Context) {
         )
         return Chapter(chapter, tags.coverUri)
     }
-
-    private fun firstNonBlank(vararg values: String?): String? = values.firstOrNull { !it.isNullOrBlank() }?.trim()
 
     companion object {
         private val log = SRLog.create("audioscan")
