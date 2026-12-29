@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.R
 
 /** The face of printed things: titles, quotes, page numbers. The controls stay in the system font. */
@@ -40,6 +41,11 @@ val Typography = Typography().run {
         headlineLarge = headlineLarge.copy(fontFamily = Literata),
         headlineMedium = headlineMedium.copy(fontFamily = Literata),
         headlineSmall = headlineSmall.copy(fontFamily = Literata),
-        titleLarge = titleLarge.copy(fontFamily = Literata)
+        titleLarge = titleLarge.copy(fontFamily = Literata),
+        // Material spaces the letters of running text wider than print does
+        titleMedium = titleMedium.copy(letterSpacing = 0.sp),
+        bodyLarge = bodyLarge.copy(letterSpacing = 0.sp),
+        bodyMedium = bodyMedium.copy(letterSpacing = .05.sp),
+        bodySmall = bodySmall.copy(letterSpacing = .15.sp)
     )
 }

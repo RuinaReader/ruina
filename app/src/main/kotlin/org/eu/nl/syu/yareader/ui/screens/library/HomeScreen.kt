@@ -282,9 +282,9 @@ private fun CurrentBook(
                 StandingBook(look = look, readFraction = book.readFraction, angle = { turn.value }, modifier = bookModifier)
             }
             Column(modifier = Modifier.weight(1f)) {
-                BookName(book, if (wide) 22f else 19f)
+                BookName(book, if (wide) 28f else 19f)
                 if (wide && showsPassage && quote.isNotEmpty()) {
-                    Quote(quote, 28f, Modifier.padding(top = 20.dp))
+                    Quote(quote, 22f, Modifier.padding(top = 20.dp))
                 }
                 if (wide) ContinueRow(book, onOpenBook, Modifier.padding(top = 24.dp))
             }
