@@ -109,6 +109,8 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.SyncFolder
+import org.eu.nl.syu.yareader.library.path
+import org.eu.nl.syu.yareader.library.knownSignature
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.bookStorageIn
 import org.eu.nl.syu.yareader.library.signature

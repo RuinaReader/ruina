@@ -173,8 +173,6 @@ android {
         }
     }
 
-    sourceSets.getByName("main").kotlin.directories.add("$readerEngineDir/kotlin")
-
     // An engine without native code has no CMakeLists.txt
     file("$readerEngineDir/cpp/CMakeLists.txt").takeIf { it.exists() }?.let { cmakeLists ->
         externalNativeBuild {
@@ -250,7 +248,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     // Local project modules stay exactly like this!
-    implementation(project(":genrescollection"))
+    implementation(project(":core"))
+    implementation(project(":engine"))
     implementation(project(":mygesturedetector"))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui.text)

@@ -69,13 +69,15 @@ app/src/engines/<id>/
 └── proguard-rules.pro     # Optional. R8 rules, added to those of the app
 ```
 
-Other folders (`java/`, `jniLibs/`, `assets/`, `res/`) are not picked up. If an engine needs one, add it next to the `kotlin` line of `sourceSets` in `app/build.gradle.kts`.
+The folder `kotlin` is compiled by the module `:engine`, for Android and for Linux. It sees `:core` and nothing of Android, and the build fails if it uses a function that Android 6 doesn't have.
 
-Nothing in `app/src/main` may name a class of an engine: it would not compile with another one. If the app needs something new from the engine, add it to an interface and implement it in every engine.
+Other folders (`java/`, `jniLibs/`, `assets/`, `res/`) are not picked up. If an engine needs one, add it to `sourceSets` in `app/build.gradle.kts`.
+
+Nothing in `app/src/main`, `core` or `desktop` may name a class of an engine: it would not compile with another one. If the app needs something new from the engine, add it to an interface and implement it in every engine.
 
 ## The interfaces
 
-They are in `app/src/main/kotlin/org/eu/nl/syu/yareader/engine/`. The comments there describe each function.
+They are in `core/src/main/kotlin/org/eu/nl/syu/yareader/engine/`. The comments there describe each function.
 
 | Interface | What it is | How many |
 |---|---|---|

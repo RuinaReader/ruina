@@ -97,12 +97,13 @@ private fun OrderChapters(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
 
     fun save() {
         scope.launch {
-            val latest = AudioLibrary.find(context, book.id ?: return@launch) ?: return@launch
+            val id = book.id ?: return@launch
+            val latest = AudioLibrary.find(context, id) ?: return@launch
             if (!AudioLibrary.reorder(context, latest, chapters.map { it.uri })) return@launch
             // The player has the old order
-            if (AudioPlayer.now.value?.book?.id == book.id) {
+            if (AudioPlayer.now.value?.book?.id == id) {
                 val isPlaying = AudioPlayer.now.value?.isPlaying == true
-                AudioLibrary.find(context, book.id)?.let { AudioPlayer.open(context, it, play = isPlaying) }
+                AudioLibrary.find(context, id)?.let { AudioPlayer.open(context, it, play = isPlaying) }
             }
             onBack()
         }

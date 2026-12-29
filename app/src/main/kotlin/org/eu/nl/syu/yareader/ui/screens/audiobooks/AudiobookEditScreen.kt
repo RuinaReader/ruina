@@ -126,10 +126,10 @@ private fun EditAudiobook(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
                 Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     EditField(stringResource(R.string.title), title, { title = it }, trailing = original(title, book.scannerTitle) { title = it })
                     EditField(stringResource(R.string.author), author, { author = it }, trailing = original(author, book.scannerArtist) { author = it })
-                    if (book.series != null) {
+                    book.series?.let { known ->
                         EditField(
                             stringResource(R.string.audiobooks_series_name), series, { series = it },
-                            trailing = original(series, book.series.scannerDisplayName) { series = it }
+                            trailing = original(series, known.scannerDisplayName) { series = it }
                         )
                     }
                     EditField(stringResource(R.string.audiobooks_description), description, { description = it }, lines = 4..12)

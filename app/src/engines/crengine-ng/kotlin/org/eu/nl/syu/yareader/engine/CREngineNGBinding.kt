@@ -292,7 +292,7 @@ class CREngineNGBinding : ReaderEngine {
          * Where the system has its fonts; null to use only those of the app. Tests need that: otherwise the
          * layout would depend on the device. Read when the engine is made.
          */
-        internal var systemFontDir: String? = "/system/fonts/"
+        var systemFontDir: String? = "/system/fonts/"
 
         // See <crengine-ng>/include/lvrend.h
         const val BLOCK_RENDERING_FLAGS_LEGACY = 0

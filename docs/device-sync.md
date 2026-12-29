@@ -72,7 +72,7 @@ The other devices show up on the same page, usually within a minute.
 
 ## For developers
 
-The code is in `sync/` (`app/src/main/kotlin/org/eu/nl/syu/yareader/sync`):
+The code is in the package `sync`, in `:core` what both apps share and in `:app` the rest:
 
 | File | What it does |
 |---|---|

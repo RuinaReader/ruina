@@ -4500,11 +4500,8 @@ class ReaderView : SurfaceView, Recyclable {
             // background color is set via mDoc.applySettings(props)
             mCurrentBackgroundInfo = background
             mCurrentBackgroundColor = color
-            var imageData: ByteArray? = null
-            if (background.resource != null)
-                imageData = AssetResources(context).read(background.resource)
-            else if (background.filePath?.isNotEmpty() == true)
-                imageData = Utils.readFromFile(File(background.filePath))
+            val imageData = background.resource?.let { AssetResources(context).read(it) }
+                ?: background.filePath?.ifEmpty { null }?.let { Utils.readFromFile(File(it)) }
             mDoc.setPageBackgroundTexture(imageData, background.tiled)
         }
     }

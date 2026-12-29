@@ -59,6 +59,7 @@ import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.library.DecryptedSources
 import org.eu.nl.syu.yareader.library.RemovedBooks
 import org.eu.nl.syu.yareader.library.SyncFolder
+import org.eu.nl.syu.yareader.library.uri
 import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo

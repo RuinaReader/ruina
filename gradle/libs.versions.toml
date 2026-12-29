@@ -17,11 +17,16 @@ dbusJava = "5.2.2"
 slf4j = "2.0.17"
 palette = "1.0.0"
 junit = "4.13.2"
+animalSniffer = "1.26"
+gummyBears = "0.12.0"
 sqlite = "2.7.1"
 androidxTestRunner = "1.7.0"
 androidxTestJunit = "1.3.0"
 
 [libraries]
+# What Android 6 has, to find functions that it lacks
+android23-signatures = { group = "com.toasttab.android", name = "gummy-bears-api-23", version.ref = "gummyBears" }
+
 # Tests
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }

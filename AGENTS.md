@@ -158,6 +158,17 @@ Call sites that create `BookInfoRoute` must pass `bookId = bookInfo.id` whenever
 - License header required: GPL v3 for original code
 - Include attribution comment for derived code (e.g., CoolReader)
 
+## Modules
+
+| Module | Contains | Never contains |
+|---|---|---|
+| `:core` (plain Kotlin) | Models, settings, engine interfaces, files of books, rules of sync and extensions: all that Android and Linux share | Android, Compose, Swing, `java.nio.file`, `java.util.Base64`, texts for users |
+| `:engine` (plain Kotlin) | The adapter of the engine, from `app/src/engines/<id>/kotlin` | What a second engine would share |
+| `:app` | What only Android has | Shared logic |
+| `:desktop` | What only the app for Linux has | Shared logic |
+
+`:core` and `:engine` keep the packages of `:app`, so a file can move without changing its package. `animalsnifferMain` finds what Android 6 lacks.
+
 ## Package Structure
 
 ```txt
@@ -225,12 +236,12 @@ Read "For developers" in `docs/device-sync.md` before changing anything in `sync
 
 ## The engine
 
-The app uses the reader engine only through the contracts in the `engine` package, so it can be swapped at build time.
+The app uses the reader engine only through the contracts in the `engine` package of `:core`, so it can be swapped at build time.
 Exactly one engine is compiled into the app:
 
 - `ReaderEngineProvider`: entry point of an engine; `ReaderEngine`: fonts, metadata, covers; `EngineDocument`: one open book.
 - Each engine has a folder `app/src/engines/<id>/`: `kotlin/`, and if needed `cpp/CMakeLists.txt` and `proguard-rules.pro`.
-- App code uses `ReaderEngines.active`, which `RuinaApplication` sets at the start. Never name classes of an engine (`CREngineNGBinding`, `LVDocViewWrapper`) in `app/src/main`.
+- App code uses `ReaderEngines.active`, which `RuinaApplication` sets at the start. Never name classes of an engine (`CREngineNGBinding`, `LVDocViewWrapper`) outside of the engine's folder.
 - To add an engine, follow [`ENGINES.md`](ENGINES.md). Update it when an interface or its use changes.
 - To build with it: `-PreaderEngine=<id>`, or `ORG_GRADLE_PROJECT_readerEngine=<id>` for `tools/dev-build.sh`. Default: `crengine-ng`.
 - Saved positions, bookmarks and rendering modes belong to the engine that made them; they are not converted, and the database does not record which engine that was.
