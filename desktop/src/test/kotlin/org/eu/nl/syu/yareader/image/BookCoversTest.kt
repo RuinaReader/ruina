@@ -32,7 +32,6 @@ import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.LibraryDatabase
 import org.eu.nl.syu.yareader.db.awaitBookCoverData
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
-import org.eu.nl.syu.yareader.desktop.DesktopServices
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.engine.TestEngine
 import org.eu.nl.syu.yareader.library.ImportPlace
@@ -52,7 +51,7 @@ import org.junit.Test
 class BookCoversTest {
     private val place = ImportPlace()
     private val services =
-        DesktopServices(place.settings, place.storage, place.database, place.decryption, { place.folder.root }, JsonFileStore.open(File(place.temporary.parentFile, "suggestions.json")))
+        place.services(JsonFileStore.open(File(place.temporary.parentFile, "suggestions.json")))
     private val questions = AtomicInteger()
     private val covers = BookCovers(object : LibraryAccess {
         override fun withLibrary(action: (LibraryDatabase) -> Unit) {

@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader
 
+import androidx.compose.ui.text.font.FontFamily
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,7 @@ import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
@@ -62,6 +64,12 @@ interface AppServices {
     val seriesSuggestions: SeriesSuggestions
 
     val printedText: PrintedText
+
+    /** The papers for the pages of books. */
+    val pageBackgrounds: PageBackgrounds
+
+    /** @return the font that the engine calls [face], for a sample of it. Another one if it isn't known here. */
+    fun pageFont(face: String): FontFamily
 
     /** What moves without need stays still if the user has said so to the system. */
     val areAnimationsOn: Boolean

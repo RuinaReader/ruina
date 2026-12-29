@@ -18,10 +18,12 @@
 
 package org.eu.nl.syu.yareader.desktop
 
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.text.platform.SystemFont
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.channels.BufferOverflow
@@ -34,17 +36,21 @@ import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.LibraryConnection
 import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
 import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
+import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.extensions.AppExtensions
 import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.PlainFolder
 import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderFonts
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
 
 /**
+ * @param files what is installed with the program
  * @param suggestions where the answers about series are kept
  * @param mayMove whether the user likes animations
  */
@@ -54,6 +60,8 @@ class DesktopServices(
     private val library: LibraryAccess,
     override val decryption: BookDecryption,
     private val libraryFolder: () -> File?,
+    private val files: ProgramFiles,
+    override val pageBackgrounds: PageBackgrounds,
     suggestions: KeyValueStore,
     override val lastPage: LastPage = LastPage.None,
     private val mayMove: () -> Boolean = { true },
@@ -68,6 +76,12 @@ class DesktopServices(
 
     private fun readResource(path: String): ByteArray? =
         javaClass.classLoader.getResourceAsStream("composeResources/org.eu.nl.syu.yareader.ui.resources/$path")?.use { it.readBytes() }
+
+    @OptIn(ExperimentalTextApi::class)
+    override fun pageFont(face: String): FontFamily {
+        val sample = ReaderFonts.sample(face) ?: return FontFamily(SystemFont(face))
+        return FontFamily(Font(File(files.folder, sample)))
+    }
 
     // Extensions come later
     override val extensions = AppExtensions.None

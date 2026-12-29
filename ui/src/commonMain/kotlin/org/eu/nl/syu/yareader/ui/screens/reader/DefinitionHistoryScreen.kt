@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.platform.timeAgo
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.jetbrains.compose.resources.stringResource
@@ -85,7 +85,7 @@ fun DefinitionHistoryScreen(
                     )
                     if (item.timeStamp > 0) {
                         Text(
-                            text = DateUtils.getRelativeTimeSpanString(item.timeStamp).toString(),
+                            text = timeAgo(item.timeStamp, System.currentTimeMillis()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

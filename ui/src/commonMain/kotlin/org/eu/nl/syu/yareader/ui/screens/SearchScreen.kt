@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.NumberFormat
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -55,12 +55,12 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
-    dbServiceAccessor: DBServiceAccessor?,
+    library: LibraryAccess?,
     docView: EngineDocument?,
     bookInfo: BookInfo?,
     onNavigateBack: () -> Unit,
     onSearchResultClick: (SearchResultItem) -> Unit,
-    searchViewModel: SearchViewModel = viewModel()
+    searchViewModel: SearchViewModel = viewModel { SearchViewModel() }
 ) {
     var query by remember { mutableStateOf("") }
     var caseSensitive by remember { mutableStateOf(false) }
@@ -79,7 +79,7 @@ fun SearchScreen(
     }
 
     LaunchedEffect(Unit) {
-        searchViewModel.init(dbServiceAccessor, docView)
+        searchViewModel.init(library, docView)
         queryField.requestFocus()
     }
 

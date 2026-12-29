@@ -18,8 +18,15 @@
 
 package org.eu.nl.syu.yareader.ui.platform
 
+import android.app.Activity
+import android.os.Build
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -47,3 +54,36 @@ actual fun KeepFullscreen(isFullscreen: Boolean) {
 
 @Composable
 actual fun EscapeHandler(enabled: Boolean, onEscape: () -> Unit) = Unit
+
+@OptIn(ExperimentalMaterial3Api::class)
+actual fun sheetProperties(hasLightBars: Boolean) =
+    ModalBottomSheetProperties(isAppearanceLightStatusBars = hasLightBars, isAppearanceLightNavigationBars = hasLightBars)
+
+@Suppress("DEPRECATION")
+@Composable
+actual fun SystemBars(color: Color, colorAfterwards: Color) {
+    val view = LocalView.current
+    DisposableEffect(view, color, colorAfterwards) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        fun paint(color: Color) {
+            window?.statusBarColor = color.toArgb()
+            window?.navigationBarColor = color.toArgb()
+            controller?.isAppearanceLightStatusBars = color.luminance() > .5f
+            controller?.isAppearanceLightNavigationBars = color.luminance() > .5f
+        }
+        paint(color)
+        onDispose { paint(colorAfterwards) }
+    }
+}
+
+// From a camera at the side the engine keeps clear anyway
+@Composable
+actual fun hasCameraInTheMiddle(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    val view = LocalView.current
+    val width = view.rootView.width
+    return view.display?.cutout?.boundingRects.orEmpty().any {
+        it.top <= 0 && it.right >= width / 3 && it.left <= width * 2 / 3
+    }
+}

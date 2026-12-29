@@ -67,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
@@ -106,6 +107,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.eu.nl.syu.yareader.image.ImageNames
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AndroidUtils
+import org.eu.nl.syu.yareader.core.AssetFiles
 import org.eu.nl.syu.yareader.core.AssetResources
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
@@ -917,7 +919,7 @@ open class LibraryActivity : AppCompatActivity() {
                 withContext(Dispatchers.IO) {
                     leasedEngineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
                 }
-                val bundledFonts = withContext(Dispatchers.IO) { ReaderFonts.install(applicationContext) }
+                val bundledFonts = withContext(Dispatchers.IO) { AssetFiles.install(applicationContext, ReaderFonts.FOLDER, "reader-fonts") }
                 val fontDirs = StorageEnumerator.storageEntries.map { File(it.path, "fonts") } + bundledFonts
                 BackgroundThread.await {
                     leasedEngineObjects?.engine?.setup(engineFolders(applicationContext), AssetResources(applicationContext), fontDirs)
@@ -1044,7 +1046,8 @@ open class LibraryActivity : AppCompatActivity() {
                             indeterminate = true,
                             filePath = mRestoredReaderPath.orEmpty()
                         ),
-                    look = readerViewModel.loadingBookLook.value
+                    look = readerViewModel.loadingBookLook.value,
+                    onBack = onBackPressedDispatcher::onBackPressed
                 )
             } else {
                 LaunchedEffect(Unit) {
@@ -1066,17 +1069,17 @@ open class LibraryActivity : AppCompatActivity() {
                     indeterminate = true,
                     filePath = currentRoute.filePath
                 ),
-                look = readerViewModel.loadingBookLook.value
+                look = readerViewModel.loadingBookLook.value,
+                onBack = onBackPressedDispatcher::onBackPressed
             )
         } else {
             Surface(modifier = Modifier.fillMaxSize()) {
                 ReaderScreen(
                     route = currentRoute,
-                    navController = navController,
                     readerViewModel = readerViewModel,
                     isFullscreen = composeFullscreen,
                     isBackHandlerEnabled = currentBackStackEntry?.destination?.hasRoute<ReaderRoute>() == true,
-                    searchDbServiceAccessor = mDBServiceAccessor,
+                    library = mDBServiceAccessor,
                     searchDocView = mRouteReaderView?.engineDocument,
                     searchBookInfo = readerViewModel.searchBookInfo.value,
                     incognitoMode = incognitoMode,
@@ -1355,12 +1358,14 @@ open class LibraryActivity : AppCompatActivity() {
                         }
                     },
                     onApplyStyleProps = ::applyTextSettings,
-                    onCreateEngineView = { context ->
-                        createOrReuseReaderView(context, currentRoute, RouteNavigation(navController))
-                    },
-                    onDetachNativeHost = {
+                    onLeft = {
                         detachReaderRouteNativeHost()
                     },
+                    onPagePlaced = { offset, accentColor ->
+                        mRouteReaderView?.setPositionInWindow(offset.x, offset.y)
+                        mRouteReaderView?.setStatusAccentColor(accentColor)
+                    },
+                    onBack = onBackPressedDispatcher::onBackPressed,
                     onClose = {
                         when (navContextViewModel.returnTarget) {
                             LibraryReturnTarget.READER -> {
@@ -1376,6 +1381,12 @@ open class LibraryActivity : AppCompatActivity() {
                                 }
                             }
                         }
+                    },
+                    page = {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { context -> createOrReuseReaderView(context, currentRoute, RouteNavigation(navController)) }
+                        )
                     }
                 )
             }
@@ -1402,7 +1413,6 @@ open class LibraryActivity : AppCompatActivity() {
 
         mReaderViews.add(readerView)
         mRouteReaderView = readerView
-        readerViewModel.readerView = readerView
         readerView.readerViewModel = readerViewModel
 
         mSettingsManager?.properties?.let { props ->

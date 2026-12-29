@@ -18,8 +18,11 @@
 
 package org.eu.nl.syu.yareader.ui.platform
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.DialogProperties
 
 actual fun fullWindowDialog(dismissOnClickOutside: Boolean) =
@@ -30,3 +33,12 @@ actual fun KeepFullscreen(isFullscreen: Boolean) = Unit
 
 @Composable
 actual fun EscapeHandler(enabled: Boolean, onEscape: () -> Unit) = BackHandler(enabled, onEscape)
+
+@OptIn(ExperimentalMaterial3Api::class)
+actual fun sheetProperties(hasLightBars: Boolean) = ModalBottomSheetProperties()
+
+@Composable
+actual fun SystemBars(color: Color, colorAfterwards: Color) = Unit
+
+@Composable
+actual fun hasCameraInTheMiddle() = false

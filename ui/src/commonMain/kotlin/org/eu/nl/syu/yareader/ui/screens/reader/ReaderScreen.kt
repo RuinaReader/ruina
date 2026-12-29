@@ -18,16 +18,10 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import android.net.Uri
-import android.widget.FrameLayout
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
-import android.app.Activity
-import androidx.core.view.WindowCompat
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawBehind
@@ -72,7 +66,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
@@ -107,28 +100,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.navigation.NavController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.PaperTheme
 import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.reader.ReaderTtsUiState
 import org.eu.nl.syu.yareader.settings.SRProperties
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.ui.screens.reader.DefinitionHistoryScreen
 import org.eu.nl.syu.yareader.ui.screens.SearchScreen
-import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ArrivalCard
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
 import org.eu.nl.syu.yareader.ui.platform.KeepFullscreen
+import org.eu.nl.syu.yareader.ui.platform.SystemBars
+import org.eu.nl.syu.yareader.ui.platform.fullWindowDialog
+import org.eu.nl.syu.yareader.ui.platform.sheetProperties
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.reader.StatusBarItem
 import org.eu.nl.syu.yareader.reader.StatusBarLayout
@@ -212,25 +205,23 @@ private fun BookmarkOverlay(
 }
 
 /**
- * Composable wrapper for Reader destination.
+ * The reader: the page of a book with everything around it. What [readerViewModel] asks for is opened here, and what
+ * the user chooses goes out through the many functions.
  *
- * Phase 2 Reader route:
- * - Owns the Compose route shell for the reader destination
- * - Handles route lifecycle and back navigation through NavController
- *
- * @param route Reader route arguments (filePath, pageNo, sessionId, returnTarget)
- * @param navController Parent NavController for route-based navigation
- * @param onClose Callback when reader route should close (back button or explicit close)
+ * @param onLeft when it is no longer shown.
+ * @param onPagePlaced where the page begins in the window, and the colour of the ribbon in its status bar.
+ * @param onBack does what the back key does.
+ * @param onClose for the arrow in the bar.
+ * @param page the page itself; it takes all of its room.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReaderScreen(
     route: ReaderRoute,
-    navController: NavController,
     readerViewModel: ReaderViewModel,
     isFullscreen: Boolean = false,
     isBackHandlerEnabled: Boolean = true,
-    searchDbServiceAccessor: DBServiceAccessor? = null,
+    library: LibraryAccess? = null,
     searchDocView: EngineDocument? = null,
     searchBookInfo: BookInfo? = null,
     incognitoMode: Boolean = false,
@@ -294,12 +285,13 @@ fun ReaderScreen(
     onSelectionExtensionAction: (ExtensionActionButton) -> Unit = {},
     onExtensionAction: (ExtensionActionButton) -> Unit = {},
     onApplyStyleProps: (SRProperties) -> Unit = {},
-    onCreateEngineView: ((android.content.Context) -> ReaderView)? = null,
-    onAttachNativeHost: (FrameLayout) -> Unit = {},
-    onDetachNativeHost: () -> Unit = {},
+    onLeft: () -> Unit = {},
+    onPagePlaced: (offset: IntOffset, accentColor: Int) -> Unit = { _, _ -> },
     onPauseReadingTimer: () -> Unit = {},
     onResumeReadingTimer: () -> Unit = {},
-    onClose: () -> Unit = { navController.popBackStack() }
+    onBack: () -> Unit,
+    onClose: () -> Unit,
+    page: @Composable () -> Unit
 ) {
     var showReaderMenu by remember { mutableStateOf(false) }
     var showReaderToc by remember { mutableStateOf(false) }
@@ -324,23 +316,18 @@ fun ReaderScreen(
     var bookmarkOverlayExpanded by remember { mutableStateOf(true) }
     var bookmarkOverlayOffset by remember { mutableStateOf(IntOffset(24, 120)) }
     var showExitConfirm by remember { mutableStateOf(false) }
-    val definitionHistoryViewModel: SearchViewModel = viewModel()
+    val definitionHistoryViewModel: SearchViewModel = viewModel { SearchViewModel() }
     val imageViewerControlsState = readerViewModel.imageViewerControlsState.value
     val bookLoadingState = readerViewModel.bookLoadingState.value
 
     log.debug("ReaderScreen: entered with route=${route.filePath}")
-
-    // Initialize route arguments in ViewModel (persists across config changes)
-    LaunchedEffect(route.filePath) {
-        readerViewModel.initializeRoute(route)
-    }
 
     // Keep the route lifecycle tied to the composable entry.
     DisposableEffect(route.filePath) {
         log.debug("ReaderScreen: route active for ${route.filePath}")
 
         onDispose {
-            onDetachNativeHost()
+            onLeft()
             log.debug("ReaderScreen: route disposed")
         }
     }
@@ -412,9 +399,9 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(showDefinitionHistory, searchDbServiceAccessor) {
+    LaunchedEffect(showDefinitionHistory, library) {
         if (showDefinitionHistory) {
-            definitionHistoryViewModel.initDefinitionHistory(searchDbServiceAccessor)
+            definitionHistoryViewModel.initDefinitionHistory(library)
         }
     }
 
@@ -492,12 +479,9 @@ fun ReaderScreen(
 
     val accentColor = MaterialTheme.colorScheme.primary
     SideEffect { readerViewModel.accentColor = accentColor.toArgb() }
-    PaperSystemBars(pageColor)
+    SystemBars(color = pageColor, colorAfterwards = MaterialTheme.colorScheme.surface)
     // The page is still behind the system bars when a sheet is open
-    val sheetProperties = remember(pageColor) {
-        val isLight = pageColor.luminance() > .5f
-        ModalBottomSheetProperties(isAppearanceLightStatusBars = isLight, isAppearanceLightNavigationBars = isLight)
-    }
+    val sheetProperties = remember(pageColor) { sheetProperties(hasLightBars = pageColor.luminance() > .5f) }
 
     // For the scrubber of the menu and the go-to panel
     var chapters by remember(route.filePath) { mutableStateOf(emptyList<ReaderTocItemUi>()) }
@@ -519,7 +503,7 @@ fun ReaderScreen(
                 val effectiveSearchBookInfo = searchBookInfo ?: BookInfo(route.filePath)
                 Surface(modifier = Modifier.fillMaxSize()) {
                     SearchScreen(
-                        dbServiceAccessor = searchDbServiceAccessor,
+                        library = library,
                         docView = searchDocView,
                         bookInfo = effectiveSearchBookInfo,
                         onNavigateBack = { showReaderSearch = false },
@@ -619,7 +603,7 @@ fun ReaderScreen(
                         Column {
                             Text(
                                 text = readerViewModel.bookTitle.value?.ifBlank { null }
-                                    ?: Uri.decode(route.filePath).substringAfterLast('/'),
+                                    ?: BookAddress.parse(route.filePath).fileName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontFamily = Literata,
                                 maxLines = 1,
@@ -683,10 +667,7 @@ fun ReaderScreen(
             val left = padding.calculateLeftPadding(LocalLayoutDirection.current).roundToPx()
             IntOffset(left, padding.calculateTopPadding().roundToPx())
         }
-        SideEffect {
-            readerViewModel.readerView?.setPositionInWindow(pageOffset.x, pageOffset.y)
-            readerViewModel.readerView?.setStatusAccentColor(ribbonColor)
-        }
+        SideEffect { onPagePlaced(pageOffset, ribbonColor) }
         Box(Modifier.fillMaxSize()) {
             Surface(
             modifier = Modifier
@@ -699,24 +680,7 @@ fun ReaderScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (onCreateEngineView != null) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { context ->
-                                onCreateEngineView(context)
-                            }
-                        )
-                    } else {
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { context ->
-                                FrameLayout(context)
-                            },
-                            update = { host ->
-                                onAttachNativeHost(host)
-                            }
-                        )
-                    }
+                    page()
                 }
 
                 // Brightness indicator overlay
@@ -1080,12 +1044,7 @@ fun ReaderScreen(
             if (!bookLoadingState.visible && readerViewModel.progressVisible.value && currentProgressState.taskName.isNotEmpty()) {
                 Dialog(
                     onDismissRequest = {},
-                    properties = DialogProperties(
-                        dismissOnBackPress = false,
-                        dismissOnClickOutside = false,
-                        usePlatformDefaultWidth = false,
-                        decorFitsSystemWindows = false
-                    )
+                    properties = fullWindowDialog(dismissOnClickOutside = false)
                 ) {
                     ReaderProgressOverlay(state = currentProgressState)
                 }
@@ -1093,7 +1052,7 @@ fun ReaderScreen(
 
             // Not when it is complete: the page is there, and an empty screen in front of it would flash
             if (bookLoadingState.visible && !bookLoadingState.isComplete) {
-                ReaderLoadingScreen(state = bookLoadingState, look = readerViewModel.loadingBookLook.value)
+                ReaderLoadingScreen(state = bookLoadingState, look = readerViewModel.loadingBookLook.value, onBack = onBack)
             }
         }
     }
@@ -1115,26 +1074,6 @@ private fun PaperScaffold(
             content = content
         )
         screens()
-    }
-}
-
-/** The paper goes on behind the system bars. They get the colours of the app back when the book is left. */
-@Suppress("DEPRECATION")
-@Composable
-private fun PaperSystemBars(pageColor: Color) {
-    val view = LocalView.current
-    val appColor = MaterialTheme.colorScheme.surface
-    DisposableEffect(view, pageColor, appColor) {
-        val window = (view.context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        fun paint(color: Color) {
-            window?.statusBarColor = color.toArgb()
-            window?.navigationBarColor = color.toArgb()
-            controller?.isAppearanceLightStatusBars = color.luminance() > .5f
-            controller?.isAppearanceLightNavigationBars = color.luminance() > .5f
-        }
-        paint(pageColor)
-        onDispose { paint(appColor) }
     }
 }
 

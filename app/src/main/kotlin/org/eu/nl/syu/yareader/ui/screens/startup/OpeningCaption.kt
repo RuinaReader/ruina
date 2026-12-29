@@ -29,6 +29,8 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withTranslation
 import org.eu.nl.syu.yareader.ui.components.book.mixColor
 import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.screens.reader.SLOW_AFTER
+import org.eu.nl.syu.yareader.ui.screens.reader.VERY_SLOW_AFTER
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.ui.theme.literataTypeface
 import kotlin.math.exp
@@ -60,8 +62,8 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
         title = layOut(subject.title, true, 20f * scale, light, width, 1)
         notes = listOf(
             NOTE_AFTER to subject.note,
-            SLOW_AFTER to textOf(Res.string.book_opening_slow),
-            VERY_SLOW_AFTER to textOf(Res.string.book_opening_very_slow)
+            SLOW_AFTER.toFloat() to textOf(Res.string.book_opening_slow),
+            VERY_SLOW_AFTER.toFloat() to textOf(Res.string.book_opening_very_slow)
         ).mapNotNull { (after, text) -> layOut(text, false, 14f * scale, quiet, width, 2)?.let { after to it } }
     }
 
@@ -131,9 +133,5 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
     companion object {
         private const val NOTE_AFTER = 1600f
         private const val NOTE_FADE = 500f
-
-        /** Also for the loading screen of the reader. */
-        const val SLOW_AFTER = 5_000f
-        const val VERY_SLOW_AFTER = 20_000f
     }
 }

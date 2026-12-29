@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +39,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -61,7 +61,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -250,10 +249,7 @@ private fun FontRow(props: SRProperties, fontFaces: List<String>, onCommit: (SRP
                 selected = face == current,
                 onClick = { onCommit { setProperty(PropNames.Engine.PROP_FONT_FACE, face) } },
                 label = {
-                    val context = LocalContext.current
-                    val family = remember(face) {
-                        ReaderFonts.sample(context, face) ?: FontFamily(Typeface.create(face, Typeface.NORMAL))
-                    }
+                    val family = remember(face) { AppServices.current.pageFont(face) }
                     Text(text = face, style = TextStyle(fontFamily = family, fontSize = 16.sp), maxLines = 1)
                 }
             )

@@ -18,9 +18,12 @@
 
 package org.eu.nl.syu.yareader.ui.platform
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -49,3 +52,15 @@ expect fun fullWindowDialog(dismissOnClickOutside: Boolean = true): DialogProper
  */
 @Composable
 expect fun KeepFullscreen(isFullscreen: Boolean)
+
+/** For the sheets in front of a page: the bars of the system keep showing what suits the page. */
+@OptIn(ExperimentalMaterial3Api::class)
+expect fun sheetProperties(hasLightBars: Boolean): ModalBottomSheetProperties
+
+/** The colour of the bars of the system while this is shown, and the one that they get when it is not shown any more. */
+@Composable
+expect fun SystemBars(color: Color, colorAfterwards: Color)
+
+/** Whether a camera is cut out of the middle of the upper edge. A status bar there has to go around it. */
+@Composable
+expect fun hasCameraInTheMiddle(): Boolean

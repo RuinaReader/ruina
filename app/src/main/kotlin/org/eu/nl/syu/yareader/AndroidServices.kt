@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader
 
 import android.content.Context
+import android.graphics.Typeface
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import kotlinx.coroutines.flow.Flow
 import org.eu.nl.syu.yareader.core.animationsEnabled
+import org.eu.nl.syu.yareader.core.pageBackgrounds
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.LibraryConnection
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
@@ -45,6 +47,7 @@ import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.settings.androidSettings
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderFonts
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 
@@ -58,6 +61,11 @@ class AndroidServices(private val app: RuinaApplication) : AppServices, HasConte
         val literata = fonts.map { (name, weight) -> Font("composeResources/org.eu.nl.syu.yareader.ui.resources/font/$name.ttf", app.assets, weight) }
         PrintedText(FontFamily(literata), createFontFamilyResolver(app))
     }
+    override val pageBackgrounds get() = app.pageBackgrounds
+
+    override fun pageFont(face: String): FontFamily = ReaderFonts.sample(face)?.let { FontFamily(Font(it, app.assets)) }
+        ?: FontFamily(Typeface.create(face, Typeface.NORMAL))
+
     override val extensions get() = ExtensionManager.get(app)
     override val decryption get() = bookDecryption(app)
     override val lastPage = object : LastPage {

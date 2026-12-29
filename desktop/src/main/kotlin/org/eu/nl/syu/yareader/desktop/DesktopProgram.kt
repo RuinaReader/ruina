@@ -47,6 +47,7 @@ import org.eu.nl.syu.yareader.library.DecryptedSources
 import org.eu.nl.syu.yareader.library.ImportJob
 import org.eu.nl.syu.yareader.library.ImportListener
 import org.eu.nl.syu.yareader.library.PlainFolder
+import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.DeviceSync
@@ -76,7 +77,8 @@ class DesktopProgram private constructor(
     val preferences = DesktopPreferences()
     val lastPage = DesktopLastPage(JsonFileStore.open(File(folders.state, "last-book.json")))
     val services = DesktopServices(
-        settings, storage, library, decryption, { libraryFolder }, JsonFileStore.open(File(folders.state, "series-suggestions.json")),
+        settings, storage, library, decryption, { libraryFolder }, files,
+        PageBackgrounds(File(folders.data, "backgrounds"), files), JsonFileStore.open(File(folders.state, "series-suggestions.json")),
         lastPage, mayMove = preferences::areAnimationsOn
     )
 

@@ -20,51 +20,25 @@ package org.eu.nl.syu.yareader.viewmodel
 
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
-import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingUiState
-import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.lifecycle.viewModelScope
 
-/**
- * Manages reader state across Compose routes and process recreation.
- *
- * Phase 2+: Reader is owned by Compose navigation, not by ReaderActivity fields.
- * This ViewModel:
- * - Backs reader route arguments with SavedStateHandle for persistence
- * - Owns all reader overlay/panel open tokens and progress state
- * - Holds engine (ReaderView) reference and provides engine-facing adapter methods
- * - Stores selection callbacks and bookmark/search state for Compose observation
- */
-class ReaderViewModel(
-    private val savedStateHandle: SavedStateHandle
-) : ViewModel() {
+/** What the reader shows around its page: which panels are open, how far a book is loaded, what is selected. */
+class ReaderViewModel : ViewModel() {
 
     companion object {
         private const val PROGRESS_SHOW_DELAY = 450L
-        private const val KEY_READER_ROUTE = "readerRoute"
-    }
-
-    // ── Route ──
-
-    val readerRoute: State<ReaderRoute?> = mutableStateOf(
-        savedStateHandle.get<ReaderRoute>(KEY_READER_ROUTE)
-    )
-
-    fun initializeRoute(route: ReaderRoute) {
-        savedStateHandle[KEY_READER_ROUTE] = route
-        (readerRoute as androidx.compose.runtime.MutableState).value = route
     }
 
     enum class ReaderLoadingPhase {
@@ -107,7 +81,7 @@ class ReaderViewModel(
     val bookLoadingState: State<ReaderLoadingUiState> = _bookLoadingState
 
     /** The outside of the book that is being opened, if it is known. */
-    internal val loadingBookLook = mutableStateOf<BookLook?>(null)
+    val loadingBookLook = mutableStateOf<BookLook?>(null)
 
     private var hideBookLoadingJob: Job? = null
 
@@ -206,20 +180,6 @@ class ReaderViewModel(
         hideBookLoadingJob?.cancel()
         hideBookLoadingJob = null
         _bookLoadingState.value = ReaderLoadingUiState()
-    }
-
-    fun getOrGenerateSessionId(): String {
-        val route = readerRoute.value ?: return UUID.randomUUID().toString()
-        return if (route.readerSessionId.isEmpty()) {
-            UUID.randomUUID().toString()
-        } else {
-            route.readerSessionId
-        }
-    }
-
-    fun updatePageNumber(pageNo: Int) {
-        val current = readerRoute.value ?: return
-        initializeRoute(current.copy(pageNo = pageNo))
     }
 
     // ── Fullscreen ──
@@ -389,7 +349,7 @@ class ReaderViewModel(
     data class BookmarkEditRequest(
         val bookmark: Bookmark,
         val isNew: Boolean,
-        val actionsListener: org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
+        val actionsListener: BookmarkEditActionsListener
     )
 
     val bookmarkEditRequest = mutableStateOf<BookmarkEditRequest?>(null)
@@ -476,12 +436,6 @@ class ReaderViewModel(
         tapZoneOverlayState.value = tapZoneOverlayState.value.copy(visible = false)
     }
 
-    // ── Engine reference ──
-    // Set by LibraryActivity when the engine surface is attached.
-
-    var readerView: ReaderView? = null
-        internal set
-
     // ── Pending page to jump to after navigation (e.g. from BookInfo) ──
 
     val pendingJumpToPage = mutableStateOf(0)
@@ -527,6 +481,5 @@ class ReaderViewModel(
         hideAnimationJob?.cancel()
         showProgressJob?.cancel()
         hideBookLoadingJob?.cancel()
-        readerView = null
     }
 }

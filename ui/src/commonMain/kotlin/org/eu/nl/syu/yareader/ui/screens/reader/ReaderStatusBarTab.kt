@@ -18,9 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import android.graphics.Typeface
-import android.os.Build
-import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,8 +56,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -69,6 +64,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.ui.platform.hasCameraInTheMiddle
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.reader.ReaderStyleLimits
 import org.eu.nl.syu.yareader.reader.StatusBarItem
@@ -153,7 +150,7 @@ internal fun ReaderStatusBarTab(
                 )
             }
         }
-        if (position == POSITION_TOP && layout.center.isNotEmpty() && hasCameraInTheMiddle(LocalView.current)) {
+        if (position == POSITION_TOP && layout.center.isNotEmpty() && hasCameraInTheMiddle()) {
             LabeledSwitch(
                 label = stringResource(Res.string.status_bar_beside_camera),
                 checked = props.getBool(PropNames.Engine.PROP_STATUS_BESIDE_CAMERA, true)
@@ -188,15 +185,6 @@ internal fun ReaderStatusBarTab(
                 onSelect = { onCommit { setProperty(PropNames.Engine.PROP_STATUS_FONT_FACE, fontFaces[it]) } }
             )
         }
-    }
-}
-
-/** As the engine sees it. Only there the bar has to go around it: from a camera at the side it keeps clear anyway. */
-private fun hasCameraInTheMiddle(view: View): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
-    val width = view.rootView.width
-    return view.display?.cutout?.boundingRects.orEmpty().any {
-        it.top <= 0 && it.right >= width / 3 && it.left <= width * 2 / 3
     }
 }
 
@@ -315,8 +303,7 @@ private fun BarPreview(
     val ink = Color(props.getColor(PropNames.Engine.PROP_STATUS_FONT_COLOR, textColor))
     val accent = MaterialTheme.colorScheme.primary
     val face = props.getProperty(PropNames.Engine.PROP_STATUS_FONT_FACE, "")
-    val context = LocalContext.current
-    val family = remember(face) { ReaderFonts.sample(context, face) ?: FontFamily(Typeface.create(face, Typeface.NORMAL)) }
+    val family = remember(face) { AppServices.current.pageFont(face) }
     val isTwelveHours = props.getBool(PropNames.Engine.PROP_SHOW_TIME_12HOURS, false)
 
     val hasRibbon = props.getBool(PropNames.Engine.PROP_STATUS_PROGRESS_RIBBON, true)

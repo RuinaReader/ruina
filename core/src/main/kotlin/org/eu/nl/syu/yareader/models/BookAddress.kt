@@ -18,6 +18,8 @@
 
 package org.eu.nl.syu.yareader.models
 
+import java.net.URLDecoder
+
 /**
  * Where a book is. In the database, in backups and between devices this is a text, and only this class knows what it means:
  *
@@ -57,6 +59,15 @@ class BookAddress private constructor(
     /** As this version writes it, which is the same for all addresses that are equal. */
     fun toNormalText(): String = textOf(place, entryInArchive)
 
+    /** What the file is called, or the book in an archive. Android apps give any name, also none that says something. */
+    val fileName: String
+        get() = (entryInArchive ?: when (place) {
+            is Place.InLibrary -> place.path
+            is Place.OnDevice -> place.path
+            is Place.FromOutside -> decoded(place.address)
+            is Place.Nowhere -> ""
+        }).substringAfterLast('/')
+
     /** Another book of the same archive. */
     fun withEntry(entry: String) = BookAddress(place, entry, file.text + ARCHIVE + entry)
 
@@ -79,6 +90,12 @@ class BookAddress private constructor(
         }
 
         fun inLibrary(path: String) = BookAddress(Place.InLibrary(path))
+
+        private fun decoded(address: String) = try {
+            URLDecoder.decode(address.replace("+", "%2B"), "UTF-8")
+        } catch (_: IllegalArgumentException) {
+            address
+        }
 
         private fun placeOf(text: String): Place = when {
             text.startsWith(LIBRARY) -> Place.InLibrary(text.substring(LIBRARY.length).trimStart('/'))

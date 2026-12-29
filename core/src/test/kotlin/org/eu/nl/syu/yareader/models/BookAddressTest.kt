@@ -85,6 +85,17 @@ class BookAddressTest {
     }
 
     @Test
+    fun namesOfFiles() {
+        fun nameOf(text: String) = BookAddress.parse(text).fileName
+        assertEquals("book.epub", nameOf("stream:/files/a/book.epub"))
+        assertEquals("100%25.epub", nameOf("/Books/100%25.epub"))
+        assertEquals("two.fb2", nameOf("/Books/pack.zip@/one/two.fb2"))
+        assertEquals("A+B é.epub", nameOf("content://documents/primary%3ABooks%2FA+B%20%C3%A9.epub"))
+        assertEquals("%zz", nameOf("content://documents/%zz"))
+        assertEquals("", nameOf("restored://12:34"))
+    }
+
+    @Test
     fun theFilesOfTheModel() {
         val file = FileInfo("stream:/files/pack.zip@/a/one.fb2")
         assertEquals(listOf("stream:/files/pack.zip", "a/one.fb2", "one.fb2"), listOf(file.archiveName, file.pathName, file.fileName))

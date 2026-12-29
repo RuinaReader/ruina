@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -47,7 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -55,26 +55,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.components.message
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.screens.startup.OpeningCaption
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import java.io.File
+
+/** After how many ms those who wait are told that it takes longer, also in the opening book. */
+const val SLOW_AFTER = 5_000L
+const val VERY_SLOW_AFTER = 20_000L
 
 /**
  * What lies behind the opening book. It is seen when animations are off, when the book is opened again
  * after a rotation, and when it can't be opened.
  *
  * @param look the outside of the book, if it is known.
+ * @param onBack leaves a book that could not be opened.
  */
 @Composable
-internal fun ReaderLoadingScreen(state: ReaderViewModel.ReaderLoadingUiState, look: BookLook?) {
+fun ReaderLoadingScreen(state: ReaderViewModel.ReaderLoadingUiState, look: BookLook?, onBack: () -> Unit) {
     // Usually it is over at once: only say something when it takes long
     var isSlow by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -94,12 +98,12 @@ internal fun ReaderLoadingScreen(state: ReaderViewModel.ReaderLoadingUiState, lo
                 modifier = Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (look != null && LocalConfiguration.current.screenHeightDp >= 480) {
+                if (look != null && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } >= 480.dp) {
                     FlatBook(look, readFraction = null, modifier = Modifier.width(150.dp))
                     Box(modifier = Modifier.height(32.dp))
                 }
                 val heading = state.title?.ifBlank { null }
-                    ?: if (state.isFailed) File(state.filePath).name.ifEmpty { null } else stringResource(Res.string.loading)
+                    ?: if (state.isFailed) BookAddress.parse(state.filePath).fileName.ifEmpty { null } else stringResource(Res.string.loading)
                 heading?.let {
                     Text(
                         text = it,
@@ -120,7 +124,7 @@ internal fun ReaderLoadingScreen(state: ReaderViewModel.ReaderLoadingUiState, lo
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (state.isFailed) LoadingFailure(state) else LoadingProgress(state)
+                if (state.isFailed) LoadingFailure(state, onBack) else LoadingProgress(state)
             }
         }
     }
@@ -135,9 +139,9 @@ private fun LoadingProgress(state: ReaderViewModel.ReaderLoadingUiState) {
     // Whoever has to wait wants to know that something is still happening
     var note by remember { mutableStateOf<StringResource?>(null) }
     LaunchedEffect(Unit) {
-        delay(OpeningCaption.SLOW_AFTER.toLong())
+        delay(SLOW_AFTER)
         note = Res.string.book_opening_slow
-        delay((OpeningCaption.VERY_SLOW_AFTER - OpeningCaption.SLOW_AFTER).toLong())
+        delay(VERY_SLOW_AFTER - SLOW_AFTER)
         note = Res.string.book_opening_very_slow
     }
     // Keeps its place from the start, so that nothing moves when it appears
@@ -152,8 +156,7 @@ private fun LoadingProgress(state: ReaderViewModel.ReaderLoadingUiState) {
 }
 
 @Composable
-private fun LoadingFailure(state: ReaderViewModel.ReaderLoadingUiState) {
-    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+private fun LoadingFailure(state: ReaderViewModel.ReaderLoadingUiState, onBack: () -> Unit) {
     val encryption = state.encryption
     Text(
         text = stringResource(if (encryption == null) Res.string.book_opening_failed else Res.string.encrypted_book_title),
@@ -180,7 +183,7 @@ private fun LoadingFailure(state: ReaderViewModel.ReaderLoadingUiState) {
             overflow = TextOverflow.Ellipsis
         )
     }
-    Button(onClick = { back?.onBackPressed() }, modifier = Modifier.padding(top = 24.dp), shape = MaterialTheme.shapes.small) {
+    Button(onClick = onBack, modifier = Modifier.padding(top = 24.dp), shape = MaterialTheme.shapes.small) {
         Text(stringResource(Res.string.back))
     }
 }

@@ -37,7 +37,6 @@ import org.eu.nl.syu.yareader.db.BookFilterType
 import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BookSortType
 import org.eu.nl.syu.yareader.db.BooksSorting
-import org.eu.nl.syu.yareader.desktop.DesktopServices
 import org.eu.nl.syu.yareader.desktop.library.DesktopSync
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.extensions.BookExtensions
@@ -64,7 +63,7 @@ class LibraryViewModelsTest {
     private val place = ImportPlace()
     private val home = place.temporary.parentFile
     private val services =
-        DesktopServices(place.settings, place.storage, place.database, place.decryption, { place.folder.root }, JsonFileStore.open(File(home, "suggestions.json")))
+        place.services(JsonFileStore.open(File(home, "suggestions.json")))
     private val models = ViewModelStore()
     private lateinit var model: LibraryViewModel
 

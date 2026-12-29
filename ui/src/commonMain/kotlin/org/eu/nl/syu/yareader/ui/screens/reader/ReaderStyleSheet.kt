@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
-import android.graphics.Color
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.IconButton
@@ -40,6 +39,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -63,7 +63,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -72,12 +71,10 @@ import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.dictionary.LanguagesRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.reader.ReaderStyleLimits
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
-import org.eu.nl.syu.yareader.core.pageBackgrounds
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.ui.SettingChoices
 import org.eu.nl.syu.yareader.ui.resources.*
@@ -87,7 +84,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.core.graphics.toColorInt
+import androidx.compose.ui.graphics.toArgb
 
 @Composable
 fun ReaderStyleSheet(
@@ -166,7 +163,6 @@ private fun rememberFontFaces(): List<String> = remember {
 
 @Composable
 private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
-    val context = LocalContext.current
     val number = remember { java.text.NumberFormat.getNumberInstance(SettingsManager.activeLang.locale) }
     number.minimumFractionDigits = 0
     number.maximumFractionDigits = 1
@@ -175,7 +171,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
     val fontSizePx = props.getInt(PropNames.Engine.PROP_FONT_SIZE, -1)
     val fontSizePt = fontSizePt(fontSizePx, 12f)
     val weight = props.getInt(PropNames.Engine.PROP_FONT_BASE_WEIGHT, 400)
-    val weightSuffix = if (weight == 400) "" else ", ${weightName(weight, context)}"
+    val weightSuffix = if (weight == 400) "" else ", ${weightName(weight)}"
     val desc = stringResource(Res.string.format_font_spec, fontFace, number.format(fontSizePt)) + weightSuffix
 
     val currentTextColor = props.getColor(PropNames.Engine.PROP_FONT_COLOR, 0)
@@ -183,7 +179,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
     val backgroundId = props.getProperty(PropNames.App.BACKGROUND_IMAGE, SettingsManager.BACKGROUND_NONE.id)
     val useImageBackground = backgroundId != SettingsManager.BACKGROUND_NONE.id
 
-    val backgrounds = remember { context.pageBackgrounds.all() }
+    val backgrounds = remember { AppServices.current.pageBackgrounds.all() }
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState())
@@ -278,7 +274,6 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
 
 @Composable
 private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
-    val context = LocalContext.current
     val number = remember { java.text.NumberFormat.getNumberInstance(SettingsManager.activeLang.locale) }
     number.minimumFractionDigits = 0
     number.maximumFractionDigits = 1
@@ -330,7 +325,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
         merged
     }
     val weightLabels = mergedWeights.map { weight ->
-        val named = weightName(weight, context)
+        val named = weightName(weight)
         if (!nativeWeights.contains(weight)) {
             "$weight ($named, ${stringResource(Res.string.font_weight_fake)})"
         } else {
@@ -534,7 +529,6 @@ private fun LanguageTab(
     bookLanguage: String,
     onCommit: (SRProperties.() -> Unit) -> Unit
 ) {
-    val context = LocalContext.current
     val legacyRendering = isLegacyRendering(props)
     val humanBookLanguage = remember(bookLanguage) {
         ReaderEngines.active.getHumanReadableLocaleName(bookLanguage)
@@ -895,7 +889,7 @@ private fun CustomColorPickerDialog(
                     Text(
                         text = stringResource(Res.string.ok),
                         modifier = Modifier
-                            .clickable { onColorSelected(android.graphics.Color.rgb(r, g, b)) }
+                            .clickable { onColorSelected(ComposeColor(r, g, b).toArgb()) }
                             .padding(12.dp),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -1052,7 +1046,7 @@ private fun nearestValue(values: List<Int>, value: Int): Int {
 private fun fontSizePt(px: Int, defaultPt: Float): Float =
     if (px > 0) Utils.convertUnits(px.toFloat(), Utils.Units.PX, Utils.Units.PT) else defaultPt
 
-private fun weightName(weight: Int, context: android.content.Context): String {
+private fun weightName(weight: Int): String {
     return when (weight) {
         100 -> textOf(Res.string.font_weight_thin)
         200 -> textOf(Res.string.font_weight_extralight)
@@ -1070,43 +1064,43 @@ private fun weightName(weight: Int, context: android.content.Context): String {
 }
 
 private val PALETTE_COLORS = listOf(
-    "#000000".toColorInt(),
-    "#424242".toColorInt(),
-    "#797979".toColorInt(),
-    "#A9A9A9".toColorInt(),
-    "#D6D6D6".toColorInt(),
-    "#FFFFFF".toColorInt(),
-    "#941100".toColorInt(),
-    "#945200".toColorInt(),
-    "#929000".toColorInt(),
-    "#008F00".toColorInt(),
-    "#009193".toColorInt(),
-    "#005493".toColorInt(),
-    "#011993".toColorInt(),
-    "#531B93".toColorInt(),
-    "#942193".toColorInt(),
-    "#941751".toColorInt(),
-    "#FF2600".toColorInt(),
-    "#FF9300".toColorInt(),
-    "#FFFB00".toColorInt(),
-    "#8EFA00".toColorInt(),
-    "#00F900".toColorInt(),
-    "#0096FF".toColorInt(),
-    "#0433FF".toColorInt(),
-    "#9433FF".toColorInt(),
-    "#FF40FF".toColorInt(),
-    "#FF2F92".toColorInt(),
-    "#FFD479".toColorInt(),
-    "#FFFC79".toColorInt(),
-    "#D4FB79".toColorInt(),
-    "#73FCD6".toColorInt(),
-    "#76D6FF".toColorInt(),
-    "#7A81FF".toColorInt(),
-    "#D783FF".toColorInt(),
-    "#FF85FF".toColorInt(),
-    "#FF8AD8".toColorInt(),
-    "#B8BBA7".toColorInt(),
-    "#003F53".toColorInt()
+    0xFF000000.toInt(),
+    0xFF424242.toInt(),
+    0xFF797979.toInt(),
+    0xFFA9A9A9.toInt(),
+    0xFFD6D6D6.toInt(),
+    0xFFFFFFFF.toInt(),
+    0xFF941100.toInt(),
+    0xFF945200.toInt(),
+    0xFF929000.toInt(),
+    0xFF008F00.toInt(),
+    0xFF009193.toInt(),
+    0xFF005493.toInt(),
+    0xFF011993.toInt(),
+    0xFF531B93.toInt(),
+    0xFF942193.toInt(),
+    0xFF941751.toInt(),
+    0xFFFF2600.toInt(),
+    0xFFFF9300.toInt(),
+    0xFFFFFB00.toInt(),
+    0xFF8EFA00.toInt(),
+    0xFF00F900.toInt(),
+    0xFF0096FF.toInt(),
+    0xFF0433FF.toInt(),
+    0xFF9433FF.toInt(),
+    0xFFFF40FF.toInt(),
+    0xFFFF2F92.toInt(),
+    0xFFFFD479.toInt(),
+    0xFFFFFC79.toInt(),
+    0xFFD4FB79.toInt(),
+    0xFF73FCD6.toInt(),
+    0xFF76D6FF.toInt(),
+    0xFF7A81FF.toInt(),
+    0xFFD783FF.toInt(),
+    0xFFFF85FF.toInt(),
+    0xFFFF8AD8.toInt(),
+    0xFFB8BBA7.toInt(),
+    0xFF003F53.toInt()
 )
 
 private val GAMMA_VALUES = floatArrayOf(

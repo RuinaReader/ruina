@@ -21,11 +21,14 @@ package org.eu.nl.syu.yareader.library
 import java.io.File
 import java.nio.file.Files
 import org.eu.nl.syu.yareader.extensions.BookExtensions
+import org.eu.nl.syu.yareader.desktop.DesktopServices
 import org.eu.nl.syu.yareader.desktop.library.DesktopLibrary
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
+import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
 import org.eu.nl.syu.yareader.desktop.platform.emptyFolder
 import org.eu.nl.syu.yareader.engine.TestEngine
+import org.eu.nl.syu.yareader.reader.PageBackgrounds
 
 /** Where the import of a test finds and puts everything: a folder with books, the database, the program's own copies. */
 class ImportPlace {
@@ -43,6 +46,13 @@ class ImportPlace {
     val database = DesktopLibrary(ThreadTaskQueue("db"), File(home, "base.db"), File(home, "sqlite"))
     val decryption = BookDecryption(BookExtensions.None, settings, sources, temporary)
     val storage = BookStorage(ownFolder, library = { PlainFolder(folder.root) })
+
+    fun services(suggestions: JsonFileStore): DesktopServices {
+        val files = ProgramFiles.find()
+        return DesktopServices(
+            settings, storage, database, decryption, { folder.root }, files, PageBackgrounds(File(home, "backgrounds"), files), suggestions
+        )
+    }
 
     /** All files in the program's own folder, also unfinished ones. */
     fun ownFiles(): List<File> = ownFolder.walk().filter { it.isFile }.toList()
