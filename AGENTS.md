@@ -94,7 +94,7 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 - The drawings are in `icons_src/ruina`; `make.py` there makes all icon files of the app from them. Do not edit those by hand
 - `cover.py` there makes the cover of the opening book, `animate.py` moving banners for web pages. In the app, `RuinaBanner` draws the moving banner of the chosen icon
 - `FirstStartScene` breaks the book of the icon at the very first start. It takes the parts of the drawing by their order in the banner file of the default icon
-- Each icon has an entry in `AppIcon.kt` and an `activity-alias` in the manifest. **Never remove or rename an alias**: who has chosen it would lose the app from the home screen
+- Each icon has an entry in `AppIcon.kt` of `:ui` and an `activity-alias` in the manifest (`LauncherIcon.kt` of `:app`). **Never remove or rename an alias**: who has chosen it would lose the app from the home screen
 - The alias is only changed when the user leaves the app, because Android closes an app whose alias is disabled
 
 ## Book Info Navigation
@@ -218,6 +218,9 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `AppRoot` in `:ui` is what is around all screens: theme, status strip, transitions, dialogs. Each group of screens has a file: `LibraryGraph.kt`, `AudiobookGraph.kt`, `SettingsGraph.kt`, `DebugGraph.kt`. Add a screen there, not in `LibraryActivity`
 - They get everything from `AppScreens`, and ask the window through `AppWindow` (`openBook`, `applySettings`). Read `AppScreens.settings` inside of a screen, never while the graph is built
 - Only the reader is still in `LibraryActivity` (`ReaderPage`)
+- On Linux `LibraryWindow` is the window. Pages that it doesn't have yet are in its list `UNFINISHED`
+- What the systems do in their own way is in `ui/platform` of `:ui`: file dialogs, times, full windows. The way back is `androidx.compose.ui.backhandler`
+- `viewModel()` needs a block that makes the model: without it, it only works on Android
 - Routes are in `:ui`, those without values in `LibraryRoutes`. Never rename or move a route class: Android keeps its name when it closes the app to bring it back
 - A question or an error is a `MessageDialog`; a short notice is `AppServices.current.showMessage(text)`
 
@@ -226,6 +229,7 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - `BookCovers` loads covers, `BookLooks` adds colours and page edges. Pictures are `ImageBitmap`; what each system does in its own way is in `Pictures.kt`
 - Text in a picture that is drawn away from the screen: `AppServices.current.printedText`
 - `swatchesOf` finds the same colours as Palette of AndroidX. `BookDrawingTest` has values from a phone: a change there changes how every book looks
+- `LibraryWindowTest` of `:desktop` uses the pages of the library in a window that nobody sees. Add new pages to it
 - Tests in `:ui` that draw need Skia, which exists for Linux on x86-64 and ARM, but not for Termux
 
 ### Navigation Route Pattern
@@ -267,7 +271,7 @@ All texts are in `ui/src/commonMain/composeResources/values` and `values-ru`, no
 
 ## Import
 
-`ImportJob` in `:core` copies, links and searches for books; `BookImporter` reads one file; `LibraryProcessingService` only runs it on Android and shows it. It waits for the engine, the database and extensions, so never start it on one of the `TaskQueues`. `ImportTest` runs on both systems.
+`ImportJob` in `:core` copies, links and searches for books; `BookImporter` reads one file; `LibraryProcessingService` only runs it on Android and shows it. It waits for the engine, the database and extensions, so never start it on one of the `TaskQueues`. On Linux `LibraryImports` does the same, and also looks for new books by itself. `ImportTest` runs on both systems.
 
 ## Backup
 

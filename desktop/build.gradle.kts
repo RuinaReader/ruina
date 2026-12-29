@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // The app for Linux. What Android could use too belongs in :core
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     application
 }
@@ -52,6 +53,7 @@ dependencies {
     runtimeOnly(libs.slf4j.nop)
 
     testImplementation(libs.junit)
+    testImplementation(libs.compose.ui.test)
 }
 
 tasks.named<JavaExec>("run") {

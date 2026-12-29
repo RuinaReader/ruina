@@ -31,6 +31,7 @@ import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
 import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
 import org.eu.nl.syu.yareader.desktop.library.DesktopLibrary
 import org.eu.nl.syu.yareader.desktop.library.DesktopSync
+import org.eu.nl.syu.yareader.desktop.library.LibraryImports
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.desktop.platform.ProgramEnd
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
@@ -44,6 +45,7 @@ import org.eu.nl.syu.yareader.library.DecryptedSources
 import org.eu.nl.syu.yareader.library.ImportJob
 import org.eu.nl.syu.yareader.library.ImportListener
 import org.eu.nl.syu.yareader.library.PlainFolder
+import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.DeviceSync
 
@@ -71,13 +73,17 @@ class DesktopProgram private constructor(
     private val decryption = BookDecryption(extensions, settings, sources, folders.temporary)
     val services = DesktopServices(settings, storage, library, decryption, { libraryFolder }, JsonFileStore.open(File(folders.state, "series-suggestions.json")))
 
+    val imports = LibraryImports(this, JsonFileStore.open(File(folders.state, "library.json")))
+
     fun importJob(listener: ImportListener): ImportJob {
-        return ImportJob(storage, library, extensions, decryption, sources, folders.temporary, isPdfSupported = false, listener)
+        val isPdfSupported = ReaderEngineObjectsAccessor.peekEngineObjects()?.engine?.isPdfSupportEnabled() ?: false
+        return ImportJob(storage, library, extensions, decryption, sources, folders.temporary, isPdfSupported, listener)
     }
 
     init {
         AppServices.current = services
         DeviceSync.current = sync
+        end.addStep("imports", 2.seconds) { imports.close() }
         end.addStep("sync", 10.seconds) { runBlocking { sync.close() } }
         end.addStep("library", 5.seconds, isUrgent = true) { library.close() }
     }

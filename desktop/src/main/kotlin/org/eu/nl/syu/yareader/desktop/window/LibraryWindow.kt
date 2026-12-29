@@ -1,0 +1,146 @@
+/*
+ * Ruina - An open-source ebook reader
+ * Copyright (C) 2026 Ruina Contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.eu.nl.syu.yareader.desktop.window
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.desktop.DesktopProgram
+import org.eu.nl.syu.yareader.engine.ReaderEngine
+import org.eu.nl.syu.yareader.image.BookCovers
+import org.eu.nl.syu.yareader.library.SyncFolder
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.navigation.LibraryRoutes
+import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.ui.AppRoot
+import org.eu.nl.syu.yareader.ui.AppScreens
+import org.eu.nl.syu.yareader.ui.AppWindow
+import org.eu.nl.syu.yareader.ui.AudiobookParts
+import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
+import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
+import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+import org.eu.nl.syu.yareader.viewmodel.MainViewModel
+
+/** The library in the window, and what its screens ask of the program. */
+class LibraryWindow(private val program: DesktopProgram, engine: ReaderEngine) : AppWindow {
+    override val covers = BookCovers(program.library, program.storage, engine, program.services.printedText)
+
+    // Those come later
+    override val audiobooks: AudiobookParts? = null
+    override val isCovered = false
+    override val isReaderJustClosed = false
+    override fun replayFirstStart() = Unit
+
+    override fun openBook(book: BookInfo, bookmark: Bookmark?, chapter: Int) =
+        program.services.showMessage("There is no reader for Linux yet")
+
+    override fun onBookEdited(before: BookInfo, after: BookInfo) = Unit
+
+    private val settings = program.services.settingsManager()
+
+    override fun applySettings() {
+        settings.reloadSettings(true)
+        program.imports.watch()
+    }
+
+    override val libraryFolderName: String? get() = program.libraryFolder?.name
+
+    override suspend fun chooseLibraryFolder(address: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val folder = File(address).canonicalFile
+            if (!File(folder, SyncFolder.BOOKS).run { isDirectory || mkdirs() }) throw IOException("no folder for books can be made")
+            if (!program.settings.change(PropNames.App.SYNC_DIR to folder.path)) throw IOException("the settings can't be written")
+            settings.reloadSettings(true)
+            program.imports.watch()
+            true
+        } catch (e: IOException) {
+            log.error("'$address' can't be the library", e)
+            false
+        }
+    }
+
+    override suspend fun searchLibraryFolder(): Boolean = program.imports.searchLibrary().await()
+
+    override fun syncNow() {
+        program.imports.searchLibrary()
+        program.sync.request()
+    }
+
+    @Composable
+    fun Content() {
+        val navController = rememberNavController()
+        val main = viewModel { MainViewModel() }
+        val library = viewModel { LibraryViewModel() }
+        val settings = main.settings.collectAsState()
+        val statusItems = AppStatusBarCoordinator.items.collectAsState()
+        val screens = remember(navController) { AppScreens(this, navController, main, library, program.library, settings, statusItems) }
+        val graph: NavGraphBuilder.() -> Unit = remember(screens) {
+            {
+                libraryGraph(screens, initialPage = { 0 })
+                importGraph(screens, program.imports)
+                for (route in UNFINISHED) composable(route) {
+                    LaunchedEffect(Unit) {
+                        program.services.showMessage("This page isn't there for Linux yet")
+                        navController.popBackStack()
+                    }
+                }
+            }
+        }
+        LaunchedEffect(library) { library.requestLibraryRefresh() }
+        AppRoot(
+            navController = navController,
+            startDestination = LibraryRoutes.Library,
+            settings = settings.value,
+            bookTint = null,
+            overlays = { Messages() },
+            screens = graph
+        )
+    }
+
+    @Composable
+    private fun Messages() {
+        val host = remember { SnackbarHostState() }
+        LaunchedEffect(Unit) { for (message in program.services.messages) host.showSnackbar(message) }
+        Box(Modifier.fillMaxSize()) { SnackbarHost(host, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp)) }
+    }
+
+    private companion object {
+        val log = SRLog.create("window")
+        val UNFINISHED = with(LibraryRoutes) { listOf(Settings, HomeSettings, Devices, About, Browse, Debug) }
+    }
+}
