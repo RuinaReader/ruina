@@ -70,6 +70,15 @@ object SyncMerge {
             }
         }
 
+    /** Whether the device that says [theirs] knows everything that the user has done according to [mine]. */
+    fun knowsAll(theirs: BookState, mine: BookState): Boolean {
+        fun isKnown(mine: Versions, theirs: Versions) = compare(mine, theirs).let { it == Order.Same || it == Order.Older }
+        return isKnown(mine.about.versions, theirs.about.versions) && isKnown(mine.position.versions, theirs.position.versions) &&
+            isKnown(mine.status.versions, theirs.status.versions) && isKnown(mine.rating.versions, theirs.rating.versions) &&
+            isKnown(mine.removed.versions, theirs.removed.versions) &&
+            mine.marks.all { (key, mark) -> isKnown(mark.versions, theirs.marks[key]?.versions.orEmpty()) }
+    }
+
     fun merge(mine: BookState, theirs: BookState): Result {
         val questions = HashSet<SyncQuestionField>()
         fun <T> decide(field: SyncQuestionField, mine: Stamped<T>, theirs: Stamped<T>, reconcile: (Stamped<T>, Stamped<T>) -> Stamped<T>? = { _, _ -> null }) =

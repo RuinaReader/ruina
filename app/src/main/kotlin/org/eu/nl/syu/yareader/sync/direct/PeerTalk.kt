@@ -54,7 +54,13 @@ interface SharedFiles {
  * What two devices say to each other once they are connected. Both do the same: they say what they have, ask for what they
  * miss and send what they are asked for, for as long as the connection lasts.
  */
-class PeerTalk(private val pipe: SealedPipe, private val files: SharedFiles, private val onReceived: suspend (List<SharedFile>) -> Unit, private val onSettled: suspend () -> Unit = {}) {
+class PeerTalk(
+    private val pipe: SealedPipe,
+    private val files: SharedFiles,
+    private val onReceived: suspend (List<SharedFile>) -> Unit,
+    private val onSent: () -> Unit = {},
+    private val onSettled: suspend () -> Unit = {}
+) {
     private sealed interface Task {
         data object Tell : Task
         class Ask(val names: List<String>) : Task
@@ -88,6 +94,7 @@ class PeerTalk(private val pipe: SealedPipe, private val files: SharedFiles, pri
                 pipe.send(byteArrayOf(FILE) + SyncJson.encodeToString(SharedFile.serializer(), file).toByteArray())
                 for (start in content.indices step SealedPipe.MAX_DATA)
                     pipe.send(content.copyOfRange(start, minOf(content.size, start + SealedPipe.MAX_DATA)))
+                onSent()
             }
         }
     }

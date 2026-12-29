@@ -120,6 +120,8 @@ data class DeviceState(
     val updatedAt: Long = 0L,
     /** Grows with each time the file is written. Not there in files of versions up to 624. */
     val revision: Long = 0L,
+    /** What to draw for it: "phone" or "tablet". */
+    val kind: String? = null,
     /** By fingerprint. */
     val books: Map<String, BookState> = emptyMap(),
     /** The icons of series, by name; null for one that has been taken away. */

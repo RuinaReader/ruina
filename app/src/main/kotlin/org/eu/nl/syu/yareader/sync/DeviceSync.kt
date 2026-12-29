@@ -74,8 +74,11 @@ import java.util.UUID
  * No file is written by two devices, so whatever carries the folder around never finds a conflict in it.
  */
 object DeviceSync {
-    /** @property isTooNew it has a newer version of the app, whose file can't be read here. */
-    data class Device(val id: String, val name: String, val updatedAt: Long, val isTooNew: Boolean)
+    /**
+     * @property isTooNew it has a newer version of the app, whose file can't be read here.
+     * @property same the devices that know the same as this one about all the books they share.
+     */
+    data class Device(val id: String, val name: String, val updatedAt: Long, val isTooNew: Boolean, val kind: String? = null, val same: Set<String> = emptySet())
 
     /** What one device says about a book. */
     data class Version(val deviceId: String, val deviceName: String, val isHere: Boolean, val book: BookState)
@@ -94,7 +97,9 @@ object DeviceSync {
 
     data class State(
         val isEnabled: Boolean = false,
+        val id: String = "",
         val name: String = "",
+        val books: Int = 0,
         val devices: List<Device> = emptyList(),
         val questions: List<Question> = emptyList(),
         val lastRun: Long = 0L,
@@ -559,7 +564,7 @@ object DeviceSync {
         iconExchange.writePictures(iconMemory)
         if (isNews) {
             val revision = memory.revision + 1
-            val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, revision = revision, books = known, series = iconMemory.shared)
+            val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, revision = revision, kind = kindOf(context), books = known, series = iconMemory.shared)
             store.write(own, SyncJson.encodeToString(DeviceState.serializer(), state).toByteArray())
             keep(context, memory.copy(isUnshared = false, revision = revision))
             DirectSync.onStatusWritten()
@@ -567,9 +572,21 @@ object DeviceSync {
         iconExchange.deleteOldPictures(iconMemory)
         log.info("${others.size} other devices, ${bookList.size} books, $changed changed here, ${questions.size} questions")
         _arrival.value = arrival?.takeIf { openInReader() }
-        _state.update { it.copy(devices = devices.sortedBy { device -> device.name.lowercase() }, questions = questions, lastRun = now) }
+        val all = others.associateBy({ it.device }, { it.books }) + (before.device to known)
+        val described = devices.map { device ->
+            val own = all[device.id] ?: return@map device
+            device.copy(kind = others.firstOrNull { it.device == device.id }?.kind, same = all.filter { (id, books) -> id != device.id && isSame(own, books) }.keys)
+        }
+        _state.update { it.copy(devices = described.sortedBy { device -> device.name.lowercase() }, books = bookList.size, questions = questions, lastRun = now) }
         if (changed > 0) _libraryChanges.tryEmit(Unit)
     }
+
+    private fun isSame(a: Map<String, BookState>, b: Map<String, BookState>): Boolean = a.all { (fingerprint, book) ->
+        val other = b[fingerprint] ?: return@all true
+        SyncMerge.knowsAll(other, book) && SyncMerge.knowsAll(book, other)
+    }
+
+    private fun kindOf(context: Context) = if (context.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"
 
     /** @return false if it could not be saved, or the book has been opened in the meantime. */
     private suspend fun apply(database: DBServiceAccessor, book: BookInfo, before: BookState, after: BookState): Boolean {
@@ -645,7 +662,7 @@ object DeviceSync {
 
     private fun show(new: Memory) {
         memory = new
-        _state.update { it.copy(isEnabled = new.isEnabled, name = new.name) }
+        _state.update { it.copy(isEnabled = new.isEnabled, id = new.device, name = new.name) }
     }
 
     /** What the user has called the device in the settings of Android. */

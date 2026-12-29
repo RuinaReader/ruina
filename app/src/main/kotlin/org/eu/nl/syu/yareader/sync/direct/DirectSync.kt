@@ -33,7 +33,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -112,6 +114,12 @@ object DirectSync {
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    /** Something has just gone to a device, or come from it. */
+    data class Passage(val device: String, val isToHere: Boolean)
+
+    private val _passages = MutableSharedFlow<Passage>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val passages: SharedFlow<Passage> = _passages.asSharedFlow()
 
     private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -435,10 +443,12 @@ object DirectSync {
                     pipe, files,
                     onReceived = { received ->
                         log.info("${received.size} files from ${peer.name}")
+                        _passages.tryEmit(Passage(peer.id, isToHere = true))
                         DeviceSync.request(app)
                         // For a third device
                         changes.tryEmit(Unit)
                     },
+                    onSent = { _passages.tryEmit(Passage(peer.id, isToHere = false)) },
                     onSettled = { met(peer.id) }
                 ).run(changes)
                 watch.cancel()

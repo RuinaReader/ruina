@@ -1,0 +1,273 @@
+/*
+ * Ruina - An open-source ebook reader
+ * Copyright (C) 2024-2026 Ruina Contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.eu.nl.syu.yareader.ui.screens.settings.sync
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import org.eu.nl.syu.yareader.LocalAppIcon
+import org.eu.nl.syu.yareader.core.animationsEnabled
+import org.eu.nl.syu.yareader.sync.direct.DirectSync
+import org.eu.nl.syu.yareader.ui.theme.Literata
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/** What two devices are to each other. */
+internal enum class Tie { Same, Behind, Disagree }
+
+/** @property note one short line below the name. */
+internal data class MappedDevice(val id: String, val name: String, val note: String, val isTablet: Boolean)
+
+/**
+ * The user's devices and how they stand to each other. Two are next to each other, three in a triangle, more in a circle.
+ * As long as nothing happens, nothing moves; when something is sent, a small book walks along the line.
+ *
+ * @param devices the first one is this device.
+ */
+@Composable
+internal fun DeviceMap(devices: List<MappedDevice>, tie: (String, String) -> Tie, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+    val line = MaterialTheme.colorScheme.primary
+    BoxWithConstraints(modifier.fillMaxWidth().height(heightFor(devices.size))) {
+        val places = remember(devices.size, maxWidth) { placesFor(devices.size, minOf(maxWidth, 460.dp), maxWidth) }
+        Canvas(Modifier.fillMaxSize()) {
+            for (a in devices.indices) for (b in a + 1 until devices.size)
+                drawTie(places[a].toPx(this), devices[a], places[b].toPx(this), devices[b], tie(devices[a].id, devices[b].id), line)
+        }
+        WalkingBook { passage ->
+            val there = devices.indexOfFirst { it.id == passage.device }
+            if (there < 0) null else if (passage.isToHere) places[there] to places[0] else places[0] to places[there]
+        }
+        devices.forEachIndexed { i, device ->
+            // In a triangle the text of the one on top would be in the way of the lines
+            val isBeside = devices.size == 3 && i == 0
+            DeviceShape(device, Modifier.offset(places[i].x - ICON / 2, places[i].y - ICON / 2).size(ICON).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { onOpen(device.id) }.semantics { contentDescription = "${device.name}, ${device.note}" })
+            DeviceText(
+                device, if (isBeside) TextAlign.Start else TextAlign.Center,
+                if (isBeside) Modifier.offset(places[i].x + ICON / 2, places[i].y - 22.dp).widthIn(max = maxWidth / 2 - ICON / 2)
+                else Modifier.offset(places[i].x - TEXT / 2, places[i].y + ICON / 2 - 2.dp).width(TEXT)
+            )
+        }
+    }
+}
+
+private val ICON = 96.dp
+private val TEXT = 136.dp
+private val GAP = 16.dp
+private val MappedDevice.size get() = if (isTablet) DpSize(66.dp, 84.dp) else DpSize(46.dp, 78.dp)
+
+private fun heightFor(count: Int): Dp = when {
+    count <= 2 -> 168.dp
+    count == 3 -> 288.dp
+    else -> 380.dp
+}
+
+private fun placesFor(count: Int, width: Dp, whole: Dp): List<DpOffset> {
+    val middle = whole / 2
+    val half = (width - TEXT) / 2
+    return when (count) {
+        1 -> listOf(DpOffset(middle, 56.dp))
+        2 -> listOf(DpOffset(middle - half, 56.dp), DpOffset(middle + half, 56.dp))
+        3 -> listOf(DpOffset(middle, 48.dp), DpOffset(middle - half, 198.dp), DpOffset(middle + half, 198.dp))
+        else -> List(count) { i ->
+            val angle = -PI / 2 + 2 * PI * i / count
+            DpOffset(middle + half * cos(angle).toFloat(), 164.dp + 116.dp * sin(angle).toFloat())
+        }
+    }
+}
+
+private fun DpOffset.toPx(scope: DrawScope) = with(scope) { Offset(x.toPx(), y.toPx()) }
+
+private fun DrawScope.drawTie(from: Offset, one: MappedDevice, to: Offset, other: MappedDevice, tie: Tie, color: Color) {
+    val length = hypot(to.x - from.x, to.y - from.y)
+    // How far the line stays away from the middle of a device, so that it begins at the same distance from every edge
+    fun edge(device: MappedDevice): Float {
+        val size = device.size
+        return length * minOf((size.width / 2 + GAP).toPx() / abs(to.x - from.x), (size.height / 2 + GAP / 4).toPx() / abs(to.y - from.y))
+    }
+    val cut = edge(one)
+    val cutThere = edge(other)
+    if (length <= cut + cutThere) return
+    fun at(distance: Float) = from + (to - from) * (distance / length)
+    val start = at(cut)
+    val end = at(length - cutThere)
+    val middle = (cut + length - cutThere) / 2
+    val width = 2.dp.toPx()
+    when (tie) {
+        Tie.Same -> drawLine(color, start, end, width, StrokeCap.Round)
+        Tie.Behind -> drawLine(color, start, end, width, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(.1f, 7.dp.toPx())))
+        Tie.Disagree -> {
+            val gap = 15.dp.toPx()
+            drawLine(color, start, at(middle - gap), width, StrokeCap.Round)
+            drawLine(color, at(middle + gap), end, width, StrokeCap.Round)
+            drawStar(at(middle), 13.dp.toPx(), color)
+        }
+    }
+}
+
+/** The one of the icon, more or less. */
+private fun DrawScope.drawStar(middle: Offset, size: Float, color: Color) = rotate(-22f, middle) {
+    val path = Path().apply {
+        moveTo(middle.x, middle.y - size * 1.25f)
+        quadraticTo(middle.x + size * .18f, middle.y - size * .18f, middle.x + size, middle.y)
+        quadraticTo(middle.x + size * .18f, middle.y + size * .18f, middle.x, middle.y + size * 1.25f)
+        quadraticTo(middle.x - size * .18f, middle.y + size * .18f, middle.x - size, middle.y)
+        quadraticTo(middle.x - size * .18f, middle.y - size * .18f, middle.x, middle.y - size * 1.25f)
+        close()
+    }
+    drawPath(path, color)
+}
+
+@Composable
+private fun DeviceShape(device: MappedDevice, modifier: Modifier) {
+    val icon = LocalAppIcon.current
+    Box(modifier, contentAlignment = Alignment.Center) {
+        val shape = RoundedCornerShape(if (device.isTablet) 9.dp else 11.dp)
+        Box(
+            Modifier
+                .size(device.size)
+                .clip(shape)
+                .background(colorResource(icon.background))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+            contentAlignment = Alignment.Center
+        ) {
+            // The drawing has the empty edge of an icon around it
+            Image(painterResource(icon.mark), contentDescription = null, modifier = Modifier.requiredSize(if (device.isTablet) 86.dp else 60.dp))
+        }
+    }
+}
+
+@Composable
+private fun DeviceText(device: MappedDevice, align: TextAlign, modifier: Modifier) {
+    // Said by the device itself
+    Column(modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(
+            device.name, Modifier.fillMaxWidth(), textAlign = align, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleSmall, fontFamily = Literata, fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            device.note, Modifier.fillMaxWidth(), textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** @param way from where to where, or null if the device isn't on the map. */
+@Composable
+private fun WalkingBook(way: (DirectSync.Passage) -> Pair<DpOffset, DpOffset>?) {
+    val context = LocalContext.current
+    val find by rememberUpdatedState(way)
+    var current by remember { mutableStateOf<Pair<DpOffset, DpOffset>?>(null) }
+    val walked = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (!animationsEnabled(context)) return@LaunchedEffect
+        DirectSync.passages.collect { passage ->
+            current = find(passage) ?: return@collect
+            walked.snapTo(0f)
+            walked.animateTo(1f, tween(WALK_MS, easing = FastOutSlowInEasing))
+            current = null
+        }
+    }
+    val (from, to) = current ?: return
+    Canvas(Modifier.fillMaxSize().padding(0.dp)) {
+        val share = walked.value
+        val start = from.toPx(this)
+        val end = to.toPx(this)
+        val steps = abs(sin(share * PI.toFloat() * STEPS))
+        val at = start + (end - start) * share + Offset(0f, -10.dp.toPx() - 6.dp.toPx() * steps)
+        // It comes out of one device and goes into the other
+        val alpha = (minOf(share, 1 - share) * 7f - .35f).coerceIn(0f, 1f)
+        drawBook(at, alpha, 5f * sin(share * PI.toFloat() * STEPS))
+    }
+}
+
+private fun DrawScope.drawBook(middle: Offset, alpha: Float, tilt: Float) = rotate(tilt, middle) {
+    val width = 18.dp.toPx()
+    val height = 24.dp.toPx()
+    translate(middle.x - width / 2, middle.y - height / 2) {
+        val round = CornerRadius(2.dp.toPx())
+        val edge = 2.dp.toPx()
+        drawRoundRect(Color(0xFF4B1F2B), Offset(edge, edge * 1.4f), Size(width, height), round, alpha = alpha)
+        drawRoundRect(Color(0xFFEFE8D8), Offset(edge * .5f, edge * .7f), Size(width, height), round, alpha = alpha)
+        drawRoundRect(Color(0xFF8B3A4A), Offset.Zero, Size(width, height), round, alpha = alpha)
+        drawRect(Color(0xFF6D2A39), Offset(width * .14f, 0f), Size(width * .07f, height), alpha = alpha)
+        for ((y, share) in listOf(.28f to .46f, .43f to .3f))
+            drawRect(Color(0xFFE9C98A), Offset(width * .36f, height * y), Size(width * share, 1.4.dp.toPx()), alpha = alpha)
+    }
+}
+
+private const val WALK_MS = 1900
+private const val STEPS = 7
