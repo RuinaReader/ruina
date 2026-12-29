@@ -268,7 +268,7 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
         val path = dbServiceAccessor.awaitCurrentBook().trim()
         val last = dbServiceAccessor.awaitRecentBooks(1).firstOrNull()?.takeUnless { it.isGhostBook || it.isEncrypted }
         val current = if (path.isEmpty()) null else dbServiceAccessor.awaitFindBooksByPathName(resolveLookupPath(path)).firstOrNull()
-        val isOnlyHere = app.settings.getString(PropNames.App.HOME_LAST_READ) == PropNames.App.LAST_READ_HERE
+        val isOnlyHere = app.settings.getString(PropNames.App.HOME_LAST_READ) == PropNames.LastRead.HERE
         if (current == null || last == null || isOnlyHere) return current ?: last?.takeIf { path.isNotEmpty() || it.lastPosition != null }
         return if (last.fileInfo.lastAccessTime > current.fileInfo.lastAccessTime) last else current
     }

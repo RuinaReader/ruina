@@ -108,7 +108,7 @@ import org.eu.nl.syu.yareader.ui.components.EmptyPage
 import org.eu.nl.syu.yareader.ui.components.HomeIncognitoButton
 import org.eu.nl.syu.yareader.ui.components.LocalSidebar
 import org.eu.nl.syu.yareader.ui.components.LocalTabTop
-import org.eu.nl.syu.yareader.ui.components.StatusBarGround
+import org.eu.nl.syu.yareader.ui.components.TabTopGround
 import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -203,7 +203,7 @@ fun HomeScreen(
                 Text(stringResource(Res.string.home_customize), modifier = Modifier.padding(start = 8.dp))
             }
         }
-        StatusBarGround { scroll.value }
+        TabTopGround { scroll.value }
         PageScrollbar(scroll)
     }
 }

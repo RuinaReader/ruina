@@ -83,7 +83,7 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookSectionTitle
 import org.eu.nl.syu.yareader.ui.components.EmptyPage
 import org.eu.nl.syu.yareader.ui.components.LocalTabTop
-import org.eu.nl.syu.yareader.ui.components.StatusBarGround
+import org.eu.nl.syu.yareader.ui.components.TabTopGround
 import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
@@ -144,7 +144,7 @@ fun AudiobooksScreen(onOpenAudiobook: (Long) -> Unit, onOpenPlayer: (Long) -> Un
                         }
                     }
                 }
-                StatusBarGround { if (grid.firstVisibleItemIndex > 0) Int.MAX_VALUE else grid.firstVisibleItemScrollOffset }
+                TabTopGround { if (grid.firstVisibleItemIndex > 0) Int.MAX_VALUE else grid.firstVisibleItemScrollOffset }
             }
         }
         PullRefreshIndicator(refreshing = isScanning && shown != null, state = refresh, modifier = Modifier.align(Alignment.TopCenter))

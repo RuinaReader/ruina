@@ -38,7 +38,7 @@ val LocalTabTop = compositionLocalOf { 0.dp }
 
 /** Hides what is pushed up behind the status bar. At the top of the page there is only the paper, which may be seen. */
 @Composable
-fun StatusBarGround(pushed: () -> Int) {
+fun TabTopGround(pushed: () -> Int) {
     val top = LocalTabTop.current
     if (top > 0.dp) Box(
         Modifier.fillMaxWidth().height(top)

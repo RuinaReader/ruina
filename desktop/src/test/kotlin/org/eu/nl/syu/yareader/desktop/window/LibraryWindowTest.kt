@@ -181,7 +181,7 @@ class LibraryWindowTest {
 
     private fun DesktopComposeUiTest.chooseFolder() {
         tap("Add books")
-        tap("Select sync folder")
+        tap("Choose your book folder")
         await("Added: 4")
         tap("Done")
         tap("Back")

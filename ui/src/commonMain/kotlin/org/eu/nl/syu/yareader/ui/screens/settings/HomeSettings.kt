@@ -75,10 +75,10 @@ fun HomeSettings(viewModel: SettingsModel, showIncognitoStrip: Boolean, onBack: 
             PartSwitch(layout, HomePart.CurrentBook, onChange = ::save)
             if (sync.isEnabled) ListPreference(
                 title = stringResource(Res.string.home_last_read),
-                currentValue = properties.getProperty(PropNames.App.HOME_LAST_READ) ?: PropNames.App.LAST_READ_ANYWHERE,
+                currentValue = properties.getProperty(PropNames.App.HOME_LAST_READ) ?: PropNames.LastRead.ANYWHERE,
                 entries = mapOf(
-                    PropNames.App.LAST_READ_ANYWHERE to stringResource(Res.string.home_last_read_anywhere),
-                    PropNames.App.LAST_READ_HERE to stringResource(Res.string.home_last_read_here)
+                    PropNames.LastRead.ANYWHERE to stringResource(Res.string.home_last_read_anywhere),
+                    PropNames.LastRead.HERE to stringResource(Res.string.home_last_read_here)
                 ),
                 enabled = layout.shows(HomePart.CurrentBook),
                 onValueChange = { viewModel.setSetting(PropNames.App.HOME_LAST_READ, it) }

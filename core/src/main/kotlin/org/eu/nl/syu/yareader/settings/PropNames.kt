@@ -26,6 +26,12 @@
 package org.eu.nl.syu.yareader.settings
 
 object PropNames {
+    /** Values of [App.HOME_LAST_READ]. */
+    object LastRead {
+        const val HERE = "here"
+        const val ANYWHERE = "all"
+    }
+
 
     // application properties
     object App {
@@ -335,10 +341,8 @@ object PropNames {
         const val AUDIOBOOKS_ENABLED = "app.audiobooks.enabled"
         const val HOME_LAYOUT = "app.home.layout"
 
-        /** Whose last book stands on Home: [LAST_READ_HERE] for that of this device, everything else for all of them. */
+        /** Whose last book stands on Home: [LastRead.HERE] for that of this device, everything else for all of them. */
         const val HOME_LAST_READ = "app.home.last.read"
-        const val LAST_READ_HERE = "here"
-        const val LAST_READ_ANYWHERE = "all"
 
         // The icon on the home screen and in the app, a code of AppIcon
         const val APP_ICON = "app.icon"
