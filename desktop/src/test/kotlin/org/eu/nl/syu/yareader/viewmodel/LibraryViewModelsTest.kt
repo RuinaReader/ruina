@@ -71,7 +71,7 @@ class LibraryViewModelsTest {
     fun start() {
         AppServices.current = services
         DeviceSync.current =
-            DeviceSync(DesktopSync(place.database, place.storage, place.sources, File(home, "memory.json")) { place.folder.root })
+            DeviceSync(DesktopSync(place.database, place.storage, place.sources, File(home, "memory.json"), place.settings) { place.folder.root })
         place.folder.write("files/a.epub", epub("Zebra", "Ann Autumn"))
         place.folder.write("files/b.epub", epub("Apple", "Bob Berry"))
         place.folder.write("files/c.epub", epub("Mango", "Ann Autumn"))

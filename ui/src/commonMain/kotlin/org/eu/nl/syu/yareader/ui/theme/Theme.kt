@@ -33,6 +33,8 @@ import com.materialkolor.palettes.TonalPalette
 import com.materialkolor.scheme.DynamicScheme
 import com.materialkolor.scheme.SchemeTonalSpot
 import com.materialkolor.scheme.Variant
+import org.eu.nl.syu.yareader.AppIcon
+import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.platform.LocalSystemIsDark
 import kotlin.math.min
@@ -201,6 +203,8 @@ fun RuinaTheme(
     themeColorCode: String = SettingsManager.ThemeColor.DYNAMIC.code,
     customSeedHex: String = "FF000000",
     bookTint: BookTint? = null,
+    appIcon: AppIcon = AppIcon.DEFAULT,
+    marbleCode: String = SettingsManager.MARBLE_APP,
     content: @Composable () -> Unit
 ) {
     val isDarkTheme = when (themeMode) {
@@ -209,19 +213,30 @@ fun RuinaTheme(
         SettingsManager.Theme.DAYNIGHT -> LocalSystemIsDark.current ?: isSystemInDarkTheme()
     }
 
-    val systemScheme = if (themeColorCode == SettingsManager.ThemeColor.DYNAMIC.code) systemColorScheme(isDarkTheme) else null
-    val colorScheme = remember(themeColorCode, customSeedHex, bookTint, isDarkTheme, systemScheme) {
-        when (themeColorCode) {
-            SettingsManager.ThemeColor.CUSTOM.code -> dynamicColorSchemeFromSeed(colorOfHex(customSeedHex) ?: Color.Black, isDarkTheme)
-            SettingsManager.ThemeColor.DEFAULT.code -> bookColorScheme(HouseTint, isDarkTheme)
-            else -> systemScheme ?: bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
+    val systemScheme = if (SettingsManager.ThemeColor.DYNAMIC.code in listOf(themeColorCode, marbleCode)) systemColorScheme(isDarkTheme) else null
+    fun schemeOf(code: String) = when (code) {
+        SettingsManager.ThemeColor.CUSTOM.code -> dynamicColorSchemeFromSeed(colorOfHex(customSeedHex) ?: Color.Black, isDarkTheme)
+        SettingsManager.ThemeColor.DEFAULT.code -> bookColorScheme(HouseTint, isDarkTheme)
+        SettingsManager.ThemeColor.ICON.code -> bookColorScheme(IconColors.of(appIcon).tint, isDarkTheme)
+        SettingsManager.ThemeColor.DYNAMIC.code -> systemScheme ?: bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
+        else -> bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
+    }
+    val colorScheme = remember(themeColorCode, customSeedHex, bookTint, appIcon, isDarkTheme, systemScheme) { schemeOf(themeColorCode) }
+    val marble = remember(colorScheme, themeColorCode, marbleCode, customSeedHex, bookTint, appIcon, systemScheme) {
+        when (val code = if (marbleCode == SettingsManager.MARBLE_APP) themeColorCode else marbleCode) {
+            SettingsManager.MARBLE_NONE -> intArrayOf()
+            SettingsManager.ThemeColor.ICON.code -> IconColors.of(appIcon).marble
+            themeColorCode -> colorScheme.marble()
+            else -> schemeOf(code).marble()
         }
     }
     SystemBarColors(colorScheme.surface, isDarkTheme)
 
     val literata = literata()
     val typography = remember(literata) { typography(literata) }
-    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme, LocalLiterata provides literata) {
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides isDarkTheme, LocalAppIcon provides appIcon, LocalMarble provides marble, LocalLiterata provides literata
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,

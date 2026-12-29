@@ -78,8 +78,9 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 - Scripts run in a sandboxed WebView; see `EXTENSIONS.md`
 - **No code for any particular DRM scheme or shop belongs in the app.** The app detects that a book
   is encrypted and asks the extensions to remove it. Extensions for a scheme or a shop are not a part of this repository
-- The app holds `android.permission.INTERNET` **only** so that an extension declaring `network` can
-  use it. Nothing in the app itself makes a request. `runtime.js` strips the browser's own
+- The app holds `android.permission.INTERNET` so that an extension declaring `network` can
+  use it, and for the direct connection to the user's other devices (`sync/direct/`), which is off until they connect one.
+  Nothing else in the app makes a request. `runtime.js` strips the browser's own
   interfaces from the page, because WebRTC ignores `blockNetworkLoads`
 - An extension must declare what it uses — `decrypts`, `fulfills`, `hosts`, `downloads` — and the
   app enforces the declaration, so never add a fallback that treats an empty list as "everything"
@@ -94,7 +95,7 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 - The drawings are in `icons_src/ruina`; `make.py` there makes all icon files of the app from them. Do not edit those by hand
 - `cover.py` there makes the cover of the opening book, `animate.py` moving banners for web pages. In the app, `RuinaBanner` draws the moving banner of the chosen icon
 - `FirstStartScene` breaks the book of the icon at the very first start. It takes the parts of the drawing by their order in the banner file of the default icon
-- Each icon has an entry in `AppIcon.kt` of `:ui` and an `activity-alias` in the manifest (`LauncherIcon.kt` of `:app`). **Never remove or rename an alias**: who has chosen it would lose the app from the home screen
+- Each icon has an entry in `AppIcon.kt` of `:ui`, colours in `IconColors.kt` there, and an `activity-alias` in the manifest (`LauncherIcon.kt` of `:app`). **Never remove or rename an alias**: who has chosen it would lose the app from the home screen
 - The alias is only changed when the user leaves the app, because Android closes an app whose alias is disabled
 
 ## Book Info Navigation
@@ -298,6 +299,8 @@ All texts are in `ui/src/commonMain/composeResources/values` and `values-ru`, no
 - An old backup never replaces the icon of a series that was chosen later. Icons whose books aren't there yet wait in a file and are tried again after each import.
 
 ## Sync between devices
+
+`sync/direct/` connects devices without another app. iroh is only used through `Carrier.kt` and is not trusted: everything goes through `SealedPipe` first, and nothing but its output may ever be given to a `Pipe`.
 
 Read "For developers" in `docs/device-sync.md` before changing anything in `sync/`, or anything that saves a whole `BookInfo` it has loaded earlier.
 

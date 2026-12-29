@@ -25,6 +25,8 @@ import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.DecryptedSources
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.settings.KeyValueStore
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.SyncPlatform
 import org.eu.nl.syu.yareader.sync.SyncStore
 
@@ -34,6 +36,7 @@ class DesktopSync(
     override val storage: BookStorage,
     override val sources: DecryptedSources,
     override val memoryFile: File,
+    private val settings: KeyValueStore,
     private val libraryFolder: () -> File?,
 ) : SyncPlatform {
 
@@ -42,6 +45,10 @@ class DesktopSync(
         get() = lines("/etc/machine-info").firstOrNull { it.startsWith("PRETTY_HOSTNAME=") }?.substringAfter('=')?.trim('"', '\'', ' ')?.ifEmpty { null }
             ?: lines("/proc/sys/kernel/hostname").firstOrNull()?.trim()?.ifEmpty { null }
             ?: "Linux"
+
+    override val kind get() = "computer"
+
+    override val icon get() = settings.getString(PropNames.App.APP_ICON)?.ifEmpty { null }
 
     private fun lines(file: String): List<String> = try {
         File(file).readLines()

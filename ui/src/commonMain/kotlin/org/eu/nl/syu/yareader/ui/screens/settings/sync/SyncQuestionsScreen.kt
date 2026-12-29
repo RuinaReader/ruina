@@ -75,7 +75,7 @@ fun SyncQuestionsScreen(showIncognitoStrip: Boolean, onBack: () -> Unit) {
         showIncognitoStrip = showIncognitoStrip,
         bar = if (state.questions.isEmpty()) null else {
             {
-                ChapterActions(stringResource(Res.string.sync_questions_apply), onAction = {
+                ChapterActions(pluralStringResource(Res.plurals.sync_questions_apply, state.questions.size), onAction = {
                     DeviceSync.current.answerAll(state.questions.associate { it.fingerprint to choiceFor(it) })
                     onBack()
                 }, onCancel = onBack)
@@ -202,6 +202,33 @@ fun placeText(place: Place): String {
     return place.chapter?.let { "$percent · $it" } ?: percent
 }
 
+/** "3 books don't match", and which. */
+@Composable
+fun questionsText(questions: List<DeviceSync.Question>): Pair<String, String> =
+    pluralStringResource(Res.plurals.sync_questions_waiting, questions.size, questions.size) to questions.mapNotNull { it.title }.joinToString(", ")
+
+/** What a book has here and elsewhere, in one line. */
+@Composable
+fun differenceText(question: DeviceSync.Question): String {
+    val here = question.versions.firstOrNull { it.isHere }
+    val there = question.versions.firstOrNull { !it.isHere } ?: return stringResource(Res.string.sync_questions_open)
+    if (SyncQuestionField.Removed in question.fields) return stringResource(Res.string.sync_question_removed, there.deviceName)
+    if (here != null && SyncQuestionField.Position in question.fields) {
+        // Pages can only be compared if the book has the same number of them on both
+        val page = here.book.position.value?.pageCounter?.split('/')
+        val pageThere = there.book.position.value?.pageCounter?.split('/')
+        if (page?.size == 2 && pageThere?.size == 2 && page[1] == pageThere[1] && page[0] != pageThere[0])
+            return stringResource(Res.string.sync_difference_pages, page[0].trim(), pageThere[0].trim(), there.deviceName)
+    }
+    fun percent(book: BookState) = ((book.position.value?.percent ?: 0) + 50) / 100
+    if (here != null && SyncQuestionField.Position in question.fields && percent(here.book) != percent(there.book))
+        return stringResource(
+            Res.string.sync_difference, stringResource(Res.string.sync_percent, percent(here.book)),
+            stringResource(Res.string.sync_percent, percent(there.book)), there.deviceName
+        )
+    return stringResource(Res.string.sync_difference_other, there.deviceName)
+}
+
 /** Leads to the questions, from where the user looks first. */
 @Composable
 fun SyncQuestionsNotice(onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -211,12 +238,14 @@ fun SyncQuestionsNotice(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer
     ) {
         Column(modifier = Modifier.clickable(role = Role.Button, onClick = onOpen).padding(horizontal = 18.dp, vertical = 14.dp)) {
-            Text(text = pluralStringResource(Res.plurals.sync_questions_waiting, count, count), style = MaterialTheme.typography.titleMedium)
-            Text(text = stringResource(Res.string.sync_questions_open), style = MaterialTheme.typography.bodyMedium)
+            val (title, text) = if (count > 1) questionsText(state.questions)
+            else (state.questions[0].title ?: stringResource(Res.string.untitled)) to differenceText(state.questions[0])
+            Text(text = title, style = MaterialTheme.typography.titleMedium, fontFamily = Literata, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text = text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

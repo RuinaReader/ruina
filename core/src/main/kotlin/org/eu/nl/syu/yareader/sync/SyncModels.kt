@@ -91,10 +91,22 @@ data class BookState(
     /** Start and duration; [DELETED] for one that has been deleted. */
     val sessions: Map<Long, Long> = emptyMap(),
     /** Whether the user has removed the book from the library. */
-    val removed: Stamped<Boolean> = Stamped(false)
+    val removed: Stamped<Boolean> = Stamped(false),
+    /** The user has picked the book, to be on all devices. */
+    val chosen: Stamped<Boolean> = Stamped(false),
+    /**
+     * The devices that shall delete the book as well. They are named one by one: a device that is connected later has the
+     * book for a reason of its own.
+     */
+    val deleteFrom: Stamped<Set<String>> = Stamped(emptySet())
 ) {
     val totalReadingTime: Long
         get() = readingTime.values.sumOf { it.duration }.coerceAtLeast(0L)
+
+    /** It was never read or changed, or only its removal is known. */
+    val isBlank: Boolean
+        get() = position.value == null && marks.isEmpty() && readingTime.isEmpty() && about.versions.isEmpty() &&
+            status.versions.isEmpty() && rating.versions.isEmpty()
 
     companion object {
         const val DELETED = -1L
@@ -118,6 +130,12 @@ data class DeviceState(
     val device: String,
     val name: String,
     val updatedAt: Long = 0L,
+    /** Grows with each time the file is written. Not there in files of versions up to 624. */
+    val revision: Long = 0L,
+    /** What to draw for it: "phone" or "tablet". */
+    val kind: String? = null,
+    /** The code of the app icon that is chosen there. */
+    val icon: String? = null,
     /** By fingerprint. */
     val books: Map<String, BookState> = emptyMap(),
     /** The icons of series, by name; null for one that has been taken away. */

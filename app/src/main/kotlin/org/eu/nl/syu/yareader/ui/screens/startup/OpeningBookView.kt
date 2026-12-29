@@ -29,6 +29,8 @@ import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.DrawableRes
@@ -80,8 +82,18 @@ internal class OpeningBookView(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
 
-    /** The screen behind the book is ready to be seen. */
-    fun reveal() {
+    // What was done to the picture of the page, as long as the page itself isn't there
+    private val touches = ArrayList<MotionEvent>()
+    private var isPageTouched = false
+    private var passesTouchOn = false
+
+    /**
+     * The screen behind the book is ready to be seen.
+     *
+     * @param isSamePage it is the page that the picture shows, so what was done to that can be done there.
+     */
+    fun reveal(isSamePage: Boolean = false) {
+        passesTouchOn = isSamePage
         if (signals.ready) return
         if (background == null) {
             signals.ready = true
@@ -193,8 +205,43 @@ internal class OpeningBookView(
 
     private fun finish() {
         if (parent == null) return
+        val window = rootView
+        val touch = if (passesTouchOn && !isPageTouched) touches.toList() else emptyList()
         remove()
         onFinished()
+        if (touch.isNotEmpty()) window.post { passOn(touch, window) }
+    }
+
+    /** Repeats a tap or a swipe on the page, all at once, so that nothing else can come between. */
+    private fun passOn(touch: List<MotionEvent>, window: View) {
+        val later = SystemClock.uptimeMillis() - touch.last().eventTime
+        for (event in touch) {
+            val copy = MotionEvent.obtain(event.downTime + later, event.eventTime + later, event.action, event.x, event.y, event.metaState)
+            copy.source = event.source
+            window.dispatchTouchEvent(copy)
+            copy.recycle()
+        }
+    }
+
+    /** Only the last one counts: who taps again and again wants to go on, and not five pages further. */
+    private fun remember(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touches.clear()
+                isPageTouched = signals.showsPage
+            }
+            // Two fingers, or a long press, are about something on the page that is not there yet
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                touches.clear()
+                isPageTouched = false
+            }
+        }
+        if (!isPageTouched) return
+        touches += MotionEvent.obtain(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            isPageTouched = false
+            if (event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout()) touches.clear() else signals.hasWaitingTouch = true
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -202,6 +249,7 @@ internal class OpeningBookView(
         // The screen behind is in view already: it gets the touches
         if (signals.leaving && event.actionMasked == MotionEvent.ACTION_DOWN) return false
         if (event.actionMasked == MotionEvent.ACTION_DOWN) signals.skip = true
+        remember(event)
         return true
     }
 

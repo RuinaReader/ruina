@@ -31,6 +31,8 @@ import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.library.decryptedSources
 import org.eu.nl.syu.yareader.library.uri
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.sync.direct.AndroidDirect
 
 /** @param onRemoved tells the screens to forget what they keep about books that another device has removed */
 class AndroidSync(private val app: Context, private val onRemoved: suspend (LibraryAccess, Collection<BookInfo>) -> Unit) : SyncPlatform {
@@ -43,6 +45,12 @@ class AndroidSync(private val app: Context, private val onRemoved: suspend (Libr
 
     override val storage get() = app.bookStorage
     override val sources get() = decryptedSources(app)
+
+    override val direct = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) AndroidDirect(app) else null
+
+    override val kind get() = if (app.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"
+
+    override val icon get() = app.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(PropNames.App.APP_ICON, null)?.ifEmpty { null }
 
     override fun openStore(): SyncStore? = SyncFolder.uri(app)?.let { openSyncStore(app, it) }
 

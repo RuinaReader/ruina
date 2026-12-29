@@ -52,6 +52,7 @@ import org.eu.nl.syu.yareader.library.ImportListener
 import org.eu.nl.syu.yareader.library.PlainFolder
 import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
+import org.eu.nl.syu.yareader.library.Trash
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.DeviceSync
 
@@ -69,10 +70,12 @@ class DesktopProgram private constructor(
     /** The folder that the user has chosen, null if there is none. */
     val libraryFolder: File? get() = settings.getString(PropNames.App.SYNC_DIR)?.ifEmpty { null }?.let(::File)
 
-    val storage = BookStorage(folders.books, library = { libraryFolder?.let(::PlainFolder) })
+    val storage = BookStorage(
+        folders.books, library = { libraryFolder?.let(::PlainFolder) }, trash = Trash(File(folders.state, "trash.json"), settings)
+    )
     private val sources = DecryptedSources(JsonFileStore.open(File(folders.state, "decrypted-sources.json")))
     val screen = DesktopScreen(ScreenScale.read())
-    val sync = DeviceSync(DesktopSync(library, storage, sources, File(folders.state, "sync/memory.json")) { libraryFolder })
+    val sync = DeviceSync(DesktopSync(library, storage, sources, File(folders.state, "sync/memory.json"), settings) { libraryFolder })
 
     val backup = Backup(library, settings, DesktopBackupDevice(screen), sync, File(folders.state, "series-icons.json"))
 

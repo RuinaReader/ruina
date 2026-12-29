@@ -112,8 +112,9 @@ internal class StartupOpening private constructor(
         signals.loaded = max(signals.loaded, percent / 100f)
     }
 
-    fun reveal() {
-        view?.reveal()
+    /** @param isSamePage the reader shows the page that the book was opened at: a tap on its picture counts there. */
+    fun reveal(isSamePage: Boolean = false) {
+        view?.reveal(isSamePage)
     }
 
     /** Without an ending: there is something the reader has to see now, or the screen is going away. */

@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- It is only used on Android 8 and newer, see DirectSync.isPossible -->
+    <uses-sdk tools:overrideLibrary="computer.iroh.android" />
 
     <supports-screens
         android:anyDensity="true"
@@ -9,8 +13,15 @@
         android:smallScreens="true"
         android:xlargeScreens="true" />
 
-    <!-- Only for extensions that declare the permission "network" in their manifest.json. The app itself makes no requests -->
+    <!-- For extensions that declare the permission "network" in their manifest.json, and for the direct connection to the
+         user's other devices, if it is switched on. Nothing else goes online -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To find other devices in the same network -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Asked for when the code of another device is scanned -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- For audiobooks while the screen is off -->

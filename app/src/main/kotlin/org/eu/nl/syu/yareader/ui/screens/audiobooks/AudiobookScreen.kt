@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.playback.AudioPlayer
@@ -192,6 +194,7 @@ fun AudiobookScreen(
             }
             if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
+            IncognitoButton(Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = side - 8.dp, top = 8.dp))
         }
     }
 }

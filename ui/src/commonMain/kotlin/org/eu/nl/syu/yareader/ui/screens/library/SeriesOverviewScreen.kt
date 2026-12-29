@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.image.BookCovers
+import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.BookInfo.Companion.formatAuthors
 import org.eu.nl.syu.yareader.models.SeriesIcon
@@ -190,18 +191,19 @@ fun SeriesOverviewScreen(
             }
             if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
-            if (books.isNotEmpty()) {
-                SeriesMenu(
-                    onAction,
-                    Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = side - 8.dp, top = 8.dp)
-                )
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = side - 8.dp, top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IncognitoButton()
+                if (books.isNotEmpty()) SeriesMenu(onAction)
             }
         }
     }
 }
 
 @Composable
-private fun SeriesMenu(onAction: (SeriesAction) -> Unit, modifier: Modifier) {
+private fun SeriesMenu(onAction: (SeriesAction) -> Unit, modifier: Modifier = Modifier) {
     var isOpen by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
         CoverButton(Icons.Filled.MoreVert, stringResource(Res.string.more), { isOpen = true })

@@ -61,11 +61,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
@@ -136,6 +138,7 @@ import org.eu.nl.syu.yareader.navigation.LibraryReturnTarget
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.navigation.NavigationCoordinator
 import org.eu.nl.syu.yareader.navigation.ReaderStartupMode
+import org.eu.nl.syu.yareader.ui.components.book.ribbonScale
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.NoFileException
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
@@ -158,6 +161,7 @@ import org.eu.nl.syu.yareader.ui.AppScreens
 import org.eu.nl.syu.yareader.ui.AppWindow
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.ui.components.MessageDialog
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.ui.components.book.BookPlaces
@@ -495,6 +499,7 @@ open class LibraryActivity : AppCompatActivity() {
 
         // The theme takes its colours from here
         val lastBook = LastBookSnapshot.read(this)
+        ribbonScale = SettingsManager.BookmarkWidth.fromCode(mSettingsManager?.properties?.getProperty(PropNames.App.BOOKMARK_WIDTH)).scale
         // Not after a rotation or when the system brings the app back: that is no new start
         if (savedInstanceState == null) {
             mStartupOpening = when {
@@ -696,6 +701,11 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
 
+            fun setIncognito(isOn: Boolean) {
+                viewModel.setIncognitoMode(isOn)
+                // This activity keeps a copy of the settings and writes all of them when one changes
+                mSettingsManager?.reloadSettings(true)
+            }
             val bookTint by LastBookSnapshot.tint.collectAsState()
             val statusItems = AppStatusBarCoordinator.items.collectAsState()
             val screens = remember(navController) {
@@ -717,6 +727,7 @@ open class LibraryActivity : AppCompatActivity() {
                     startDestination = startDestination,
                     settings = settings.value,
                     bookTint = bookTint,
+                    onSetIncognito = ::setIncognito,
                     overlays = {
                         // It can be asked for from anywhere, also from outside of the screens
                         val missingBook by libraryViewModel.missingBook.collectAsState()
@@ -951,6 +962,7 @@ open class LibraryActivity : AppCompatActivity() {
         libraryViewModel.requestLibraryRefresh()
         settingsViewModel.onAppShown()
         DeviceSync.current.check()
+        DeviceSync.current.direct.onShown()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1907,8 +1919,9 @@ open class LibraryActivity : AppCompatActivity() {
             if (lastBook != null && lastBook.path != readerRoute?.filePath) {
                 LastBookSnapshot.clear(this@LibraryActivity)
             }
-            if (readerRoute != null && !readerViewModel.bookLoadingState.value.isFailed) awaitPageDrawn() else awaitFrame()
-            mStartupOpening?.reveal()
+            val isBookShown = readerRoute != null && !readerViewModel.bookLoadingState.value.isFailed
+            if (isBookShown) awaitPageDrawn() else awaitFrame()
+            mStartupOpening?.reveal(isSamePage = isBookShown && lastBook != null && lastBook.path == readerRoute?.filePath)
             mStartupSettled.value = true
         }
         // A picture of a book that was just opened, in case the app never gets to say goodbye
@@ -2109,6 +2122,7 @@ open class LibraryActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        DeviceSync.current.direct.onHidden()
         if (!isChangingConfigurations && isLeft()) mAppIcon?.showOnHomeScreen(this)
     }
 

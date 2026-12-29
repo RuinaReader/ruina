@@ -59,6 +59,10 @@ actual fun EscapeHandler(enabled: Boolean, onEscape: () -> Unit) = Unit
 actual fun sheetProperties(hasLightBars: Boolean) =
     ModalBottomSheetProperties(isAppearanceLightStatusBars = hasLightBars, isAppearanceLightNavigationBars = hasLightBars)
 
+/** While a book is open, the system bars have the colour of its page. */
+internal var isPageBehindBars = false
+    private set
+
 @Suppress("DEPRECATION")
 @Composable
 actual fun SystemBars(color: Color, colorAfterwards: Color) {
@@ -72,8 +76,12 @@ actual fun SystemBars(color: Color, colorAfterwards: Color) {
             controller?.isAppearanceLightStatusBars = color.luminance() > .5f
             controller?.isAppearanceLightNavigationBars = color.luminance() > .5f
         }
+        isPageBehindBars = true
         paint(color)
-        onDispose { paint(colorAfterwards) }
+        onDispose {
+            isPageBehindBars = false
+            paint(colorAfterwards)
+        }
     }
 }
 

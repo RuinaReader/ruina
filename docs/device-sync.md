@@ -13,7 +13,7 @@ Ruina doesn't go online. Another app keeps one folder the same on all devices, a
 
 Any app that keeps folders the same can do this. This guide uses [Syncthing](https://syncthing.net), which has no server in between: the files go straight from one device to another. Two devices therefore have to be switched on and connected at the same time for a while. A computer that is often on makes this easier, because it passes changes on.
 
-Sync without a second app is planned: see the [plan](sync-plan.md).
+Ruina can also connect your devices directly, without another app: *Settings → Your devices*.
 
 ## Setting it up
 
@@ -59,7 +59,9 @@ The other devices show up on the same page, usually within a minute.
 
 **Icons of series:** if you choose different ones on two devices, the later choice counts everywhere. An icon that is the cover of a book shows up once that book has arrived.
 
-**Deleting a book** also deletes its file on the other devices. If you have read it there, you are asked whether to keep your place and notes.
+**Deleting a book:** Ruina asks whether to delete it only on this device or on all of them. A book deleted only here isn't sent here again, unless you get it back yourself. Deleted books can be restored for 30 days under *Your devices → Options → Deleted books*, where you can also choose another time. If Syncthing shares the folder, the file always disappears from the other devices too; if you have read the book there, you are asked whether to keep your place and notes.
+
+**Choosing the books** (direct connection): *Options → Sync books* sends all books on any network, all of them on Wi-Fi only, or only the ones you pick. For the last one, hold a book in the library and tap **Sync**. Tap a device under *Your devices* to get books that are only there.
 
 ## If something doesn't arrive
 
@@ -86,8 +88,21 @@ The code is in the package `sync`, in `:core` what both apps share and in `:app`
 | `SyncStore.kt` | Access to the shared folder |
 | `AndroidSync.kt`, `AndroidSyncStore.kt` | In `:app`: `SyncPlatform` for Android, and a folder that Android's file picker has given |
 | `DesktopSync.kt` | In `:desktop`: `SyncPlatform` for Linux |
+| `SharedBooks.kt` | Which book files are offered to and wanted from other devices, and what has arrived of them |
 
-New books are noticed by `library/SyncFolderWatcher.kt`.
+New books are noticed by `library/SyncFolderWatcher.kt` of `:app` and by `LibraryImports` of `:desktop`. Deleted ones go to `library/Trash.kt`, which only ever deletes files that are on its own list.
+
+The direct connection, without another app, is in `sync/direct/`:
+
+| File | What it does |
+|---|---|
+| `Carrier.kt`, `IrohCarrier.kt` | Bring two devices together and carry bytes. They are not trusted and can be replaced |
+| `DirectPlatform.kt` | What it needs from the app it runs in, such as finding devices in the same network without a server. `AndroidDirect.kt` and `AndroidNearby.kt` in `:app` do that on Android |
+| `SealedPipe.kt` | Our own encryption: Noise, pattern NN with a secret both sides know |
+| `PairingCode.kt`, `Pairing.kt` | The QR code, and how two devices get to know each other |
+| `PeerTalk.kt` | What two connected devices say to each other |
+| `ReceivedFiles.kt` | The files that arrived, kept outside of the shared folder, and the newest version of each |
+| `DirectSync.kt` | Starts, stops and connects all of this |
 
 What has to stay true:
 
@@ -97,7 +112,8 @@ What has to stay true:
 - **A saved file must be noticed.** On newer versions of Android a program that watches the folder isn't told when a file is replaced. `FileStore.write` therefore writes the last byte once more; without that, Syncthing finds the change up to an hour later.
 - **A book in use is left alone.** The reader and the edit page save the whole book as they know it and would overwrite changes. They take `DeviceSync.current.hold()` and give it back when they have saved. Any new code that keeps a `BookInfo` and saves it later has to do the same. A change of many books directly in the database, like renaming a series, or of the icon of a series goes into `DeviceSync.current.holdingAll()`.
 - **Never publish a deletion because something couldn't be read.** A missing book or an empty history means "unknown". Only an explicit removal by the user counts as one. In the same way a series without a row in `series_cover` says nothing about its icon; going back to the default icon is a row of its own. An icon whose book or picture hasn't arrived is remembered as pending (`IconMemory.shown` differs from `shared`).
+- **A deletion names the devices it is for** (`BookState.deleteFrom`). A device that isn't named keeps the book, and one that has removed it doesn't take it from anybody until a later version says that it is back, or the user asks for it.
 - **What is remembered about other devices stays out of backups**: in `noBackupFilesDir`, on Linux in the state folder (`~/.local/state/ruina/sync`). With a restored backup, two devices would have the same id.
 - **Raise `DeviceState.FORMAT`** only if an older app would misunderstand the file. Unknown fields are ignored, so new optional ones don't need it.
 
-The tests of the rules are `SyncMergeTest`, `SeriesIconRulesTest`, `HoldTest` and `SyncStoreTest`. `TwoDevicesTest` in `:desktop` lets two devices with real libraries share a folder. For what only Android does, test with two emulators and a folder that is copied between them, and with a release build as well: it strips unused code.
+The tests of the rules are `SyncMergeTest`, `BookDeliveryTest`, `DirectTest`, `SeriesIconRulesTest`, `HoldTest` and `SyncStoreTest`. `TwoDevicesTest` in `:desktop` lets two devices with real libraries share a folder. For what only Android does, test with two emulators and a folder that is copied between them, and with a release build as well: it strips unused code.

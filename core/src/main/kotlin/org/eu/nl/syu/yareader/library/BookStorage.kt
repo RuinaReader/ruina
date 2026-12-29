@@ -59,6 +59,9 @@ class LibraryScan(val books: List<FolderEntry>, val isComplete: Boolean, val isS
     val isConclusive: Boolean get() = isComplete && !isStopped && books.isNotEmpty()
 }
 
+/** To notice when a file has changed. */
+data class FileStamp(val modifiedAt: Long, val size: Long)
+
 /** @property fingerprint as the engine would write it. Only if the file is an archive, the book in it has another one. */
 class PreparedCopy internal constructor(val file: File, val fingerprint: String)
 
@@ -69,12 +72,14 @@ class PreparedCopy internal constructor(val file: File, val fingerprint: String)
  * @param library the folder of the user, null if none has been chosen.
  * @param outside opens what another app has given, where there is such a thing.
  * @param mayLookAt whether the app is allowed to know which files are there, outside of its own folder.
+ * @property trash remembers which books are in the folder of the deleted ones.
  */
 class BookStorage(
     private val ownFolder: File,
     private val library: () -> FolderAccess?,
     private val outside: ((address: String) -> BookHandle)? = null,
     private val mayLookAt: (File) -> Boolean = { true },
+    val trash: Trash? = null,
 ) {
     sealed interface Target {
         /** The app's own folder: for copied, opened and decrypted books. */
@@ -83,6 +88,9 @@ class BookStorage(
         /** The folder for books in the library folder, or [folder] in it. */
         data class Library(val folder: String = "") : Target
     }
+
+    /** Whether there is a folder of the user, with one for books in it. */
+    val hasLibrary: Boolean get() = library()?.hasFolder(SyncFolder.BOOKS) == true
 
     fun find(address: BookAddress): FileState = when (val place = address.place) {
         is Place.InLibrary -> library()?.let { findInLibrary(it, place.path) } ?: FileState.NO_ACCESS
@@ -113,6 +121,18 @@ class BookStorage(
             FileState.NO_ACCESS -> OpenResult.NoAccess
             FileState.FOUND -> OpenResult.Failed(e)
         }
+    }
+
+    /** @return null if no such file is in the library folder, or that can't be told. */
+    fun stampOf(address: BookAddress): FileStamp? {
+        val path = (address.place as? Place.InLibrary)?.path ?: return null
+        val folder = library() ?: return null
+        for (candidate in candidates(path)) {
+            folder.localFile(candidate)?.takeIf { it.isFile && it.canRead() }?.let { return FileStamp(it.lastModified(), it.length()) }
+            val entry = folder.list(candidate.substringBeforeLast('/', ""))?.firstOrNull { it.path == candidate && !it.isFolder } ?: continue
+            return entry.size?.let { FileStamp(entry.modifiedAt ?: 0L, it) }
+        }
+        return null
     }
 
     /** For those who read once and don't care why that isn't possible. */
@@ -183,9 +203,11 @@ class BookStorage(
     /**
      * Takes the file of a book out of the library. From the library folder it goes to the folder "removed", where the user
      * can find it; the app's own copies are really deleted, since nobody else could ever do that.
+     *
+     * @param title of the book, for the list of deleted ones
      */
-    fun delete(address: BookAddress): DeleteResult = when (val place = address.place) {
-        is Place.InLibrary -> removeFromLibrary(place.path)
+    fun delete(address: BookAddress, title: String? = null): DeleteResult = when (val place = address.place) {
+        is Place.InLibrary -> removeFromLibrary(place.path, title)
         is Place.OnDevice -> {
             val file = File(place.path)
             val own = ownPath(file)
@@ -193,14 +215,14 @@ class BookStorage(
             val inLibrary = if (own == null) addressOf(file).place as? Place.InLibrary else null
             when {
                 own != null -> if (!file.exists() || PlainFolder(ownFolder).delete(own)) DeleteResult.DONE else DeleteResult.FAILED
-                inLibrary?.path?.startsWith("${SyncFolder.BOOKS}/") == true -> removeFromLibrary(inLibrary.path)
+                inLibrary?.path?.startsWith("${SyncFolder.BOOKS}/") == true -> removeFromLibrary(inLibrary.path, title)
                 else -> DeleteResult.LEFT_ALONE
             }
         }
         is Place.FromOutside, is Place.Nowhere -> DeleteResult.LEFT_ALONE
     }
 
-    private fun removeFromLibrary(path: String): DeleteResult {
+    private fun removeFromLibrary(path: String, title: String?): DeleteResult {
         val folder = library() ?: return DeleteResult.FAILED
         return when (findInLibrary(folder, path)) {
             // That is what was wanted
@@ -208,12 +230,26 @@ class BookStorage(
             FileState.NO_ACCESS -> DeleteResult.FAILED
             FileState.FOUND -> {
                 val found = candidates(path).first { folder.find(it) != FileState.NOT_THERE }
+                val size = stampOf(BookAddress.inLibrary(found))?.size ?: 0L
                 val name = folder.move(found, SyncFolder.REMOVED, found.substringAfterLast('/'))
                 if (name != null) log.info("'$found' is '${SyncFolder.REMOVED}/$name' now") else log.error("cannot move '$found' to '${SyncFolder.REMOVED}'")
+                if (name != null) trash?.add(name, found.removePrefix("${SyncFolder.BOOKS}/"), title, size)
                 if (name != null) DeleteResult.DONE else DeleteResult.FAILED
             }
         }
     }
+
+    /** Whether a book of the [trash] is still there. */
+    internal fun findDeleted(name: String): FileState = library()?.find("${SyncFolder.REMOVED}/$name") ?: FileState.NO_ACCESS
+
+    /** Puts a deleted book back to [path], or beside it if there is another one by now. It still has to be added to the library. */
+    internal fun bringBack(name: String, path: String): Boolean {
+        val folder = library()?.takeIf { it.hasFolder(SyncFolder.BOOKS) } ?: return false
+        val target = libraryPath(Target.Library(path.substringBeforeLast('/', "")))
+        return folder.move("${SyncFolder.REMOVED}/$name", target, path.substringAfterLast('/')) != null
+    }
+
+    internal fun deleteForGood(name: String): Boolean = library()?.delete("${SyncFolder.REMOVED}/$name") == true
 
     /** Really deletes a file that [add] has just made, if it can't be used. Nothing goes to "removed". */
     fun undoAdd(address: BookAddress) {

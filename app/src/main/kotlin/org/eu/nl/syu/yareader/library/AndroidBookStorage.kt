@@ -23,6 +23,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
 import org.eu.nl.syu.yareader.core.AndroidUtils
+import org.eu.nl.syu.yareader.settings.PreferencesStore
 
 /** The files of the books on Android. */
 val Context.bookStorage: BookStorage get() = bookStorageWith { SyncFolder.uri(it) }
@@ -40,8 +41,17 @@ private fun Context.bookStorageWith(folder: (Context) -> Uri?): BookStorage {
             OpenDocument(context.contentResolver, uri, nameOf(context, uri))
         },
         mayLookAt = { file -> isOfTheApp(context, file) || AndroidUtils.checkStoragePermissions(context) },
+        trash = trash(context),
     )
 }
+
+@Volatile
+private var trash: Trash? = null
+
+private fun trash(context: Context): Trash = trash
+    ?: synchronized(TrashLock) { trash ?: Trash(File(context.noBackupFilesDir, "trash.json"), PreferencesStore(context, "settings")).also { trash = it } }
+
+private object TrashLock
 
 /** By its path, if the app may write there: then a file is moved without a copy. That is not so on a card before Android 11. */
 internal fun folderAt(context: Context, uri: Uri): FolderAccess {

@@ -39,7 +39,9 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.image.MemoryCache
+import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
+import org.eu.nl.syu.yareader.ui.theme.gray
 
 /** The papers of the last few books. */
 private object Endpapers {
@@ -63,8 +65,10 @@ fun Endpaper(
     modifier: Modifier = Modifier,
     strength: Float = if (LocalIsDarkTheme.current) .5f else .75f
 ) {
-    val paper by produceState(colors?.let { Endpapers.cached(it) }, colors, seed) {
-        value = colors?.let { Endpapers.load(it, seed) }
+    val isGray = LocalIncognito.current.let { it.isOn && it.isGray }
+    val inks = remember(colors, isGray) { colors?.takeIf { it.isNotEmpty() }?.let { if (isGray) it.gray() else it } }
+    val paper by produceState(inks?.let { Endpapers.cached(it) }, inks, seed) {
+        value = inks?.let { Endpapers.load(it, seed) }
     }
     val shown = remember { Animatable(if (paper == null) 0f else 1f) }
     LaunchedEffect(paper != null) { if (paper != null) shown.animateTo(1f, tween(600)) }

@@ -528,6 +528,7 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
     fun deleteBooks(
         books: Collection<BookInfo>,
         saveBookInfo: Boolean,
+        isEverywhere: Boolean = false,
         onComplete: (DeleteBooksResult) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -535,7 +536,7 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
             val moveFailed = ArrayList<BookInfo>()
             val deleteFailed = ArrayList<BookInfo>()
             for (book in books) {
-                when (book.fileInfo.address?.let(app.storage::delete)) {
+                when (book.fileInfo.address?.let { app.storage.delete(it, book.title) }) {
                     // A linked file stays, only the library forgets it
                     DeleteResult.DONE, DeleteResult.LEFT_ALONE, null -> deletedBooks.add(book)
                     DeleteResult.FAILED -> moveFailed.add(book)
@@ -563,7 +564,7 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
             viewModelScope.launch {
                 // Whoever still has one of them to save, the reader or an exchange with other devices, would bring it back
                 val result = DeviceSync.current.holdingAll { dbServiceAccessor.awaitRemoveMultipleBookInfo(deletedBooks) }
-                forgetBooks(deletedBooks)
+                forgetBooks(deletedBooks, isEverywhere)
                 val infoDeleteFailed = ArrayList<BookInfo>()
                 result.forEach { (book, removed) ->
                     if (!removed) {
@@ -627,10 +628,10 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
         changeSeries(onComplete) { dbServiceAccessor.awaitSaveSeriesIcon(name, bookId, picture, System.currentTimeMillis()) }
 
     /** What is kept about books apart from their records. */
-    private suspend fun forgetBooks(books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
+    private suspend fun forgetBooks(books: Collection<BookInfo>, isEverywhere: Boolean = false) = withContext(Dispatchers.IO) {
         app.forget(books)
         app.seriesSuggestions.forget(books)
-        DeviceSync.current.onBooksRemoved(books)
+        DeviceSync.current.onBooksRemoved(books, isEverywhere)
         books.forEach { BookOverviewCache.forget(dbServiceAccessor, it) }
     }
 

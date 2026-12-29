@@ -161,9 +161,23 @@ class SettingsManager(
     enum class ThemeColor(val code: String) {
         /** From the cover of the book that is being read */
         BOOK("book"),
+
+        /** From the icon of the app */
+        ICON("icon"),
         DYNAMIC("dynamic"),
         DEFAULT("default"),
         CUSTOM("custom")
+    }
+
+    /** @property scale compared to the normal width. */
+    enum class BookmarkWidth(val code: String, val scale: Float) {
+        THIN("thin", .7f),
+        NORMAL("normal", 1f),
+        WIDE("wide", 1.45f);
+
+        companion object {
+            fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: NORMAL
+        }
     }
 
     enum class OpeningAnimation(val code: String) {
@@ -265,7 +279,10 @@ class SettingsManager(
     }
 
     private fun loadSettings() {
+        val isNew = store.all.isEmpty()
         migrate(store)
+        // Only who is new begins with the colours of the icon; nobody else finds the app in other colours
+        if (isNew) store.change(PropNames.App.THEME_COLOR to ThemeColor.ICON.code)
         val saved = SRProperties().apply { store.all.forEach { (key, value) -> setProperty(key, value?.toString() ?: "") } }
         val statusBar = StatusBarLayout.fromSwitches { key -> if (saved.containsKey(key)) saved.getBool(key, true) else null }
         store.change((ReadingDefaults.forScreen(screen) + statusBar.toProperties()).filterKeys { it !in store })
@@ -380,6 +397,8 @@ class SettingsManager(
         val MAIN = mapOf(
             PropNames.App.THEME to Theme.DAYNIGHT.name,
             PropNames.App.THEME_COLOR to ThemeColor.BOOK.code,
+            PropNames.App.BOOKMARK_WIDTH to BookmarkWidth.NORMAL.code,
+            PropNames.App.MARBLE to MARBLE_APP,
             PropNames.App.OPENING_ANIMATION to OpeningAnimation.ALL.code,
             PropNames.App.APP_ICON to "midnight",
             PropNames.App.CUSTOM_SEED_COLOR to "FF000000",
@@ -407,6 +426,9 @@ class SettingsManager(
             PropNames.App.LOGGING_FILE_ENABLED to "0",
             PropNames.App.NIGHT_MODE to "0",
             PropNames.App.INCOGNITO_MODE to "0",
+            PropNames.App.INCOGNITO_EYE_EVERYWHERE to "1",
+            PropNames.App.INCOGNITO_EYE_ALWAYS to "0",
+            PropNames.App.INCOGNITO_GRAY to "1",
             PropNames.App.DICTIONARY to "GoogleTranslate",
             PropNames.App.STARTUP_ACTION to "0",
             PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF to "-1",
@@ -598,6 +620,10 @@ class SettingsManager(
             }
             ReadingDefaults.updateSpacing(store)
         }
+
+        /** The marbled paper has the colours of the app */
+        const val MARBLE_APP = "app"
+        const val MARBLE_NONE = "none"
 
         val INTERNAL_BACKGROUNDS: Array<PageBackgroundInfo> = arrayOf(
             PageBackgroundInfo("bg_paper2", resource = "backgrounds/bg_paper2.jpg"),

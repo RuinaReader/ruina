@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import org.eu.nl.syu.yareader.ui.platform.isPageBehindBars
 
 @Composable
 internal actual fun systemColorScheme(isDark: Boolean): ColorScheme? {
@@ -43,10 +44,19 @@ internal actual fun systemColorScheme(isDark: Boolean): ColorScheme? {
 internal actual fun SystemBarColors(ground: Color, isDark: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
+    val color = ground.toArgb()
+    val last = remember { intArrayOf(color) }
+    @Suppress("DEPRECATION")
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
-        @Suppress("DEPRECATION")
-        window.statusBarColor = ground.toArgb()
-        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDark
+        window.statusBarColor = color
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = !isDark
+        // The reader leaves it in the colour that the app had then
+        if (color != last[0] && !isPageBehindBars) {
+            window.navigationBarColor = color
+            controller.isAppearanceLightNavigationBars = !isDark
+        }
+        last[0] = color
     }
 }

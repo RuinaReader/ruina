@@ -20,15 +20,19 @@ package org.eu.nl.syu.yareader.ui.components.book
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -40,6 +44,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -50,18 +55,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
-import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.components.book.Endpaper
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 import org.jetbrains.compose.resources.stringResource
 
 /** The space beside the text of a chapter. What goes from edge to edge brings its own. */
@@ -70,9 +83,18 @@ val CHAPTER_MARGIN = 28.dp
 /** Lines that are longer are hard to follow, and a switch would be far away from what it is for. */
 private val CHAPTER_WIDTH = 680.dp
 
+/** How much of the paper can be seen before anything is scrolled, below the clock. */
+private val PAPER_HEIGHT = 118.dp
+
+/** How far the page fades out where it lies on the paper. */
+private val PAGE_EDGE = 40.dp
+
+/** The lower end of the way back and the title. */
+private val HEAD_HEIGHT = 60.dp
+
 /**
- * A screen that is a list below a title: it begins like the chapter of a book, under marbled paper,
- * and scrolls as a whole.
+ * A screen that is a list below marbled paper. The paper, the way back and the title stay where they are, and the page
+ * slides over the paper.
  *
  * @param marble the colours of the paper: those of a book, on a screen that is about it.
  * @param bar stays at the bottom, for the buttons that end what is done here.
@@ -84,26 +106,72 @@ fun ChapterScreen(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     showIncognitoStrip: Boolean = false,
-    marble: IntArray? = BookColors.HOUSE.marble,
+    marble: IntArray? = LocalMarble.current,
     seed: Float = 2f,
     state: LazyListState = rememberLazyListState(),
     bar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
-    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
-        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    val ground = MaterialTheme.colorScheme.background
+    // The strip is already below the clock
+    val clock = if (showIncognitoStrip) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val paperHeight = clock + if (marble?.isEmpty() == true) HEAD_HEIGHT + 12.dp else PAPER_HEIGHT
+    // Where the page begins. It is only asked for while drawing, so that scrolling doesn't compose anything
+    fun Density.pageTop() = if (state.firstVisibleItemIndex > 0) 0f else (paperHeight.toPx() - state.firstVisibleItemScrollOffset).coerceAtLeast(0f)
+
+    Column(modifier = modifier.fillMaxSize().background(ground).imePadding()) {
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             val side = max(0.dp, (maxWidth - CHAPTER_WIDTH) / 2)
             val bottom = if (bar == null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
+            Endpaper(
+                marble, seed,
+                modifier = Modifier.fillMaxWidth().height(paperHeight).drawWithContent {
+                    val page = pageTop()
+                    if (page <= 0f) return@drawWithContent
+                    drawContent()
+                    if (page < size.height) {
+                        val edge = PAGE_EDGE.toPx()
+                        drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), startY = page - edge, endY = page))
+                    }
+                }
+            )
             LazyColumn(
                 state = state,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = side, end = side, bottom = bottom + 32.dp)
             ) {
-                item(contentType = "title") { ChapterTitle(title, subtitle, side, marble, seed) }
+                item(contentType = "title") {
+                    Column(modifier = Modifier.padding(top = paperHeight)) {
+                        if (subtitle != null) {
+                            Text(
+                                text = subtitle,
+                                modifier = Modifier.padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN, bottom = 12.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
                 content()
             }
-            if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
-            BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp))
+            // Once the page has come up to the title, that needs a ground of its own to be read on
+            Spacer(
+                modifier = Modifier.fillMaxWidth().height(clock + HEAD_HEIGHT + 12.dp).drawBehind {
+                    val head = (clock + HEAD_HEIGHT).toPx()
+                    val covered = ((paperHeight.toPx() - pageTop()) / (paperHeight.toPx() - head)).coerceIn(0f, 1f)
+                    if (covered > 0f) {
+                        drawRect(Brush.verticalGradient(0f to ground, head / size.height to ground, 1f to ground.copy(alpha = 0f)), alpha = covered)
+                    }
+                }
+            )
+            Row(
+                modifier = Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BackButton(onBack)
+                Box(modifier = Modifier.weight(1f)) { Title(title) }
+                IncognitoButton()
+            }
         }
         if (bar != null) {
             Box(
@@ -114,30 +182,26 @@ fun ChapterScreen(
     }
 }
 
+/** As high as the way back beside it. */
 @Composable
-private fun ChapterTitle(title: String, subtitle: String?, side: Dp, marble: IntArray?, seed: Float) {
-    Column(modifier = Modifier.padding(bottom = 12.dp)) {
-        Endpaper(
-            marble, seed,
-            modifier = Modifier
-                .fillPast(side)
-                .fillMaxWidth()
-                .height(118.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-        )
+private fun Title(title: String) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .background(MaterialTheme.colorScheme.background.copy(alpha = .9f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
         Text(
             text = title,
-            modifier = Modifier.padding(horizontal = CHAPTER_MARGIN).semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.SemiBold
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                modifier = Modifier.padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN, top = 6.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 

@@ -196,7 +196,7 @@ class LibraryWindowTest {
         tap("Author")
         await("Ivo Brandt")
         tap("Back")
-        tap("Show the books")
+        tap("Show books")
         tap("By author (ascending)")
         tap("By title (ascending)")
         tap("The Tower")
@@ -206,7 +206,7 @@ class LibraryWindowTest {
         await("Edit book")
         for (i in 1..3) tap("Back")
         tap("More")
-        for ((page, wayBack) in listOf("Bookmarks" to "Close", "Reading History" to "Back")) {
+        for ((page, wayBack) in listOf("Bookmarks" to "Back", "Reading History" to "Back")) {
             tap(page)
             tap(wayBack)
         }
@@ -397,7 +397,7 @@ class LibraryWindowTest {
         awaitGone("The Tower")
         onAllNodes(named("A Quiet House")).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
         tap("Delete")
-        await("Are you sure want to delete these books?")
+        await("Delete “A Quiet House”?")
         onAllNodes(hasText("Delete") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
         awaitGone("A Quiet House")
         waitUntil("the file is gone", 5_000) { !File(books, "files/house.fb2").exists() }

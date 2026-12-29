@@ -23,3 +23,6 @@ expect fun timeAgo(time: Long, now: Long): String
 
 /** "Today, 21:40", or the date and the time. */
 expect fun dayAndTime(time: Long): String
+
+/** "21:40" today, "Sunday" within a week, or "12 Dec". */
+expect fun shortTime(time: Long): String

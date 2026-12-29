@@ -146,6 +146,11 @@ android {
         }
     }
 
+    // iroh brings its libraries for computers along
+    packaging {
+        resources.excludes += listOf("linux-*/**", "darwin-*/**", "win32-*/**", "computer/iroh/*.kt")
+    }
+
     buildFeatures {
         buildConfig = true
         compose = true
@@ -246,6 +251,13 @@ dependencies {
 
     // Third-party
     implementation(libs.kotlinx.serialization.json)
+    // The libraries of what :core connects devices with
+    implementation(libs.iroh.android)
+    // QR codes
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
 
     // Local project modules stay exactly like this!
     implementation(project(":core"))

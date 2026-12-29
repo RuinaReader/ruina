@@ -24,6 +24,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -115,7 +116,7 @@ internal fun ReaderTextBasics(
         PaperRow(props, onCommit)
         SizeRow(props, onCommit)
         if (fontFaces.isNotEmpty()) FontRow(props, fontFaces, onCommit)
-        Row(modifier = Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        val lineSpacing: @Composable (Modifier, Boolean) -> Unit = { place, isInLine ->
             val spacing = props.getInt(PropNames.Engine.PROP_INTERLINE_SPACE, 100)
             ChoiceRow(
                 label = stringResource(Res.string.line_spacing),
@@ -123,9 +124,19 @@ internal fun ReaderTextBasics(
                 selected = LINE_SPACINGS.indexOf(spacing),
                 describe = { "${LINE_SPACINGS[it]} %" },
                 onSelect = { onCommit { setInt(PropNames.Engine.PROP_INTERLINE_SPACE, LINE_SPACINGS[it]) } },
-                modifier = Modifier.weight(1f)
+                modifier = place,
+                isInLine = isInLine
             ) { index, color -> drawLines(color, 3.2f + index * 1.5f, 0f) }
-            MarginsChoice(props, onCommit, Modifier.weight(1f))
+        }
+        BoxWithConstraints(Modifier.padding(horizontal = 24.dp)) {
+            // Next to each other on a phone, the choices would be too narrow to hit
+            if (maxWidth >= 480.dp) Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                lineSpacing(Modifier.weight(1f), false)
+                MarginsChoice(props, onCommit, Modifier.weight(1f), isInLine = false)
+            } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                lineSpacing(Modifier, true)
+                MarginsChoice(props, onCommit, Modifier, isInLine = true)
+            }
         }
         OwnStyleRow(props, onCommit)
         TextButton(onClick = onShowAll, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -258,7 +269,7 @@ private fun FontRow(props: SRProperties, fontFaces: List<String>, onCommit: (SRP
 }
 
 @Composable
-private fun MarginsChoice(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit, modifier: Modifier) {
+private fun MarginsChoice(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit, modifier: Modifier, isInLine: Boolean) {
     val density = LocalDensity.current
     val values = remember(density) { MARGINS_DP.map { ReadingDefaults.nearestMargin(with(density) { it.dp.roundToPx() }) } }
     val left = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, 10)
@@ -277,7 +288,8 @@ private fun MarginsChoice(props: SRProperties, onCommit: (SRProperties.() -> Uni
                 setInt(PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM, vertical)
             }
         },
-        modifier = modifier
+        modifier = modifier,
+        isInLine = isInLine
     ) { index, color -> drawLines(color, 4.4f, index * 2.3f) }
 }
 
@@ -316,11 +328,11 @@ private fun ChoiceRow(
     describe: (Int) -> String,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    isInLine: Boolean = false,
     draw: DrawScope.(Int, Color) -> Unit
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val choices: @Composable (Modifier) -> Unit = { place ->
+        Row(place, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (index in 0 until count) {
                 val isSelected = index == selected
                 val ink = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
@@ -336,6 +348,16 @@ private fun ChoiceRow(
                 )
             }
         }
+    }
+    val name: @Composable (Modifier) -> Unit = {
+        Text(text = label, modifier = it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (isInLine) Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        name(Modifier.weight(1f))
+        choices(Modifier.weight(2.4f))
+    } else Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        name(Modifier)
+        choices(Modifier)
     }
 }
 

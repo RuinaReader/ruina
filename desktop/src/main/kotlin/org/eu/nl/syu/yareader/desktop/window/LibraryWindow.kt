@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
@@ -42,6 +43,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.AppIcon
+import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueues
@@ -181,14 +184,17 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             }
         }
         LaunchedEffect(library) { library.requestLibraryRefresh() }
-        AppRoot(
-            navController = navController,
-            startDestination = LibraryRoutes.Library,
-            settings = settings.value,
-            bookTint = program.lastPage.tint.collectAsState().value,
-            overlays = { Messages() },
-            screens = graph
-        )
+        CompositionLocalProvider(LocalAppIcon provides AppIcon.of(settings.value.getProperty(PropNames.App.APP_ICON))) {
+            AppRoot(
+                navController = navController,
+                startDestination = LibraryRoutes.Library,
+                settings = settings.value,
+                bookTint = program.lastPage.tint.collectAsState().value,
+                onSetIncognito = main::setIncognitoMode,
+                overlays = { Messages() },
+                screens = graph
+            )
+        }
         // Not before the pages are there
         LaunchedEffect(navController) {
             this@LibraryWindow.navController = navController

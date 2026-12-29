@@ -22,8 +22,12 @@ dependencies {
     api(project(":genrescollection"))
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
+    // The direct connection to the other devices. Each app brings its own JNA, :app also the libraries of iroh for Android
+    implementation(libs.iroh) { exclude("net.java.dev.jna") }
+    implementation(libs.noise)
 
     testImplementation(libs.junit)
+    testRuntimeOnly(libs.jna)
     signature(variantOf(libs.android23.signatures) { artifactType("signature") })
 }
 

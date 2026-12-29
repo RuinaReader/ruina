@@ -33,6 +33,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -293,8 +295,11 @@ internal fun DrawScope.drawBoards(look: BookLook, cover: Size, edge: Float, alph
     )
 }
 
+/** How wide the user wants the bookmarks, compared to what they are normally. */
+var ribbonScale by mutableFloatStateOf(1f)
+
 internal fun DrawScope.drawRibbon(path: Path, cover: Size, read: Float, color: Color, alpha: Float) {
-    val width = (cover.width * .075f).coerceIn(6.dp.toPx(), 16.dp.toPx())
+    val width = (cover.width * .075f).coerceIn(6.dp.toPx(), 16.dp.toPx()) * ribbonScale
     val left = cover.width - width * 1.9f
     val top = -4.dp.toPx()
     val length = top + 4.dp.toPx() + width * .9f + (cover.height - width * 1.6f) * read
@@ -360,7 +365,7 @@ fun StandingBook(look: BookLook?, readFraction: Float?, angle: () -> Float, modi
 }
 
 private fun DrawScope.drawWideRibbon(path: Path, cover: Size, read: Float, color: Color) {
-    val width = 74f
+    val width = 74f * ribbonScale
     val left = cover.width - width * 1.9f
     val length = width + (cover.height - width * 1.7f) * read
     path.rewind()

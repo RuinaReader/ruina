@@ -117,11 +117,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.image.BookCovers
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BookSortType
 import org.eu.nl.syu.yareader.db.BooksSorting
+import org.eu.nl.syu.yareader.sync.BookMode
+import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
@@ -185,7 +188,7 @@ fun LibraryCatalogScreen(
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
     onOpenSeries: (BookInfo) -> Unit,
-    onDeleteBooks: (Collection<BookInfo>) -> Unit,
+    onDeleteBooks: (Collection<BookInfo>, isEverywhere: Boolean) -> Unit,
     onSelectionModeChanged: (Boolean) -> Unit,
     onOpenImport: () -> Unit
 ) {
@@ -216,6 +219,9 @@ fun LibraryCatalogScreen(
     var seriesOfAction by rememberSaveable { mutableStateOf("") }
     val moveFailures by viewModel.moveFailures.collectAsState()
     val isSearchExpanded = searchFocused
+    val syncState by DeviceSync.current.state.collectAsState()
+    // Otherwise all books go to the other devices by themselves
+    val isPickingForSync = remember(isSelectionMode, syncState) { DeviceSync.current.hasOthers && BookMode.of(AppServices.current.settings.getString(PropNames.App.SYNC_BOOKS)) == BookMode.Chosen }
 
     if (moveFailures.isNotEmpty()) {
         AlertDialog(
@@ -326,25 +332,11 @@ fun LibraryCatalogScreen(
     }
 
     if (showDeleteSelectionDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteSelectionDialog = false },
-            title = { Text(stringResource(Res.string.confirmation)) },
-            text = { Text(stringResource(Res.string.are_you_sure_you_want_to_delete_these_books_)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteSelectionDialog = false
-                    onDeleteBooks(selectedBooks)
-                    clearSelection()
-                }) {
-                    Text(stringResource(Res.string.delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteSelectionDialog = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            }
-        )
+        DeleteBooksDialog(selectedBooks, onDismiss = { showDeleteSelectionDialog = false }) { isEverywhere ->
+            showDeleteSelectionDialog = false
+            onDeleteBooks(selectedBooks, isEverywhere)
+            clearSelection()
+        }
     }
 
     fun submitSearch() {
@@ -614,6 +606,17 @@ fun LibraryCatalogScreen(
                                 BookTool(
                                     Icons.Outlined.LibraryAdd, stringResource(Res.string.series_add_books),
                                     { showAddToSeries = true }, Modifier.weight(1f)
+                                )
+                            }
+                            if (isPickingForSync) {
+                                val areAllChosen = selectedBooks.all { it.fileInfo.fingerprint in syncState.chosen }
+                                BookTool(
+                                    if (areAllChosen) Icons.Outlined.SyncDisabled else Icons.Outlined.Sync,
+                                    stringResource(if (areAllChosen) Res.string.book_sync_stop else Res.string.book_sync),
+                                    {
+                                        DeviceSync.current.choose(selectedBooks, !areAllChosen)
+                                        clearSelection()
+                                    }, Modifier.weight(1f)
                                 )
                             }
                             BookTool(

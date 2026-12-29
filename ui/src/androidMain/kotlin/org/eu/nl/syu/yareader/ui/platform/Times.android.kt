@@ -28,3 +28,10 @@ actual fun timeAgo(time: Long, now: Long): String =
 actual fun dayAndTime(time: Long): String = DateUtils.getRelativeDateTimeString(
     (AppServices.current as HasContext).context, time, DateUtils.DAY_IN_MILLIS, DateUtils.WEEK_IN_MILLIS, 0
 ).toString()
+
+actual fun shortTime(time: Long): String = DateUtils.formatDateTime(
+    (AppServices.current as HasContext).context, time,
+    if (DateUtils.isToday(time)) DateUtils.FORMAT_SHOW_TIME
+    else if (System.currentTimeMillis() - time < 6 * DateUtils.DAY_IN_MILLIS) DateUtils.FORMAT_SHOW_WEEKDAY
+    else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+)

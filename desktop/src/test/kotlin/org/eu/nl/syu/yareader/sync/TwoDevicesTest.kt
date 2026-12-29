@@ -83,7 +83,7 @@ class TwoDevicesTest {
         val storage = BookStorage(File(own, "files"), library = { folder?.let(::PlainFolder) })
         private val settings = JsonFileStore.open(File(own, "settings.json"))
         private val sources = DecryptedSources(JsonFileStore.open(File(own, "sources.json")))
-        val sync = DeviceSync(DesktopSync(library, storage, sources, File(own, "state/memory.json")) { folder })
+        val sync = DeviceSync(DesktopSync(library, storage, sources, File(own, "state/memory.json"), settings) { folder })
 
         val problem get() = sync.state.value.problem
 

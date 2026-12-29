@@ -29,7 +29,8 @@ import java.io.RandomAccessFile
  * business: that is done by Syncthing, or by any other program that keeps folders the same.
  */
 interface SyncStore {
-    class Entry(val name: String, val stamp: String, private val open: () -> InputStream?) {
+    /** @property isShared whether the shared folder has it, and not only this device. */
+    class Entry(val name: String, val stamp: String, val isShared: Boolean = true, private val open: () -> InputStream?) {
         val isStatus: Boolean get() = STATUS_FILE.matches(name)
 
         fun readBytes(): ByteArray? = open()?.use { it.readBytes() }

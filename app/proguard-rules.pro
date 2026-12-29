@@ -36,3 +36,8 @@
 -keepclasseswithmembers class * {
     @org.eu.nl.syu.yareader.engine.UsedInJNI <init>(...);
 }
+
+# iroh, which connects devices, is called through JNA: both find their classes and methods by name
+-keep class com.sun.jna.** { *; }
+-keep class computer.iroh.** { *; }
+-dontwarn java.awt.**

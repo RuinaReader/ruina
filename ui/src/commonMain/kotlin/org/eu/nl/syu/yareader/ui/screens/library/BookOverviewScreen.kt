@@ -85,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
@@ -137,7 +138,7 @@ fun BookOverviewScreen(
     onShowReadingHistory: (BookInfo) -> Unit,
     onShowBookmarks: (BookInfo) -> Unit,
     onOpenChapter: (BookInfo, Int) -> Unit,
-    onDeleteBook: (BookInfo) -> Unit,
+    onDeleteBook: (BookInfo, isEverywhere: Boolean) -> Unit,
     dbServiceAccessor: LibraryAccess? = null,
     onBookDecrypted: (BookInfo) -> Unit = {}
 ) {
@@ -168,22 +169,10 @@ fun BookOverviewScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(Res.string.confirmation)) },
-            text = { Text(stringResource(Res.string.are_you_sure_you_want_to_delete_this_book_)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                    onDeleteBook(book)
-                }) { Text(stringResource(Res.string.delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            }
-        )
+        DeleteBooksDialog(listOf(book), onDismiss = { showDeleteConfirm = false }) { isEverywhere ->
+            showDeleteConfirm = false
+            onDeleteBook(book, isEverywhere)
+        }
     }
 
     if (showCoverPreview) {
@@ -303,6 +292,7 @@ fun BookOverviewScreen(
             }
             if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             BackButton(onClose, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = side - 8.dp, top = 8.dp))
+            IncognitoButton(Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = side - 8.dp, top = 8.dp))
         }
     }
 }

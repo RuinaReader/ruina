@@ -28,19 +28,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.components.AppStatusBar
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
+import org.eu.nl.syu.yareader.ui.components.Incognito
+import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.components.MessageDialogHost
+import org.eu.nl.syu.yareader.ui.components.book.ribbonScale
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.RuinaTheme
 
@@ -50,6 +58,7 @@ private val SLIDE = tween<IntOffset>(durationMillis = 220)
  * What is around all screens: the colours, the strip at the top, the way from one screen to the next, and dialogs.
  *
  * @param bookTint the colours of the book that was open last
+ * @param onSetIncognito the user has turned the incognito mode on or off
  * @param overlays what covers the screens
  * @param screens must stay the same: with another one all screens are made again
  */
@@ -59,16 +68,29 @@ fun AppRoot(
     startDestination: String,
     settings: SRProperties,
     bookTint: BookTint?,
+    onSetIncognito: (Boolean) -> Unit,
     overlays: @Composable () -> Unit,
     screens: NavGraphBuilder.() -> Unit,
 ) {
+    val isIncognito = settings.getBool(PropNames.App.INCOGNITO_MODE, false)
+    val isEyeEverywhere = settings.getBool(PropNames.App.INCOGNITO_EYE_EVERYWHERE, true)
+    val isEyeAlwaysThere = settings.getBool(PropNames.App.INCOGNITO_EYE_ALWAYS, false)
+    val isIncognitoGray = settings.getBool(PropNames.App.INCOGNITO_GRAY, true)
+    val setIncognito by rememberUpdatedState(onSetIncognito)
+    val incognito = remember(isIncognito, isEyeEverywhere, isEyeAlwaysThere, isIncognitoGray) {
+        Incognito(isIncognito, isEyeEverywhere, isEyeAlwaysThere, isIncognitoGray) { setIncognito(it) }
+    }
+    val bookmarkWidth = SettingsManager.BookmarkWidth.fromCode(settings.getProperty(PropNames.App.BOOKMARK_WIDTH))
+    SideEffect { ribbonScale = bookmarkWidth.scale }
     val themeName = settings.getProperty(PropNames.App.THEME)
     RuinaTheme(
         themeMode = SettingsManager.Theme.entries.find { it.name == themeName } ?: SettingsManager.Theme.DAYNIGHT,
         themeColorCode = settings.getProperty(PropNames.App.THEME_COLOR) ?: SettingsManager.ThemeColor.BOOK.code,
         customSeedHex = settings.getProperty(PropNames.App.CUSTOM_SEED_COLOR) ?: "FF000000",
-        bookTint = bookTint
-    ) {
+        bookTint = bookTint,
+        appIcon = LocalAppIcon.current,
+        marbleCode = settings.getProperty(PropNames.App.MARBLE) ?: SettingsManager.MARBLE_APP
+    ) { CompositionLocalProvider(LocalIncognito provides incognito) {
         val statusItems by AppStatusBarCoordinator.items.collectAsState()
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -92,5 +114,5 @@ fun AppRoot(
                 overlays()
             }
         }
-    }
+    } }
 }

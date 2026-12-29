@@ -34,6 +34,7 @@ else
 
 val SUPPORTED_THEME_COLORS = listOfNotNull(
     SettingsManager.ThemeColor.BOOK,
+    SettingsManager.ThemeColor.ICON,
     // The system has colours of its own since Android 12
     SettingsManager.ThemeColor.DYNAMIC.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
     SettingsManager.ThemeColor.DEFAULT,
@@ -57,9 +58,17 @@ val SettingsManager.Theme.nameResId: StringResource
 val SettingsManager.ThemeColor.nameResId: StringResource
     get() = when (this) {
         SettingsManager.ThemeColor.BOOK -> Res.string.book_colors
+        SettingsManager.ThemeColor.ICON -> Res.string.icon_colors
         SettingsManager.ThemeColor.DYNAMIC -> Res.string.dynamic_colors
         SettingsManager.ThemeColor.DEFAULT -> Res.string.default_colors
         SettingsManager.ThemeColor.CUSTOM -> Res.string.custom_colors
+    }
+
+val SettingsManager.BookmarkWidth.nameResId: StringResource
+    get() = when (this) {
+        SettingsManager.BookmarkWidth.THIN -> Res.string.bookmark_width_thin
+        SettingsManager.BookmarkWidth.NORMAL -> Res.string.bookmark_width_normal
+        SettingsManager.BookmarkWidth.WIDE -> Res.string.bookmark_width_wide
     }
 
 val SettingsManager.OpeningAnimation.nameResId: StringResource

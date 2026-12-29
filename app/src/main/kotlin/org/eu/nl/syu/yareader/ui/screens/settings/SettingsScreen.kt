@@ -91,9 +91,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.util.Locale
+import org.eu.nl.syu.yareader.ui.screens.reader.ChoiceButtons
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.BuildConfig
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.extensions.ExtensionSetting
@@ -116,6 +116,7 @@ import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionDetailsScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionsScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.theme.Literata
@@ -136,6 +137,7 @@ sealed class SettingsSubScreen(val key: String) {
     object ExportReadingInfo : SettingsSubScreen("export")
     object DeviceSync : SettingsSubScreen("devices")
     object SyncQuestions : SettingsSubScreen("devices.questions")
+    object ConnectDevice : SettingsSubScreen("devices.connect")
     object Debug : SettingsSubScreen("debug")
     object GenericFonts : SettingsSubScreen("fonts")
     data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen("taps.${type.name}")
@@ -151,7 +153,7 @@ sealed class SettingsSubScreen(val key: String) {
 
     companion object {
         private val all by lazy {
-            listOf(Main, General, Appearance, Home, Icon, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, Debug, GenericFonts, KeyActions, Rendering, TTS, Extensions) +
+            listOf(Main, General, Appearance, Home, Icon, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, ConnectDevice, Debug, GenericFonts, KeyActions, Rendering, TTS, Extensions) +
                 SettingsManager.PressOrTapType.entries.map(::TapActions)
         }
 
@@ -230,8 +232,9 @@ fun SettingsScreen(
                     BackupRestoreSettings(viewModel, showIncognitoStrip, { navigateTo(SettingsSubScreen.ExportReadingInfo) }, ::goBack)
                 }
                 is SettingsSubScreen.ExportReadingInfo -> ReadingInfoExportScreen(viewModel, showIncognitoStrip, ::goBack)
-                is SettingsSubScreen.DeviceSync -> DeviceSyncSettings(viewModel, showIncognitoStrip, { navigateTo(SettingsSubScreen.SyncQuestions) }, ::goBack)
+                is SettingsSubScreen.DeviceSync -> DeviceSyncSettings(viewModel, showIncognitoStrip, { navigateTo(SettingsSubScreen.SyncQuestions) }, { navigateTo(SettingsSubScreen.ConnectDevice) }, ::goBack)
                 is SettingsSubScreen.SyncQuestions -> SyncQuestionsScreen(showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.ConnectDevice -> ConnectDeviceScreen(showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.Debug -> DebugSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type, showIncognitoStrip, ::goBack)
@@ -676,7 +679,17 @@ private fun AppearanceSettings(
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME_COLOR, it) }
             )
 
-            if (themeColor == SettingsManager.ThemeColor.CUSTOM.code) {
+            val marble = properties.getProperty(PropNames.App.MARBLE) ?: SettingsManager.MARBLE_APP
+            ListPreference(
+                title = stringResource(Res.string.marbled_paper),
+                currentValue = marble,
+                entries = mapOf(SettingsManager.MARBLE_APP to stringResource(Res.string.marbled_paper_app)) +
+                    SUPPORTED_THEME_COLORS.associate { it.code to stringResource(it.nameResId) } +
+                    mapOf(SettingsManager.MARBLE_NONE to stringResource(Res.string.marbled_paper_none)),
+                onValueChange = { viewModel.setSetting(PropNames.App.MARBLE, it) }
+            )
+
+            if (SettingsManager.ThemeColor.CUSTOM.code in listOf(themeColor, marble)) {
                 ThemeSeedColorPicker(
                     seedHex = properties.getProperty(PropNames.App.CUSTOM_SEED_COLOR) ?: "FF000000",
                     onSeedHexChange = { viewModel.setSetting(PropNames.App.CUSTOM_SEED_COLOR, it) }
@@ -703,6 +716,16 @@ private fun AppearanceSettings(
                 onValueChange = { viewModel.setSetting(PropNames.App.OPENING_ANIMATION, it) }
             )
 
+            Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(Res.string.bookmark_width), style = MaterialTheme.typography.titleMedium)
+                val widths = SettingsManager.BookmarkWidth.entries
+                ChoiceButtons(
+                    widths.map { stringResource(it.nameResId) },
+                    selected = SettingsManager.BookmarkWidth.fromCode(properties.getProperty(PropNames.App.BOOKMARK_WIDTH)).ordinal,
+                    onSelect = { viewModel.setSetting(PropNames.App.BOOKMARK_WIDTH, widths[it].code) }
+                )
+            }
+
             ListPreference(
                 title = stringResource(Res.string.interface_language),
                 currentValue = properties.getProperty(PropNames.App.LOCALE),
@@ -722,6 +745,28 @@ private fun AppearanceSettings(
                     onValueChange = { viewModel.setSetting(PropNames.App.TOOLBAR_LOCATION, it) }
                 )
             }
+
+            ChapterSection(stringResource(Res.string.incognito_mode))
+            Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(Res.string.incognito_eye), style = MaterialTheme.typography.titleMedium)
+                ChoiceButtons(
+                    listOf(stringResource(Res.string.incognito_eye_home), stringResource(Res.string.incognito_eye_everywhere)),
+                    selected = if (properties.getBool(PropNames.App.INCOGNITO_EYE_EVERYWHERE, true)) 1 else 0,
+                    onSelect = { viewModel.setSetting(PropNames.App.INCOGNITO_EYE_EVERYWHERE, it.toString()) }
+                )
+            }
+            SwitchPreference(
+                title = stringResource(Res.string.incognito_eye_always),
+                summary = stringResource(Res.string.incognito_eye_always_summary),
+                checked = properties.getBool(PropNames.App.INCOGNITO_EYE_ALWAYS, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.INCOGNITO_EYE_ALWAYS, if (it) "1" else "0") }
+            )
+            SwitchPreference(
+                title = stringResource(Res.string.incognito_gray),
+                summary = stringResource(Res.string.incognito_gray_summary),
+                checked = properties.getBool(PropNames.App.INCOGNITO_GRAY, true),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.INCOGNITO_GRAY, if (it) "1" else "0") }
+            )
         }
     }
 }

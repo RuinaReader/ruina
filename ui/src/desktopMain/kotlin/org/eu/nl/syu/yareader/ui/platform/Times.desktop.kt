@@ -23,6 +23,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import org.eu.nl.syu.yareader.ui.resources.Res
@@ -51,8 +52,21 @@ actual fun dayAndTime(time: Long): String {
         1L -> textOf(Res.string.time_yesterday)
         else -> dateText(day)
     }
+    return name + ", " + clockText(time)
+}
+
+actual fun shortTime(time: Long): String {
+    val day = dayOf(time)
+    return when (ChronoUnit.DAYS.between(day, LocalDate.now())) {
+        0L -> clockText(time)
+        in 1L..6L -> day.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
+        else -> day.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+    }
+}
+
+private fun clockText(time: Long): String {
     val clock = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault())
-    return name + ", " + Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(clock)
+    return Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(clock)
 }
 
 private fun dateText(day: LocalDate) = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))

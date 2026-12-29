@@ -68,13 +68,6 @@ object AppStatusBarCoordinator {
         _items.value = current.values.sortedBy { it.key }
     }
 
-    fun setIncognito(enabled: Boolean) {
-        updateItem(
-            "incognito",
-            if (enabled) AppStatusBarItem("incognito", Icons.Outlined.VisibilityOff, Res.string.incognito_mode) else null
-        )
-    }
-
     fun setLogging(enabled: Boolean) {
         updateItem(
             "logging",

@@ -49,6 +49,8 @@ dependencies {
     // View models run on the thread of the window
     runtimeOnly(libs.kotlinx.coroutines.swing)
     runtimeOnly(libs.dbus.java.transport.unixsocket)
+    // For iroh in :core
+    runtimeOnly(libs.jna)
     // dbus-java wants a logger, and complains on the terminal without one
     runtimeOnly(libs.slf4j.nop)
 

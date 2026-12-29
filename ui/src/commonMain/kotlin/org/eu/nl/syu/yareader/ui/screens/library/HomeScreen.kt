@@ -88,7 +88,6 @@ import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.components.book.ENDPAPER_TAIL
@@ -103,6 +102,10 @@ import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsNotice
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncStatus
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
+import org.eu.nl.syu.yareader.ui.theme.LocalMarble
+import org.eu.nl.syu.yareader.ui.theme.gray
+import org.eu.nl.syu.yareader.ui.components.HomeIncognitoButton
+import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.jetbrains.compose.resources.stringResource
 import java.text.SimpleDateFormat
@@ -162,8 +165,12 @@ fun HomeScreen(
                         NoCurrentBook(hasBooks = allBooks.isNotEmpty(), side = side, onShowBooks = onShowBooks, onOpenImport = onOpenImport)
                     }
                 }
-                if (layout.shows(HomePart.SyncStatus)) {
-                    SyncStatus(onShowDevices, Modifier.align(Alignment.TopEnd).padding(end = if (wide) 20.dp else 8.dp))
+                Row(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = if (wide) 20.dp else 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomeIncognitoButton()
+                    if (layout.shows(HomePart.SyncStatus)) SyncStatus(onShowDevices)
                 }
             }
             SyncQuestionsNotice(onShowSyncQuestions, Modifier.padding(start = side, end = side, top = 24.dp))
@@ -279,9 +286,9 @@ private fun CurrentBook(
                 StandingBook(look = look, readFraction = book.readFraction, angle = { turn.value }, modifier = bookModifier)
             }
             Column(modifier = Modifier.weight(1f)) {
-                BookName(book, if (wide) 22f else 19f)
+                BookName(book, if (wide) 28f else 19f)
                 if (wide && showsPassage && quote.isNotEmpty()) {
-                    Quote(quote, 28f, Modifier.padding(top = 20.dp))
+                    Quote(quote, 22f, Modifier.padding(top = 20.dp))
                 }
                 if (wide) ContinueRow(book, onOpenBook, Modifier.padding(top = 24.dp))
             }
@@ -494,7 +501,7 @@ private fun readingTime(duration: Long): String {
 @Composable
 private fun NoCurrentBook(hasBooks: Boolean, side: Dp, onShowBooks: () -> Unit, onOpenImport: () -> Unit) {
     Box {
-        Endpaper(BookColors.HOUSE.marble, 2f, strength = .3f, modifier = Modifier.matchParentSize())
+        Endpaper(LocalMarble.current, 2f, strength = .3f, modifier = Modifier.matchParentSize())
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = 64.dp),
             horizontalAlignment = Alignment.CenterHorizontally

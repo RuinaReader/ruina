@@ -28,6 +28,7 @@ object LibraryRoutes {
     const val Settings = "settings"
     const val HomeSettings = "homeSettings"
     const val Devices = "devices"
+    const val ConnectDevice = "connectDevice"
     const val SyncQuestions = "syncQuestions"
     const val About = "about"
     const val OpenSourceLicenses = "openSourceLicenses"

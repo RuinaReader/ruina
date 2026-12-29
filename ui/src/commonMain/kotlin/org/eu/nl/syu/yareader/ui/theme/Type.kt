@@ -26,6 +26,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.ui.resources.Res
 import org.eu.nl.syu.yareader.ui.resources.literata_italic
 import org.eu.nl.syu.yareader.ui.resources.literata_regular
@@ -54,6 +55,11 @@ internal fun typography(literata: FontFamily) = Typography().run {
         headlineLarge = headlineLarge.copy(fontFamily = literata),
         headlineMedium = headlineMedium.copy(fontFamily = literata),
         headlineSmall = headlineSmall.copy(fontFamily = literata),
-        titleLarge = titleLarge.copy(fontFamily = literata)
+        titleLarge = titleLarge.copy(fontFamily = literata),
+        // Material spaces the letters of running text wider than print does
+        titleMedium = titleMedium.copy(letterSpacing = 0.sp),
+        bodyLarge = bodyLarge.copy(letterSpacing = 0.sp),
+        bodyMedium = bodyMedium.copy(letterSpacing = .05.sp),
+        bodySmall = bodySmall.copy(letterSpacing = .15.sp)
     )
 }

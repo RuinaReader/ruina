@@ -55,9 +55,13 @@ import org.eu.nl.syu.yareader.db.awaitRestoreReadingInfo
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.library.DecryptedSources
 import org.eu.nl.syu.yareader.library.BookStorage
+import org.eu.nl.syu.yareader.library.DeleteResult
+import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.normalizeSeriesName
+import org.eu.nl.syu.yareader.sync.direct.DirectPlatform
+import org.eu.nl.syu.yareader.sync.direct.DirectSync
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -75,6 +79,15 @@ interface SyncPlatform {
 
     /** @return null if there is no folder that can be used now. */
     fun openStore(): SyncStore?
+
+    /** What the direct connection needs, null if there can't be one here. */
+    val direct: DirectPlatform? get() = null
+
+    /** "phone", "tablet" or "computer", for the picture of this device. */
+    val kind: String
+
+    /** The app icon that is chosen here, null if it is the usual one. */
+    val icon: String?
 
     /** Whoever asks for it closes it. */
     fun connect(): Connection
@@ -96,8 +109,19 @@ interface SyncPlatform {
  * No file is written by two devices, so whatever carries the folder around never finds a conflict in it.
  */
 class DeviceSync(private val platform: SyncPlatform) {
-    /** @property isTooNew it has a newer version of the app, whose file can't be read here. */
-    data class Device(val id: String, val name: String, val updatedAt: Long, val isTooNew: Boolean)
+    /**
+     * @property isTooNew it has a newer version of the app, whose file can't be read here.
+     * @property isShared its file is in the shared folder, and has not only come through a direct connection.
+     * @property icon the code of the app icon that is chosen there.
+     * @property same the devices that know the same as this one about all the books they share.
+     */
+    data class Device(val id: String, val name: String, val updatedAt: Long, val isTooNew: Boolean, val kind: String? = null, val icon: String? = null, val same: Set<String> = emptySet(), val isShared: Boolean = true, val books: Shares = Shares())
+
+    /** How many books two devices have in common, and how many only one of them has. */
+    data class Shares(val both: Int = 0, val onlyHere: Int = 0, val onlyThere: List<Elsewhere> = emptyList())
+
+    /** A book that isn't on this device. */
+    data class Elsewhere(val fingerprint: String, val title: String, val authors: String)
 
     /** What one device says about a book. */
     data class Version(val deviceId: String, val deviceName: String, val isHere: Boolean, val book: BookState)
@@ -116,9 +140,13 @@ class DeviceSync(private val platform: SyncPlatform) {
 
     data class State(
         val isEnabled: Boolean = false,
+        val id: String = "",
         val name: String = "",
+        val books: Int = 0,
         val devices: List<Device> = emptyList(),
         val questions: List<Question> = emptyList(),
+        /** The books that the user has picked to be on all devices. */
+        val chosen: Set<String> = emptySet(),
         val lastRun: Long = 0L,
         val isRunning: Boolean = false,
         val problem: Problem? = null
@@ -138,10 +166,17 @@ class DeviceSync(private val platform: SyncPlatform) {
         val lastRun: Long = 0L,
         /** [books] contains something that the other devices can't know yet. */
         val isUnshared: Boolean = false,
-        val icons: IconMemory = IconMemory()
+        val icons: IconMemory = IconMemory(),
+        /** How often this device has written its file. */
+        val revision: Long = 0L,
+        /** The icon that the other devices show for this one. */
+        val icon: String? = null
     )
 
     private class Answer(val fingerprint: String, val deviceId: String)
+
+    /** Without another app in between. */
+    val direct = DirectSync(platform.direct, this)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
@@ -216,6 +251,9 @@ class DeviceSync(private val platform: SyncPlatform) {
         }
     }
 
+    /** The id and the name of this device. */
+    internal suspend fun identity(): Pair<String, String> = mutex.withLock { remember().let { it.device to it.name } }
+
     fun setName(name: String) {
         scope.launch {
             val clean = name.trim().take(MAX_NAME_LENGTH).ifEmpty { platform.defaultName }
@@ -228,7 +266,7 @@ class DeviceSync(private val platform: SyncPlatform) {
     fun removeDevice(id: String) {
         scope.launch {
             mutex.withLock {
-                platform.openStore()?.let { store ->
+                openStore(remember().device)?.let { store ->
                     store.delete(fileName(id))
                     store.list().filter { PictureName.parse(it.name)?.device == id }.forEach { store.delete(it.name) }
                 }
@@ -247,8 +285,37 @@ class DeviceSync(private val platform: SyncPlatform) {
         scope.launch { run(choices.map { Answer(it.key, it.value) }) }
     }
 
-    /** The user has removed these books from the library. */
-    suspend fun onBooksRemoved(books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
+    /** Whether there is another device on which a book could be deleted too. */
+    val hasOthers: Boolean get() = _state.value.isEnabled && otherIds().isNotEmpty()
+
+    private fun otherIds(): Set<String> =
+        (_state.value.devices.map { it.id } + direct.state.value.devices.map { it.id }).toSet() - _state.value.id
+
+    /**
+     * The user has picked these books to be on all devices, or not any more. Nothing is deleted by that.
+     */
+    fun choose(books: Collection<BookInfo>, isChosen: Boolean) {
+        scope.launch {
+            mutex.withLock {
+                val before = remember()
+                val known = HashMap(before.books)
+                val now = System.currentTimeMillis()
+                for (fingerprint in books.mapNotNullTo(HashSet()) { it.fileInfo.fingerprint?.ifEmpty { null } }) {
+                    val state = known[fingerprint] ?: continue
+                    if (state.chosen.value != isChosen || isChosen) known[fingerprint] = state.copy(chosen = SyncMerge.change(state.chosen, isChosen, before.device, now))
+                }
+                keep(before.copy(books = known, isUnshared = true))
+            }
+            run()
+        }
+    }
+
+    /**
+     * The user has removed these books from the library. What was read in them is kept, for when they come back.
+     *
+     * @param isEverywhere whether the other devices that are known now shall do the same.
+     */
+    suspend fun onBooksRemoved(books: Collection<BookInfo>, isEverywhere: Boolean = false) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val before = remember()
             if (!before.isEnabled) return@withLock
@@ -256,11 +323,11 @@ class DeviceSync(private val platform: SyncPlatform) {
             val now = System.currentTimeMillis()
             for (book in books) {
                 val fingerprint = book.fileInfo.fingerprint?.ifEmpty { null } ?: continue
-                val removed = known[fingerprint]?.removed ?: Stamped(false)
-                known[fingerprint] = BookState(
-                    fileName = book.fileInfo.fileName,
-                    about = Stamped(About(title = book.title)),
-                    removed = SyncMerge.change(removed, true, before.device, now)
+                val state = known[fingerprint] ?: BookState(fileName = book.fileInfo.fileName, about = Stamped(About(title = book.title)))
+                known[fingerprint] = state.copy(
+                    removed = SyncMerge.change(state.removed, true, before.device, now),
+                    chosen = if (state.chosen.value && isEverywhere) SyncMerge.change(state.chosen, false, before.device, now) else state.chosen,
+                    deleteFrom = if (isEverywhere) SyncMerge.change(state.deleteFrom, otherIds(), before.device, now) else state.deleteFrom
                 )
             }
             keep(before.copy(books = known, records = before.records - books.mapNotNull { it.fileInfo.fingerprint }.toSet(), isUnshared = true))
@@ -385,7 +452,7 @@ class DeviceSync(private val platform: SyncPlatform) {
             val database = platform.connect()
             var problem: Problem? = null
             try {
-                val store = platform.openStore()
+                val store = openStore(before.device)
                 if (store == null) {
                     problem = Problem.NoFolder
                 } else {
@@ -393,7 +460,7 @@ class DeviceSync(private val platform: SyncPlatform) {
                     val seen = files.filter { !it.name.startsWith(before.device) }.sortedBy { it.name }.joinToString("|") { "${it.name}:${it.stamp}" }
                     val hasOwnFile = files.any { it.name == fileName(before.device) }
                     // The questions are not kept, so the first look after the start is always a complete one
-                    val isKnown = onlyIfNews && hasOwnFile && !before.isUnshared && seen == before.seen && _state.value.lastRun != 0L
+                    val isKnown = onlyIfNews && hasOwnFile && !before.isUnshared && seen == before.seen && platform.icon == before.icon && _state.value.lastRun != 0L
                     if (!isKnown) {
                         if (database.awaitReady())
                             exchange(store, files, seen, before, database, answers, isForced || !hasOwnFile)
@@ -428,7 +495,7 @@ class DeviceSync(private val platform: SyncPlatform) {
         answers: List<Answer>,
         isForced: Boolean
     ) {
-        PrivateBooks.move(platform.storage, database, ::isOpen, platform.sources::moved)
+        if (platform.storage.hasLibrary) PrivateBooks.move(platform.storage, database, ::isOpen, platform.sources::moved)
 
         val own = fileName(before.device)
         val devices = ArrayList<Device>()
@@ -439,7 +506,7 @@ class DeviceSync(private val platform: SyncPlatform) {
                 val text = file.read() ?: continue
                 val device = SyncJson.decodeFromString<DeviceHeader>(text)
                 val isTooNew = device.format > DeviceState.FORMAT
-                devices.add(Device(device.device, device.name, device.updatedAt, isTooNew))
+                devices.add(Device(device.device, device.name, device.updatedAt, isTooNew, isShared = file.isShared))
                 if (!isTooNew) others.add(SyncJson.decodeFromString<DeviceState>(text))
             } catch (e: IllegalArgumentException) {
                 // It may have been caught while it was being written; the next change of it brings us back
@@ -467,6 +534,8 @@ class DeviceSync(private val platform: SyncPlatform) {
         var arrival: Arrival? = null
         var changed = 0
         val now = System.currentTimeMillis()
+        // Where the books are whose files are there
+        val shelf = HashMap<String, String>()
 
         for ((fingerprint, copies) in bookList.filter { !it.fileInfo.fingerprint.isNullOrEmpty() }.groupBy { it.fileInfo.fingerprint!! }) {
             val book = copies.firstOrNull { it.id == records[fingerprint] }
@@ -491,9 +560,10 @@ class DeviceSync(private val platform: SyncPlatform) {
             var merged = local
             val open = HashSet<SyncQuestionField>()
             for (version in versions) {
-                if (version.book.removed.value) {
-                    // It has nothing to say but that
-                    merged = merged.copy(removed = SyncMerge.merge(merged, version.book).book.removed)
+                if (version.book.removed.value && version.book.isBlank) {
+                    // It has nothing to say but that, and where else the book has to go
+                    val result = SyncMerge.merge(merged, version.book).book
+                    merged = merged.copy(removed = result.removed, chosen = result.chosen, deleteFrom = result.deleteFrom)
                     continue
                 }
                 var result = SyncMerge.merge(merged, version.book)
@@ -502,8 +572,9 @@ class DeviceSync(private val platform: SyncPlatform) {
                         ?.let { result = SyncMerge.merge(merged.copy(about = it), version.book) }
                 }
                 merged = result.book
-                open.addAll(result.questions)
+                if (!version.book.removed.value) open.addAll(result.questions)
             }
+            copies.sortedBy { it.id != bookId }.firstNotNullOfOrNull(::sharedPath)?.let { shelf[fingerprint] = it }
 
             if (isOpen(book)) {
                 val answer = answers.firstOrNull { it.fingerprint == fingerprint }
@@ -520,6 +591,16 @@ class DeviceSync(private val platform: SyncPlatform) {
                 continue
             }
 
+            if (before.device in merged.deleteFrom.value && before.device !in local.deleteFrom.value) {
+                if (!deleteHere(database, copies)) continue
+                val removed = if (merged.removed.value) merged.removed else SyncMerge.change(merged.removed, true, before.device, now)
+                known[fingerprint] = merged.copy(removed = removed)
+                records.remove(fingerprint)
+                shelf.remove(fingerprint)
+                changed++
+                continue
+            }
+
             if (merged.removed.value && !local.removed.value) {
                 val answer = answers.firstOrNull { it.fingerprint == fingerprint }
                 val hasReadingData = facts.place != null || facts.marks.isNotEmpty()
@@ -529,7 +610,7 @@ class DeviceSync(private val platform: SyncPlatform) {
                     !book.isFileMissing -> merged = merged.copy(removed = local.removed)
                     (!hasReadingData && answer == null) || (answer != null && answer.deviceId != before.device) -> {
                         removeHere(database, copies)
-                        known[fingerprint] = BookState(fileName = facts.fileName, about = Stamped(About(title = facts.about.title)), removed = merged.removed)
+                        known[fingerprint] = merged
                         records.remove(fingerprint)
                         changed++
                         continue
@@ -578,6 +659,14 @@ class DeviceSync(private val platform: SyncPlatform) {
             known[fingerprint] = merged
             records[fingerprint] = bookId
         }
+        val inLibrary = bookList.mapNotNullTo(HashSet()) { it.fileInfo.fingerprint }
+        for (other in others) for ((fingerprint, book) in other.books) {
+            // So that it isn't taken from a third device that has not deleted it yet
+            if (before.device in book.deleteFrom.value && fingerprint !in known) known[fingerprint] = BookState(fileName = book.fileName, removed = book.removed)
+        }
+        for (fingerprint in known.keys - inLibrary) {
+            known[fingerprint] = others.mapNotNull { it.books[fingerprint] }.fold(known.getValue(fingerprint), SyncMerge::mergeAway)
+        }
         if (newSessions.isNotEmpty()) {
             database.awaitRestoreReadingInfo(emptyList(), newSessions)
             changed++
@@ -596,21 +685,61 @@ class DeviceSync(private val platform: SyncPlatform) {
             changed += iconExchange.changed
         }
 
-        val isNews = isForced || before.isUnshared || known != before.books || iconMemory.shared != before.icons.shared
-        val memory = before.copy(books = known, records = records, seen = seen, lastRun = now, isUnshared = isNews, icons = iconMemory)
+        val icon = platform.icon
+        val isNews = isForced || before.isUnshared || known != before.books || iconMemory.shared != before.icons.shared || icon != before.icon
+        val memory = before.copy(books = known, records = records, seen = seen, lastRun = now, isUnshared = isNews, icons = iconMemory, icon = icon)
         // First what is remembered: a file that is ahead of it would look like a change made by nobody
         keep(memory)
         iconExchange.writePictures(iconMemory)
         if (isNews) {
-            val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, books = known, series = iconMemory.shared)
+            val revision = memory.revision + 1
+            val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, revision = revision, kind = platform.kind, icon = icon, books = known, series = iconMemory.shared)
             store.write(own, SyncJson.encodeToString(DeviceState.serializer(), state).toByteArray())
-            keep(memory.copy(isUnshared = false))
+            keep(memory.copy(isUnshared = false, revision = revision))
+            direct.onStatusWritten()
         }
         iconExchange.deleteOldPictures(iconMemory)
+        // Without any books they could not be read, and then nothing is missing
+        if (bookList.isNotEmpty() || before.books.isEmpty()) direct.onLibraryKnown(BookDelivery.Shelf(shelf, HashMap(known)))
         log.info("${others.size} other devices, ${bookList.size} books, $changed changed here, ${questions.size} questions")
         _arrival.value = arrival?.takeIf { openInReader() }
-        _state.update { it.copy(devices = devices.sortedBy { device -> device.name.lowercase() }, questions = questions, lastRun = now) }
+        val all = others.associateBy({ it.device }, { it.books }) + (before.device to known)
+        val described = devices.map { device ->
+            val own = all[device.id] ?: return@map device
+            val state = others.firstOrNull { it.device == device.id }
+            device.copy(
+                kind = state?.kind, icon = state?.icon, same = all.filter { (id, books) -> id != device.id && isSame(device.id, own, id, books) }.keys,
+                books = shares(known, own)
+            )
+        }
+        _state.update { it.copy(devices = described.sortedBy { device -> device.name.lowercase() }, books = bookList.size, questions = questions, lastRun = now) }
         if (changed > 0) _libraryChanges.tryEmit(Unit)
+    }
+
+    /** The path below the folder for books, if the file of this book is there. */
+    private fun sharedPath(book: BookInfo): String? {
+        val place = book.fileInfo.address?.place as? BookAddress.Place.InLibrary ?: return null
+        return place.path.takeIf { !book.isFileMissing && it.startsWith(SHARED_PATH) }?.removePrefix(SHARED_PATH)
+    }
+
+    /** A book that only one of them has makes no difference: the files of books don't go everywhere by themselves. */
+    private fun isSame(idA: String, a: Map<String, BookState>, idB: String, b: Map<String, BookState>): Boolean = a.all { (fingerprint, book) ->
+        val other = b[fingerprint] ?: return@all true
+        // It has still to be deleted
+        if ((!book.removed.value && idA in other.deleteFrom.value) || (!other.removed.value && idB in book.deleteFrom.value)) return@all false
+        book.removed.value || other.removed.value || SyncMerge.knowsAll(other, book) && SyncMerge.knowsAll(book, other)
+    }
+
+    private fun shares(here: Map<String, BookState>, there: Map<String, BookState>): Shares {
+        val mine = here.filterValues { !it.removed.value }.keys
+        val theirs = there.filterValues { !it.removed.value }.keys
+        val both = mine.count { it in theirs }
+        val onlyThere = (theirs - mine).map { fingerprint ->
+            val book = there.getValue(fingerprint)
+            val about = book.about.value
+            Elsewhere(fingerprint, about.title?.ifBlank { null } ?: book.fileName.orEmpty(), about.authors.joinToString(", "))
+        }
+        return Shares(both, mine.size - both, onlyThere.sortedBy { it.title.lowercase() })
     }
 
     /** @return false if it could not be saved, or the book has been opened in the meantime. */
@@ -625,9 +754,27 @@ class DeviceSync(private val platform: SyncPlatform) {
 
     /** A book that was gone from the library: what is remembered about it, unless it has been read anew since. */
     private fun comeBack(now: BookState, old: BookState, device: String, time: Long): BookState {
-        if (old.removed.value) return now.copy(removed = SyncMerge.change(old.removed, false, device, time))
-        val result = SyncMerge.merge(now, old)
-        return SyncMerge.resolve(result.book, now, listOf(old), result.questions, device, time)
+        val back = now.copy(
+            removed = if (old.removed.value) SyncMerge.change(old.removed, false, device, time) else old.removed,
+            chosen = old.chosen,
+            deleteFrom = if (old.deleteFrom.value.isEmpty()) old.deleteFrom else SyncMerge.change(old.deleteFrom, emptySet(), device, time)
+        )
+        if (old.isBlank) return back
+        val result = SyncMerge.merge(back, old)
+        return SyncMerge.resolve(result.book, back, listOf(old), result.questions, device, time)
+    }
+
+    /**
+     * The user has deleted the book on another device, and wants the same here.
+     *
+     * @return false if it could not be done now.
+     */
+    private suspend fun deleteHere(database: LibraryAccess, books: List<BookInfo>): Boolean {
+        // Books are opened on the main thread, so this is the last moment at which one could have been
+        if (withContext(TaskQueues.main.asDispatcher()) { books.any(::isOpen) }) return false
+        if (books.any { book -> book.fileInfo.address?.let { platform.storage.delete(it, book.title) } == DeleteResult.FAILED }) return false
+        removeHere(database, books)
+        return true
     }
 
     /** If the reading data was copied from another device, with a backup, its reading time must not count twice. */
@@ -652,6 +799,8 @@ class DeviceSync(private val platform: SyncPlatform) {
         database.awaitRemoveMultipleBookInfo(books)
         platform.onBooksRemoved(database, books)
     }
+
+    private fun openStore(device: String): SyncStore? = direct.join(platform.openStore(), device)
 
     private fun fileName(device: String) = "$device.json"
 
@@ -682,7 +831,8 @@ class DeviceSync(private val platform: SyncPlatform) {
 
     private fun show(new: Memory) {
         memory = new
-        _state.update { it.copy(isEnabled = new.isEnabled, name = new.name) }
+        val chosen = new.books.filterValues { it.chosen.value }.keys.toSet()
+        _state.update { it.copy(isEnabled = new.isEnabled, id = new.device, name = new.name, chosen = chosen) }
     }
 
     @Serializable
@@ -691,6 +841,7 @@ class DeviceSync(private val platform: SyncPlatform) {
     companion object {
         private val log = SRLog.create("devicesync")
         const val MAX_NAME_LENGTH = 40
+        private const val SHARED_PATH = "${SyncFolder.BOOKS}/"
         private const val REQUEST_DELAY_MS = 700L
         private const val SAVE_TIMEOUT_MS = 10_000L
         private const val SAVE_CHECK_MS = 50L

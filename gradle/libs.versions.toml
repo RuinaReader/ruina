@@ -1,4 +1,5 @@
 [versions]
+camera = "1.5.3"
 activity = "1.13.0"
 lifecycle = "2.10.0"
 media3 = "1.10.0"
@@ -31,6 +32,15 @@ androidxTestJunit = "1.3.0"
 # What Android 6 has, to find functions that it lacks
 android23-signatures = { group = "com.toasttab.android", name = "gummy-bears-api-23", version.ref = "gummyBears" }
 
+androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camera" }
+androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camera" }
+androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camera" }
+iroh = { group = "computer.iroh", name = "iroh", version = "2.0.0" }
+iroh-android = { group = "computer.iroh", name = "iroh-android", version = "2.0.0" }
+zxing-core = { group = "com.google.zxing", name = "core", version = "3.5.3" }
+# What iroh calls its library with: Android needs the same as an .aar, which iroh-android brings
+jna = { group = "net.java.dev.jna", name = "jna", version = "5.17.0" }
+noise = { group = "org.signal.forks", name = "noise-java", version = "0.1.1" }
 # Tests
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }

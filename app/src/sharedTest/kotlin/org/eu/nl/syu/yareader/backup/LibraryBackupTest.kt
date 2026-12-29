@@ -78,6 +78,8 @@ class LibraryBackupTest {
     private inner class NoSync : SyncPlatform {
         override val memoryFile = File(place.temporary, "memory.json")
         override val defaultName get() = "test"
+        override val kind get() = "phone"
+        override val icon get() = null
         override val storage get() = place.storage
         override val sources get() = place.sources
         override fun openStore(): SyncStore? = null

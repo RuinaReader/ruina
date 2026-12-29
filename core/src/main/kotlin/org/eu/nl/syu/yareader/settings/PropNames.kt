@@ -147,6 +147,9 @@ object PropNames {
         // Theme Color Scheme, possible values in SettingsManager.ThemeColor
         const val THEME_COLOR = "app.ui.theme.color"
 
+        /** Colours of the marbled paper: a code of SettingsManager.ThemeColor, MARBLE_APP or MARBLE_NONE */
+        const val MARBLE = "app.ui.marble"
+
         /** Which books open on the screen, see SettingsManager.OpeningAnimation */
         const val OPENING_ANIMATION = "app.ui.opening.animation"
 
@@ -155,6 +158,18 @@ object PropNames {
 
         // Incognito mode, disables reading history tracking
         const val INCOGNITO_MODE = "app.incognito.mode"
+
+        /** How wide the ribbons in the books are, see SettingsManager.BookmarkWidth */
+        const val BOOKMARK_WIDTH = "app.ui.bookmark.width"
+
+        /** Whether the eye of the incognito mode is on every page, and not only on Home */
+        const val INCOGNITO_EYE_EVERYWHERE = "app.incognito.eye.everywhere"
+
+        /** Whether the eye is also there while the incognito mode is off, to turn it on */
+        const val INCOGNITO_EYE_ALWAYS = "app.incognito.eye.always"
+
+        /** Whether the marbled papers are gray in incognito mode */
+        const val INCOGNITO_GRAY = "app.incognito.gray"
 
         // Interface language, possible values in SettingsManager.Lang (use Enum.name property)
         const val LOCALE = "app.locale.name"
@@ -301,6 +316,12 @@ object PropNames {
         const val SYNC_BACKUP_FREQUENCY = "app.sync.backup.frequency"
         const val SYNC_BACKUP_COUNT = "app.sync.backup.count"
         const val SYNC_AUTO_IMPORT = "app.sync.auto.import"
+
+        /** Which books go to the other devices: one of [org.eu.nl.syu.yareader.sync.BookMode]. */
+        const val SYNC_BOOKS = "app.sync.books"
+
+        /** How many days deleted books are kept; 0 for as long as nobody deletes them. */
+        const val TRASH_DAYS = "app.trash.days"
 
         // Leave out encrypted books when books are imported, if nothing can decrypt them
         const val IMPORT_SKIP_ENCRYPTED = "app.import.skip.encrypted"

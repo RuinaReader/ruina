@@ -40,6 +40,7 @@ import org.eu.nl.syu.yareader.ui.screens.OpenSourceLicensesScreen
 import org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES
 import org.eu.nl.syu.yareader.ui.screens.licenses.LicenseDetailScreen
 import org.eu.nl.syu.yareader.ui.screens.onboarding.OnboardingScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
@@ -67,9 +68,13 @@ fun NavGraphBuilder.settingsGraph(app: AppScreens, settingsModel: SettingsViewMo
             DeviceSyncSettings(
                 settingsModel, app.hasStatusStrip,
                 onShowQuestions = { navController.navigate(LibraryRoutes.SyncQuestions) },
+                onConnect = { navController.navigate(LibraryRoutes.ConnectDevice) },
                 onBack = app::leaveSettings
             )
         }
+    }
+    composable(LibraryRoutes.ConnectDevice) {
+        ConnectDeviceScreen(showIncognitoStrip = app.hasStatusStrip, onBack = app::back)
     }
     composable(LibraryRoutes.About) {
         Surface(modifier = Modifier.fillMaxSize()) {

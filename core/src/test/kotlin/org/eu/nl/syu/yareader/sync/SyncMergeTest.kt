@@ -348,4 +348,37 @@ class SyncMergeTest {
         assertTrue("the format must be in the file even if it is the current one", text.contains("\"format\":1"))
         assertNull(SyncJson.decodeFromString(DeviceState.serializer(), text).books.values.first().marks["a"]?.value)
     }
+
+    @Test
+    fun aDeviceKnowsAllOnlyIfNothingIsMissing() {
+        val old = BookState(status = Stamped(1, mapOf("a" to 5L)), marks = mapOf("m" to Stamped(null, mapOf("a" to 1L))))
+        assertTrue(SyncMerge.knowsAll(old, old))
+        val read = old.copy(position = Stamped(Place("x", 10), mapOf("a" to 6L)))
+        assertFalse(SyncMerge.knowsAll(old, read))
+        assertTrue("what this one misses is the business of the other question", SyncMerge.knowsAll(read, old))
+        assertFalse(SyncMerge.knowsAll(old, old.copy(marks = old.marks + ("n" to Stamped(null, mapOf("a" to 2L))))))
+        assertFalse(SyncMerge.knowsAll(old.copy(status = Stamped(2, mapOf("b" to 9L))), old))
+    }
+
+    // ---- deleting everywhere
+
+    @Test
+    fun aBookThatCameBackIsNotDeletedAgain() {
+        val deleted = BookState(removed = Stamped(true, mapOf("a" to 1L)), deleteFrom = Stamped(setOf("b", "c"), mapOf("a" to 1L)))
+        // b has deleted it, and then a gets it back
+        val onB = SyncMerge.merge(BookState(), deleted).book
+        assertEquals(setOf("b", "c"), onB.deleteFrom.value)
+        val again = deleted.copy(removed = SyncMerge.change(deleted.removed, false, "a", 2L), deleteFrom = SyncMerge.change(deleted.deleteFrom, emptySet(), "a", 2L))
+        val after = SyncMerge.mergeAway(onB, again)
+        assertEquals(false, after.removed.value)
+        assertEquals(emptySet<String>(), after.deleteFrom.value)
+    }
+
+    @Test
+    fun whatWasOnlyRemovedHereStaysRemovedHere() {
+        val here = BookState(removed = Stamped(true, mapOf("b" to 1L)))
+        assertEquals(true, SyncMerge.mergeAway(here, BookState()).removed.value)
+        // Removed and brought back there, without knowing of this
+        assertEquals(true, SyncMerge.mergeAway(here, BookState(removed = Stamped(false, mapOf("a" to 7L)))).removed.value)
+    }
 }

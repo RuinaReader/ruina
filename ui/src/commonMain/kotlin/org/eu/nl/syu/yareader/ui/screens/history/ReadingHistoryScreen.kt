@@ -25,7 +25,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import org.eu.nl.syu.yareader.ui.icons.Icons
@@ -57,8 +56,7 @@ import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
-import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
-import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
@@ -110,7 +108,6 @@ private fun getDayBoundaries(timestamp: Long): Pair<Long, Long> {
     return dayStart to dayEnd
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadingHistoryScreen(
     dbServiceAccessor: LibraryAccess?,
@@ -141,25 +138,19 @@ fun ReadingHistoryScreen(
         selectedDayStart = null
     }
 
-    Scaffold(
-        contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.reading_history)) },
-                windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-                    }
-                }
-            )
+    val filteredSessions = remember(readingSessions, selectedDayStart, weekOffset) {
+        if (selectedDayStart != null) {
+            val dayEnd = selectedDayStart!! + 24 * 60 * 60 * 1000L
+            readingSessions.filter { it.startTime in selectedDayStart!! until dayEnd }
+        } else {
+            val (weekStart, weekEnd) = getWeekStartEndMillis(weekOffset)
+            readingSessions.filter { it.startTime in weekStart until weekEnd }
         }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+    }
+    val displayItems = remember(filteredSessions) { formatSessions(filteredSessions) }
+
+    ChapterScreen(stringResource(Res.string.reading_history), onNavigateBack, showIncognitoStrip = showIncognitoStrip) {
+        item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -245,70 +236,54 @@ fun ReadingHistoryScreen(
                     }
                 }
             }
-
-            val filteredSessions = remember(readingSessions, selectedDayStart, weekOffset) {
-                if (selectedDayStart != null) {
-                    val dayEnd = selectedDayStart!! + 24 * 60 * 60 * 1000L
-                    readingSessions.filter { it.startTime in selectedDayStart!! until dayEnd }
-                } else {
-                    val (weekStart, weekEnd) = getWeekStartEndMillis(weekOffset)
-                    readingSessions.filter { it.startTime in weekStart until weekEnd }
-                }
-            }
-            val displayItems = remember(filteredSessions) { formatSessions(filteredSessions) }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                items(displayItems) { item ->
-                    HistoryItemView(
-                        item = item,
-                        bookId = bookId,
-                        cloth = cloths(item.bookId),
-                        bookTitleCache = bookTitleCache,
-                        dbServiceAccessor = dbServiceAccessor,
-                        onLongPress = { sessionToDelete = item }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 28.dp))
-                }
-            }
         }
-
-        sessionToDelete?.let { session ->
-            AlertDialog(
-                onDismissRequest = { sessionToDelete = null },
-                title = { Text(stringResource(Res.string.delete_reading_history)) },
-                text = { Text(stringResource(Res.string.delete_reading_history_confirm)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        coroutineScope.launch {
-                            val dayBoundaries = getDayBoundaries(session.lastStartTime)
-                            val accessor = dbServiceAccessor
-                            if (accessor != null && accessor.awaitDeleteReadingSessionsByBookAndDay(
-                                    session.bookId,
-                                    dayBoundaries.first,
-                                    dayBoundaries.second
-                                )
-                            ) {
-                                readingSessions = readingSessions.filterNot { rs ->
-                                    rs.bookId == session.bookId &&
-                                        rs.startTime >= dayBoundaries.first &&
-                                        rs.startTime < dayBoundaries.second
-                                }
-                            }
-                            sessionToDelete = null
-                        }
-                    }) {
-                        Text(stringResource(Res.string.delete))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { sessionToDelete = null }) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                }
+        items(displayItems) { item ->
+            HistoryItemView(
+                item = item,
+                bookId = bookId,
+                cloth = cloths(item.bookId),
+                bookTitleCache = bookTitleCache,
+                dbServiceAccessor = dbServiceAccessor,
+                onLongPress = { sessionToDelete = item }
             )
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 28.dp))
         }
+    }
+
+    sessionToDelete?.let { session ->
+        AlertDialog(
+            onDismissRequest = { sessionToDelete = null },
+            title = { Text(stringResource(Res.string.delete_reading_history)) },
+            text = { Text(stringResource(Res.string.delete_reading_history_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    coroutineScope.launch {
+                        val dayBoundaries = getDayBoundaries(session.lastStartTime)
+                        val accessor = dbServiceAccessor
+                        if (accessor != null && accessor.awaitDeleteReadingSessionsByBookAndDay(
+                                session.bookId,
+                                dayBoundaries.first,
+                                dayBoundaries.second
+                            )
+                        ) {
+                            readingSessions = readingSessions.filterNot { rs ->
+                                rs.bookId == session.bookId &&
+                                    rs.startTime >= dayBoundaries.first &&
+                                    rs.startTime < dayBoundaries.second
+                            }
+                        }
+                        sessionToDelete = null
+                    }
+                }) {
+                    Text(stringResource(Res.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sessionToDelete = null }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            }
+        )
     }
 }
 

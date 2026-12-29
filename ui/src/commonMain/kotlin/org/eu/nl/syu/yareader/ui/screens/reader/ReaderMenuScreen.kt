@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.extensions.ExtensionPlace
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
+import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.components.book.ChapterMark
 import org.eu.nl.syu.yareader.ui.components.book.PageScrubber
 import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
@@ -85,6 +86,7 @@ internal fun ReaderMenuScreen(
     onExit: () -> Unit,
     onExtensionAction: (ExtensionActionButton) -> Unit
 ) {
+    val incognito = LocalIncognito.current
     val main = listOf(
         ReaderMenuAction(stringResource(Res.string.action_toc), Icons.AutoMirrored.Outlined.FormatListBulleted, onToc),
         ReaderMenuAction(stringResource(Res.string.reader_text_settings), Icons.Outlined.TextFormat, onStyle),
@@ -92,13 +94,14 @@ internal fun ReaderMenuScreen(
         ReaderMenuAction(stringResource(Res.string.action_read_aloud), Icons.Outlined.RecordVoiceOver, onTtsPlay)
     )
     val others = listOfNotNull(
-        listOf(
+        listOfNotNull(
             ReaderMenuAction(stringResource(Res.string.action_search), Icons.Outlined.Search, onSearch),
             ReaderMenuAction(stringResource(Res.string.reader_see_bookmarks), Icons.Outlined.Bookmarks, onBookmarks),
             ReaderMenuAction(stringResource(Res.string.action_select_text), Icons.Outlined.SelectAll, onStartSelection),
             ReaderMenuAction(stringResource(Res.string.action_toggle_fullscreen), Icons.Outlined.Fullscreen, onToggleFullscreen),
             ReaderMenuAction(stringResource(Res.string.save_all_images), Icons.Outlined.PhotoLibrary, onSaveAllImages),
-            ReaderMenuAction(stringResource(Res.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones)
+            ReaderMenuAction(stringResource(Res.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones),
+            ReaderMenuAction(stringResource(incognito.action), incognito.icon) { incognito.toggle() }.takeIf { incognito.hasEye }
         ),
         listOf(
             ReaderMenuAction(stringResource(Res.string.dlg_book_info), Icons.Outlined.Info, onBookInfo),

@@ -97,7 +97,7 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
             incognitoMode = incognitoMode,
             showIncognitoStrip = app.hasStatusStrip,
             onToggleIncognito = {
-                app.main.toggleIncognitoMode()
+                app.main.setIncognitoMode(!incognitoMode)
                 app.window.applySettings()
             },
             initialPage = initialPage(),
@@ -111,7 +111,7 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
                 if (name.isNotEmpty()) navController.navigate(SeriesOverviewRoute(seriesName = name, firstBookId = firstBook.id))
             },
             onRemoveBookFromRecent = { library.removeBooksFromRecent(listOf(it)) },
-            onDeleteBooks = { library.deleteBooksOrTell(it) }
+            onDeleteBooks = { books, isEverywhere -> library.deleteBooksOrTell(books, isEverywhere) }
         )
     }
 
@@ -152,7 +152,7 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
                 },
                 onOpenChapter = { book, chapter -> app.window.openBook(book, chapter = chapter) },
                 onBookDecrypted = { library.requestLibraryRefresh() },
-                onDeleteBook = { book -> library.deleteBooksOrTell(listOf(book)) { if (it.deletedCount > 0) app.back() } }
+                onDeleteBook = { book, isEverywhere -> library.deleteBooksOrTell(listOf(book), isEverywhere) { if (it.deletedCount > 0) app.back() } }
             )
         }
     }
@@ -238,7 +238,7 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
             seriesName = currentName,
             viewModel = library,
             bookCoverManager = app.covers,
-            onDeleteBooks = { library.deleteBooksOrTell(it) },
+            onDeleteBooks = { books, isEverywhere -> library.deleteBooksOrTell(books, isEverywhere) },
             onDismiss = { action = null },
             onDone = { newName ->
                 action = null
@@ -324,8 +324,8 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
 
 private fun sayNotMoved() = AppServices.current.showMessage(textOf(Res.string.missing_book_not_moved))
 
-private fun LibraryViewModel.deleteBooksOrTell(books: Collection<BookInfo>, onDone: (LibraryViewModel.DeleteBooksResult) -> Unit = {}) =
-    deleteBooks(books, saveBookInfo = false) { result ->
+private fun LibraryViewModel.deleteBooksOrTell(books: Collection<BookInfo>, isEverywhere: Boolean, onDone: (LibraryViewModel.DeleteBooksResult) -> Unit = {}) =
+    deleteBooks(books, saveBookInfo = false, isEverywhere = isEverywhere) { result ->
         if (result.infoDeleteFailed.isNotEmpty())
             MessageDialog(Res.string.error, Res.string.failed_to_delete_info_about_following_files_).showDialog()
         onDone(result)

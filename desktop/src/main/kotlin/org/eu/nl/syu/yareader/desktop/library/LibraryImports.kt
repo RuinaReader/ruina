@@ -167,6 +167,7 @@ class LibraryImports(private val program: DesktopProgram, private val memory: Ke
     }
 
     private suspend fun watch(folder: File, isAutomatic: Boolean) {
+        program.storage.run { trash?.clean(this) }
         val changes = MutableSharedFlow<Unit>(replay = 1)
         val watcher = try {
             LibraryFolderWatcher.start(folder, BookFolders) {

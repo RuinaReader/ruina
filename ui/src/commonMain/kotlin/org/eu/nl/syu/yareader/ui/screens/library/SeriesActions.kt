@@ -76,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
@@ -164,7 +165,7 @@ fun SeriesActionDialogs(
     seriesName: String,
     viewModel: LibraryViewModel,
     bookCoverManager: BookCovers?,
-    onDeleteBooks: (Collection<BookInfo>) -> Unit,
+    onDeleteBooks: (Collection<BookInfo>, isEverywhere: Boolean) -> Unit,
     onDismiss: () -> Unit,
     onDone: (String?) -> Unit
 ) {
@@ -237,8 +238,8 @@ fun SeriesActionDialogs(
             bookCount = books.size,
             onDismiss = onDismiss,
             onDisband = { viewModel.disbandSeries(seriesName) { finish(it, null) } },
-            onDelete = {
-                onDeleteBooks(books)
+            onDelete = { isEverywhere ->
+                onDeleteBooks(books, isEverywhere)
                 onDone(null)
             }
         )
@@ -248,7 +249,7 @@ fun SeriesActionDialogs(
 /** Offers to disband the series first, because whoever only wants to ungroup the books may look for that under Delete. */
 @Composable
 private fun DeleteSeriesDialog(
-    seriesName: String, bookCount: Int, onDismiss: () -> Unit, onDisband: () -> Unit, onDelete: () -> Unit
+    seriesName: String, bookCount: Int, onDismiss: () -> Unit, onDisband: () -> Unit, onDelete: (isEverywhere: Boolean) -> Unit
 ) {
     // Until it is done the dialog is still there, but it must not be done twice
     var isDecided by remember { mutableStateOf(false) }
@@ -258,19 +259,25 @@ private fun DeleteSeriesDialog(
         title = { Text(stringResource(Res.string.series_delete_title, seriesName)) },
         text = { Text(pluralStringResource(Res.plurals.series_delete_message, bookCount, bookCount)) },
         confirmButton = {
-            ChoiceBlock(
-                Choice(stringResource(Res.string.series_delete_disband), colors.primary, colors.onPrimary, !isDecided) {
-                    isDecided = true
-                    onDisband()
-                },
-                Choice(
-                    pluralStringResource(Res.plurals.series_delete_books, bookCount, bookCount),
-                    colors.errorContainer, colors.onErrorContainer, !isDecided && bookCount > 0
-                ) {
-                    isDecided = true
-                    onDelete()
-                },
-                Choice(stringResource(Res.string.cancel), colors.onSurface.copy(alpha = .12f), colors.onSurface, onClick = onDismiss)
+            fun delete(label: String, isEverywhere: Boolean, color: Color, textColor: Color) = Choice(label, color, textColor, !isDecided && bookCount > 0) {
+                isDecided = true
+                onDelete(isEverywhere)
+            }
+            val reach = deletionReach()
+            val disband = Choice(stringResource(Res.string.series_delete_disband), colors.primary, colors.onPrimary, !isDecided) {
+                isDecided = true
+                onDisband()
+            }
+            val cancel = Choice(stringResource(Res.string.cancel), colors.onSurface.copy(alpha = .12f), colors.onSurface, onClick = onDismiss)
+            if (reach == DeletionReach.Choice) ChoiceBlock(
+                disband,
+                delete(stringResource(Res.string.delete_books_everywhere), true, colors.errorContainer, colors.onErrorContainer),
+                delete(stringResource(Res.string.delete_books_here), false, colors.errorContainer, colors.onErrorContainer),
+                cancel
+            ) else ChoiceBlock(
+                disband,
+                delete(pluralStringResource(Res.plurals.series_delete_books, bookCount, bookCount), reach == DeletionReach.Everywhere, colors.errorContainer, colors.onErrorContainer),
+                cancel
             )
         }
     )
