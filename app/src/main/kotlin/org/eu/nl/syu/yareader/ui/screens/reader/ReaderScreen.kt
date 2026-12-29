@@ -125,6 +125,7 @@ import androidx.navigation.NavController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.PaperTheme
+import org.eu.nl.syu.yareader.ui.theme.isPageBehindBars
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.engine.EngineDocument
@@ -1143,8 +1144,12 @@ private fun PaperSystemBars(pageColor: Color) {
             controller?.isAppearanceLightStatusBars = color.luminance() > .5f
             controller?.isAppearanceLightNavigationBars = color.luminance() > .5f
         }
+        isPageBehindBars = true
         paint(pageColor)
-        onDispose { paint(appColor) }
+        onDispose {
+            isPageBehindBars = false
+            paint(appColor)
+        }
     }
 }
 

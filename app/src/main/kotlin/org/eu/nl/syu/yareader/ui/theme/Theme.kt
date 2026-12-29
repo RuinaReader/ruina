@@ -200,6 +200,9 @@ private fun paperColorScheme(paper: Color, accent: Color): ColorScheme {
     return scheme.toColorScheme()
 }
 
+/** While a book is open, the system bars have the colour of its page. */
+internal var isPageBehindBars = false
+
 /** Whether the app is dark now: the user can choose that apart from the system. */
 val LocalIsDarkTheme = compositionLocalOf { false }
 
@@ -257,9 +260,9 @@ fun RuinaTheme(
                 window.statusBarColor = colorScheme.surface.toArgb()
                 val controller = WindowCompat.getInsetsController(window, view)
                 controller.isAppearanceLightStatusBars = !isDarkTheme
-                // The reader leaves it in the colour that the app had then. While a book is open, it is that of the page
+                // The reader leaves it in the colour that the app had then
                 val surface = colorScheme.surface.toArgb()
-                if (surface != lastSurface[0] && window.navigationBarColor == lastSurface[0]) {
+                if (surface != lastSurface[0] && !isPageBehindBars) {
                     window.navigationBarColor = surface
                     controller.isAppearanceLightNavigationBars = !isDarkTheme
                 }
