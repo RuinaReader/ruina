@@ -70,7 +70,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +83,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.image.ImageExporter
@@ -99,10 +97,14 @@ import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
 import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
+import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 private val bookInfoLog = SRLog.create("BookInfoScreen")
 
@@ -328,19 +330,19 @@ fun BookInfoScreen(
     if (showUnsavedChangesDialog) {
         AlertDialog(
             onDismissRequest = { showUnsavedChangesDialog = false },
-            title = { Text(stringResource(R.string.book_edit_unsaved_title)) },
-            text = { Text(stringResource(R.string.book_edit_unsaved_message)) },
+            title = { Text(stringResource(Res.string.book_edit_unsaved_title)) },
+            text = { Text(stringResource(Res.string.book_edit_unsaved_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     showUnsavedChangesDialog = false
                     saveInfo()
-                }) { Text(stringResource(R.string.save)) }
+                }) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showUnsavedChangesDialog = false
                     onClose()
-                }) { Text(stringResource(R.string.discard_changes)) }
+                }) { Text(stringResource(Res.string.discard_changes)) }
             }
         )
     }
@@ -363,14 +365,14 @@ fun BookInfoScreen(
             return@BookTheme
         }
         ChapterScreen(
-            title = stringResource(R.string.book_edit_title),
+            title = stringResource(Res.string.book_edit_title),
             state = listState,
             onBack = ::requestExit,
             showIncognitoStrip = showIncognitoStrip,
             marble = look?.colors?.marble,
             seed = look?.colors?.seed ?: 0f,
             bar = if (!hasUnsavedChanges()) null else {
-                { ChapterActions(stringResource(R.string.save), onAction = ::saveInfo, onCancel = ::requestExit) }
+                { ChapterActions(stringResource(Res.string.save), onAction = ::saveInfo, onCancel = ::requestExit) }
             }
         ) {
             item {
@@ -386,11 +388,11 @@ fun BookInfoScreen(
                         lock = rememberLockMark(initialBookInfo.isEncrypted),
                         modifier = Modifier
                             .width(coverWidth)
-                            .clickable(onClickLabel = stringResource(R.string.expand_book_cover)) { showCoverPreview = true }
+                            .clickable(onClickLabel = stringResource(Res.string.expand_book_cover)) { showCoverPreview = true }
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = title.ifBlank { stringResource(R.string.untitled) },
+                            text = title.ifBlank { stringResource(Res.string.untitled) },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 3,
@@ -407,25 +409,25 @@ fun BookInfoScreen(
                 }
             }
             item {
-                EditSection(stringResource(R.string.book_edit_section_book)) {
-                    EditField(stringResource(R.string.title), title, { title = it })
+                EditSection(stringResource(Res.string.book_edit_section_book)) {
+                    EditField(stringResource(Res.string.title), title, { title = it })
                     AuthorEditor(authors = authorSet, availableAuthors = availableAuthors, onAuthorsChanged = { authorSet = it })
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        EditField(stringResource(R.string.series), series, { series = it }, Modifier.weight(1f))
+                        EditField(stringResource(Res.string.series), series, { series = it }, Modifier.weight(1f))
                         EditField(
-                            stringResource(R.string.number_sign), seriesNumber, { seriesNumber = it.filter(Char::isDigit).take(4) },
+                            stringResource(Res.string.number_sign), seriesNumber, { seriesNumber = it.filter(Char::isDigit).take(4) },
                             Modifier.width(88.dp), KeyboardType.Number
                         )
                     }
-                    EditField(stringResource(R.string.annotation), description, { description = it }, lines = 4..10)
+                    EditField(stringResource(Res.string.annotation), description, { description = it }, lines = 4..10)
                 }
             }
             item {
-                EditSection(stringResource(R.string.book_edit_section_reading)) {
+                EditSection(stringResource(Res.string.book_edit_section_reading)) {
                     StatusChoice(statusOrdinal, onChange = { statusOrdinal = it })
                     if (ignoreReadingTimeWhenFinished && statusOrdinal == BookInfo.ReadingStatus.DONE.ordinal) {
                         Text(
-                            text = stringResource(R.string.reading_time_not_counted_book_finished),
+                            text = stringResource(Res.string.reading_time_not_counted_book_finished),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -434,7 +436,7 @@ fun BookInfoScreen(
                     if (maxPageCount != null && maxPageCount > 0) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             EditField(
-                                stringResource(R.string.book_edit_page), currentPageText,
+                                stringResource(Res.string.book_edit_page), currentPageText,
                                 { next ->
                                     currentPageText = next.filter(Char::isDigit).take(maxPageCount.toString().length)
                                     updatePercentFromPageCounter(currentPageText)
@@ -442,14 +444,14 @@ fun BookInfoScreen(
                                 Modifier.width(120.dp), KeyboardType.Number
                             )
                             Text(
-                                text = stringResource(R.string.book_edit_of_pages, maxPageCount, positionPercentText),
+                                text = stringResource(Res.string.book_edit_of_pages, maxPageCount, positionPercentText),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else {
                         EditField(
-                            stringResource(R.string.status_position_percent), positionPercentText,
+                            stringResource(Res.string.status_position_percent), positionPercentText,
                             {
                                 val number = it.filter { ch -> ch.isDigit() || ch == '.' }
                                 positionPercentText = if ('.' in number) {
@@ -461,26 +463,26 @@ fun BookInfoScreen(
                             Modifier.width(160.dp), KeyboardType.Decimal
                         )
                     }
-                    Text(stringResource(R.string.reading_time), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.reading_time), style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         EditField(
-                            stringResource(R.string.reading_time_hours_short), readingHours,
+                            stringResource(Res.string.reading_time_hours_short), readingHours,
                             { readingHours = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), KeyboardType.Number
                         )
                         EditField(
-                            stringResource(R.string.reading_time_minutes_short), readingMinutes,
+                            stringResource(Res.string.reading_time_minutes_short), readingMinutes,
                             { readingMinutes = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f), KeyboardType.Number
                         )
                         EditField(
-                            stringResource(R.string.reading_time_seconds_short), readingSeconds,
+                            stringResource(Res.string.reading_time_seconds_short), readingSeconds,
                             { readingSeconds = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f), KeyboardType.Number
                         )
                     }
                 }
             }
             item {
-                EditSection(stringResource(R.string.book_edit_section_order)) {
-                    Text(stringResource(R.string.genres), style = MaterialTheme.typography.titleMedium)
+                EditSection(stringResource(Res.string.book_edit_section_order)) {
+                    Text(stringResource(Res.string.genres), style = MaterialTheme.typography.titleMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         selectedGenreIds
                             .mapNotNull { id -> genreLabelById[id]?.let { id to it } }
@@ -491,8 +493,8 @@ fun BookInfoScreen(
                         }
                         AddGenreChip(onClick = { showGenrePicker = true })
                     }
-                    EditField(stringResource(R.string.book_edit_keywords), keywords, { keywords = it })
-                    EditField(stringResource(R.string.language), language, { language = it })
+                    EditField(stringResource(Res.string.book_edit_keywords), keywords, { keywords = it })
+                    EditField(stringResource(Res.string.language), language, { language = it })
                 }
             }
         }
@@ -569,7 +571,7 @@ private fun StarRating(rating: Int, onRatingChange: (Int) -> Unit) {
             IconButton(onClick = { onRatingChange(if (star == rating) 0 else star) }) {
                 Icon(
                     imageVector = if (star <= rating) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription = stringResource(R.string.library_book_rating, star),
+                    contentDescription = stringResource(Res.string.library_book_rating, star),
                     tint = if (star <= rating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                     modifier = Modifier.size(34.dp)
                 )
@@ -578,12 +580,12 @@ private fun StarRating(rating: Int, onRatingChange: (Int) -> Unit) {
     }
 }
 
-internal fun readingStatusLabelRes(statusOrdinal: Int): Int {
+internal fun readingStatusLabelRes(statusOrdinal: Int): StringResource {
     return when (BookInfo.ReadingStatus.byOrdinal(statusOrdinal)) {
-        BookInfo.ReadingStatus.NONE -> R.string.unspecified
-        BookInfo.ReadingStatus.IN_READING -> R.string.in_reading
-        BookInfo.ReadingStatus.DONE -> R.string.finished_reading
-        BookInfo.ReadingStatus.PLANNED -> R.string.planned
+        BookInfo.ReadingStatus.NONE -> Res.string.unspecified
+        BookInfo.ReadingStatus.IN_READING -> Res.string.in_reading
+        BookInfo.ReadingStatus.DONE -> Res.string.finished_reading
+        BookInfo.ReadingStatus.PLANNED -> Res.string.planned
     }
 }
 
@@ -631,7 +633,7 @@ private fun BookCoverPreviewDialog(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.close),
+                    contentDescription = stringResource(Res.string.close),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -651,7 +653,7 @@ private fun BookCoverPreviewDialog(
                                 val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
                                 val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
                                 if (syncDirUriString.isEmpty()) {
-                                    snackbarHostState.showSnackbar(context.getString(R.string.sync_dir_not_set))
+                                    snackbarHostState.showSnackbar(textOf(Res.string.sync_dir_not_set))
                                     return@launch
                                 }
                                 val syncDirUri = syncDirUriString.toUri()
@@ -664,12 +666,12 @@ private fun BookCoverPreviewDialog(
                                     exporter.exportImageToSyncDir(syncDirUri, pngData, fileName, subfolder)
                                 }
                                 if (result != null) {
-                                    snackbarHostState.showSnackbar(context.getString(R.string.image_saved))
+                                    snackbarHostState.showSnackbar(textOf(Res.string.image_saved))
                                 } else {
-                                    snackbarHostState.showSnackbar(context.getString(R.string.image_save_failed))
+                                    snackbarHostState.showSnackbar(textOf(Res.string.image_save_failed))
                                 }
                             } catch (e: Exception) {
-                                snackbarHostState.showSnackbar(context.getString(R.string.image_save_failed))
+                                snackbarHostState.showSnackbar(textOf(Res.string.image_save_failed))
                             }
                         }
                     }
@@ -681,7 +683,7 @@ private fun BookCoverPreviewDialog(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Save,
-                    contentDescription = stringResource(R.string.save_image),
+                    contentDescription = stringResource(Res.string.save_image),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }

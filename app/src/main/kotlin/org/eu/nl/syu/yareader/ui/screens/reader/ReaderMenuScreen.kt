@@ -60,17 +60,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.extensions.ExtensionPlace
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
 import org.eu.nl.syu.yareader.ui.components.book.ChapterMark
 import org.eu.nl.syu.yareader.ui.components.book.PageScrubber
 import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 private class ReaderMenuAction(val name: String, val icon: ImageVector, val onClick: () -> Unit)
 
@@ -103,27 +103,27 @@ internal fun ReaderMenuScreen(
     onExtensionAction: (ExtensionActionButton) -> Unit
 ) {
     val main = listOf(
-        ReaderMenuAction(stringResource(R.string.action_toc), Icons.AutoMirrored.Outlined.FormatListBulleted, onToc),
-        ReaderMenuAction(stringResource(R.string.reader_text_settings), Icons.Outlined.TextFormat, onStyle),
-        ReaderMenuAction(stringResource(R.string.reader_add_bookmark), Icons.Outlined.BookmarkAdd, onNewBookmark),
-        ReaderMenuAction(stringResource(R.string.action_read_aloud), Icons.Outlined.RecordVoiceOver, onTtsPlay)
+        ReaderMenuAction(stringResource(Res.string.action_toc), Icons.AutoMirrored.Outlined.FormatListBulleted, onToc),
+        ReaderMenuAction(stringResource(Res.string.reader_text_settings), Icons.Outlined.TextFormat, onStyle),
+        ReaderMenuAction(stringResource(Res.string.reader_add_bookmark), Icons.Outlined.BookmarkAdd, onNewBookmark),
+        ReaderMenuAction(stringResource(Res.string.action_read_aloud), Icons.Outlined.RecordVoiceOver, onTtsPlay)
     )
     val others = listOfNotNull(
         listOf(
-            ReaderMenuAction(stringResource(R.string.action_search), Icons.Outlined.Search, onSearch),
-            ReaderMenuAction(stringResource(R.string.reader_see_bookmarks), Icons.Outlined.Bookmarks, onBookmarks),
-            ReaderMenuAction(stringResource(R.string.action_select_text), Icons.Outlined.SelectAll, onStartSelection),
-            ReaderMenuAction(stringResource(R.string.action_toggle_fullscreen), Icons.Outlined.Fullscreen, onToggleFullscreen),
-            ReaderMenuAction(stringResource(R.string.save_all_images), Icons.Outlined.PhotoLibrary, onSaveAllImages),
-            ReaderMenuAction(stringResource(R.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones)
+            ReaderMenuAction(stringResource(Res.string.action_search), Icons.Outlined.Search, onSearch),
+            ReaderMenuAction(stringResource(Res.string.reader_see_bookmarks), Icons.Outlined.Bookmarks, onBookmarks),
+            ReaderMenuAction(stringResource(Res.string.action_select_text), Icons.Outlined.SelectAll, onStartSelection),
+            ReaderMenuAction(stringResource(Res.string.action_toggle_fullscreen), Icons.Outlined.Fullscreen, onToggleFullscreen),
+            ReaderMenuAction(stringResource(Res.string.save_all_images), Icons.Outlined.PhotoLibrary, onSaveAllImages),
+            ReaderMenuAction(stringResource(Res.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones)
         ),
         listOf(
-            ReaderMenuAction(stringResource(R.string.dlg_book_info), Icons.Outlined.Info, onBookInfo),
-            ReaderMenuAction(stringResource(R.string.action_recent_books_list), Icons.Outlined.History, onRecentBooks),
-            ReaderMenuAction(stringResource(R.string.action_open_book), Icons.Outlined.FolderOpen, onOpenBook),
-            ReaderMenuAction(stringResource(R.string.action_open_library), Icons.AutoMirrored.Outlined.LibraryBooks, onOpenLibrary),
-            ReaderMenuAction(stringResource(R.string.action_settings), Icons.Outlined.Settings, onOptions),
-            ReaderMenuAction(stringResource(R.string.action_exit), Icons.AutoMirrored.Outlined.ExitToApp, onExit)
+            ReaderMenuAction(stringResource(Res.string.dlg_book_info), Icons.Outlined.Info, onBookInfo),
+            ReaderMenuAction(stringResource(Res.string.action_recent_books_list), Icons.Outlined.History, onRecentBooks),
+            ReaderMenuAction(stringResource(Res.string.action_open_book), Icons.Outlined.FolderOpen, onOpenBook),
+            ReaderMenuAction(stringResource(Res.string.action_open_library), Icons.AutoMirrored.Outlined.LibraryBooks, onOpenLibrary),
+            ReaderMenuAction(stringResource(Res.string.action_settings), Icons.Outlined.Settings, onOptions),
+            ReaderMenuAction(stringResource(Res.string.action_exit), Icons.AutoMirrored.Outlined.ExitToApp, onExit)
         ),
         rememberExtensionActions(ExtensionPlace.READER_MENU).takeIf { it.isNotEmpty() }?.map { button ->
             ReaderMenuAction(button.title, Icons.Outlined.Extension) { onExtensionAction(button) }

@@ -82,7 +82,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +95,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.genrescollection.GenresCollection
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.AndroidUtils
@@ -130,10 +128,12 @@ import org.eu.nl.syu.yareader.ui.components.message
 import org.eu.nl.syu.yareader.ui.components.overview.CoverPreviewDialog
 import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 
 private val overviewLog = SRLog.create("BookOverview")
 
@@ -189,17 +189,17 @@ fun BookOverviewScreen(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.confirmation)) },
-            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_this_book_)) },
+            title = { Text(stringResource(Res.string.confirmation)) },
+            text = { Text(stringResource(Res.string.are_you_sure_you_want_to_delete_this_book_)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
                     onDeleteBook(book)
-                }) { Text(stringResource(R.string.delete)) }
+                }) { Text(stringResource(Res.string.delete)) }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         )
@@ -208,7 +208,7 @@ fun BookOverviewScreen(
     if (showCoverPreview) {
         CoverPreviewDialog(
             bitmap = look?.cover?.asAndroidBitmap(),
-            contentDescription = stringResource(R.string.book_cover),
+            contentDescription = stringResource(Res.string.book_cover),
             onDismiss = { showCoverPreview = false },
             showIncognitoStrip = showIncognitoStrip,
             aspectRatio = look?.aspectRatio ?: LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO
@@ -265,7 +265,7 @@ fun BookOverviewScreen(
                         val installed by ExtensionManager.get(context).extensions.collectAsState()
                         val canDecrypt = remember(installed, bookEncryption) { ExtensionManager.get(context).canDecrypt(bookEncryption) }
                         Column(modifier = Modifier.padding(start = side, end = side, top = 28.dp)) {
-                            BookSectionTitle(stringResource(R.string.encrypted_book_title))
+                            BookSectionTitle(stringResource(Res.string.encrypted_book_title))
                             Text(
                                 text = bookEncryption.message(context),
                                 modifier = Modifier.padding(top = 10.dp),
@@ -276,11 +276,11 @@ fun BookOverviewScreen(
                                     onClick = { showDecryptDialog = true },
                                     modifier = Modifier.padding(top = 14.dp)
                                 ) {
-                                    Text(stringResource(R.string.decrypt_book))
+                                    Text(stringResource(Res.string.decrypt_book))
                                 }
                             } else {
                                 Text(
-                                    text = stringResource(R.string.decrypt_book_needs_extension),
+                                    text = stringResource(Res.string.decrypt_book_needs_extension),
                                     modifier = Modifier.padding(top = 10.dp),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -297,7 +297,7 @@ fun BookOverviewScreen(
                 if (quote.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(start = side, end = side, top = 28.dp)) {
-                            BookSectionTitle(stringResource(R.string.book_where_you_stopped))
+                            BookSectionTitle(stringResource(Res.string.book_where_you_stopped))
                             Text(
                                 text = quote,
                                 modifier = Modifier.padding(top = 10.dp),
@@ -308,7 +308,7 @@ fun BookOverviewScreen(
                 }
                 val list = chapters
                 if (list == null || list.isNotEmpty()) {
-                    item { BookSectionTitle(stringResource(R.string.action_toc), Modifier.padding(start = side, end = side, top = 32.dp, bottom = 6.dp)) }
+                    item { BookSectionTitle(stringResource(Res.string.action_toc), Modifier.padding(start = side, end = side, top = 32.dp, bottom = 6.dp)) }
                 }
                 if (list == null) {
                     item {
@@ -363,15 +363,15 @@ private fun DecryptBookDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isDecrypting) onDismiss() },
-        title = { Text(stringResource(R.string.decrypt_book_title)) },
+        title = { Text(stringResource(Res.string.decrypt_book_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = stringResource(R.string.decrypt_book_message, encryption.scheme ?: "").replace("  ", " "),
+                    text = stringResource(Res.string.decrypt_book_message, encryption.scheme ?: "").replace("  ", " "),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    text = stringResource(R.string.decrypt_book_keys_hint),
+                    text = stringResource(Res.string.decrypt_book_keys_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -385,7 +385,7 @@ private fun DecryptBookDialog(
                             strokeWidth = 2.dp
                         )
                         Text(
-                            text = stringResource(R.string.decrypt_book_working),
+                            text = stringResource(Res.string.decrypt_book_working),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -393,11 +393,11 @@ private fun DecryptBookDialog(
                 error?.let { reason ->
                     Text(
                         text = stringResource(when (reason) {
-                            DecryptFailure.NoExtension -> R.string.decrypt_book_needs_extension
-                            DecryptFailure.MissingKey -> R.string.decrypt_book_error_missing_key
-                            DecryptFailure.WrongKey -> R.string.decrypt_book_error_wrong_key
-                            DecryptFailure.Unsupported -> R.string.decrypt_book_error_unsupported
-                            DecryptFailure.Damaged -> R.string.decrypt_book_error_damaged
+                            DecryptFailure.NoExtension -> Res.string.decrypt_book_needs_extension
+                            DecryptFailure.MissingKey -> Res.string.decrypt_book_error_missing_key
+                            DecryptFailure.WrongKey -> Res.string.decrypt_book_error_wrong_key
+                            DecryptFailure.Unsupported -> Res.string.decrypt_book_error_unsupported
+                            DecryptFailure.Damaged -> Res.string.decrypt_book_error_damaged
                         }),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium
@@ -407,12 +407,12 @@ private fun DecryptBookDialog(
         },
         confirmButton = {
             TextButton(enabled = !isDecrypting, onClick = { startDecryption() }) {
-                Text(stringResource(R.string.decrypt_book))
+                Text(stringResource(Res.string.decrypt_book))
             }
         },
         dismissButton = {
             TextButton(enabled = !isDecrypting, onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(Res.string.cancel))
             }
         }
     )
@@ -451,7 +451,7 @@ private fun BookHeader(
                     modifier = Modifier
                         .width(coverWidth)
                         .bookPlace(book, look)
-                        .clickable(onClickLabel = stringResource(R.string.expand_book_cover), onClick = onCoverClick)
+                        .clickable(onClickLabel = stringResource(Res.string.expand_book_cover), onClick = onCoverClick)
                 )
                 Column(modifier = Modifier.weight(1f).padding(top = overlap + if (isWide) 24.dp else 14.dp)) {
                     BookTitle(book, if (isWide) 36f else 23f)
@@ -473,7 +473,7 @@ private fun BookHeader(
 
 @Composable
 private fun BookTitle(book: BookInfo, size: Float) {
-    val title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled)
+    val title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled)
     val scaled = if (title.length > 38) size * .78f else size
     Text(
         text = title,
@@ -512,10 +512,10 @@ private fun ReadButton(book: BookInfo, onOpenBook: () -> Unit, modifier: Modifie
     ) {
         Text(
             text = when {
-                read >= .995f -> stringResource(R.string.book_read_again)
-                read > 0f && page != null -> stringResource(R.string.book_continue_from_page, page)
-                read > 0f -> stringResource(R.string.home_continue_reading)
-                else -> stringResource(R.string.book_start_reading)
+                read >= .995f -> stringResource(Res.string.book_read_again)
+                read > 0f && page != null -> stringResource(Res.string.book_continue_from_page, page)
+                read > 0f -> stringResource(Res.string.home_continue_reading)
+                else -> stringResource(Res.string.book_start_reading)
             },
             style = MaterialTheme.typography.titleMedium
         )
@@ -535,14 +535,14 @@ private fun BookTools(
     val context = LocalContext.current
     val extensionActions = rememberExtensionActions(ExtensionPlace.BOOK)
     Row(modifier = Modifier.fillMaxWidth()) {
-        BookTool(Icons.Outlined.BookmarkBorder, stringResource(R.string.action_bookmarks), onShowBookmarks, Modifier.weight(1f))
-        BookTool(Icons.Outlined.History, stringResource(R.string.action_history), onShowHistory, Modifier.weight(1f))
-        BookTool(Icons.Outlined.Edit, stringResource(R.string.book_edit), onEdit, Modifier.weight(1f))
+        BookTool(Icons.Outlined.BookmarkBorder, stringResource(Res.string.action_bookmarks), onShowBookmarks, Modifier.weight(1f))
+        BookTool(Icons.Outlined.History, stringResource(Res.string.action_history), onShowHistory, Modifier.weight(1f))
+        BookTool(Icons.Outlined.Edit, stringResource(Res.string.book_edit), onEdit, Modifier.weight(1f))
         Box(modifier = Modifier.weight(1f)) {
-            BookTool(Icons.Outlined.MoreHoriz, stringResource(R.string.tab_more), { showMore = true }, Modifier.fillMaxWidth())
+            BookTool(Icons.Outlined.MoreHoriz, stringResource(Res.string.tab_more), { showMore = true }, Modifier.fillMaxWidth())
             DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.expand_book_cover)) },
+                    text = { Text(stringResource(Res.string.expand_book_cover)) },
                     leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
                     onClick = {
                         showMore = false
@@ -560,7 +560,7 @@ private fun BookTools(
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
+                    text = { Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error) },
                     leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                     onClick = {
                         showMore = false
@@ -608,7 +608,7 @@ internal fun BookDescription(description: String, modifier: Modifier = Modifier)
         )
         if (isCut || isExpanded) {
             Text(
-                text = stringResource(if (isExpanded) R.string.less else R.string.more),
+                text = stringResource(if (isExpanded) Res.string.less else Res.string.more),
                 modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
@@ -626,7 +626,7 @@ private fun BookGenres(genres: List<String>, modifier: Modifier = Modifier) {
             FilterChip(
                 selected = isExpanded,
                 onClick = { isExpanded = !isExpanded },
-                label = { Text(stringResource(if (isExpanded) R.string.less else R.string.more)) }
+                label = { Text(stringResource(if (isExpanded) Res.string.less else Res.string.more)) }
             )
         }
     }

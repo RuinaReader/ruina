@@ -50,17 +50,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.library.SeriesSuggestion
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Leads to the suggestions, above the books. */
 @Composable
@@ -75,10 +76,10 @@ internal fun SeriesSuggestionsNotice(suggestions: List<SeriesSuggestion>, onOpen
         Column(modifier = Modifier.clickable(role = Role.Button, onClick = onOpen).padding(horizontal = 18.dp, vertical = 14.dp)) {
             Text(
                 text = if (single != null) question(single)
-                    else pluralStringResource(R.plurals.series_found, suggestions.size, suggestions.size),
+                    else pluralStringResource(Res.plurals.series_found, suggestions.size, suggestions.size),
                 style = MaterialTheme.typography.titleMedium
             )
-            Text(text = stringResource(R.string.series_found_open), style = MaterialTheme.typography.bodyMedium)
+            Text(text = stringResource(Res.string.series_found_open), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -86,7 +87,7 @@ internal fun SeriesSuggestionsNotice(suggestions: List<SeriesSuggestion>, onOpen
 @Composable
 private fun question(suggestion: SeriesSuggestion): String {
     val count = suggestion.books.size
-    return pluralStringResource(if (suggestion.isNew) R.plurals.series_found_new else R.plurals.series_found_more, count, count, suggestion.name)
+    return pluralStringResource(if (suggestion.isNew) Res.plurals.series_found_new else Res.plurals.series_found_more, count, count, suggestion.name)
 }
 
 /** Every suggestion with its books, to be accepted or declined. Nothing is changed before that. */
@@ -101,12 +102,12 @@ internal fun SeriesSuggestionsSheet(viewModel: LibraryViewModel, bookCoverManage
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(
-            text = stringResource(R.string.series_found_title),
+            text = stringResource(Res.string.series_found_title),
             modifier = Modifier.padding(horizontal = 24.dp),
             style = MaterialTheme.typography.titleLarge
         )
         Text(
-            text = stringResource(R.string.series_found_description),
+            text = stringResource(Res.string.series_found_description),
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -127,8 +128,8 @@ internal fun SeriesSuggestionsSheet(viewModel: LibraryViewModel, bookCoverManage
                             ShelfBook(
                                 cover = rememberShelfCover(book, bookCoverManager, widthPx),
                                 behind = emptyList(),
-                                title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
-                                subtitle = number?.let { stringResource(R.string.series_book_number, it) }.orEmpty(),
+                                title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
+                                subtitle = number?.let { stringResource(Res.string.series_book_number, it) }.orEmpty(),
                                 readFraction = null,
                                 selected = false,
                                 modifier = Modifier.width(96.dp).semantics(mergeDescendants = true) { }
@@ -140,20 +141,20 @@ internal fun SeriesSuggestionsSheet(viewModel: LibraryViewModel, bookCoverManage
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TextButton(onClick = { viewModel.declineSeries(suggestion) }, enabled = !isBusy) {
-                            Text(stringResource(R.string.series_found_decline))
+                            Text(stringResource(Res.string.series_found_decline))
                         }
                         Button(
                             onClick = {
                                 isBusy = true
                                 viewModel.acceptSeries(suggestion) { isDone ->
                                     isBusy = false
-                                    if (!isDone) Toast.makeText(context, R.string.series_change_failed, Toast.LENGTH_LONG).show()
+                                    if (!isDone) Toast.makeText(context, textOf(Res.string.series_change_failed), Toast.LENGTH_LONG).show()
                                 }
                             },
                             enabled = !isBusy,
                             shape = MaterialTheme.shapes.small
                         ) {
-                            Text(stringResource(if (suggestion.isNew) R.string.series_found_accept else R.string.series_found_add))
+                            Text(stringResource(if (suggestion.isNew) Res.string.series_found_accept else Res.string.series_found_add))
                         }
                     }
                 }

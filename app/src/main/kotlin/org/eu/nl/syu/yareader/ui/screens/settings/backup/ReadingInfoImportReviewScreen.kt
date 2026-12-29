@@ -42,22 +42,24 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportChange
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportChoice
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportChoiceKey
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportConflict
+import org.eu.nl.syu.yareader.backup.ReadingInfoImportField
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportMode
 import org.eu.nl.syu.yareader.backup.ReadingInfoImportPreview
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** What an import would change, and for every book which of the two versions to keep. */
 @Composable
@@ -66,17 +68,17 @@ internal fun ReadingInfoImportReviewScreen(viewModel: SettingsViewModel, showInc
     val isBusy = preview.loading || preview.committing
     val isEmpty = preview.errorMessage != null && preview.importedCount == 0
     ChapterScreen(
-        title = stringResource(R.string.import_review_title),
+        title = stringResource(Res.string.import_review_title),
         subtitle = when {
-            preview.loading -> stringResource(R.string.import_review_loading)
-            preview.committing -> stringResource(R.string.import_review_committing)
+            preview.loading -> stringResource(Res.string.import_review_loading)
+            preview.committing -> stringResource(Res.string.import_review_committing)
             isEmpty -> null
-            else -> stringResource(R.string.import_review_summary, preview.importedCount, preview.conflictCount)
+            else -> stringResource(Res.string.import_review_summary, preview.importedCount, preview.conflictCount)
         },
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,
         bar = if (isBusy || isEmpty) null else {
-            { ChapterActions(stringResource(R.string.import_review_apply), viewModel::confirmReadingInfoImport, viewModel::cancelReadingInfoImport) }
+            { ChapterActions(stringResource(Res.string.import_review_apply), viewModel::confirmReadingInfoImport, viewModel::cancelReadingInfoImport) }
         }
     ) {
         if (isBusy) {
@@ -97,13 +99,13 @@ internal fun ReadingInfoImportReviewScreen(viewModel: SettingsViewModel, showInc
         item { ImportMode(preview, viewModel::setReadingInfoImportMode) }
         if (preview.conflicts.isNotEmpty()) {
             item {
-                ChapterSection(stringResource(R.string.import_review_differences))
+                ChapterSection(stringResource(Res.string.import_review_differences))
                 Row(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN - 12.dp)) {
                     TextButton(onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Local) }) {
-                        Text(stringResource(R.string.import_review_keep_local_all))
+                        Text(stringResource(Res.string.import_review_keep_local_all))
                     }
                     TextButton(onClick = { viewModel.setReadingInfoImportChoice(ReadingInfoImportChoice.Imported) }) {
-                        Text(stringResource(R.string.import_review_use_imported_all))
+                        Text(stringResource(Res.string.import_review_use_imported_all))
                     }
                 }
             }
@@ -116,17 +118,17 @@ internal fun ReadingInfoImportReviewScreen(viewModel: SettingsViewModel, showInc
 private fun ImportMode(preview: ReadingInfoImportPreview, onChange: (ReadingInfoImportMode) -> Unit) {
     Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val also = listOfNotNull(
-            stringResource(R.string.export_app_settings).takeIf { preview.settingsIncluded },
-            stringResource(R.string.export_reading_history).takeIf { preview.historyIncluded }
+            stringResource(Res.string.export_app_settings).takeIf { preview.settingsIncluded },
+            stringResource(Res.string.export_reading_history).takeIf { preview.historyIncluded }
         )
         if (also.isNotEmpty()) {
             Text(
-                text = stringResource(R.string.import_review_also, also.joinToString(", ")),
+                text = stringResource(Res.string.import_review_also, also.joinToString(", ")),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        val modes = listOf(ReadingInfoImportMode.Merge to R.string.import_mode_merge, ReadingInfoImportMode.Overwrite to R.string.import_mode_overwrite)
+        val modes = listOf(ReadingInfoImportMode.Merge to Res.string.import_mode_merge, ReadingInfoImportMode.Overwrite to Res.string.import_mode_overwrite)
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             modes.forEachIndexed { index, (mode, label) ->
                 SegmentedButton(
@@ -139,7 +141,7 @@ private fun ImportMode(preview: ReadingInfoImportPreview, onChange: (ReadingInfo
         }
         val isMerge = preview.mode == ReadingInfoImportMode.Merge
         Text(
-            text = stringResource(if (isMerge) R.string.import_mode_merge_description else R.string.import_mode_overwrite_description),
+            text = stringResource(if (isMerge) Res.string.import_mode_merge_description else Res.string.import_mode_overwrite_description),
             style = MaterialTheme.typography.bodyMedium,
             color = if (isMerge) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
         )
@@ -178,17 +180,17 @@ private fun Conflict(conflict: ReadingInfoImportConflict, preview: ReadingInfoIm
 private fun Difference(change: ReadingInfoImportChange, chosen: ReadingInfoImportChoice, onChoose: (ReadingInfoImportChoice) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            text = stringResource(change.labelResId),
+            text = stringResource(change.field.label),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Row(modifier = Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Version(
-                stringResource(R.string.import_review_on_device), change.localValue,
+                stringResource(Res.string.import_review_on_device), change.localValue,
                 isChosen = chosen == ReadingInfoImportChoice.Local, modifier = Modifier.weight(1f)
             ) { onChoose(ReadingInfoImportChoice.Local) }
             Version(
-                stringResource(R.string.import_review_in_backup), change.importedValue,
+                stringResource(Res.string.import_review_in_backup), change.importedValue,
                 isChosen = chosen != ReadingInfoImportChoice.Local, modifier = Modifier.weight(1f)
             ) { onChoose(ReadingInfoImportChoice.Imported) }
         }
@@ -210,7 +212,7 @@ private fun Version(source: String, value: String, isChosen: Boolean, modifier: 
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
             Text(text = source, style = MaterialTheme.typography.labelMedium)
             Text(
-                text = value.ifEmpty { stringResource(R.string.import_review_empty_value) },
+                text = value.ifEmpty { stringResource(Res.string.import_review_empty_value) },
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 6,
                 overflow = TextOverflow.Ellipsis
@@ -218,3 +220,15 @@ private fun Version(source: String, value: String, isChosen: Boolean, modifier: 
         }
     }
 }
+
+private val ReadingInfoImportField.label: StringResource
+    get() = when (this) {
+        ReadingInfoImportField.Title -> Res.string.title
+        ReadingInfoImportField.Authors -> Res.string.authors
+        ReadingInfoImportField.Series -> Res.string.series
+        ReadingInfoImportField.ReadingStatus -> Res.string.reading_status
+        ReadingInfoImportField.Rating -> Res.string.rating
+        ReadingInfoImportField.PercentRead -> Res.string.import_review_percent_read
+        ReadingInfoImportField.ReadingTime -> Res.string.import_review_reading_time
+        ReadingInfoImportField.Bookmarks -> Res.string.action_bookmarks
+    }

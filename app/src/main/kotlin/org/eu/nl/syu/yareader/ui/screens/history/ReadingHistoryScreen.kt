@@ -42,7 +42,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -55,7 +54,6 @@ import java.util.*
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.launch
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookReadingHistory
 import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
@@ -65,8 +63,10 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
+import org.jetbrains.compose.resources.stringResource
 
 data class DayStats(val label: String, val dayStart: Long, val segments: List<Pair<Long, Long>>)
 
@@ -149,11 +149,11 @@ fun ReadingHistoryScreen(
         contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.reading_history)) },
+                title = { Text(stringResource(Res.string.reading_history)) },
                 windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 }
             )
@@ -175,7 +175,7 @@ fun ReadingHistoryScreen(
                     weekOffset--
                     selectedDayStart = null
                 }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_week))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.previous_week))
                 }
 
                 Text(
@@ -193,7 +193,7 @@ fun ReadingHistoryScreen(
                     },
                     enabled = weekOffset < 0
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.next_week))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.next_week))
                 }
             }
 
@@ -244,7 +244,7 @@ fun ReadingHistoryScreen(
                             label = { Text(selectedDay.label) }
                         )
                         TextButton(onClick = { selectedDayStart = null }) {
-                            Text(stringResource(R.string.clear))
+                            Text(stringResource(Res.string.clear))
                         }
                     }
                 }
@@ -281,8 +281,8 @@ fun ReadingHistoryScreen(
         sessionToDelete?.let { session ->
             AlertDialog(
                 onDismissRequest = { sessionToDelete = null },
-                title = { Text(stringResource(R.string.delete_reading_history)) },
-                text = { Text(stringResource(R.string.delete_reading_history_confirm)) },
+                title = { Text(stringResource(Res.string.delete_reading_history)) },
+                text = { Text(stringResource(Res.string.delete_reading_history_confirm)) },
                 confirmButton = {
                     TextButton(onClick = {
                         coroutineScope.launch {
@@ -303,12 +303,12 @@ fun ReadingHistoryScreen(
                             sessionToDelete = null
                         }
                     }) {
-                        Text(stringResource(R.string.delete))
+                        Text(stringResource(Res.string.delete))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { sessionToDelete = null }) {
-                        Text(stringResource(android.R.string.cancel))
+                        Text(stringResource(Res.string.cancel))
                     }
                 }
             )
@@ -347,7 +347,7 @@ fun HistoryItemView(
                 text = when {
                     bookId != null -> item.dayLabel
                     cachedTitle == null -> ""
-                    else -> cachedTitle.ifBlank { stringResource(R.string.untitled) }
+                    else -> cachedTitle.ifBlank { stringResource(Res.string.untitled) }
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontFamily = Literata,

@@ -47,11 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.BookFilter
 import org.eu.nl.syu.yareader.db.BookFilterType
 import org.eu.nl.syu.yareader.db.BookFilters
@@ -62,22 +59,27 @@ import org.eu.nl.syu.yareader.ui.components.SearchField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
+import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel.SelectionMode
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
-private val SelectionMode.title: Int
+private val SelectionMode.title: StringResource
     get() = when (this) {
-        SelectionMode.Author -> R.string.author
-        SelectionMode.Series -> R.string.series
-        SelectionMode.Genre -> R.string.genre
-        SelectionMode.Keyword -> R.string.keyword
-        SelectionMode.Language -> R.string.language
-        SelectionMode.Status -> R.string.reading_status
-        SelectionMode.Rating -> R.string.rating
-        SelectionMode.Encryption -> R.string.filter_encryption
+        SelectionMode.Author -> Res.string.author
+        SelectionMode.Series -> Res.string.series
+        SelectionMode.Genre -> Res.string.genre
+        SelectionMode.Keyword -> Res.string.keyword
+        SelectionMode.Language -> Res.string.language
+        SelectionMode.Status -> Res.string.reading_status
+        SelectionMode.Rating -> Res.string.rating
+        SelectionMode.Encryption -> Res.string.filter_encryption
     }
 
 /** Which books are on the shelf. First what to choose by, then the choices. */
@@ -94,11 +96,11 @@ fun LibraryFilterScreen(
     key(shown) {
         if (shown == null) {
             ChapterScreen(
-                title = stringResource(R.string.filters),
+                title = stringResource(Res.string.filters),
                 onBack = onDismiss,
                 bar = {
                     ChapterActions(
-                        action = stringResource(R.string.filter_show_books),
+                        action = stringResource(Res.string.filter_show_books),
                         onAction = { filters?.let(onAccept) ?: onDismiss() },
                         onCancel = null
                     )
@@ -121,13 +123,13 @@ private fun FilterKinds(filters: BookFilters?, onChoose: (SelectionMode) -> Unit
                 Column(modifier = Modifier.weight(1f)) {
                     ClickablePreference(
                         title = stringResource(mode.title),
-                        summary = if (count > 0) pluralStringResource(R.plurals.filter_selected_count, count, count) else stringResource(R.string.filter_all),
+                        summary = if (count > 0) pluralStringResource(Res.plurals.filter_selected_count, count, count) else stringResource(Res.string.filter_all),
                         isHighlighted = count > 0,
                         onClick = { onChoose(mode) }
                     )
                 }
                 if (count > 0) {
-                    TextButton(onClick = { onClear(mode) }, modifier = Modifier.padding(end = 16.dp)) { Text(stringResource(R.string.clear)) }
+                    TextButton(onClick = { onClear(mode) }, modifier = Modifier.padding(end = 16.dp)) { Text(stringResource(Res.string.clear)) }
                 }
             }
         }
@@ -145,23 +147,23 @@ private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode
     var search by remember { mutableStateOf("") }
     LaunchedEffect(mode) { if (mode == SelectionMode.Genre) viewModel.loadGenreHandbookWithContext(context) }
 
-    val encrypted = stringResource(R.string.filter_encrypted)
-    val notEncrypted = stringResource(R.string.filter_not_encrypted)
+    val encrypted = stringResource(Res.string.filter_encrypted)
+    val notEncrypted = stringResource(Res.string.filter_not_encrypted)
     val named = remember(choices, mode, context, encrypted, notEncrypted) {
         choices.map { item ->
             val label = when (mode) {
                 SelectionMode.Language -> ReaderEngines.active.getHumanReadableLocaleName(item.name).ifEmpty { item.name }
                 SelectionMode.Status -> when (item.id.toInt()) {
-                    BookInfo.ReadingStatus.NONE.ordinal -> context.getString(R.string.unspecified)
-                    BookInfo.ReadingStatus.IN_READING.ordinal -> context.getString(R.string.in_reading)
-                    BookInfo.ReadingStatus.DONE.ordinal -> context.getString(R.string.finished_reading)
-                    BookInfo.ReadingStatus.PLANNED.ordinal -> context.getString(R.string.planned)
+                    BookInfo.ReadingStatus.NONE.ordinal -> textOf(Res.string.unspecified)
+                    BookInfo.ReadingStatus.IN_READING.ordinal -> textOf(Res.string.in_reading)
+                    BookInfo.ReadingStatus.DONE.ordinal -> textOf(Res.string.finished_reading)
+                    BookInfo.ReadingStatus.PLANNED.ordinal -> textOf(Res.string.planned)
                     else -> item.name
                 }
                 SelectionMode.Rating -> {
                     val stars = item.id.toInt()
-                    if (stars <= 0) context.getString(R.string.unrated)
-                    else context.resources.getQuantityString(R.plurals.sync_question_rating, stars, stars)
+                    if (stars <= 0) textOf(Res.string.unrated)
+                    else textOf(Res.plurals.sync_question_rating, stars, stars)
                 }
                 SelectionMode.Encryption -> if (item.id == 1L) encrypted else notEncrypted
                 else -> item.name
@@ -173,7 +175,7 @@ private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode
     ChapterScreen(title = stringResource(mode.title), onBack = { viewModel.setSelectionMode(null) }, state = rememberLazyListState()) {
         if (hasSearch) {
             item(key = "search") {
-                SearchField(search, stringResource(R.string.action_search), { search = it }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                SearchField(search, stringResource(Res.string.action_search), { search = it }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             }
         }
         if (isLoading) {
@@ -181,7 +183,7 @@ private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode
         } else if (mode == SelectionMode.Genre) {
             item(key = "only") {
                 SwitchPreference(
-                    title = stringResource(R.string.filter_only_my_genres),
+                    title = stringResource(Res.string.filter_only_my_genres),
                     checked = onlyReferenced,
                     onCheckedChange = viewModel::setOnlyReferencedGenres
                 )

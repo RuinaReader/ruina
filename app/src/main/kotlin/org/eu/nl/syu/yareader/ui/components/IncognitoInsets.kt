@@ -37,9 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 fun Modifier.statusBarPaddingIfHidden(showStatusBar: Boolean): Modifier =
     if (showStatusBar) this else this.statusBarsPadding()
@@ -86,7 +86,7 @@ fun IncognitoModeStrip(modifier: Modifier = Modifier) {
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = stringResource(R.string.incognito_mode),
+                text = stringResource(Res.string.incognito_mode),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -39,19 +39,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.EditField
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 
 /** The marked words, and what the reader wants to say about them. */
 @Composable
@@ -71,9 +71,9 @@ fun BookmarkEditScreen(
     }
 
     ChapterScreen(
-        title = stringResource(if (isEditMode) R.string.bookmark_edit_title else R.string.bookmark_add_new),
+        title = stringResource(if (isEditMode) Res.string.bookmark_edit_title else Res.string.bookmark_add_new),
         onBack = onClose,
-        bar = { ChapterActions(stringResource(R.string.save), onAction = { onSave(edited()) }, onCancel = onClose) }
+        bar = { ChapterActions(stringResource(Res.string.save), onAction = { onSave(edited()) }, onCancel = onClose) }
     ) {
         item {
             Column(
@@ -81,8 +81,8 @@ fun BookmarkEditScreen(
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 initialBookmark.posText?.trim()?.ifEmpty { null }?.let { MarkedWords(it) }
-                EditField(stringResource(R.string.bookmark_note), comment, { comment = it }, lines = 3..10)
-                val types = listOf(Bookmark.TYPE_COMMENT to R.string.comment, Bookmark.TYPE_CORRECTION to R.string.correction)
+                EditField(stringResource(Res.string.bookmark_note), comment, { comment = it }, lines = 3..10)
+                val types = listOf(Bookmark.TYPE_COMMENT to Res.string.comment, Bookmark.TYPE_CORRECTION to Res.string.correction)
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     types.forEachIndexed { index, (value, label) ->
                         SegmentedButton(
@@ -95,7 +95,7 @@ fun BookmarkEditScreen(
                 }
                 if (isEditMode) {
                     TextButton(onClick = { isDeleting = true }) {
-                        Text(stringResource(R.string.bookmark_delete), color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(Res.string.bookmark_delete), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -105,14 +105,14 @@ fun BookmarkEditScreen(
     if (isDeleting) {
         AlertDialog(
             onDismissRequest = { isDeleting = false },
-            title = { Text(stringResource(R.string.bookmark_delete_question)) },
+            title = { Text(stringResource(Res.string.bookmark_delete_question)) },
             confirmButton = {
                 TextButton(onClick = {
                     isDeleting = false
                     onDelete(edited())
-                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { isDeleting = false }) { Text(stringResource(R.string.cancel)) } }
+            dismissButton = { TextButton(onClick = { isDeleting = false }) { Text(stringResource(Res.string.cancel)) } }
         )
     }
 }

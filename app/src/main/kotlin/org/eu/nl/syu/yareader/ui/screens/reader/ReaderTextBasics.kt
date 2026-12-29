@@ -19,7 +19,6 @@
 package org.eu.nl.syu.yareader.ui.screens.reader
 
 import android.graphics.Typeface
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,7 +64,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,24 +72,26 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.reader.ReaderStyleLimits
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 /** Paper and ink that go together. */
-private enum class Paper(@param:StringRes val nameResId: Int, val color: Int, val ink: Int) {
-    WHITE(R.string.reader_paper_white, 0xFFFFFF, 0x161616),
-    CREAM(R.string.reader_paper_cream, 0xF8F1E1, 0x2A2319),
-    SEPIA(R.string.reader_paper_sepia, 0xEBDCC0, 0x3A2B1B),
-    GREY(R.string.reader_paper_grey, 0x3B3C40, 0xDCDCDD),
-    NIGHT(R.string.reader_paper_night, 0x15171D, 0xC6C9D1),
-    BLACK(R.string.reader_paper_black, 0x000000, 0xB8B8B8)
+private enum class Paper(val nameResId: StringResource, val color: Int, val ink: Int) {
+    WHITE(Res.string.reader_paper_white, 0xFFFFFF, 0x161616),
+    CREAM(Res.string.reader_paper_cream, 0xF8F1E1, 0x2A2319),
+    SEPIA(Res.string.reader_paper_sepia, 0xEBDCC0, 0x3A2B1B),
+    GREY(Res.string.reader_paper_grey, 0x3B3C40, 0xDCDCDD),
+    NIGHT(Res.string.reader_paper_night, 0x15171D, 0xC6C9D1),
+    BLACK(Res.string.reader_paper_black, 0x000000, 0xB8B8B8)
 }
 
 private val LINE_SPACINGS = listOf(90, 100, 120, 140)
@@ -120,7 +120,7 @@ internal fun ReaderTextBasics(
         Row(modifier = Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             val spacing = props.getInt(PropNames.Engine.PROP_INTERLINE_SPACE, 100)
             ChoiceRow(
-                label = stringResource(R.string.line_spacing),
+                label = stringResource(Res.string.line_spacing),
                 count = LINE_SPACINGS.size,
                 selected = LINE_SPACINGS.indexOf(spacing),
                 describe = { "${LINE_SPACINGS[it]} %" },
@@ -132,7 +132,7 @@ internal fun ReaderTextBasics(
         OwnStyleRow(props, onCommit)
         TextButton(onClick = onShowAll, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(20.dp))
-            Text(stringResource(R.string.reader_all_text_settings))
+            Text(stringResource(Res.string.reader_all_text_settings))
         }
     }
 }
@@ -209,7 +209,7 @@ private fun SizeRow(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
         apply()
     }
     Row(modifier = Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        SizeButton(18f, stringResource(R.string.reader_smaller_text)) { step(-1f) }
+        SizeButton(18f, stringResource(Res.string.reader_smaller_text)) { step(-1f) }
         Slider(
             value = size,
             onValueChange = { size = it },
@@ -218,7 +218,7 @@ private fun SizeRow(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
             valueRange = ReaderStyleLimits.MIN_FONT_SIZE_PT..ReaderStyleLimits.MAX_FONT_SIZE_PT,
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = "" }
         )
-        SizeButton(30f, stringResource(R.string.reader_larger_text)) { step(1f) }
+        SizeButton(30f, stringResource(Res.string.reader_larger_text)) { step(1f) }
     }
 }
 
@@ -269,7 +269,7 @@ private fun MarginsChoice(props: SRProperties, onCommit: (SRProperties.() -> Uni
     val left = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, 10)
     val right = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_RIGHT, 10)
     ChoiceRow(
-        label = stringResource(R.string.reader_margins),
+        label = stringResource(Res.string.reader_margins),
         count = values.size,
         selected = if (left == right) values.indexOf(left) else -1,
         describe = { "${MARGINS_DP[it]}" },
@@ -301,9 +301,9 @@ private fun OwnStyleRow(props: SRProperties, onCommit: (SRProperties.() -> Unit)
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = stringResource(R.string.reader_own_style), style = MaterialTheme.typography.titleSmall)
+            Text(text = stringResource(Res.string.reader_own_style), style = MaterialTheme.typography.titleSmall)
             Text(
-                text = stringResource(R.string.reader_own_style_summary),
+                text = stringResource(Res.string.reader_own_style_summary),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

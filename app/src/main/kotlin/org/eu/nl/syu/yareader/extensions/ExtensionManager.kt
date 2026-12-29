@@ -54,9 +54,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
 
 private val log = SRLog.create("extensions")
 
@@ -242,13 +243,13 @@ class ExtensionManager private constructor(private val context: Context) : BookE
                 withScript(extensionId) { it.runAction(actionId, input) }
             } catch (e: ExtensionScriptException) {
                 log.error("$extensionId: action $actionId failed", e)
-                _message.value = ExtensionMessage(name, texts().getString(R.string.extension_action_failed), messageOf(e).orEmpty())
+                _message.value = ExtensionMessage(name, textOf(Res.string.extension_action_failed), messageOf(e).orEmpty())
             }
         }
     }
 
     private fun messageOf(e: ExtensionScriptException) =
-        if (e is ExtensionEngineMissingException) texts().getString(R.string.extension_error_no_webview) else e.message
+        if (e is ExtensionEngineMissingException) textOf(Res.string.extension_error_no_webview) else e.message
 
     /** The language of the app can differ from that of the device, which the context has. */
     private fun texts(): Context =
@@ -537,7 +538,7 @@ class ExtensionManager private constructor(private val context: Context) : BookE
                 context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (e: ActivityNotFoundException) {
                 log.error("$id: no app for this", e)
-                Toast.makeText(context, texts().getString(R.string.extension_no_app), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, textOf(Res.string.extension_no_app), Toast.LENGTH_LONG).show()
             }
         }
     }

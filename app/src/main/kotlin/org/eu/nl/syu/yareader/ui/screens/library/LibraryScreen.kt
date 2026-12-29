@@ -65,22 +65,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.components.RibbonDestination
 import org.eu.nl.syu.yareader.ui.components.RibbonNavigationBar
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.ListeningBar
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun LibraryScreen(
@@ -129,10 +129,10 @@ fun LibraryScreen(
     val catalogBooks by libraryViewModel.catalogBooks.collectAsState()
     val isLoading by libraryViewModel.isLoading.collectAsState()
     val destinations = listOf(
-        RibbonDestination(stringResource(R.string.tab_home), Icons.Outlined.Home),
-        RibbonDestination(stringResource(R.string.tab_ebooks), Icons.AutoMirrored.Outlined.MenuBook),
-        RibbonDestination(stringResource(R.string.tab_audiobooks), Icons.Outlined.Headphones),
-        RibbonDestination(stringResource(R.string.tab_more), Icons.Outlined.MoreHoriz)
+        RibbonDestination(stringResource(Res.string.tab_home), Icons.Outlined.Home),
+        RibbonDestination(stringResource(Res.string.tab_ebooks), Icons.AutoMirrored.Outlined.MenuBook),
+        RibbonDestination(stringResource(Res.string.tab_audiobooks), Icons.Outlined.Headphones),
+        RibbonDestination(stringResource(Res.string.tab_more), Icons.Outlined.MoreHoriz)
     )
 
     LaunchedEffect(selectedTab) {
@@ -240,9 +240,9 @@ private fun DisabledAudiobooksTab() {
             modifier = Modifier.size(48.dp)
         )
         Spacer(Modifier.height(12.dp))
-        Text(text = stringResource(R.string.audiobooks_disabled_title), style = MaterialTheme.typography.titleLarge)
+        Text(text = stringResource(Res.string.audiobooks_disabled_title), style = MaterialTheme.typography.titleLarge)
         Text(
-            text = stringResource(R.string.audiobooks_disabled_message),
+            text = stringResource(Res.string.audiobooks_disabled_message),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
@@ -347,7 +347,7 @@ private fun ExpandableLibraryFabMenu(
             ) {
                 Icon(
                     imageVector = if (expanded) Icons.Filled.Close else Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.import_or_browse),
+                    contentDescription = stringResource(Res.string.import_or_browse),
                     tint = if (expanded) fabExpandedContentColor else fabCollapsedContentColor
                 )
             }
@@ -358,7 +358,7 @@ private fun ExpandableLibraryFabMenu(
                 onExpandedChanged(false)
                 onOpenImport()
             },
-            text = { Text(text = stringResource(R.string.action_import)) },
+            text = { Text(text = stringResource(Res.string.action_import)) },
             icon = { Icon(imageVector = Icons.Outlined.FileUpload, contentDescription = null) },
             containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
@@ -367,7 +367,7 @@ private fun ExpandableLibraryFabMenu(
                 onExpandedChanged(false)
                 onOpenBrowse()
             },
-            text = { Text(text = stringResource(R.string.tab_browse)) },
+            text = { Text(text = stringResource(Res.string.tab_browse)) },
             icon = { Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null) },
             containerColor = MaterialTheme.colorScheme.secondaryContainer
         )

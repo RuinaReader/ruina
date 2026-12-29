@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -104,7 +103,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,8 +129,11 @@ import org.eu.nl.syu.yareader.db.BookSortType
 import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Scrollable, so that the library can be refreshed by pulling down here too.
@@ -149,13 +150,13 @@ private fun EmptyCatalogMessage(isLibraryEmpty: Boolean, onOpenImport: () -> Uni
     ) {
         Text(
             text = stringResource(
-                if (isLibraryEmpty) R.string.library_empty_title else R.string.library_no_matches_title
+                if (isLibraryEmpty) Res.string.library_empty_title else Res.string.library_no_matches_title
             ),
             style = MaterialTheme.typography.titleLarge
         )
         Text(
             text = stringResource(
-                if (isLibraryEmpty) R.string.library_empty_message else R.string.library_no_matches_message
+                if (isLibraryEmpty) Res.string.library_empty_message else Res.string.library_no_matches_message
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -163,7 +164,7 @@ private fun EmptyCatalogMessage(isLibraryEmpty: Boolean, onOpenImport: () -> Uni
         )
         if (isLibraryEmpty) {
             FilledTonalButton(onClick = onOpenImport) {
-                Text(stringResource(R.string.library_empty_action))
+                Text(stringResource(Res.string.library_empty_action))
             }
         }
     }
@@ -226,16 +227,16 @@ fun LibraryCatalogScreen(
     if (moveFailures.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissMoveFailures() },
-            title = { Text(stringResource(R.string.move_failed_title)) },
-            text = { Text(stringResource(R.string.move_failed_message)) },
+            title = { Text(stringResource(Res.string.move_failed_title)) },
+            text = { Text(stringResource(Res.string.move_failed_message)) },
             confirmButton = {
                 TextButton(onClick = { viewModel.removeBooksFromAppOnly(moveFailures) }) {
-                    Text(stringResource(R.string.action_remove_from_app_only))
+                    Text(stringResource(Res.string.action_remove_from_app_only))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissMoveFailures() }) {
-                    Text(stringResource(R.string.action_keep_in_library))
+                    Text(stringResource(Res.string.action_keep_in_library))
                 }
             }
         )
@@ -331,20 +332,20 @@ fun LibraryCatalogScreen(
     if (showDeleteSelectionDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteSelectionDialog = false },
-            title = { Text(stringResource(R.string.confirmation)) },
-            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_these_books_)) },
+            title = { Text(stringResource(Res.string.confirmation)) },
+            text = { Text(stringResource(Res.string.are_you_sure_you_want_to_delete_these_books_)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteSelectionDialog = false
                     onDeleteBooks(selectedBooks)
                     clearSelection()
                 }) {
-                    Text(stringResource(R.string.delete))
+                    Text(stringResource(Res.string.delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteSelectionDialog = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         )
@@ -389,11 +390,11 @@ fun LibraryCatalogScreen(
                             onClick = { sortMenuExpanded = true },
                             contentDescription = stringResource(
                                 when (sorting.sortType) {
-                                    BookSortType.SortByAuthor -> if (sorting.sortDesc) R.string.by_author_descending else R.string.by_author_ascending
-                                    BookSortType.SortByTitle -> if (sorting.sortDesc) R.string.by_title_descending else R.string.by_title_ascending
-                                    BookSortType.SortBySeries -> if (sorting.sortDesc) R.string.by_series_descending else R.string.by_series_ascending
-                                    BookSortType.SortByLastReadTime -> if (sorting.sortDesc) R.string.by_reading_date_descending else R.string.by_reading_date_ascending
-                                    else -> R.string.by_author_ascending
+                                    BookSortType.SortByAuthor -> if (sorting.sortDesc) Res.string.by_author_descending else Res.string.by_author_ascending
+                                    BookSortType.SortByTitle -> if (sorting.sortDesc) Res.string.by_title_descending else Res.string.by_title_ascending
+                                    BookSortType.SortBySeries -> if (sorting.sortDesc) Res.string.by_series_descending else Res.string.by_series_ascending
+                                    BookSortType.SortByLastReadTime -> if (sorting.sortDesc) Res.string.by_reading_date_descending else Res.string.by_reading_date_ascending
+                                    else -> Res.string.by_author_ascending
                                 }
                             ),
                             painter = painterResource(R.drawable.ic_action_sort_desc)
@@ -417,7 +418,7 @@ fun LibraryCatalogScreen(
                             },
                         placeholder = {
                             MarqueeText(
-                                text = stringResource(R.string.library_searchbar_hint),
+                                text = stringResource(Res.string.library_searchbar_hint),
                                 style = MaterialTheme.typography.bodyLarge.copy(lineHeight = TextUnit.Unspecified),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -440,7 +441,7 @@ fun LibraryCatalogScreen(
                                 }) {
                                     Icon(
                                         imageVector = Icons.Filled.Clear,
-                                        contentDescription = stringResource(R.string.clear)
+                                        contentDescription = stringResource(Res.string.clear)
                                     )
                                 }
                             }
@@ -484,7 +485,7 @@ fun LibraryCatalogScreen(
                                     filterSessionId += 1
                                     showFilters = true
                                 },
-                                contentDescription = stringResource(R.string.filters),
+                                contentDescription = stringResource(Res.string.filters),
                                 painter = painterResource(R.drawable.ic_action_filter)
                             )
                         }
@@ -498,14 +499,14 @@ fun LibraryCatalogScreen(
                     onDismissRequest = { sortMenuExpanded = false }
                 ) {
                     val sortOptions = listOf(
-                        Triple(BookSortType.SortByAuthor, false, R.string.by_author_ascending),
-                        Triple(BookSortType.SortByAuthor, true, R.string.by_author_descending),
-                        Triple(BookSortType.SortByTitle, false, R.string.by_title_ascending),
-                        Triple(BookSortType.SortByTitle, true, R.string.by_title_descending),
-                        Triple(BookSortType.SortBySeries, false, R.string.by_series_ascending),
-                        Triple(BookSortType.SortBySeries, true, R.string.by_series_descending),
-                        Triple(BookSortType.SortByLastReadTime, false, R.string.by_reading_date_ascending),
-                        Triple(BookSortType.SortByLastReadTime, true, R.string.by_reading_date_descending)
+                        Triple(BookSortType.SortByAuthor, false, Res.string.by_author_ascending),
+                        Triple(BookSortType.SortByAuthor, true, Res.string.by_author_descending),
+                        Triple(BookSortType.SortByTitle, false, Res.string.by_title_ascending),
+                        Triple(BookSortType.SortByTitle, true, Res.string.by_title_descending),
+                        Triple(BookSortType.SortBySeries, false, Res.string.by_series_ascending),
+                        Triple(BookSortType.SortBySeries, true, Res.string.by_series_descending),
+                        Triple(BookSortType.SortByLastReadTime, false, Res.string.by_reading_date_ascending),
+                        Triple(BookSortType.SortByLastReadTime, true, Res.string.by_reading_date_descending)
                     )
                     sortOptions.forEach { (type, desc, resId) ->
                         DropdownMenuItem(
@@ -592,10 +593,10 @@ fun LibraryCatalogScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { clearSelection() }) {
-                            Text(stringResource(R.string.deselect))
+                            Text(stringResource(Res.string.deselect))
                         }
                         Text(
-                            text = selectedSeries ?: stringResource(R.string.library_selected_count, selectedBooks.size),
+                            text = selectedSeries ?: stringResource(Res.string.library_selected_count, selectedBooks.size),
                             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                             style = MaterialTheme.typography.titleSmall,
                             textAlign = TextAlign.End,
@@ -611,17 +612,17 @@ fun LibraryCatalogScreen(
                     } else if (selectedBooks.isNotEmpty()) {
                         Row(modifier = Modifier.fillMaxWidth()) {
                             BookTool(
-                                Icons.Outlined.CollectionsBookmark, stringResource(R.string.series_new),
+                                Icons.Outlined.CollectionsBookmark, stringResource(Res.string.series_new),
                                 { showNewSeries = true }, Modifier.weight(1f)
                             )
                             if (hasSeriesToAddTo) {
                                 BookTool(
-                                    Icons.Outlined.LibraryAdd, stringResource(R.string.series_add_books),
+                                    Icons.Outlined.LibraryAdd, stringResource(Res.string.series_add_books),
                                     { showAddToSeries = true }, Modifier.weight(1f)
                                 )
                             }
                             BookTool(
-                                Icons.Outlined.Delete, stringResource(R.string.delete),
+                                Icons.Outlined.Delete, stringResource(Res.string.delete),
                                 { showDeleteSelectionDialog = true }, Modifier.weight(1f)
                             )
                         }
@@ -658,13 +659,13 @@ private fun CatalogBook(
     // All of them can be seen behind a picture, which is none of the books
     val behind = series?.filter { picture != null || it !== front }?.take(3)?.map { key(it.id) { rememberShelfCover(it, bookCoverManager, widthPx) } }
     val title = if (series == null) {
-        book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled)
+        book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled)
     } else {
-        book.series.orEmpty().ifEmpty { stringResource(R.string.series) }
+        book.series.orEmpty().ifEmpty { stringResource(Res.string.series) }
     }
     val subtitle = when {
-        series == null && book.isGhostBook -> stringResource(R.string.book_file_missing)
-        series != null -> pluralStringResource(R.plurals.library_series_books, series.size, series.size)
+        series == null && book.isGhostBook -> stringResource(Res.string.book_file_missing)
+        series != null -> pluralStringResource(Res.plurals.library_series_books, series.size, series.size)
         else -> remember(book) { book.authorsToString(", ").trim() }
     }
     ShelfBook(

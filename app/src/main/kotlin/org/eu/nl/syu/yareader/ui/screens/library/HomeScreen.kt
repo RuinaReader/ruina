@@ -74,7 +74,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,12 +100,14 @@ import org.eu.nl.syu.yareader.ui.components.book.readFraction
 import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
 import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsNotice
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncStatus
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+import org.jetbrains.compose.resources.stringResource
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -187,7 +188,7 @@ internal fun HomeScreen(
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
             ) {
                 Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.home_customize), modifier = Modifier.padding(start = 8.dp))
+                Text(stringResource(Res.string.home_customize), modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
@@ -267,8 +268,8 @@ private fun CurrentBook(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     role = Role.Button,
-                    onClickLabel = stringResource(R.string.home_continue_reading),
-                    onLongClickLabel = stringResource(R.string.book_info),
+                    onClickLabel = stringResource(Res.string.home_continue_reading),
+                    onLongClickLabel = stringResource(Res.string.book_info),
                     onLongClick = { onOpenBookInfo(book) },
                     onClick = { onOpenBook(book) }
                 )
@@ -301,7 +302,7 @@ private fun CurrentBook(
 @Composable
 private fun BookName(book: BookInfo, size: Float) {
     Text(
-        text = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
+        text = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
         style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = (size * 1.25f).sp),
         maxLines = 3,
         overflow = TextOverflow.Ellipsis
@@ -345,13 +346,13 @@ private fun ContinueRow(book: BookInfo, onOpenBook: (BookInfo) -> Unit, modifier
             shape = MaterialTheme.shapes.small,
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
         ) {
-            Text(stringResource(R.string.home_continue_reading), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.home_continue_reading), style = MaterialTheme.typography.titleMedium)
         }
         val position = remember(book.lastPosition?.posText) {
             book.lastPosition?.posText?.split('/')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 }
         }
         val label = when {
-            position != null -> stringResource(R.string.home_page_of, position[0], position[1])
+            position != null -> stringResource(Res.string.home_page_of, position[0], position[1])
             book.readFraction != null -> "${(book.readFraction!! * 100).roundToInt()} %"
             else -> null
         }
@@ -435,7 +436,7 @@ private fun SmallBook(
 internal fun BookCaption(book: BookInfo, modifier: Modifier = Modifier) {
     Column(modifier = modifier.heightIn(min = 62.dp)) {
         Text(
-            text = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
+            text = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
             style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 19.sp),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -460,11 +461,11 @@ private fun ReadingWeekSection(week: LibraryViewModel.ReadingWeek, modifier: Mod
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.reading_history), onClick = onShowHistory)
+            .clickable(onClickLabel = stringResource(Res.string.reading_history), onClick = onShowHistory)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle(stringResource(R.string.home_this_week), Modifier.weight(1f))
+            SectionTitle(stringResource(Res.string.home_this_week), Modifier.weight(1f))
             Text(
                 text = readingTime(week.days.sum()),
                 style = MaterialTheme.typography.bodyMedium,
@@ -535,8 +536,8 @@ private fun PagePile(pages: Int, isToday: Boolean, isFuture: Boolean) {
 private fun readingTime(duration: Long): String {
     val minutes = duration / 60_000
     return when {
-        minutes >= 60 -> stringResource(R.string.reading_time_hours_minutes, (minutes / 60).toInt(), (minutes % 60).toInt())
-        else -> stringResource(R.string.reading_time_minutes, minutes.toInt())
+        minutes >= 60 -> stringResource(Res.string.reading_time_hours_minutes, (minutes / 60).toInt(), (minutes % 60).toInt())
+        else -> stringResource(Res.string.reading_time_minutes, minutes.toInt())
     }
 }
 
@@ -555,14 +556,14 @@ private fun NoCurrentBook(hasBooks: Boolean, side: Dp, onShowBooks: () -> Unit, 
                 modifier = Modifier.width(150.dp).height(214.dp)
             )
             Text(
-                text = stringResource(if (hasBooks) R.string.home_no_active_book_title else R.string.library_empty_title),
+                text = stringResource(if (hasBooks) Res.string.home_no_active_book_title else Res.string.library_empty_title),
                 modifier = Modifier.padding(top = 28.dp),
                 style = MaterialTheme.typography.headlineMedium,
                 fontFamily = Literata,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = stringResource(if (hasBooks) R.string.home_no_active_book_message else R.string.library_empty_message),
+                text = stringResource(if (hasBooks) Res.string.home_no_active_book_message else Res.string.library_empty_message),
                 modifier = Modifier.padding(top = 10.dp).widthIn(max = 420.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -575,7 +576,7 @@ private fun NoCurrentBook(hasBooks: Boolean, side: Dp, onShowBooks: () -> Unit, 
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
             ) {
                 Text(
-                    text = stringResource(if (hasBooks) R.string.home_choose_book else R.string.library_empty_action),
+                    text = stringResource(if (hasBooks) Res.string.home_choose_book else Res.string.library_empty_action),
                     style = MaterialTheme.typography.titleMedium
                 )
             }

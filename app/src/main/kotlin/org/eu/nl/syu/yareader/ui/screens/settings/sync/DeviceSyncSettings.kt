@@ -47,21 +47,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.EditField
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Reading the same books on several devices. */
 @Composable
@@ -81,19 +81,19 @@ internal fun DeviceSyncSettings(
     var leaving by remember { mutableStateOf<DeviceSync.Device?>(null) }
     LaunchedEffect(Unit) { DeviceSync.current.load() }
 
-    ChapterScreen(stringResource(R.string.device_sync_title), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.device_sync_title), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            Explanation(stringResource(R.string.device_sync_description))
+            Explanation(stringResource(Res.string.device_sync_description))
             if (folder.isEmpty()) {
                 ClickablePreference(
-                    title = stringResource(R.string.select_sync_folder),
-                    summary = stringResource(R.string.device_sync_needs_folder),
+                    title = stringResource(Res.string.select_sync_folder),
+                    summary = stringResource(Res.string.device_sync_needs_folder),
                     onClick = { folderLauncher.launch(null) }
                 )
             } else {
                 SwitchPreference(
-                    title = stringResource(R.string.device_sync_switch),
-                    summary = stringResource(R.string.device_sync_switch_summary),
+                    title = stringResource(Res.string.device_sync_switch),
+                    summary = stringResource(Res.string.device_sync_switch_summary),
                     checked = state.isEnabled,
                     onCheckedChange = { DeviceSync.current.setEnabled(it) }
                 )
@@ -102,28 +102,28 @@ internal fun DeviceSyncSettings(
         if (state.isEnabled && folder.isNotEmpty()) {
             if (state.questions.isNotEmpty()) item {
                 ClickablePreference(
-                    title = pluralStringResource(R.plurals.sync_questions_waiting, state.questions.size, state.questions.size),
-                    summary = stringResource(R.string.sync_questions_open),
+                    title = pluralStringResource(Res.plurals.sync_questions_waiting, state.questions.size, state.questions.size),
+                    summary = stringResource(Res.string.sync_questions_open),
                     isHighlighted = true,
                     onClick = onShowQuestions
                 )
             }
             item {
-                ChapterSection(stringResource(R.string.device_sync_this_device))
+                ChapterSection(stringResource(Res.string.device_sync_this_device))
                 DeviceName(state.name) { DeviceSync.current.setName(it) }
             }
-            item { ChapterSection(stringResource(R.string.device_sync_other_devices)) }
-            if (state.devices.isEmpty()) item { Explanation(stringResource(R.string.device_sync_no_devices)) }
+            item { ChapterSection(stringResource(Res.string.device_sync_other_devices)) }
+            if (state.devices.isEmpty()) item { Explanation(stringResource(Res.string.device_sync_no_devices)) }
             items(state.devices, key = { it.id }) { device -> OtherDevice(device, onRemove = { leaving = device }) }
             item {
                 val problem = state.problem
                 ClickablePreference(
-                    title = stringResource(R.string.device_sync_now),
+                    title = stringResource(Res.string.device_sync_now),
                     summary = when {
-                        state.isRunning -> stringResource(R.string.device_sync_running)
+                        state.isRunning -> stringResource(Res.string.device_sync_running)
                         problem != null -> stringResource(problemText(problem))
                         state.lastRun == 0L -> null
-                        else -> stringResource(R.string.device_sync_last_run, whenText(state.lastRun))
+                        else -> stringResource(Res.string.device_sync_last_run, whenText(state.lastRun))
                     },
                     enabled = !state.isRunning,
                     onClick = { DeviceSync.current.runNow() }
@@ -131,24 +131,24 @@ internal fun DeviceSyncSettings(
             }
         }
         item {
-            ChapterSection(stringResource(R.string.device_sync_setup))
+            ChapterSection(stringResource(Res.string.device_sync_setup))
             val shared = if (folder.isEmpty()) SyncFolder.BOOKS else "${folderName(folder)}/${SyncFolder.BOOKS}"
-            Explanation(stringResource(R.string.device_sync_setup_text, shared))
+            Explanation(stringResource(Res.string.device_sync_setup_text, shared))
         }
     }
 
     leaving?.let { device ->
         AlertDialog(
             onDismissRequest = { leaving = null },
-            title = { Text(stringResource(R.string.device_sync_remove_title, device.name)) },
-            text = { Text(stringResource(R.string.device_sync_remove_text)) },
+            title = { Text(stringResource(Res.string.device_sync_remove_title, device.name)) },
+            text = { Text(stringResource(Res.string.device_sync_remove_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     leaving = null
                     DeviceSync.current.removeDevice(device.id)
-                }) { Text(stringResource(R.string.device_sync_remove)) }
+                }) { Text(stringResource(Res.string.device_sync_remove)) }
             },
-            dismissButton = { TextButton(onClick = { leaving = null }) { Text(stringResource(R.string.cancel)) } }
+            dismissButton = { TextButton(onClick = { leaving = null }) { Text(stringResource(Res.string.cancel)) } }
         )
     }
 }
@@ -168,7 +168,7 @@ private fun DeviceName(name: String, onChange: (String) -> Unit) {
     var text by rememberSaveable(name) { mutableStateOf(name) }
     val focus = LocalFocusManager.current
     EditField(
-        label = stringResource(R.string.device_sync_name),
+        label = stringResource(Res.string.device_sync_name),
         value = text,
         onValueChange = { text = it.take(DeviceSync.MAX_NAME_LENGTH) },
         modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 8.dp),
@@ -177,7 +177,7 @@ private fun DeviceName(name: String, onChange: (String) -> Unit) {
                 IconButton(onClick = {
                     focus.clearFocus()
                     onChange(text)
-                }) { Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.save), tint = MaterialTheme.colorScheme.primary) }
+                }) { Icon(Icons.Filled.Check, contentDescription = stringResource(Res.string.save), tint = MaterialTheme.colorScheme.primary) }
             }
         }
     )
@@ -192,8 +192,8 @@ private fun OtherDevice(device: DeviceSync.Device, onRemove: () -> Unit) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(text = device.name, style = MaterialTheme.typography.titleMedium)
             Text(
-                text = if (device.isTooNew) stringResource(R.string.device_sync_too_new)
-                else stringResource(R.string.device_sync_last_change, whenText(device.updatedAt)),
+                text = if (device.isTooNew) stringResource(Res.string.device_sync_too_new)
+                else stringResource(Res.string.device_sync_last_change, whenText(device.updatedAt)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (device.isTooNew) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -201,7 +201,7 @@ private fun OtherDevice(device: DeviceSync.Device, onRemove: () -> Unit) {
         IconButton(onClick = onRemove) {
             Icon(
                 Icons.Outlined.Delete,
-                contentDescription = stringResource(R.string.device_sync_remove_title, device.name),
+                contentDescription = stringResource(Res.string.device_sync_remove_title, device.name),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -209,9 +209,9 @@ private fun OtherDevice(device: DeviceSync.Device, onRemove: () -> Unit) {
 }
 
 private fun problemText(problem: DeviceSync.Problem) = when (problem) {
-    DeviceSync.Problem.NoFolder -> R.string.device_sync_problem_folder
-    DeviceSync.Problem.CannotWrite -> R.string.device_sync_problem_write
-    DeviceSync.Problem.Database -> R.string.device_sync_problem_database
+    DeviceSync.Problem.NoFolder -> Res.string.device_sync_problem_folder
+    DeviceSync.Problem.CannotWrite -> Res.string.device_sync_problem_write
+    DeviceSync.Problem.Database -> Res.string.device_sync_problem_database
 }
 
 /** "Today, 21:40" or a date. */

@@ -34,12 +34,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.ui.components.book.BookmarkSlip
 import org.eu.nl.syu.yareader.ui.components.book.NoBookmarks
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,22 +56,22 @@ fun ReaderBookmarksScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.action_bookmarks), fontFamily = Literata) },
+                title = { Text(stringResource(Res.string.action_bookmarks), fontFamily = Literata) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.close))
                     }
                 },
                 actions = {
                     TextButton(onClick = onAddBookmark) {
-                        Text(stringResource(R.string.bookmark_add_new))
+                        Text(stringResource(Res.string.bookmark_add_new))
                     }
                 }
             )
         }
     ) { paddingValues ->
         if (sorted.isEmpty()) {
-            NoBookmarks(stringResource(R.string.bookmarks_empty_message), Modifier.padding(paddingValues))
+            NoBookmarks(stringResource(Res.string.bookmarks_empty_message), Modifier.padding(paddingValues))
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = paddingValues) {
                 items(sorted, key = { it.uniqueKey }) { bookmark ->

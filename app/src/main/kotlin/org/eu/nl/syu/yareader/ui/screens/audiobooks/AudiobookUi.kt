@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -49,12 +48,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.effectiveDisplayName
 import org.eu.nl.syu.yareader.audio.orderedChapters
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 
 /** How much of the book has been heard at this place, from 0 to 1. */
@@ -85,9 +85,9 @@ internal fun clock(ms: Long): String {
 internal fun spokenTime(ms: Long): String {
     val minutes = ((ms + 30_000) / 60_000).coerceAtLeast(1)
     return when {
-        minutes < 60 -> stringResource(R.string.audio_minutes, minutes.toInt())
-        minutes % 60 == 0L -> stringResource(R.string.audio_hours, (minutes / 60).toInt())
-        else -> stringResource(R.string.audio_hours_minutes, (minutes / 60).toInt(), (minutes % 60).toInt())
+        minutes < 60 -> stringResource(Res.string.audio_minutes, minutes.toInt())
+        minutes % 60 == 0L -> stringResource(Res.string.audio_hours, (minutes / 60).toInt())
+        else -> stringResource(Res.string.audio_hours_minutes, (minutes / 60).toInt(), (minutes % 60).toInt())
     }
 }
 

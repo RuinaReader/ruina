@@ -30,6 +30,8 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withTranslation
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.mixColor
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
 import kotlin.math.exp
 import kotlin.math.min
 
@@ -59,8 +61,8 @@ internal class OpeningCaption(private val context: Context, private val book: Cl
         title = layOut(subject.title, R.font.literata_semibold, 20f * scale, light, width, 1)
         notes = listOf(
             NOTE_AFTER to subject.note,
-            SLOW_AFTER to context.getString(R.string.book_opening_slow),
-            VERY_SLOW_AFTER to context.getString(R.string.book_opening_very_slow)
+            SLOW_AFTER to textOf(Res.string.book_opening_slow),
+            VERY_SLOW_AFTER to textOf(Res.string.book_opening_very_slow)
         ).mapNotNull { (after, text) -> layOut(text, R.font.literata_regular, 14f * scale, quiet, width, 2)?.let { after to it } }
     }
 

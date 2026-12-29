@@ -57,13 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.MainActivity
 import org.eu.nl.syu.yareader.audio.naturalCompare
 import org.eu.nl.syu.yareader.core.AndroidUtils
@@ -72,7 +70,9 @@ import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.ui.components.SearchField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 import java.io.File
 
 /** The folders of the device with the books in them, for opening one that isn't in the library. */
@@ -91,8 +91,8 @@ fun FolderViewScreen(showIncognitoStrip: Boolean = false, onBack: () -> Unit) {
         val files by produceState<List<File>?>(null, path, hasPermission) { value = withContext(Dispatchers.IO) { listBooks(File(path)) } }
         val shown = files.orEmpty().filter { it.name.contains(query.trim(), ignoreCase = true) }
         ChapterScreen(
-            title = if (path == root) stringResource(R.string.tab_browse) else File(path).name,
-            subtitle = if (path == root) stringResource(R.string.browse_hint) else File(path).parent,
+            title = if (path == root) stringResource(Res.string.tab_browse) else File(path).name,
+            subtitle = if (path == root) stringResource(Res.string.browse_hint) else File(path).parent,
             onBack = { if (path == root) onBack() else goUp() },
             showIncognitoStrip = showIncognitoStrip
         ) {
@@ -114,13 +114,13 @@ fun FolderViewScreen(showIncognitoStrip: Boolean = false, onBack: () -> Unit) {
             }
             if (files.orEmpty().size > 12) {
                 item(key = "search") {
-                    SearchField(query, stringResource(R.string.action_search), { query = it }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                    SearchField(query, stringResource(Res.string.action_search), { query = it }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 }
             }
             if (files != null && shown.isEmpty()) {
                 item {
                     Text(
-                        text = stringResource(R.string.browse_empty),
+                        text = stringResource(Res.string.browse_empty),
                         modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 20.dp),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -181,7 +181,7 @@ private fun AskForPermission(onChanged: () -> Unit) {
     val allFiles = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onChanged() }
     Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text(
-            text = stringResource(R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage),
+            text = stringResource(Res.string.for_this_to_work_you_must_grant_permission_to_access_external_storage),
             style = MaterialTheme.typography.bodyLarge
         )
         Button(
@@ -199,6 +199,6 @@ private fun AskForPermission(onChanged: () -> Unit) {
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
             shape = MaterialTheme.shapes.small
-        ) { Text(stringResource(R.string.request_permissions), style = MaterialTheme.typography.titleMedium) }
+        ) { Text(stringResource(Res.string.request_permissions), style = MaterialTheme.typography.titleMedium) }
     }
 }

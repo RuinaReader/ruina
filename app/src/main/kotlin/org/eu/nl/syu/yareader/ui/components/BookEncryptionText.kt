@@ -19,10 +19,11 @@
 package org.eu.nl.syu.yareader.ui.components
 
 import android.content.Context
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.models.BookEncryption
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
 
 /** What to tell somebody who wants to read such a book. */
 fun BookEncryption.message(context: Context): String =
-    if (scheme == null) context.getString(R.string.encrypted_book_message)
-    else context.getString(R.string.encrypted_book_message_scheme, scheme)
+    if (scheme == null) textOf(Res.string.encrypted_book_message)
+    else textOf(Res.string.encrypted_book_message_scheme, scheme.orEmpty())

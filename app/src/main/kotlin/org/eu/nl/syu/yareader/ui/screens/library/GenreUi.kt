@@ -37,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -45,13 +44,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.genrescollection.GenresCollection
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.Handbook
 import org.eu.nl.syu.yareader.db.UNSUPPORTED_GENRE_ID_BASE
 import org.eu.nl.syu.yareader.ui.components.SearchField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
+import org.eu.nl.syu.yareader.ui.textOf
+import org.jetbrains.compose.resources.stringResource
 
 data class GenreBrowserChipUi(
     val id: Long,
@@ -106,7 +107,7 @@ fun buildGenreBrowserSections(
         .toList()
 
     if (filteredUnsupported.isNotEmpty()) {
-        sections.add(GenreBrowserSectionUi(context.getString(R.string.unsupported_genres), filteredUnsupported))
+        sections.add(GenreBrowserSectionUi(textOf(Res.string.unsupported_genres), filteredUnsupported))
     }
 
     return sections
@@ -213,11 +214,11 @@ internal fun GenrePickerScreen(
         }
     }
     ChapterScreen(
-        title = stringResource(R.string.genres), onBack = onBack,
+        title = stringResource(Res.string.genres), onBack = onBack,
         showIncognitoStrip = showIncognitoStrip, marble = marble, seed = seed
     ) {
         item(key = "search") {
-            SearchField(query, stringResource(R.string.action_search), { query = it }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            SearchField(query, stringResource(Res.string.action_search), { query = it }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         }
         if (sections == null) {
             item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = CHAPTER_MARGIN, vertical = 20.dp)) }
@@ -225,7 +226,7 @@ internal fun GenrePickerScreen(
         }
         if (wanted.isNotEmpty() && found.none { section -> section.chips.any { it.label.equals(wanted, ignoreCase = true) } }) {
             item(key = "own") {
-                ClickablePreference(title = stringResource(R.string.genre_add_own, wanted), onClick = {
+                ClickablePreference(title = stringResource(Res.string.genre_add_own, wanted), onClick = {
                     onCustomGenreAdded(wanted)
                     onBack()
                 })
@@ -239,7 +240,7 @@ internal fun GenrePickerScreen(
 fun AddGenreChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
     AssistChip(
         onClick = onClick,
-        label = { Text(stringResource(R.string.add_genre)) },
+        label = { Text(stringResource(Res.string.add_genre)) },
         leadingIcon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
         modifier = modifier
     )

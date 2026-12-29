@@ -8,7 +8,6 @@
     <string name="extensions_empty_title">No extensions installed</string>
     <string name="extensions_empty_message">Add-ons for selected text, books, or reading aloud. Install them from .yarx files.</string>
     <string name="extensions_reading_file">Reading extension…</string>
-
     <string name="extension_toggle_cd">Enable or disable %1$s</string>
     <string name="extension_version_author">%1$s · %2$s</string>
     <string name="extension_install_title">Install %1$s?</string>
@@ -41,17 +40,15 @@
     <string name="extension_no_internet_note">This extension has no internet access.</string>
     <string name="extension_no_internet_links_note">No direct internet access, but links it opens can send text to a website.</string>
     <string name="extension_trust_warning">Install only extensions from people you trust.</string>
-
     <string name="extension_error_invalid_title">Invalid extension</string>
-    <string name="extension_error_invalid_message">Ruina can\'t use this file. It may be damaged or not an extension.</string>
+    <string name="extension_error_invalid_message">Ruina can't use this file. It may be damaged or not an extension.</string>
     <string name="extension_error_detail">Details for the author: %1$s</string>
-    <string name="extension_error_read_title">Couldn\'t open file</string>
-    <string name="extension_error_read_message">The extension file couldn\'t be read.</string>
-    <string name="extension_error_install_title">Couldn\'t install extension</string>
+    <string name="extension_error_read_title">Couldn't open file</string>
+    <string name="extension_error_read_message">The extension file couldn't be read.</string>
+    <string name="extension_error_install_title">Couldn't install extension</string>
     <string name="extension_error_install_message">Check that you have enough free space and try again.</string>
     <string name="extension_error_no_picker_title">No file picker</string>
     <string name="extension_error_no_picker_message">No app on this device can pick a file.</string>
-
     <string name="extension_enabled">Enabled</string>
     <string name="extension_section_settings">Settings</string>
     <string name="extension_section_actions">Actions</string>
@@ -60,9 +57,9 @@
     <string name="extension_number_invalid">Enter a whole number from %1$d to %2$d</string>
     <string name="extension_text_too_long">Max %1$d characters</string>
     <string name="extension_file_too_big">That file is too big. The limit is %1$s.</string>
-    <string name="extension_file_error">The file couldn\'t be saved.</string>
+    <string name="extension_file_error">The file couldn't be saved.</string>
     <string name="extension_file_clear_cd">Remove file for “%1$s”</string>
-    <string name="extension_file_clear_error">The file couldn\'t be removed.</string>
+    <string name="extension_file_clear_error">The file couldn't be removed.</string>
     <string name="extension_save">Save</string>
     <string name="extension_reset_settings">Reset settings</string>
     <string name="extension_reset_settings_summary">Also deletes the files you chose</string>
@@ -73,14 +70,13 @@
     <string name="extension_remove_confirm_title">Remove extension?</string>
     <string name="extension_remove_confirm_message">Remove %1$s? Its settings, chosen files, and stored data will be deleted.</string>
     <string name="extension_text_copied">Copied</string>
-
-    <string name="extension_error_remove">The extension couldn\'t be removed.</string>
+    <string name="extension_error_remove">The extension couldn't be removed.</string>
     <string name="extension_action_failed">Action failed</string>
     <string name="extension_no_app">No app can open this</string>
     <string name="extension_replace_title">Replace %1$s?</string>
     <string name="extension_replace_button">Replace</string>
     <string name="extension_replaced_by">“%1$s” will replace it and keep its settings and stored data.</string>
-    <string name="extension_files_dropped">Files chosen for %1$s will be deleted because this version can reach servers the old one couldn\'t. Add them again only if you trust it with them.</string>
+    <string name="extension_files_dropped">Files chosen for %1$s will be deleted because this version can reach servers the old one couldn't. Add them again only if you trust it with them.</string>
     <string name="extension_error_too_new">This extension needs a newer version of Ruina.</string>
     <string name="extension_error_no_webview">Extensions need Android System WebView, which is missing or turned off.</string>
 </resources>

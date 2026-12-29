@@ -42,12 +42,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun CoverPreviewDialog(
@@ -83,7 +83,7 @@ fun CoverPreviewDialog(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.close),
+                    contentDescription = stringResource(Res.string.close),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }

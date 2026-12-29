@@ -47,12 +47,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.StartupUiState
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * What stands still while the app starts: usually hidden behind the opening book, and seen when
@@ -81,7 +82,7 @@ fun StartupLoadingScreen(
         } else if (showBook) {
             Image(
                 painter = painterResource(R.drawable.startup_cover),
-                contentDescription = stringResource(R.string.loading),
+                contentDescription = stringResource(Res.string.loading),
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier.size(
                     dimensionResource(R.dimen.startup_book_width), dimensionResource(R.dimen.startup_book_height)
@@ -112,11 +113,11 @@ private fun StartupFailedMessage(details: String?, onRetry: () -> Unit, onExitRe
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = stringResource(R.string.startup_failed_title),
+                text = stringResource(Res.string.startup_failed_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontFamily = Literata
             )
-            Text(text = stringResource(R.string.startup_failed_message), style = MaterialTheme.typography.bodyLarge)
+            Text(text = stringResource(Res.string.startup_failed_message), style = MaterialTheme.typography.bodyLarge)
             if (!details.isNullOrBlank()) {
                 Text(
                     text = details,
@@ -128,8 +129,8 @@ private fun StartupFailedMessage(details: String?, onRetry: () -> Unit, onExitRe
                 modifier = Modifier.padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(onClick = onRetry) { Text(stringResource(R.string.startup_retry)) }
-                TextButton(onClick = onExitRequested) { Text(stringResource(R.string.action_exit)) }
+                Button(onClick = onRetry) { Text(stringResource(Res.string.startup_retry)) }
+                TextButton(onClick = onExitRequested) { Text(stringResource(Res.string.action_exit)) }
             }
         }
     }

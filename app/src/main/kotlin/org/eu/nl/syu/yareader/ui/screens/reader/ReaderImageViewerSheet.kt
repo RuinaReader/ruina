@@ -42,9 +42,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 data class ImageViewerControlsState(
     val onZoomIn: () -> Unit,
@@ -65,19 +66,19 @@ fun ReaderImageViewerSheet(state: ImageViewerControlsState) {
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ImageTool(Icons.Outlined.ZoomOut, R.string.zoom_out_image, state.onZoomOut)
-                ImageTool(Icons.Outlined.ZoomIn, R.string.zoom_in_image, state.onZoomIn)
-                ImageTool(Icons.Outlined.FitScreen, R.string.zoom_to_fit, state.onZoomFit)
-                ImageTool(Icons.Outlined.PhotoSizeSelectActual, R.string.zoom_image_100, state.onZoom100)
+                ImageTool(Icons.Outlined.ZoomOut, Res.string.zoom_out_image, state.onZoomOut)
+                ImageTool(Icons.Outlined.ZoomIn, Res.string.zoom_in_image, state.onZoomIn)
+                ImageTool(Icons.Outlined.FitScreen, Res.string.zoom_to_fit, state.onZoomFit)
+                ImageTool(Icons.Outlined.PhotoSizeSelectActual, Res.string.zoom_image_100, state.onZoom100)
                 VerticalDivider(modifier = Modifier.height(24.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                ImageTool(Icons.Outlined.SaveAlt, R.string.save_image, state.onSave)
-                ImageTool(Icons.Outlined.Close, R.string.close_image, state.onClose)
+                ImageTool(Icons.Outlined.SaveAlt, Res.string.save_image, state.onSave)
+                ImageTool(Icons.Outlined.Close, Res.string.close_image, state.onClose)
             }
         }
     }
 }
 
 @Composable
-private fun ImageTool(icon: ImageVector, label: Int, onClick: () -> Unit) {
+private fun ImageTool(icon: ImageVector, label: StringResource, onClick: () -> Unit) {
     IconButton(onClick = onClick) { Icon(icon, contentDescription = stringResource(label)) }
 }

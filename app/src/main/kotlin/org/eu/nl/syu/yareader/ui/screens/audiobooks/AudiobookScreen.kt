@@ -57,14 +57,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.orderedChapters
 import org.eu.nl.syu.yareader.playback.AudioPlayer
@@ -73,6 +70,7 @@ import org.eu.nl.syu.yareader.ui.components.book.StatusBarGround
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.components.tape.CASE_RATIO
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookDescription
 import org.eu.nl.syu.yareader.ui.screens.library.BookSectionTitle
 import org.eu.nl.syu.yareader.ui.screens.library.BookTool
@@ -81,6 +79,8 @@ import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The page about an audiobook, like that of any other book. Its chapters can be played from here. */
 @Composable
@@ -125,19 +125,19 @@ fun AudiobookScreen(
                             Text(
                                 text = stringResource(
                                     when {
-                                        playing?.isPlaying == true -> R.string.audio_show_player
-                                        isHeard(share) -> R.string.audio_again
-                                        book.progress != null -> R.string.audio_continue
-                                        else -> R.string.audio_start
+                                        playing?.isPlaying == true -> Res.string.audio_show_player
+                                        isHeard(share) -> Res.string.audio_again
+                                        book.progress != null -> Res.string.audio_continue
+                                        else -> Res.string.audio_start
                                     }
                                 ),
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
                         Row(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                            BookTool(Icons.Outlined.Edit, stringResource(R.string.book_edit), onEdit, Modifier.weight(1f))
+                            BookTool(Icons.Outlined.Edit, stringResource(Res.string.book_edit), onEdit, Modifier.weight(1f))
                             if (chapters.size > 1) {
-                                BookTool(Icons.Outlined.SwapVert, stringResource(R.string.audiobooks_chapter_order), onOrderChapters, Modifier.weight(1f))
+                                BookTool(Icons.Outlined.SwapVert, stringResource(Res.string.audiobooks_chapter_order), onOrderChapters, Modifier.weight(1f))
                             }
                         }
                     }
@@ -169,8 +169,8 @@ fun AudiobookScreen(
                                     val total = chapters.sumOf { it.durationMs }
                                     val length = listOfNotNull(
                                         if (total > 0) spokenTime(total) else null,
-                                        if (chapters.size > 1) pluralStringResource(R.plurals.audio_chapters, chapters.size, chapters.size) else null,
-                                        if (total > 0 && share > 0f && !isHeard(share)) stringResource(R.string.audio_left, spokenTime((total * (1 - share)).toLong())) else null
+                                        if (chapters.size > 1) pluralStringResource(Res.plurals.audio_chapters, chapters.size, chapters.size) else null,
+                                        if (total > 0 && share > 0f && !isHeard(share)) stringResource(Res.string.audio_left, spokenTime((total * (1 - share)).toLong())) else null
                                     )
                                     Text(length.joinToString(" · "), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = quiet)
                                     if (isWide) action(Modifier.padding(top = 22.dp))
@@ -181,7 +181,7 @@ fun AudiobookScreen(
                     }
                     item { BookDescription(book.description.orEmpty(), Modifier.padding(start = side, end = side, top = 24.dp)) }
                     if (chapters.size > 1) {
-                        item { BookSectionTitle(stringResource(R.string.audio_chapters_title), Modifier.padding(start = side, end = side, top = 30.dp, bottom = 6.dp)) }
+                        item { BookSectionTitle(stringResource(Res.string.audio_chapters_title), Modifier.padding(start = side, end = side, top = 30.dp, bottom = 6.dp)) }
                         itemsIndexed(chapters, key = { _, it -> it.uri }, contentType = { _, _ -> "chapter" }) { index, chapter ->
                             AudioChapterRow(
                                 chapter, isCurrent = index == current, isPlaying = playing?.isPlaying == true, side = side,

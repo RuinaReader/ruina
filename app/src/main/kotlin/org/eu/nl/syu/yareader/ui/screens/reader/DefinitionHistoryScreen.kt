@@ -41,17 +41,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 
 /** The words that were looked up, the last one first. */
 @Composable
@@ -64,8 +64,8 @@ fun DefinitionHistoryScreen(
 ) {
     var isClearing by remember { mutableStateOf(false) }
     ChapterScreen(
-        title = stringResource(R.string.definition_history_title),
-        subtitle = stringResource(if (history.isEmpty()) R.string.definition_history_empty else R.string.definition_history_hint),
+        title = stringResource(Res.string.definition_history_title),
+        subtitle = stringResource(if (history.isEmpty()) Res.string.definition_history_empty else Res.string.definition_history_hint),
         onBack = onBack
     ) {
         itemsIndexed(history) { index, item ->
@@ -93,14 +93,14 @@ fun DefinitionHistoryScreen(
                     }
                 }
                 IconButton(onClick = { onRemoveItem(item) }) {
-                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         if (history.isNotEmpty()) {
             item {
                 TextButton(onClick = { isClearing = true }, modifier = Modifier.padding(horizontal = CHAPTER_MARGIN - 12.dp, vertical = 16.dp)) {
-                    Text(stringResource(R.string.definition_history_clear), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.definition_history_clear), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -108,15 +108,15 @@ fun DefinitionHistoryScreen(
     if (isClearing) {
         AlertDialog(
             onDismissRequest = { isClearing = false },
-            title = { Text(stringResource(R.string.definition_history_clear)) },
-            text = { Text(stringResource(R.string.are_you_sure_you_want_to_clear_your_search_history_)) },
+            title = { Text(stringResource(Res.string.definition_history_clear)) },
+            text = { Text(stringResource(Res.string.are_you_sure_you_want_to_clear_your_search_history_)) },
             confirmButton = {
                 TextButton(onClick = {
                     onClearAll()
                     isClearing = false
-                }) { Text(stringResource(R.string.clear), color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.clear), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { isClearing = false }) { Text(stringResource(R.string.cancel)) } }
+            dismissButton = { TextButton(onClick = { isClearing = false }) { Text(stringResource(Res.string.cancel)) } }
         )
     }
 }

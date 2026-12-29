@@ -253,6 +253,7 @@ dependencies {
     // Local project modules stay exactly like this!
     implementation(project(":core"))
     implementation(project(":engine"))
+    implementation(project(":ui"))
     implementation(project(":mygesturedetector"))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui.text)

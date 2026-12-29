@@ -101,10 +101,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
+import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.ViewCompat
@@ -232,6 +232,7 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ReaderTocItemUi
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.ui.components.book.BookPlaces
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewChapterUi
 import org.eu.nl.syu.yareader.ui.screens.library.EditedPositions
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
@@ -242,6 +243,7 @@ import org.eu.nl.syu.yareader.ui.screens.startup.StartupOpening
 import org.eu.nl.syu.yareader.ui.screens.startup.TappedBook
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionMessageHost
+import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.ui.theme.RuinaTheme
 import org.eu.nl.syu.yareader.viewmodel.LibraryNavigationViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -250,6 +252,7 @@ import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.StartupViewModel
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 import androidx.core.net.toUri
 import com.google.android.material.color.DynamicColors
@@ -269,6 +272,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import org.eu.nl.syu.yareader.viewmodel.StartupPhase
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 open class LibraryActivity : AppCompatActivity() {
 
@@ -356,14 +361,14 @@ open class LibraryActivity : AppCompatActivity() {
             Toast.makeText(this@LibraryActivity, message, Toast.LENGTH_LONG).show()
         }
 
-        override fun showToast(resId: Int) {
-            Toast.makeText(this@LibraryActivity, getString(resId), Toast.LENGTH_LONG).show()
+        override fun showToast(text: StringResource) {
+            Toast.makeText(this@LibraryActivity, textOf(text), Toast.LENGTH_LONG).show()
         }
 
-        override fun showToast(resId: Int, vararg formatArgs: Any?) {
+        override fun showToast(text: StringResource, vararg arguments: Any) {
             Toast.makeText(
                 this@LibraryActivity,
-                getString(resId, *formatArgs),
+                textOf(text, *arguments),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -373,16 +378,16 @@ open class LibraryActivity : AppCompatActivity() {
 
         override fun copyBookQuote(bookInfo: BookInfo, quote: String) {
             val title =
-                bookInfo.title ?: (bookInfo.fileInfo.fileName ?: getString(R.string.untitled))
+                bookInfo.title ?: (bookInfo.fileInfo.fileName ?: textOf(Res.string.untitled))
             val clipboard =
                 getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val clip =
-                ClipData.newPlainText(getString(R.string.quote_from__, title), quote)
+                ClipData.newPlainText(textOf(Res.string.quote_from__, title), quote)
             clipboard.setPrimaryClip(clip)
             if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
                 Toast.makeText(
                     this@LibraryActivity,
-                    getString(R.string.quote_copied_from__, title),
+                    textOf(Res.string.quote_copied_from__, title),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -390,7 +395,7 @@ open class LibraryActivity : AppCompatActivity() {
 
         override fun shareBookQuote(bookInfo: BookInfo, quote: String) {
             val title =
-                bookInfo.title ?: (bookInfo.fileInfo.fileName ?: getString(R.string.untitled))
+                bookInfo.title ?: (bookInfo.fileInfo.fileName ?: textOf(Res.string.untitled))
             val authors = bookInfo.authors
             val subject = StringBuilder()
             if (!authors.isNullOrEmpty()) {
@@ -459,14 +464,14 @@ open class LibraryActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     Toast.makeText(
                         this@LibraryActivity,
-                        getString(R.string.error_while_opening, url),
+                        textOf(Res.string.error_while_opening, url),
                         Toast.LENGTH_LONG
                     ).show()
                 }
             }
             if (confirmation) {
-                val dialog = MessageDialog(R.string.confirmation)
-                dialog.setMessage(getString(R.string.confirm_following_link__s, url))
+                val dialog = MessageDialog(Res.string.confirmation)
+                dialog.setMessage(textOf(Res.string.confirm_following_link__s, url))
                 dialog.setButton(MessageDialog.StandardButtons.Cancel)
                 dialog.setButton(MessageDialog.StandardButtons.Continue) {
                     lambdaOpenUrl()
@@ -622,10 +627,12 @@ open class LibraryActivity : AppCompatActivity() {
         val ifaceLangTag = mSettingsManager?.properties?.getProperty(PropNames.App.LOCALE)
         // Before Android 13 the texts of this activity follow at once only if this comes before super.onCreate()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) ifaceLangTag?.let { setLanguage(it) }
-        // A changed language starts the activity again, with other texts
-        GenresCollection.setLanguage(getString(R.string.genre_names_language))
+        // A changed language starts the activity again, with other texts. They follow the default language, but before
+        // Android 13 the chosen one is only that of the activity
+        ConfigurationCompat.getLocales(resources.configuration)[0]?.let { if (it != Locale.getDefault()) Locale.setDefault(it) }
+        GenresCollection.setLanguage(textOf(Res.string.genre_names_language))
 
-        startupViewModel.update(StartupPhase.LoadingSettings, getString(R.string.startup_loading_settings), 20)
+        startupViewModel.update(StartupPhase.LoadingSettings, textOf(Res.string.startup_loading_settings), 20)
 
         enableEdgeToEdge()
         // The screens make room for the keyboard. Without this the system may also push the whole window up
@@ -1110,8 +1117,8 @@ open class LibraryActivity : AppCompatActivity() {
                                             libraryViewModel.deleteBooks(listOf(bookToDelete), saveBookInfo = false) { result ->
                                                 if (result.infoDeleteFailed.isNotEmpty()) {
                                                     val dialog = MessageDialog(
-                                                        R.string.error,
-                                                        R.string.failed_to_delete_info_about_following_files_
+                                                        Res.string.error,
+                                                        Res.string.failed_to_delete_info_about_following_files_
                                                     )
                                                     dialog.setButton(MessageDialog.StandardButtons.Ok)
                                                     dialog.showDialog(this@LibraryActivity)
@@ -1184,7 +1191,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     onForgetBook = {
                                         libraryViewModel.deleteBooks(listOf(book), saveBookInfo = false) { result ->
                                             if (result.deletedCount > 0) leaveBook()
-                                            else mActivityControl.showToast(R.string.missing_book_not_moved)
+                                            else mActivityControl.showToast(Res.string.missing_book_not_moved)
                                         }
                                     },
                                     onUseBook = { target ->
@@ -1193,7 +1200,7 @@ open class LibraryActivity : AppCompatActivity() {
                                                 leaveBook()
                                                 navController.navigate(BookOverviewRoute(filePath = target.fileInfo.pathNameWA.orEmpty(), bookId = target.id))
                                             } else {
-                                                mActivityControl.showToast(R.string.missing_book_not_moved)
+                                                mActivityControl.showToast(Res.string.missing_book_not_moved)
                                             }
                                         }
                                     }
@@ -1927,12 +1934,12 @@ open class LibraryActivity : AppCompatActivity() {
                                             val appPrefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
                                             val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
                                             if (syncDirUriString.isEmpty()) {
-                                                Toast.makeText(this@LibraryActivity, R.string.sync_dir_not_set, Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(this@LibraryActivity, textOf(Res.string.sync_dir_not_set), Toast.LENGTH_SHORT).show()
                                                 return@ReaderScreen
                                             }
 
                                             readerViewModel.showProgress(
-                                                getString(R.string.saving_images),
+                                                textOf(Res.string.saving_images),
                                                 0,
                                                 isIndeterminate = true
                                             )
@@ -1943,7 +1950,7 @@ open class LibraryActivity : AppCompatActivity() {
                                                     if (images.isNullOrEmpty()) {
                                                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                             readerViewModel.hideProgress()
-                                                            Toast.makeText(this@LibraryActivity, R.string.no_images_found, Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(this@LibraryActivity, textOf(Res.string.no_images_found), Toast.LENGTH_SHORT).show()
                                                         }
                                                         return@postBackground
                                                     }
@@ -1955,9 +1962,9 @@ open class LibraryActivity : AppCompatActivity() {
                                                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                         readerViewModel.hideProgress()
                                                         if (exported.isNotEmpty()) {
-                                                            Toast.makeText(this@LibraryActivity, getString(R.string.images_saved_successfully, exported.size), Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(this@LibraryActivity, textOf(Res.string.images_saved_successfully, exported.size), Toast.LENGTH_SHORT).show()
                                                         } else {
-                                                            Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(this@LibraryActivity, textOf(Res.string.failed_to_save_images), Toast.LENGTH_SHORT).show()
                                                         }
                                                     }
                                                 } catch (e: Throwable) {
@@ -1965,7 +1972,7 @@ open class LibraryActivity : AppCompatActivity() {
                                                     if (e !is Exception && e !is OutOfMemoryError) throw e
                                                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                         readerViewModel.hideProgress()
-                                                        Toast.makeText(this@LibraryActivity, R.string.failed_to_save_images, Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(this@LibraryActivity, textOf(Res.string.failed_to_save_images), Toast.LENGTH_SHORT).show()
                                                     }
                                                 }
                                             }
@@ -2101,7 +2108,7 @@ open class LibraryActivity : AppCompatActivity() {
                             val encryption = withContext(Dispatchers.IO) { detectEncryption(this@LibraryActivity, fileUri) }
                             if (encryption != null && encryption.isEncrypted) {
                                 // The book that is open stays open
-                                val dialog = MessageDialog(getString(R.string.encrypted_book_title), encryption.message(this@LibraryActivity))
+                                val dialog = MessageDialog(textOf(Res.string.encrypted_book_title), encryption.message(this@LibraryActivity))
                                 dialog.setButton(MessageDialog.StandardButtons.Close)
                                 dialog.showDialog(this@LibraryActivity)
                             } else {
@@ -2179,8 +2186,8 @@ open class LibraryActivity : AppCompatActivity() {
                     DatabaseStartupResult.Ready -> Unit
                     DatabaseStartupResult.BindFailed -> {
                         startupViewModel.markFailed(
-                            getString(R.string.startup_database_bind_failed),
-                            getString(R.string.startup_database_bind_failed_details)
+                            textOf(Res.string.startup_database_bind_failed),
+                            textOf(Res.string.startup_database_bind_failed_details)
                         )
                         return@launch
                     }
@@ -2188,18 +2195,18 @@ open class LibraryActivity : AppCompatActivity() {
                         startupViewModel.markFailed(
                             "Database can't be opened: ${dbStartupResult.error}",
                             if (dbStartupResult.error is NewerDatabaseException) {
-                                getString(R.string.startup_database_newer)
+                                textOf(Res.string.startup_database_newer)
                             } else {
-                                getString(R.string.startup_database_unreadable, dbStartupResult.error.message.orEmpty())
+                                textOf(Res.string.startup_database_unreadable, dbStartupResult.error.message.orEmpty())
                             }
                         )
                         return@launch
                     }
                     is DatabaseStartupResult.TimedOut -> {
                         startupViewModel.markFailed(
-                            getString(R.string.startup_database_timeout),
-                            getString(
-                                R.string.startup_database_timeout_details,
+                            textOf(Res.string.startup_database_timeout),
+                            textOf(
+                                Res.string.startup_database_timeout_details,
                                 dbStartupResult.timeoutMs / 1000
                             )
                         )
@@ -2258,7 +2265,7 @@ open class LibraryActivity : AppCompatActivity() {
                 log.error("startup sequence failed", e)
                 cachePreloadJob?.cancel()
                 releaseLeaseIfNotHandedOver()
-                startupViewModel.markFailed(e.message ?: getString(R.string.startup_unknown_error))
+                startupViewModel.markFailed(e.message ?: textOf(Res.string.startup_unknown_error))
             }
         }
 
@@ -2562,7 +2569,7 @@ open class LibraryActivity : AppCompatActivity() {
             // The reader may have been closed, or asked for another book, in the meantime
             if (mRouteReaderView !== readerView || mReaderRouteState.value?.filePath != route.filePath) return@launch
             if (encryption != null && encryption.isEncrypted) {
-                readerViewModel.failBookLoading(getString(R.string.encrypted_book_title), encryption = encryption)
+                readerViewModel.failBookLoading(textOf(Res.string.encrypted_book_title), encryption = encryption)
             } else {
                 loadReaderRouteDocument(readerView, route)
             }
@@ -2579,7 +2586,7 @@ open class LibraryActivity : AppCompatActivity() {
         readerViewModel.bookTitle.value = readerViewModel.bookLoadingState.value.title
         readerViewModel.updateBookLoading(
             phase = ReaderViewModel.ReaderLoadingPhase.LoadingMetadata,
-            message = getString(R.string.loading),
+            message = textOf(Res.string.loading),
             progress = 50,
             indeterminate = true,
             filePath = route.filePath
@@ -2595,7 +2602,7 @@ open class LibraryActivity : AppCompatActivity() {
                 maybeShowTapZoneOverlay(readerView)
                 readerViewModel.updateBookLoading(
                     phase = ReaderViewModel.ReaderLoadingPhase.RenderingFirstPage,
-                    message = getString(R.string.loading),
+                    message = textOf(Res.string.loading),
                     progress = 100,
                     indeterminate = false,
                     filePath = route.filePath
@@ -2614,7 +2621,7 @@ open class LibraryActivity : AppCompatActivity() {
         readerViewModel.failBookLoading(errorWhileOpening(address), buildReaderLoadErrorDetails(exception))
 
     private fun errorWhileOpening(address: BookAddress) =
-        getString(R.string.error_while_opening, (address.place as? BookAddress.Place.InLibrary)?.path ?: address.toText())
+        textOf(Res.string.error_while_opening, (address.place as? BookAddress.Place.InLibrary)?.path ?: address.toText())
 
     /** The book was read here last time, but its file is gone or out of reach. If the library still knows it, that can help. */
     private fun explainMissingFile(route: ReaderRoute, reason: NoFileException) {
@@ -2624,7 +2631,7 @@ open class LibraryActivity : AppCompatActivity() {
             // The reader was left in the meantime, or has another book
             if (mReaderRouteState.value?.filePath != route.filePath) return@launch
             if (book == null) {
-                readerViewModel.failBookLoading(errorWhileOpening(reason.address), getString(R.string.file_not_found, route.filePath.substringAfterLast('/')))
+                readerViewModel.failBookLoading(errorWhileOpening(reason.address), textOf(Res.string.file_not_found, route.filePath.substringAfterLast('/')))
             } else {
                 closeReaderRoute(openLibraryFallback = true)
                 libraryViewModel.showMissingBook(book)
@@ -2633,7 +2640,7 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun buildReaderLoadErrorDetails(exception: Exception): String {
-        val reason = exception.message?.takeIf { it.isNotBlank() } ?: getString(R.string.error_no_details)
+        val reason = exception.message?.takeIf { it.isNotBlank() } ?: textOf(Res.string.error_no_details)
         return "${exception::class.java.simpleName}: $reason"
     }
 
@@ -2646,7 +2653,7 @@ open class LibraryActivity : AppCompatActivity() {
     private fun deleteBooks(libraryViewModel: LibraryViewModel, books: Collection<BookInfo>) {
         libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
             if (result.infoDeleteFailed.isNotEmpty()) {
-                val dialog = MessageDialog(R.string.error, R.string.failed_to_delete_info_about_following_files_)
+                val dialog = MessageDialog(Res.string.error, Res.string.failed_to_delete_info_about_following_files_)
                 dialog.setButton(MessageDialog.StandardButtons.Ok)
                 dialog.showDialog(this)
             }
@@ -2746,13 +2753,13 @@ open class LibraryActivity : AppCompatActivity() {
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(
                 this@LibraryActivity,
-                getString(R.string.dictionary___not_installed, dict.name),
+                textOf(Res.string.dictionary___not_installed, dict.name),
                 Toast.LENGTH_LONG
             ).show()
         } catch (_: Exception) {
             Toast.makeText(
                 this@LibraryActivity,
-                getString(R.string.failed_to_start_dictionary__, dict.name),
+                textOf(Res.string.failed_to_start_dictionary__, dict.name),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -2761,7 +2768,7 @@ open class LibraryActivity : AppCompatActivity() {
     private fun openRouteDefinitionLookup(text: String) {
         val query = normalizeDefinitionQuery(text)
         if (query.isNullOrEmpty()) {
-            Toast.makeText(this@LibraryActivity, R.string.the_text_is_not_yet_selected, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@LibraryActivity, textOf(Res.string.the_text_is_not_yet_selected), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -2769,7 +2776,7 @@ open class LibraryActivity : AppCompatActivity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(definitionSearchUrl(query))))
             saveDefinitionHistory(query)
         } catch (_: Exception) {
-            Toast.makeText(this@LibraryActivity, getString(R.string.error_while_opening, query), Toast.LENGTH_LONG).show()
+            Toast.makeText(this@LibraryActivity, textOf(Res.string.error_while_opening, query), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -2804,7 +2811,7 @@ open class LibraryActivity : AppCompatActivity() {
             if (!pdfEnabled) {
                 Toast.makeText(
                     this,
-                    R.string.unfortunately_this_file_type_is_not_supported,
+                    textOf(Res.string.unfortunately_this_file_type_is_not_supported),
                     Toast.LENGTH_LONG
                 ).show()
                 return
@@ -2931,7 +2938,7 @@ open class LibraryActivity : AppCompatActivity() {
         val pdfSupportEnabled = mEngineObjects?.engine?.isPdfSupportEnabled() ?: false
         readerViewModel.beginBookLoading(
             phase = ReaderViewModel.ReaderLoadingPhase.ResolvingSource,
-            message = getString(R.string.loading),
+            message = textOf(Res.string.loading),
             progress = 0,
             indeterminate = true,
             filePath = requestPath,
@@ -2976,8 +2983,8 @@ open class LibraryActivity : AppCompatActivity() {
                 BookOpenPreflightResult.Unsupported -> {
                     readerViewModel.clearBookLoading()
                     val dialog = MessageDialog(
-                        R.string.error,
-                        R.string.unfortunately_this_file_type_is_not_supported
+                        Res.string.error,
+                        Res.string.unfortunately_this_file_type_is_not_supported
                     )
                     dialog.setButton(MessageDialog.StandardButtons.Ok)
                     dialog.showDialog(this@LibraryActivity)
@@ -2985,7 +2992,7 @@ open class LibraryActivity : AppCompatActivity() {
 
                 is BookOpenPreflightResult.Encrypted -> {
                     readerViewModel.clearBookLoading()
-                    val dialog = MessageDialog(getString(R.string.encrypted_book_title), preflight.encryption.message(this@LibraryActivity))
+                    val dialog = MessageDialog(textOf(Res.string.encrypted_book_title), preflight.encryption.message(this@LibraryActivity))
                     dialog.setButton(MessageDialog.StandardButtons.Close)
                     dialog.showDialog(this@LibraryActivity)
                 }
@@ -2998,7 +3005,7 @@ open class LibraryActivity : AppCompatActivity() {
                     )
                     readerViewModel.updateBookLoading(
                         phase = ReaderViewModel.ReaderLoadingPhase.CheckingAccess,
-                        message = getString(R.string.loading),
+                        message = textOf(Res.string.loading),
                         progress = 10,
                         indeterminate = true,
                         filePath = requestPath,
@@ -3023,7 +3030,7 @@ open class LibraryActivity : AppCompatActivity() {
 
                     readerViewModel.updateBookLoading(
                         phase = ReaderViewModel.ReaderLoadingPhase.PreparingEngine,
-                        message = getString(R.string.loading),
+                        message = textOf(Res.string.loading),
                         progress = 35,
                         indeterminate = true,
                         filePath = requestPath,
@@ -3081,7 +3088,7 @@ open class LibraryActivity : AppCompatActivity() {
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = stringResource(R.string.incognito_mode),
+                    text = stringResource(Res.string.incognito_mode),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3363,7 +3370,7 @@ open class LibraryActivity : AppCompatActivity() {
                 paperColor = readerPaperColor(),
                 inkColor = readerInkColor(),
                 title = bookInfo.title?.ifBlank { null } ?: bookInfo.fileInfo.fileName.orEmpty(),
-                note = if (bookInfo.lastPosition == null) getString(R.string.book_opening_first_time) else ""
+                note = if (bookInfo.lastPosition == null) textOf(Res.string.book_opening_first_time) else ""
             )
             val opening = StartupOpening.create(this@LibraryActivity, tapped)
             mStartupOpening = opening
@@ -3413,7 +3420,7 @@ open class LibraryActivity : AppCompatActivity() {
     private fun showIconInRecents(icon: AppIcon) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         @Suppress("DEPRECATION") // What came after it needs Android 13
-        setTaskDescription(ActivityManager.TaskDescription(getString(R.string.app_name), icon.icon))
+        setTaskDescription(ActivityManager.TaskDescription(textOf(Res.string.app_name), icon.icon))
     }
 
     /** Keeps a picture of the open page: the next start begins with it. */

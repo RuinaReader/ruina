@@ -67,8 +67,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringArrayResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -84,6 +82,11 @@ import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.ui.SettingChoices
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color as ComposeColor
@@ -114,14 +117,14 @@ fun ReaderStyleSheet(
     }
 
     val tabs = listOf(
-        R.string.reader_tab_colors, R.string.reader_tab_font, R.string.reader_margins, R.string.reader_tab_rendering,
-        R.string.reader_tab_header, R.string.language, R.string.reader_tab_document
+        Res.string.reader_tab_colors, Res.string.reader_tab_font, Res.string.reader_margins, Res.string.reader_tab_rendering,
+        Res.string.reader_tab_header, Res.string.language, Res.string.reader_tab_document
     )
     // Not so high that the page can't be seen
     Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.45f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { showAll = false }, modifier = Modifier.padding(start = 8.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
             PrimaryScrollableTabRow(
                 selectedTabIndex = selectedTab,
@@ -176,7 +179,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
     val fontSizePt = fontSizePt(fontSizePx, 12f)
     val weight = props.getInt(PropNames.Engine.PROP_FONT_BASE_WEIGHT, 400)
     val weightSuffix = if (weight == 400) "" else ", ${weightName(weight, context)}"
-    val desc = stringResource(R.string.format_font_spec, fontFace, number.format(fontSizePt)) + weightSuffix
+    val desc = stringResource(Res.string.format_font_spec, fontFace, number.format(fontSizePt)) + weightSuffix
 
     val currentTextColor = props.getColor(PropNames.Engine.PROP_FONT_COLOR, 0)
     val currentBackgroundColor = props.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF)
@@ -193,9 +196,9 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
         Text(text = desc, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = stringResource(R.string.size), modifier = Modifier.width(96.dp))
+            Text(text = stringResource(Res.string.size), modifier = Modifier.width(96.dp))
             TextStepper(
-                valueText = stringResource(R.string.format_font_size_str_pt, number.format(fontSizePt)),
+                valueText = stringResource(Res.string.format_font_size_str_pt, number.format(fontSizePt)),
                 onDecrease = {
                     var sizePx = props.getInt(PropNames.Engine.PROP_FONT_SIZE, -1)
                     if (sizePx == -1) {
@@ -220,7 +223,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
         }
 
         LabeledPalette(
-            label = stringResource(R.string.text_color),
+            label = stringResource(Res.string.text_color),
             selectedColor = currentTextColor
         ) { color ->
             onCommit {
@@ -231,14 +234,14 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
 
         HorizontalDivider()
 
-        Text(text = stringResource(R.string.background_style), style = MaterialTheme.typography.labelLarge)
+        Text(text = stringResource(Res.string.background_style), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = !useImageBackground,
                 onClick = {
                     onCommit { setProperty(PropNames.App.BACKGROUND_IMAGE, SettingsManager.BACKGROUND_NONE.id) }
                 },
-                label = { Text(stringResource(R.string.solid_color)) }
+                label = { Text(stringResource(Res.string.solid_color)) }
             )
             FilterChip(
                 selected = useImageBackground,
@@ -246,7 +249,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
                     val fallback = backgrounds.firstOrNull()?.id ?: SettingsManager.BACKGROUND_NONE.id
                     onCommit { setProperty(PropNames.App.BACKGROUND_IMAGE, fallback) }
                 },
-                label = { Text(stringResource(R.string.image)) }
+                label = { Text(stringResource(Res.string.image)) }
             )
         }
 
@@ -256,7 +259,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
                 it.name ?: pageBackgroundLabel(it.id)?.let { label -> stringResource(label) } ?: it.id
             }
             LabeledEnumSelector(
-                label = stringResource(R.string.background_image),
+                label = stringResource(Res.string.background_image),
                 selectedIndex = selectedIdx,
                 labels = labels,
                 onSelect = { idx ->
@@ -267,7 +270,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
             )
         } else {
             LabeledPalette(
-                label = stringResource(R.string.solid_color),
+                label = stringResource(Res.string.solid_color),
                 selectedColor = currentBackgroundColor
             ) { color ->
                 onCommit { setColor(PropNames.Engine.PROP_BACKGROUND_COLOR, color) }
@@ -332,7 +335,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
     val weightLabels = mergedWeights.map { weight ->
         val named = weightName(weight, context)
         if (!nativeWeights.contains(weight)) {
-            "$weight ($named, ${stringResource(R.string.font_weight_fake)})"
+            "$weight ($named, ${stringResource(Res.string.font_weight_fake)})"
         } else {
             "$weight ($named)"
         }
@@ -344,7 +347,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         LabeledEnumSelector(
-            label = stringResource(R.string.font_face),
+            label = stringResource(Res.string.font_face),
             selectedIndex = selectedFontIndex,
             labels = if (fontFaces.isEmpty()) listOf(fontFace) else fontFaces,
             onSelect = { idx ->
@@ -359,7 +362,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
                 fontSizePt.coerceIn(ReaderStyleLimits.MIN_FONT_SIZE_PT, ReaderStyleLimits.MAX_FONT_SIZE_PT)
             )
         }
-        Text(text = stringResource(R.string.size), style = MaterialTheme.typography.labelLarge)
+        Text(text = stringResource(Res.string.size), style = MaterialTheme.typography.labelLarge)
         Slider(
             value = sliderFontPt,
             onValueChange = {
@@ -374,7 +377,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
             valueRange = ReaderStyleLimits.MIN_FONT_SIZE_PT..ReaderStyleLimits.MAX_FONT_SIZE_PT
         )
         TextStepper(
-            valueText = stringResource(R.string.format_font_size_str_pt, number.format(fontSizePt)),
+            valueText = stringResource(Res.string.format_font_size_str_pt, number.format(fontSizePt)),
             onDecrease = {
                 var sizePx = props.getInt(PropNames.Engine.PROP_FONT_SIZE, -1)
                 if (sizePx == -1) {
@@ -396,7 +399,7 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
         )
 
         LabeledEnumSelector(
-            label = stringResource(R.string.default_font_weight),
+            label = stringResource(Res.string.default_font_weight),
             selectedIndex = selectedWeightIndex,
             labels = weightLabels,
             onSelect = { idx ->
@@ -407,14 +410,14 @@ private fun FontTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> 
         )
 
         LabeledSwitch(
-            label = stringResource(R.string.kerning),
+            label = stringResource(Res.string.kerning),
             checked = props.getBool(PropNames.Engine.PROP_FONT_KERNING_ENABLED, true)
         ) { checked ->
             onCommit { setBool(PropNames.Engine.PROP_FONT_KERNING_ENABLED, checked) }
         }
 
         LabeledSwitch(
-            label = stringResource(R.string.hanging_punctuation),
+            label = stringResource(Res.string.hanging_punctuation),
             checked = props.getBool(PropNames.Engine.PROP_FLOATING_PUNCTUATION, true)
         ) { checked ->
             onCommit { setBool(PropNames.Engine.PROP_FLOATING_PUNCTUATION, checked) }
@@ -429,37 +432,37 @@ private fun IndentsTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) 
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         DiscreteNumberControl(
-            label = stringResource(R.string.left),
+            label = stringResource(Res.string.left),
             value = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, 10),
-            valueDisplay = stringResource(R.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, 10)),
+            valueDisplay = stringResource(Res.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, 10)),
             values = ReadingDefaults.MARGINS,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_PAGE_MARGIN_LEFT, v) } }
         )
         DiscreteNumberControl(
-            label = stringResource(R.string.right),
+            label = stringResource(Res.string.right),
             value = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_RIGHT, 10),
-            valueDisplay = stringResource(R.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_RIGHT, 10)),
+            valueDisplay = stringResource(Res.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_RIGHT, 10)),
             values = ReadingDefaults.MARGINS,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_PAGE_MARGIN_RIGHT, v) } }
         )
         DiscreteNumberControl(
-            label = stringResource(R.string.top),
+            label = stringResource(Res.string.top),
             value = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_TOP, 10),
-            valueDisplay = stringResource(R.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_TOP, 10)),
+            valueDisplay = stringResource(Res.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_TOP, 10)),
             values = ReadingDefaults.MARGINS,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_PAGE_MARGIN_TOP, v) } }
         )
         DiscreteNumberControl(
-            label = stringResource(R.string.bottom),
+            label = stringResource(Res.string.bottom),
             value = props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM, 10),
-            valueDisplay = stringResource(R.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM, 10)),
+            valueDisplay = stringResource(Res.string.format_number_px, props.getInt(PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM, 10)),
             values = ReadingDefaults.MARGINS,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM, v) } }
         )
         DiscreteNumberControl(
-            label = stringResource(R.string.line_spacing),
+            label = stringResource(Res.string.line_spacing),
             value = props.getInt(PropNames.Engine.PROP_INTERLINE_SPACE, 100),
-            valueDisplay = stringResource(R.string.format_number_percent, props.getInt(PropNames.Engine.PROP_INTERLINE_SPACE, 100)),
+            valueDisplay = stringResource(Res.string.format_number_percent, props.getInt(PropNames.Engine.PROP_INTERLINE_SPACE, 100)),
             values = LINE_SPACE_VALUES,
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_INTERLINE_SPACE, v) } }
         )
@@ -468,8 +471,8 @@ private fun IndentsTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) 
 
 @Composable
 private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -> Unit) {
-    val fontHintingLabels = stringArrayResource(R.array.font_hinting).toList()
-    val shapingLabels = stringArrayResource(R.array.text_shaping).toList()
+    val fontHintingLabels = SettingChoices.fontHinting.map { stringResource(it.second) }
+    val shapingLabels = SettingChoices.textShaping.map { stringResource(it.second) }
 
     val gamma = props.getFloat(PropNames.Engine.PROP_FONT_GAMMA, 1.0f)
     val gammaIdx = nearestIndex(GAMMA_VALUES, gamma)
@@ -486,7 +489,7 @@ private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         LabeledEnumSelector(
-            label = stringResource(R.string.font_gamma),
+            label = stringResource(Res.string.font_gamma),
             selectedIndex = gammaIdx,
             labels = GAMMA_VALUES.map { String.format("%.2f", it) },
             onSelect = { idx ->
@@ -497,31 +500,31 @@ private fun OtherTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) ->
         )
 
         LabeledEnumSelector(
-            label = stringResource(R.string.font_hinting),
+            label = stringResource(Res.string.font_hinting),
             selectedIndex = fontHinting,
             labels = fontHintingLabels,
             onSelect = { idx -> onCommit { setInt(PropNames.Engine.PROP_FONT_HINTING, idx) } }
         )
 
         LabeledEnumSelector(
-            label = stringResource(R.string.text_shaping),
+            label = stringResource(Res.string.text_shaping),
             selectedIndex = shapingIdx,
             labels = shapingLabels,
             onSelect = { idx -> onCommit { setInt(PropNames.Engine.PROP_FONT_SHAPING, if (idx == 0) 1 else 2) } }
         )
 
         DiscreteNumberControl(
-            label = stringResource(R.string.minimum_space_width),
+            label = stringResource(Res.string.minimum_space_width),
             value = minSpace,
-            valueDisplay = stringResource(R.string.format_number_percent, minSpace),
+            valueDisplay = stringResource(Res.string.format_number_percent, minSpace),
             values = (25..100).toList(),
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT, v) } }
         )
 
         DiscreteNumberControl(
-            label = stringResource(R.string.max_letter_spacing),
+            label = stringResource(Res.string.max_letter_spacing),
             value = maxLetterSpacing,
-            valueDisplay = stringResource(R.string.format_number_percent, maxLetterSpacing),
+            valueDisplay = stringResource(Res.string.format_number_percent, maxLetterSpacing),
             values = (0..10).toList(),
             onSet = { v -> onCommit { setInt(PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT, v) } }
         )
@@ -544,8 +547,8 @@ private fun LanguageTab(
     val autosetFallback = props.getBool(PropNames.App.TEXTLANG_FALLBACK_MAIN_LANG_AUTOSET, true)
     val fallbackTag = props.getProperty(PropNames.Engine.PROP_TEXTLANG_MAIN_LANG, "")
 
-    // save this into a val: tringResource(R.string.as_book_s_language)
-    val asBookLang = stringResource(R.string.as_book_s_language)
+    // save this into a val: tringResource(Res.string.as_book_s_language)
+    val asBookLang = stringResource(Res.string.as_book_s_language)
 
     val langItems = remember {
         val list = ArrayList<Pair<String, String>>()
@@ -572,12 +575,12 @@ private fun LanguageTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = stringResource(R.string.document_language_) + " " + humanBookLanguage,
+            text = stringResource(Res.string.document_language_) + " " + humanBookLanguage,
             style = MaterialTheme.typography.bodyMedium
         )
 
         LabeledSwitch(
-            label = stringResource(R.string.support_for_multilingual_documents),
+            label = stringResource(Res.string.support_for_multilingual_documents),
             checked = supportMulti,
             enabled = !legacyRendering
         ) { checked ->
@@ -586,7 +589,7 @@ private fun LanguageTab(
 
         if (legacyRendering) {
             Text(
-                text = stringResource(R.string._not_available_because_legacy_rendering_is_enabled_),
+                text = stringResource(Res.string._not_available_because_legacy_rendering_is_enabled_),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -594,7 +597,7 @@ private fun LanguageTab(
 
         if (supportMulti && !legacyRendering) {
             LabeledEnumSelector(
-                label = stringResource(R.string.fallback_language_),
+                label = stringResource(Res.string.fallback_language_),
                 selectedIndex = fallbackIndex,
                 labels = langItems.map { it.second },
                 onSelect = { idx ->
@@ -610,14 +613,14 @@ private fun LanguageTab(
                 }
             )
             LabeledSwitch(
-                label = stringResource(R.string.allow_hyphenations),
+                label = stringResource(Res.string.allow_hyphenations),
                 checked = props.getBool(PropNames.Engine.PROP_TEXTLANG_HYPHENATION_ENABLED, true)
             ) { checked ->
                 onCommit { setBool(PropNames.Engine.PROP_TEXTLANG_HYPHENATION_ENABLED, checked) }
             }
         } else {
             LabeledEnumSelector(
-                label = stringResource(R.string.hyphenation_dictionary_),
+                label = stringResource(Res.string.hyphenation_dictionary_),
                 selectedIndex = dictIndex,
                 labels = if (dictLabels.isEmpty()) listOf("") else dictLabels,
                 onSelect = { idx ->
@@ -630,7 +633,7 @@ private fun LanguageTab(
         }
 
         LabeledSwitch(
-            label = stringResource(R.string.show_footnotes_at_bottom_of_page),
+            label = stringResource(Res.string.show_footnotes_at_bottom_of_page),
             checked = props.getBool(PropNames.Engine.PROP_FOOTNOTES, true)
         ) { checked ->
             onCommit { setBool(PropNames.Engine.PROP_FOOTNOTES, checked) }
@@ -651,13 +654,13 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = stringResource(R.string.following_options_apply_only_to_current_document_),
+            text = stringResource(Res.string.following_options_apply_only_to_current_document_),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         LabeledSwitch(
-            label = stringResource(R.string.allow_embedded_document_styles),
+            label = stringResource(Res.string.allow_embedded_document_styles),
             checked = embeddedStyles
         ) { checked ->
             onCommit {
@@ -682,7 +685,7 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
                 }
             )
             Text(
-                text = stringResource(R.string.use_by_default_for_new_files),
+                text = stringResource(Res.string.use_by_default_for_new_files),
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -690,7 +693,7 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
         HorizontalDivider()
 
         LabeledSwitch(
-            label = stringResource(R.string.allow_embedded_document_fonts),
+            label = stringResource(Res.string.allow_embedded_document_fonts),
             checked = embeddedFonts,
             enabled = embeddedStyles
         ) { checked ->
@@ -699,7 +702,7 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
 
         if (legacyMode != null) {
             LabeledSwitch(
-                label = stringResource(R.string.legacy_rendering),
+                label = stringResource(Res.string.legacy_rendering),
                 checked = isLegacyRendering(props)
             ) { checked ->
                 val mode = if (checked) legacyMode else ReaderEngines.active.defaultRenderingMode
@@ -710,7 +713,7 @@ private fun DocumentTab(props: SRProperties, onCommit: (SRProperties.() -> Unit)
             }
 
             Text(
-                text = stringResource(R.string._disables_support_for_multilingual_documents_the_float_property_ruby_and_mathml_elements_),
+                text = stringResource(Res.string._disables_support_for_multilingual_documents_the_float_property_ruby_and_mathml_elements_),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -808,7 +811,7 @@ private fun LabeledPalette(
             ) {
                 Icon(
                     Icons.Default.Add,
-                    contentDescription = stringResource(R.string.custom_color),
+                    contentDescription = stringResource(Res.string.custom_color),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -864,7 +867,7 @@ private fun CustomColorPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.text_color),
+                    text = stringResource(Res.string.text_color),
                     style = MaterialTheme.typography.titleLarge
                 )
 
@@ -886,14 +889,14 @@ private fun CustomColorPickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = stringResource(android.R.string.cancel),
+                        text = stringResource(Res.string.cancel),
                         modifier = Modifier
                             .clickable(onClick = onDismiss)
                             .padding(12.dp),
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = stringResource(android.R.string.ok),
+                        text = stringResource(Res.string.ok),
                         modifier = Modifier
                             .clickable { onColorSelected(android.graphics.Color.rgb(r, g, b)) }
                             .padding(12.dp),
@@ -1054,17 +1057,17 @@ private fun fontSizePt(px: Int, defaultPt: Float): Float =
 
 private fun weightName(weight: Int, context: android.content.Context): String {
     return when (weight) {
-        100 -> context.getString(R.string.font_weight_thin)
-        200 -> context.getString(R.string.font_weight_extralight)
-        300 -> context.getString(R.string.font_weight_light)
-        350 -> context.getString(R.string.font_weight_book)
-        400 -> context.getString(R.string.font_weight_regular)
-        500 -> context.getString(R.string.font_weight_medium)
-        600 -> context.getString(R.string.font_weight_semibold)
-        700 -> context.getString(R.string.font_weight_bold)
-        800 -> context.getString(R.string.font_weight_extrabold)
-        900 -> context.getString(R.string.font_weight_black)
-        950 -> context.getString(R.string.font_weight_extrablack)
+        100 -> textOf(Res.string.font_weight_thin)
+        200 -> textOf(Res.string.font_weight_extralight)
+        300 -> textOf(Res.string.font_weight_light)
+        350 -> textOf(Res.string.font_weight_book)
+        400 -> textOf(Res.string.font_weight_regular)
+        500 -> textOf(Res.string.font_weight_medium)
+        600 -> textOf(Res.string.font_weight_semibold)
+        700 -> textOf(Res.string.font_weight_bold)
+        800 -> textOf(Res.string.font_weight_extrabold)
+        900 -> textOf(Res.string.font_weight_black)
+        950 -> textOf(Res.string.font_weight_extrablack)
         else -> weight.toString()
     }
 }
@@ -1128,9 +1131,9 @@ private val LINE_SPACE_VALUES = listOf(
 )
 
 /** Null for a picture of the user. */
-private fun pageBackgroundLabel(id: String): Int? = when (id) {
-    "bg_paper2" -> R.string.old_paper2
-    "bg_paper2_portrait" -> R.string.old_paper2_portrait
-    SettingsManager.BACKGROUND_NONE.id -> R.string.solid_color
+private fun pageBackgroundLabel(id: String): StringResource? = when (id) {
+    "bg_paper2" -> Res.string.old_paper2
+    "bg_paper2_portrait" -> Res.string.old_paper2_portrait
+    SettingsManager.BACKGROUND_NONE.id -> Res.string.solid_color
     else -> null
 }

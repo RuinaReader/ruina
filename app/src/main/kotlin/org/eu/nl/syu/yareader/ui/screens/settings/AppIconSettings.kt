@@ -44,18 +44,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.AppIcon
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.stringResource
 
 /** The icon on the home screen, which is also on the bookplate in the app. */
 @Composable
@@ -63,12 +63,12 @@ internal fun AppIconSettings(viewModel: SettingsViewModel, showIncognitoStrip: B
     val properties by viewModel.properties.collectAsState()
     val current = AppIcon.of(properties.getProperty(PropNames.App.APP_ICON))
     ChapterScreen(
-        title = stringResource(R.string.app_icon),
+        title = stringResource(Res.string.app_icon),
         onBack = onBack,
-        subtitle = stringResource(R.string.app_icon_summary),
+        subtitle = stringResource(Res.string.app_icon_summary),
         showIncognitoStrip = showIncognitoStrip
     ) {
-        for ((title, icons) in listOf(R.string.app_icon_colors to AppIcon.COLORS, R.string.app_icon_pride to AppIcon.PRIDE)) {
+        for ((title, icons) in listOf(Res.string.app_icon_colors to AppIcon.COLORS, Res.string.app_icon_pride to AppIcon.PRIDE)) {
             item { ChapterSection(stringResource(title)) }
             item { IconGrid(icons, current, onSelect = { viewModel.setSetting(PropNames.App.APP_ICON, it.code) }) }
         }

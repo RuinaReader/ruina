@@ -34,6 +34,8 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textsOf
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -78,7 +80,7 @@ internal class StoryScene(
     override fun prepare() {
         val width = (openWidth - margin).toInt().coerceAtLeast(1)
         val height = (openHeight - margin * 2).toInt().coerceAtLeast(1)
-        val lines = context.resources.getStringArray(R.array.startup_story)
+        val lines = textsOf(Res.array.startup_story)
         val painter = StoryPlates()
         endpaper = BitmapFactory.decodeResource(context.resources, R.drawable.startup_endpaper)
         // In reading order, so that the first pages can already turn while the rest is painted.

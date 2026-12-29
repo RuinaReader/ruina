@@ -92,7 +92,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -109,7 +108,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
 import org.eu.nl.syu.yareader.core.AndroidUtils
@@ -121,11 +119,13 @@ import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.TapActionsEditor
 import org.eu.nl.syu.yareader.ui.screens.settings.ThemeSamples
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.stringResource
 
 private data class LegacyBackupItem(
     val file: File,
@@ -280,7 +280,7 @@ fun OnboardingScreen(
                         OutlinedButton(onClick = {
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
                         }) {
-                            Text(stringResource(R.string.onboarding_back))
+                            Text(stringResource(Res.string.onboarding_back))
                         }
                     }
                     Button(onClick = {
@@ -294,10 +294,10 @@ fun OnboardingScreen(
                     }, enabled = !isPermissionPage || allFilesGranted) {
                         Text(
                             when {
-                                isLastPage -> stringResource(R.string.onboarding_finish)
+                                isLastPage -> stringResource(Res.string.onboarding_finish)
                                 pagerState.currentPage == OnboardingPage.Sync.index && selectedSyncDir.isBlank() ->
-                                    stringResource(R.string.onboarding_skip)
-                                else -> stringResource(R.string.onboarding_next)
+                                    stringResource(Res.string.onboarding_skip)
+                                else -> stringResource(Res.string.onboarding_next)
                             }
                         )
                         if (!isLastPage) {
@@ -351,17 +351,17 @@ fun OnboardingScreen(
         LegacyPromptState.Hidden -> Unit
         LegacyPromptState.AskRestoreBackup -> AlertDialog(
             onDismissRequest = { legacyPromptState = LegacyPromptState.Hidden },
-            title = { Text(stringResource(R.string.onboarding_restore_legacy_title)) },
-            text = { Text(stringResource(R.string.onboarding_restore_legacy_message)) },
+            title = { Text(stringResource(Res.string.onboarding_restore_legacy_title)) },
+            text = { Text(stringResource(Res.string.onboarding_restore_legacy_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     val root = resolveLegacyRoot(context)
                     val backups = collectLegacyBackups(root)
                     if (backups.isEmpty()) askAboutBooks() else legacyPromptState = LegacyPromptState.ChooseBackup(backups)
-                }) { Text(stringResource(R.string.yes)) }
+                }) { Text(stringResource(Res.string.yes)) }
             },
             dismissButton = {
-                TextButton(onClick = { askAboutBooks() }) { Text(stringResource(R.string.no)) }
+                TextButton(onClick = { askAboutBooks() }) { Text(stringResource(Res.string.no)) }
             }
         )
         is LegacyPromptState.ChooseBackup -> LegacyBackupPickerDialog(
@@ -373,8 +373,8 @@ fun OnboardingScreen(
         )
         LegacyPromptState.AskImportBooks -> AlertDialog(
             onDismissRequest = { legacyPromptState = LegacyPromptState.Hidden },
-            title = { Text(stringResource(R.string.onboarding_import_books_title)) },
-            text = { Text(stringResource(R.string.onboarding_import_books_message)) },
+            title = { Text(stringResource(Res.string.onboarding_import_books_title)) },
+            text = { Text(stringResource(Res.string.onboarding_import_books_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     val root = resolveLegacyRoot(context)
@@ -390,14 +390,14 @@ fun OnboardingScreen(
                             legacyPromptState = LegacyPromptState.ChooseBooks(books)
                         }
                     }
-                }) { Text(stringResource(R.string.yes)) }
+                }) { Text(stringResource(Res.string.yes)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     legacyPromptState = LegacyPromptState.Hidden
                     viewModel.setSetting(PropNames.App.ONBOARDING_COMPLETE, "1")
                     onComplete()
-                }) { Text(stringResource(R.string.no)) }
+                }) { Text(stringResource(Res.string.no)) }
             }
         )
         is LegacyPromptState.ChooseBooks -> LegacyBooksPickerDialog(
@@ -429,21 +429,21 @@ private fun PermissionsPage(
     onRequestAllFilesAccess: () -> Unit
 ) {
     Step(
-        title = stringResource(R.string.onboarding_permissions_title),
-        subtitle = stringResource(R.string.onboarding_permissions_subtitle)
+        title = stringResource(Res.string.onboarding_permissions_title),
+        subtitle = stringResource(Res.string.onboarding_permissions_subtitle)
     ) {
         if (!hasAllFilesAccess) {
             Text(
-                text = stringResource(R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage),
+                text = stringResource(Res.string.for_this_to_work_you_must_grant_permission_to_access_external_storage),
                 style = MaterialTheme.typography.bodyMedium
             )
             Button(onClick = onRequestAllFilesAccess, modifier = Modifier.padding(vertical = 8.dp)) {
-                Text(stringResource(R.string.request_permissions))
+                Text(stringResource(Res.string.request_permissions))
             }
         }
 
         Text(
-            text = if (hasAllFilesAccess) stringResource(R.string.permissions_granted) else stringResource(R.string.permissions_not_granted),
+            text = if (hasAllFilesAccess) stringResource(Res.string.permissions_granted) else stringResource(Res.string.permissions_not_granted),
             style = MaterialTheme.typography.labelMedium,
             color = if (hasAllFilesAccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
         )
@@ -459,8 +459,8 @@ private fun ThemePage(
     val currentTheme = properties.getProperty(PropNames.App.THEME, SettingsManager.Theme.DAYNIGHT.name)
 
     Step(
-        title = stringResource(R.string.onboarding_theme_title),
-        subtitle = stringResource(R.string.onboarding_theme_subtitle),
+        title = stringResource(Res.string.onboarding_theme_title),
+        subtitle = stringResource(Res.string.onboarding_theme_subtitle),
         entrance = entrance,
         banner = {
             RuinaBanner(
@@ -572,7 +572,7 @@ private fun Step(
 private fun PageEdges(current: Int, count: Int) {
     val ribbon = MaterialTheme.colorScheme.primary
     val edge = MaterialTheme.colorScheme.outline
-    val description = stringResource(R.string.onboarding_page_indicator, current + 1, count)
+    val description = stringResource(Res.string.onboarding_page_indicator, current + 1, count)
     Canvas(Modifier.size(width = (count * 14).dp, height = 28.dp).semantics { contentDescription = description }) {
         val step = size.width / count
         for (i in 0 until count) {
@@ -602,11 +602,11 @@ private fun TouchActionsPage(
     viewModel: SettingsViewModel
 ) {
     Step(
-        title = stringResource(R.string.onboarding_touch_actions_title),
-        subtitle = stringResource(R.string.onboarding_touch_actions_subtitle)
+        title = stringResource(Res.string.onboarding_touch_actions_title),
+        subtitle = stringResource(Res.string.onboarding_touch_actions_subtitle)
     ) {
         Text(
-            text = stringResource(R.string.touch_screen_actions_single_tap),
+            text = stringResource(Res.string.touch_screen_actions_single_tap),
             style = MaterialTheme.typography.titleMedium
         )
         TapActionsEditor(viewModel = viewModel, type = SettingsManager.PressOrTapType.NORMAL)
@@ -614,7 +614,7 @@ private fun TouchActionsPage(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = stringResource(R.string.touch_screen_actions_double_tap),
+            text = stringResource(Res.string.touch_screen_actions_double_tap),
             style = MaterialTheme.typography.titleMedium
         )
         TapActionsEditor(viewModel = viewModel, type = SettingsManager.PressOrTapType.DOUBLE)
@@ -627,15 +627,15 @@ private fun AudiobooksPage(
     properties: org.eu.nl.syu.yareader.settings.SRProperties
 ) {
     Step(
-        title = stringResource(R.string.onboarding_audiobooks_title),
-        subtitle = stringResource(R.string.onboarding_audiobooks_subtitle)
+        title = stringResource(Res.string.onboarding_audiobooks_title),
+        subtitle = stringResource(Res.string.onboarding_audiobooks_subtitle)
     ) {
         ListItem(
             leadingContent = {
                 Icon(imageVector = Icons.Outlined.Headphones, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             },
-            headlineContent = { Text(stringResource(R.string.audiobooks_enabled_title)) },
-            supportingContent = { Text(stringResource(R.string.audiobooks_enabled_summary)) },
+            headlineContent = { Text(stringResource(Res.string.audiobooks_enabled_title)) },
+            supportingContent = { Text(stringResource(Res.string.audiobooks_enabled_summary)) },
             trailingContent = {
                 Switch(
                     checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
@@ -662,18 +662,18 @@ private fun SyncPage(
     onChangeLocation: () -> Unit,
 ) {
     Step(
-        title = stringResource(R.string.onboarding_sync_title),
-        subtitle = stringResource(R.string.onboarding_sync_subtitle)
+        title = stringResource(Res.string.onboarding_sync_title),
+        subtitle = stringResource(Res.string.onboarding_sync_subtitle)
     ) {
         ListItem(
             headlineContent = {
-                Text(stringResource(R.string.onboarding_sync_select_dir))
+                Text(stringResource(Res.string.onboarding_sync_select_dir))
             },
             supportingContent = {
                 if (syncDir.isNotEmpty()) {
-                    Text(stringResource(R.string.onboarding_sync_selected, syncDir))
+                    Text(stringResource(Res.string.onboarding_sync_selected, syncDir))
                 } else {
-                    Text(stringResource(R.string.sync_dir_summary))
+                    Text(stringResource(Res.string.sync_dir_summary))
                 }
             },
             modifier = Modifier.clickable(enabled = hasAllFilesAccess) {
@@ -683,15 +683,15 @@ private fun SyncPage(
 
         if (!hasAllFilesAccess) {
             Text(
-                text = stringResource(R.string.permissions_not_granted),
+                text = stringResource(Res.string.permissions_not_granted),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error
             )
         }
 
         SwitchPreferenceSimple(
-            title = stringResource(R.string.auto_import_on_start),
-            summary = stringResource(R.string.auto_import_on_start_summary),
+            title = stringResource(Res.string.auto_import_on_start),
+            summary = stringResource(Res.string.auto_import_on_start_summary),
             checked = properties.getBool(PropNames.App.SYNC_AUTO_IMPORT, true),
             onCheckedChange = { viewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, if (it) "1" else "0") }
         )
@@ -704,15 +704,15 @@ private fun SyncPage(
         }
         if (canDecryptOnImport) {
             SwitchPreferenceSimple(
-                title = stringResource(R.string.import_auto_decrypt_books),
-                summary = stringResource(R.string.import_auto_decrypt_books_summary),
+                title = stringResource(Res.string.import_auto_decrypt_books),
+                summary = stringResource(Res.string.import_auto_decrypt_books_summary),
                 checked = properties.getBool(PropNames.App.AUTO_DECRYPT_BOOKS, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.AUTO_DECRYPT_BOOKS, if (it) "1" else "0") }
             )
         } else {
             SwitchPreferenceSimple(
-                title = stringResource(R.string.import_skip_encrypted),
-                summary = stringResource(R.string.import_skip_encrypted_summary),
+                title = stringResource(Res.string.import_skip_encrypted),
+                summary = stringResource(Res.string.import_skip_encrypted_summary),
                 checked = properties.getBool(PropNames.App.IMPORT_SKIP_ENCRYPTED, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.IMPORT_SKIP_ENCRYPTED, if (it) "1" else "0") }
             )
@@ -722,7 +722,7 @@ private fun SyncPage(
             onClick = { if (hasAllFilesAccess) onChangeLocation() else onRequestAllFilesAccess() },
             modifier = Modifier.padding(top = 12.dp)
         ) {
-            Text(stringResource(if (syncDir.isBlank()) R.string.onboarding_sync_select_dir else R.string.change_location))
+            Text(stringResource(if (syncDir.isBlank()) Res.string.onboarding_sync_select_dir else Res.string.change_location))
         }
     }
 }
@@ -735,27 +735,27 @@ private fun BackupPage(
     batteryOptimizationLauncher: androidx.activity.result.ActivityResultLauncher<Intent>
 ) {
     Step(
-        title = stringResource(R.string.onboarding_backup_title),
-        subtitle = stringResource(R.string.onboarding_backup_subtitle)
+        title = stringResource(Res.string.onboarding_backup_title),
+        subtitle = stringResource(Res.string.onboarding_backup_subtitle)
     ) {
         ListPreference(
             margin = 0.dp,
-            title = stringResource(R.string.backup_frequency),
+            title = stringResource(Res.string.backup_frequency),
             currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY),
             entries = mapOf(
-                "0" to stringResource(R.string.backup_manual),
-                "1" to stringResource(R.string.backup_6h),
-                "2" to stringResource(R.string.backup_12h),
-                "3" to stringResource(R.string.backup_daily),
-                "4" to stringResource(R.string.backup_2d),
-                "5" to stringResource(R.string.backup_weekly)
+                "0" to stringResource(Res.string.backup_manual),
+                "1" to stringResource(Res.string.backup_6h),
+                "2" to stringResource(Res.string.backup_12h),
+                "3" to stringResource(Res.string.backup_daily),
+                "4" to stringResource(Res.string.backup_2d),
+                "5" to stringResource(Res.string.backup_weekly)
             ),
             onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_FREQUENCY, it) }
         )
 
         ListPreference(
             margin = 0.dp,
-            title = stringResource(R.string.backup_count),
+            title = stringResource(Res.string.backup_count),
             currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_COUNT),
             entries = (1..20).associate { it.toString() to it.toString() },
             onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_COUNT, it) }
@@ -764,8 +764,8 @@ private fun BackupPage(
         if (batteryIntent != null) {
             ListItem(
                 leadingContent = { Icon(imageVector = Icons.Outlined.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                headlineContent = { Text(stringResource(R.string.onboarding_battery_title)) },
-                supportingContent = { Text(stringResource(R.string.onboarding_battery_subtitle)) },
+                headlineContent = { Text(stringResource(Res.string.onboarding_battery_title)) },
+                supportingContent = { Text(stringResource(Res.string.onboarding_battery_subtitle)) },
                 trailingContent = { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 modifier = Modifier.clickable {
                     batteryOptimizationLauncher.launch(batteryIntent)
@@ -857,7 +857,7 @@ private fun LegacyBackupPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.onboarding_restore_legacy_title)) },
+        title = { Text(stringResource(Res.string.onboarding_restore_legacy_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 prompt.backups.forEach { backup ->
@@ -870,7 +870,7 @@ private fun LegacyBackupPickerDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } }
     )
 }
 
@@ -884,7 +884,7 @@ private fun LegacyBooksPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.onboarding_import_books_title)) },
+        title = { Text(stringResource(Res.string.onboarding_import_books_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 prompt.books.forEach { book ->
@@ -901,7 +901,7 @@ private fun LegacyBooksPickerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.apply)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.apply)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } }
     )
 }

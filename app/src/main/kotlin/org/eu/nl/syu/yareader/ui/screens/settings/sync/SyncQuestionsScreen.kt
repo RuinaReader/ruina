@@ -43,22 +43,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.sync.BookState
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.sync.Place
 import org.eu.nl.syu.yareader.sync.SyncQuestionField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.readingStatusLabelRes
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Books that have been read on two devices without these knowing of each other: which one is right? */
 @Composable
@@ -70,13 +70,13 @@ internal fun SyncQuestionsScreen(showIncognitoStrip: Boolean, onBack: () -> Unit
     fun choiceFor(question: DeviceSync.Question) = chosen[question.fingerprint]?.takeIf { id -> question.versions.any { it.deviceId == id } } ?: suggestion(question)
 
     ChapterScreen(
-        title = stringResource(R.string.sync_questions_title),
-        subtitle = if (state.questions.isEmpty()) stringResource(R.string.sync_questions_none) else stringResource(R.string.sync_questions_description),
+        title = stringResource(Res.string.sync_questions_title),
+        subtitle = if (state.questions.isEmpty()) stringResource(Res.string.sync_questions_none) else stringResource(Res.string.sync_questions_description),
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,
         bar = if (state.questions.isEmpty()) null else {
             {
-                ChapterActions(stringResource(R.string.sync_questions_apply), onAction = {
+                ChapterActions(stringResource(Res.string.sync_questions_apply), onAction = {
                     DeviceSync.current.answerAll(state.questions.associate { it.fingerprint to choiceFor(it) })
                     onBack()
                 }, onCancel = onBack)
@@ -109,7 +109,7 @@ private fun Question(question: DeviceSync.Question, chosen: String, onChoose: (S
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = question.title ?: stringResource(R.string.untitled),
+            text = question.title ?: stringResource(Res.string.untitled),
             style = MaterialTheme.typography.titleMedium,
             fontFamily = Literata,
             fontWeight = FontWeight.SemiBold,
@@ -119,7 +119,7 @@ private fun Question(question: DeviceSync.Question, chosen: String, onChoose: (S
         val removal = question.versions.firstOrNull { !it.isHere }?.takeIf { SyncQuestionField.Removed in question.fields }
         if (removal != null) {
             Text(
-                text = stringResource(R.string.sync_question_removed, removal.deviceName),
+                text = stringResource(Res.string.sync_question_removed, removal.deviceName),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -128,13 +128,13 @@ private fun Question(question: DeviceSync.Question, chosen: String, onChoose: (S
             val isChosen = version.deviceId == chosen
             if (removal != null) {
                 Choice(
-                    title = stringResource(if (version.isHere) R.string.sync_question_keep else R.string.sync_question_remove),
-                    lines = listOf(stringResource(if (version.isHere) R.string.sync_question_keep_summary else R.string.sync_question_remove_summary)),
+                    title = stringResource(if (version.isHere) Res.string.sync_question_keep else Res.string.sync_question_remove),
+                    lines = listOf(stringResource(if (version.isHere) Res.string.sync_question_keep_summary else Res.string.sync_question_remove_summary)),
                     isChosen = isChosen
                 ) { onChoose(version.deviceId) }
             } else {
                 Choice(
-                    title = if (version.isHere) stringResource(R.string.sync_question_this_device, version.deviceName) else version.deviceName,
+                    title = if (version.isHere) stringResource(Res.string.sync_question_this_device, version.deviceName) else version.deviceName,
                     lines = describe(version.book, question.fields),
                     isChosen = isChosen
                 ) { onChoose(version.deviceId) }
@@ -172,22 +172,22 @@ private fun describe(book: BookState, fields: Set<SyncQuestionField>): List<Stri
     val lines = ArrayList<String>()
     if (SyncQuestionField.Position in fields) {
         val place = book.position.value
-        lines.add(if (place == null) stringResource(R.string.sync_question_not_begun) else placeText(place))
-        if (place != null && book.position.at > 0) lines.add(stringResource(R.string.sync_question_last_read, whenText(book.position.at)))
+        lines.add(if (place == null) stringResource(Res.string.sync_question_not_begun) else placeText(place))
+        if (place != null && book.position.at > 0) lines.add(stringResource(Res.string.sync_question_last_read, whenText(book.position.at)))
     }
-    if (SyncQuestionField.Status in fields) lines.add(stringResource(R.string.sync_question_status, stringResource(readingStatusLabelRes(book.status.value))))
+    if (SyncQuestionField.Status in fields) lines.add(stringResource(Res.string.sync_question_status, stringResource(readingStatusLabelRes(book.status.value))))
     if (SyncQuestionField.Rating in fields) {
         val stars = book.rating.value.coerceIn(0, 5)
         lines.add(
-            if (stars == 0) stringResource(R.string.sync_question_no_rating)
-            else pluralStringResource(R.plurals.sync_question_rating, stars, stars)
+            if (stars == 0) stringResource(Res.string.sync_question_no_rating)
+            else pluralStringResource(Res.plurals.sync_question_rating, stars, stars)
         )
     }
     if (SyncQuestionField.About in fields) {
         val about = book.about.value
         lines.add(
             listOfNotNull(
-                about.title ?: stringResource(R.string.untitled),
+                about.title ?: stringResource(Res.string.untitled),
                 about.authors.joinToString(", ").ifEmpty { null },
                 about.series?.let { series -> about.seriesNumber?.let { "$series $it" } ?: series }
             ).joinToString(" · ")
@@ -199,7 +199,7 @@ private fun describe(book: BookState, fields: Set<SyncQuestionField>): List<Stri
 /** "51 % · The name of the chapter" */
 @Composable
 internal fun placeText(place: Place): String {
-    val percent = stringResource(R.string.sync_percent, (place.percent + 50) / 100)
+    val percent = stringResource(Res.string.sync_percent, (place.percent + 50) / 100)
     return place.chapter?.let { "$percent · $it" } ?: percent
 }
 
@@ -216,8 +216,8 @@ internal fun SyncQuestionsNotice(onOpen: () -> Unit, modifier: Modifier = Modifi
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
     ) {
         Column(modifier = Modifier.clickable(role = Role.Button, onClick = onOpen).padding(horizontal = 18.dp, vertical = 14.dp)) {
-            Text(text = pluralStringResource(R.plurals.sync_questions_waiting, count, count), style = MaterialTheme.typography.titleMedium)
-            Text(text = stringResource(R.string.sync_questions_open), style = MaterialTheme.typography.bodyMedium)
+            Text(text = pluralStringResource(Res.plurals.sync_questions_waiting, count, count), style = MaterialTheme.typography.titleMedium)
+            Text(text = stringResource(Res.string.sync_questions_open), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -233,7 +233,7 @@ internal fun ArrivalCard(arrival: DeviceSync.Arrival, onAnswer: (isWanted: Boole
         shadowElevation = 6.dp
     ) {
         Column(modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)) {
-            Text(text = stringResource(R.string.sync_arrival_title, arrival.deviceName), style = MaterialTheme.typography.titleMedium)
+            Text(text = stringResource(Res.string.sync_arrival_title, arrival.deviceName), style = MaterialTheme.typography.titleMedium)
             Text(
                 text = placeText(arrival.place),
                 style = MaterialTheme.typography.bodyMedium,
@@ -242,8 +242,8 @@ internal fun ArrivalCard(arrival: DeviceSync.Arrival, onAnswer: (isWanted: Boole
                 overflow = TextOverflow.Ellipsis
             )
             Row(modifier = Modifier.align(Alignment.End).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.sync_arrival_stay)) }
-                Button(onClick = { onAnswer(true) }, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.sync_arrival_go)) }
+                TextButton(onClick = { onAnswer(false) }) { Text(stringResource(Res.string.sync_arrival_stay)) }
+                Button(onClick = { onAnswer(true) }, shape = MaterialTheme.shapes.small) { Text(stringResource(Res.string.sync_arrival_go)) }
             }
         }
     }

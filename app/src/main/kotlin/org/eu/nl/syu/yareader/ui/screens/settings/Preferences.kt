@@ -47,14 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 /** The space beside a setting. It is less where the settings are part of a page that has margins itself. */
 internal val PREFERENCE_MARGIN = CHAPTER_MARGIN
@@ -138,7 +138,7 @@ internal fun ListPreference(
     var isOpen by rememberSaveable { mutableStateOf(false) }
     PreferenceRow(
         title, summary, Modifier.clickable(enabled = enabled, role = Role.Button) { isOpen = true }, enabled, margin,
-        value = entries[currentValue] ?: stringResource(R.string.value_not_set)
+        value = entries[currentValue] ?: stringResource(Res.string.value_not_set)
     )
     if (isOpen) {
         ChoiceDialog(
@@ -197,7 +197,7 @@ internal fun ChoiceDialog(
                 }
                 if (choices.size > 6) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         }

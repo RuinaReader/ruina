@@ -24,14 +24,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.stringResource
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun BackupRestoreSettings(
@@ -48,45 +48,45 @@ internal fun BackupRestoreSettings(
         uri?.let { viewModel.setSyncDirectory(it) }
     }
 
-    ChapterScreen(stringResource(R.string.category_backup_restore), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.category_backup_restore), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            ChapterSection(stringResource(R.string.backup_section_folder))
+            ChapterSection(stringResource(Res.string.backup_section_folder))
             val folder = properties.getProperty(PropNames.App.SYNC_DIR).orEmpty()
             ClickablePreference(
-                title = stringResource(R.string.sync_dir),
-                summary = if (folder.isEmpty()) stringResource(R.string.sync_dir_summary) else folderName(folder),
+                title = stringResource(Res.string.sync_dir),
+                summary = if (folder.isEmpty()) stringResource(Res.string.sync_dir_summary) else folderName(folder),
                 onClick = { folderLauncher.launch(null) }
             )
             ListPreference(
-                title = stringResource(R.string.backup_frequency),
+                title = stringResource(Res.string.backup_frequency),
                 currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY),
                 entries = mapOf(
-                    "0" to stringResource(R.string.backup_manual),
-                    "1" to stringResource(R.string.backup_6h),
-                    "2" to stringResource(R.string.backup_12h),
-                    "3" to stringResource(R.string.backup_daily),
-                    "4" to stringResource(R.string.backup_2d),
-                    "5" to stringResource(R.string.backup_weekly)
+                    "0" to stringResource(Res.string.backup_manual),
+                    "1" to stringResource(Res.string.backup_6h),
+                    "2" to stringResource(Res.string.backup_12h),
+                    "3" to stringResource(Res.string.backup_daily),
+                    "4" to stringResource(Res.string.backup_2d),
+                    "5" to stringResource(Res.string.backup_weekly)
                 ),
                 onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_FREQUENCY, it) }
             )
             ListPreference(
-                title = stringResource(R.string.backup_count),
+                title = stringResource(Res.string.backup_count),
                 currentValue = properties.getProperty(PropNames.App.SYNC_BACKUP_COUNT),
                 entries = (1..20).associate { it.toString() to it.toString() },
                 onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_COUNT, it) }
             )
         }
         item {
-            ChapterSection(stringResource(R.string.backup_section_file))
+            ChapterSection(stringResource(Res.string.backup_section_file))
             ClickablePreference(
-                title = stringResource(R.string.export_reading_info),
-                summary = stringResource(R.string.export_reading_info_summary),
+                title = stringResource(Res.string.export_reading_info),
+                summary = stringResource(Res.string.export_reading_info_summary),
                 onClick = onExportReadingInfo
             )
             ClickablePreference(
-                title = stringResource(R.string.import_reading_info),
-                summary = stringResource(R.string.import_reading_info_summary),
+                title = stringResource(Res.string.import_reading_info),
+                summary = stringResource(Res.string.import_reading_info_summary),
                 // Exports are compressed (.json.gz), and every file manager has another name for that type
                 onClick = { importLauncher.launch(arrayOf("*/*")) }
             )

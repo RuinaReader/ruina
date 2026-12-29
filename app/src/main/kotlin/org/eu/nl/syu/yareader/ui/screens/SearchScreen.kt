@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -45,15 +44,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.NumberFormat
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,7 +99,7 @@ fun SearchScreen(
                                 searchViewModel.performSearch("", caseSensitive) // This will clear results in VM logic if handled
                             }
                         },
-                        placeholder = { Text(stringResource(R.string.search_phrase)) },
+                        placeholder = { Text(stringResource(Res.string.search_phrase)) },
                         modifier = Modifier.fillMaxWidth().padding(end = 8.dp).focusRequester(queryField),
                         textStyle = TextStyle(fontFamily = Literata, fontSize = 19.sp),
                         singleLine = true,
@@ -117,7 +117,7 @@ fun SearchScreen(
                         trailingIcon = {
                             if (query.isNotEmpty()) {
                                 IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear))
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.clear))
                                 }
                             }
                         }
@@ -125,7 +125,7 @@ fun SearchScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 }
             )
@@ -142,14 +142,14 @@ fun SearchScreen(
                         caseSensitive = !caseSensitive
                         if (query.isNotEmpty()) search()
                     },
-                    label = { Text(stringResource(R.string.case_sensitivity)) }
+                    label = { Text(stringResource(Res.string.case_sensitivity)) }
                 )
 
                 Spacer(modifier = Modifier.weight(1f))
                 
                 if (query.isEmpty() && history.isNotEmpty()) {
                     TextButton(onClick = { searchViewModel.clearHistory() }) {
-                        Text(stringResource(R.string.clear))
+                        Text(stringResource(Res.string.clear))
                     }
                 }
             }
@@ -168,7 +168,7 @@ fun SearchScreen(
                 } else if (notFound) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = stringResource(R.string.nothing_found),
+                            text = stringResource(Res.string.nothing_found),
                             style = MaterialTheme.typography.headlineSmall,
                             fontFamily = Literata
                         )

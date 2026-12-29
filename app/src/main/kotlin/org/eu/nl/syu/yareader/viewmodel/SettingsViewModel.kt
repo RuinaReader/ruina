@@ -69,6 +69,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.ui.components.book.BookLooks
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
 import org.eu.nl.syu.yareader.backup.BackupContents
@@ -92,6 +93,7 @@ import org.eu.nl.syu.yareader.backup.writeTo
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
 import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
+import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.engine.EngineFontFamily
 import org.eu.nl.syu.yareader.core.ProgramLogging
@@ -109,7 +111,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.library.LibraryProcessingAccessor
 import org.eu.nl.syu.yareader.library.LibraryProcessingBinder
 import org.eu.nl.syu.yareader.library.SyncFolder
@@ -394,7 +395,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 setSetting(PropNames.App.SYNC_DIR, uri.toString())
                 requestSync(true)
 
-                Toast.makeText(context, context.getString(R.string.sync_folders_created, created.joinToString(", ")), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, textOf(Res.string.sync_folders_created, created.joinToString(", ")), Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
             Toast.makeText(context, "Failed to set sync directory: ${e.message}", Toast.LENGTH_LONG).show()
@@ -541,8 +542,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             override fun onResult(result: Boolean) {
                 updateDictionarySize()
                 BackgroundThread.postGUI {
-                    val messageResId = if (result) R.string.the_file_was_imported_successfully else R.string.failed_to_import_file_
-                    Toast.makeText(getApplication(), messageResId, Toast.LENGTH_LONG).show()
+                    val messageResId = if (result) Res.string.the_file_was_imported_successfully else Res.string.failed_to_import_file_
+                    Toast.makeText(getApplication(), textOf(messageResId), Toast.LENGTH_LONG).show()
                 }
             }
         })
@@ -564,12 +565,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             try {
                 AudioLibrary.scan(getApplication(), isThorough = true)
                 BackgroundThread.postGUI {
-                    Toast.makeText(getApplication(), R.string.done, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(getApplication(), textOf(Res.string.done), Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 log.error("rescanAudiobooks() failed", e)
                 BackgroundThread.postGUI {
-                    Toast.makeText(getApplication(), R.string.error, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(getApplication(), textOf(Res.string.error), Toast.LENGTH_SHORT).show()
                 }
             } finally {
                 _audioRescanInProgress.value = false
@@ -617,7 +618,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val contents = backup.make()
                 if (contents.books.isEmpty()) {
                     _readingInfoExportState.value = ReadingInfoExportState(
-                        errorMessage = application.getString(R.string.no_reading_info_to_export)
+                        errorMessage = textOf(Res.string.no_reading_info_to_export)
                     )
                     return@launch
                 }
@@ -641,7 +642,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             } catch (e: Exception) {
                 log.error("exportReadingInfo() failed", e)
                 _readingInfoExportState.value = ReadingInfoExportState(
-                    errorMessage = application.getString(R.string.failed_to_export_reading_info)
+                    errorMessage = textOf(Res.string.failed_to_export_reading_info)
                 )
             }
         }
@@ -659,18 +660,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val application = getApplication<Application>()
         val isDone = backup.restore(contents, mergeMode)
         refreshSettings()
-        val message = if (isDone) R.string.reading_info_imported_successfully else R.string.failed_to_import_reading_info
-        Toast.makeText(application, message, Toast.LENGTH_SHORT).show()
+        val message = if (isDone) Res.string.reading_info_imported_successfully else Res.string.failed_to_import_reading_info
+        Toast.makeText(application, textOf(message), Toast.LENGTH_SHORT).show()
         _importInfoDialogMessage.value = if (notes.isEmpty()) {
-            application.getString(R.string.import_summary_no_skips)
+            textOf(Res.string.import_summary_no_skips)
         } else {
-            notes.joinToString("\n", application.getString(R.string.import_summary_title) + "\n\n") { "- $it" }
+            notes.joinToString("\n", textOf(Res.string.import_summary_title) + "\n\n") { "- $it" }
         }
     }
 
     /** What is said about books that aren't restored as they are in the backup. */
     private fun notesAbout(result: RestorableBooks): List<String> {
-        fun name(book: BookInfo) = book.fileInfo.fileName ?: book.title ?: getApplication<Application>().getString(R.string.untitled)
+        fun name(book: BookInfo) = book.fileInfo.fileName ?: book.title ?: textOf(Res.string.untitled)
         return result.unknown.map { "${name(it)}: skipped (missing fingerprint)" } + result.kept.map { (book, fields) ->
             "${name(book)}: " + fields.joinToString { field ->
                 when (field) {
@@ -792,7 +793,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val importedBooks = contents.books
         if (preview.loading) return
         if (!importInProgress.get() && !importInProgress.compareAndSet(false, true)) {
-            Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
+            Toast.makeText(getApplication(), textOf(Res.string.failed_to_import_reading_info), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -880,9 +881,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     _importPreview.value = preview.copy(
                         committing = false,
                         loading = false,
-                        errorMessage = application.getString(R.string.failed_to_import_reading_info)
+                        errorMessage = textOf(Res.string.failed_to_import_reading_info)
                     )
-                    Toast.makeText(application, R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
+                    Toast.makeText(application, textOf(Res.string.failed_to_import_reading_info), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -902,7 +903,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private fun prepareReadingInfoImport(uri: Uri) {
         if (!importInProgress.compareAndSet(false, true)) {
-            Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
+            Toast.makeText(getApplication(), textOf(Res.string.failed_to_import_reading_info), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -997,9 +998,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         loading = false,
                         committing = false,
                         mode = ReadingInfoImportMode.Merge,
-                        errorMessage = getApplication<Application>().getString(R.string.failed_to_import_reading_info)
+                        errorMessage = textOf(Res.string.failed_to_import_reading_info)
                     )
-                    Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
+                    Toast.makeText(getApplication(), textOf(Res.string.failed_to_import_reading_info), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -1011,7 +1012,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         onFinished: (() -> Unit)? = null,
     ) {
         if (!importInProgress.compareAndSet(false, true)) {
-            Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_SHORT).show()
+            Toast.makeText(getApplication(), textOf(Res.string.failed_to_import_reading_info), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1035,7 +1036,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 log.error("runImportedReadingInfoImport() failed", e)
                 importInProgress.set(false)
                 BackgroundThread.postGUI {
-                    Toast.makeText(getApplication(), R.string.failed_to_import_reading_info, Toast.LENGTH_LONG).show()
+                    Toast.makeText(getApplication(), textOf(Res.string.failed_to_import_reading_info), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -1045,23 +1046,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val changes = ArrayList<ReadingInfoImportChange>()
 
         if (local.title != imported.title) {
-            changes.add(ReadingInfoImportChange(R.string.title, local.title.orEmpty(), imported.title.orEmpty(), ReadingInfoImportField.Title))
+            changes.add(ReadingInfoImportChange(local.title.orEmpty(), imported.title.orEmpty(), ReadingInfoImportField.Title))
         }
 
         val localAuthors = local.authors?.joinToString(", ").orEmpty()
         val importedAuthors = imported.authors?.joinToString(", ").orEmpty()
         if (localAuthors != importedAuthors) {
-            changes.add(ReadingInfoImportChange(R.string.authors, localAuthors, importedAuthors, ReadingInfoImportField.Authors))
+            changes.add(ReadingInfoImportChange(localAuthors, importedAuthors, ReadingInfoImportField.Authors))
         }
 
         if (local.series != imported.series) {
-            changes.add(ReadingInfoImportChange(R.string.series, local.series.orEmpty(), imported.series.orEmpty(), ReadingInfoImportField.Series))
+            changes.add(ReadingInfoImportChange(local.series.orEmpty(), imported.series.orEmpty(), ReadingInfoImportField.Series))
         }
 
         if (local.readingStatus != imported.readingStatus) {
             changes.add(
                 ReadingInfoImportChange(
-                    R.string.reading_status,
                     readingStatusLabel(local.readingStatus),
                     readingStatusLabel(imported.readingStatus),
                     ReadingInfoImportField.ReadingStatus
@@ -1070,7 +1070,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
 
         if (local.rating != imported.rating) {
-            changes.add(ReadingInfoImportChange(R.string.rating, local.rating.toString(), imported.rating.toString(), ReadingInfoImportField.Rating))
+            changes.add(ReadingInfoImportChange(local.rating.toString(), imported.rating.toString(), ReadingInfoImportField.Rating))
         }
 
         val localLast = local.lastPosition
@@ -1078,7 +1078,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (localLast?.percent != importedLast?.percent) {
             changes.add(
                 ReadingInfoImportChange(
-                    R.string.import_review_percent_read,
                     formatPercent(localLast?.percent),
                     formatPercent(importedLast?.percent),
                     ReadingInfoImportField.PercentRead
@@ -1089,7 +1088,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (localLast?.readingTime != importedLast?.readingTime) {
             changes.add(
                 ReadingInfoImportChange(
-                    R.string.import_review_reading_time,
                     formatReadingTime(localLast?.readingTime ?: 0L),
                     formatReadingTime(importedLast?.readingTime ?: 0L),
                     ReadingInfoImportField.ReadingTime
@@ -1103,7 +1101,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (marks(local) != marks(imported)) {
             changes.add(
                 ReadingInfoImportChange(
-                    R.string.action_bookmarks,
                     local.bookmarkCount.toString(),
                     imported.bookmarkCount.toString(),
                     ReadingInfoImportField.Bookmarks
@@ -1117,21 +1114,21 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private fun importedDisplayName(application: Application, book: BookInfo): String {
         return book.title
             ?: book.fileInfo.fileName
-            ?: application.getString(R.string.untitled)
+            ?: textOf(Res.string.untitled)
     }
 
     private fun readingStatusLabel(status: BookInfo.ReadingStatus): String {
         val app = getApplication<Application>()
         return when (status) {
-            BookInfo.ReadingStatus.NONE -> app.getString(R.string.unspecified)
-            BookInfo.ReadingStatus.IN_READING -> app.getString(R.string.in_reading)
-            BookInfo.ReadingStatus.DONE -> app.getString(R.string.finished_reading)
-            BookInfo.ReadingStatus.PLANNED -> app.getString(R.string.planned)
+            BookInfo.ReadingStatus.NONE -> textOf(Res.string.unspecified)
+            BookInfo.ReadingStatus.IN_READING -> textOf(Res.string.in_reading)
+            BookInfo.ReadingStatus.DONE -> textOf(Res.string.finished_reading)
+            BookInfo.ReadingStatus.PLANNED -> textOf(Res.string.planned)
         }
     }
 
     private fun formatPercent(percent: Int?): String {
-        if (percent == null) return getApplication<Application>().getString(R.string.import_review_empty_value)
+        if (percent == null) return textOf(Res.string.import_review_empty_value)
         return String.format(Locale.getDefault(), "%.2f%%", (percent / 100f).coerceAtLeast(0f))
     }
 
@@ -1160,10 +1157,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     if (result) {
                         BookCoverManager.clearMemoryCache()
                         BookLooks.clear()
-                        Toast.makeText(getApplication(), R.string.cover_cache_cleared, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(getApplication(), textOf(Res.string.cover_cache_cleared), Toast.LENGTH_SHORT).show()
                         onSuccess()
                     } else {
-                        Toast.makeText(getApplication(), R.string.cover_cache_clear_failed, Toast.LENGTH_LONG).show()
+                        Toast.makeText(getApplication(), textOf(Res.string.cover_cache_clear_failed), Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -1176,10 +1173,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 BackgroundThread.postGUI {
                     if (result) {
                         clearBookOverviewMemoryCache()
-                        Toast.makeText(getApplication(), R.string.overview_cache_cleared, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(getApplication(), textOf(Res.string.overview_cache_cleared), Toast.LENGTH_SHORT).show()
                         onSuccess()
                     } else {
-                        Toast.makeText(getApplication(), R.string.overview_cache_clear_failed, Toast.LENGTH_LONG).show()
+                        Toast.makeText(getApplication(), textOf(Res.string.overview_cache_clear_failed), Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -1265,12 +1262,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             if (startSync)
                 requestSync(true)
             BackgroundThread.postGUI {
-                Toast.makeText(getApplication(), R.string.sync_folder_setup_successful, Toast.LENGTH_SHORT).show()
+                Toast.makeText(getApplication(), textOf(Res.string.sync_folder_setup_successful), Toast.LENGTH_SHORT).show()
             }
             return true
         } else {
             BackgroundThread.postGUI {
-                Toast.makeText(getApplication(), R.string.failed_to_setup_sync_folder, Toast.LENGTH_LONG).show()
+                Toast.makeText(getApplication(), textOf(Res.string.failed_to_setup_sync_folder), Toast.LENGTH_LONG).show()
             }
             return false
         }

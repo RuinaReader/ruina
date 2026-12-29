@@ -52,15 +52,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.extensions.ExtensionPlace
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
 import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * What can be done with the words that are selected. It lies on the page like a slip of the same paper.
@@ -83,12 +83,12 @@ fun ReaderSelectionPanelScreen(
     modifier: Modifier = Modifier
 ) {
     val tools = listOf(
-        Triple(Icons.Outlined.ContentCopy, R.string.selection_copy, onCopyToClipboard),
-        Triple(Icons.Outlined.BookmarkAdd, R.string.selection_bookmark, onNewBookmark),
-        Triple(Icons.Outlined.Share, R.string.share, onShare),
-        Triple(Icons.Outlined.Search, R.string.define, onDefine),
-        Triple(Icons.Outlined.Translate, R.string.translate, onOpenDictionary),
-        Triple(Icons.Outlined.History, R.string.selection_history, onDefinitionHistory)
+        Triple(Icons.Outlined.ContentCopy, Res.string.selection_copy, onCopyToClipboard),
+        Triple(Icons.Outlined.BookmarkAdd, Res.string.selection_bookmark, onNewBookmark),
+        Triple(Icons.Outlined.Share, Res.string.share, onShare),
+        Triple(Icons.Outlined.Search, Res.string.define, onDefine),
+        Triple(Icons.Outlined.Translate, Res.string.translate, onOpenDictionary),
+        Triple(Icons.Outlined.History, Res.string.selection_history, onDefinitionHistory)
     )
     Surface(
         modifier = modifier.widthIn(max = 520.dp).fillMaxWidth(),
@@ -135,10 +135,10 @@ fun ReaderSelectionPanelScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Switch(checked = wholeWords, onCheckedChange = null)
-                    Text(stringResource(R.string.selection_whole_words), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(Res.string.selection_whole_words), style = MaterialTheme.typography.bodyMedium)
                 }
-                IconButton(onClick = onHide) { Icon(Icons.Outlined.ExpandMore, contentDescription = stringResource(R.string.selection_hide_panel)) }
-                IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close)) }
+                IconButton(onClick = onHide) { Icon(Icons.Outlined.ExpandMore, contentDescription = stringResource(Res.string.selection_hide_panel)) }
+                IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.close)) }
             }
         }
     }

@@ -56,10 +56,9 @@ data class ReadingInfoImportChoiceKey(
 )
 
 data class ReadingInfoImportChange(
-    val labelResId: Int,
     val localValue: String,
     val importedValue: String,
-    val field: ReadingInfoImportField? = null
+    val field: ReadingInfoImportField
 )
 
 data class ReadingInfoImportConflict(

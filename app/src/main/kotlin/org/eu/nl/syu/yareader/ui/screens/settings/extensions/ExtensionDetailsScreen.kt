@@ -61,7 +61,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,7 +69,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.launch
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.extensions.ExtensionActionInput
 import org.eu.nl.syu.yareader.extensions.ExtensionFileTooBigException
@@ -80,10 +78,13 @@ import org.eu.nl.syu.yareader.extensions.ExtensionSetting
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.PREFERENCE_MARGIN
 import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
+import org.eu.nl.syu.yareader.ui.textOf
+import org.jetbrains.compose.resources.stringResource
 
 private val log = SRLog.create("ExtensionDetails")
 
@@ -161,10 +162,10 @@ internal fun ExtensionDetailsScreen(
                 manager.setFile(extensionId, key, uri)
             } catch (e: ExtensionFileTooBigException) {
                 val limit = Formatter.formatShortFileSize(context, e.maxBytes.toLong())
-                Toast.makeText(context, context.getString(R.string.extension_file_too_big, limit), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, textOf(Res.string.extension_file_too_big, limit), Toast.LENGTH_LONG).show()
             } catch (e: IOException) {
                 log.error("Failed to set the file", e)
-                Toast.makeText(context, R.string.extension_file_error, Toast.LENGTH_LONG).show()
+                Toast.makeText(context, textOf(Res.string.extension_file_error), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -177,7 +178,7 @@ internal fun ExtensionDetailsScreen(
         } catch (e: ActivityNotFoundException) {
             pickingKey = null
             log.warn("No file picker available", e)
-            Toast.makeText(context, R.string.extension_error_no_picker_message, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, textOf(Res.string.extension_error_no_picker_message), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -187,7 +188,7 @@ internal fun ExtensionDetailsScreen(
                 manager.clearFile(extensionId, key)
             } catch (e: IOException) {
                 log.error("Failed to clear the file", e)
-                Toast.makeText(context, R.string.extension_file_clear_error, Toast.LENGTH_LONG).show()
+                Toast.makeText(context, textOf(Res.string.extension_file_clear_error), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -211,7 +212,7 @@ internal fun ExtensionDetailsScreen(
 
         item(key = "enabled") {
             SwitchPreference(
-                title = stringResource(R.string.extension_enabled),
+                title = stringResource(Res.string.extension_enabled),
                 checked = extension.isEnabled,
                 onCheckedChange = { manager.setEnabled(extension.id, it) }
             )
@@ -220,7 +221,7 @@ internal fun ExtensionDetailsScreen(
         if (manifest.settings.isNotEmpty()) {
             if (manifest.settings.first() !is ExtensionSetting.Section) {
                 item(key = "settings_header") {
-                    ChapterSection(stringResource(R.string.extension_section_settings))
+                    ChapterSection(stringResource(Res.string.extension_section_settings))
                 }
             }
             itemsIndexed(
@@ -257,7 +258,7 @@ internal fun ExtensionDetailsScreen(
 
         if (settingsActions.isNotEmpty()) {
             item(key = "actions_header") {
-                ChapterSection(stringResource(R.string.extension_section_actions))
+                ChapterSection(stringResource(Res.string.extension_section_actions))
             }
             itemsIndexed(
                 items = settingsActions,
@@ -279,7 +280,7 @@ internal fun ExtensionDetailsScreen(
         }
 
         item(key = "abilities") {
-            ChapterSection(stringResource(R.string.extension_section_abilities))
+            ChapterSection(stringResource(Res.string.extension_section_abilities))
             ExtensionAbilitiesList(
                 manifest = manifest,
                 previous = null,
@@ -294,13 +295,13 @@ internal fun ExtensionDetailsScreen(
             )
             if (settingsByKey.isNotEmpty()) {
                 ClickablePreference(
-                    title = stringResource(R.string.extension_reset_settings),
-                    summary = stringResource(R.string.extension_reset_settings_summary),
+                    title = stringResource(Res.string.extension_reset_settings),
+                    summary = stringResource(Res.string.extension_reset_settings_summary),
                     onClick = { showResetConfirm = true }
                 )
             }
             ClickablePreference(
-                title = stringResource(R.string.extension_remove),
+                title = stringResource(Res.string.extension_remove),
                 enabled = !isRemoving,
                 onClick = { showRemoveConfirm = true }
             )
@@ -310,19 +311,19 @@ internal fun ExtensionDetailsScreen(
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            title = { Text(stringResource(R.string.extension_reset_confirm_title)) },
-            text = { Text(stringResource(R.string.extension_reset_confirm_message, name)) },
+            title = { Text(stringResource(Res.string.extension_reset_confirm_title)) },
+            text = { Text(stringResource(Res.string.extension_reset_confirm_message, name)) },
             confirmButton = {
                 TextButton(onClick = {
                     showResetConfirm = false
                     manager.resetValues(extension.id)
                 }) {
-                    Text(stringResource(R.string.reset))
+                    Text(stringResource(Res.string.reset))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         )
@@ -331,8 +332,8 @@ internal fun ExtensionDetailsScreen(
     if (showRemoveConfirm) {
         AlertDialog(
             onDismissRequest = { if (!isRemoving) showRemoveConfirm = false },
-            title = { Text(stringResource(R.string.extension_remove_confirm_title)) },
-            text = { Text(stringResource(R.string.extension_remove_confirm_message, name)) },
+            title = { Text(stringResource(Res.string.extension_remove_confirm_title)) },
+            text = { Text(stringResource(Res.string.extension_remove_confirm_message, name)) },
             confirmButton = {
                 TextButton(
                     enabled = !isRemoving,
@@ -349,19 +350,19 @@ internal fun ExtensionDetailsScreen(
                                 }
                             } catch (e: IOException) {
                                 log.error("Failed to remove extension", e)
-                                Toast.makeText(context, R.string.extension_error_remove, Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, textOf(Res.string.extension_error_remove), Toast.LENGTH_LONG).show()
                             } finally {
                                 isRemoving = false
                             }
                         }
                     }
                 ) {
-                    Text(stringResource(R.string.extension_remove_button))
+                    Text(stringResource(Res.string.extension_remove_button))
                 }
             },
             dismissButton = {
                 TextButton(enabled = !isRemoving, onClick = { showRemoveConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         )
@@ -495,7 +496,7 @@ private fun NumberSettingPreference(
                         supportingText = {
                             Text(
                                 stringResource(
-                                    if (hasInputError) R.string.extension_number_invalid else R.string.extension_number_range,
+                                    if (hasInputError) Res.string.extension_number_invalid else Res.string.extension_number_range,
                                     setting.min,
                                     setting.max
                                 )
@@ -513,12 +514,12 @@ private fun NumberSettingPreference(
                         showError = true
                     }
                 }) {
-                    Text(stringResource(R.string.extension_save))
+                    Text(stringResource(Res.string.extension_save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { isOpen = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         )
@@ -552,7 +553,7 @@ private fun TextSettingPreference(
     ValuePreferenceRow(
         title = title,
         summary = summary,
-        value = displayValue ?: stringResource(R.string.value_not_set),
+        value = displayValue ?: stringResource(Res.string.value_not_set),
         enabled = enabled,
         onClick = {
             isOpen = true
@@ -590,7 +591,7 @@ private fun TextSettingPreference(
                         maxLines = if (setting.isMultiline) 6 else 1,
                         isError = hasInputError,
                         supportingText = if (hasInputError) {
-                            { Text(stringResource(R.string.extension_text_too_long, ExtensionSetting.MAX_LENGTH)) }
+                            { Text(stringResource(Res.string.extension_text_too_long, ExtensionSetting.MAX_LENGTH)) }
                         } else {
                             null
                         }
@@ -606,12 +607,12 @@ private fun TextSettingPreference(
                         showError = true
                     }
                 }) {
-                    Text(stringResource(R.string.extension_save))
+                    Text(stringResource(Res.string.extension_save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { isOpen = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         )
@@ -631,7 +632,7 @@ private fun FileSettingPreference(
         ValuePreferenceRow(
             title = title,
             summary = setting.summary?.get(),
-            value = fileName ?: stringResource(R.string.value_not_set),
+            value = fileName ?: stringResource(Res.string.value_not_set),
             enabled = enabled,
             onClick = onPick,
             modifier = Modifier.weight(1f)
@@ -641,7 +642,7 @@ private fun FileSettingPreference(
             IconButton(onClick = onClear, modifier = Modifier.padding(end = 8.dp)) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = stringResource(R.string.extension_file_clear_cd, title),
+                    contentDescription = stringResource(Res.string.extension_file_clear_cd, title),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

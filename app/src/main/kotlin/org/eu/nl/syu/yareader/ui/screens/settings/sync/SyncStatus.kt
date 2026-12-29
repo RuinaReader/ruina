@@ -47,7 +47,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -55,8 +54,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.ceil
 
 /**
@@ -76,11 +76,11 @@ internal fun SyncStatus(onOpen: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
     val text = when {
-        hasProblem -> stringResource(R.string.sync_status_problem)
-        device == null -> stringResource(R.string.sync_status_alone)
-        else -> stringResource(R.string.sync_status_device, device.name, agoText(device.updatedAt, now))
+        hasProblem -> stringResource(Res.string.sync_status_problem)
+        device == null -> stringResource(Res.string.sync_status_alone)
+        else -> stringResource(Res.string.sync_status_device, device.name, agoText(device.updatedAt, now))
     }
-    val description = stringResource(R.string.sync_status_description, text)
+    val description = stringResource(Res.string.sync_status_description, text)
     // Finishes its turn: most exchanges are over at once
     val turn = remember { Animatable(0f) }
     LaunchedEffect(state.isRunning) {
@@ -125,5 +125,5 @@ internal fun SyncStatus(onOpen: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 private fun agoText(time: Long, now: Long): String =
-    if (now - time < DateUtils.MINUTE_IN_MILLIS) stringResource(R.string.sync_status_now)
+    if (now - time < DateUtils.MINUTE_IN_MILLIS) stringResource(Res.string.sync_status_now)
     else DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()

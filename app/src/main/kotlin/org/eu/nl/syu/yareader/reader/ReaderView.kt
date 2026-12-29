@@ -60,7 +60,6 @@ import org.eu.nl.syu.yareader.core.AssetResources
 import org.eu.nl.syu.yareader.engine.PageInsets
 import org.eu.nl.syu.yareader.helpers.ActivityControl
 import org.eu.nl.syu.yareader.helpers.OnCloseListener
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.mygesturedetector.MyGestureDetector
 import org.eu.nl.syu.yareader.animation.AbstractAnimation
@@ -122,9 +121,12 @@ import org.eu.nl.syu.yareader.tts.OnTTSStatusListener
 import org.eu.nl.syu.yareader.tts.TTSControlBinder
 import org.eu.nl.syu.yareader.tts.TTSControlService
 import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
 import org.eu.nl.syu.yareader.ui.screens.settings.nameResId
+import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
+import org.jetbrains.compose.resources.StringResource
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.IOException
@@ -280,7 +282,7 @@ class ReaderView : SurfaceView, Recyclable {
         openOptionsAction = { activityControl?.openSettings("org.eu.nl.syu.yareader.SettingsFragmentTTS") }
     )
     private var mCurrentProgressTask: String? = null
-    private var mCurrentProgressTaskId = 0
+    private var mCurrentProgressTaskId: StringResource? = null
     private var mCurrentProgressPosition = 0
     private var mTTSPanelVisible = false
     private var mSelectionPanelActive = false
@@ -478,7 +480,7 @@ class ReaderView : SurfaceView, Recyclable {
         }
 
         override fun onError(errorCode: Int) {
-            BackgroundThread.postGUI { activityControl?.showToast(R.string.tts_failed) }
+            BackgroundThread.postGUI { activityControl?.showToast(Res.string.tts_failed) }
         }
 
         override fun onStateChanged(state: TTSControlService.State) {
@@ -1488,7 +1490,7 @@ class ReaderView : SurfaceView, Recyclable {
             cancelUpdateCacheTask()
             BackgroundThread.ensureBackground()
             log.debug("readerCallback.onLoadFileStart $filename")
-            showProgress(10, R.string.progress_task_loading)
+            showProgress(10, Res.string.progress_task_loading)
         }
 
         override fun onLoadFileFormatDetected(fileFormat: DocumentFormat?): String? {
@@ -1516,13 +1518,13 @@ class ReaderView : SurfaceView, Recyclable {
         override fun onLoadFileProgress(percent: Int) {
             BackgroundThread.ensureBackground()
             log.debug("readerCallback.onLoadFileProgress $percent")
-            showProgress(percent * 4 / 10 + 10, R.string.progress_task_loading)
+            showProgress(percent * 4 / 10 + 10, Res.string.progress_task_loading)
         }
 
         override fun onFormatStart() {
             BackgroundThread.ensureBackground()
             log.debug("readerCallback.onFormatStart")
-            showProgress(50, R.string.progress_task_formatting)
+            showProgress(50, Res.string.progress_task_formatting)
         }
 
         override fun onFormatEnd() {
@@ -1537,7 +1539,7 @@ class ReaderView : SurfaceView, Recyclable {
         override fun onFormatProgress(percent: Int) {
             BackgroundThread.ensureBackground()
             log.debug("readerCallback.onFormatProgress $percent")
-            showProgress(percent / 2 + 50, R.string.progress_task_formatting)
+            showProgress(percent / 2 + 50, Res.string.progress_task_formatting)
         }
 
         override fun onExportProgress(percent: Int) {
@@ -1820,7 +1822,7 @@ class ReaderView : SurfaceView, Recyclable {
     private fun loadFile(file: BookHandle, address: BookAddress, look: BookInfo) {
         BackgroundThread.ensureBackground()
         resizeBeforeLoading()
-        showProgress(0, R.string.progress_task_loading)
+        showProgress(0, Res.string.progress_task_loading)
         setLook(look)
         val isLoaded = try {
             mDoc.loadDocument(file, address)
@@ -1858,7 +1860,7 @@ class ReaderView : SurfaceView, Recyclable {
             if (awaitDatabase().awaitSaveBookInfo(copy)) return@withContext copy
             withContext(Dispatchers.IO) { copy.fileInfo.address?.let(storage::undoAdd) }
         }
-        activityControl?.showToast(R.string.failed_to_save_memory_stream)
+        activityControl?.showToast(Res.string.failed_to_save_memory_stream)
         throw IOException("Failed to save a copy of the book")
     }
 
@@ -1891,8 +1893,8 @@ class ReaderView : SurfaceView, Recyclable {
         mBookOpened = false
         mBookInfo = null
         mCanGoBack = false
-        val title = context.resources.getString(R.string.error)
-        val text = context.resources.getString(R.string.error_while_opening, address.toText())
+        val title = textOf(Res.string.error)
+        val text = textOf(Res.string.error_while_opening, address.toText())
         BackgroundThread.executeBackground {
             mDoc.createDefaultDocument(title, text)
             mDoc.requestRender()
@@ -1940,12 +1942,12 @@ class ReaderView : SurfaceView, Recyclable {
         }
     }
 
-    private fun showProgress(position: Int, titleResource: Int) {
+    private fun showProgress(position: Int, titleResource: StringResource) {
         log.verbose("showProgress($position)")
         var update = false
         if (null == mCurrentProgressTask || mCurrentProgressTaskId != titleResource) {
             mCurrentProgressTaskId = titleResource
-            mCurrentProgressTask = context.resources.getString(mCurrentProgressTaskId)
+            mCurrentProgressTask = textOf(titleResource)
             update = true
         }
         if (mCurrentProgressPosition != position) {
@@ -2193,8 +2195,8 @@ class ReaderView : SurfaceView, Recyclable {
         BackgroundThread.postBackground {
             mDoc.createDocView()
             mDoc.createDefaultDocument(
-                context.getString(R.string.there_is_no_open_book),
-                context.getString(R.string.app_welcome_message)
+                textOf(Res.string.there_is_no_open_book),
+                textOf(Res.string.app_welcome_message)
             )
             mDoc.setDecimalPointChar(symbols.decimalSeparator)
             mInitialized = true
@@ -2780,10 +2782,10 @@ class ReaderView : SurfaceView, Recyclable {
         val statusBar = StatusBarLayout.from(props::getProperty)
         mShowBattery = StatusBarItem.BATTERY in statusBar || StatusBarItem.BATTERY_PERCENT in statusBar
         mShowTime = StatusBarItem.CLOCK in statusBar
-        // Not saved: it changes with the language of the app
+        // Not saved: it changes with the language of the app. The engine puts the number in the place of "%d"
         props.setProperty(
             PropNames.Engine.PROP_STATUS_CHAPTER_LEFT_FORMAT,
-            context.getString(R.string.status_bar_chapter_left_format)
+            textOf(Res.string.status_bar_chapter_left_format, "%d")
         )
         val scrollMode = props.getInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1) == 0
         // Force use scroll animation in scroll view mode
@@ -4096,9 +4098,9 @@ class ReaderView : SurfaceView, Recyclable {
         return (0..8).map { zone ->
             val action = mSingleTapActions[zone]
             if (action != null) {
-                context.getString(action.nameResId)
+                textOf(action.nameResId)
             } else {
-                context.getString(R.string.action_none)
+                textOf(Res.string.action_none)
             }
         }
     }
@@ -4121,17 +4123,17 @@ class ReaderView : SurfaceView, Recyclable {
             ReaderCommand.DCMD_FILE_BROWSER_ROOT -> activityControl?.openLibrary(1)
             ReaderCommand.DCMD_ABOUT -> activityControl?.openAboutDialog()
             ReaderCommand.DCMD_TOGGLE_AUTOSCROLL ->
-                activityControl?.showToast(R.string.autoscroll_not_yet_available)
+                activityControl?.showToast(Res.string.autoscroll_not_yet_available)
             ReaderCommand.DCMD_AUTOSCROLL_SPEED_INCREASE ->
-                activityControl?.showToast(R.string.autoscroll_not_yet_available)
+                activityControl?.showToast(Res.string.autoscroll_not_yet_available)
             ReaderCommand.DCMD_AUTOSCROLL_SPEED_DECREASE ->
-                activityControl?.showToast(R.string.autoscroll_not_yet_available)
+                activityControl?.showToast(Res.string.autoscroll_not_yet_available)
             ReaderCommand.DCMD_SHOW_DICTIONARY -> {
                 val selectedText = mCurrentSelection?.text
                 if (!selectedText.isNullOrEmpty()) {
                     activityControl?.openExternalDictionary(selectedText)
                 } else {
-                    activityControl?.showToast(R.string.the_text_is_not_yet_selected)
+                    activityControl?.showToast(Res.string.the_text_is_not_yet_selected)
                 }
             }
             ReaderCommand.DCMD_OPEN_PREVIOUS_BOOK -> activityControl?.openLibrary(0)
@@ -4214,9 +4216,9 @@ class ReaderView : SurfaceView, Recyclable {
                 mIsTouchScreenLocked = !mIsTouchScreenLocked
                 activityControl?.showToast(
                     if (mIsTouchScreenLocked)
-                        context.getString(R.string.touch_screen_locked)
+                        textOf(Res.string.touch_screen_locked)
                     else
-                        context.getString(R.string.touch_screen_unlocked)
+                        textOf(Res.string.touch_screen_unlocked)
                 )
             }
             ReaderCommand.DCMD_LINK_BACK,
@@ -4303,9 +4305,9 @@ class ReaderView : SurfaceView, Recyclable {
             ReaderCommand.DCMD_TOGGLE_DAY_NIGHT_MODE -> toggleDayNightMode()
             ReaderCommand.DCMD_BACKLIGHT_SET_DEFAULT -> resetScreenBacklightToSystemDefault()
             ReaderCommand.DCMD_SHOW_SYSTEM_BACKLIGHT_DIALOG ->
-                activityControl?.showToast(R.string.system_backlight_not_yet_available)
+                activityControl?.showToast(Res.string.system_backlight_not_yet_available)
             ReaderCommand.DCMD_GOOGLEDRIVE_SYNC ->
-                activityControl?.showToast(R.string.sync_not_yet_available)
+                activityControl?.showToast(Res.string.sync_not_yet_available)
             else -> {}
         }
     }
@@ -4525,7 +4527,7 @@ class ReaderView : SurfaceView, Recyclable {
     private fun showPositionInfoPopup() {
         val pos = mCurrentPageCache?.position
         if (pos == null) {
-            readerViewModel?.positionInfoMessage?.value = context.getString(R.string.position_information_unavailable)
+            readerViewModel?.positionInfoMessage?.value = textOf(Res.string.position_information_unavailable)
             return
         }
         val pageNo = pos.pageNo + 1
@@ -4536,9 +4538,9 @@ class ReaderView : SurfaceView, Recyclable {
         }.format(pos.percent.toFloat() / 10000f)
         val chapter = mCurrentChapter ?: mBookInfo?.title ?: ""
         val message = if (chapter.isNotEmpty()) {
-            context.getString(R.string.reader_position_info_with_chapter, pageNo, pageCount, percent, chapter)
+            textOf(Res.string.reader_position_info_with_chapter, pageNo, pageCount, percent, chapter)
         } else {
-            context.getString(R.string.reader_position_info, pageNo, pageCount, percent)
+            textOf(Res.string.reader_position_info, pageNo, pageCount, percent)
         }
         readerViewModel?.positionInfoMessage?.value = message
     }
@@ -4559,9 +4561,9 @@ class ReaderView : SurfaceView, Recyclable {
         }
         activityControl?.setSetting(PropNames.App.SCREEN_ORIENTATION, target.ordinal, true)
         activityControl?.showToast(
-            context.getString(
-                R.string.screen_orientation_switched_to,
-                context.getString(target.nameResId)
+            textOf(
+                Res.string.screen_orientation_switched_to,
+                textOf(target.nameResId)
             )
         )
     }
@@ -4589,15 +4591,15 @@ class ReaderView : SurfaceView, Recyclable {
         }
         activityControl?.setSetting(PropNames.App.THEME, targetTheme.name, true)
         val toastRes = if (targetTheme == SettingsManager.Theme.DARK)
-            R.string.theme_switched_to_dark
+            Res.string.theme_switched_to_dark
         else
-            R.string.theme_switched_to_light
+            Res.string.theme_switched_to_light
         activityControl?.showToast(toastRes)
     }
 
     private fun resetScreenBacklightToSystemDefault() {
         activityControl?.setSetting(PropNames.App.SCREEN_BACKLIGHT, -1, true)
-        activityControl?.showToast(R.string.backlight_reset_to_system_default)
+        activityControl?.showToast(Res.string.backlight_reset_to_system_default)
     }
 
     private fun scheduleSaveCurrentPositionBookmark(delayMillis: Long) {
@@ -4867,7 +4869,7 @@ class ReaderView : SurfaceView, Recyclable {
 
     private fun buildStylePanelSnapshot(): Pair<SRProperties, String> {
         val props = SRProperties(mSettings)
-        var bookLang = context.getString(R.string.unknown)
+        var bookLang = textOf(Res.string.unknown)
         mBookInfo?.let {
             it.language?.let { lang ->
                 bookLang = lang
@@ -5046,7 +5048,7 @@ class ReaderView : SurfaceView, Recyclable {
         if (!mBookOpened)
             return
         BackgroundThread.executeGUI {
-            activityControl?.showToast(R.string.initializing_TTS_)
+            activityControl?.showToast(Res.string.initializing_TTS_)
             activityControl?.lockOrientation()
             activityControl?.requestPostNotificationPermissions()
         }
@@ -5093,7 +5095,7 @@ class ReaderView : SurfaceView, Recyclable {
 
                     override fun onFailed() {
                         BackgroundThread.postGUI {
-                            activityControl?.showToast(R.string.tts_init_failure)
+                            activityControl?.showToast(Res.string.tts_init_failure)
                             stopTTSAndClosePanel()
                         }
                     }
@@ -5102,7 +5104,7 @@ class ReaderView : SurfaceView, Recyclable {
                         log.error("TTS engine \"$mTTSEngine\" init failure, disabling!")
                         BackgroundThread.postGUI {
                             activityControl?.showToast(
-                                R.string.tts_init_engine_failure,
+                                Res.string.tts_init_engine_failure,
                                 mTTSEngine
                             )
                             activityControl?.setSetting(PropNames.App.TTS_ENGINE, "", false)

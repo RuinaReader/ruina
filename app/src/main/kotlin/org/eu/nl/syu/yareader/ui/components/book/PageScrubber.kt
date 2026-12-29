@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -57,8 +56,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 /** A chapter and the page it begins on. */
@@ -83,8 +83,8 @@ internal fun PageScrubber(
     val chapter = remember(chapters, shown) { chapters.lastOrNull { it.page <= shown } }
     val goTo by rememberUpdatedState(onGoToPage)
     val haptics = LocalHapticFeedback.current
-    val position = stringResource(R.string.home_page_of, shown, pages)
-    val label = stringResource(R.string.action_goto)
+    val position = stringResource(Res.string.home_page_of, shown, pages)
+    val label = stringResource(Res.string.action_goto)
 
     Column(modifier = modifier) {
         Row(

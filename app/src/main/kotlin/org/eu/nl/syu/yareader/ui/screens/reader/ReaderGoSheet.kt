@@ -32,10 +32,10 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.PageScrubber
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ReaderGoSheet(
@@ -55,16 +55,16 @@ fun ReaderGoSheet(
         PageScrubber(page = currentPage, pageCount = pageCount, chapters = chapters.asMarks(), onGoToPage = onJumpToPage)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             FilledTonalIconButton(onClick = onPrevChapter) {
-                Icon(Icons.Outlined.SkipPrevious, contentDescription = stringResource(R.string.action_chapter_prev))
+                Icon(Icons.Outlined.SkipPrevious, contentDescription = stringResource(Res.string.action_chapter_prev))
             }
             FilledTonalIconButton(onClick = onPrevPage) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.action_pageup))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.action_pageup))
             }
             FilledTonalIconButton(onClick = onNextPage) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.action_pagedown))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.action_pagedown))
             }
             FilledTonalIconButton(onClick = onNextChapter) {
-                Icon(Icons.Outlined.SkipNext, contentDescription = stringResource(R.string.action_chapter_next))
+                Icon(Icons.Outlined.SkipNext, contentDescription = stringResource(Res.string.action_chapter_next))
             }
         }
     }

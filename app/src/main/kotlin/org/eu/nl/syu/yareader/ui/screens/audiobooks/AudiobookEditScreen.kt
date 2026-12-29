@@ -41,19 +41,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.EditField
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AudiobookEditScreen(bookId: Long, showIncognitoStrip: Boolean, onBack: () -> Unit) {
@@ -100,39 +100,39 @@ private fun EditAudiobook(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
     if (asksToSave) {
         AlertDialog(
             onDismissRequest = { asksToSave = false },
-            title = { Text(stringResource(R.string.book_edit_unsaved_title)) },
-            text = { Text(stringResource(R.string.book_edit_unsaved_message)) },
+            title = { Text(stringResource(Res.string.book_edit_unsaved_title)) },
+            text = { Text(stringResource(Res.string.book_edit_unsaved_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     asksToSave = false
                     save()
-                }) { Text(stringResource(R.string.save)) }
+                }) { Text(stringResource(Res.string.save)) }
             },
-            dismissButton = { TextButton(onClick = onBack) { Text(stringResource(R.string.discard_changes)) } }
+            dismissButton = { TextButton(onClick = onBack) { Text(stringResource(Res.string.discard_changes)) } }
         )
     }
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
         ChapterScreen(
-            title = stringResource(R.string.audio_edit_title),
+            title = stringResource(Res.string.audio_edit_title),
             onBack = ::leave,
             showIncognitoStrip = showIncognitoStrip,
             marble = look?.colors?.marble,
             seed = look?.colors?.seed ?: 0f,
             bar = if (!isChanged) null else {
-                { ChapterActions(stringResource(R.string.save), onAction = ::save, onCancel = ::leave) }
+                { ChapterActions(stringResource(Res.string.save), onAction = ::save, onCancel = ::leave) }
             }
         ) {
             item {
                 Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    EditField(stringResource(R.string.title), title, { title = it }, trailing = original(title, book.scannerTitle) { title = it })
-                    EditField(stringResource(R.string.author), author, { author = it }, trailing = original(author, book.scannerArtist) { author = it })
+                    EditField(stringResource(Res.string.title), title, { title = it }, trailing = original(title, book.scannerTitle) { title = it })
+                    EditField(stringResource(Res.string.author), author, { author = it }, trailing = original(author, book.scannerArtist) { author = it })
                     book.series?.let { known ->
                         EditField(
-                            stringResource(R.string.audiobooks_series_name), series, { series = it },
+                            stringResource(Res.string.audiobooks_series_name), series, { series = it },
                             trailing = original(series, known.scannerDisplayName) { series = it }
                         )
                     }
-                    EditField(stringResource(R.string.audiobooks_description), description, { description = it }, lines = 4..12)
+                    EditField(stringResource(Res.string.audiobooks_description), description, { description = it }, lines = 4..12)
                 }
             }
         }
@@ -143,6 +143,6 @@ private fun EditAudiobook(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
 private fun original(value: String, fromFile: String?, onRestore: (String) -> Unit): (@Composable () -> Unit)? {
     if (fromFile.isNullOrBlank() || value.trim() == fromFile.trim()) return null
     return {
-        IconButton(onClick = { onRestore(fromFile) }) { Icon(Icons.Outlined.Replay, contentDescription = stringResource(R.string.audio_restore)) }
+        IconButton(onClick = { onRestore(fromFile) }) { Icon(Icons.Outlined.Replay, contentDescription = stringResource(Res.string.audio_restore)) }
     }
 }

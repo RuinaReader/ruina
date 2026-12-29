@@ -35,6 +35,7 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 - `tools/dev-build.sh --release` only for measuring smoothness, checking R8 problems, or publishing a beta. It skips lintVital.
 - Stable releases: `tools/dev-build.sh --release --lint`. lintVital is required there, and only there.
 - Tests that need Android are in `app/src/androidTest`: `tools/device-tests.sh -s emulator-5554`. It uses an app of its own.
+  To look at the screens by hand, `PrepareLook` fills that app with a few books.
   **Never run Gradle's `connected…AndroidTest`** (it is blocked): it installs on every connected phone and then removes the app with its library.
 - Add `--no-install` when no device should be touched. Never build next to a running emulator (memory).
 - Read "Build speed" in `BUILDING.md` before trying to make builds faster; it lists what was measured and what did not help.
@@ -164,6 +165,7 @@ Call sites that create `BookInfoRoute` must pass `bookId = bookInfo.id` whenever
 |---|---|---|
 | `:core` (plain Kotlin) | Models, settings, engine interfaces, files of books, rules of sync and extensions: all that Android and Linux share | Android, Compose, Swing, `java.nio.file`, `java.util.Base64`, texts for users |
 | `:engine` (plain Kotlin) | The adapter of the engine, from `app/src/engines/<id>/kotlin` | What a second engine would share |
+| `:ui` (Compose Multiplatform) | Texts, and all of the interface that Android and Linux share | `android.*`, Swing |
 | `:app` | What only Android has | Shared logic |
 | `:desktop` | What only the app for Linux has | Shared logic |
 
@@ -229,6 +231,15 @@ dbServiceAccessor.withLibrary { library ->               // elsewhere
     library.loadRecentBooks(10) { books -> … }
 }
 ```
+
+## Texts
+
+All texts are in `ui/src/commonMain/composeResources/values` and `values-ru`, not in `res/values` of the app.
+
+- In a screen `stringResource(Res.string.x)` of `org.jetbrains.compose.resources`, elsewhere `textOf(Res.string.x)`.
+- Values only as `%1$s` or `%1$d`. Anything else, such as `%s` or `%.2f`, is shown as it is; `TextFormatsTest` finds it. A single `%` is just a percent sign.
+- No escapes for quotes: write `'`, not `\'`.
+- A text without a translation is shown in English.
 
 ## Database
 

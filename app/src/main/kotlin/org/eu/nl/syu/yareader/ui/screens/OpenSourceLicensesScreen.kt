@@ -24,12 +24,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun OpenSourceLicensesScreen(
@@ -38,8 +38,8 @@ fun OpenSourceLicensesScreen(
     onComponentSelected: (String) -> Unit = {}
 ) {
     ChapterScreen(
-        title = stringResource(R.string.open_source_licenses),
-        subtitle = stringResource(R.string.license_aggregated_body),
+        title = stringResource(Res.string.open_source_licenses),
+        subtitle = stringResource(Res.string.license_aggregated_body),
         onBack = onNavigateBack,
         showIncognitoStrip = showIncognitoStrip
     ) {

@@ -46,16 +46,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 
 /** A place in a book that somebody marked: the ribbon, the words that are there, and where that is. */
 @Composable
@@ -71,7 +71,7 @@ internal fun BookmarkSlip(
     val words = listOf(bookmark.snippetText, bookmark.posText).firstOrNull { !it.isNullOrBlank() }?.trim()
     val chapter = bookmark.titleText?.trim().orEmpty()
     val note = bookmark.commentText?.trim().orEmpty()
-    val place = stringResource(R.string.format_number_percent, bookmark.percent / 100)
+    val place = stringResource(Res.string.format_number_percent, bookmark.percent / 100)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -126,13 +126,13 @@ internal fun BookmarkSlip(
 private fun SlipMenu(onEdit: (() -> Unit)?, onDelete: (() -> Unit)?) {
     var isOpen by remember { mutableStateOf(false) }
     IconButton(onClick = { isOpen = true }) {
-        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             onEdit?.let {
-                DropdownMenuItem(text = { Text(stringResource(R.string.bookmark_edit_title)) }, onClick = { isOpen = false; it() })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.bookmark_edit_title)) }, onClick = { isOpen = false; it() })
             }
             onDelete?.let {
-                DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { isOpen = false; it() })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.delete)) }, onClick = { isOpen = false; it() })
             }
         }
     }
@@ -152,7 +152,7 @@ internal fun NoBookmarks(message: String, modifier: Modifier = Modifier) {
             modifier = Modifier.size(56.dp)
         )
         Text(
-            text = stringResource(R.string.bookmarks_empty_title),
+            text = stringResource(Res.string.bookmarks_empty_title),
             style = MaterialTheme.typography.headlineSmall,
             fontFamily = Literata,
             fontWeight = FontWeight.SemiBold

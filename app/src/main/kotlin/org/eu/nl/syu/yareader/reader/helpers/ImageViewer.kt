@@ -37,7 +37,6 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.widget.Toast
 import org.eu.nl.syu.mygesturedetector.MyGestureDetector
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.helpers.OnCloseListener
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
@@ -46,6 +45,8 @@ import org.eu.nl.syu.yareader.image.PageImageCache
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
 
 internal class ImageViewer(
     private val mReaderView: ReaderView,
@@ -409,7 +410,7 @@ internal class ImageViewer(
         val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
         val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
         if (syncDirUriString.isEmpty()) {
-            Toast.makeText(context, R.string.sync_dir_not_set, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, textOf(Res.string.sync_dir_not_set), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -422,7 +423,7 @@ internal class ImageViewer(
             String.format("embedded_image_%d.png", System.currentTimeMillis())
         }
 
-        Toast.makeText(context, R.string.saving_images, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, textOf(Res.string.saving_images), Toast.LENGTH_SHORT).show()
 
         BackgroundThread.postBackground {
             try {
@@ -435,15 +436,15 @@ internal class ImageViewer(
 
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     if (result != null) {
-                        Toast.makeText(context, R.string.image_saved, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, textOf(Res.string.image_saved), Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(context, R.string.image_save_failed, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, textOf(Res.string.image_save_failed), Toast.LENGTH_SHORT).show()
                     }
                 }
             } catch (e: Exception) {
                 log.error("Failed to save image: ${e.message}")
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    Toast.makeText(context, R.string.image_save_failed, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, textOf(Res.string.image_save_failed), Toast.LENGTH_SHORT).show()
                 }
             }
         }

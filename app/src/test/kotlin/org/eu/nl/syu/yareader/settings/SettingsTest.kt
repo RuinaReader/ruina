@@ -169,6 +169,7 @@ class SettingsTest {
         val others = listOf(
             ReaderActionRegistry.REPEAT, ReaderActionRegistry.START_SELECTION, ReaderActionRegistry.OPEN_BOOK, ReaderActionRegistry.MENU_MORE
         )
-        for (action in ReaderActionRegistry.AVAILABLE_ACTIONS.toList() + others) assertTrue(action.id, action.nameResId != 0)
+        // One without a name is an error
+        for (action in ReaderActionRegistry.AVAILABLE_ACTIONS.toList() + others) action.nameResId
     }
 }

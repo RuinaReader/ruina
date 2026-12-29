@@ -8,7 +8,6 @@
     <string name="extensions_empty_title">Нет установленных расширений</string>
     <string name="extensions_empty_message">Расширения — это небольшие дополнения, которые работают с выделенным текстом, книгами или чтением вслух. Они хранятся в файлах с расширением .yarx.</string>
     <string name="extensions_reading_file">Чтение расширения…</string>
-
     <string name="extension_toggle_cd">Включить или отключить «%1$s»</string>
     <string name="extension_version_author">%1$s · %2$s</string>
     <string name="extension_install_title">Установить «%1$s»?</string>
@@ -40,7 +39,6 @@
     <string name="extension_no_internet_note">У этого расширения нет доступа к интернету.</string>
     <string name="extension_no_internet_links_note">У этого расширения нет собственного доступа к интернету, но если разрешено открывать ссылки, через них текст может попасть на сайт.</string>
     <string name="extension_trust_warning">Устанавливайте только те расширения, которым вы доверяете.</string>
-
     <string name="extension_error_invalid_title">Неподходящее расширение</string>
     <string name="extension_error_invalid_message">Этот файл не является расширением, которое может использовать Ruina.</string>
     <string name="extension_error_read_title">Не удалось открыть файл</string>
@@ -49,7 +47,6 @@
     <string name="extension_error_install_message">Проверьте, достаточно ли свободного места на устройстве, и попробуйте ещё раз.</string>
     <string name="extension_error_no_picker_title">Нет приложения для выбора файлов</string>
     <string name="extension_error_no_picker_message">Установите файловый менеджер и попробуйте ещё раз.</string>
-
     <string name="extension_enabled">Включено</string>
     <string name="extension_section_settings">Настройки</string>
     <string name="extension_section_actions">Действия</string>
@@ -70,7 +67,6 @@
     <string name="extension_remove_confirm_title">Удалить расширение?</string>
     <string name="extension_remove_confirm_message">Удалить «%1$s»? Его настройки и сохранённые данные также будут удалены.</string>
     <string name="extension_text_copied">Скопировано</string>
-
     <string name="extension_error_remove">Не удалось удалить расширение.</string>
     <string name="extension_action_failed">Ошибка в расширении</string>
     <string name="extension_no_app">Для этого нет приложения</string>

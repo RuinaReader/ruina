@@ -67,6 +67,8 @@ import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
 
 /** Runs the imports, one at a time, and shows them as notifications. What an import does is in [ImportJob]. */
 class LibraryProcessingService : Service() {
@@ -251,30 +253,30 @@ class LibraryProcessingService : Service() {
         current: Int,
         total: Int
     ): Notification {
-        val title = getString(R.string.app_name)
+        val title = textOf(Res.string.app_name)
         var builder = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
         builder = builder.setDefaults(0)
         builder = builder.setSmallIcon(R.drawable.ic_logo)
         builder = builder.setContentTitle(title)
         val contextText = when (kind) {
             ImportKind.None -> ""
-            ImportKind.FolderCopy -> getString(
-                R.string.copying_folder___to_the_program_library,
+            ImportKind.FolderCopy -> textOf(
+                Res.string.copying_folder___to_the_program_library,
                 subject
             )
 
-            ImportKind.FileCopy -> getString(
-                R.string.copying_file___to_the_program_library,
+            ImportKind.FileCopy -> textOf(
+                Res.string.copying_file___to_the_program_library,
                 subject
             )
 
-            ImportKind.FolderLink, ImportKind.LibraryFolder -> getString(
-                R.string.indexing_folder_,
+            ImportKind.FolderLink, ImportKind.LibraryFolder -> textOf(
+                Res.string.indexing_folder_,
                 subject
             )
 
-            ImportKind.ImportFonts -> getString(
-                R.string.import_fonts_from_folder_,
+            ImportKind.ImportFonts -> textOf(
+                Res.string.import_fonts_from_folder_,
                 subject
             )
         }
@@ -298,7 +300,7 @@ class LibraryProcessingService : Service() {
         )
         val actionBld = NotificationCompat.Action.Builder(
             R.drawable.ic_action_cancel,
-            getString(R.string.cancel),
+            textOf(Res.string.cancel),
             cancelIntent
         )
         builder = builder.addAction(actionBld.build())
@@ -319,30 +321,30 @@ class LibraryProcessingService : Service() {
         subject: String,
         kind: ImportKind
     ): Notification {
-        val title = getString(R.string.app_name)
+        val title = textOf(Res.string.app_name)
         var builder = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
         builder = builder.setDefaults(0)
         builder = builder.setSmallIcon(R.drawable.ic_logo)
         builder = builder.setContentTitle(title)
         val contextText = when (kind) {
             ImportKind.None -> ""
-            ImportKind.FolderCopy -> getString(
-                R.string.copying_the_folder___to_the_program_library_is_complete,
+            ImportKind.FolderCopy -> textOf(
+                Res.string.copying_the_folder___to_the_program_library_is_complete,
                 subject
             )
 
-            ImportKind.FileCopy -> getString(
-                R.string.copying_file___to_the_program_library_is_complete,
+            ImportKind.FileCopy -> textOf(
+                Res.string.copying_file___to_the_program_library_is_complete,
                 subject
             )
 
-            ImportKind.FolderLink, ImportKind.LibraryFolder -> getString(
-                R.string.indexing_of_folder___is_complete,
+            ImportKind.FolderLink, ImportKind.LibraryFolder -> textOf(
+                Res.string.indexing_of_folder___is_complete,
                 subject
             )
 
-            ImportKind.ImportFonts -> getString(
-                R.string.import_fonts_from_folder___is_complete,
+            ImportKind.ImportFonts -> textOf(
+                Res.string.import_fonts_from_folder___is_complete,
                 subject
             )
         }

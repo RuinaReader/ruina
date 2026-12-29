@@ -49,12 +49,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 private data class DialogState(
     val title: String? = null,
@@ -106,14 +108,14 @@ class MessageDialog() {
 
     private var mMessage: String? = null
     private var mTitle: String? = null
-    private var mMessageId: Int = 0
-    private var mTitleId: Int = 0
+    private var mMessageId: StringResource? = null
+    private var mTitleId: StringResource? = null
     private val mButtons: ArrayList<ButtonRecord> = ArrayList()
     private var mOptions: ArrayList<String>? = null
     private var mOptionValues: ArrayList<Boolean>? = null
     private var mInputTextMode = false
     private var mInputHelperText: String? = null
-    private var mInputHelperTextId: Int = 0
+    private var mInputHelperTextId: StringResource? = null
     private var mInputPlaceholder: String? = null
     private var mInputText: String? = null
 
@@ -122,18 +124,18 @@ class MessageDialog() {
         mTitle = title
     }
 
-    constructor(titleId: Int, messageId: Int = 0) : this() {
+    constructor(titleId: StringResource, messageId: StringResource? = null) : this() {
         mMessageId = messageId
         mTitleId = titleId
     }
 
     fun setMessage(message: String): MessageDialog {
         mMessage = message
-        mMessageId = 0
+        mMessageId = null
         return this
     }
 
-    fun setMessage(messageId: Int): MessageDialog {
+    fun setMessage(messageId: StringResource): MessageDialog {
         mMessageId = messageId
         mMessage = null
         return this
@@ -164,7 +166,7 @@ class MessageDialog() {
         return this
     }
 
-    fun setInputTextMode(promptId: Int): MessageDialog {
+    fun setInputTextMode(promptId: StringResource): MessageDialog {
         mMessageId = promptId
         mMessage = null
         mInputTextMode = true
@@ -173,11 +175,11 @@ class MessageDialog() {
 
     fun setInputHelperText(helperText: String): MessageDialog {
         mInputHelperText = helperText
-        mInputHelperTextId = 0
+        mInputHelperTextId = null
         return this
     }
 
-    fun setInputHelperText(helperTextId: Int): MessageDialog {
+    fun setInputHelperText(helperTextId: StringResource): MessageDialog {
         mInputHelperTextId = helperTextId
         mInputHelperText = null
         return this
@@ -205,9 +207,9 @@ class MessageDialog() {
     }
 
     fun showDialog(context: Context) {
-        val title = mTitle ?: if (0 != mTitleId) context.getString(mTitleId) else null
-        val message = mMessage ?: if (0 != mMessageId) context.getString(mMessageId) else null
-        val helperText = mInputHelperText ?: if (0 != mInputHelperTextId) context.getString(mInputHelperTextId) else null
+        val title = mTitle ?: mTitleId?.let { textOf(it) }
+        val message = mMessage ?: mMessageId?.let { textOf(it) }
+        val helperText = mInputHelperText ?: mInputHelperTextId?.let { textOf(it) }
         val buttons = if (mButtons.isNotEmpty()) mButtons.toList() else listOf(ButtonRecord(StandardButtons.Ok))
 
         DialogHost.show(
@@ -300,14 +302,14 @@ fun MessageDialogHost() {
                             DialogHost.dismiss()
                         }) {
                             Text(text = when (type) {
-                                MessageDialog.StandardButtons.Ok -> stringResource(android.R.string.ok)
-                                MessageDialog.StandardButtons.Cancel -> stringResource(android.R.string.cancel)
-                                MessageDialog.StandardButtons.Yes -> stringResource(R.string.yes)
-                                MessageDialog.StandardButtons.Continue -> stringResource(R.string.continue_)
-                                MessageDialog.StandardButtons.No -> stringResource(R.string.no)
-                                MessageDialog.StandardButtons.Close -> stringResource(R.string.close)
-                                MessageDialog.StandardButtons.Apply -> stringResource(R.string.apply)
-                                MessageDialog.StandardButtons.Reset -> stringResource(R.string.reset)
+                                MessageDialog.StandardButtons.Ok -> stringResource(Res.string.ok)
+                                MessageDialog.StandardButtons.Cancel -> stringResource(Res.string.cancel)
+                                MessageDialog.StandardButtons.Yes -> stringResource(Res.string.yes)
+                                MessageDialog.StandardButtons.Continue -> stringResource(Res.string.continue_)
+                                MessageDialog.StandardButtons.No -> stringResource(Res.string.no)
+                                MessageDialog.StandardButtons.Close -> stringResource(Res.string.close)
+                                MessageDialog.StandardButtons.Apply -> stringResource(Res.string.apply)
+                                MessageDialog.StandardButtons.Reset -> stringResource(Res.string.reset)
                             })
                         }
                     }

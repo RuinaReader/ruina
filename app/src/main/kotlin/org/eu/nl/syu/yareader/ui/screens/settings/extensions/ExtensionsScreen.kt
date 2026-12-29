@@ -22,7 +22,6 @@ import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -62,7 +61,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,7 +69,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.extensions.ExtensionHook
 import org.eu.nl.syu.yareader.extensions.ExtensionHosts
@@ -84,20 +81,23 @@ import org.eu.nl.syu.yareader.extensions.InstalledExtension
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 private val log = SRLog.create("ExtensionsScreen")
 
-internal enum class ExtensionAbility(@param:StringRes val labelRes: Int) {
-    NETWORK(R.string.extension_ability_network),
-    SEE_SELECTION(R.string.extension_ability_selection),
-    SEE_BOOK(R.string.extension_ability_book),
-    SPEECH(R.string.extension_ability_speech),
-    CLIPBOARD(R.string.extension_ability_clipboard),
-    SHARE(R.string.extension_ability_share),
-    LINKS(R.string.extension_ability_links),
-    BOOKS(R.string.extension_ability_books),
-    TICKETS(R.string.extension_ability_tickets)
+internal enum class ExtensionAbility(val labelRes: StringResource) {
+    NETWORK(Res.string.extension_ability_network),
+    SEE_SELECTION(Res.string.extension_ability_selection),
+    SEE_BOOK(Res.string.extension_ability_book),
+    SPEECH(Res.string.extension_ability_speech),
+    CLIPBOARD(Res.string.extension_ability_clipboard),
+    SHARE(Res.string.extension_ability_share),
+    LINKS(Res.string.extension_ability_links),
+    BOOKS(Res.string.extension_ability_books),
+    TICKETS(Res.string.extension_ability_tickets)
 }
 
 internal fun ExtensionManifest.abilities(): List<ExtensionAbility> = buildList {
@@ -121,7 +121,7 @@ internal fun ExtensionManifest.abilities(): List<ExtensionAbility> = buildList {
 internal fun ExtensionManifest.versionAndAuthorText(): String {
     val cleanAuthor = author?.takeIf { it.isNotBlank() }
     return if (cleanAuthor != null) {
-        stringResource(R.string.extension_version_author, version, cleanAuthor)
+        stringResource(Res.string.extension_version_author, version, cleanAuthor)
     } else {
         version
     }
@@ -139,7 +139,7 @@ internal fun ExtensionAbilitiesList(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (abilities.isEmpty()) {
             Text(
-                text = stringResource(R.string.extension_ability_none),
+                text = stringResource(Res.string.extension_ability_none),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -154,9 +154,9 @@ internal fun ExtensionAbilitiesList(
         }
         val hasNetwork = ExtensionPermission.NETWORK in manifest.permissions
         val noteRes = when {
-            hasNetwork -> R.string.extension_internet_note
-            ExtensionPermission.LINKS in manifest.permissions -> R.string.extension_no_internet_links_note
-            else -> R.string.extension_no_internet_note
+            hasNetwork -> Res.string.extension_internet_note
+            ExtensionPermission.LINKS in manifest.permissions -> Res.string.extension_no_internet_links_note
+            else -> Res.string.extension_no_internet_note
         }
         Text(
             text = stringResource(noteRes),
@@ -169,7 +169,7 @@ internal fun ExtensionAbilitiesList(
         hosts.forEach { host ->
             val isAny = host == ExtensionHosts.ANY
             AbilityRow(
-                text = if (isAny) stringResource(R.string.extension_host_any) else hostText(host),
+                text = if (isAny) stringResource(Res.string.extension_host_any) else hostText(host),
                 isNew = previous != null && host !in previous.hosts,
                 isStrong = isAny,
                 color = if (isAny) MaterialTheme.colorScheme.error else Color.Unspecified
@@ -181,10 +181,10 @@ internal fun ExtensionAbilitiesList(
             else -> manifest.downloads
         }
         if (downloads.isNotEmpty()) {
-            Text(text = stringResource(R.string.extension_downloads_note), style = MaterialTheme.typography.bodyMedium)
+            Text(text = stringResource(Res.string.extension_downloads_note), style = MaterialTheme.typography.bodyMedium)
             downloads.forEach { host ->
                 AbilityRow(
-                    text = if (host == ExtensionHosts.ANY) stringResource(R.string.extension_download_any) else hostText(host),
+                    text = if (host == ExtensionHosts.ANY) stringResource(Res.string.extension_download_any) else hostText(host),
                     isNew = previous != null && host !in previous.downloads,
                     isStrong = false
                 )
@@ -192,7 +192,7 @@ internal fun ExtensionAbilitiesList(
         }
         if (hasNetwork && ExtensionPermission.LINKS in manifest.permissions && ExtensionHosts.ANY !in manifest.hosts) {
             Text(
-                text = stringResource(R.string.extension_internet_links_note),
+                text = stringResource(Res.string.extension_internet_links_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -202,8 +202,8 @@ internal fun ExtensionAbilitiesList(
 
 @Composable
 private fun hostText(host: String): String = when {
-    host == ExtensionHosts.FROM_TICKET -> stringResource(R.string.extension_host_ticket)
-    host.startsWith(ExtensionHosts.BELOW) -> stringResource(R.string.extension_host_below, host.removePrefix(ExtensionHosts.BELOW))
+    host == ExtensionHosts.FROM_TICKET -> stringResource(Res.string.extension_host_ticket)
+    host.startsWith(ExtensionHosts.BELOW) -> stringResource(Res.string.extension_host_below, host.removePrefix(ExtensionHosts.BELOW))
     else -> host
 }
 
@@ -228,7 +228,7 @@ private fun AbilityRow(text: String, isNew: Boolean, isStrong: Boolean, color: C
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer
             ) {
                 Text(
-                    text = stringResource(R.string.extension_ability_new),
+                    text = stringResource(Res.string.extension_ability_new),
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -265,7 +265,7 @@ internal fun ExtensionsScreen(
         } catch (e: ActivityNotFoundException) {
             isPickerOpen = false
             log.warn("No file picker available", e)
-            installer.fail(R.string.extension_error_no_picker_title, R.string.extension_error_no_picker_message)
+            installer.fail(Res.string.extension_error_no_picker_title, Res.string.extension_error_no_picker_message)
         }
     }
 
@@ -298,13 +298,13 @@ internal fun ExtensionsScreen(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
                     Text(
-                        text = stringResource(R.string.extensions_reading_file),
+                        text = stringResource(Res.string.extensions_reading_file),
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = installer::cancel) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = installer::cancel) { Text(stringResource(Res.string.cancel)) }
             }
         )
         is ExtensionInstallViewModel.Step.Failed -> AlertDialog(
@@ -316,7 +316,7 @@ internal fun ExtensionsScreen(
                         Text(stringResource(message))
                         current.detail?.let {
                             Text(
-                                text = stringResource(R.string.extension_error_detail, it),
+                                text = stringResource(Res.string.extension_error_detail, it),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -325,7 +325,7 @@ internal fun ExtensionsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = installer::cancel) { Text(stringResource(R.string.close)) }
+                TextButton(onClick = installer::cancel) { Text(stringResource(Res.string.close)) }
             }
         )
     }
@@ -342,7 +342,7 @@ private fun ExtensionList(
     onBack: () -> Unit
 ) {
     ChapterScreen(
-        title = stringResource(R.string.extensions_title),
+        title = stringResource(Res.string.extensions_title),
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip
     ) {
@@ -360,8 +360,8 @@ private fun ExtensionList(
 
         item(key = "install") {
             ClickablePreference(
-                title = stringResource(R.string.extensions_install_from_file),
-                summary = stringResource(R.string.extensions_install_from_file_summary),
+                title = stringResource(Res.string.extensions_install_from_file),
+                summary = stringResource(Res.string.extensions_install_from_file_summary),
                 enabled = !isInstalling,
                 onClick = onInstall
             )
@@ -377,7 +377,7 @@ private fun ExtensionList(
             }
         } else {
             item(key = "installed_header") {
-                ChapterSection(stringResource(R.string.extensions_installed))
+                ChapterSection(stringResource(Res.string.extensions_installed))
             }
             items(extensions, key = { it.id }) { extension ->
                 ExtensionRow(
@@ -403,11 +403,11 @@ private fun EmptyExtensionsState(modifier: Modifier = Modifier) {
             modifier = Modifier.size(32.dp)
         )
         Text(
-            text = stringResource(R.string.extensions_empty_title),
+            text = stringResource(Res.string.extensions_empty_title),
             style = MaterialTheme.typography.titleMedium
         )
         Text(
-            text = stringResource(R.string.extensions_empty_message),
+            text = stringResource(Res.string.extensions_empty_message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -424,7 +424,7 @@ private fun ExtensionRow(
     val name = manifest.name.get()
     val meta = manifest.versionAndAuthorText()
     val description = manifest.description?.get()?.takeIf { it.isNotBlank() }
-    val toggleDescription = stringResource(R.string.extension_toggle_cd, name)
+    val toggleDescription = stringResource(Res.string.extension_toggle_cd, name)
 
     Row(
         modifier = Modifier
@@ -465,7 +465,7 @@ private fun ExtensionRow(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = stringResource(R.string.extension_uses_internet),
+                        text = stringResource(Res.string.extension_uses_internet),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -498,22 +498,22 @@ private fun ExtensionOfferPage(
     val isOther = installed != null && (installed.name != manifest.name || installed.author != manifest.author)
     val isReplacing = installed != null && (isOther || installed.version == manifest.version)
     val version = if (installed != null && installed.version != manifest.version) {
-        stringResource(R.string.extension_update_version, installed.version, manifest.version)
+        stringResource(Res.string.extension_update_version, installed.version, manifest.version)
     } else {
-        stringResource(R.string.extension_version_only, manifest.version)
+        stringResource(Res.string.extension_version_only, manifest.version)
     }
 
     BackHandler(onBack = onBack)
     ChapterScreen(
         title = stringResource(
             when {
-                installed == null -> R.string.extension_install_title
-                isReplacing -> R.string.extension_replace_title
-                else -> R.string.extension_update_title
+                installed == null -> Res.string.extension_install_title
+                isReplacing -> Res.string.extension_replace_title
+                else -> Res.string.extension_update_title
             },
             installed?.name?.get() ?: name
         ),
-        subtitle = listOfNotNull(version, author?.let { stringResource(R.string.extension_author, it) }).joinToString(" · "),
+        subtitle = listOfNotNull(version, author?.let { stringResource(Res.string.extension_author, it) }).joinToString(" · "),
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,
         bar = {
@@ -522,7 +522,7 @@ private fun ExtensionOfferPage(
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(enabled = !isInstalling, onClick = onBack) { Text(stringResource(R.string.cancel)) }
+                TextButton(enabled = !isInstalling, onClick = onBack) { Text(stringResource(Res.string.cancel)) }
                 Button(enabled = !isInstalling, onClick = onConfirm, shape = MaterialTheme.shapes.small) {
                     if (isInstalling) {
                         CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp).size(16.dp), strokeWidth = 2.dp)
@@ -530,9 +530,9 @@ private fun ExtensionOfferPage(
                     Text(
                         stringResource(
                             when {
-                                installed == null -> R.string.extension_install_button
-                                isReplacing -> R.string.extension_replace_button
-                                else -> R.string.extension_update_button
+                                installed == null -> Res.string.extension_install_button
+                                isReplacing -> Res.string.extension_replace_button
+                                else -> Res.string.extension_update_button
                             }
                         )
                     )
@@ -541,22 +541,22 @@ private fun ExtensionOfferPage(
         }
     ) {
         if (isOther) {
-            item(key = "other") { OfferText(stringResource(R.string.extension_replaced_by, name), isWarning = true) }
+            item(key = "other") { OfferText(stringResource(Res.string.extension_replaced_by, name), isWarning = true) }
         }
         // Not a choice: a button for it could be pressed without reading, and the files would go where the key can
         if (offer.droppedFiles.isNotEmpty()) {
             item(key = "files") {
                 val files = offer.droppedFiles.joinToString(", ") { "“${it.title.get()}”" }
-                OfferText(stringResource(R.string.extension_files_dropped, files), isWarning = true)
+                OfferText(stringResource(Res.string.extension_files_dropped, files), isWarning = true)
             }
         }
-        item(key = "abilities_header") { ChapterSection(stringResource(R.string.extension_abilities_heading)) }
+        item(key = "abilities_header") { ChapterSection(stringResource(Res.string.extension_abilities_heading)) }
         item(key = "abilities") {
             ExtensionAbilitiesList(manifest, installed, Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 4.dp))
         }
         item(key = "trust") {
             HorizontalDivider(Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            OfferText(stringResource(R.string.extension_trust_warning))
+            OfferText(stringResource(Res.string.extension_trust_warning))
         }
         // Below what the extension can do, so that a long text can't hide that
         if (description != null) item(key = "description") { OfferText(description) }

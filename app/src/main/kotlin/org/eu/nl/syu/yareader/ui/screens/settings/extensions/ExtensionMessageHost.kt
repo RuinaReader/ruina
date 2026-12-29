@@ -41,10 +41,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun ExtensionMessageHost() {
@@ -84,7 +85,7 @@ internal fun ExtensionMessageHost() {
             },
             confirmButton = {
                 TextButton(onClick = { manager.dismissMessage() }) {
-                    Text(stringResource(R.string.close))
+                    Text(stringResource(Res.string.close))
                 }
             },
             dismissButton = {
@@ -93,10 +94,10 @@ internal fun ExtensionMessageHost() {
                     val label = current.title.ifBlank { current.extensionName }
                     clipboard?.setPrimaryClip(ClipData.newPlainText(label, current.text))
                     if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-                        Toast.makeText(context, R.string.extension_text_copied, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, textOf(Res.string.extension_text_copied), Toast.LENGTH_SHORT).show()
                     }
                 }) {
-                    Text(stringResource(R.string.selection_copy))
+                    Text(stringResource(Res.string.selection_copy))
                 }
             }
         )

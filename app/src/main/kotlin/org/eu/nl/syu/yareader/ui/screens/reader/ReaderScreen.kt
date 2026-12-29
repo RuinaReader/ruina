@@ -113,7 +113,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -131,7 +130,6 @@ import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.reader.SearchResultItem
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.reader.ReaderTtsUiState
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.screens.reader.DefinitionHistoryScreen
@@ -141,10 +139,12 @@ import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ArrivalCard
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
 import org.eu.nl.syu.yareader.ui.components.KeepFullscreen
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.reader.StatusBarItem
 import org.eu.nl.syu.yareader.reader.StatusBarLayout
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.eu.nl.syu.yareader.viewmodel.SearchViewModel
+import org.jetbrains.compose.resources.stringResource
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -187,18 +187,18 @@ private fun BookmarkOverlay(
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = bookmark.titleText ?: stringResource(R.string.action_bookmarks), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(text = bookmark.posText ?: stringResource(R.string.unknown), style = MaterialTheme.typography.bodySmall)
+                        Text(text = bookmark.titleText ?: stringResource(Res.string.action_bookmarks), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = bookmark.posText ?: stringResource(Res.string.unknown), style = MaterialTheme.typography.bodySmall)
                     }
                     Row {
                         IconButton(onClick = onToggleExpanded) {
                             Icon(
                                 if (expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
-                                contentDescription = stringResource(R.string.action_show_menu)
+                                contentDescription = stringResource(Res.string.action_show_menu)
                             )
                         }
                         IconButton(onClick = onClose) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
+                            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.close))
                         }
                     }
                 }
@@ -209,9 +209,9 @@ private fun BookmarkOverlay(
                     TextButton(onClick = onGoBack) {
                         Text(
                             if (returnToPage) {
-                                stringResource(R.string.return_to_page)
+                                stringResource(Res.string.return_to_page)
                             } else {
-                                stringResource(R.string.action_go_back)
+                                stringResource(Res.string.action_go_back)
                             }
                         )
                     }
@@ -639,7 +639,7 @@ fun ReaderScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = onClose) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
                     actions = {
@@ -660,7 +660,7 @@ fun ReaderScreen(
                             ) {
                                 Icon(
                                     imageVector = if (batteryState.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
-                                    contentDescription = stringResource(R.string.status_battery),
+                                    contentDescription = stringResource(Res.string.status_battery),
                                     modifier = Modifier.padding(end = 2.dp)
                                 )
                                 Text(
@@ -670,10 +670,10 @@ fun ReaderScreen(
                             }
                         }
                         IconButton(onClick = { showReaderMenu = true }) {
-                            Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.action_menu))
+                            Icon(Icons.Default.Menu, contentDescription = stringResource(Res.string.action_menu))
                         }
                         IconButton(onClick = onOpenSearch) {
-                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
+                            Icon(Icons.Default.Search, contentDescription = stringResource(Res.string.action_search))
                         }
                     },
                     // The bar is a part of the paper
@@ -850,19 +850,19 @@ fun ReaderScreen(
             if (showExitConfirm) {
                 AlertDialog(
                     onDismissRequest = { showExitConfirm = false },
-                    title = { Text(stringResource(R.string.confirmation)) },
-                    text = { Text(stringResource(R.string.confirm_exit_app)) },
+                    title = { Text(stringResource(Res.string.confirmation)) },
+                    text = { Text(stringResource(Res.string.confirm_exit_app)) },
                     confirmButton = {
                         TextButton(onClick = {
                             showExitConfirm = false
                             onOpenExit()
                         }) {
-                            Text(stringResource(R.string.action_exit))
+                            Text(stringResource(Res.string.action_exit))
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { showExitConfirm = false }) {
-                            Text(stringResource(R.string.cancel))
+                            Text(stringResource(Res.string.cancel))
                         }
                     }
                 )
@@ -1002,7 +1002,7 @@ fun ReaderScreen(
                             onClick = { selectionPanel = ReaderViewModel.SelectionPanel.Open },
                             modifier = Modifier.padding(bottom = 8.dp)
                         ) {
-                            Icon(Icons.Outlined.ExpandLess, contentDescription = stringResource(R.string.selection_show_panel))
+                            Icon(Icons.Outlined.ExpandLess, contentDescription = stringResource(Res.string.selection_show_panel))
                         }
                     } else {
                         ReaderSelectionPanelScreen(
@@ -1228,7 +1228,7 @@ private fun BrightnessIndicatorOverlay(
 @Composable
 private fun PausedOverlay(onResume: () -> Unit) {
     val resume by rememberUpdatedState(onResume)
-    val resumeLabel = stringResource(R.string.reading_paused_summary)
+    val resumeLabel = stringResource(Res.string.reading_paused_summary)
     BackHandler { resume() }
     Box(
         modifier = Modifier
@@ -1271,9 +1271,9 @@ private fun PausedOverlay(onResume: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 32.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(text = stringResource(R.string.reading_paused), style = MaterialTheme.typography.titleLarge)
+                Text(text = stringResource(Res.string.reading_paused), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = stringResource(R.string.reading_paused_summary),
+                    text = stringResource(Res.string.reading_paused_summary),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1330,7 +1330,7 @@ private fun TapZoneHighlightOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = stringResource(R.string.tap_zone_overlay_title),
+                    text = stringResource(Res.string.tap_zone_overlay_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
                     modifier = Modifier.padding(bottom = 12.dp)
@@ -1410,7 +1410,7 @@ private fun TapZoneHighlightOverlay(
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    text = stringResource(R.string.tap_zone_overlay_hint),
+                    text = stringResource(Res.string.tap_zone_overlay_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f * alpha)
                 )

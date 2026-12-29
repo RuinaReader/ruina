@@ -43,20 +43,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 data class AppStatusBarItem(
     val key: String,
     val icon: ImageVector,
-    val textResId: Int,
-    val actionResId: Int? = null
+    val textResId: StringResource,
+    val actionResId: StringResource? = null
 )
 
 object AppStatusBarCoordinator {
@@ -72,14 +73,14 @@ object AppStatusBarCoordinator {
     fun setIncognito(enabled: Boolean) {
         updateItem(
             "incognito",
-            if (enabled) AppStatusBarItem("incognito", Icons.Outlined.VisibilityOff, R.string.incognito_mode) else null
+            if (enabled) AppStatusBarItem("incognito", Icons.Outlined.VisibilityOff, Res.string.incognito_mode) else null
         )
     }
 
     fun setLogging(enabled: Boolean) {
         updateItem(
             "logging",
-            if (enabled) AppStatusBarItem("logging", Icons.Outlined.BugReport, R.string.logging_enabled) else null
+            if (enabled) AppStatusBarItem("logging", Icons.Outlined.BugReport, Res.string.logging_enabled) else null
         )
     }
 }

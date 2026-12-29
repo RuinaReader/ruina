@@ -91,7 +91,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -105,7 +104,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.playback.AudioPlaybackService
 import org.eu.nl.syu.yareader.playback.AudioPlayer
@@ -116,11 +114,14 @@ import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.components.tape.Cassette
 import org.eu.nl.syu.yareader.ui.components.tape.TapeLook
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookTool
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -156,7 +157,7 @@ fun AudioPlayerScreen(bookId: Long, showIncognitoStrip: Boolean, onBack: () -> U
 @Composable
 private fun Chapters(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     ChapterScreen(
-        title = stringResource(R.string.audio_chapters_title),
+        title = stringResource(Res.string.audio_chapters_title),
         subtitle = now.book.title,
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,
@@ -233,12 +234,12 @@ private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters:
         overflow = TextOverflow.Ellipsis
     )
     val place = listOfNotNull(
-        if (now.chapters.size > 1) stringResource(R.string.audio_chapter_of, now.index + 1, now.chapters.size) else null,
+        if (now.chapters.size > 1) stringResource(Res.string.audio_chapter_of, now.index + 1, now.chapters.size) else null,
         // How long it really takes
-        if (left > 0) stringResource(R.string.audio_left, spokenTime(left)) else null
+        if (left > 0) stringResource(Res.string.audio_left, spokenTime(left)) else null
     )
     Text(
-        text = if (now.isFailed) stringResource(R.string.audio_failed) else place.joinToString(" · "),
+        text = if (now.isFailed) stringResource(Res.string.audio_failed) else place.joinToString(" · "),
         modifier = Modifier.padding(top = 4.dp),
         style = MaterialTheme.typography.bodyLarge,
         color = if (now.isFailed) MaterialTheme.colorScheme.error else quiet
@@ -249,8 +250,8 @@ private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters:
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Turn(Icons.Filled.SkipPrevious, R.string.audio_previous) { AudioPlayer.previousChapter() }
-        Turn(Icons.Outlined.Replay10, R.string.audio_back) { AudioPlayer.skip(-AudioPlaybackService.BACK) }
+        Turn(Icons.Filled.SkipPrevious, Res.string.audio_previous) { AudioPlayer.previousChapter() }
+        Turn(Icons.Outlined.Replay10, Res.string.audio_back) { AudioPlayer.skip(-AudioPlaybackService.BACK) }
         Surface(onClick = AudioPlayer::toggle, modifier = Modifier.size(78.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
             Box(contentAlignment = Alignment.Center) {
                 if (now.isWaiting) {
@@ -258,20 +259,20 @@ private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters:
                 } else {
                     Icon(
                         if (now.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(if (now.isPlaying) R.string.audio_pause else R.string.audio_play),
+                        contentDescription = stringResource(if (now.isPlaying) Res.string.audio_pause else Res.string.audio_play),
                         modifier = Modifier.size(42.dp)
                     )
                 }
             }
         }
-        Turn(Icons.Outlined.Forward30, R.string.audio_forward) { AudioPlayer.skip(AudioPlaybackService.FORWARD) }
-        Turn(Icons.Filled.SkipNext, R.string.audio_next, isEnabled = now.index < now.chapters.lastIndex) { AudioPlayer.nextChapter() }
+        Turn(Icons.Outlined.Forward30, Res.string.audio_forward) { AudioPlayer.skip(AudioPlaybackService.FORWARD) }
+        Turn(Icons.Filled.SkipNext, Res.string.audio_next, isEnabled = now.index < now.chapters.lastIndex) { AudioPlayer.nextChapter() }
     }
     Tools(now, speed, onShowChapters)
 }
 
 @Composable
-private fun Turn(icon: ImageVector, label: Int, isEnabled: Boolean = true, onClick: () -> Unit) {
+private fun Turn(icon: ImageVector, label: StringResource, isEnabled: Boolean = true, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = isEnabled, modifier = Modifier.size(56.dp)) {
         Icon(icon, contentDescription = stringResource(label), modifier = Modifier.size(34.dp))
     }
@@ -298,16 +299,16 @@ private fun Tools(now: AudioPlayer.Now, speed: Float, onShowChapters: () -> Unit
                         AudioPlayer.setSleep(choice)
                         drawer = null
                     }
-                    if (sleep != null) FilterChip(selected = false, onClick = { choose(null) }, label = { Text(stringResource(R.string.audio_sleep_off)) })
+                    if (sleep != null) FilterChip(selected = false, onClick = { choose(null) }, label = { Text(stringResource(Res.string.audio_sleep_off)) })
                     FilterChip(
                         selected = sleep == AudioPlayer.Sleep.EndOfChapter, onClick = { choose(AudioPlayer.Sleep.EndOfChapter) },
-                        label = { Text(stringResource(R.string.audio_sleep_chapter)) }
+                        label = { Text(stringResource(Res.string.audio_sleep_chapter)) }
                     )
                     for (minutes in SLEEPS) {
                         FilterChip(
                             selected = false,
                             onClick = { choose(AudioPlayer.Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L)) },
-                            label = { Text(stringResource(R.string.audio_minutes, minutes)) }
+                            label = { Text(stringResource(Res.string.audio_minutes, minutes)) }
                         )
                     }
                 }
@@ -316,10 +317,10 @@ private fun Tools(now: AudioPlayer.Now, speed: Float, onShowChapters: () -> Unit
         }
     }
     Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        BookTool(Icons.Outlined.Speed, stringResource(R.string.audio_speed, speedName(speed)), { drawer = if (drawer == Drawer.Speed) null else Drawer.Speed }, Modifier.weight(1f))
+        BookTool(Icons.Outlined.Speed, stringResource(Res.string.audio_speed, speedName(speed)), { drawer = if (drawer == Drawer.Speed) null else Drawer.Speed }, Modifier.weight(1f))
         BookTool(Icons.Outlined.Bedtime, sleepName(sleep), { drawer = if (drawer == Drawer.Sleep) null else Drawer.Sleep }, Modifier.weight(1f))
         if (now.chapters.size > 1) {
-            BookTool(Icons.AutoMirrored.Outlined.FormatListBulleted, stringResource(R.string.audio_chapters_title), onShowChapters, Modifier.weight(1f))
+            BookTool(Icons.AutoMirrored.Outlined.FormatListBulleted, stringResource(Res.string.audio_chapters_title), onShowChapters, Modifier.weight(1f))
         }
     }
 }
@@ -338,9 +339,9 @@ private fun sleepName(sleep: AudioPlayer.Sleep?): String {
         }
     }
     return when (sleep) {
-        null -> stringResource(R.string.audio_sleep)
-        AudioPlayer.Sleep.EndOfChapter -> stringResource(R.string.audio_sleep_chapter)
-        is AudioPlayer.Sleep.At -> stringResource(R.string.audio_sleep_in, clock(left))
+        null -> stringResource(Res.string.audio_sleep)
+        AudioPlayer.Sleep.EndOfChapter -> stringResource(Res.string.audio_sleep_chapter)
+        is AudioPlayer.Sleep.At -> stringResource(Res.string.audio_sleep_in, clock(left))
     }
 }
 
@@ -355,7 +356,7 @@ private fun TimeScrubber(position: () -> Long, duration: Long, onSeek: (Long) ->
     val shown = (share * length).toLong()
     val ink = MaterialTheme.colorScheme.onSurface
     val ribbonColor = MaterialTheme.colorScheme.primary
-    val label = stringResource(R.string.audio_place)
+    val label = stringResource(Res.string.audio_place)
     Column(modifier = modifier) {
         Spacer(
             modifier = Modifier
@@ -457,12 +458,12 @@ internal fun ListeningBar(onOpenPlayer: (Long) -> Unit) {
                 IconButton(onClick = AudioPlayer::toggle) {
                     Icon(
                         if (now.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(if (now.isPlaying) R.string.audio_pause else R.string.audio_play)
+                        contentDescription = stringResource(if (now.isPlaying) Res.string.audio_pause else Res.string.audio_play)
                     )
                 }
                 if (!now.isPlaying) {
                     IconButton(onClick = { AudioPlayer.stop(context) }) {
-                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.audio_stop))
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.audio_stop))
                     }
                 }
             }

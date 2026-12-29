@@ -42,17 +42,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.backup.ReadingInfoExportOptions
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun ReadingInfoExportScreen(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
@@ -69,19 +69,19 @@ internal fun ReadingInfoExportScreen(viewModel: SettingsViewModel, showIncognito
     LaunchedEffect(Unit) { viewModel.resetReadingInfoExportState() }
 
     val subtitle = when {
-        state.inProgress -> R.string.exporting_reading_info
-        state.success -> R.string.successfully_exported
-        else -> R.string.export_reading_info_summary
+        state.inProgress -> Res.string.exporting_reading_info
+        state.success -> Res.string.successfully_exported
+        else -> Res.string.export_reading_info_summary
     }
     ChapterScreen(
-        title = stringResource(R.string.export_reading_info),
+        title = stringResource(Res.string.export_reading_info),
         subtitle = stringResource(subtitle),
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,
         bar = if (state.inProgress) null else {
             {
                 ChapterActions(
-                    action = stringResource(if (state.success) R.string.done else R.string.export),
+                    action = stringResource(if (state.success) Res.string.done else Res.string.export),
                     onAction = { if (state.success) onBack() else viewModel.exportReadingInfo(destination = destination, options = options) },
                     onCancel = onBack.takeUnless { state.success }
                 )
@@ -93,7 +93,7 @@ internal fun ReadingInfoExportScreen(viewModel: SettingsViewModel, showIncognito
         } else if (state.success) {
             item {
                 Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.export_destination), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.export_destination), style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = state.destinationLabel ?: label,
                         style = MaterialTheme.typography.bodyMedium,
@@ -113,32 +113,32 @@ internal fun ReadingInfoExportScreen(viewModel: SettingsViewModel, showIncognito
                 }
             }
             item {
-                ChapterSection(stringResource(R.string.what_to_export))
+                ChapterSection(stringResource(Res.string.what_to_export))
                 SwitchPreference(
-                    title = stringResource(R.string.export_book_information),
+                    title = stringResource(Res.string.export_book_information),
                     checked = options.bookInformation,
                     onCheckedChange = { options = options.copy(bookInformation = it) }
                 )
                 SwitchPreference(
-                    title = stringResource(R.string.export_reading_history),
+                    title = stringResource(Res.string.export_reading_history),
                     checked = options.readingHistory,
                     onCheckedChange = { options = options.copy(readingHistory = it) }
                 )
                 SwitchPreference(
-                    title = stringResource(R.string.export_app_settings),
+                    title = stringResource(Res.string.export_app_settings),
                     checked = options.appSettings,
                     onCheckedChange = { options = options.copy(appSettings = it) }
                 )
             }
             item {
-                ChapterSection(stringResource(R.string.export_file))
+                ChapterSection(stringResource(Res.string.export_file))
                 ClickablePreference(
-                    title = stringResource(R.string.export_destination),
+                    title = stringResource(Res.string.export_destination),
                     summary = label,
                     onClick = { launcher.launch(viewModel.exportReadingInfoFileName(options.compressionEnabled)) }
                 )
                 SwitchPreference(
-                    title = stringResource(R.string.export_compression),
+                    title = stringResource(Res.string.export_compression),
                     checked = options.compressionEnabled,
                     onCheckedChange = { options = options.copy(compressionEnabled = it) }
                 )
@@ -155,7 +155,7 @@ internal fun ChapterActions(action: String, onAction: () -> Unit, onCancel: (() 
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (onCancel != null) TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        if (onCancel != null) TextButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
         Button(onClick = onAction, enabled = enabled, shape = MaterialTheme.shapes.small) {
             Text(text = action, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.titleMedium)
         }

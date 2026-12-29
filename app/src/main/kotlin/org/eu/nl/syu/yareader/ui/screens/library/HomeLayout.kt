@@ -18,17 +18,17 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import androidx.annotation.StringRes
-import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.StringResource
 
 /** @property isMovable the user can choose its place among the others that are. */
-internal enum class HomePart(val code: String, @StringRes val title: Int, val isMovable: Boolean, val isShownAtFirst: Boolean = true) {
-    CurrentBook("current", R.string.home_current_book, false),
-    Passage("passage", R.string.home_passage, false),
-    SyncStatus("sync", R.string.home_sync_status, false),
-    AlsoOpen("open", R.string.home_also_open, true),
-    ThisWeek("week", R.string.home_this_week, true),
-    NewBooks("new", R.string.home_new_books, true, isShownAtFirst = false)
+internal enum class HomePart(val code: String, val title: StringResource, val isMovable: Boolean, val isShownAtFirst: Boolean = true) {
+    CurrentBook("current", Res.string.home_current_book, false),
+    Passage("passage", Res.string.home_passage, false),
+    SyncStatus("sync", Res.string.home_sync_status, false),
+    AlsoOpen("open", Res.string.home_also_open, true),
+    ThisWeek("week", Res.string.home_this_week, true),
+    NewBooks("new", Res.string.home_new_books, true, isShownAtFirst = false)
 }
 
 /** What stands on Home, and in which order. */

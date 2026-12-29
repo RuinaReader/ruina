@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -57,14 +56,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.components.message
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.startup.OpeningCaption
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import java.io.File
 
 /**
@@ -99,7 +100,7 @@ internal fun ReaderLoadingScreen(state: ReaderViewModel.ReaderLoadingUiState, lo
                     Box(modifier = Modifier.height(32.dp))
                 }
                 val heading = state.title?.ifBlank { null }
-                    ?: if (state.isFailed) File(state.filePath).name.ifEmpty { null } else stringResource(R.string.loading)
+                    ?: if (state.isFailed) File(state.filePath).name.ifEmpty { null } else stringResource(Res.string.loading)
                 heading?.let {
                     Text(
                         text = it,
@@ -133,12 +134,12 @@ private fun LoadingProgress(state: ReaderViewModel.ReaderLoadingUiState) {
     val line = Modifier.padding(top = 28.dp).width(220.dp)
     if (state.indeterminate) LinearProgressIndicator(modifier = line) else LinearProgressIndicator(progress = { progress }, modifier = line)
     // Whoever has to wait wants to know that something is still happening
-    var note by remember { mutableStateOf<Int?>(null) }
+    var note by remember { mutableStateOf<StringResource?>(null) }
     LaunchedEffect(Unit) {
         delay(OpeningCaption.SLOW_AFTER.toLong())
-        note = R.string.book_opening_slow
+        note = Res.string.book_opening_slow
         delay((OpeningCaption.VERY_SLOW_AFTER - OpeningCaption.SLOW_AFTER).toLong())
-        note = R.string.book_opening_very_slow
+        note = Res.string.book_opening_very_slow
     }
     // Keeps its place from the start, so that nothing moves when it appears
     Crossfade(note, modifier = Modifier.padding(top = 18.dp).heightIn(min = 44.dp).semantics { liveRegion = LiveRegionMode.Polite }, label = "note") {
@@ -156,14 +157,14 @@ private fun LoadingFailure(state: ReaderViewModel.ReaderLoadingUiState) {
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val encryption = state.encryption
     Text(
-        text = stringResource(if (encryption == null) R.string.book_opening_failed else R.string.encrypted_book_title),
+        text = stringResource(if (encryption == null) Res.string.book_opening_failed else Res.string.encrypted_book_title),
         modifier = Modifier.padding(top = 28.dp),
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.error,
         textAlign = TextAlign.Center
     )
     Text(
-        text = encryption?.message(LocalContext.current) ?: stringResource(R.string.book_opening_failed_hint),
+        text = encryption?.message(LocalContext.current) ?: stringResource(Res.string.book_opening_failed_hint),
         modifier = Modifier.padding(top = 8.dp),
         style = MaterialTheme.typography.bodyMedium,
         textAlign = TextAlign.Center
@@ -181,6 +182,6 @@ private fun LoadingFailure(state: ReaderViewModel.ReaderLoadingUiState) {
         )
     }
     Button(onClick = { back?.onBackPressed() }, modifier = Modifier.padding(top = 24.dp), shape = MaterialTheme.shapes.small) {
-        Text(stringResource(R.string.back))
+        Text(stringResource(Res.string.back))
     }
 }

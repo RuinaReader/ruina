@@ -61,7 +61,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -72,7 +71,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.effectiveDisplayName
@@ -83,11 +81,13 @@ import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.tape.CASE_RATIO
 import org.eu.nl.syu.yareader.ui.components.tape.Cassette
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookSectionTitle
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 /** The shelf with the cassettes, and on top the one that is heard now. */
@@ -130,7 +130,7 @@ fun AudiobooksScreen(onOpenAudiobook: (Long) -> Unit, onOpenPlayer: (Long) -> Un
                     for ((name, tapes) in shelves) {
                         if (shelves.size > 1 || name != null) {
                             item(key = "shelf $name", span = { GridItemSpan(maxLineSpan) }) {
-                                BookSectionTitle(name ?: stringResource(R.string.audio_single_books), Modifier.padding(top = 14.dp))
+                                BookSectionTitle(name ?: stringResource(Res.string.audio_single_books), Modifier.padding(top = 14.dp))
                             }
                         } else if (current == null) {
                             item(key = "top", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.padding(top = 2.dp)) }
@@ -192,7 +192,7 @@ private fun CurrentTape(book: AudiobookInfo, isWide: Boolean, side: Dp, onOpenPl
                     )
                     if (left > 0) {
                         Text(
-                            text = stringResource(R.string.audio_left, spokenTime(left)),
+                            text = stringResource(Res.string.audio_left, spokenTime(left)),
                             modifier = Modifier.padding(top = 6.dp),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -200,7 +200,7 @@ private fun CurrentTape(book: AudiobookInfo, isWide: Boolean, side: Dp, onOpenPl
                     }
                     Button(onClick = onOpenPlayer, modifier = Modifier.padding(top = 14.dp), shape = MaterialTheme.shapes.small) {
                         Text(
-                            stringResource(if (playing?.isPlaying == true) R.string.audio_show_player else R.string.audio_continue),
+                            stringResource(if (playing?.isPlaying == true) Res.string.audio_show_player else Res.string.audio_continue),
                             style = MaterialTheme.typography.titleMedium, maxLines = 1
                         )
                     }
@@ -263,22 +263,22 @@ private fun NoAudiobooks(isScanning: Boolean, onLookAgain: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Endpaper(BookColors.HOUSE.marble, 2f, strength = .3f, modifier = Modifier.matchParentSize())
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Cassette(null, stringResource(R.string.audio_empty_tape), "", heard = { 0f }, isPlaying = isScanning, modifier = Modifier.width(250.dp))
+            Cassette(null, stringResource(Res.string.audio_empty_tape), "", heard = { 0f }, isPlaying = isScanning, modifier = Modifier.width(250.dp))
             Text(
-                text = stringResource(R.string.audiobooks_empty_title),
+                text = stringResource(Res.string.audiobooks_empty_title),
                 modifier = Modifier.padding(top = 34.dp),
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = stringResource(R.string.audiobooks_empty_message),
+                text = stringResource(Res.string.audiobooks_empty_message),
                 modifier = Modifier.padding(top = 10.dp).widthIn(max = 420.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Button(onClick = onLookAgain, enabled = !isScanning, modifier = Modifier.padding(top = 24.dp), shape = MaterialTheme.shapes.small) {
-                Text(stringResource(if (isScanning) R.string.audio_looking else R.string.audio_look_again), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (isScanning) Res.string.audio_looking else Res.string.audio_look_again), style = MaterialTheme.typography.titleMedium)
             }
         }
     }

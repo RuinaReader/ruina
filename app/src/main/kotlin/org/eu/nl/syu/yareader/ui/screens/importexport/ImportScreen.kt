@@ -53,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -62,7 +61,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import org.eu.nl.syu.yareader.BuildConfig
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.AndroidUtils
@@ -75,12 +73,16 @@ import org.eu.nl.syu.yareader.ui.components.MessageDialog
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.ImportProgressScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
+import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 private val log = SRLog.create("library.import")
 
@@ -99,7 +101,7 @@ fun ImportScreen(
     var permissionsGranted by remember { mutableStateOf(AndroidUtils.checkStoragePermissions(context)) }
     var isImportProgressVisible by remember { mutableStateOf(false) }
     var pendingImportAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var pendingImportTaskNameResId by remember { mutableStateOf<Int?>(null) }
+    var pendingImportTaskNameResId by remember { mutableStateOf<StringResource?>(null) }
 
     val libraryProcessingAccessor = remember { LibraryProcessingAccessor(context) }
 
@@ -131,7 +133,7 @@ fun ImportScreen(
             permissionsGranted = true
         } else {
             permissionsGranted = false
-            MessageDialog(R.string.warning, R.string.cant_read_storage).showDialog(context)
+            MessageDialog(Res.string.warning, Res.string.cant_read_storage).showDialog(context)
         }
     }
 
@@ -141,7 +143,7 @@ fun ImportScreen(
             permissionsGranted = true
         } else {
             permissionsGranted = false
-            MessageDialog(R.string.warning, R.string.cant_read_storage).showDialog(context)
+            MessageDialog(Res.string.warning, Res.string.cant_read_storage).showDialog(context)
         }
     }
 
@@ -172,7 +174,7 @@ fun ImportScreen(
         }
     }
 
-    val startImport = { taskNameResId: Int?, action: () -> Unit ->
+    val startImport = { taskNameResId: StringResource?, action: () -> Unit ->
         ensurePostNotificationsAllowed()
         pendingImportTaskNameResId = taskNameResId
         pendingImportAction = action
@@ -181,7 +183,7 @@ fun ImportScreen(
 
     val fileCopyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { uri -> startImport(R.string.copy_process) {
+            result.data?.data?.let { uri -> startImport(Res.string.copy_process) {
                 libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                     override fun run(binder: LibraryProcessingBinder) {
                         binder.copyFile(uri)
@@ -193,7 +195,7 @@ fun ImportScreen(
 
     val folderCopyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { uri -> startImport(R.string.copy_process) {
+            result.data?.data?.let { uri -> startImport(Res.string.copy_process) {
                 libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                     override fun run(binder: LibraryProcessingBinder) {
                         binder.copyFolder(uri)
@@ -210,7 +212,7 @@ fun ImportScreen(
                 if (absolutePath != null) {
                     val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     context.contentResolver.takePersistableUriPermission(libUri, takeFlags)
-                    startImport(R.string.indexing_process) {
+                    startImport(Res.string.indexing_process) {
                         libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                             override fun run(binder: LibraryProcessingBinder) {
                                 binder.indexFolder(absolutePath)
@@ -218,8 +220,8 @@ fun ImportScreen(
                         })
                     }
                 } else {
-                    val dialog = MessageDialog(R.string.error)
-                    dialog.setMessage(context.getString(R.string.failed_to_convert_document_tree_path_to_absolute_folder_path_, libUri.path))
+                    val dialog = MessageDialog(Res.string.error)
+                    dialog.setMessage(textOf(Res.string.failed_to_convert_document_tree_path_to_absolute_folder_path_, libUri.path.orEmpty()))
                     dialog.setButton(MessageDialog.StandardButtons.Ok)
                     dialog.showDialog(context)
                 }
@@ -229,7 +231,7 @@ fun ImportScreen(
 
     val importFontsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { uri -> startImport(R.string.copy_fonts) {
+            result.data?.data?.let { uri -> startImport(Res.string.copy_fonts) {
                 libraryProcessingAccessor.runWithService(object : LibraryProcessingAccessor.Callback {
                     override fun run(binder: LibraryProcessingBinder) {
                         binder.importFonts(uri)
@@ -246,10 +248,10 @@ fun ImportScreen(
                     val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     context.contentResolver.takePersistableUriPermission(uri, takeFlags)
                     if (settingsViewModel.setupSyncFolder(uri, startSync = false)) {
-                        startImport(R.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) }
+                        startImport(Res.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) }
                     }
                 } else {
-                    MessageDialog(R.string.warning, R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage).showDialog(context)
+                    MessageDialog(Res.string.warning, Res.string.for_this_to_work_you_must_grant_permission_to_access_external_storage).showDialog(context)
                 }
             }
         }
@@ -286,7 +288,7 @@ fun ImportScreen(
         return
     }
     ChapterScreen(
-        title = stringResource(R.string.import_title),
+        title = stringResource(Res.string.import_title),
         onBack = onBack,
         modifier = modifier,
         showIncognitoStrip = showIncognitoStrip
@@ -299,20 +301,20 @@ fun ImportScreen(
                 onAutoImportChanged = { settingsViewModel.setSetting(PropNames.App.SYNC_AUTO_IMPORT, it.toString()) },
                 onRequestPermission = { requestAllFilesAccess() },
                 onSelectFolder = { syncFolderLauncher.launch(openFolderPicker) },
-                onSync = { startImport(R.string.sync_folder) { settingsViewModel.syncNow() } },
-                onForceImport = { startImport(R.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) } }
+                onSync = { startImport(Res.string.sync_folder) { settingsViewModel.syncNow() } },
+                onForceImport = { startImport(Res.string.sync_folder) { settingsViewModel.syncNow(forceImport = true) } }
             )
         }
         item {
-            ChapterSection(stringResource(R.string.import_other_ways))
+            ChapterSection(stringResource(Res.string.import_other_ways))
             ClickablePreference(
-                title = stringResource(R.string.import_copy_folder_title),
-                summary = stringResource(R.string.import_copy_folder_description, intBooksFound),
+                title = stringResource(Res.string.import_copy_folder_title),
+                summary = stringResource(Res.string.import_copy_folder_description, intBooksFound),
                 onClick = { folderCopyLauncher.launch(openFolderPicker) }
             )
             ClickablePreference(
-                title = stringResource(R.string.import_copy_file_title),
-                summary = stringResource(R.string.import_copy_file_description),
+                title = stringResource(Res.string.import_copy_file_title),
+                summary = stringResource(Res.string.import_copy_file_description),
                 onClick = {
                     fileCopyLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         type = "*/*"
@@ -322,19 +324,19 @@ fun ImportScreen(
             )
             if (BuildConfig.ENABLE_INT_FM) {
                 ClickablePreference(
-                    title = stringResource(R.string.import_link_folder_title),
+                    title = stringResource(Res.string.import_link_folder_title),
                     summary = stringResource(
-                        if (permissionsGranted) R.string.import_link_folder_description else R.string.import_permission_needed
+                        if (permissionsGranted) Res.string.import_link_folder_description else Res.string.import_permission_needed
                     ),
                     onClick = { if (permissionsGranted) folderLinkLauncher.launch(openFolderPicker) else requestAllFilesAccess() }
                 )
             }
         }
         item {
-            ChapterSection(stringResource(R.string.import_fonts_title))
+            ChapterSection(stringResource(Res.string.import_fonts_title))
             ClickablePreference(
-                title = stringResource(R.string.import_fonts_action_title),
-                summary = stringResource(R.string.import_fonts_action_description, intFontsFound),
+                title = stringResource(Res.string.import_fonts_action_title),
+                summary = stringResource(Res.string.import_fonts_action_description, intFontsFound),
                 onClick = { importFontsLauncher.launch(openFolderPicker) }
             )
         }
@@ -356,8 +358,8 @@ private fun SyncFolder(
     Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             text = stringResource(
-                if (isPermissionGranted) R.string.import_sync_folder_description
-                else R.string.for_this_to_work_you_must_grant_permission_to_access_external_storage
+                if (isPermissionGranted) Res.string.import_sync_folder_description
+                else Res.string.for_this_to_work_you_must_grant_permission_to_access_external_storage
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -367,7 +369,7 @@ private fun SyncFolder(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.small)
-                    .clickable(onClickLabel = stringResource(R.string.change_folder), onClick = onSelectFolder)
+                    .clickable(onClickLabel = stringResource(Res.string.change_folder), onClick = onSelectFolder)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .padding(horizontal = 18.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -383,16 +385,16 @@ private fun SyncFolder(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = stringResource(R.string.import_change),
+                    text = stringResource(Res.string.import_change),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
         }
         val (label, action) = when {
-            !isPermissionGranted -> R.string.request_permissions to onRequestPermission
-            folderName == null -> R.string.select_sync_folder to onSelectFolder
-            else -> R.string.import_look_for_books to onSync
+            !isPermissionGranted -> Res.string.request_permissions to onRequestPermission
+            folderName == null -> Res.string.select_sync_folder to onSelectFolder
+            else -> Res.string.import_look_for_books to onSync
         }
         Button(onClick = action, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = MaterialTheme.shapes.small) {
             Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
@@ -400,14 +402,14 @@ private fun SyncFolder(
     }
     if (isPermissionGranted && folderName != null) {
         SwitchPreference(
-            title = stringResource(R.string.auto_import_on_start),
-            summary = stringResource(R.string.import_auto_summary),
+            title = stringResource(Res.string.auto_import_on_start),
+            summary = stringResource(Res.string.import_auto_summary),
             checked = isAutoImportEnabled,
             onCheckedChange = onAutoImportChanged
         )
         ClickablePreference(
-            title = stringResource(R.string.import_read_again),
-            summary = stringResource(R.string.import_read_again_summary),
+            title = stringResource(Res.string.import_read_again),
+            summary = stringResource(Res.string.import_read_again_summary),
             onClick = onForceImport
         )
     }

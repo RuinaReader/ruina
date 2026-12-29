@@ -19,10 +19,11 @@
 package org.eu.nl.syu.yareader.ui.screens.settings
 
 import android.os.Build
-import androidx.annotation.StringRes
 import androidx.annotation.StyleRes
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.StringResource
 
 // What the settings are called on the screen, and which of them this device can do
 
@@ -39,59 +40,53 @@ val SUPPORTED_THEME_COLORS = listOfNotNull(
     SettingsManager.ThemeColor.CUSTOM
 )
 
-@get:StringRes
-val SettingsManager.Lang.nameResId: Int
+val SettingsManager.Lang.nameResId: StringResource
     get() = when (this) {
-        SettingsManager.Lang.SYSTEM -> R.string.as_in_the_system
-        SettingsManager.Lang.EN -> R.string.options_app_locale_en
-        SettingsManager.Lang.RU -> R.string.options_app_locale_ru
+        SettingsManager.Lang.SYSTEM -> Res.string.as_in_the_system
+        SettingsManager.Lang.EN -> Res.string.options_app_locale_en
+        SettingsManager.Lang.RU -> Res.string.options_app_locale_ru
     }
 
-@get:StringRes
-val SettingsManager.Theme.nameResId: Int
+val SettingsManager.Theme.nameResId: StringResource
     get() = when (this) {
-        SettingsManager.Theme.DAYNIGHT -> R.string.options_app_ui_theme_day_night
-        SettingsManager.Theme.LIGHT -> R.string.options_app_ui_theme_light
-        SettingsManager.Theme.DARK -> R.string.options_app_ui_theme_dark
+        SettingsManager.Theme.DAYNIGHT -> Res.string.options_app_ui_theme_day_night
+        SettingsManager.Theme.LIGHT -> Res.string.options_app_ui_theme_light
+        SettingsManager.Theme.DARK -> Res.string.options_app_ui_theme_dark
     }
 
-@get:StringRes
-val SettingsManager.ThemeColor.nameResId: Int
+val SettingsManager.ThemeColor.nameResId: StringResource
     get() = when (this) {
-        SettingsManager.ThemeColor.BOOK -> R.string.book_colors
-        SettingsManager.ThemeColor.DYNAMIC -> R.string.dynamic_colors
-        SettingsManager.ThemeColor.DEFAULT -> R.string.default_colors
-        SettingsManager.ThemeColor.CUSTOM -> R.string.custom_colors
+        SettingsManager.ThemeColor.BOOK -> Res.string.book_colors
+        SettingsManager.ThemeColor.DYNAMIC -> Res.string.dynamic_colors
+        SettingsManager.ThemeColor.DEFAULT -> Res.string.default_colors
+        SettingsManager.ThemeColor.CUSTOM -> Res.string.custom_colors
     }
 
-@get:StringRes
-val SettingsManager.OpeningAnimation.nameResId: Int
+val SettingsManager.OpeningAnimation.nameResId: StringResource
     get() = when (this) {
-        SettingsManager.OpeningAnimation.ALL -> R.string.opening_animation_all
-        SettingsManager.OpeningAnimation.BOOKS -> R.string.opening_animation_books
-        SettingsManager.OpeningAnimation.OFF -> R.string.opening_animation_off
+        SettingsManager.OpeningAnimation.ALL -> Res.string.opening_animation_all
+        SettingsManager.OpeningAnimation.BOOKS -> Res.string.opening_animation_books
+        SettingsManager.OpeningAnimation.OFF -> Res.string.opening_animation_off
     }
 
-@get:StringRes
-val SettingsManager.LoggingLevel.nameResId: Int
+val SettingsManager.LoggingLevel.nameResId: StringResource
     get() = when (this) {
-        SettingsManager.LoggingLevel.OFF -> R.string.logging_level_off
-        SettingsManager.LoggingLevel.ERROR -> R.string.logging_level_error
-        SettingsManager.LoggingLevel.WARN -> R.string.logging_level_warn
-        SettingsManager.LoggingLevel.INFO -> R.string.logging_level_info
-        SettingsManager.LoggingLevel.DEBUG -> R.string.logging_level_debug
-        SettingsManager.LoggingLevel.VERBOSE -> R.string.logging_level_verbose
+        SettingsManager.LoggingLevel.OFF -> Res.string.logging_level_off
+        SettingsManager.LoggingLevel.ERROR -> Res.string.logging_level_error
+        SettingsManager.LoggingLevel.WARN -> Res.string.logging_level_warn
+        SettingsManager.LoggingLevel.INFO -> Res.string.logging_level_info
+        SettingsManager.LoggingLevel.DEBUG -> Res.string.logging_level_debug
+        SettingsManager.LoggingLevel.VERBOSE -> Res.string.logging_level_verbose
     }
 
-@get:StringRes
-val SettingsManager.ScreenOrientation.nameResId: Int
+val SettingsManager.ScreenOrientation.nameResId: StringResource
     get() = when (this) {
-        SettingsManager.ScreenOrientation.PORTRAIT -> R.string.portrait
-        SettingsManager.ScreenOrientation.LANDSCAPE -> R.string.landscape
-        SettingsManager.ScreenOrientation.PORTRAIT_REVERSE -> R.string.reverse_portrait
-        SettingsManager.ScreenOrientation.LANDSCAPE_REVERSE -> R.string.reverse_landscape
-        SettingsManager.ScreenOrientation.SENSOR -> R.string.by_sensor
-        SettingsManager.ScreenOrientation.SYSTEM_SENSOR -> R.string.by_system
+        SettingsManager.ScreenOrientation.PORTRAIT -> Res.string.portrait
+        SettingsManager.ScreenOrientation.LANDSCAPE -> Res.string.landscape
+        SettingsManager.ScreenOrientation.PORTRAIT_REVERSE -> Res.string.reverse_portrait
+        SettingsManager.ScreenOrientation.LANDSCAPE_REVERSE -> Res.string.reverse_landscape
+        SettingsManager.ScreenOrientation.SENSOR -> Res.string.by_sensor
+        SettingsManager.ScreenOrientation.SYSTEM_SENSOR -> Res.string.by_system
     }
 
 @get:StyleRes

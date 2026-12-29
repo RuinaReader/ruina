@@ -44,7 +44,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -55,8 +54,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -80,7 +80,7 @@ fun ReaderTocSheet(
     LaunchedEffect(progress) { reach.animateTo(progress ?: 0f, spring(dampingRatio = .8f, stiffness = Spring.StiffnessLow)) }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = stringResource(R.string.action_toc),
+            text = stringResource(Res.string.action_toc),
             modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = 10.dp),
             style = MaterialTheme.typography.headlineSmall,
             fontFamily = Literata,
@@ -89,7 +89,7 @@ fun ReaderTocSheet(
         LazyColumn(state = list, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
             itemsIndexed(entries, contentType = { index, _ -> if (index == current) "current" else "chapter" }) { index, entry ->
                 val isCurrent = index == current
-                val progressText = progress?.let { stringResource(R.string.toc_chapter_progress, (it * 100).roundToInt()) }
+                val progressText = progress?.let { stringResource(Res.string.toc_chapter_progress, (it * 100).roundToInt()) }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

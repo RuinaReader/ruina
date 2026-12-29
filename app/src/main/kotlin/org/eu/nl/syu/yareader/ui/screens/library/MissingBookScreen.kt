@@ -74,8 +74,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -86,7 +84,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.library.FileState
@@ -101,9 +98,13 @@ import org.eu.nl.syu.yareader.ui.components.book.rememberBookLook
 import org.eu.nl.syu.yareader.ui.components.book.rememberLockMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.rememberStorageAccessRequest
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Serializable
 data class MissingBookRoute(val filePath: String, val bookId: Long? = null)
@@ -193,7 +194,7 @@ private fun WhatNow(
 ) {
     var isForgetting by rememberSaveable { mutableStateOf(false) }
     ChapterScreen(
-        title = stringResource(if (isFound) R.string.missing_book_found_title else R.string.missing_book_title),
+        title = stringResource(if (isFound) Res.string.missing_book_found_title else Res.string.missing_book_title),
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,
         marble = look?.colors?.marble,
@@ -203,10 +204,10 @@ private fun WhatNow(
             MissingBook(
                 book, look, isFound,
                 message = when {
-                    isFound -> stringResource(R.string.missing_book_found_message)
-                    search == FolderSearch.NotThere && folderName != null -> stringResource(R.string.missing_book_not_in_folder, folderName)
-                    search == FolderSearch.Failed && folderName != null -> stringResource(R.string.missing_book_search_failed, folderName)
-                    else -> stringResource(R.string.missing_book_message)
+                    isFound -> stringResource(Res.string.missing_book_found_message)
+                    search == FolderSearch.NotThere && folderName != null -> stringResource(Res.string.missing_book_not_in_folder, folderName)
+                    search == FolderSearch.Failed && folderName != null -> stringResource(Res.string.missing_book_search_failed, folderName)
+                    else -> stringResource(Res.string.missing_book_message)
                 }
             )
         }
@@ -216,11 +217,11 @@ private fun WhatNow(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (isFound) {
-                    Option(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.home_continue_reading), null, isMain = true, onClick = onOpenBook)
+                    Option(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.home_continue_reading), null, isMain = true, onClick = onOpenBook)
                     return@Column
                 }
                 Text(
-                    text = stringResource(R.string.missing_book_question),
+                    text = stringResource(Res.string.missing_book_question),
                     modifier = Modifier.padding(bottom = 4.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
@@ -230,12 +231,12 @@ private fun WhatNow(
                     Option(
                         icon = Icons.Outlined.Search,
                         title = when (search) {
-                            FolderSearch.NotDone -> stringResource(R.string.missing_book_search_folder)
-                            FolderSearch.Running -> stringResource(R.string.missing_book_searching, folderName)
-                            else -> stringResource(R.string.missing_book_search_again)
+                            FolderSearch.NotDone -> stringResource(Res.string.missing_book_search_folder)
+                            FolderSearch.Running -> stringResource(Res.string.missing_book_searching, folderName)
+                            else -> stringResource(Res.string.missing_book_search_again)
                         },
                         text = stringResource(
-                            if (search == FolderSearch.NotThere) R.string.missing_book_search_again_summary else R.string.missing_book_search_folder_summary,
+                            if (search == FolderSearch.NotThere) Res.string.missing_book_search_again_summary else Res.string.missing_book_search_folder_summary,
                             folderName
                         ),
                         isMain = search == FolderSearch.NotDone || isRunning,
@@ -246,18 +247,18 @@ private fun WhatNow(
                 // What is the next best thing once the folder has been searched
                 if (folderName == null || search == FolderSearch.NotThere || search == FolderSearch.Failed) {
                     Option(
-                        Icons.Outlined.FileOpen, stringResource(R.string.missing_book_add), stringResource(R.string.missing_book_add_summary),
+                        Icons.Outlined.FileOpen, stringResource(Res.string.missing_book_add), stringResource(Res.string.missing_book_add_summary),
                         opensPage = true, onClick = onAddFile
                     )
                 }
                 if (hasCopies) {
                     Option(
-                        Icons.Outlined.SwapHoriz, stringResource(R.string.missing_book_copy), stringResource(R.string.missing_book_copy_summary),
+                        Icons.Outlined.SwapHoriz, stringResource(Res.string.missing_book_copy), stringResource(Res.string.missing_book_copy_summary),
                         opensPage = true, onClick = onChooseCopy
                     )
                 }
                 Option(
-                    Icons.Outlined.Delete, stringResource(R.string.missing_book_forget), stringResource(R.string.missing_book_forget_summary),
+                    Icons.Outlined.Delete, stringResource(Res.string.missing_book_forget), stringResource(Res.string.missing_book_forget_summary),
                     onClick = { isForgetting = true }
                 )
             }
@@ -267,15 +268,15 @@ private fun WhatNow(
     if (isForgetting) {
         AlertDialog(
             onDismissRequest = { isForgetting = false },
-            title = { Text(stringResource(R.string.missing_book_forget_question)) },
-            text = { Text(stringResource(R.string.missing_book_forget_summary)) },
+            title = { Text(stringResource(Res.string.missing_book_forget_question)) },
+            text = { Text(stringResource(Res.string.missing_book_forget_summary)) },
             confirmButton = {
                 TextButton(onClick = {
                     isForgetting = false
                     onForgetBook()
-                }) { Text(stringResource(R.string.missing_book_forget_action), color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.missing_book_forget_action), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { isForgetting = false }) { Text(stringResource(R.string.cancel)) } }
+            dismissButton = { TextButton(onClick = { isForgetting = false }) { Text(stringResource(Res.string.cancel)) } }
         )
     }
 }
@@ -307,7 +308,7 @@ private fun OutOfReach(
     val requestAccess = rememberStorageAccessRequest(onLookAgain)
 
     ChapterScreen(
-        title = stringResource(R.string.book_out_of_reach_title),
+        title = stringResource(Res.string.book_out_of_reach_title),
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,
         marble = look?.colors?.marble,
@@ -317,10 +318,10 @@ private fun OutOfReach(
             MissingBook(
                 book, look, isFound = true,
                 message = when {
-                    needsPermission -> stringResource(R.string.book_out_of_reach_permission)
-                    !isInFolder -> stringResource(R.string.book_out_of_reach_message)
-                    folderName == null -> stringResource(R.string.book_out_of_reach_no_folder)
-                    else -> stringResource(R.string.book_out_of_reach_folder, folderName)
+                    needsPermission -> stringResource(Res.string.book_out_of_reach_permission)
+                    !isInFolder -> stringResource(Res.string.book_out_of_reach_message)
+                    folderName == null -> stringResource(Res.string.book_out_of_reach_no_folder)
+                    else -> stringResource(Res.string.book_out_of_reach_folder, folderName)
                 }
             )
         }
@@ -330,22 +331,22 @@ private fun OutOfReach(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (needsPermission) {
-                    Option(Icons.Outlined.LockOpen, stringResource(R.string.book_out_of_reach_allow), null, isMain = true, onClick = requestAccess)
+                    Option(Icons.Outlined.LockOpen, stringResource(Res.string.book_out_of_reach_allow), null, isMain = true, onClick = requestAccess)
                 } else if (!isInFolder || folderName != null) {
                     Option(
-                        Icons.Outlined.Refresh, stringResource(R.string.startup_retry), stringResource(R.string.book_out_of_reach_retry_summary),
+                        Icons.Outlined.Refresh, stringResource(Res.string.startup_retry), stringResource(Res.string.book_out_of_reach_retry_summary),
                         isMain = true, onClick = onLookAgain
                     )
                 }
                 if (isInFolder) {
                     Option(
-                        Icons.Outlined.FolderOpen, stringResource(R.string.book_out_of_reach_choose), stringResource(R.string.book_out_of_reach_choose_summary),
+                        Icons.Outlined.FolderOpen, stringResource(Res.string.book_out_of_reach_choose), stringResource(Res.string.book_out_of_reach_choose_summary),
                         isMain = folderName == null, isRunning = isChoosing, onClick = { folders.launch(null) }
                     )
                 }
                 Option(
-                    Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.book_out_of_reach_missing),
-                    stringResource(R.string.book_out_of_reach_missing_summary), opensPage = true, onClick = onTreatAsMissing
+                    Icons.AutoMirrored.Outlined.HelpOutline, stringResource(Res.string.book_out_of_reach_missing),
+                    stringResource(Res.string.book_out_of_reach_missing_summary), opensPage = true, onClick = onTreatAsMissing
                 )
             }
         }
@@ -415,27 +416,27 @@ private fun ChooseCopy(
     LaunchedEffect(isSearching) { if (isSearching) list.animateScrollToItem(SEARCH_ITEM, -searchTop) }
 
     ChapterScreen(
-        title = stringResource(R.string.missing_book_choose_title),
-        subtitle = stringResource(R.string.missing_book_choose_message, book.name()),
+        title = stringResource(Res.string.missing_book_choose_title),
+        subtitle = stringResource(Res.string.missing_book_choose_message, book.name()),
         state = list,
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,
         marble = look?.colors?.marble,
         seed = look?.colors?.seed ?: 0f,
         bar = if (chosen == null) null else {
-            { Ending(stringResource(R.string.missing_book_moves, chosen.name()), stringResource(R.string.missing_book_use)) { onUseBook(chosen) } }
+            { Ending(stringResource(Res.string.missing_book_moves, chosen.name()), stringResource(Res.string.missing_book_use)) { onUseBook(chosen) } }
         }
     ) {
         item(key = "search") {
             SearchField(
-                query, stringResource(R.string.missing_book_search), { query = it },
+                query, stringResource(Res.string.missing_book_search), { query = it },
                 Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 8.dp).onFocusChanged { isSearching = it.isFocused }
             )
         }
         if (matches.isEmpty) {
             item {
                 Text(
-                    text = stringResource(R.string.missing_book_no_match),
+                    text = stringResource(Res.string.missing_book_no_match),
                     modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -443,9 +444,9 @@ private fun ChooseCopy(
             }
         }
         val choose = { copy: BookInfo -> chosenId = copy.id.takeIf { it != chosenId } }
-        replacements(R.string.missing_book_likely, matches.likely, covers, chosenId, choose)
+        replacements(Res.string.missing_book_likely, matches.likely, covers, chosenId, choose)
         // On its own the list needs no name
-        replacements(R.string.missing_book_others.takeIf { matches.likely.isNotEmpty() }, matches.others, covers, chosenId, choose)
+        replacements(Res.string.missing_book_others.takeIf { matches.likely.isNotEmpty() }, matches.others, covers, chosenId, choose)
         // A short list must not pull the field down again
         if (isSearching || query.isNotEmpty()) item(key = "room") { Spacer(Modifier.fillParentMaxHeight(.8f)) }
     }
@@ -464,8 +465,8 @@ private fun MissingBook(book: BookInfo, look: BookLook?, isFound: Boolean, messa
                 if (authors.isNotEmpty()) Text(text = authors, style = MaterialTheme.typography.bodyLarge, color = quiet, maxLines = 2)
                 val place = book.lastPosition?.posText?.split('/')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 }
                 val kept = listOfNotNull(
-                    place?.let { stringResource(R.string.home_page_of, it[0], it[1]) },
-                    book.bookmarkCount.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.missing_book_bookmarks, it, it) }
+                    place?.let { stringResource(Res.string.home_page_of, it[0], it[1]) },
+                    book.bookmarkCount.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.missing_book_bookmarks, it, it) }
                 )
                 if (kept.isNotEmpty()) Text(text = kept.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = quiet)
             }
@@ -479,7 +480,7 @@ private fun MissingBook(book: BookInfo, look: BookLook?, isFound: Boolean, messa
 }
 
 private fun LazyListScope.replacements(
-    title: Int?,
+    title: StringResource?,
     books: List<BookInfo>,
     covers: BookCoverManager?,
     chosenId: Long?,
@@ -549,7 +550,7 @@ private fun Ending(text: String, action: String, onAction: () -> Unit) {
 }
 
 @Composable
-private fun BookInfo.name(): String = title?.ifBlank { null } ?: fileInfo.fileName ?: stringResource(R.string.untitled)
+private fun BookInfo.name(): String = title?.ifBlank { null } ?: fileInfo.fileName ?: stringResource(Res.string.untitled)
 
 private val COVER_WIDTH = 104.dp
 

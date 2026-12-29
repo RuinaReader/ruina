@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -52,7 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
@@ -65,10 +63,12 @@ import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.rememberListReorder
 import org.eu.nl.syu.yareader.ui.components.reorderable
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ChapterOrderScreen(bookId: Long, showIncognitoStrip: Boolean, onBack: () -> Unit) {
@@ -119,28 +119,28 @@ private fun OrderChapters(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
     if (asksToSave) {
         AlertDialog(
             onDismissRequest = { asksToSave = false },
-            title = { Text(stringResource(R.string.book_edit_unsaved_title)) },
-            text = { Text(stringResource(R.string.audio_order_unsaved)) },
+            title = { Text(stringResource(Res.string.book_edit_unsaved_title)) },
+            text = { Text(stringResource(Res.string.audio_order_unsaved)) },
             confirmButton = {
                 TextButton(onClick = {
                     asksToSave = false
                     save()
-                }) { Text(stringResource(R.string.save)) }
+                }) { Text(stringResource(Res.string.save)) }
             },
-            dismissButton = { TextButton(onClick = onBack) { Text(stringResource(R.string.discard_changes)) } }
+            dismissButton = { TextButton(onClick = onBack) { Text(stringResource(Res.string.discard_changes)) } }
         )
     }
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
         ChapterScreen(
-            title = stringResource(R.string.audiobooks_chapter_order),
-            subtitle = stringResource(R.string.audio_order_hint),
+            title = stringResource(Res.string.audiobooks_chapter_order),
+            subtitle = stringResource(Res.string.audio_order_hint),
             onBack = ::leave,
             showIncognitoStrip = showIncognitoStrip,
             marble = look?.colors?.marble,
             seed = look?.colors?.seed ?: 0f,
             state = list,
             bar = if (!isChanged) null else {
-                { ChapterActions(stringResource(R.string.save), onAction = ::save, onCancel = ::leave) }
+                { ChapterActions(stringResource(Res.string.save), onAction = ::save, onCancel = ::leave) }
             }
         ) {
             itemsIndexed(chapters, key = { _, it -> it.uri }, contentType = { _, _ -> CHAPTER }) { index, chapter ->
@@ -158,8 +158,8 @@ private fun OrderRow(
     modifier: Modifier,
     onMove: (Int) -> Unit
 ) {
-    val up = stringResource(R.string.audio_move_up)
-    val down = stringResource(R.string.audio_move_down)
+    val up = stringResource(Res.string.audio_move_up)
+    val down = stringResource(Res.string.audio_move_down)
     Row(
         modifier = modifier
             .fillMaxWidth()

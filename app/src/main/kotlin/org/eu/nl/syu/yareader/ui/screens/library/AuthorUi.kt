@@ -38,9 +38,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 /** The authors of a book. While a name is typed, those of the other books are offered. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -60,11 +60,11 @@ internal fun AuthorEditor(authors: Set<String>, availableAuthors: Set<String>, o
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         EditField(
-            label = stringResource(R.string.add_author),
+            label = stringResource(Res.string.add_author),
             value = name,
             onValueChange = { name = it },
             trailing = if (name.isBlank()) null else {
-                { IconButton(onClick = { add(name) }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add)) } }
+                { IconButton(onClick = { add(name) }) { Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.add)) } }
             }
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -75,7 +75,7 @@ internal fun AuthorEditor(authors: Set<String>, availableAuthors: Set<String>, o
                     onClick = { onAuthorsChanged(authors - author) },
                     label = { Text(author) },
                     trailingIcon = {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.delete), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.delete), modifier = Modifier.size(18.dp))
                     }
                 )
             }

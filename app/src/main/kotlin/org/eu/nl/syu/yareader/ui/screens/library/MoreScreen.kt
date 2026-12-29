@@ -55,7 +55,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,9 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.LocalAppIcon
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.RuinaBanner
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.stringResource
 
 /** The last tab. It looks like the inside of a cover, where the owner of a book glues their bookplate. */
 @Composable
@@ -90,20 +90,20 @@ internal fun MoreScreen(
         ) {
             Icon(Icons.Outlined.VisibilityOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = stringResource(R.string.incognito_mode), style = MaterialTheme.typography.titleMedium)
+                Text(text = stringResource(Res.string.incognito_mode), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = stringResource(R.string.incognito_mode_summary),
+                    text = stringResource(Res.string.incognito_mode_summary),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Switch(checked = incognitoMode, onCheckedChange = null)
         }
-        MoreRow(stringResource(R.string.action_bookmarks), Icons.Outlined.BookmarkBorder, onShowBookmarks)
-        MoreRow(stringResource(R.string.reading_history), Icons.Outlined.History, onShowHistory)
-        MoreRow(stringResource(R.string.action_settings), Icons.Outlined.Settings, onShowSettings)
-        MoreRow(stringResource(R.string.title_activity_about), Icons.Outlined.Info, onShowAbout)
-        if (BuildConfig.DEBUG) MoreRow(stringResource(R.string.title_debug), Icons.Outlined.BugReport, onShowDebug)
+        MoreRow(stringResource(Res.string.action_bookmarks), Icons.Outlined.BookmarkBorder, onShowBookmarks)
+        MoreRow(stringResource(Res.string.reading_history), Icons.Outlined.History, onShowHistory)
+        MoreRow(stringResource(Res.string.action_settings), Icons.Outlined.Settings, onShowSettings)
+        MoreRow(stringResource(Res.string.title_activity_about), Icons.Outlined.Info, onShowAbout)
+        if (BuildConfig.DEBUG) MoreRow(stringResource(Res.string.title_debug), Icons.Outlined.BugReport, onShowDebug)
     }
 }
 
@@ -130,7 +130,7 @@ internal fun Bookplate(modifier: Modifier = Modifier) {
             Image(painterResource(icon.mark), contentDescription = null, modifier = Modifier.requiredSize(188.dp))
         }
         Text(
-            text = stringResource(R.string.app_name),
+            text = stringResource(Res.string.app_name),
             color = ink,
             style = TextStyle(fontFamily = Literata, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
         )

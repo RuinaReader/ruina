@@ -40,6 +40,8 @@ import org.eu.nl.syu.yareader.MainActivity
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudioMediaIdCodec
 import org.eu.nl.syu.yareader.audio.AudiobookProgress
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
 
 /** Plays audiobooks, also while the app is not on the screen, and remembers the place. */
 class AudioPlaybackService : MediaSessionService() {
@@ -70,9 +72,9 @@ class AudioPlaybackService : MediaSessionService() {
             .setMediaButtonPreferences(
                 listOf(
                     CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10).setPlayerCommand(Player.COMMAND_SEEK_BACK)
-                        .setDisplayName(getString(org.eu.nl.syu.yareader.R.string.audio_back)).build(),
+                        .setDisplayName(textOf(Res.string.audio_back)).build(),
                     CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-                        .setDisplayName(getString(org.eu.nl.syu.yareader.R.string.audio_forward)).build()
+                        .setDisplayName(textOf(Res.string.audio_forward)).build()
                 )
             )
             .build()

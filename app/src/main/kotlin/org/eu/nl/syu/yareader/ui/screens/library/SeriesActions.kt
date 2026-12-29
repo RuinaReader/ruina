@@ -25,7 +25,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -92,8 +91,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -109,7 +106,6 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.naturalCompare
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.image.PictureFrame
@@ -124,14 +120,19 @@ import org.eu.nl.syu.yareader.ui.components.ChoiceBlock
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
 import org.eu.nl.syu.yareader.ui.components.book.rememberSeriesPicture
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** What can be done with a whole series. */
-internal enum class SeriesAction(@param:StringRes val label: Int, val icon: ImageVector) {
-    Rename(R.string.series_rename, Icons.Outlined.Edit),
-    ChangeIcon(R.string.series_icon, Icons.Outlined.Image),
-    Disband(R.string.series_disband, Icons.Outlined.LinkOff),
-    Delete(R.string.delete, Icons.Outlined.Delete)
+internal enum class SeriesAction(val label: StringResource, val icon: ImageVector) {
+    Rename(Res.string.series_rename, Icons.Outlined.Edit),
+    ChangeIcon(Res.string.series_icon, Icons.Outlined.Image),
+    Disband(Res.string.series_disband, Icons.Outlined.LinkOff),
+    Delete(Res.string.delete, Icons.Outlined.Delete)
 }
 
 /** The actions next to each other, for a bar. */
@@ -188,7 +189,7 @@ internal fun SeriesActionDialogs(
 
     fun finish(isDone: Boolean, name: String?) {
         if (isDone) onDone(name) else {
-            Toast.makeText(context, R.string.series_change_failed, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, textOf(Res.string.series_change_failed), Toast.LENGTH_LONG).show()
             onDismiss()
         }
     }
@@ -202,13 +203,13 @@ internal fun SeriesActionDialogs(
     when (action) {
         null -> Unit
         SeriesAction.Rename -> SeriesNameDialog(
-            title = stringResource(R.string.series_rename_title),
+            title = stringResource(Res.string.series_rename_title),
             suggested = seriesName,
             current = seriesName,
-            confirm = stringResource(R.string.save),
-            takenTitle = stringResource(R.string.series_merge_title),
-            takenMessage = { stringResource(R.string.series_merge_message, it, seriesName) },
-            takenConfirm = stringResource(R.string.series_merge),
+            confirm = stringResource(Res.string.save),
+            takenTitle = stringResource(Res.string.series_merge_title),
+            takenMessage = { stringResource(Res.string.series_merge_message, it, seriesName) },
+            takenConfirm = stringResource(Res.string.series_merge),
             isTaken = { it in library },
             onDismiss = onDismiss,
             onAccept = { newName, _ -> viewModel.renameSeries(seriesName, newName) { finish(it, newName) } }
@@ -236,9 +237,9 @@ internal fun SeriesActionDialogs(
             }
         }
         SeriesAction.Disband -> ConfirmDialog(
-            title = stringResource(R.string.series_disband_title, seriesName),
-            text = stringResource(R.string.series_disband_message),
-            confirm = stringResource(R.string.series_disband),
+            title = stringResource(Res.string.series_disband_title, seriesName),
+            text = stringResource(Res.string.series_disband_message),
+            confirm = stringResource(Res.string.series_disband),
             onDismiss = onDismiss,
             onConfirm = { viewModel.disbandSeries(seriesName) { finish(it, null) } }
         )
@@ -265,22 +266,22 @@ private fun DeleteSeriesDialog(
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.series_delete_title, seriesName)) },
-        text = { Text(pluralStringResource(R.plurals.series_delete_message, bookCount, bookCount)) },
+        title = { Text(stringResource(Res.string.series_delete_title, seriesName)) },
+        text = { Text(pluralStringResource(Res.plurals.series_delete_message, bookCount, bookCount)) },
         confirmButton = {
             ChoiceBlock(
-                Choice(stringResource(R.string.series_delete_disband), colors.primary, colors.onPrimary, !isDecided) {
+                Choice(stringResource(Res.string.series_delete_disband), colors.primary, colors.onPrimary, !isDecided) {
                     isDecided = true
                     onDisband()
                 },
                 Choice(
-                    pluralStringResource(R.plurals.series_delete_books, bookCount, bookCount),
+                    pluralStringResource(Res.plurals.series_delete_books, bookCount, bookCount),
                     colors.errorContainer, colors.onErrorContainer, !isDecided && bookCount > 0
                 ) {
                     isDecided = true
                     onDelete()
                 },
-                Choice(stringResource(R.string.cancel), colors.onSurface.copy(alpha = .12f), colors.onSurface, onClick = onDismiss)
+                Choice(stringResource(Res.string.cancel), colors.onSurface.copy(alpha = .12f), colors.onSurface, onClick = onDismiss)
             )
         }
     )
@@ -305,7 +306,7 @@ private fun ConfirmDialog(
                 }
             ) { Text(confirm) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
     )
 }
 
@@ -365,14 +366,14 @@ private fun SeriesNameDialog(
                 value = text,
                 onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                label = { Text(stringResource(R.string.audiobooks_series_name)) },
+                label = { Text(stringResource(Res.string.audiobooks_series_name)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { accept() })
             )
         },
         confirmButton = { TextButton(onClick = { accept() }, enabled = isReady) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
     )
 }
 
@@ -386,25 +387,25 @@ internal fun NewSeriesDialog(books: List<BookInfo>, viewModel: LibraryViewModel,
 
     fun finish(isDone: Boolean, message: String) {
         Toast.makeText(
-            context, if (isDone) message else context.getString(R.string.series_change_failed), if (isDone) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+            context, if (isDone) message else textOf(Res.string.series_change_failed), if (isDone) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
         ).show()
         if (isDone) onDone() else onDismiss()
     }
 
     SeriesNameDialog(
-        title = stringResource(R.string.series_new),
+        title = stringResource(Res.string.series_new),
         // With a name that is there already it would not be a new one
         suggested = draft.name?.takeIf { it !in library }.orEmpty(),
         current = null,
-        confirm = stringResource(R.string.series_new_create),
-        takenTitle = stringResource(R.string.series_new_taken_title),
-        takenMessage = { stringResource(R.string.series_new_taken_message, it) },
-        takenConfirm = stringResource(R.string.series_found_add),
+        confirm = stringResource(Res.string.series_new_create),
+        takenTitle = stringResource(Res.string.series_new_taken_title),
+        takenMessage = { stringResource(Res.string.series_new_taken_message, it) },
+        takenConfirm = stringResource(Res.string.series_found_add),
         isTaken = { it in library },
         onDismiss = onDismiss,
         onAccept = { name, isTaken ->
-            if (isTaken) viewModel.addToSeries(books, name) { finish(it, context.getString(R.string.series_books_added, name)) }
-            else viewModel.createSeries(name, draft.numbers) { finish(it, context.getString(R.string.series_new_created, name)) }
+            if (isTaken) viewModel.addToSeries(books, name) { finish(it, textOf(Res.string.series_books_added, name)) }
+            else viewModel.createSeries(name, draft.numbers) { finish(it, textOf(Res.string.series_new_created, name)) }
         }
     )
 }
@@ -425,7 +426,7 @@ private fun SeriesIconSheet(
     val widthPx = with(LocalDensity.current) { LibraryUiDefaults.shelfCoverWidth(isWide).roundToPx() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(
-            text = stringResource(R.string.series_icon_title),
+            text = stringResource(Res.string.series_icon_title),
             modifier = Modifier.padding(horizontal = 24.dp),
             style = MaterialTheme.typography.titleLarge
         )
@@ -434,8 +435,8 @@ private fun SeriesIconSheet(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilledTonalButton(onClick = onPickPicture) { Text(stringResource(R.string.series_icon_from_phone)) }
-            if (icon != null) TextButton(onClick = onReset) { Text(stringResource(R.string.series_icon_reset)) }
+            FilledTonalButton(onClick = onPickPicture) { Text(stringResource(Res.string.series_icon_from_phone)) }
+            if (icon != null) TextButton(onClick = onReset) { Text(stringResource(Res.string.series_icon_reset)) }
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(if (isWide) 132.dp else 100.dp),
@@ -449,8 +450,8 @@ private fun SeriesIconSheet(
                 ShelfBook(
                     cover = rememberShelfCover(book, bookCoverManager, widthPx),
                     behind = emptyList(),
-                    title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
-                    subtitle = book.seriesNumber?.let { stringResource(R.string.series_book_number, it) }.orEmpty(),
+                    title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
+                    subtitle = book.seriesNumber?.let { stringResource(Res.string.series_book_number, it) }.orEmpty(),
                     readFraction = null,
                     selected = isChosen,
                     modifier = Modifier
@@ -490,7 +491,7 @@ internal fun AddToSeriesSheet(
         isAdding = true
         viewModel.addToSeries(books, name) { isDone ->
             isAdding = false
-            val message = if (isDone) context.getString(R.string.series_books_added, name) else context.getString(R.string.series_change_failed)
+            val message = if (isDone) textOf(Res.string.series_books_added, name) else textOf(Res.string.series_change_failed)
             Toast.makeText(context, message, if (isDone) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
             if (isDone) onDone() else onDismiss()
         }
@@ -498,12 +499,12 @@ internal fun AddToSeriesSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(
-            text = stringResource(R.string.series_add_books),
+            text = stringResource(Res.string.series_add_books),
             modifier = Modifier.padding(horizontal = 24.dp),
             style = MaterialTheme.typography.titleLarge
         )
         Text(
-            text = pluralStringResource(R.plurals.series_add_books_hint, books.size, books.size),
+            text = pluralStringResource(Res.plurals.series_add_books_hint, books.size, books.size),
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -524,7 +525,7 @@ internal fun AddToSeriesSheet(
                         else rememberShelfCover(front, bookCoverManager, widthPx),
                     behind = emptyList(),
                     title = name,
-                    subtitle = pluralStringResource(R.plurals.library_series_books, booksOfSeries.size, booksOfSeries.size),
+                    subtitle = pluralStringResource(Res.plurals.library_series_books, booksOfSeries.size, booksOfSeries.size),
                     readFraction = null,
                     selected = false,
                     modifier = Modifier
@@ -552,7 +553,7 @@ private fun PositionPictureDialog(uri: String, onDismiss: () -> Unit, onAccept: 
     val picture by produceState<Bitmap?>(null, uri) {
         value = withContext(Dispatchers.IO) { PictureLoader.load(context, uri.toUri()) }
         if (value == null) {
-            Toast.makeText(context, R.string.series_icon_picture_failed, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, textOf(Res.string.series_icon_picture_failed), Toast.LENGTH_LONG).show()
             leave()
         }
     }
@@ -562,9 +563,9 @@ private fun PositionPictureDialog(uri: String, onDismiss: () -> Unit, onAccept: 
                 modifier = Modifier.safeDrawingPadding().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(stringResource(R.string.series_icon_position_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(Res.string.series_icon_position_title), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = stringResource(R.string.series_icon_position_hint),
+                    text = stringResource(Res.string.series_icon_position_hint),
                     modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -581,7 +582,7 @@ private fun PositionPictureDialog(uri: String, onDismiss: () -> Unit, onAccept: 
                         PictureInFrame(bitmap, framing, saved ?: framing.start, onMove = { change -> saved = change(saved ?: framing.start) })
                     }
                 }
-                val zoomLabel = stringResource(R.string.series_icon_zoom)
+                val zoomLabel = stringResource(Res.string.series_icon_zoom)
                 Slider(
                     value = saved?.zoom ?: 1f,
                     onValueChange = { zoom ->
@@ -598,7 +599,7 @@ private fun PositionPictureDialog(uri: String, onDismiss: () -> Unit, onAccept: 
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
                     Button(
                         enabled = framing != null && !isCutting,
                         onClick = {
@@ -608,7 +609,7 @@ private fun PositionPictureDialog(uri: String, onDismiss: () -> Unit, onAccept: 
                                 scope.launch { onAccept(withContext(Dispatchers.Default) { PictureLoader.cut(bitmap, framing, frame) }) }
                             }
                         }
-                    ) { Text(stringResource(R.string.save)) }
+                    ) { Text(stringResource(Res.string.save)) }
                 }
             }
         }

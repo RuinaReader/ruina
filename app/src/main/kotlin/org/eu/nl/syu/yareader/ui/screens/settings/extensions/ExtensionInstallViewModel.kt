@@ -20,7 +20,6 @@ package org.eu.nl.syu.yareader.ui.screens.settings.extensions
 
 import android.app.Application
 import android.net.Uri
-import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
@@ -29,12 +28,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.extensions.ExtensionFormatException
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.extensions.ExtensionOffer
 import org.eu.nl.syu.yareader.extensions.ExtensionTooNewException
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.StringResource
 
 private val log = SRLog.create("ExtensionInstall")
 
@@ -45,7 +45,7 @@ internal class ExtensionInstallViewModel(application: Application) : AndroidView
         data class Asking(val offer: ExtensionOffer, val isInstalling: Boolean = false) : Step
 
         /** @property detail is for the author of the extension. */
-        data class Failed(@param:StringRes val title: Int, @param:StringRes val message: Int?, val detail: String? = null) : Step
+        data class Failed(val title: StringResource, val message: StringResource?, val detail: String? = null) : Step
     }
 
     private val manager = ExtensionManager.get(application)
@@ -61,13 +61,13 @@ internal class ExtensionInstallViewModel(application: Application) : AndroidView
             _step.value = try {
                 Step.Asking(manager.read(uri))
             } catch (e: ExtensionTooNewException) {
-                Step.Failed(R.string.extension_error_invalid_title, R.string.extension_error_too_new)
+                Step.Failed(Res.string.extension_error_invalid_title, Res.string.extension_error_too_new)
             } catch (e: ExtensionFormatException) {
                 log.warn("Invalid extension file", e)
-                Step.Failed(R.string.extension_error_invalid_title, R.string.extension_error_invalid_message, e.message)
+                Step.Failed(Res.string.extension_error_invalid_title, Res.string.extension_error_invalid_message, e.message)
             } catch (e: IOException) {
                 log.warn("Failed to read extension file", e)
-                Step.Failed(R.string.extension_error_read_title, R.string.extension_error_read_message, e.message)
+                Step.Failed(Res.string.extension_error_read_title, Res.string.extension_error_read_message, e.message)
             }
         }
     }
@@ -82,12 +82,12 @@ internal class ExtensionInstallViewModel(application: Application) : AndroidView
                 null
             } catch (e: IOException) {
                 log.warn("Failed to install extension", e)
-                Step.Failed(R.string.extension_error_install_title, R.string.extension_error_install_message, e.message)
+                Step.Failed(Res.string.extension_error_install_title, Res.string.extension_error_install_message, e.message)
             }
         }
     }
 
-    fun fail(@StringRes title: Int, @StringRes message: Int) {
+    fun fail(title: StringResource, message: StringResource) {
         _step.value = Step.Failed(title, message)
     }
 

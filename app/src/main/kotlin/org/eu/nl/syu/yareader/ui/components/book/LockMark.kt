@@ -32,9 +32,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.VectorPainter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A lock in the top left corner of the cover of an encrypted book.
@@ -65,6 +65,6 @@ internal fun rememberLockMark(isEncrypted: Boolean): LockMark? {
     val lock = rememberVectorPainter(Icons.Filled.Lock)
     val disc = MaterialTheme.colorScheme.surfaceContainerHighest
     val ink = MaterialTheme.colorScheme.primary
-    val description = stringResource(R.string.encrypted_book)
+    val description = stringResource(Res.string.encrypted_book)
     return remember(lock, disc, ink, description) { LockMark(lock, disc, ink, description) }
 }

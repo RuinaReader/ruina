@@ -25,6 +25,7 @@
 
 package org.eu.nl.syu.yareader.helpers
 
+import org.jetbrains.compose.resources.StringResource
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
@@ -40,8 +41,8 @@ interface ActivityControl {
     fun getScreenBacklightLevel(): Int
     fun setScreenBacklightLevel(backlight: Int)
     fun showToast(message: String)
-    fun showToast(resId: Int)
-    fun showToast(resId: Int, vararg formatArgs: Any?)
+    fun showToast(text: StringResource)
+    fun showToast(text: StringResource, vararg arguments: Any)
     fun showBookInfo(bookInfo: BookInfo)
     fun copyBookQuote(bookInfo: BookInfo, quote: String)
     fun shareBookQuote(bookInfo: BookInfo, quote: String)

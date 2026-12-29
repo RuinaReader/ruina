@@ -21,7 +21,6 @@ package org.eu.nl.syu.yareader.ui.screens.reader
 import android.graphics.Typeface
 import android.os.Build
 import android.view.View
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,7 +61,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,7 +69,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.reader.ReaderStyleLimits
 import org.eu.nl.syu.yareader.reader.StatusBarItem
@@ -80,11 +77,14 @@ import org.eu.nl.syu.yareader.reader.StatusBarSlot
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 /** Where the bar is, as the engine counts it: not at all, above the text or below it. */
-private val POSITIONS = listOf(R.string.status_bar_off, R.string.top, R.string.bottom)
+private val POSITIONS = listOf(Res.string.status_bar_off, Res.string.top, Res.string.bottom)
 private const val POSITION_TOP = 1
 private const val POSITION_BOTTOM = 2
 
@@ -92,26 +92,24 @@ private const val POSITION_BOTTOM = 2
 private const val THICKNESS_STEP = 25
 private const val WIDTH_STEP = 5
 
-@get:StringRes
-private val StatusBarSlot.nameResId: Int
+private val StatusBarSlot.nameResId: StringResource
     get() = when (this) {
-        StatusBarSlot.LEFT -> R.string.left
-        StatusBarSlot.CENTER -> R.string.status_bar_center
-        StatusBarSlot.RIGHT -> R.string.right
+        StatusBarSlot.LEFT -> Res.string.left
+        StatusBarSlot.CENTER -> Res.string.status_bar_center
+        StatusBarSlot.RIGHT -> Res.string.right
     }
 
-@get:StringRes
-private val StatusBarItem.nameResId: Int
+private val StatusBarItem.nameResId: StringResource
     get() = when (this) {
-        StatusBarItem.TITLE -> R.string.status_title
-        StatusBarItem.AUTHOR -> R.string.author
-        StatusBarItem.CHAPTER -> R.string.status_bar_chapter
-        StatusBarItem.PAGE -> R.string.status_bar_page
-        StatusBarItem.PERCENT -> R.string.status_bar_percent
-        StatusBarItem.CHAPTER_LEFT -> R.string.status_bar_chapter_left
-        StatusBarItem.CLOCK -> R.string.status_time
-        StatusBarItem.BATTERY -> R.string.status_battery
-        StatusBarItem.BATTERY_PERCENT -> R.string.status_battery_percent
+        StatusBarItem.TITLE -> Res.string.status_title
+        StatusBarItem.AUTHOR -> Res.string.author
+        StatusBarItem.CHAPTER -> Res.string.status_bar_chapter
+        StatusBarItem.PAGE -> Res.string.status_bar_page
+        StatusBarItem.PERCENT -> Res.string.status_bar_percent
+        StatusBarItem.CHAPTER_LEFT -> Res.string.status_bar_chapter_left
+        StatusBarItem.CLOCK -> Res.string.status_time
+        StatusBarItem.BATTERY -> Res.string.status_battery
+        StatusBarItem.BATTERY_PERCENT -> Res.string.status_battery_percent
     }
 
 /** What the status bar of the page shows, where, and how large it is. */
@@ -157,26 +155,26 @@ internal fun ReaderStatusBarTab(
         }
         if (position == POSITION_TOP && layout.center.isNotEmpty() && hasCameraInTheMiddle(LocalView.current)) {
             LabeledSwitch(
-                label = stringResource(R.string.status_bar_beside_camera),
+                label = stringResource(Res.string.status_bar_beside_camera),
                 checked = props.getBool(PropNames.Engine.PROP_STATUS_BESIDE_CAMERA, true)
             ) { checked -> onCommit { setBool(PropNames.Engine.PROP_STATUS_BESIDE_CAMERA, checked) } }
         }
         if (StatusBarItem.CLOCK in layout) {
             LabeledSwitch(
-                label = stringResource(R.string.status_bar_12_hours),
+                label = stringResource(Res.string.status_bar_12_hours),
                 checked = props.getBool(PropNames.Engine.PROP_SHOW_TIME_12HOURS, false)
             ) { checked -> onCommit { setBool(PropNames.Engine.PROP_SHOW_TIME_12HOURS, checked) } }
         }
-        LabeledSwitch(label = stringResource(R.string.status_bar_progress_line), checked = hasLine) { checked ->
+        LabeledSwitch(label = stringResource(Res.string.status_bar_progress_line), checked = hasLine) { checked ->
             onCommit { setBool(PropNames.Engine.PROP_STATUS_PROGRESS_LINE, checked) }
         }
         if (hasLine) {
             LabeledSwitch(
-                label = stringResource(R.string.status_chapter_marks),
+                label = stringResource(Res.string.status_chapter_marks),
                 checked = props.getBool(PropNames.Engine.PROP_STATUS_CHAPTER_MARKS, true)
             ) { checked -> onCommit { setBool(PropNames.Engine.PROP_STATUS_CHAPTER_MARKS, checked) } }
             LabeledSwitch(
-                label = stringResource(R.string.status_bar_progress_ribbon),
+                label = stringResource(Res.string.status_bar_progress_ribbon),
                 checked = props.getBool(PropNames.Engine.PROP_STATUS_PROGRESS_RIBBON, true)
             ) { checked -> onCommit { setBool(PropNames.Engine.PROP_STATUS_PROGRESS_RIBBON, checked) } }
         }
@@ -184,7 +182,7 @@ internal fun ReaderStatusBarTab(
         if (fontFaces.isNotEmpty()) {
             val face = props.getProperty(PropNames.Engine.PROP_STATUS_FONT_FACE, "")
             LabeledEnumSelector(
-                label = stringResource(R.string.font_face),
+                label = stringResource(Res.string.font_face),
                 selectedIndex = fontFaces.indexOf(face),
                 labels = fontFaces,
                 onSelect = { onCommit { setProperty(PropNames.Engine.PROP_STATUS_FONT_FACE, fontFaces[it]) } }
@@ -211,30 +209,30 @@ private fun Sizes(props: SRProperties, hasLine: Boolean, onCommit: (SRProperties
         props.getInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, 0).toFloat(), Utils.Units.PX, Utils.Units.PT
     )
     SizeSlider(
-        label = stringResource(R.string.status_bar_text_size),
+        label = stringResource(Res.string.status_bar_text_size),
         value = fontSize,
         range = ReaderStyleLimits.MIN_STATUS_FONT_SIZE_PT..ReaderStyleLimits.MAX_STATUS_FONT_SIZE_PT,
-        describe = { stringResource(R.string.format_font_size_str_pt, number.format(it)) },
+        describe = { stringResource(Res.string.format_font_size_str_pt, number.format(it)) },
         onSet = {
             val px = Utils.convertUnits(it, Utils.Units.PT, Utils.Units.PX).roundToInt()
             onCommit { setInt(PropNames.Engine.PROP_STATUS_FONT_SIZE, px) }
         }
     )
     PercentSlider(
-        R.string.status_bar_text_width, PropNames.Engine.PROP_STATUS_TEXT_WIDTH,
+        Res.string.status_bar_text_width, PropNames.Engine.PROP_STATUS_TEXT_WIDTH,
         ReaderStyleLimits.STATUS_TEXT_WIDTH_PERCENT, WIDTH_STEP, props, onCommit
     )
     PercentSlider(
-        R.string.status_bar_height, PropNames.Engine.PROP_STATUS_HEIGHT,
+        Res.string.status_bar_height, PropNames.Engine.PROP_STATUS_HEIGHT,
         ReaderStyleLimits.STATUS_HEIGHT_PERCENT, THICKNESS_STEP, props, onCommit
     )
     if (hasLine) {
         PercentSlider(
-            R.string.status_bar_line_width, PropNames.Engine.PROP_STATUS_LINE_WIDTH,
+            Res.string.status_bar_line_width, PropNames.Engine.PROP_STATUS_LINE_WIDTH,
             ReaderStyleLimits.STATUS_LINE_WIDTH_PERCENT, WIDTH_STEP, props, onCommit
         )
         PercentSlider(
-            R.string.status_bar_line_thickness, PropNames.Engine.PROP_STATUS_LINE_THICKNESS,
+            Res.string.status_bar_line_thickness, PropNames.Engine.PROP_STATUS_LINE_THICKNESS,
             ReaderStyleLimits.STATUS_LINE_THICKNESS_PERCENT, THICKNESS_STEP, props, onCommit
         )
     }
@@ -242,7 +240,7 @@ private fun Sizes(props: SRProperties, hasLine: Boolean, onCommit: (SRProperties
 
 @Composable
 private fun PercentSlider(
-    @StringRes labelResId: Int,
+    labelResId: StringResource,
     property: String,
     range: IntRange,
     step: Int,
@@ -254,7 +252,7 @@ private fun PercentSlider(
         label = stringResource(labelResId),
         value = props.getInt(property, 100).toFloat(),
         range = range.first.toFloat()..range.last.toFloat(),
-        describe = { stringResource(R.string.format_number_percent, rounded(it)) },
+        describe = { stringResource(Res.string.format_number_percent, rounded(it)) },
         onSet = { onCommit { setInt(property, rounded(it)) } }
     )
 }
@@ -393,7 +391,7 @@ private fun BarPreview(
 private fun sampleOf(item: StatusBarItem, isTwelveHours: Boolean): String = when (item) {
     StatusBarItem.PAGE -> "58 / 174"
     StatusBarItem.PERCENT -> "33%"
-    StatusBarItem.CHAPTER_LEFT -> stringResource(R.string.status_bar_chapter_left_format).replace("%d", "9")
+    StatusBarItem.CHAPTER_LEFT -> stringResource(Res.string.status_bar_chapter_left_format, 9)
     StatusBarItem.CLOCK -> if (isTwelveHours) "9:45" else "21:45"
     StatusBarItem.BATTERY_PERCENT -> "78%"
     else -> stringResource(item.nameResId)

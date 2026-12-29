@@ -27,8 +27,10 @@ import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.engine.activeReaderEngine
 import org.eu.nl.syu.yareader.sync.AndroidSync
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
+import org.eu.nl.syu.yareader.ui.textOf
 
 /** Runs before every activity and service, and gives the shared code its Android parts. */
 class RuinaApplication : Application() {
@@ -40,7 +42,7 @@ class RuinaApplication : Application() {
         LooperTaskQueue.install()
         // Must stay cheap: this only names the engine. Its library is loaded later, on the engine's thread
         ReaderEngines.active = activeReaderEngine
-        GenresCollection.setLanguage(getString(R.string.genre_names_language))
+        GenresCollection.setLanguage(textOf(Res.string.genre_names_language))
         DeviceSync.current = DeviceSync(AndroidSync(this) { library, books ->
             LastBookSnapshot.forget(this, books)
             books.forEach { BookOverviewCache.forget(library, it) }

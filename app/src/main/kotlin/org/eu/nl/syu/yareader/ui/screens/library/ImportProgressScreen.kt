@@ -19,7 +19,6 @@
 package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.content.pm.ActivityInfo
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,12 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import org.eu.nl.syu.yareader.core.BackgroundThread
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.library.ImportError
@@ -51,12 +48,15 @@ import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ChapterActions
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ImportProgressScreen(
     libraryProcessingAccessor: LibraryProcessingAccessor,
-    initialTaskNameResId: Int? = null,
+    initialTaskNameResId: StringResource? = null,
     onStartProcessing: (() -> Unit)? = null,
     showIncognitoStrip: Boolean = false,
     onBack: () -> Unit,
@@ -66,7 +66,7 @@ fun ImportProgressScreen(
     val context = LocalContext.current
     val activity = context as? FragmentActivity
 
-    var errorResId by remember { mutableStateOf<Int?>(null) }
+    var errorResId by remember { mutableStateOf<StringResource?>(null) }
     
     var progressPercent by remember { mutableIntStateOf(0) }
     var progressAddedCount by remember { mutableIntStateOf(0) }
@@ -143,10 +143,10 @@ fun ImportProgressScreen(
                 if (error == ImportError.Busy && !isRefused) return
                 errorResId = when (error) {
                     ImportError.None -> null
-                    ImportError.Busy -> R.string.import_error_busy
-                    ImportError.NoPermissions -> R.string.import_error_folder
-                    ImportError.Canceled -> R.string.canceled
-                    ImportError.ReadDataFailed -> R.string.failed_to_get_object_contents
+                    ImportError.Busy -> Res.string.import_error_busy
+                    ImportError.NoPermissions -> Res.string.import_error_folder
+                    ImportError.Canceled -> Res.string.canceled
+                    ImportError.ReadDataFailed -> Res.string.failed_to_get_object_contents
                 }
             }
         }
@@ -163,9 +163,9 @@ fun ImportProgressScreen(
                     currentTaskNameResId = currentTaskNameResId ?: when (status.kind) {
                         ImportKind.None -> null
                         ImportKind.FolderCopy,
-                        ImportKind.FileCopy -> R.string.copy_process
-                        ImportKind.FolderLink, ImportKind.LibraryFolder -> R.string.indexing_process
-                        ImportKind.ImportFonts -> R.string.copy_fonts
+                        ImportKind.FileCopy -> Res.string.copy_process
+                        ImportKind.FolderLink, ImportKind.LibraryFolder -> Res.string.indexing_process
+                        ImportKind.ImportFonts -> Res.string.copy_fonts
                     }
                     if (isActive) {
                         completed = status.completed
@@ -194,13 +194,13 @@ fun ImportProgressScreen(
 
     val outcome = remember(results, encrypted) { ImportOutcome(results, encrypted) }
     ChapterScreen(
-        title = stringResource(if (completed) outcome.title(errorResId) else currentTaskNameResId ?: R.string.import_running),
+        title = stringResource(if (completed) outcome.title(errorResId) else currentTaskNameResId ?: Res.string.import_running),
         onBack = if (completed) onClose else onBack,
         modifier = modifier,
         showIncognitoStrip = showIncognitoStrip,
         bar = {
             ChapterActions(
-                action = stringResource(if (completed) R.string.done else R.string.stop),
+                action = stringResource(if (completed) Res.string.done else Res.string.stop),
                 onAction = {
                     if (completed) {
                         onClose()
@@ -216,7 +216,7 @@ fun ImportProgressScreen(
             )
         }
     ) {
-        errorResId?.takeIf { it != R.string.canceled }?.let { error ->
+        errorResId?.takeIf { it != Res.string.canceled }?.let { error ->
             item {
                 Text(
                     text = stringResource(error),
@@ -247,7 +247,7 @@ private fun ImportProgress(processed: Int, total: Int, percent: Int, name: Strin
         )
         if (total > 0) {
             Text(
-                text = stringResource(R.string.processed_____files, processed, total),
+                text = stringResource(Res.string.processed_____files, processed, total),
                 modifier = Modifier.padding(top = 4.dp),
                 style = MaterialTheme.typography.titleMedium
             )
@@ -281,22 +281,21 @@ private class ImportOutcome(results: Map<String, ItemStatus>, encryptedItems: Ma
         }
     }.sortedBy { it.name }
 
-    @StringRes
-    fun title(@StringRes errorResId: Int?): Int = when {
-        errorResId == R.string.canceled -> R.string.import_stopped
-        added + updated > 0 -> R.string.import_finished
-        errorResId == null && known > 0 -> R.string.import_nothing_new
-        errorResId != null || failures.isNotEmpty() -> R.string.import_not_finished
-        encrypted.isNotEmpty() -> R.string.import_only_encrypted
-        else -> R.string.import_nothing_found
+        fun title(errorResId: StringResource?): StringResource = when {
+        errorResId == Res.string.canceled -> Res.string.import_stopped
+        added + updated > 0 -> Res.string.import_finished
+        errorResId == null && known > 0 -> Res.string.import_nothing_new
+        errorResId != null || failures.isNotEmpty() -> Res.string.import_not_finished
+        encrypted.isNotEmpty() -> Res.string.import_only_encrypted
+        else -> Res.string.import_nothing_found
     }
 }
 
 private fun LazyListScope.importOutcome(outcome: ImportOutcome) {
     val counts = listOf(
-        R.string.import_count_added to outcome.added,
-        R.string.import_count_updated to outcome.updated,
-        R.string.import_count_known to outcome.known
+        Res.string.import_count_added to outcome.added,
+        Res.string.import_count_updated to outcome.updated,
+        Res.string.import_count_known to outcome.known
     ).filter { it.second > 0 }
     items(counts) { (label, count) ->
         Text(
@@ -306,14 +305,14 @@ private fun LazyListScope.importOutcome(outcome: ImportOutcome) {
         )
     }
     if (outcome.encrypted.isNotEmpty()) {
-        item { ChapterSection(stringResource(R.string.import_count_encrypted, outcome.encrypted.size)) }
+        item { ChapterSection(stringResource(Res.string.import_count_encrypted, outcome.encrypted.size)) }
         items(outcome.encrypted) { book ->
-            val state = stringResource(if (book.isAdded) R.string.import_encrypted_added else R.string.import_encrypted_skipped)
+            val state = stringResource(if (book.isAdded) Res.string.import_encrypted_added else Res.string.import_encrypted_skipped)
             ImportedFile(book.name, listOfNotNull(book.encryption.scheme, state).joinToString(" · "))
         }
     }
     if (outcome.failures.isEmpty()) return
-    item { ChapterSection(stringResource(R.string.import_count_failed, outcome.failures.size)) }
+    item { ChapterSection(stringResource(Res.string.import_count_failed, outcome.failures.size)) }
     items(outcome.failures) { (name, reason) -> ImportedFile(name, stringResource(reason)) }
 }
 
@@ -329,13 +328,12 @@ private fun ImportedFile(name: String, state: String) {
     }
 }
 
-@StringRes
-private fun failureReason(status: ItemStatus): Int? = when (status) {
-    ItemStatus.Failed -> R.string.import_reason_damaged
-    ItemStatus.ReadFailed -> R.string.import_reason_read
-    ItemStatus.SaveFailed -> R.string.import_reason_save
-    ItemStatus.PdfNotSupported -> R.string.import_reason_pdf
-    ItemStatus.TicketFailed -> R.string.import_reason_ticket
+private fun failureReason(status: ItemStatus): StringResource? = when (status) {
+    ItemStatus.Failed -> Res.string.import_reason_damaged
+    ItemStatus.ReadFailed -> Res.string.import_reason_read
+    ItemStatus.SaveFailed -> Res.string.import_reason_save
+    ItemStatus.PdfNotSupported -> Res.string.import_reason_pdf
+    ItemStatus.TicketFailed -> Res.string.import_reason_ticket
     else -> null
 }
 

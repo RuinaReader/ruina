@@ -89,8 +89,6 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringArrayResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -117,6 +115,9 @@ import org.eu.nl.syu.yareader.ui.components.SearchField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.SettingChoices
+import org.eu.nl.syu.yareader.ui.names
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
@@ -129,6 +130,8 @@ import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsScreen
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 /** @property key says which one it is, for when the app has to be restored. */
@@ -254,17 +257,17 @@ fun SettingsScreen(
     importInfoDialogMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissImportInfoDialog() },
-            title = { Text(stringResource(R.string.import_summary_dialog_title)) },
+            title = { Text(stringResource(Res.string.import_summary_dialog_title)) },
             text = { Text(message) },
             confirmButton = {
-                TextButton(onClick = { viewModel.dismissImportInfoDialog() }) { Text(stringResource(R.string.close)) }
+                TextButton(onClick = { viewModel.dismissImportInfoDialog() }) { Text(stringResource(Res.string.close)) }
             }
         )
     }
 
     if (audioRescanInProgress) {
         // It doesn't say how far it is
-        val state = ProgressState(taskName = stringResource(R.string.debug_rescan_audiobooks), progress = 0, isIndeterminate = true)
+        val state = ProgressState(taskName = stringResource(Res.string.debug_rescan_audiobooks), progress = 0, isIndeterminate = true)
         Dialog(
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)
@@ -275,18 +278,18 @@ fun SettingsScreen(
 }
 
 /** A part of the settings, as it stands in the table of contents. */
-private class SettingsPart(val screen: SettingsSubScreen, val icon: ImageVector, val title: Int, val summary: Int)
+private class SettingsPart(val screen: SettingsSubScreen, val icon: ImageVector, val title: StringResource, val summary: StringResource)
 
 private val SETTINGS_PARTS = listOf(
-    SettingsPart(SettingsSubScreen.General, Icons.Outlined.Settings, R.string.general, R.string.settings_general_summary),
-    SettingsPart(SettingsSubScreen.Appearance, Icons.Outlined.Palette, R.string.appearance, R.string.settings_appearance_summary),
-    SettingsPart(SettingsSubScreen.Rendering, Icons.Outlined.AutoFixHigh, R.string.rendering, R.string.settings_rendering_summary),
-    SettingsPart(SettingsSubScreen.Controls, Icons.Outlined.TouchApp, R.string.control, R.string.settings_control_summary),
-    SettingsPart(SettingsSubScreen.TTS, Icons.Outlined.Headphones, R.string.read_aloud, R.string.settings_read_aloud_summary),
-    SettingsPart(SettingsSubScreen.DeviceSync, Icons.Outlined.Devices, R.string.device_sync_title, R.string.device_sync_summary),
-    SettingsPart(SettingsSubScreen.Extensions, Icons.Outlined.Extension, R.string.extensions_title, R.string.extensions_summary),
-    SettingsPart(SettingsSubScreen.BackupRestore, Icons.Outlined.Sync, R.string.category_backup_restore, R.string.settings_backup_summary),
-    SettingsPart(SettingsSubScreen.Debug, Icons.Outlined.BugReport, R.string.title_debug, R.string.settings_debug_summary)
+    SettingsPart(SettingsSubScreen.General, Icons.Outlined.Settings, Res.string.general, Res.string.settings_general_summary),
+    SettingsPart(SettingsSubScreen.Appearance, Icons.Outlined.Palette, Res.string.appearance, Res.string.settings_appearance_summary),
+    SettingsPart(SettingsSubScreen.Rendering, Icons.Outlined.AutoFixHigh, Res.string.rendering, Res.string.settings_rendering_summary),
+    SettingsPart(SettingsSubScreen.Controls, Icons.Outlined.TouchApp, Res.string.control, Res.string.settings_control_summary),
+    SettingsPart(SettingsSubScreen.TTS, Icons.Outlined.Headphones, Res.string.read_aloud, Res.string.settings_read_aloud_summary),
+    SettingsPart(SettingsSubScreen.DeviceSync, Icons.Outlined.Devices, Res.string.device_sync_title, Res.string.device_sync_summary),
+    SettingsPart(SettingsSubScreen.Extensions, Icons.Outlined.Extension, Res.string.extensions_title, Res.string.extensions_summary),
+    SettingsPart(SettingsSubScreen.BackupRestore, Icons.Outlined.Sync, Res.string.category_backup_restore, Res.string.settings_backup_summary),
+    SettingsPart(SettingsSubScreen.Debug, Icons.Outlined.BugReport, Res.string.title_debug, Res.string.settings_debug_summary)
 )
 
 /** The table of contents, and what a search finds in all parts. */
@@ -310,11 +313,11 @@ private fun MainSettings(
             }
         }
     }
-    ChapterScreen(title = stringResource(R.string.action_settings), onBack = onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(title = stringResource(Res.string.action_settings), onBack = onBack, showIncognitoStrip = showIncognitoStrip) {
         item(key = "search") {
             SearchField(
                 query = searchQuery,
-                hint = stringResource(R.string.settings_search_hint),
+                hint = stringResource(Res.string.settings_search_hint),
                 onQueryChange = onSearchQueryChange,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 12.dp)
             )
@@ -326,7 +329,7 @@ private fun MainSettings(
             }
             item {
                 Text(
-                    text = stringResource(R.string.version_s, BuildConfig.VERSION_NAME),
+                    text = stringResource(Res.string.version_s, BuildConfig.VERSION_NAME),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = CHAPTER_MARGIN, vertical = 24.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -337,7 +340,7 @@ private fun MainSettings(
             if (found.isEmpty()) {
                 item {
                     Text(
-                        text = stringResource(R.string.no_matching_settings),
+                        text = stringResource(Res.string.no_matching_settings),
                         modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 20.dp),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -396,22 +399,22 @@ private fun FoundSetting(entry: SettingsSearchEntry, onClick: () -> Unit) {
 
 @Composable
 private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
-    val app = stringResource(R.string.action_settings)
-    val general = stringResource(R.string.general)
-    val appearance = stringResource(R.string.appearance)
-    val home = stringResource(R.string.home_customize)
-    val rendering = stringResource(R.string.rendering)
-    val control = stringResource(R.string.control)
-    val readAloud = stringResource(R.string.read_aloud)
-    val backupRestore = stringResource(R.string.category_backup_restore)
-    val debug = stringResource(R.string.title_debug)
-    val keysActions = stringResource(R.string.keys_actions)
-    val keysActionsLongPress = stringResource(R.string.keys_actions_long_press)
-    val renderingOptions = stringResource(R.string.rendering_options)
-    val bookmarks = stringResource(R.string.bookmarks_title)
-    val deviceSync = stringResource(R.string.device_sync_title)
-    val dictionaries = stringResource(R.string.dictionaries)
-    val extensions = stringResource(R.string.extensions_title)
+    val app = stringResource(Res.string.action_settings)
+    val general = stringResource(Res.string.general)
+    val appearance = stringResource(Res.string.appearance)
+    val home = stringResource(Res.string.home_customize)
+    val rendering = stringResource(Res.string.rendering)
+    val control = stringResource(Res.string.control)
+    val readAloud = stringResource(Res.string.read_aloud)
+    val backupRestore = stringResource(Res.string.category_backup_restore)
+    val debug = stringResource(Res.string.title_debug)
+    val keysActions = stringResource(Res.string.keys_actions)
+    val keysActionsLongPress = stringResource(Res.string.keys_actions_long_press)
+    val renderingOptions = stringResource(Res.string.rendering_options)
+    val bookmarks = stringResource(Res.string.bookmarks_title)
+    val deviceSync = stringResource(Res.string.device_sync_title)
+    val dictionaries = stringResource(Res.string.dictionaries)
+    val extensions = stringResource(Res.string.extensions_title)
     val installedExtensions by ExtensionManager.get(LocalContext.current).extensions.collectAsState()
     val searchContext = LocalContext.current
     val canDecryptForSearch = remember(installedExtensions) {
@@ -431,104 +434,104 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
         entry(control, SettingsSubScreen.Controls, control),
         entry(readAloud, SettingsSubScreen.TTS, readAloud),
         entry(backupRestore, SettingsSubScreen.BackupRestore, backupRestore),
-        entry(extensions, stringResource(R.string.extensions_summary), SettingsSubScreen.Extensions, extensions),
+        entry(extensions, stringResource(Res.string.extensions_summary), SettingsSubScreen.Extensions, extensions),
         entry(debug, SettingsSubScreen.Debug, debug),
 
         entry(
-            if (canDecryptForSearch) stringResource(R.string.import_auto_decrypt_books) else stringResource(R.string.import_skip_encrypted),
-            if (canDecryptForSearch) stringResource(R.string.import_auto_decrypt_books_summary) else stringResource(R.string.import_skip_encrypted_summary),
-            SettingsSubScreen.General, general, stringResource(R.string.settings_section_importing)
+            if (canDecryptForSearch) stringResource(Res.string.import_auto_decrypt_books) else stringResource(Res.string.import_skip_encrypted),
+            if (canDecryptForSearch) stringResource(Res.string.import_auto_decrypt_books_summary) else stringResource(Res.string.import_skip_encrypted_summary),
+            SettingsSubScreen.General, general, stringResource(Res.string.settings_section_importing)
         ),
-        entry(stringResource(R.string.fullscreen_mode), SettingsSubScreen.General, general),
-        entry(stringResource(R.string.remember_library_filter), stringResource(R.string.remember_library_filter_summary), SettingsSubScreen.General, general),
-        entry(stringResource(R.string.reader_fullscreen_allow_cutout_overlap), stringResource(R.string.reader_fullscreen_allow_cutout_overlap_summary), SettingsSubScreen.General, general),
-        entry(stringResource(R.string.screen_orientation), SettingsSubScreen.General, general),
-        entry(stringResource(R.string.pages_in_landscape), SettingsSubScreen.General, general),
-        entry(stringResource(R.string.leave_screen_on_for_up_to), SettingsSubScreen.General, general),
-        entry(stringResource(R.string.action_on_startup), SettingsSubScreen.General, general),
-        entry(stringResource(R.string.ignore_reading_time_when_finished), stringResource(R.string.ignore_reading_time_when_finished_summary), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.fullscreen_mode), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.remember_library_filter), stringResource(Res.string.remember_library_filter_summary), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.reader_fullscreen_allow_cutout_overlap), stringResource(Res.string.reader_fullscreen_allow_cutout_overlap_summary), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.screen_orientation), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.pages_in_landscape), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.leave_screen_on_for_up_to), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.action_on_startup), SettingsSubScreen.General, general),
+        entry(stringResource(Res.string.ignore_reading_time_when_finished), stringResource(Res.string.ignore_reading_time_when_finished_summary), SettingsSubScreen.General, general),
 
-        entry(stringResource(R.string.interface_theme), SettingsSubScreen.Appearance, appearance),
-        entry(stringResource(R.string.theme_color_palette), SettingsSubScreen.Appearance, appearance),
-        entry(stringResource(R.string.theme_seed_color), SettingsSubScreen.Appearance, appearance),
-        entry(stringResource(R.string.app_icon), stringResource(R.string.app_icon_summary), SettingsSubScreen.Icon, appearance),
-        entry(stringResource(R.string.interface_language), SettingsSubScreen.Appearance, appearance),
-        entry(stringResource(R.string.night_mode), SettingsSubScreen.Appearance, appearance),
-        entry(stringResource(R.string.toolbar_position), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.interface_theme), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.theme_color_palette), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.theme_seed_color), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.app_icon), stringResource(Res.string.app_icon_summary), SettingsSubScreen.Icon, appearance),
+        entry(stringResource(Res.string.interface_language), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.night_mode), SettingsSubScreen.Appearance, appearance),
+        entry(stringResource(Res.string.toolbar_position), SettingsSubScreen.Appearance, appearance),
 
-        entry(stringResource(R.string.generic_font_families), stringResource(R.string.tap_to_customize), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.view_mode), SettingsSubScreen.Rendering, rendering),
-        entry(stringResource(R.string.page_flip_animation), SettingsSubScreen.Rendering, rendering),
-        entry(stringResource(R.string.show_footnotes_at_bottom_of_page), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.allow_embedded_document_styles), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.allow_embedded_document_fonts), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.allow_hyphenations), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.hanging_punctuation), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.kerning), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.font_hinting), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.text_shaping), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.font_antialiasing), SettingsSubScreen.Rendering, rendering, renderingOptions),
-        entry(stringResource(R.string.show_bookmarks), SettingsSubScreen.Rendering, rendering, bookmarks),
+        entry(stringResource(Res.string.generic_font_families), stringResource(Res.string.tap_to_customize), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.view_mode), SettingsSubScreen.Rendering, rendering),
+        entry(stringResource(Res.string.page_flip_animation), SettingsSubScreen.Rendering, rendering),
+        entry(stringResource(Res.string.show_footnotes_at_bottom_of_page), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.allow_embedded_document_styles), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.allow_embedded_document_fonts), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.allow_hyphenations), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.hanging_punctuation), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.kerning), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.font_hinting), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.text_shaping), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.font_antialiasing), SettingsSubScreen.Rendering, rendering, renderingOptions),
+        entry(stringResource(Res.string.show_bookmarks), SettingsSubScreen.Rendering, rendering, bookmarks),
 
-        entry(stringResource(R.string.serif_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
-        entry(stringResource(R.string.sans_serif_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
-        entry(stringResource(R.string.cursive_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
-        entry(stringResource(R.string.fantasy_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
-        entry(stringResource(R.string.monospace_font), SettingsSubScreen.GenericFonts, rendering, stringResource(R.string.generic_font_families)),
+        entry(stringResource(Res.string.serif_font), SettingsSubScreen.GenericFonts, rendering, stringResource(Res.string.generic_font_families)),
+        entry(stringResource(Res.string.sans_serif_font), SettingsSubScreen.GenericFonts, rendering, stringResource(Res.string.generic_font_families)),
+        entry(stringResource(Res.string.cursive_font), SettingsSubScreen.GenericFonts, rendering, stringResource(Res.string.generic_font_families)),
+        entry(stringResource(Res.string.fantasy_font), SettingsSubScreen.GenericFonts, rendering, stringResource(Res.string.generic_font_families)),
+        entry(stringResource(Res.string.monospace_font), SettingsSubScreen.GenericFonts, rendering, stringResource(Res.string.generic_font_families)),
 
-        entry(stringResource(R.string.home_customize), stringResource(R.string.home_customize_summary), SettingsSubScreen.Home, appearance),
-        entry(stringResource(R.string.home_passage), stringResource(R.string.home_passage_summary), SettingsSubScreen.Home, appearance, home),
-        entry(stringResource(R.string.home_sync_status), stringResource(R.string.home_sync_status_summary), SettingsSubScreen.Home, appearance, home),
-        entry(stringResource(R.string.home_new_books), stringResource(R.string.home_new_books_summary), SettingsSubScreen.Home, appearance, home),
+        entry(stringResource(Res.string.home_customize), stringResource(Res.string.home_customize_summary), SettingsSubScreen.Home, appearance),
+        entry(stringResource(Res.string.home_passage), stringResource(Res.string.home_passage_summary), SettingsSubScreen.Home, appearance, home),
+        entry(stringResource(Res.string.home_sync_status), stringResource(Res.string.home_sync_status_summary), SettingsSubScreen.Home, appearance, home),
+        entry(stringResource(Res.string.home_new_books), stringResource(Res.string.home_new_books_summary), SettingsSubScreen.Home, appearance, home),
 
-        entry(stringResource(R.string.double_tap_mode), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.long_tap_mode), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.library_item_single_tap_action), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.selection_action), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.dictionary), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.touch_screen_actions_double_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE), control, stringResource(R.string.touch_screen_actions_double_tap)),
-        entry(stringResource(R.string.touch_screen_actions_single_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL), control, stringResource(R.string.touch_screen_actions_single_tap)),
-        entry(stringResource(R.string.touch_screen_actions_long_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG), control, stringResource(R.string.touch_screen_actions_long_tap)),
-        entry(stringResource(R.string.show_tap_zones_on_open), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.tap_zones_keep_until_tapped), stringResource(R.string.tap_zones_keep_until_tapped_summary), SettingsSubScreen.Controls, control),
-        entry(stringResource(R.string.keys_actions), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.double_tap_mode), SettingsSubScreen.Controls, control),
+        entry(stringResource(Res.string.long_tap_mode), SettingsSubScreen.Controls, control),
+        entry(stringResource(Res.string.library_item_single_tap_action), SettingsSubScreen.Controls, control),
+        entry(stringResource(Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen), SettingsSubScreen.Controls, control),
+        entry(stringResource(Res.string.selection_action), SettingsSubScreen.Controls, control),
+        entry(stringResource(Res.string.dictionary), SettingsSubScreen.Controls, control),
+        entry(stringResource(Res.string.touch_screen_actions_double_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE), control, stringResource(Res.string.touch_screen_actions_double_tap)),
+        entry(stringResource(Res.string.touch_screen_actions_single_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL), control, stringResource(Res.string.touch_screen_actions_single_tap)),
+        entry(stringResource(Res.string.touch_screen_actions_long_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG), control, stringResource(Res.string.touch_screen_actions_long_tap)),
+        entry(stringResource(Res.string.show_tap_zones_on_open), SettingsSubScreen.Controls, control),
+        entry(stringResource(Res.string.tap_zones_keep_until_tapped), stringResource(Res.string.tap_zones_keep_until_tapped_summary), SettingsSubScreen.Controls, control),
+        entry(stringResource(Res.string.keys_actions), SettingsSubScreen.KeyActions, control, keysActions),
 
-        entry(stringResource(R.string.enable_program_logging), SettingsSubScreen.Debug, debug),
-        entry(stringResource(R.string.pref_clear_cover_cache_title), stringResource(R.string.pref_clear_cover_cache_summary), SettingsSubScreen.Debug, debug),
-        entry(stringResource(R.string.debug_rescan_audiobooks), stringResource(R.string.debug_rescan_audiobooks_summary), SettingsSubScreen.Debug, debug),
+        entry(stringResource(Res.string.enable_program_logging), SettingsSubScreen.Debug, debug),
+        entry(stringResource(Res.string.pref_clear_cover_cache_title), stringResource(Res.string.pref_clear_cover_cache_summary), SettingsSubScreen.Debug, debug),
+        entry(stringResource(Res.string.debug_rescan_audiobooks), stringResource(Res.string.debug_rescan_audiobooks_summary), SettingsSubScreen.Debug, debug),
 
-        entry(deviceSync, stringResource(R.string.device_sync_summary), SettingsSubScreen.DeviceSync, deviceSync),
-        entry(stringResource(R.string.device_sync_name), SettingsSubScreen.DeviceSync, deviceSync),
+        entry(deviceSync, stringResource(Res.string.device_sync_summary), SettingsSubScreen.DeviceSync, deviceSync),
+        entry(stringResource(Res.string.device_sync_name), SettingsSubScreen.DeviceSync, deviceSync),
 
-        entry(stringResource(R.string.sync_dir), stringResource(R.string.sync_dir_summary), SettingsSubScreen.BackupRestore, backupRestore),
-        entry(stringResource(R.string.backup_frequency), SettingsSubScreen.BackupRestore, backupRestore),
-        entry(stringResource(R.string.backup_count), SettingsSubScreen.BackupRestore, backupRestore),
-        entry(stringResource(R.string.export_reading_info), stringResource(R.string.tap_to_export_reading_info), SettingsSubScreen.BackupRestore, backupRestore),
-        entry(stringResource(R.string.import_reading_info), stringResource(R.string.tap_to_import_reading_info), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(Res.string.sync_dir), stringResource(Res.string.sync_dir_summary), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(Res.string.backup_frequency), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(Res.string.backup_count), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(Res.string.export_reading_info), stringResource(Res.string.tap_to_export_reading_info), SettingsSubScreen.BackupRestore, backupRestore),
+        entry(stringResource(Res.string.import_reading_info), stringResource(Res.string.tap_to_import_reading_info), SettingsSubScreen.BackupRestore, backupRestore),
 
-        entry(stringResource(R.string.options_tts_engine), SettingsSubScreen.TTS, readAloud),
-        entry(stringResource(R.string.options_tts_autoset_language), SettingsSubScreen.TTS, readAloud),
-        entry(stringResource(R.string.options_tts_language), SettingsSubScreen.TTS, readAloud),
-        entry(stringResource(R.string.options_tts_voice), SettingsSubScreen.TTS, readAloud),
-        entry(stringResource(R.string.options_tts_use_dictionary), SettingsSubScreen.TTS, readAloud, dictionaries),
-        entry(stringResource(R.string.import_dictionary), stringResource(R.string.tap_to_import_dictionary), SettingsSubScreen.TTS, readAloud, dictionaries),
+        entry(stringResource(Res.string.options_tts_engine), SettingsSubScreen.TTS, readAloud),
+        entry(stringResource(Res.string.options_tts_autoset_language), SettingsSubScreen.TTS, readAloud),
+        entry(stringResource(Res.string.options_tts_language), SettingsSubScreen.TTS, readAloud),
+        entry(stringResource(Res.string.options_tts_voice), SettingsSubScreen.TTS, readAloud),
+        entry(stringResource(Res.string.options_tts_use_dictionary), SettingsSubScreen.TTS, readAloud, dictionaries),
+        entry(stringResource(Res.string.import_dictionary), stringResource(Res.string.tap_to_import_dictionary), SettingsSubScreen.TTS, readAloud, dictionaries),
 
-        entry(stringResource(R.string.allow_volume_keys), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.handle_long_key_press), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_menu), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_left), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_right), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_up), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_down), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_search), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_page_up), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_page_down), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_volume_up), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_volume_down), SettingsSubScreen.KeyActions, control, keysActions),
-        entry(stringResource(R.string.key_camera), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.allow_volume_keys), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.handle_long_key_press), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_menu), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_left), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_right), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_up), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_down), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_search), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_page_up), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_page_down), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_volume_up), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_volume_down), SettingsSubScreen.KeyActions, control, keysActions),
+        entry(stringResource(Res.string.key_camera), SettingsSubScreen.KeyActions, control, keysActions),
 
-        entry(stringResource(R.string.keys_actions_long_press), SettingsSubScreen.KeyActions, control, keysActionsLongPress)
+        entry(stringResource(Res.string.keys_actions_long_press), SettingsSubScreen.KeyActions, control, keysActionsLongPress)
     ) + installedExtensions.orEmpty().flatMap { extension ->
         val name = extension.manifest.name.get()
         val target = SettingsSubScreen.ExtensionDetails(extension.id)
@@ -542,33 +545,33 @@ private fun rememberSettingsSearchEntries(): List<SettingsSearchEntry> {
 private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
 
-    ChapterScreen(stringResource(R.string.general), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.general), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            ChapterSection(stringResource(R.string.settings_section_library))
+            ChapterSection(stringResource(Res.string.settings_section_library))
             SwitchPreference(
-                title = stringResource(R.string.remember_library_filter),
+                title = stringResource(Res.string.remember_library_filter),
                 checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, false),
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, if (it) "1" else "0")
                 }
             )
             SwitchPreference(
-                title = stringResource(R.string.remember_library_search_query),
+                title = stringResource(Res.string.remember_library_search_query),
                 checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, false),
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, if (it) "1" else "0")
                 }
             )
             SwitchPreference(
-                title = stringResource(R.string.remember_library_last_tab),
+                title = stringResource(Res.string.remember_library_last_tab),
                 checked = properties.getBool(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, false),
                 onCheckedChange = {
                     viewModel.setSetting(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, if (it) "1" else "0")
                 }
             )
             SwitchPreference(
-                title = stringResource(R.string.audiobooks_enabled_title),
-                summary = stringResource(R.string.audiobooks_enabled_summary),
+                title = stringResource(Res.string.audiobooks_enabled_title),
+                summary = stringResource(Res.string.audiobooks_enabled_summary),
                 checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -577,7 +580,7 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
                     )
                 }
             )
-            ChapterSection(stringResource(R.string.settings_section_importing))
+            ChapterSection(stringResource(Res.string.settings_section_importing))
             // Decrypting is only worth offering when an extension can actually do it; without
             // one, the useful choice is whether such books are added at all
             val importContext = LocalContext.current
@@ -587,29 +590,29 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
             }
             if (canDecryptOnImport) {
                 SwitchPreference(
-                    title = stringResource(R.string.import_auto_decrypt_books),
-                    summary = stringResource(R.string.import_auto_decrypt_books_summary),
+                    title = stringResource(Res.string.import_auto_decrypt_books),
+                    summary = stringResource(Res.string.import_auto_decrypt_books_summary),
                     checked = properties.getBool(PropNames.App.AUTO_DECRYPT_BOOKS, false),
                     onCheckedChange = { viewModel.setSetting(PropNames.App.AUTO_DECRYPT_BOOKS, if (it) "1" else "0") }
                 )
             } else {
                 SwitchPreference(
-                    title = stringResource(R.string.import_skip_encrypted),
-                    summary = stringResource(R.string.import_skip_encrypted_summary),
+                    title = stringResource(Res.string.import_skip_encrypted),
+                    summary = stringResource(Res.string.import_skip_encrypted_summary),
                     checked = properties.getBool(PropNames.App.IMPORT_SKIP_ENCRYPTED, false),
                     onCheckedChange = { viewModel.setSetting(PropNames.App.IMPORT_SKIP_ENCRYPTED, if (it) "1" else "0") }
                 )
             }
-            ChapterSection(stringResource(R.string.settings_section_reading))
+            ChapterSection(stringResource(Res.string.settings_section_reading))
             SwitchPreference(
-                title = stringResource(R.string.fullscreen_mode),
+                title = stringResource(Res.string.fullscreen_mode),
                 checked = properties.getBool(PropNames.App.FULLSCREEN, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.FULLSCREEN, if (it) "1" else "0") }
             )
             if (properties.getBool(PropNames.App.FULLSCREEN, false)) {
                 SwitchPreference(
-                    title = stringResource(R.string.reader_fullscreen_allow_cutout_overlap),
-                    summary = stringResource(R.string.reader_fullscreen_allow_cutout_overlap_summary),
+                    title = stringResource(Res.string.reader_fullscreen_allow_cutout_overlap),
+                    summary = stringResource(Res.string.reader_fullscreen_allow_cutout_overlap_summary),
                     checked = properties.getBool(PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP, false),
                     onCheckedChange = {
                         viewModel.setSetting(
@@ -620,26 +623,26 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
                 )
             }
             ListPreference(
-                title = stringResource(R.string.screen_orientation),
+                title = stringResource(Res.string.screen_orientation),
                 currentValue = properties.getProperty(PropNames.App.SCREEN_ORIENTATION),
                 entries = SettingsManager.SUPPORTED_ORIENTATIONS.indices.associate { it.toString() to stringResource(SettingsManager.SUPPORTED_ORIENTATIONS[it].nameResId) },
                 onValueChange = { viewModel.setSetting(PropNames.App.SCREEN_ORIENTATION, it) }
             )
             ListPreference(
-                title = stringResource(R.string.pages_in_landscape),
+                title = stringResource(Res.string.pages_in_landscape),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_LANDSCAPE_PAGES),
-                entries = stringArrayResource(R.array.pages_in_landscape_titles).zip(stringArrayResource(R.array.pages_in_landscape_values)).associate { it.second to it.first },
+                entries = mapOf("1" to "1", "2" to "2"),
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_LANDSCAPE_PAGES, it) }
             )
             ListPreference(
-                title = stringResource(R.string.leave_screen_on_for_up_to),
+                title = stringResource(Res.string.leave_screen_on_for_up_to),
                 currentValue = properties.getProperty(PropNames.App.SCREEN_BACKLIGHT_LOCK),
-                entries = stringArrayResource(R.array.screen_lock_titles).zip(stringArrayResource(R.array.screen_lock_values)).associate { it.second to it.first },
+                entries = SettingChoices.screenLock.names(),
                 onValueChange = { viewModel.setSetting(PropNames.App.SCREEN_BACKLIGHT_LOCK, it) }
             )
             SwitchPreference(
-                title = stringResource(R.string.ignore_reading_time_when_finished),
-                summary = stringResource(R.string.ignore_reading_time_when_finished_summary),
+                title = stringResource(Res.string.ignore_reading_time_when_finished),
+                summary = stringResource(Res.string.ignore_reading_time_when_finished_summary),
                 checked = properties.getBool(PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true),
                 onCheckedChange = {
                     viewModel.setSetting(
@@ -648,11 +651,11 @@ private fun GeneralSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bo
                     )
                 }
             )
-            ChapterSection(stringResource(R.string.settings_section_start))
+            ChapterSection(stringResource(Res.string.settings_section_start))
             ListPreference(
-                title = stringResource(R.string.action_on_startup),
+                title = stringResource(Res.string.action_on_startup),
                 currentValue = properties.getProperty(PropNames.App.STARTUP_ACTION),
-                entries = stringArrayResource(R.array.action_on_startup_titles).zip(stringArrayResource(R.array.action_on_startup_values)).associate { it.second to it.first },
+                entries = SettingChoices.actionOnStartup.names(),
                 onValueChange = { viewModel.setSetting(PropNames.App.STARTUP_ACTION, it) }
             )
         }
@@ -668,7 +671,7 @@ private fun AppearanceSettings(
 ) {
     val properties by viewModel.properties.collectAsState()
 
-    ChapterScreen(stringResource(R.string.appearance), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.appearance), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             ThemeSamples(
                 current = properties.getProperty(PropNames.App.THEME),
@@ -677,7 +680,7 @@ private fun AppearanceSettings(
             )
             val themeColor = properties.getProperty(PropNames.App.THEME_COLOR) ?: SettingsManager.ThemeColor.BOOK.code
             ListPreference(
-                title = stringResource(R.string.theme_color_palette),
+                title = stringResource(Res.string.theme_color_palette),
                 currentValue = themeColor,
                 entries = SUPPORTED_THEME_COLORS.associate { it.code to stringResource(it.nameResId) },
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME_COLOR, it) }
@@ -691,41 +694,41 @@ private fun AppearanceSettings(
             }
 
             ClickablePreference(
-                title = stringResource(R.string.home_customize),
-                summary = stringResource(R.string.home_customize_summary),
+                title = stringResource(Res.string.home_customize),
+                summary = stringResource(Res.string.home_customize_summary),
                 onClick = { onNavigate(SettingsSubScreen.Home) }
             )
 
             ClickablePreference(
-                title = stringResource(R.string.app_icon),
+                title = stringResource(Res.string.app_icon),
                 summary = stringResource(AppIcon.of(properties.getProperty(PropNames.App.APP_ICON)).title),
                 isHighlighted = true,
                 onClick = { onNavigate(SettingsSubScreen.Icon) }
             )
 
             ListPreference(
-                title = stringResource(R.string.opening_animation),
+                title = stringResource(Res.string.opening_animation),
                 currentValue = SettingsManager.OpeningAnimation.fromCode(properties.getProperty(PropNames.App.OPENING_ANIMATION)).code,
                 entries = SettingsManager.OpeningAnimation.entries.associate { it.code to stringResource(it.nameResId) },
                 onValueChange = { viewModel.setSetting(PropNames.App.OPENING_ANIMATION, it) }
             )
 
             ListPreference(
-                title = stringResource(R.string.interface_language),
+                title = stringResource(Res.string.interface_language),
                 currentValue = properties.getProperty(PropNames.App.LOCALE),
                 entries = SettingsManager.SUPPORTED_LANGUAGES.associate { it.name to stringResource(it.nameResId) },
                 onValueChange = { viewModel.setSetting(PropNames.App.LOCALE, it) }
             )
             SwitchPreference(
-                title = stringResource(R.string.night_mode),
+                title = stringResource(Res.string.night_mode),
                 checked = properties.getBool(PropNames.App.NIGHT_MODE, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.NIGHT_MODE, if (it) "1" else "0") }
             )
             if (!properties.getBool(PropNames.App.FULLSCREEN, false)) {
                 ListPreference(
-                    title = stringResource(R.string.toolbar_position),
+                    title = stringResource(Res.string.toolbar_position),
                     currentValue = properties.getProperty(PropNames.App.TOOLBAR_LOCATION),
-                    entries = stringArrayResource(R.array.toolbar_pos_titles).zip(stringArrayResource(R.array.toolbar_pos_values)).associate { it.second to it.first },
+                    entries = SettingChoices.toolbarPosition.names(),
                     onValueChange = { viewModel.setSetting(PropNames.App.TOOLBAR_LOCATION, it) }
                 )
             }
@@ -742,9 +745,9 @@ private fun ControlsSettings(
 ) {
     val properties by viewModel.properties.collectAsState()
 
-    ChapterScreen(stringResource(R.string.control), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.control), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            ChapterSection(stringResource(R.string.settings_section_taps))
+            ChapterSection(stringResource(Res.string.settings_section_taps))
             // Double tap mode: 0=disabled, 1=select text, 2=run action
             // Maps to two boolean flags: DOUBLE_TAP_ACTIONS and DOUBLE_TAP_SELECTION
             val doubleTapActions = properties.getBool(PropNames.App.DOUBLE_TAP_ACTIONS, false)
@@ -755,9 +758,9 @@ private fun ControlsSettings(
                 else -> "0"  // Disabled
             }
             ListPreference(
-                title = stringResource(R.string.double_tap_mode),
+                title = stringResource(Res.string.double_tap_mode),
                 currentValue = doubleTapMode,
-                entries = stringArrayResource(R.array.dbltap_titles).zip(stringArrayResource(R.array.dbltap_values)).associate { it.second to it.first },
+                entries = SettingChoices.doubleTap.names(),
                 onValueChange = { value ->
                     val (actions, selection) = when (value) {
                         "2" -> "1" to "0"  // Run action
@@ -778,9 +781,9 @@ private fun ControlsSettings(
                 else -> "0"  // Disabled
             }
             ListPreference(
-                title = stringResource(R.string.long_tap_mode),
+                title = stringResource(Res.string.long_tap_mode),
                 currentValue = longTapMode,
-                entries = stringArrayResource(R.array.longtap_titles).zip(stringArrayResource(R.array.longtap_values)).associate { it.second to it.first },
+                entries = SettingChoices.longTap.names(),
                 onValueChange = { value ->
                     val (actions, selection) = when (value) {
                         "2" -> "1" to "0"  // Run action
@@ -792,65 +795,63 @@ private fun ControlsSettings(
                 }
             )
             ListPreference(
-                title = stringResource(R.string.library_item_single_tap_action),
+                title = stringResource(Res.string.library_item_single_tap_action),
                 currentValue = properties.getProperty(PropNames.App.LIBRARY_ITEM_TAP_ACTION, "1"),
-                entries = stringArrayResource(R.array.library_item_tap_action_titles)
-                    .zip(stringArrayResource(R.array.library_item_tap_action_values))
-                    .associate { it.second to it.first },
+                entries = SettingChoices.libraryItemTap.names(),
                 onValueChange = { viewModel.setSetting(PropNames.App.LIBRARY_ITEM_TAP_ACTION, it) }
             )
             ListPreference(
-                title = stringResource(R.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen),
+                title = stringResource(Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen),
                 currentValue = properties.getProperty(PropNames.App.FLICK_BACKLIGHT_CONTROL),
-                entries = stringArrayResource(R.array.brightness_control_titles).zip(stringArrayResource(R.array.brightness_control_values)).associate { it.second to it.first },
+                entries = SettingChoices.brightnessControl.names(),
                 onValueChange = { viewModel.setSetting(PropNames.App.FLICK_BACKLIGHT_CONTROL, it) }
             )
 
-            ChapterSection(stringResource(R.string.settings_section_selection))
+            ChapterSection(stringResource(Res.string.settings_section_selection))
             val actionOptions = ReaderActionRegistry.AVAILABLE_ACTIONS.associate { it.id to stringResource(it.nameResId) }
             ListPreference(
-                title = stringResource(R.string.selection_action),
+                title = stringResource(Res.string.selection_action),
                 currentValue = properties.getProperty(PropNames.App.SELECTION_ACTION),
                 entries = actionOptions,
                 onValueChange = { viewModel.setSetting(PropNames.App.SELECTION_ACTION, it) }
             )
             ListPreference(
-                title = stringResource(R.string.dictionary),
+                title = stringResource(Res.string.dictionary),
                 currentValue = properties.getProperty(PropNames.App.DICTIONARY),
                 entries = mapOf(
                     ExtDictionaryRegistry.DEFAULT.id to ExtDictionaryRegistry.DEFAULT.name,
                 ),
                 onValueChange = { viewModel.setSetting(PropNames.App.DICTIONARY, it) }
             )
-            ChapterSection(stringResource(R.string.settings_section_zones))
+            ChapterSection(stringResource(Res.string.settings_section_zones))
             if (properties.getBool(PropNames.App.DOUBLE_TAP_ACTIONS, false)) {
                 ClickablePreference(
-                    title = stringResource(R.string.touch_screen_actions_double_tap),
+                    title = stringResource(Res.string.touch_screen_actions_double_tap),
                     onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE)) }
                 )
             }
             ClickablePreference(
-                title = stringResource(R.string.touch_screen_actions_single_tap),
+                title = stringResource(Res.string.touch_screen_actions_single_tap),
                 onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL)) }
             )
             ClickablePreference(
-                title = stringResource(R.string.touch_screen_actions_long_tap),
+                title = stringResource(Res.string.touch_screen_actions_long_tap),
                 onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG)) }
             )
             SwitchPreference(
-                title = stringResource(R.string.show_tap_zones_on_open),
+                title = stringResource(Res.string.show_tap_zones_on_open),
                 checked = properties.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, if (it) "1" else "0") }
             )
             SwitchPreference(
-                title = stringResource(R.string.tap_zones_keep_until_tapped),
-                summary = stringResource(R.string.tap_zones_keep_until_tapped_summary),
+                title = stringResource(Res.string.tap_zones_keep_until_tapped),
+                summary = stringResource(Res.string.tap_zones_keep_until_tapped_summary),
                 checked = properties.getBool(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TAP_ZONES_KEEP_UNTIL_TAPPED, if (it) "1" else "0") }
             )
-            ChapterSection(stringResource(R.string.settings_section_menu))
+            ChapterSection(stringResource(Res.string.settings_section_menu))
             ClickablePreference(
-                title = stringResource(R.string.keys_actions),
+                title = stringResource(Res.string.keys_actions),
                 onClick = { onNavigate(SettingsSubScreen.KeyActions) }
             )
         }
@@ -861,23 +862,23 @@ private fun ControlsSettings(
 private fun DebugSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
 
-    ChapterScreen(stringResource(R.string.title_debug), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.title_debug), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             ListPreference(
-                title = stringResource(R.string.program_logging_level),
+                title = stringResource(Res.string.program_logging_level),
                 currentValue = properties.getProperty(PropNames.App.LOGGING_LEVEL),
                 entries = SettingsManager.LoggingLevel.values().associate { it.code.toString() to stringResource(it.nameResId) },
                 onValueChange = { viewModel.setSetting(PropNames.App.LOGGING_LEVEL, it) }
             )
             SwitchPreference(
-                title = stringResource(R.string.enable_program_logging),
-                summary = stringResource(R.string.enable_program_logging_summary),
+                title = stringResource(Res.string.enable_program_logging),
+                summary = stringResource(Res.string.enable_program_logging_summary),
                 checked = properties.getBool(PropNames.App.LOGGING_FILE_ENABLED, false),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.LOGGING_FILE_ENABLED, if (it) "1" else "0") }
             )
             ClickablePreference(
-                title = stringResource(R.string.pref_clear_cover_cache_title),
-                summary = stringResource(R.string.pref_clear_cover_cache_summary),
+                title = stringResource(Res.string.pref_clear_cover_cache_title),
+                summary = stringResource(Res.string.pref_clear_cover_cache_summary),
                 onClick = {
                     viewModel.clearCoverCache {
                         // Success handling already shows toast in VM
@@ -885,8 +886,8 @@ private fun DebugSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bool
                 }
             )
             ClickablePreference(
-                title = stringResource(R.string.pref_clear_overview_cache_title),
-                summary = stringResource(R.string.pref_clear_overview_cache_summary),
+                title = stringResource(Res.string.pref_clear_overview_cache_title),
+                summary = stringResource(Res.string.pref_clear_overview_cache_summary),
                 onClick = {
                     viewModel.clearOverviewCache {
                         // Success handling already shows toast in VM
@@ -894,8 +895,8 @@ private fun DebugSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bool
                 }
             )
             ClickablePreference(
-                title = stringResource(R.string.debug_rescan_audiobooks),
-                summary = stringResource(R.string.debug_rescan_audiobooks_summary),
+                title = stringResource(Res.string.debug_rescan_audiobooks),
+                summary = stringResource(Res.string.debug_rescan_audiobooks_summary),
                 onClick = { viewModel.rescanAudiobooks() }
             )
         }
@@ -910,34 +911,34 @@ private fun GenericFontsSettings(viewModel: SettingsViewModel, showIncognitoStri
     val fonts = fontFamilies.associate { it to it }
     val monoFonts = monoFontFamilies.associate { it to it }
 
-    ChapterScreen(stringResource(R.string.generic_font_families), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.generic_font_families), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             ListPreference(
-                title = stringResource(R.string.serif_font),
+                title = stringResource(Res.string.serif_font),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_GENERIC_SERIF_FONT_FACE),
                 entries = fonts,
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_GENERIC_SERIF_FONT_FACE, it) }
             )
             ListPreference(
-                title = stringResource(R.string.sans_serif_font),
+                title = stringResource(Res.string.sans_serif_font),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_GENERIC_SANS_SERIF_FONT_FACE),
                 entries = fonts,
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_GENERIC_SANS_SERIF_FONT_FACE, it) }
             )
             ListPreference(
-                title = stringResource(R.string.cursive_font),
+                title = stringResource(Res.string.cursive_font),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_GENERIC_CURSIVE_FONT_FACE),
                 entries = fonts,
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_GENERIC_CURSIVE_FONT_FACE, it) }
             )
             ListPreference(
-                title = stringResource(R.string.fantasy_font),
+                title = stringResource(Res.string.fantasy_font),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_GENERIC_FANTASY_FONT_FACE),
                 entries = fonts,
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_GENERIC_FANTASY_FONT_FACE, it) }
             )
             ListPreference(
-                title = stringResource(R.string.monospace_font),
+                title = stringResource(Res.string.monospace_font),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_GENERIC_MONOSPACE_FONT_FACE),
                 entries = monoFonts,
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_GENERIC_MONOSPACE_FONT_FACE, it) }
@@ -955,88 +956,88 @@ private fun RenderingSettings(
 ) {
     val properties by viewModel.properties.collectAsState()
 
-    ChapterScreen(stringResource(R.string.rendering), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.rendering), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             ClickablePreference(
-                title = stringResource(R.string.generic_font_families),
-                summary = stringResource(R.string.tap_to_customize),
+                title = stringResource(Res.string.generic_font_families),
+                summary = stringResource(Res.string.tap_to_customize),
                 onClick = { onNavigate(SettingsSubScreen.GenericFonts) }
             )
             ListPreference(
-                title = stringResource(R.string.view_mode),
+                title = stringResource(Res.string.view_mode),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_PAGE_VIEW_MODE),
-                entries = stringArrayResource(R.array.viewMode_titles).zip(stringArrayResource(R.array.viewMode_values)).associate { it.second to it.first },
+                entries = SettingChoices.viewMode.names(),
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_PAGE_VIEW_MODE, it) }
             )
             if (properties.getInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1) == 1) {
                 ListPreference(
-                    title = stringResource(R.string.page_flip_animation),
+                    title = stringResource(Res.string.page_flip_animation),
                     currentValue = properties.getProperty(PropNames.App.PAGE_ANIM_TYPE),
-                    entries = stringArrayResource(R.array.page_flip_anim_titles).zip(stringArrayResource(R.array.page_flip_anim_values)).associate { it.second to it.first },
+                    entries = SettingChoices.pageAnimation.names(),
                     onValueChange = { viewModel.setSetting(PropNames.App.PAGE_ANIM_TYPE, it) }
                 )
             }
 
-            ChapterSection(title = stringResource(R.string.rendering_options))
+            ChapterSection(title = stringResource(Res.string.rendering_options))
             SwitchPreference(
-                title = stringResource(R.string.show_footnotes_at_bottom_of_page),
+                title = stringResource(Res.string.show_footnotes_at_bottom_of_page),
                 checked = properties.getBool(PropNames.Engine.PROP_FOOTNOTES, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_FOOTNOTES, if (it) "1" else "0") }
             )
             SwitchPreference(
-                title = stringResource(R.string.allow_embedded_document_styles),
+                title = stringResource(Res.string.allow_embedded_document_styles),
                 checked = properties.getBool(PropNames.Engine.PROP_EMBEDDED_STYLES, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_EMBEDDED_STYLES, if (it) "1" else "0") }
             )
             SwitchPreference(
-                title = stringResource(R.string.allow_embedded_document_fonts),
+                title = stringResource(Res.string.allow_embedded_document_fonts),
                 checked = properties.getBool(PropNames.Engine.PROP_EMBEDDED_FONTS, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_EMBEDDED_FONTS, if (it) "1" else "0") }
             )
             SwitchPreference(
-                title = stringResource(R.string.allow_hyphenations),
+                title = stringResource(Res.string.allow_hyphenations),
                 checked = properties.getBool(PropNames.Engine.PROP_TEXTLANG_HYPHENATION_ENABLED, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_TEXTLANG_HYPHENATION_ENABLED, if (it) "1" else "0") }
             )
             SwitchPreference(
-                title = stringResource(R.string.hanging_punctuation),
+                title = stringResource(Res.string.hanging_punctuation),
                 checked = properties.getBool(PropNames.Engine.PROP_FLOATING_PUNCTUATION, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_FLOATING_PUNCTUATION, if (it) "1" else "0") }
             )
             SwitchPreference(
-                title = stringResource(R.string.kerning),
+                title = stringResource(Res.string.kerning),
                 checked = properties.getBool(PropNames.Engine.PROP_FONT_KERNING_ENABLED, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_KERNING_ENABLED, if (it) "1" else "0") }
             )
             ListPreference(
-                title = stringResource(R.string.font_hinting),
+                title = stringResource(Res.string.font_hinting),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_HINTING),
-                entries = stringArrayResource(R.array.font_hinting).indices.associate { it.toString() to stringArrayResource(R.array.font_hinting)[it] },
+                entries = SettingChoices.fontHinting.names(),
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_HINTING, it) }
             )
             ListPreference(
-                title = stringResource(R.string.text_shaping),
+                title = stringResource(Res.string.text_shaping),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_SHAPING),
-                entries = stringArrayResource(R.array.text_shaping).indices.associate { it.toString() to stringArrayResource(R.array.text_shaping)[it] },
+                entries = SettingChoices.textShaping.names(),
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_SHAPING, it) }
             )
             ListPreference(
-                title = stringResource(R.string.font_antialiasing),
+                title = stringResource(Res.string.font_antialiasing),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_FONT_ANTIALIASING),
                 entries = mapOf(
-                    "0" to stringResource(R.string.disabled),
-                    "2" to stringResource(R.string.antialiasing_gray),
+                    "0" to stringResource(Res.string.disabled),
+                    "2" to stringResource(Res.string.antialiasing_gray),
                     "4" to "LCD RGB",
                     "5" to "LCD BGR"
                 ),
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_FONT_ANTIALIASING, it) }
             )
 
-            ChapterSection(title = stringResource(R.string.bookmarks_title))
+            ChapterSection(title = stringResource(Res.string.bookmarks_title))
             ListPreference(
-                title = stringResource(R.string.show_bookmarks),
+                title = stringResource(Res.string.show_bookmarks),
                 currentValue = properties.getProperty(PropNames.Engine.PROP_HIGHLIGHT_COMMENT_BOOKMARKS),
-                entries = stringArrayResource(R.array.show_bookmarks_titles).zip(stringArrayResource(R.array.show_bookmarks_values)).associate { it.second to it.first },
+                entries = SettingChoices.bookmarkHighlight.names(),
                 onValueChange = { viewModel.setSetting(PropNames.Engine.PROP_HIGHLIGHT_COMMENT_BOOKMARKS, it) }
             )
         }
@@ -1058,7 +1059,7 @@ private fun ThemeSeedColorPicker(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = stringResource(R.string.theme_seed_color),
+            text = stringResource(Res.string.theme_seed_color),
             style = MaterialTheme.typography.titleMedium
         )
         Row(
@@ -1078,7 +1079,7 @@ private fun ThemeSeedColorPicker(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.theme_seed_color),
+                    contentDescription = stringResource(Res.string.theme_seed_color),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1135,7 +1136,7 @@ private fun CustomThemeSeedColorDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.theme_seed_color),
+                    text = stringResource(Res.string.theme_seed_color),
                     style = MaterialTheme.typography.titleLarge
                 )
 
@@ -1152,9 +1153,9 @@ private fun CustomThemeSeedColorDialog(
                 ColorSlider(label = "B", value = b, onValueChange = { b = it })
 
                 Row(modifier = Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
                     Button(onClick = { onColorSelected(Color.rgb(r, g, b)) }, shape = MaterialTheme.shapes.small) {
-                        Text(stringResource(android.R.string.ok))
+                        Text(stringResource(Res.string.ok))
                     }
                 }
             }
@@ -1254,11 +1255,11 @@ private fun TapActionsSettings(
     onBack: () -> Unit
 ) {
     val title = when (type) {
-        SettingsManager.PressOrTapType.NORMAL -> R.string.tap_zones_single
-        SettingsManager.PressOrTapType.LONG -> R.string.tap_zones_long
-        SettingsManager.PressOrTapType.DOUBLE -> R.string.tap_zones_double
+        SettingsManager.PressOrTapType.NORMAL -> Res.string.tap_zones_single
+        SettingsManager.PressOrTapType.LONG -> Res.string.tap_zones_long
+        SettingsManager.PressOrTapType.DOUBLE -> Res.string.tap_zones_double
     }
-    ChapterScreen(stringResource(title), onBack, subtitle = stringResource(R.string.tap_zones_hint), showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(title), onBack, subtitle = stringResource(Res.string.tap_zones_hint), showIncognitoStrip = showIncognitoStrip) {
         item {
             TapActionsEditor(viewModel = viewModel, type = type, modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp))
         }
@@ -1368,18 +1369,18 @@ private fun getTapZonePropName(zone: Int, type: SettingsManager.PressOrTapType):
     }
 }
 
-private fun getTapZoneNameResId(zone: Int): Int {
+private fun getTapZoneNameResId(zone: Int): StringResource {
     return when (zone) {
-        0 -> R.string._1_upper_left
-        1 -> R.string._2_middle_top
-        2 -> R.string._3_upper_right
-        3 -> R.string._4_middle_left
-        4 -> R.string._5_screen_center
-        5 -> R.string._6_middle_right
-        6 -> R.string._7_lower_left
-        7 -> R.string._8_middle_bottom
-        8 -> R.string._9_lower_right
-        else -> R.string.stub
+        0 -> Res.string._1_upper_left
+        1 -> Res.string._2_middle_top
+        2 -> Res.string._3_upper_right
+        3 -> Res.string._4_middle_left
+        4 -> Res.string._5_screen_center
+        5 -> Res.string._6_middle_right
+        6 -> Res.string._7_lower_left
+        7 -> Res.string._8_middle_bottom
+        8 -> Res.string._9_lower_right
+        else -> Res.string.stub
     }
 }
 
@@ -1407,27 +1408,27 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
     }
     val haveDpadKeys = Configuration.NAVIGATION_DPAD == configuration.navigation
 
-    ChapterScreen(stringResource(R.string.keys_actions), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.keys_actions), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             SwitchPreference(
-                title = stringResource(R.string.allow_volume_keys),
+                title = stringResource(Res.string.allow_volume_keys),
                 checked = allowVolumeKeys,
                 onCheckedChange = { viewModel.setSetting(PropNames.App.KEY_ACTIONS_ENABLE_VOLUME_KEYS, if (it) "1" else "0") }
             )
             SwitchPreference(
-                title = stringResource(R.string.handle_long_key_press),
+                title = stringResource(Res.string.handle_long_key_press),
                 checked = handleLongPress,
                 onCheckedChange = { viewModel.setSetting(PropNames.App.KEY_ACTIONS_HANDLE_LONG_PRESS, if (it) "1" else "0") }
             )
         }
 
-        item { ChapterSection(title = stringResource(R.string.keys_actions)) }
+        item { ChapterSection(title = stringResource(Res.string.keys_actions)) }
         item {
             Column {
                 if (hasPermanentMenuKey && KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_MENU)) {
                     val menuProp = getKeyActionPropName(KeyEvent.KEYCODE_MENU, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
-                        title = stringResource(R.string.key_menu),
+                        title = stringResource(Res.string.key_menu),
                         currentValue = properties.getProperty(menuProp),
                         entries = actionsMap,
                         onValueChange = { viewModel.setSetting(menuProp, it) }
@@ -1435,10 +1436,10 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                 }
                 if (haveDpadKeys) {
                     val dpadKeys = listOf(
-                        KeyEvent.KEYCODE_DPAD_LEFT to R.string.key_left,
-                        KeyEvent.KEYCODE_DPAD_RIGHT to R.string.key_right,
-                        KeyEvent.KEYCODE_DPAD_UP to R.string.key_up,
-                        KeyEvent.KEYCODE_DPAD_DOWN to R.string.key_down
+                        KeyEvent.KEYCODE_DPAD_LEFT to Res.string.key_left,
+                        KeyEvent.KEYCODE_DPAD_RIGHT to Res.string.key_right,
+                        KeyEvent.KEYCODE_DPAD_UP to Res.string.key_up,
+                        KeyEvent.KEYCODE_DPAD_DOWN to Res.string.key_down
                     )
                     dpadKeys.forEach { (keyCode, stringRes) ->
                         if (KeyCharacterMap.deviceHasKey(keyCode)) {
@@ -1455,7 +1456,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                 if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_SEARCH)) {
                     val searchProp = getKeyActionPropName(KeyEvent.KEYCODE_SEARCH, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
-                        title = stringResource(R.string.key_search),
+                        title = stringResource(Res.string.key_search),
                         currentValue = properties.getProperty(searchProp),
                         entries = actionsMap,
                         onValueChange = { viewModel.setSetting(searchProp, it) }
@@ -1465,7 +1466,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_UP)) {
                         val pageUpProp = getKeyActionPropName(KeyEvent.KEYCODE_PAGE_UP, SettingsManager.PressOrTapType.NORMAL)
                         ListPreference(
-                            title = stringResource(R.string.key_page_up),
+                            title = stringResource(Res.string.key_page_up),
                             currentValue = properties.getProperty(pageUpProp),
                             entries = actionsMap,
                             onValueChange = { viewModel.setSetting(pageUpProp, it) }
@@ -1474,7 +1475,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_DOWN)) {
                         val pageDownProp = getKeyActionPropName(KeyEvent.KEYCODE_PAGE_DOWN, SettingsManager.PressOrTapType.NORMAL)
                         ListPreference(
-                            title = stringResource(R.string.key_page_down),
+                            title = stringResource(Res.string.key_page_down),
                             currentValue = properties.getProperty(pageDownProp),
                             entries = actionsMap,
                             onValueChange = { viewModel.setSetting(pageDownProp, it) }
@@ -1484,7 +1485,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                 if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_UP)) {
                     val volUpProp = getKeyActionPropName(KeyEvent.KEYCODE_VOLUME_UP, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
-                        title = stringResource(R.string.key_volume_up),
+                        title = stringResource(Res.string.key_volume_up),
                         currentValue = properties.getProperty(volUpProp),
                         entries = actionsMap,
                         enabled = allowVolumeKeys,
@@ -1494,7 +1495,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                 if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_DOWN)) {
                     val volDownProp = getKeyActionPropName(KeyEvent.KEYCODE_VOLUME_DOWN, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
-                        title = stringResource(R.string.key_volume_down),
+                        title = stringResource(Res.string.key_volume_down),
                         currentValue = properties.getProperty(volDownProp),
                         entries = actionsMap,
                         enabled = allowVolumeKeys,
@@ -1504,7 +1505,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                 if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_CAMERA)) {
                     val cameraProp = getKeyActionPropName(KeyEvent.KEYCODE_CAMERA, SettingsManager.PressOrTapType.NORMAL)
                     ListPreference(
-                        title = stringResource(R.string.key_camera),
+                        title = stringResource(Res.string.key_camera),
                         currentValue = properties.getProperty(cameraProp),
                         entries = actionsMap,
                         onValueChange = { viewModel.setSetting(cameraProp, it) }
@@ -1514,13 +1515,13 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
         }
 
         if (handleLongPress) {
-            item { ChapterSection(title = stringResource(R.string.keys_actions_long_press)) }
+            item { ChapterSection(title = stringResource(Res.string.keys_actions_long_press)) }
             item {
                 Column {
                     if (hasPermanentMenuKey && KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_MENU)) {
                         val menuProp = getKeyActionPropName(KeyEvent.KEYCODE_MENU, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
-                            title = stringResource(R.string.key_menu),
+                            title = stringResource(Res.string.key_menu),
                             currentValue = properties.getProperty(menuProp),
                             entries = actionsMap,
                             onValueChange = { viewModel.setSetting(menuProp, it) }
@@ -1528,10 +1529,10 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                     }
                     if (haveDpadKeys) {
                         val dpadKeys = listOf(
-                            KeyEvent.KEYCODE_DPAD_LEFT to R.string.key_left,
-                            KeyEvent.KEYCODE_DPAD_RIGHT to R.string.key_right,
-                            KeyEvent.KEYCODE_DPAD_UP to R.string.key_up,
-                            KeyEvent.KEYCODE_DPAD_DOWN to R.string.key_down
+                            KeyEvent.KEYCODE_DPAD_LEFT to Res.string.key_left,
+                            KeyEvent.KEYCODE_DPAD_RIGHT to Res.string.key_right,
+                            KeyEvent.KEYCODE_DPAD_UP to Res.string.key_up,
+                            KeyEvent.KEYCODE_DPAD_DOWN to Res.string.key_down
                         )
                         dpadKeys.forEach { (keyCode, stringRes) ->
                             if (KeyCharacterMap.deviceHasKey(keyCode)) {
@@ -1548,7 +1549,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_SEARCH)) {
                         val searchProp = getKeyActionPropName(KeyEvent.KEYCODE_SEARCH, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
-                            title = stringResource(R.string.key_search),
+                            title = stringResource(Res.string.key_search),
                             currentValue = properties.getProperty(searchProp),
                             entries = actionsMap,
                             onValueChange = { viewModel.setSetting(searchProp, it) }
@@ -1558,7 +1559,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                         if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_UP)) {
                             val pageUpProp = getKeyActionPropName(KeyEvent.KEYCODE_PAGE_UP, SettingsManager.PressOrTapType.LONG)
                             ListPreference(
-                                title = stringResource(R.string.key_page_up),
+                                title = stringResource(Res.string.key_page_up),
                                 currentValue = properties.getProperty(pageUpProp),
                                 entries = actionsMap,
                                 onValueChange = { viewModel.setSetting(pageUpProp, it) }
@@ -1567,7 +1568,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                         if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_PAGE_DOWN)) {
                             val pageDownProp = getKeyActionPropName(KeyEvent.KEYCODE_PAGE_DOWN, SettingsManager.PressOrTapType.LONG)
                             ListPreference(
-                                title = stringResource(R.string.key_page_down),
+                                title = stringResource(Res.string.key_page_down),
                                 currentValue = properties.getProperty(pageDownProp),
                                 entries = actionsMap,
                                 onValueChange = { viewModel.setSetting(pageDownProp, it) }
@@ -1577,7 +1578,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_UP)) {
                         val volUpProp = getKeyActionPropName(KeyEvent.KEYCODE_VOLUME_UP, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
-                            title = stringResource(R.string.key_volume_up),
+                            title = stringResource(Res.string.key_volume_up),
                             currentValue = properties.getProperty(volUpProp),
                             entries = actionsMap,
                             enabled = allowVolumeKeys,
@@ -1587,7 +1588,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_VOLUME_DOWN)) {
                         val volDownProp = getKeyActionPropName(KeyEvent.KEYCODE_VOLUME_DOWN, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
-                            title = stringResource(R.string.key_volume_down),
+                            title = stringResource(Res.string.key_volume_down),
                             currentValue = properties.getProperty(volDownProp),
                             entries = actionsMap,
                             enabled = allowVolumeKeys,
@@ -1597,7 +1598,7 @@ private fun KeyActionsSettings(viewModel: SettingsViewModel, showIncognitoStrip:
                     if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_CAMERA)) {
                         val cameraProp = getKeyActionPropName(KeyEvent.KEYCODE_CAMERA, SettingsManager.PressOrTapType.LONG)
                         ListPreference(
-                            title = stringResource(R.string.key_camera),
+                            title = stringResource(Res.string.key_camera),
                             currentValue = properties.getProperty(cameraProp),
                             entries = actionsMap,
                             onValueChange = { viewModel.setSetting(cameraProp, it) }
@@ -1620,40 +1621,40 @@ private fun TTSSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolea
         uri?.let { viewModel.importTTSDictionary(it) }
     }
 
-    ChapterScreen(stringResource(R.string.read_aloud), onBack, showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(Res.string.read_aloud), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             ListPreference(
-                title = stringResource(R.string.options_tts_engine),
+                title = stringResource(Res.string.options_tts_engine),
                 currentValue = properties.getProperty(PropNames.App.TTS_ENGINE),
                 entries = engines,
                 onValueChange = { viewModel.updateTTSEngine(it) }
             )
             SwitchPreference(
-                title = stringResource(R.string.options_tts_autoset_language),
+                title = stringResource(Res.string.options_tts_autoset_language),
                 checked = properties.getBool(PropNames.App.TTS_USE_DOC_LANG, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TTS_USE_DOC_LANG, if (it) "1" else "0") }
             )
             ListPreference(
-                title = stringResource(R.string.options_tts_language),
+                title = stringResource(Res.string.options_tts_language),
                 currentValue = properties.getProperty(PropNames.App.TTS_FORCE_LANGUAGE),
                 entries = languages,
                 onValueChange = { viewModel.updateTTSLanguage(it) }
             )
             ListPreference(
-                title = stringResource(R.string.options_tts_voice),
+                title = stringResource(Res.string.options_tts_voice),
                 currentValue = properties.getProperty(PropNames.App.TTS_VOICE),
                 entries = voices,
                 onValueChange = { viewModel.updateTTSVoice(it) }
             )
-            ChapterSection(title = stringResource(R.string.dictionaries))
+            ChapterSection(title = stringResource(Res.string.dictionaries))
             SwitchPreference(
-                title = stringResource(R.string.options_tts_use_dictionary),
+                title = stringResource(Res.string.options_tts_use_dictionary),
                 checked = properties.getBool(PropNames.App.TTS_USE_DICTIONARY, true),
                 onCheckedChange = { viewModel.setSetting(PropNames.App.TTS_USE_DICTIONARY, if (it) "1" else "0") }
             )
             ClickablePreference(
-                title = stringResource(R.string.import_dictionary),
-                summary = stringResource(R.string.tap_to_import_dictionary),
+                title = stringResource(Res.string.import_dictionary),
+                summary = stringResource(Res.string.tap_to_import_dictionary),
                 onClick = { importDictLauncher.launch(arrayOf("application/json", "text/plain")) }
             )
         }

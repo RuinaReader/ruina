@@ -25,9 +25,10 @@ import android.os.Build
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
-import androidx.annotation.StringRes
 import androidx.compose.runtime.staticCompositionLocalOf
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * The icons of the app to choose from. Each has an activity-alias in the manifest, and only that of the chosen one is
@@ -39,32 +40,32 @@ import org.eu.nl.syu.yareader.core.SRLog
 enum class AppIcon(
     val code: String,
     internal val alias: String,
-    @param:StringRes val title: Int,
+    val title: StringResource,
     @param:DrawableRes val icon: Int,
     @param:DrawableRes val mark: Int,
     @param:ColorRes val background: Int,
     @param:ColorRes val ink: Int,
     @param:RawRes val banner: Int
 ) {
-    MIDNIGHT("midnight", "StartupActivity", R.string.app_icon_midnight, R.mipmap.app_icon_midnight, R.drawable.app_icon_midnight_foreground, R.color.app_icon_midnight_background, R.color.app_icon_midnight_ink, R.raw.app_icon_midnight_banner),
-    ONYX("onyx", "icon.Onyx", R.string.app_icon_onyx, R.mipmap.app_icon_onyx, R.drawable.app_icon_onyx_foreground, R.color.app_icon_onyx_background, R.color.app_icon_onyx_ink, R.raw.app_icon_onyx_banner),
-    HARBOUR("harbour", "icon.Harbour", R.string.app_icon_harbour, R.mipmap.app_icon_harbour, R.drawable.app_icon_harbour_foreground, R.color.app_icon_harbour_background, R.color.app_icon_harbour_ink, R.raw.app_icon_harbour_banner),
-    FOREST("forest", "icon.Forest", R.string.app_icon_forest, R.mipmap.app_icon_forest, R.drawable.app_icon_forest_foreground, R.color.app_icon_forest_background, R.color.app_icon_forest_ink, R.raw.app_icon_forest_banner),
-    CRIMSON("crimson", "icon.Crimson", R.string.app_icon_crimson, R.mipmap.app_icon_crimson, R.drawable.app_icon_crimson_foreground, R.color.app_icon_crimson_background, R.color.app_icon_crimson_ink, R.raw.app_icon_crimson_banner),
-    PLUM("plum", "icon.Plum", R.string.app_icon_plum, R.mipmap.app_icon_plum, R.drawable.app_icon_plum_foreground, R.color.app_icon_plum_background, R.color.app_icon_plum_ink, R.raw.app_icon_plum_banner),
-    WALNUT("walnut", "icon.Walnut", R.string.app_icon_walnut, R.mipmap.app_icon_walnut, R.drawable.app_icon_walnut_foreground, R.color.app_icon_walnut_background, R.color.app_icon_walnut_ink, R.raw.app_icon_walnut_banner),
-    RUST("rust", "icon.Rust", R.string.app_icon_rust, R.mipmap.app_icon_rust, R.drawable.app_icon_rust_foreground, R.color.app_icon_rust_background, R.color.app_icon_rust_ink, R.raw.app_icon_rust_banner),
-    OCHRE("ochre", "icon.Ochre", R.string.app_icon_ochre, R.mipmap.app_icon_ochre, R.drawable.app_icon_ochre_foreground, R.color.app_icon_ochre_background, R.color.app_icon_ochre_ink, R.raw.app_icon_ochre_banner),
-    LINEN("linen", "icon.Linen", R.string.app_icon_linen, R.mipmap.app_icon_linen, R.drawable.app_icon_linen_foreground, R.color.app_icon_linen_background, R.color.app_icon_linen_ink, R.raw.app_icon_linen_banner),
+    MIDNIGHT("midnight", "StartupActivity", Res.string.app_icon_midnight, R.mipmap.app_icon_midnight, R.drawable.app_icon_midnight_foreground, R.color.app_icon_midnight_background, R.color.app_icon_midnight_ink, R.raw.app_icon_midnight_banner),
+    ONYX("onyx", "icon.Onyx", Res.string.app_icon_onyx, R.mipmap.app_icon_onyx, R.drawable.app_icon_onyx_foreground, R.color.app_icon_onyx_background, R.color.app_icon_onyx_ink, R.raw.app_icon_onyx_banner),
+    HARBOUR("harbour", "icon.Harbour", Res.string.app_icon_harbour, R.mipmap.app_icon_harbour, R.drawable.app_icon_harbour_foreground, R.color.app_icon_harbour_background, R.color.app_icon_harbour_ink, R.raw.app_icon_harbour_banner),
+    FOREST("forest", "icon.Forest", Res.string.app_icon_forest, R.mipmap.app_icon_forest, R.drawable.app_icon_forest_foreground, R.color.app_icon_forest_background, R.color.app_icon_forest_ink, R.raw.app_icon_forest_banner),
+    CRIMSON("crimson", "icon.Crimson", Res.string.app_icon_crimson, R.mipmap.app_icon_crimson, R.drawable.app_icon_crimson_foreground, R.color.app_icon_crimson_background, R.color.app_icon_crimson_ink, R.raw.app_icon_crimson_banner),
+    PLUM("plum", "icon.Plum", Res.string.app_icon_plum, R.mipmap.app_icon_plum, R.drawable.app_icon_plum_foreground, R.color.app_icon_plum_background, R.color.app_icon_plum_ink, R.raw.app_icon_plum_banner),
+    WALNUT("walnut", "icon.Walnut", Res.string.app_icon_walnut, R.mipmap.app_icon_walnut, R.drawable.app_icon_walnut_foreground, R.color.app_icon_walnut_background, R.color.app_icon_walnut_ink, R.raw.app_icon_walnut_banner),
+    RUST("rust", "icon.Rust", Res.string.app_icon_rust, R.mipmap.app_icon_rust, R.drawable.app_icon_rust_foreground, R.color.app_icon_rust_background, R.color.app_icon_rust_ink, R.raw.app_icon_rust_banner),
+    OCHRE("ochre", "icon.Ochre", Res.string.app_icon_ochre, R.mipmap.app_icon_ochre, R.drawable.app_icon_ochre_foreground, R.color.app_icon_ochre_background, R.color.app_icon_ochre_ink, R.raw.app_icon_ochre_banner),
+    LINEN("linen", "icon.Linen", Res.string.app_icon_linen, R.mipmap.app_icon_linen, R.drawable.app_icon_linen_foreground, R.color.app_icon_linen_background, R.color.app_icon_linen_ink, R.raw.app_icon_linen_banner),
 
-    RAINBOW("rainbow", "icon.Rainbow", R.string.app_icon_rainbow, R.mipmap.app_icon_rainbow, R.drawable.app_icon_rainbow_foreground, R.color.app_icon_rainbow_background, R.color.app_icon_rainbow_ink, R.raw.app_icon_rainbow_banner),
-    TRANS("trans", "icon.Trans", R.string.app_icon_trans, R.mipmap.app_icon_trans, R.drawable.app_icon_trans_foreground, R.color.app_icon_trans_background, R.color.app_icon_trans_ink, R.raw.app_icon_trans_banner),
-    NONBINARY("nonbinary", "icon.Nonbinary", R.string.app_icon_nonbinary, R.mipmap.app_icon_nonbinary, R.drawable.app_icon_nonbinary_foreground, R.color.app_icon_nonbinary_background, R.color.app_icon_nonbinary_ink, R.raw.app_icon_nonbinary_banner),
-    LESBIAN("lesbian", "icon.Lesbian", R.string.app_icon_lesbian, R.mipmap.app_icon_lesbian, R.drawable.app_icon_lesbian_foreground, R.color.app_icon_lesbian_background, R.color.app_icon_lesbian_ink, R.raw.app_icon_lesbian_banner),
-    GAY_MEN("gay_men", "icon.GayMen", R.string.app_icon_gay_men, R.mipmap.app_icon_gay_men, R.drawable.app_icon_gay_men_foreground, R.color.app_icon_gay_men_background, R.color.app_icon_gay_men_ink, R.raw.app_icon_gay_men_banner),
-    BI("bi", "icon.Bi", R.string.app_icon_bi, R.mipmap.app_icon_bi, R.drawable.app_icon_bi_foreground, R.color.app_icon_bi_background, R.color.app_icon_bi_ink, R.raw.app_icon_bi_banner),
-    PAN("pan", "icon.Pan", R.string.app_icon_pan, R.mipmap.app_icon_pan, R.drawable.app_icon_pan_foreground, R.color.app_icon_pan_background, R.color.app_icon_pan_ink, R.raw.app_icon_pan_banner),
-    ACE("ace", "icon.Ace", R.string.app_icon_ace, R.mipmap.app_icon_ace, R.drawable.app_icon_ace_foreground, R.color.app_icon_ace_background, R.color.app_icon_ace_ink, R.raw.app_icon_ace_banner);
+    RAINBOW("rainbow", "icon.Rainbow", Res.string.app_icon_rainbow, R.mipmap.app_icon_rainbow, R.drawable.app_icon_rainbow_foreground, R.color.app_icon_rainbow_background, R.color.app_icon_rainbow_ink, R.raw.app_icon_rainbow_banner),
+    TRANS("trans", "icon.Trans", Res.string.app_icon_trans, R.mipmap.app_icon_trans, R.drawable.app_icon_trans_foreground, R.color.app_icon_trans_background, R.color.app_icon_trans_ink, R.raw.app_icon_trans_banner),
+    NONBINARY("nonbinary", "icon.Nonbinary", Res.string.app_icon_nonbinary, R.mipmap.app_icon_nonbinary, R.drawable.app_icon_nonbinary_foreground, R.color.app_icon_nonbinary_background, R.color.app_icon_nonbinary_ink, R.raw.app_icon_nonbinary_banner),
+    LESBIAN("lesbian", "icon.Lesbian", Res.string.app_icon_lesbian, R.mipmap.app_icon_lesbian, R.drawable.app_icon_lesbian_foreground, R.color.app_icon_lesbian_background, R.color.app_icon_lesbian_ink, R.raw.app_icon_lesbian_banner),
+    GAY_MEN("gay_men", "icon.GayMen", Res.string.app_icon_gay_men, R.mipmap.app_icon_gay_men, R.drawable.app_icon_gay_men_foreground, R.color.app_icon_gay_men_background, R.color.app_icon_gay_men_ink, R.raw.app_icon_gay_men_banner),
+    BI("bi", "icon.Bi", Res.string.app_icon_bi, R.mipmap.app_icon_bi, R.drawable.app_icon_bi_foreground, R.color.app_icon_bi_background, R.color.app_icon_bi_ink, R.raw.app_icon_bi_banner),
+    PAN("pan", "icon.Pan", Res.string.app_icon_pan, R.mipmap.app_icon_pan, R.drawable.app_icon_pan_foreground, R.color.app_icon_pan_background, R.color.app_icon_pan_ink, R.raw.app_icon_pan_banner),
+    ACE("ace", "icon.Ace", Res.string.app_icon_ace, R.mipmap.app_icon_ace, R.drawable.app_icon_ace_foreground, R.color.app_icon_ace_background, R.color.app_icon_ace_ink, R.raw.app_icon_ace_banner);
 
     private fun component(context: Context) = ComponentName(context.packageName, "$PACKAGE.$alias")
 

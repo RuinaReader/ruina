@@ -39,20 +39,20 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.ui.components.book.BookmarkSlip
 import org.eu.nl.syu.yareader.ui.components.book.NoBookmarks
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.components.statusBarTopAppBarWindowInsets
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,11 +73,11 @@ fun BookmarksScreen(
         contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.action_bookmarks), fontFamily = Literata) },
+                title = { Text(stringResource(Res.string.action_bookmarks), fontFamily = Literata) },
                 windowInsets = statusBarTopAppBarWindowInsets(showIncognitoStrip),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.close))
                     }
                 }
             )
@@ -85,7 +85,7 @@ fun BookmarksScreen(
     ) { paddingValues ->
         if (books.isEmpty()) {
             NoBookmarks(
-                message = stringResource(if (bookId == null) R.string.bookmarks_empty_all_message else R.string.bookmarks_empty_message),
+                message = stringResource(if (bookId == null) Res.string.bookmarks_empty_all_message else Res.string.bookmarks_empty_message),
                 modifier = Modifier.padding(paddingValues)
             )
         } else {
@@ -111,7 +111,7 @@ private fun BookHeading(book: BookInfo) {
             .semantics { heading() }
     ) {
         Text(
-            text = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
+            text = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
             style = MaterialTheme.typography.titleLarge,
             fontFamily = Literata,
             fontWeight = FontWeight.SemiBold,

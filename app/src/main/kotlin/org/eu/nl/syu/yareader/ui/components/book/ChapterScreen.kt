@@ -54,16 +54,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
+import org.jetbrains.compose.resources.stringResource
 
 /** The space beside the text of a chapter. What goes from edge to edge brings its own. */
 internal val CHAPTER_MARGIN = 28.dp
@@ -153,7 +153,7 @@ internal fun StatusBarGround(isScrolled: () -> Boolean) {
 /** The way back, on top of whatever a screen begins with. */
 @Composable
 internal fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) =
-    CoverButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack, modifier)
+    CoverButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), onBack, modifier)
 
 /** A button that can be seen on top of anything. */
 @Composable

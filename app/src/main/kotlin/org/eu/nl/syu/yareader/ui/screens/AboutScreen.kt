@@ -39,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -52,15 +51,16 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.BuildConfig
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.Bookplate
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
+import org.jetbrains.compose.resources.stringResource
 
 /** The page with the small print, behind the bookplate. */
 @Composable
@@ -88,8 +88,8 @@ fun AboutScreen(
             }
             Text(
                 text = listOfNotNull(
-                    stringResource(R.string.version_s, version),
-                    stringResource(R.string.build_type_s, BuildConfig.BUILD_TYPE).takeIf { BuildConfig.DEBUG }
+                    stringResource(Res.string.version_s, version),
+                    stringResource(Res.string.build_type_s, BuildConfig.BUILD_TYPE).takeIf { BuildConfig.DEBUG }
                 ).joinToString("\n"),
                 modifier = Modifier.padding(horizontal = 28.dp),
                 style = MaterialTheme.typography.bodyMedium,
@@ -100,20 +100,20 @@ fun AboutScreen(
             Column(modifier = Modifier.widthIn(max = 520.dp)) {
                 HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 ClickablePreference(
-                    title = stringResource(R.string.about_source_code),
+                    title = stringResource(Res.string.about_source_code),
                     summary = "github.com/syulze/ruina",
                     onClick = { links.openUri("https://github.com/syulze/ruina") }
                 )
                 HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 ClickablePreference(
-                    title = stringResource(R.string.open_source_licenses),
-                    summary = stringResource(R.string.about_licenses_summary),
+                    title = stringResource(Res.string.open_source_licenses),
+                    summary = stringResource(Res.string.about_licenses_summary),
                     onClick = onOpenOpenSourceLicenses
                 )
                 HorizontalDivider(Modifier.padding(horizontal = 28.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 ClickablePreference(
-                    title = stringResource(R.string.about_replay_intro),
-                    summary = stringResource(R.string.about_replay_intro_summary),
+                    title = stringResource(Res.string.about_replay_intro),
+                    summary = stringResource(Res.string.about_replay_intro_summary),
                     onClick = onReplayIntro
                 )
             }
@@ -130,7 +130,7 @@ private fun Lineage(modifier: Modifier) {
         "CoolReader" to "https://github.com/buggins/coolreader",
         "GPLv3" to "https://www.gnu.org/licenses/gpl-3.0.html"
     )
-    val text = stringResource(R.string.about_lineage)
+    val text = stringResource(Res.string.about_lineage)
     val style = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
     Text(
         text = buildAnnotatedString {

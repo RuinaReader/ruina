@@ -35,12 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.components.ReorderHandle
@@ -49,9 +47,11 @@ import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.components.rememberListReorder
 import org.eu.nl.syu.yareader.ui.components.reorderable
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.HomeLayout
 import org.eu.nl.syu.yareader.ui.screens.library.HomePart
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.stringResource
 
 /** What stands on Home, and in which order. */
 @Composable
@@ -68,9 +68,9 @@ internal fun HomeSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bool
     val list = rememberLazyListState()
     val reorder = rememberListReorder(list, MOVABLE) { part, target -> save(layout.move(part as HomePart, target as HomePart)) }
     ChapterScreen(
-        title = stringResource(R.string.home_customize),
+        title = stringResource(Res.string.home_customize),
         onBack = onBack,
-        subtitle = stringResource(R.string.home_customize_summary),
+        subtitle = stringResource(Res.string.home_customize_summary),
         showIncognitoStrip = showIncognitoStrip,
         state = list
     ) {
@@ -78,29 +78,29 @@ internal fun HomeSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bool
             PartSwitch(layout, HomePart.CurrentBook, onChange = ::save)
             PartSwitch(
                 layout, HomePart.Passage,
-                summary = stringResource(R.string.home_passage_summary),
+                summary = stringResource(Res.string.home_passage_summary),
                 enabled = layout.shows(HomePart.CurrentBook),
                 onChange = ::save
             )
             PartSwitch(
                 layout, HomePart.SyncStatus,
-                summary = stringResource(if (sync.isEnabled) R.string.home_sync_status_summary else R.string.home_sync_status_off),
+                summary = stringResource(if (sync.isEnabled) Res.string.home_sync_status_summary else Res.string.home_sync_status_off),
                 enabled = sync.isEnabled,
                 onChange = ::save
             )
         }
         item {
-            ChapterSection(stringResource(R.string.home_below))
+            ChapterSection(stringResource(Res.string.home_below))
             Text(
-                text = stringResource(R.string.home_below_summary),
+                text = stringResource(Res.string.home_below_summary),
                 modifier = Modifier.padding(horizontal = CHAPTER_MARGIN),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         items(layout.movable, key = { it }, contentType = { MOVABLE }) { part ->
-            val up = stringResource(R.string.audio_move_up)
-            val down = stringResource(R.string.audio_move_down)
+            val up = stringResource(Res.string.audio_move_up)
+            val down = stringResource(Res.string.audio_move_down)
             fun moveBy(places: Int): Boolean {
                 val target = layout.movable.getOrNull(layout.movable.indexOf(part) + places) ?: return false
                 save(layout.move(part, target))
@@ -120,7 +120,7 @@ internal fun HomeSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bool
                 ) {
                     PartSwitch(
                         layout, part,
-                        summary = if (part == HomePart.NewBooks) stringResource(R.string.home_new_books_summary) else null,
+                        summary = if (part == HomePart.NewBooks) stringResource(Res.string.home_new_books_summary) else null,
                         onChange = ::save
                     )
                 }

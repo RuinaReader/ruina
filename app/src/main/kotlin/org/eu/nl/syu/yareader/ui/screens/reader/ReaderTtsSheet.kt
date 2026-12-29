@@ -42,11 +42,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderTtsUiState
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ReaderTtsSheet(
@@ -76,28 +76,28 @@ fun ReaderTtsSheet(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onPrev, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Filled.SkipPrevious, stringResource(R.string.back_to_previous), Modifier.size(34.dp))
+                Icon(Icons.Filled.SkipPrevious, stringResource(Res.string.back_to_previous), Modifier.size(34.dp))
             }
             FilledIconButton(onClick = onPlayPause, modifier = Modifier.size(84.dp)) {
                 Icon(
                     if (state.isSpeaking) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    stringResource(if (state.isSpeaking) R.string.pause_reading else R.string.start_reading),
+                    stringResource(if (state.isSpeaking) Res.string.pause_reading else Res.string.start_reading),
                     Modifier.size(44.dp)
                 )
             }
             IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Filled.SkipNext, stringResource(R.string.skip_to_next), Modifier.size(34.dp))
+                Icon(Icons.Filled.SkipNext, stringResource(Res.string.skip_to_next), Modifier.size(34.dp))
             }
         }
 
-        SliderRow(Icons.AutoMirrored.Outlined.VolumeUp, stringResource(R.string.volume_arg, volumePercent)) {
+        SliderRow(Icons.AutoMirrored.Outlined.VolumeUp, stringResource(Res.string.volume_arg, volumePercent)) {
             Slider(
                 value = safeVolume.toFloat(),
                 onValueChange = { onSetVolume(it.roundToInt().coerceIn(0, safeMaxVolume)) },
                 valueRange = 0f..safeMaxVolume.toFloat()
             )
         }
-        SliderRow(Icons.Outlined.Speed, stringResource(R.string.rate_arg, safeSpeechRate)) {
+        SliderRow(Icons.Outlined.Speed, stringResource(Res.string.rate_arg, "%.2f".format(safeSpeechRate))) {
             Slider(
                 value = safeSpeechRate,
                 onValueChange = { onSetSpeechRate(it.coerceIn(0.3f, 3.5f)) },
@@ -106,8 +106,8 @@ fun ReaderTtsSheet(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onOpenOptions) { Text(stringResource(R.string.open_options)) }
-            TextButton(onClick = onStopAndClose) { Text(stringResource(R.string.stop_and_close)) }
+            TextButton(onClick = onOpenOptions) { Text(stringResource(Res.string.open_options)) }
+            TextButton(onClick = onStopAndClose) { Text(stringResource(Res.string.stop_and_close)) }
         }
     }
 }

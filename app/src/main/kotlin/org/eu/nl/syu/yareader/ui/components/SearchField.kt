@@ -35,9 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import org.eu.nl.syu.yareader.R
+import org.eu.nl.syu.yareader.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 /** The same field as above the shelf, for a search that answers while it is typed. */
 @Composable
@@ -52,7 +52,7 @@ internal fun SearchField(query: String, hint: String, onQueryChange: (String) ->
         trailingIcon = if (query.isEmpty()) null else {
             {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.clear))
+                    Icon(Icons.Filled.Clear, contentDescription = stringResource(Res.string.clear))
                 }
             }
         },

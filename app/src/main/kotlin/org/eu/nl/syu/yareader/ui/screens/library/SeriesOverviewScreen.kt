@@ -68,8 +68,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +75,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.BookInfo.Companion.formatAuthors
@@ -100,9 +97,12 @@ import org.eu.nl.syu.yareader.ui.components.book.rememberMissingMark
 import org.eu.nl.syu.yareader.ui.components.book.rememberSeriesPicture
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
+import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -175,7 +175,7 @@ internal fun SeriesOverviewScreen(
                 }
                 if (seriesBooks != null && books.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(R.string.series_overview_empty_message), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(Res.string.series_overview_empty_message), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
                 items(books, key = { it.id ?: it.fileInfo.pathNameWA ?: it.hashCode() }, contentType = { "book" }) { book ->
@@ -203,7 +203,7 @@ internal fun SeriesOverviewScreen(
 private fun SeriesMenu(onAction: (SeriesAction) -> Unit, modifier: Modifier) {
     var isOpen by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        CoverButton(Icons.Filled.MoreVert, stringResource(R.string.more), { isOpen = true })
+        CoverButton(Icons.Filled.MoreVert, stringResource(Res.string.more), { isOpen = true })
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             SeriesMenuItems {
                 isOpen = false
@@ -282,9 +282,9 @@ private fun SeriesTitle(
         val finished = books.count { it.isFinished }
         Text(
             text = if (finished > 0) {
-                stringResource(R.string.series_books_read, finished, books.size)
+                stringResource(Res.string.series_books_read, finished, books.size)
             } else {
-                pluralStringResource(R.plurals.library_series_books, books.size, books.size)
+                pluralStringResource(Res.plurals.library_series_books, books.size, books.size)
             },
             modifier = Modifier.padding(top = 2.dp),
             style = MaterialTheme.typography.bodyMedium,
@@ -300,10 +300,10 @@ private fun SeriesTitle(
             ) {
                 Text(
                     text = when {
-                        number != null && isBegun -> stringResource(R.string.series_continue_with, number)
-                        number != null -> stringResource(R.string.series_start_with, number)
-                        isBegun -> stringResource(R.string.home_continue_reading)
-                        else -> stringResource(R.string.book_start_reading)
+                        number != null && isBegun -> stringResource(Res.string.series_continue_with, number)
+                        number != null -> stringResource(Res.string.series_start_with, number)
+                        isBegun -> stringResource(Res.string.home_continue_reading)
+                        else -> stringResource(Res.string.book_start_reading)
                     },
                     style = MaterialTheme.typography.titleMedium
                 )
@@ -315,17 +315,17 @@ private fun SeriesTitle(
 @Composable
 private fun SeriesBook(book: BookInfo, cover: ShelfCover, onClick: () -> Unit, onLongClick: () -> Unit) {
     val read = book.readFraction ?: 0f
-    val number = book.seriesNumber?.let { stringResource(R.string.series_book_number, it) }
+    val number = book.seriesNumber?.let { stringResource(Res.string.series_book_number, it) }
     val state = when {
-        book.isGhostBook -> stringResource(R.string.book_file_missing)
-        book.isFinished -> stringResource(R.string.series_book_finished)
+        book.isGhostBook -> stringResource(Res.string.book_file_missing)
+        book.isFinished -> stringResource(Res.string.series_book_finished)
         read > 0f -> "${(read * 100).roundToInt()} %"
         else -> null
     }
     ShelfBook(
         cover = cover,
         behind = emptyList(),
-        title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(R.string.untitled),
+        title = book.title?.ifBlank { null } ?: book.fileInfo.fileName ?: stringResource(Res.string.untitled),
         subtitle = listOfNotNull(number, state).joinToString(" · "),
         readFraction = book.readFraction,
         selected = false,
@@ -336,7 +336,7 @@ private fun SeriesBook(book: BookInfo, cover: ShelfCover, onClick: () -> Unit, o
             .combinedClickable(
                 interactionSource = null,
                 indication = LiftIndication,
-                onLongClickLabel = stringResource(R.string.home_continue_reading),
+                onLongClickLabel = stringResource(Res.string.home_continue_reading),
                 onLongClick = onLongClick,
                 onClick = onClick
             )
