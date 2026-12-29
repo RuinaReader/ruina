@@ -21,9 +21,13 @@ package org.eu.nl.syu.yareader.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import org.eu.nl.syu.yareader.AppIcon
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * What an icon lends to the app, for those who want both to match. The colours come from its drawing.
@@ -70,5 +74,11 @@ internal fun ColorScheme.marble(): IntArray = listOf(
     primaryContainer, lerp(background, onBackground, .06f), lerp(primary, primaryContainer, .45f), secondaryContainer, tertiaryContainer
 ).map { it.toArgb() }.toIntArray()
 
-/** The marbled paper of the pages that aren't about a book. */
+/** The same paper without colour. */
+internal fun IntArray.gray(): IntArray = map { color ->
+    val light = (Color(color).luminance().pow(1 / 2.2f) * 255).roundToInt()
+    android.graphics.Color.rgb(light, light, light)
+}.toIntArray()
+
+/** The marbled paper of the pages that aren't about a book. It is empty if the user wants none. */
 internal val LocalMarble = staticCompositionLocalOf { intArrayOf() }

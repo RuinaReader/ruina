@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -126,6 +127,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.PaperTheme
 import org.eu.nl.syu.yareader.ui.theme.isPageBehindBars
+import org.eu.nl.syu.yareader.ui.components.LocalIncognito
+import androidx.compose.material.icons.outlined.VisibilityOff
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.engine.EngineDocument
@@ -612,6 +615,7 @@ fun ReaderScreen(
         contentWindowInsets = if (isFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             if (!isFullscreen) {
+                val incognito = LocalIncognito.current
                 var currentTime by remember { mutableStateOf("") }
                 val batteryState = readerViewModel.batteryState.value
 
@@ -670,6 +674,11 @@ fun ReaderScreen(
                                 )
                             }
                         }
+                        if (incognito.isOn && incognito.isEverywhere) {
+                            IconButton(onClick = incognito.turnOff) {
+                                Icon(Icons.Outlined.VisibilityOff, contentDescription = stringResource(R.string.incognito_turn_off))
+                            }
+                        }
                         IconButton(onClick = { showReaderMenu = true }) {
                             Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.action_menu))
                         }
@@ -726,6 +735,16 @@ fun ReaderScreen(
                             update = { host ->
                                 onAttachNativeHost(host)
                             }
+                        )
+                    }
+                    // Only a sign: a button would take the taps that turn the page
+                    val incognito = LocalIncognito.current
+                    if (isFullscreen && incognito.isOn && incognito.isEverywhere) {
+                        Icon(
+                            Icons.Outlined.VisibilityOff,
+                            contentDescription = stringResource(R.string.incognito_mode),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp),
+                            tint = inkColor.copy(alpha = .5f)
                         )
                     }
                 }

@@ -20,6 +20,8 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -70,6 +72,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
+import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.R
@@ -218,6 +221,12 @@ fun LibraryScreen(
                     onShowSettings = onShowSettings,
                     onShowAbout = onShowAbout,
                     onShowDebug = onShowDebug
+                )
+            }
+            // Home has its own place for it, and the last tab the switch
+            if (selectedTab in 1..2) {
+                IncognitoButton(
+                    Modifier.align(Alignment.BottomStart).padding(16.dp).shadow(6.dp, CircleShape).background(MaterialTheme.colorScheme.background, CircleShape)
                 )
             }
         }

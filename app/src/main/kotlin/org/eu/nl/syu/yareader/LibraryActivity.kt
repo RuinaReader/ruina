@@ -82,7 +82,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -103,6 +102,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.os.LocaleListCompat
@@ -160,6 +160,8 @@ import org.eu.nl.syu.yareader.navigation.StartupDecision
 import org.eu.nl.syu.yareader.navigation.StartupRouteResolver
 import org.eu.nl.syu.yareader.ui.components.AppStatusBar
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
+import org.eu.nl.syu.yareader.ui.components.Incognito
+import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.components.MessageDialog
 import org.eu.nl.syu.yareader.ui.components.MessageDialogHost
 import org.eu.nl.syu.yareader.reader.Bookmark
@@ -920,14 +922,25 @@ open class LibraryActivity : AppCompatActivity() {
                 }
             }
 
+            fun setIncognito(isOn: Boolean) {
+                viewModel.setIncognitoMode(isOn)
+                // This activity keeps a copy of the settings and writes all of them when one changes
+                mSettingsManager?.reloadSettings(true)
+            }
+            val isEyeEverywhere = effectiveSettings.getBool(PropNames.App.INCOGNITO_EYE_EVERYWHERE, true)
+            val isIncognitoGray = effectiveSettings.getBool(PropNames.App.INCOGNITO_GRAY, true)
+            val incognito = remember(incognitoMode, isEyeEverywhere, isIncognitoGray) {
+                Incognito(incognitoMode, isEyeEverywhere, isIncognitoGray, turnOff = { setIncognito(false) })
+            }
             val bookTint by LastBookSnapshot.tint.collectAsState()
             RuinaTheme(
                 themeMode = theme,
                 themeColorCode = themeColorCode,
                 customSeedHex = customSeedHex,
                 bookTint = bookTint,
-                appIcon = appIcon
-            ) {
+                appIcon = appIcon,
+                marbleCode = effectiveSettings.getProperty(PropNames.App.MARBLE) ?: SettingsManager.MARBLE_APP
+            ) { CompositionLocalProvider(LocalIncognito provides incognito) {
                 val missingBook by libraryViewModel.missingBook.collectAsState()
                 val libraryBooks by libraryViewModel.allBooks.collectAsState()
                 val allAuthors by libraryViewModel.allAuthors.collectAsState()
@@ -1014,11 +1027,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     },
                                     incognitoMode = incognitoMode,
                                     showIncognitoStrip = showIncognitoStrip,
-                                    onToggleIncognito = {
-                                        viewModel.toggleIncognitoMode()
-                                        // This activity keeps a copy of the settings and writes all of them when one changes
-                                        mSettingsManager?.reloadSettings(true)
-                                    },
+                                    onToggleIncognito = { setIncognito(!incognitoMode) },
                                     initialPage = navContextViewModel.initialPage,
                                     activity = this@LibraryActivity,
                                     libraryViewModel = libraryViewModel,
@@ -2098,7 +2107,7 @@ open class LibraryActivity : AppCompatActivity() {
                     }
 
                 }
-            }
+            } }
         }
         val opening = mStartupOpening
         if (opening != null) {
@@ -3229,34 +3238,6 @@ open class LibraryActivity : AppCompatActivity() {
         return when (uri.scheme) {
             "file" -> uri.path ?: rawPath
             else -> rawPath
-        }
-    }
-
-    @Composable
-    private fun IncognitoModeStrip(modifier: Modifier = Modifier) {
-        Surface(
-            modifier = modifier.statusBarsPadding(),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.VisibilityOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = stringResource(R.string.incognito_mode),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 

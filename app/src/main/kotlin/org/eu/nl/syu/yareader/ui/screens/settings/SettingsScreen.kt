@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.util.Locale
+import org.eu.nl.syu.yareader.ui.screens.reader.ChoiceButtons
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.R
@@ -685,7 +686,17 @@ private fun AppearanceSettings(
                 onValueChange = { viewModel.setSetting(PropNames.App.THEME_COLOR, it) }
             )
 
-            if (themeColor == SettingsManager.ThemeColor.CUSTOM.code) {
+            val marble = properties.getProperty(PropNames.App.MARBLE) ?: SettingsManager.MARBLE_APP
+            ListPreference(
+                title = stringResource(R.string.marbled_paper),
+                currentValue = marble,
+                entries = mapOf(SettingsManager.MARBLE_APP to stringResource(R.string.marbled_paper_app)) +
+                    SettingsManager.SUPPORTED_THEME_COLORS.associate { it.code to stringResource(it.nameResId) } +
+                    mapOf(SettingsManager.MARBLE_NONE to stringResource(R.string.marbled_paper_none)),
+                onValueChange = { viewModel.setSetting(PropNames.App.MARBLE, it) }
+            )
+
+            if (SettingsManager.ThemeColor.CUSTOM.code in listOf(themeColor, marble)) {
                 ThemeSeedColorPicker(
                     seedHex = properties.getProperty(PropNames.App.CUSTOM_SEED_COLOR) ?: "FF000000",
                     onSeedHexChange = { viewModel.setSetting(PropNames.App.CUSTOM_SEED_COLOR, it) }
@@ -731,6 +742,22 @@ private fun AppearanceSettings(
                     onValueChange = { viewModel.setSetting(PropNames.App.TOOLBAR_LOCATION, it) }
                 )
             }
+
+            ChapterSection(stringResource(R.string.incognito_mode))
+            Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.incognito_eye), style = MaterialTheme.typography.titleMedium)
+                ChoiceButtons(
+                    listOf(stringResource(R.string.incognito_eye_home), stringResource(R.string.incognito_eye_everywhere)),
+                    selected = if (properties.getBool(PropNames.App.INCOGNITO_EYE_EVERYWHERE, true)) 1 else 0,
+                    onSelect = { viewModel.setSetting(PropNames.App.INCOGNITO_EYE_EVERYWHERE, it.toString()) }
+                )
+            }
+            SwitchPreference(
+                title = stringResource(R.string.incognito_gray),
+                summary = stringResource(R.string.incognito_gray_summary),
+                checked = properties.getBool(PropNames.App.INCOGNITO_GRAY, true),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.INCOGNITO_GRAY, if (it) "1" else "0") }
+            )
         }
     }
 }

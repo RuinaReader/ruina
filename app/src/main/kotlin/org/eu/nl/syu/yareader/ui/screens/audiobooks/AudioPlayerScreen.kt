@@ -105,6 +105,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.playback.AudioPlaybackService
@@ -214,6 +215,7 @@ private fun Player(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: Bo
             }
         }
         BackButton(onBack, Modifier.statusBarPaddingIfHidden(showIncognitoStrip).padding(start = 12.dp, top = 8.dp))
+        IncognitoButton(Modifier.align(Alignment.TopEnd).statusBarPaddingIfHidden(showIncognitoStrip).padding(end = 12.dp, top = 8.dp))
     }
 }
 

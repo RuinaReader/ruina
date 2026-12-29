@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.extensions.ExtensionPlace
 import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
+import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.components.book.ChapterMark
 import org.eu.nl.syu.yareader.ui.components.book.PageScrubber
 import org.eu.nl.syu.yareader.ui.components.rememberExtensionActions
@@ -102,6 +104,7 @@ internal fun ReaderMenuScreen(
     onExit: () -> Unit,
     onExtensionAction: (ExtensionActionButton) -> Unit
 ) {
+    val incognito = LocalIncognito.current
     val main = listOf(
         ReaderMenuAction(stringResource(R.string.action_toc), Icons.AutoMirrored.Outlined.FormatListBulleted, onToc),
         ReaderMenuAction(stringResource(R.string.reader_text_settings), Icons.Outlined.TextFormat, onStyle),
@@ -109,13 +112,14 @@ internal fun ReaderMenuScreen(
         ReaderMenuAction(stringResource(R.string.action_read_aloud), Icons.Outlined.RecordVoiceOver, onTtsPlay)
     )
     val others = listOfNotNull(
-        listOf(
+        listOfNotNull(
             ReaderMenuAction(stringResource(R.string.action_search), Icons.Outlined.Search, onSearch),
             ReaderMenuAction(stringResource(R.string.reader_see_bookmarks), Icons.Outlined.Bookmarks, onBookmarks),
             ReaderMenuAction(stringResource(R.string.action_select_text), Icons.Outlined.SelectAll, onStartSelection),
             ReaderMenuAction(stringResource(R.string.action_toggle_fullscreen), Icons.Outlined.Fullscreen, onToggleFullscreen),
             ReaderMenuAction(stringResource(R.string.save_all_images), Icons.Outlined.PhotoLibrary, onSaveAllImages),
-            ReaderMenuAction(stringResource(R.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones)
+            ReaderMenuAction(stringResource(R.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones),
+            ReaderMenuAction(stringResource(R.string.incognito_turn_off), Icons.Outlined.VisibilityOff, incognito.turnOff).takeIf { incognito.isOn }
         ),
         listOf(
             ReaderMenuAction(stringResource(R.string.dlg_book_info), Icons.Outlined.Info, onBookInfo),

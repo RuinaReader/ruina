@@ -147,6 +147,9 @@ object PropNames {
         // Theme Color Scheme, possible values in SettingsManager.ThemeColor
         const val THEME_COLOR = "app.ui.theme.color"
 
+        /** Colours of the marbled paper: a code of SettingsManager.ThemeColor, MARBLE_APP or MARBLE_NONE */
+        const val MARBLE = "app.ui.marble"
+
         /** Which books open on the screen, see SettingsManager.OpeningAnimation */
         const val OPENING_ANIMATION = "app.ui.opening.animation"
 
@@ -155,6 +158,12 @@ object PropNames {
 
         // Incognito mode, disables reading history tracking
         const val INCOGNITO_MODE = "app.incognito.mode"
+
+        /** Whether the eye of the incognito mode is on every page, and not only on Home */
+        const val INCOGNITO_EYE_EVERYWHERE = "app.incognito.eye.everywhere"
+
+        /** Whether the marbled papers are gray in incognito mode */
+        const val INCOGNITO_GRAY = "app.incognito.gray"
 
         // Interface language, possible values in SettingsManager.Lang (use Enum.name property)
         const val LOCALE = "app.locale.name"

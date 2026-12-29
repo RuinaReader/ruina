@@ -421,6 +421,7 @@ class SettingsManager(var context: Context) {
         val MAIN = mapOf(
             PropNames.App.THEME to Theme.DAYNIGHT.name,
             PropNames.App.THEME_COLOR to ThemeColor.BOOK.code,
+            PropNames.App.MARBLE to MARBLE_APP,
             PropNames.App.OPENING_ANIMATION to OpeningAnimation.ALL.code,
             PropNames.App.APP_ICON to AppIcon.DEFAULT.code,
             PropNames.App.CUSTOM_SEED_COLOR to "FF000000",
@@ -448,6 +449,8 @@ class SettingsManager(var context: Context) {
             PropNames.App.LOGGING_FILE_ENABLED to "0",
             PropNames.App.NIGHT_MODE to "0",
             PropNames.App.INCOGNITO_MODE to "0",
+            PropNames.App.INCOGNITO_EYE_EVERYWHERE to "1",
+            PropNames.App.INCOGNITO_GRAY to "1",
             PropNames.App.DICTIONARY to ExtDictionaryRegistry.DEFAULT.id,
             PropNames.App.STARTUP_ACTION to "0",
             PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF to "-1",
@@ -642,6 +645,10 @@ class SettingsManager(var context: Context) {
             arrayOf(Theme.DAYNIGHT, Theme.LIGHT, Theme.DARK)
         else
             arrayOf(Theme.LIGHT, Theme.DARK)
+
+        /** The marbled paper has the colours of the app */
+        const val MARBLE_APP = "app"
+        const val MARBLE_NONE = "none"
 
         val SUPPORTED_THEME_COLORS = listOfNotNull(
             ThemeColor.ICON,

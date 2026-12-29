@@ -106,6 +106,9 @@ import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.ui.theme.LocalMarble
+import org.eu.nl.syu.yareader.ui.theme.gray
+import org.eu.nl.syu.yareader.ui.components.IncognitoButton
+import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -164,8 +167,13 @@ internal fun HomeScreen(
                         NoCurrentBook(hasBooks = allBooks.isNotEmpty(), side = side, onShowBooks = onShowBooks, onOpenImport = onOpenImport)
                     }
                 }
-                if (layout.shows(HomePart.SyncStatus)) {
-                    SyncStatus(onShowDevices, Modifier.align(Alignment.TopEnd).padding(end = if (wide) 20.dp else 8.dp))
+                Row(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = if (wide) 20.dp else 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IncognitoButton(isHome = true)
+                    if (layout.shows(HomePart.SyncStatus)) SyncStatus(onShowDevices)
                 }
             }
             SyncQuestionsNotice(onShowSyncQuestions, Modifier.padding(start = side, end = side, top = 24.dp))
@@ -383,8 +391,10 @@ internal fun Endpaper(
     modifier: Modifier = Modifier,
     strength: Float = if (LocalIsDarkTheme.current) .5f else .75f
 ) {
-    val paper by produceState(colors?.let { Endpapers.cached(it) }, colors, seed) {
-        value = colors?.let { Endpapers.load(it, seed) }
+    val isGray = LocalIncognito.current.let { it.isOn && it.isGray }
+    val inks = remember(colors, isGray) { colors?.takeIf { it.isNotEmpty() }?.let { if (isGray) it.gray() else it } }
+    val paper by produceState(inks?.let { Endpapers.cached(it) }, inks, seed) {
+        value = inks?.let { Endpapers.load(it, seed) }
     }
     val shown = remember { Animatable(if (paper == null) 0f else 1f) }
     LaunchedEffect(paper != null) { if (paper != null) shown.animateTo(1f, tween(600)) }

@@ -94,7 +94,7 @@ The app was called YAReader until December 2026. **These keep the old name on pu
 - The drawings are in `icons_src/ruina`; `make.py` there makes all icon files of the app from them. Do not edit those by hand
 - `cover.py` there makes the cover of the opening book, `animate.py` moving banners for web pages. In the app, `RuinaBanner` draws the moving banner of the chosen icon
 - `FirstStartScene` breaks the book of the icon at the very first start. It takes the parts of the drawing by their order in the banner file of the default icon
-- Each icon has an entry in `AppIcon.kt` and an `activity-alias` in the manifest. **Never remove or rename an alias**: who has chosen it would lose the app from the home screen
+- Each icon has an entry in `AppIcon.kt`, colours in `IconColors.kt` and an `activity-alias` in the manifest. **Never remove or rename an alias**: who has chosen it would lose the app from the home screen
 - The alias is only changed when the user leaves the app, because Android closes an app whose alias is disabled
 
 ## Book Info Navigation

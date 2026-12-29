@@ -289,7 +289,7 @@ private fun SizeSlider(
 }
 
 @Composable
-private fun ChoiceButtons(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun ChoiceButtons(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         labels.forEachIndexed { index, label ->
             SegmentedButton(

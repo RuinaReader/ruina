@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader.ui.theme
 
 import android.app.Activity
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
@@ -206,6 +207,31 @@ internal var isPageBehindBars = false
 /** Whether the app is dark now: the user can choose that apart from the system. */
 val LocalIsDarkTheme = compositionLocalOf { false }
 
+/** @param code one of [SettingsManager.ThemeColor]. */
+private fun appColorScheme(
+    context: Context, code: String, customSeedHex: String, bookTint: BookTint?, appIcon: AppIcon, isDark: Boolean
+): ColorScheme = when (code) {
+    SettingsManager.ThemeColor.DYNAMIC.code -> when {
+        // Before Android 12 the system has no colours to offer
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> bookColorScheme(bookTint ?: HouseTint, isDark)
+        isDark -> dynamicDarkColorScheme(context)
+        else -> dynamicLightColorScheme(context)
+    }
+
+    SettingsManager.ThemeColor.CUSTOM.code -> {
+        val seedInt = try {
+            "#$customSeedHex".toColorInt()
+        } catch (_: Exception) {
+            android.graphics.Color.BLACK
+        }
+        dynamicColorSchemeFromSeed(Color(seedInt), isDark)
+    }
+
+    SettingsManager.ThemeColor.DEFAULT.code -> bookColorScheme(HouseTint, isDark)
+    SettingsManager.ThemeColor.ICON.code -> bookColorScheme(IconColors.of(appIcon).tint, isDark)
+    else -> bookColorScheme(bookTint ?: HouseTint, isDark)
+}
+
 @Composable
 fun RuinaTheme(
     themeMode: SettingsManager.Theme = SettingsManager.Theme.DAYNIGHT,
@@ -213,6 +239,7 @@ fun RuinaTheme(
     customSeedHex: String = "FF000000",
     bookTint: BookTint? = null,
     appIcon: AppIcon = AppIcon.DEFAULT,
+    marbleCode: String = SettingsManager.MARBLE_APP,
     content: @Composable () -> Unit
 ) {
     val isDarkTheme = when (themeMode) {
@@ -223,31 +250,17 @@ fun RuinaTheme(
 
     val context = LocalContext.current
     val colorScheme = remember(themeColorCode, customSeedHex, bookTint, appIcon, isDarkTheme, context) {
-        when (themeColorCode) {
-            SettingsManager.ThemeColor.DYNAMIC.code -> when {
-                // Before Android 12 the system has no colours to offer
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
-                isDarkTheme -> dynamicDarkColorScheme(context)
-                else -> dynamicLightColorScheme(context)
-            }
-
-            SettingsManager.ThemeColor.CUSTOM.code -> {
-                val seedInt = try {
-                    "#$customSeedHex".toColorInt()
-                } catch (_: Exception) {
-                    android.graphics.Color.BLACK
-                }
-                dynamicColorSchemeFromSeed(Color(seedInt), isDarkTheme)
-            }
-
-            SettingsManager.ThemeColor.DEFAULT.code -> bookColorScheme(HouseTint, isDarkTheme)
-            SettingsManager.ThemeColor.ICON.code -> bookColorScheme(IconColors.of(appIcon).tint, isDarkTheme)
-            else -> bookColorScheme(bookTint ?: HouseTint, isDarkTheme)
-        }
+        appColorScheme(context, themeColorCode, customSeedHex, bookTint, appIcon, isDarkTheme)
     }
 
-    val marble = remember(colorScheme, themeColorCode, appIcon) {
-        if (themeColorCode == SettingsManager.ThemeColor.ICON.code) IconColors.of(appIcon).marble else colorScheme.marble()
+    val marble = remember(colorScheme, themeColorCode, marbleCode, customSeedHex, bookTint, appIcon) {
+        val code = if (marbleCode == SettingsManager.MARBLE_APP) themeColorCode else marbleCode
+        when (code) {
+            SettingsManager.MARBLE_NONE -> intArrayOf()
+            SettingsManager.ThemeColor.ICON.code -> IconColors.of(appIcon).marble
+            themeColorCode -> colorScheme.marble()
+            else -> appColorScheme(context, code, customSeedHex, bookTint, appIcon, isDarkTheme).marble()
+        }
     }
 
     val view = LocalView.current

@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.ui.components.IncognitoButton
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
@@ -115,7 +116,7 @@ internal fun ChapterScreen(
     val ground = MaterialTheme.colorScheme.background
     // The strip is already below the clock
     val clock = if (showIncognitoStrip) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val paperHeight = clock + PAPER_HEIGHT
+    val paperHeight = clock + if (marble?.isEmpty() == true) HEAD_HEIGHT + 12.dp else PAPER_HEIGHT
     // Where the page begins. It is only asked for while drawing, so that scrolling doesn't compose anything
     fun Density.pageTop() = if (state.firstVisibleItemIndex > 0) 0f else (paperHeight.toPx() - state.firstVisibleItemScrollOffset).coerceAtLeast(0f)
 
@@ -169,7 +170,8 @@ internal fun ChapterScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 BackButton(onBack)
-                Title(title)
+                Box(modifier = Modifier.weight(1f)) { Title(title) }
+                IncognitoButton()
             }
         }
         if (bar != null) {

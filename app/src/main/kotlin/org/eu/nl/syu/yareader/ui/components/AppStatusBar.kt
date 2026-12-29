@@ -28,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -67,13 +66,6 @@ object AppStatusBarCoordinator {
         val current = _items.value.associateBy { it.key }.toMutableMap()
         if (item == null) current.remove(key) else current[key] = item
         _items.value = current.values.sortedBy { it.key }
-    }
-
-    fun setIncognito(enabled: Boolean) {
-        updateItem(
-            "incognito",
-            if (enabled) AppStatusBarItem("incognito", Icons.Outlined.VisibilityOff, R.string.incognito_mode) else null
-        )
     }
 
     fun setLogging(enabled: Boolean) {
