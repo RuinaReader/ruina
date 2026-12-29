@@ -25,7 +25,6 @@
 
 package org.eu.nl.syu.yareader.models
 
-import android.os.Build
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.ObjectInputStream

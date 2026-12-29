@@ -475,7 +475,7 @@ object DeviceSync {
                 }
                 var result = SyncMerge.merge(merged, version.book)
                 if (SyncQuestionField.About in result.questions && !isOpen(book)) {
-                    BookFiles.about(context, book)?.let { SyncMerge.edited(merged.about, before.device, version.book.about, version.deviceId, it) }
+                    BookFiles.about(context.bookStorage, book)?.let { SyncMerge.edited(merged.about, before.device, version.book.about, version.deviceId, it) }
                         ?.let { result = SyncMerge.merge(merged.copy(about = it), version.book) }
                 }
                 merged = result.book

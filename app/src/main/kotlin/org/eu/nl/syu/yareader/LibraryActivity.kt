@@ -130,8 +130,7 @@ import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
-import org.eu.nl.syu.yareader.dictionary.buildDefinitionFallbackUri
-import org.eu.nl.syu.yareader.dictionary.buildDefinitionSearchIntent
+import org.eu.nl.syu.yareader.dictionary.definitionSearchUrl
 import org.eu.nl.syu.yareader.dictionary.normalizeDefinitionQuery
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
@@ -2776,26 +2775,11 @@ open class LibraryActivity : AppCompatActivity() {
             return
         }
 
-        val intent = try {
-            buildDefinitionSearchIntent(query)
-        } catch (_: Exception) {
-            Intent(Intent.ACTION_VIEW, buildDefinitionFallbackUri(query))
-        }
-
         try {
-            startActivity(intent)
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(definitionSearchUrl(query))))
             saveDefinitionHistory(query)
         } catch (_: Exception) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, buildDefinitionFallbackUri(query)))
-                saveDefinitionHistory(query)
-            } catch (e: Exception) {
-                Toast.makeText(
-                    this@LibraryActivity,
-                    getString(R.string.error_while_opening, query),
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+            Toast.makeText(this@LibraryActivity, getString(R.string.error_while_opening, query), Toast.LENGTH_LONG).show()
         }
     }
 

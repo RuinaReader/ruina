@@ -51,7 +51,7 @@ The other devices show up on the same page, usually within a minute.
 
 ## Using it
 
-**New books:** put them into `Ruina/files` on any device. Books that you open from another app, or copy with the import page, are moved there by Ruina when sync is on.
+**New books:** put them into `Ruina/files` on any device. Books that you open from another app, or copy with the import page, are moved there by Ruina when sync is on. So are books that an extension has decrypted: their copies without encryption reach your other devices too.
 
 **Reading on:** open the book on another device and it continues where you stopped. If the book is already open there, a notice offers **Go there** or **Stay here**.
 

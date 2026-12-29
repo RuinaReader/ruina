@@ -18,9 +18,6 @@
 
 package org.eu.nl.syu.yareader.dictionary
 
-import android.content.Intent
-import android.net.Uri
-
 private val definitionWordTrimChars = charArrayOf(
     '.', ',', ';', ':', '!', '?', '"', '\'', '(', ')', '[', ']', '{', '}', '<', '>', '«', '»'
 )
@@ -43,11 +40,7 @@ fun normalizeDefinitionQuery(selection: String): String? {
     }
 }
 
-fun buildDefinitionSearchIntent(query: String): Intent {
-    return Intent(Intent.ACTION_VIEW, buildDefinitionFallbackUri(query))
-}
-
-fun buildDefinitionFallbackUri(query: String): Uri {
+fun definitionSearchUrl(query: String): String {
     val encoded = java.net.URLEncoder.encode("define $query", "UTF-8")
-    return Uri.parse("https://www.google.com/search?q=$encoded")
+    return "https://www.google.com/search?q=$encoded"
 }

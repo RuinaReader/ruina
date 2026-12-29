@@ -17,14 +17,13 @@
  */
 package org.eu.nl.syu.yareader.sync
 
-import android.content.Context
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.library.BookHandle
+import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.SyncFolderRules
-import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.library.loadDocument
 import org.eu.nl.syu.yareader.library.updateBookInfo
 import org.eu.nl.syu.yareader.models.BookAddress
@@ -37,13 +36,13 @@ internal object BookFiles {
     private val known = HashMap<String, About>()
 
     /** @return null if that isn't known: the file can't be read, or it has been changed and says something about another book now. */
-    suspend fun about(context: Context, book: BookInfo): About? {
+    suspend fun about(storage: BookStorage, book: BookInfo): About? {
         val fingerprint = book.fileInfo.fingerprint ?: return null
         known[fingerprint]?.let { return it }
         val address = book.fileInfo.address ?: return null
         val engine = ReaderEngineObjectsAccessor.leaseEngineObjects()
         return try {
-            BackgroundThread.await { context.bookStorage.read(address) { read(it, address, fingerprint) } }?.also { known[fingerprint] = it }
+            BackgroundThread.await { storage.read(address) { read(it, address, fingerprint) } }?.also { known[fingerprint] = it }
         } catch (e: Exception) {
             log.error("cannot look into a book", e)
             null
