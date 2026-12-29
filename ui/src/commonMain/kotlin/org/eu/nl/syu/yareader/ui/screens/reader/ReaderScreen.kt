@@ -125,6 +125,7 @@ import org.eu.nl.syu.yareader.ui.components.ExtensionActionButton
 import org.eu.nl.syu.yareader.ui.platform.KeepFullscreen
 import org.eu.nl.syu.yareader.ui.platform.SystemBars
 import org.eu.nl.syu.yareader.ui.platform.fullWindowDialog
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.ui.platform.sheetProperties
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.reader.StatusBarItem
@@ -905,6 +906,8 @@ fun ReaderScreen(
                         showReaderTts = false
                         onTtsStopAndClose()
                     },
+                    // Windows aren't high
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = hasMouse),
                     properties = sheetProperties
                 ) {
                     KeepFullscreen(isFullscreen)
@@ -913,8 +916,14 @@ fun ReaderScreen(
                         onPlayPause = onTtsPlayPause,
                         onPrev = onTtsPrev,
                         onNext = onTtsNext,
-                        onSetVolume = onTtsSetVolume,
-                        onSetSpeechRate = onTtsSetSpeechRate,
+                        onSetVolume = {
+                            ttsState = ttsState.copy(volume = it)
+                            onTtsSetVolume(it)
+                        },
+                        onSetSpeechRate = {
+                            ttsState = ttsState.copy(speechRate = it)
+                            onTtsSetSpeechRate(it)
+                        },
                         onOpenOptions = onTtsOpenOptions,
                         onStopAndClose = {
                             showReaderTts = false

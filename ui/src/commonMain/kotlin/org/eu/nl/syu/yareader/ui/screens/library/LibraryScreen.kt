@@ -78,12 +78,12 @@ import org.eu.nl.syu.yareader.ui.components.LocalTabTop
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
-import org.eu.nl.syu.yareader.ui.AudiobookParts
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.ListeningBar
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun LibraryScreen(
-    audiobooks: AudiobookParts?,
     onShowSettings: () -> Unit,
     onShowAbout: () -> Unit,
     onShowHistory: () -> Unit,
@@ -167,13 +167,13 @@ fun LibraryScreen(
         contentWindowInsets = statusBarScaffoldContentWindowInsets(showIncognitoStrip),
         bottomBar = {
             Column {
-                audiobooks?.bar(onOpenAudioPlayer)
+                ListeningBar(onOpenAudioPlayer)
                 if (!hasSidebar) RibbonNavigationBar(destinations, selectedTab, onSelect = showTab)
             }
         }
     ) { paddingValues ->
         // Their paper goes on behind the status bar
-        val hasPaper = selectedTab == 0 || (selectedTab == 2 && audiobooksEnabled && audiobooks != null)
+        val hasPaper = selectedTab == 0 || (selectedTab == 2 && audiobooksEnabled)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -209,8 +209,8 @@ fun LibraryScreen(
                     onRefreshLibrary = onRefreshLibrary
                 )
                 2 -> {
-                    if (audiobooksEnabled && audiobooks != null) {
-                        audiobooks.shelf(onOpenAudiobookOverview, onOpenAudioPlayer)
+                    if (audiobooksEnabled) {
+                        AudiobooksScreen(onOpenAudiobookOverview, onOpenAudioPlayer)
                     } else {
                         DisabledAudiobooksTab()
                     }

@@ -37,7 +37,7 @@ interface DesktopPickers {
      */
     suspend fun save(name: String): String?
 
-    enum class Choice { FOLDER, PICTURE, BOOKS, BACKUP }
+    enum class Choice { FOLDER, PICTURE, BOOKS, BACKUP, PRONUNCIATIONS }
 
     companion object {
         /** Set at the start. */

@@ -71,5 +71,7 @@ tasks.named<JavaExec>("run") {
 
 tasks.test {
     systemProperties(programFiles)
+    // Whoever runs the tests may be listening to something. From the start: a player that is there already keeps its output
+    systemProperty("ruina.audio.output", "null")
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }

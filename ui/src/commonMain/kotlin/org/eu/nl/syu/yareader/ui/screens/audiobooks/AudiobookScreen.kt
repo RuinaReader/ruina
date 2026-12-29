@@ -53,8 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -62,14 +60,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.ui.components.IncognitoButton
-import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.orderedChapters
-import org.eu.nl.syu.yareader.playback.AudioPlayer
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.StatusBarGround
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.components.tape.CASE_RATIO
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
+import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookDescription
 import org.eu.nl.syu.yareader.ui.screens.library.BookSectionTitle
@@ -92,15 +89,14 @@ fun AudiobookScreen(
     onEdit: () -> Unit,
     onOrderChapters: () -> Unit
 ) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { AudioLibrary.open(context) }
-    val books by AudioLibrary.books.collectAsState()
+    LaunchedEffect(Unit) { library.open() }
+    val books by library.books.collectAsState()
     val book = books?.firstOrNull { it.id == bookId }
-    val isWide = LocalConfiguration.current.screenWidthDp >= 600
+    val isWide = isWideWindow
     val caseWidth = if (isWide) 240.dp else 140.dp
     val side = if (isWide) 40.dp else 20.dp
     val look by rememberTapeLook(book, with(LocalDensity.current) { caseWidth.roundToPx() })
-    val now by AudioPlayer.now.collectAsState()
+    val now by player.now.collectAsState()
 
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -110,7 +106,7 @@ fun AudiobookScreen(
                 val playing = now?.takeIf { it.book.id == bookId }
                 val current = playing?.index ?: book.progress?.chapterIndex
                 fun play(chapter: Int?) {
-                    AudioPlayer.open(context, book, chapter)
+                    player.open(book, chapter)
                     onOpenPlayer()
                 }
                 val share = book.heardShare()

@@ -67,12 +67,20 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
         false
     }
 
+    override fun makeFolder(path: String): Boolean = try {
+        folderFor(path)
+        true
+    } catch (e: IOException) {
+        log.error("cannot create the folder '$path'", e)
+        false
+    }
+
     override fun open(path: String): BookHandle =
         OpenDocument(resolver, locate(path) ?: throw FileNotFoundException(path), path.substringAfterLast('/'))
 
     override fun create(folder: String, name: String, source: InputStream, size: Long?): String = try {
         checkFileName(name)
-        val parent = makeFolder(folder)
+        val parent = folderFor(folder)
         val part = make(parent, "$PART_PREFIX${System.nanoTime()}$PART_SUFFIX")
         var renamed: Uri? = null
         try {
@@ -161,7 +169,7 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
 
     private fun remove(file: Uri): Boolean = attempt("delete a file") { DocumentsContract.deleteDocument(resolver, file) } == true
 
-    private fun makeFolder(path: String): String = path.split('/').filter { it.isNotEmpty() }.fold(rootId()) { id, name ->
+    private fun folderFor(path: String): String = path.split('/').filter { it.isNotEmpty() }.fold(rootId()) { id, name ->
         val folders = children(id).filter { it.isFolder }
         (folders.firstOrNull { it.name == name } ?: folders.firstOrNull { it.name.equals(name, ignoreCase = true) })?.id
             ?: DocumentsContract.getDocumentId(make(id, name, Document.MIME_TYPE_DIR))

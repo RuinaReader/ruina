@@ -30,6 +30,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -62,10 +63,18 @@ import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.ProgramLog
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
+import org.eu.nl.syu.yareader.desktop.sound.FakeSpeechService
+import org.eu.nl.syu.yareader.desktop.sound.assumeMpv
+import org.eu.nl.syu.yareader.desktop.sound.picture
+import org.eu.nl.syu.yareader.desktop.sound.wav
+import org.eu.nl.syu.yareader.desktop.sound.SpeechPrograms
 import org.eu.nl.syu.yareader.engine.TestEngine
 import org.eu.nl.syu.yareader.image.encodePng
 import org.eu.nl.syu.yareader.image.imageOf
 import org.eu.nl.syu.yareader.image.pictureAllocator
+import org.eu.nl.syu.yareader.playback.MediaCommand
+import org.eu.nl.syu.yareader.playback.MediaControls
+import org.eu.nl.syu.yareader.playback.NowPlaying
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
@@ -90,6 +99,11 @@ class LibraryWindowTest {
     private var copied = ""
     private val asked = ArrayList<List<String>>()
     private val saved = File(home, "saved/backup.json.gz")
+
+    /** What the desktop shows as its player */
+    @Volatile
+    private var shown: NowPlaying? = null
+    private var mediaKeys: (MediaCommand) -> Unit = {}
 
     @Before
     fun start() {
@@ -117,6 +131,13 @@ class LibraryWindowTest {
             }
             override fun copy(text: String) = true.also { copied = text }
         }
+        program.mediaControls = {
+            object : MediaControls {
+                override fun show(item: NowPlaying?) = let { shown = item }
+                override fun onCommand(listener: (MediaCommand) -> Unit) = let { mediaKeys = listener }
+                override fun close() = Unit
+            }
+        }
         window = LibraryWindow(program, engine)
     }
 
@@ -124,6 +145,7 @@ class LibraryWindowTest {
     fun end() {
         // In the order of the program
         program.closeReader()
+        runBlocking { program.audio.close() }
         program.imports.close()
         runBlocking(Dispatchers.Main) { window.close() }
         runBlocking { program.sync.close() }
@@ -386,6 +408,93 @@ class LibraryWindowTest {
         book = read("A Long Night")
         assertEquals(5, book.session.state.value.page)
         assertTrue(program.lastPage.readQuote(book.session.book!!).contains("the night is long and quiet"))
+    }
+
+    @Test
+    fun bookIsReadAloud() = use {
+        chooseFolder()
+        val service = FakeSpeechService(File(home, "speech").toPath()) { FakeSpeechService.Behaviour.Takes(120) }
+        program.speech.programs = SpeechPrograms(mapOf("SPEECHD_ADDRESS" to "unix_socket:$home/speech"))
+        File(home, "words.txt").writeText("night knight\n")
+        assertTrue(program.speech.importDictionary(File(home, "words.txt")))
+        val book = read("A Long Night")
+        runOnIdle { book.act(ReaderActionRegistry.TTS_PLAY) }
+        await("Start reading")
+        assertEquals("nothing is said before that", 0, service.texts.size)
+        tap("Start reading")
+        waitUntil("the page follows", 30_000) { service.texts.size > 25 && book.session.state.value.percent > 0 }
+        assertTrue(service.texts[2], service.texts[2].contains("says that the knight is long and quiet."))
+        assertTrue("each sentence once", service.texts.zipWithNext().none { (one, next) -> one == next })
+        assertTrue("SET self LANGUAGE en" in service.received)
+        assertEquals("A Long Night" to true, shown?.run { title to isPlaying })
+
+        mediaKeys(MediaCommand.Toggle)
+        waitUntil("the media key pauses it", 5_000) { shown?.isPlaying == false }
+        val said = service.texts.size
+        val marked = runBlocking { BackgroundThread.await { book.session.document.getSelection()!!.text!! } }
+        mediaKeys(MediaCommand.Next)
+        tap("Skip to next")
+        waitUntil("two sentences further", 5_000) {
+            val now = runBlocking { BackgroundThread.await { book.session.document.getSelection()!!.text!! } }
+            Regex("[0-9]+").find(now)!!.value.toInt() == Regex("[0-9]+").find(marked)!!.value.toInt() + 2
+        }
+        assertEquals("in silence", said, service.texts.size)
+        runOnIdle { book.readAloud.useRate(2f) }
+        waitUntil("the speed is saved", 5_000) { window.settings.value.getProperty(PropNames.App.TTS_SPEED) == "2.00" }
+        tap("Stop")
+        waitUntil("nothing is shown any more", 5_000) { shown == null }
+        waitUntil("the page is a page again", 5_000) { book.session.images.isPageMode }
+        service.close()
+
+        program.speech.engine.close()
+    }
+
+    @Test
+    fun audiobookIsHeardAndGoesOnWhereItWasLeft() = use {
+        assumeMpv()
+        assertEquals("nobody must hear this", "null", System.getProperty("ruina.audio.output"))
+        program.mayMove = { false }
+        for ((name, seconds) in listOf("1 The Shore" to 3, "2 The Harbour" to 40, "10 The Sea" to 40)) {
+            File(books, "audio/The Voyage - Mara Lind/$name.wav").apply { parentFile.mkdirs() }.writeBytes(wav(seconds, loudness = 0))
+        }
+        File(books, "audio/The Voyage - Mara Lind/cover.png").writeBytes(picture(300, 300))
+        chooseFolder()
+        val player = program.audio.player
+        fun saved() = runBlocking { program.audio.library.find(player.now.value!!.book.id!!)!!.progress }
+
+        tap("Audiobooks")
+        tap("The Voyage")
+        tap("Start listening")
+        await("The Shore")
+        waitUntil("it is heard", 10_000) { player.position.value > 500 }
+        waitUntil("the desktop knows it", 5_000) { shown?.isPlaying == true && shown?.cover != null }
+        assertEquals("The Shore" to "The Voyage", shown?.run { title to album })
+        waitUntil("the next chapter follows", 15_000) { player.now.value?.index == 1 && player.now.value?.isPlaying == true }
+
+        mediaKeys(MediaCommand.Pause)
+        waitUntil("the media key pauses it", 5_000) { shown?.isPlaying == false }
+        tap("Forward 30 seconds")
+        tap("Forward 30 seconds")
+        waitUntil("the last chapter", 5_000) { player.now.value?.index == 2 }
+        val place = player.position.value
+        assertTrue("$place", place in 20_000..25_000)
+        waitUntil("the place is saved", 5_000) { saved()?.run { chapterIndex to positionMs } == 2 to place }
+        assertEquals(false, player.now.value?.isPlaying)
+
+        // There is also "Back 10 seconds"
+        onNode(hasContentDescriptionExactly("Back")).performSemanticsAction(SemanticsActions.OnClick)
+        tap("Chapter order")
+        await("Drag a chapter by its handle to another place.")
+        tap("Back")
+        tap("Edit")
+        await("Edit audiobook")
+        tap("Back")
+        tap("Back")
+        await("The Voyage")
+        tap("Stop listening")
+        waitUntil("nothing is shown any more", 5_000) { shown == null }
+        runOnIdle { player.open(runBlocking { program.audio.library.find(1) }!!, play = false) }
+        assertEquals(2 to place, player.now.value?.index to player.position.value)
     }
 
     @Test

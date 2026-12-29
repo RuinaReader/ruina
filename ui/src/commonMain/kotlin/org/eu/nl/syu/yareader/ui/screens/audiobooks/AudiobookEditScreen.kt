@@ -18,7 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.screens.audiobooks
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -38,11 +38,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
@@ -56,9 +54,8 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AudiobookEditScreen(bookId: Long, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { AudioLibrary.open(context) }
-    val books by AudioLibrary.books.collectAsState()
+    LaunchedEffect(Unit) { library.open() }
+    val books by library.books.collectAsState()
     // As it was when the page was opened: the place in the book changes while it is heard
     val book = remember(bookId, books != null) { books?.firstOrNull { it.id == bookId } } ?: return
     EditAudiobook(book, showIncognitoStrip, onBack)
@@ -66,7 +63,6 @@ fun AudiobookEditScreen(bookId: Long, showIncognitoStrip: Boolean, onBack: () ->
 
 @Composable
 private fun EditAudiobook(book: AudiobookInfo, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val look by rememberTapeLook(book, with(LocalDensity.current) { 160.dp.roundToPx() })
     var title by rememberSaveable { mutableStateOf(book.title) }
@@ -79,9 +75,8 @@ private fun EditAudiobook(book: AudiobookInfo, showIncognitoStrip: Boolean, onBa
 
     fun save() {
         scope.launch {
-            val latest = AudioLibrary.find(context, book.id ?: return@launch) ?: return@launch
-            val isSaved = AudioLibrary.save(
-                context,
+            val latest = library.find(book.id ?: return@launch) ?: return@launch
+            val isSaved = library.save(
                 latest.copy(
                     title = title.trim().ifEmpty { latest.scannerTitle ?: latest.title },
                     artist = author.trim().ifEmpty { null },

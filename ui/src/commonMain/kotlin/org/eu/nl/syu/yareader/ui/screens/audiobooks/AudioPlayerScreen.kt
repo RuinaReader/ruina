@@ -18,8 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.screens.audiobooks
 
-import android.os.SystemClock
-import androidx.activity.compose.BackHandler
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -79,7 +78,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -94,10 +92,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import org.eu.nl.syu.yareader.audio.AudioProblem
+import org.eu.nl.syu.yareader.playback.AudiobookPlayer
+import org.eu.nl.syu.yareader.playback.SleepGoal
 import org.eu.nl.syu.yareader.ui.components.IncognitoButton
-import org.eu.nl.syu.yareader.audio.AudioLibrary
-import org.eu.nl.syu.yareader.playback.AudioPlaybackService
-import org.eu.nl.syu.yareader.playback.AudioPlayer
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
@@ -121,11 +119,10 @@ private enum class Drawer { Speed, Sleep }
 /** The cassette with the book, and all that one needs while listening to it. */
 @Composable
 fun AudioPlayerScreen(bookId: Long, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val current by AudioPlayer.now.collectAsState()
+    val current by player.now.collectAsState()
     // After the system has ended the app in the meantime there is nothing in the player
     LaunchedEffect(bookId) {
-        if (AudioPlayer.now.value == null) AudioLibrary.find(context, bookId)?.let { AudioPlayer.open(context, it, play = false) }
+        if (player.now.value == null) library.find(bookId)?.let { player.open(it, play = false) }
     }
     val now = current
     val look by rememberTapeLook(now?.book, with(LocalDensity.current) { 160.dp.roundToPx() })
@@ -146,7 +143,7 @@ fun AudioPlayerScreen(bookId: Long, showIncognitoStrip: Boolean, onBack: () -> U
 }
 
 @Composable
-private fun Chapters(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: Boolean, onBack: () -> Unit) {
+private fun Chapters(now: AudiobookPlayer.Now, look: TapeLook?, showIncognitoStrip: Boolean, onBack: () -> Unit) {
     ChapterScreen(
         title = stringResource(Res.string.audio_chapters_title),
         subtitle = now.book.title,
@@ -159,7 +156,7 @@ private fun Chapters(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: 
     ) {
         itemsIndexed(now.chapters, key = { _, it -> it.uri }) { index, chapter ->
             AudioChapterRow(chapter, isCurrent = index == now.index, isPlaying = now.isPlaying, side = CHAPTER_MARGIN, onClick = {
-                if (index != now.index) AudioPlayer.goToChapter(index)
+                if (index != now.index) player.goToChapter(index)
                 onBack()
             })
         }
@@ -167,8 +164,8 @@ private fun Chapters(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: 
 }
 
 @Composable
-private fun Player(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: Boolean, onBack: () -> Unit, onShowChapters: () -> Unit) {
-    val position by AudioPlayer.position.collectAsState()
+private fun Player(now: AudiobookPlayer.Now, look: TapeLook?, showIncognitoStrip: Boolean, onBack: () -> Unit, onShowChapters: () -> Unit) {
+    val position by player.position.collectAsState()
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val isLying = maxWidth > maxHeight
         val cassette = @Composable { modifier: Modifier ->
@@ -211,9 +208,9 @@ private fun Player(now: AudioPlayer.Now, look: TapeLook?, showIncognitoStrip: Bo
 }
 
 @Composable
-private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters: () -> Unit) {
+private fun Controls(now: AudiobookPlayer.Now, position: () -> Long, onShowChapters: () -> Unit) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val speed by AudioPlayer.speed.collectAsState()
+    val speed by player.speed.collectAsState()
     // In whole minutes, so that the text is only made again when it changes
     val left by remember(now.chapters, now.index, speed) {
         derivedStateOf { (now.chapters.sumOf { it.durationMs } * (1f - heardShare(now.chapters, now.index, position())) / speed / 60_000f).roundToLong() * 60_000L }
@@ -231,20 +228,20 @@ private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters:
         if (left > 0) stringResource(Res.string.audio_left, spokenTime(left)) else null
     )
     Text(
-        text = if (now.isFailed) stringResource(Res.string.audio_failed) else place.joinToString(" · "),
+        text = now.problem?.let { problemText(it) } ?: place.joinToString(" · "),
         modifier = Modifier.padding(top = 4.dp),
         style = MaterialTheme.typography.bodyLarge,
-        color = if (now.isFailed) MaterialTheme.colorScheme.error else quiet
+        color = if (now.problem != null) MaterialTheme.colorScheme.error else quiet
     )
-    TimeScrubber(position, now.chapter?.durationMs ?: 0L, AudioPlayer::seekTo, Modifier.padding(top = 14.dp))
+    TimeScrubber(position, now.chapter?.durationMs ?: 0L, player::seekTo, Modifier.padding(top = 14.dp))
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Turn(Icons.Filled.SkipPrevious, Res.string.audio_previous) { AudioPlayer.previousChapter() }
-        Turn(Icons.Outlined.Replay10, Res.string.audio_back) { AudioPlayer.skip(-AudioPlaybackService.BACK) }
-        Surface(onClick = AudioPlayer::toggle, modifier = Modifier.size(78.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+        Turn(Icons.Filled.SkipPrevious, Res.string.audio_previous) { player.previousChapter() }
+        Turn(Icons.Outlined.Replay10, Res.string.audio_back) { player.skip(-AudiobookPlayer.BACK) }
+        Surface(onClick = player::toggle, modifier = Modifier.size(78.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
             Box(contentAlignment = Alignment.Center) {
                 if (now.isWaiting) {
                     CircularProgressIndicator(modifier = Modifier.size(32.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
@@ -257,11 +254,22 @@ private fun Controls(now: AudioPlayer.Now, position: () -> Long, onShowChapters:
                 }
             }
         }
-        Turn(Icons.Outlined.Forward30, Res.string.audio_forward) { AudioPlayer.skip(AudioPlaybackService.FORWARD) }
-        Turn(Icons.Filled.SkipNext, Res.string.audio_next, isEnabled = now.index < now.chapters.lastIndex) { AudioPlayer.nextChapter() }
+        Turn(Icons.Outlined.Forward30, Res.string.audio_forward) { player.skip(AudiobookPlayer.FORWARD) }
+        Turn(Icons.Filled.SkipNext, Res.string.audio_next, isEnabled = now.index < now.chapters.lastIndex) { player.nextChapter() }
     }
     Tools(now, speed, onShowChapters)
 }
+
+@Composable
+private fun problemText(problem: AudioProblem) = stringResource(
+    when (problem) {
+        AudioProblem.NO_PLAYER -> Res.string.audio_needs_mpv
+        AudioProblem.NO_DEVICE -> Res.string.audio_no_device
+        AudioProblem.FILE_MISSING -> Res.string.audio_file_missing
+        AudioProblem.NO_ACCESS -> Res.string.audio_no_access
+        AudioProblem.NOT_AUDIO, AudioProblem.OTHER -> Res.string.audio_failed
+    }
+)
 
 @Composable
 private fun Turn(icon: ImageVector, label: StringResource, isEnabled: Boolean = true, onClick: () -> Unit) {
@@ -271,9 +279,8 @@ private fun Turn(icon: ImageVector, label: StringResource, isEnabled: Boolean = 
 }
 
 @Composable
-private fun Tools(now: AudioPlayer.Now, speed: Float, onShowChapters: () -> Unit) {
-    val context = LocalContext.current
-    val sleep by AudioPlayer.sleep.collectAsState()
+private fun Tools(now: AudiobookPlayer.Now, speed: Float, onShowChapters: () -> Unit) {
+    val sleep by player.sleep.collectAsState()
     var drawer by remember { mutableStateOf<Drawer?>(null) }
     AnimatedContent(
         targetState = drawer,
@@ -284,22 +291,22 @@ private fun Tools(now: AudioPlayer.Now, speed: Float, onShowChapters: () -> Unit
         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when (open) {
                 Drawer.Speed -> for (choice in SPEEDS) {
-                    FilterChip(selected = choice == speed, onClick = { AudioPlayer.setSpeed(context, choice) }, label = { Text(speedName(choice)) })
+                    FilterChip(selected = choice == speed, onClick = { player.setSpeed(choice) }, label = { Text(speedName(choice)) })
                 }
                 Drawer.Sleep -> {
-                    fun choose(choice: AudioPlayer.Sleep?) {
-                        AudioPlayer.setSleep(choice)
+                    fun choose(choose: AudiobookPlayer.() -> Unit) {
+                        player.choose()
                         drawer = null
                     }
-                    if (sleep != null) FilterChip(selected = false, onClick = { choose(null) }, label = { Text(stringResource(Res.string.audio_sleep_off)) })
+                    if (sleep != null) FilterChip(selected = false, onClick = { choose { cancelSleep() } }, label = { Text(stringResource(Res.string.audio_sleep_off)) })
                     FilterChip(
-                        selected = sleep == AudioPlayer.Sleep.EndOfChapter, onClick = { choose(AudioPlayer.Sleep.EndOfChapter) },
+                        selected = sleep == SleepGoal.EndOfChapter, onClick = { choose { sleepAtChapterEnd() } },
                         label = { Text(stringResource(Res.string.audio_sleep_chapter)) }
                     )
                     for (minutes in SLEEPS) {
                         FilterChip(
                             selected = false,
-                            onClick = { choose(AudioPlayer.Sleep.At(SystemClock.elapsedRealtime() + minutes * 60_000L)) },
+                            onClick = { choose { sleepIn(minutes * 60_000L) } },
                             label = { Text(stringResource(Res.string.audio_minutes, minutes)) }
                         )
                     }
@@ -323,17 +330,17 @@ private val SLEEPS = listOf(10, 15, 20, 30, 45, 60, 90)
 private fun speedName(speed: Float) = String.format(Locale.US, "%.2f", speed).trimEnd('0').trimEnd('.') + "×"
 
 @Composable
-private fun sleepName(sleep: AudioPlayer.Sleep?): String {
+private fun sleepName(sleep: SleepGoal?): String {
     val left by produceState(0L, sleep) {
-        while (sleep is AudioPlayer.Sleep.At) {
-            value = sleep.at - SystemClock.elapsedRealtime()
+        while (sleep is SleepGoal.At) {
+            value = player.timeLeft(sleep)
             delay(1000)
         }
     }
     return when (sleep) {
         null -> stringResource(Res.string.audio_sleep)
-        AudioPlayer.Sleep.EndOfChapter -> stringResource(Res.string.audio_sleep_chapter)
-        is AudioPlayer.Sleep.At -> stringResource(Res.string.audio_sleep_in, clock(left))
+        SleepGoal.EndOfChapter -> stringResource(Res.string.audio_sleep_chapter)
+        is SleepGoal.At -> stringResource(Res.string.audio_sleep_in, clock(left))
     }
 }
 
@@ -415,11 +422,10 @@ private fun TimeScrubber(position: () -> Long, duration: Long, onSeek: (Long) ->
 /** What is heard, above the bar at the bottom of the library: from here one gets back to it. */
 @Composable
 internal fun ListeningBar(onOpenPlayer: (Long) -> Unit) {
-    val context = LocalContext.current
-    val current by AudioPlayer.now.collectAsState()
+    val current by player.now.collectAsState()
     val now = current ?: return
     val look by rememberTapeLook(now.book, with(LocalDensity.current) { 160.dp.roundToPx() })
-    val position by AudioPlayer.position.collectAsState()
+    val position by player.position.collectAsState()
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {
         val line = MaterialTheme.colorScheme.primary
         Surface(
@@ -447,14 +453,14 @@ internal fun ListeningBar(onOpenPlayer: (Long) -> Unit) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(onClick = AudioPlayer::toggle) {
+                IconButton(onClick = player::toggle) {
                     Icon(
                         if (now.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = stringResource(if (now.isPlaying) Res.string.audio_pause else Res.string.audio_play)
                     )
                 }
                 if (!now.isPlaying) {
-                    IconButton(onClick = { AudioPlayer.stop(context) }) {
+                    IconButton(onClick = { player.stop() }) {
                         Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.audio_stop))
                     }
                 }

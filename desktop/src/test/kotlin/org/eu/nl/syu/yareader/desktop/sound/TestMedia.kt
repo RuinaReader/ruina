@@ -51,15 +51,15 @@ internal fun run(vararg command: String): String {
     return out
 }
 
-/** A tone, 16 bit, one channel. */
-internal fun wav(seconds: Int): ByteArray {
+/** A tone, 16 bit, one channel. @param loudness 0 for silence */
+internal fun wav(seconds: Int, loudness: Int = 8000): ByteArray {
     val rate = 8_000
     val buffer = ByteBuffer.allocate(44 + seconds * rate * 2).order(ByteOrder.LITTLE_ENDIAN)
     val size = seconds * rate * 2
     buffer.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray())
     buffer.putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
     buffer.put("data".toByteArray()).putInt(size)
-    repeat(seconds * rate) { buffer.putShort((sin(2 * PI * 440 * it / rate) * 8000).toInt().toShort()) }
+    repeat(seconds * rate) { buffer.putShort((sin(2 * PI * 440 * it / rate) * loudness).toInt().toShort()) }
     return buffer.array()
 }
 

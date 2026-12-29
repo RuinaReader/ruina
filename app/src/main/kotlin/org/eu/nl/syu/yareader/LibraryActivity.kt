@@ -167,9 +167,6 @@ import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.ui.components.book.BookPlaces
 import org.eu.nl.syu.yareader.ui.components.message
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.AudiobookParts
-import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobooksScreen
-import org.eu.nl.syu.yareader.ui.screens.audiobooks.ListeningBar
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.audiobookGraph
 import org.eu.nl.syu.yareader.ui.screens.debug.debugGraph
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
@@ -261,10 +258,6 @@ open class LibraryActivity : AppCompatActivity() {
 
     private val mWindow = object : AppWindow {
         override val covers get() = mBookCovers
-        override val audiobooks = AudiobookParts(
-            shelf = { onOpen, onPlay -> AudiobooksScreen(onOpenAudiobook = onOpen, onOpenPlayer = onPlay) },
-            bar = { onOpenPlayer -> ListeningBar(onOpenPlayer) }
-        )
         override val isCovered get() = mStartupOpening != null
         override val isReaderJustClosed get() = SystemClock.uptimeMillis() - mReaderLeftAt < 2000
 

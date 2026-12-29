@@ -38,6 +38,7 @@ import org.eu.nl.syu.yareader.desktop.library.HtmlText
 import org.eu.nl.syu.yareader.desktop.library.DesktopScreen
 import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
+import org.eu.nl.syu.yareader.desktop.sound.DesktopAudio
 import org.eu.nl.syu.yareader.extensions.AppExtensions
 import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
@@ -55,6 +56,7 @@ import org.eu.nl.syu.yareader.ui.theme.PrintedText
  * @param files what is installed with the program
  * @param suggestions where the answers about series are kept
  * @param mayMove whether the user likes animations
+ * @param audio null for tests without it
  */
 class DesktopServices(
     override val settings: KeyValueStore,
@@ -68,6 +70,7 @@ class DesktopServices(
     override val lastPage: LastPage = LastPage.None,
     private val screen: ScreenUnits = DesktopScreen(1f),
     private val mayMove: () -> Boolean = { true },
+    private val audio: DesktopAudio? = null,
 ) : AppServices {
     override val seriesSuggestions = SeriesSuggestions(suggestions)
 
@@ -103,6 +106,9 @@ class DesktopServices(
             }
         }
     }
+
+    override val audioLibrary get() = checkNotNull(audio).library
+    override val audioPlayer get() = checkNotNull(audio).player
 
     override val areAnimationsOn get() = mayMove()
 

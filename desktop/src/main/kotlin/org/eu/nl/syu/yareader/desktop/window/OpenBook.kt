@@ -91,6 +91,7 @@ internal class OpenBook(
         onNotCopied = { program.services.showMessage(textOf(Res.string.failed_to_save_memory_stream)) }
     ).also { page.session = it }
     val panels = ReaderPanels(model, session)
+    val readAloud = ReadAloud(program, session, model, scope, reader::changeSettings)
     private var settings = SRProperties(main.settings.value)
     private var hold: DeviceSync.Hold? = null
     private var isClosed = false
@@ -178,6 +179,7 @@ internal class OpenBook(
     fun close() {
         if (isClosed) return
         isClosed = true
+        readAloud.close()
         scope.cancel()
         val book = session.book?.takeIf { session.isOpen && !main.incognitoMode.value }?.let(::BookInfo)
         if (book != null) BackgroundThread.postBackground {
@@ -232,6 +234,7 @@ internal class OpenBook(
     fun useSettings(all: SRProperties) {
         settings = SRProperties(all)
         if (isStarted) session.setSettings(settings)
+        readAloud.useSettings()
     }
 
     private var accentColor = 0
@@ -441,7 +444,7 @@ internal class OpenBook(
             ReaderCommand.DCMD_EXIT, ReaderCommand.DCMD_FILE_BROWSER_ROOT, ReaderCommand.DCMD_SHOW_HOME_SCREEN, ReaderCommand.DCMD_OPEN_PREVIOUS_BOOK,
             ReaderCommand.DCMD_RECENT_BOOKS_LIST, ReaderCommand.DCMD_OPEN_LIBRARY, ReaderCommand.DCMD_FILE_BROWSER,
             ReaderCommand.DCMD_CURRENT_BOOK_DIRECTORY, ReaderCommand.DCMD_OPEN_FILE -> navController.popBackStack()
-            ReaderCommand.DCMD_TTS_PLAY -> program.services.showMessage("Reading aloud isn't there for Linux yet")
+            ReaderCommand.DCMD_TTS_PLAY -> readAloud.start()
             else -> log.info("$command does nothing here")
         }
     }

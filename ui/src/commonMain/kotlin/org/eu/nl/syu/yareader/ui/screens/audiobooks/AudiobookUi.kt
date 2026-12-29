@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.effectiveDisplayName
@@ -56,6 +57,10 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
+
+internal val library get() = AppServices.current.audioLibrary
+
+internal val player get() = AppServices.current.audioPlayer
 
 /** How much of the book has been heard at this place, from 0 to 1. */
 internal fun heardShare(chapters: List<AudioChapter>, index: Int, positionMs: Long): Float {

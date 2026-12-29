@@ -23,5 +23,7 @@ data class ReaderTtsUiState(
     val isSpeaking: Boolean = false,
     val volume: Int = 0,
     val maxVolume: Int = 100,
-    val speechRate: Float = 1.0f
+    val speechRate: Float = 1.0f,
+    /** What the voices can do */
+    val speechRates: ClosedFloatingPointRange<Float> = 0.3f..3.5f
 )

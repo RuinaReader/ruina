@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -66,6 +67,7 @@ import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
+import org.eu.nl.syu.yareader.playback.AudiobookPlayer
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
@@ -74,13 +76,14 @@ import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.ui.AppRoot
 import org.eu.nl.syu.yareader.ui.AppScreens
 import org.eu.nl.syu.yareader.ui.AppWindow
-import org.eu.nl.syu.yareader.ui.AudiobookParts
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.ui.components.LocalSidebar
 import org.eu.nl.syu.yareader.ui.components.Sidebar
 import org.eu.nl.syu.yareader.ui.components.SidebarState
 import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.ui.screens.aboutGraph
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
+import org.eu.nl.syu.yareader.ui.screens.audiobooks.audiobookGraph
 import org.eu.nl.syu.yareader.ui.screens.library.libraryGraph
 import org.eu.nl.syu.yareader.ui.screens.settings.HomeSettings
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsScreen
@@ -104,7 +107,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
     private var navController: NavController? = null
     private val sidebar = SidebarState().apply {
         if (program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB) == "1")
-            tab = program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB)?.toIntOrNull()?.coerceIn(0, 1) ?: 0
+            tab = program.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_LAST_TAB)?.toIntOrNull()?.coerceIn(0, 2) ?: 0
     }
     private val settingsModel by lazy { DesktopSettings(program, engine, main, ::chooseLibraryFolder) }
     private val parts = DesktopSettings.Parts { settingsModel }
@@ -136,7 +139,6 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
     override val isReaderJustClosed get() = reader.isJustClosed
 
     // Those come later
-    override val audiobooks: AudiobookParts? = null
     override val isCovered = false
     override fun replayFirstStart() = Unit
 
@@ -179,6 +181,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             if (!File(folder, SyncFolder.BOOKS).run { isDirectory || mkdirs() }) throw IOException("no folder for books can be made")
             if (!program.settings.change(PropNames.App.SYNC_DIR to folder.path)) throw IOException("the settings can't be written")
             main.getSettingsManager().reloadSettings(true)
+            program.audio.library.rescan(isThorough = false)
             // It is watched after the search that comes next
             true
         } catch (e: IOException) {
@@ -191,6 +194,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     override fun syncNow() {
         program.imports.searchLibrary()
+        program.audio.library.rescan(isThorough = false)
         program.sync.request()
     }
 
@@ -204,6 +208,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             {
                 libraryGraph(screens, initialPage = { 0 })
                 importGraph(screens, program.imports, ComputerFolders(program.folders.home, { program.libraryFolder }, onOpen = { open(listOf(it)) }))
+                audiobookGraph(screens)
                 composable<ReaderRoute> { entry -> reader.Content(entry.toRoute<ReaderRoute>(), screens) }
                 aboutGraph(screens, parts.version, onReplayIntro = null)
                 composable(LibraryRoutes.Settings) { SettingsScreen(settingsModel, parts, screens.hasStatusStrip, onBack = screens::leaveSettings) }
@@ -260,8 +265,13 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             sidebar.tab = tab
             controller.popBackStack(LibraryRoutes.Library, inclusive = false)
         }
+        val player = program.audio.player
+        val isPlayer = controller.currentDestination?.hasRoute<AudioPlayerRoute>() == true
         val action: () -> Unit = when {
             event.key == Key.F5 -> ::syncNow
+            isPlayer && event.key == Key.Spacebar -> player::toggle
+            isPlayer && !event.isAltPressed && event.key == Key.DirectionLeft -> ({ player.skip(-AudiobookPlayer.BACK) })
+            isPlayer && !event.isAltPressed && event.key == Key.DirectionRight -> ({ player.skip(AudiobookPlayer.FORWARD) })
             !event.isCtrlPressed -> return false
             event.key == Key.F -> ({
                 showTab(1)
@@ -269,6 +279,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             })
             event.key == Key.One -> ({ showTab(0) })
             event.key == Key.Two -> ({ showTab(1) })
+            event.key == Key.Three && settings.value.getProperty(PropNames.App.AUDIOBOOKS_ENABLED) != "0" -> ({ showTab(2) })
             else -> return false
         }
         if (event.type == KeyEventType.KeyDown) action()

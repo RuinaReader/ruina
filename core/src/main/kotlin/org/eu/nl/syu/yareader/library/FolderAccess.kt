@@ -66,6 +66,9 @@ interface FolderAccess {
     @Throws(IOException::class)
     fun open(path: String): BookHandle
 
+    /** Also the folders above it. @return true if it is there now. */
+    fun makeFolder(path: String): Boolean
+
     /** @return the normal path of what is there, or would be; null if there is none. */
     fun localFile(path: String): File?
 
@@ -196,6 +199,13 @@ class PlainFolder(private val root: File) : FolderAccess {
 
     override fun open(path: String): BookHandle = PlainFile(file(path) ?: throw FileNotFoundException(path))
 
+    override fun makeFolder(path: String): Boolean = try {
+        folderFor(path).isDirectory
+    } catch (e: IOException) {
+        log.error("cannot create the folder '$path'", e)
+        false
+    }
+
     override fun localFile(path: String): File? = file(path)
 
     override fun create(folder: String, name: String, source: InputStream, size: Long?): String {
@@ -206,7 +216,7 @@ class PlainFolder(private val root: File) : FolderAccess {
     /** The first half of [create]: a file that nobody sees yet. [finish] it, or delete it. */
     @Throws(IOException::class)
     fun prepare(folder: String, source: InputStream, size: Long? = null): File {
-        val parent = makeFolder(folder)
+        val parent = folderFor(folder)
         deleteOldParts(parent)
         val part = File.createTempFile(PART_PREFIX, PART_SUFFIX, parent)
         var isComplete = false
@@ -227,7 +237,7 @@ class PlainFolder(private val root: File) : FolderAccess {
     @Throws(IOException::class)
     fun finish(part: File, folder: String, name: String): String = try {
         checkFileName(name)
-        give(part, makeFolder(folder), name) ?: throw IOException("cannot rename the copy of $name")
+        give(part, folderFor(folder), name) ?: throw IOException("cannot rename the copy of $name")
     } finally {
         part.delete()
     }
@@ -236,7 +246,7 @@ class PlainFolder(private val root: File) : FolderAccess {
         val source = file(path)?.takeIf { it.isFile } ?: return null
         try {
             checkFileName(name)
-            give(source, makeFolder(toFolder), name)?.let { return it }
+            give(source, folderFor(toFolder), name)?.let { return it }
             // Another disk, for example. Now it needs the space twice
             val copy = FileInputStream(source).use { create(toFolder, name, it, source.length()) }
             if (source.delete() || !source.exists()) return copy
@@ -272,7 +282,7 @@ class PlainFolder(private val root: File) : FolderAccess {
         }
     }
 
-    private fun makeFolder(path: String): File {
+    private fun folderFor(path: String): File {
         val folder = file(path) ?: throw IOException("'$path' is outside of the folder")
         // Not the root: without it, this is the place of a drive that isn't there
         if (!root.isDirectory) throw IOException("$root is not there")

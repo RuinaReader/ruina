@@ -150,11 +150,14 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
         }
         LaunchedEffect(window) {
             DesktopPickers.current = PortalPickers { window.windowHandle }
+            program.showWindow = {
+                state.isMinimized = false
+                window.toFront()
+                window.requestFocus()
+            }
             program.instance.onOpen { files ->
                 TaskQueues.main.post {
-                    state.isMinimized = false
-                    window.toFront()
-                    window.requestFocus()
+                    program.showWindow()
                     library.open(files)
                 }
             }

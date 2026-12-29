@@ -51,6 +51,10 @@ import org.eu.nl.syu.yareader.settings.androidSettings
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderFonts
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
+import org.eu.nl.syu.yareader.audio.AndroidAudiobookFiles
+import org.eu.nl.syu.yareader.audio.AudioLibrary
+import org.eu.nl.syu.yareader.playback.AudioPlayer
+import org.eu.nl.syu.yareader.playback.AudiobookPlayer
 
 class AndroidServices(private val app: RuinaApplication) : AppServices, HasContext {
     override val context: Context get() = app
@@ -82,6 +86,11 @@ class AndroidServices(private val app: RuinaApplication) : AppServices, HasConte
     override val libraryImports: Flow<*> get() = LibraryProcessingService.libraryChanges
 
     private fun store(name: String) = PreferencesStore(app, name)
+
+    override val audioLibrary by lazy {
+        AudioLibrary(::connectToLibrary, store("audiobooks"), AndroidAudiobookFiles(app) { settings.getString(PropNames.App.SYNC_DIR)?.ifEmpty { null } })
+    }
+    override val audioPlayer: AudiobookPlayer by lazy { AudioPlayer(app, audioLibrary) }
 
     override fun connectToLibrary(): LibraryConnection = DBServiceAccessor(app).also { it.bind() }
 

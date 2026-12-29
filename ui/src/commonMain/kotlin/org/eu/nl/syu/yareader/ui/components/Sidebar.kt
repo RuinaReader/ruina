@@ -131,7 +131,7 @@ fun Sidebar(state: SidebarState, app: AppScreens) {
                 val tab = state.tab.takeIf { current == null }
                 Place(stringResource(Res.string.tab_home), Icons.Outlined.Home, tab == 0, hasNames) { showTab(0) }
                 Place(stringResource(Res.string.tab_ebooks), Icons.AutoMirrored.Outlined.MenuBook, tab == 1, hasNames) { showTab(1) }
-                if (app.window.audiobooks != null && app.hasAudiobooks) {
+                if (app.hasAudiobooks) {
                     Place(stringResource(Res.string.tab_audiobooks), Icons.Outlined.Headphones, tab == 2, hasNames) { showTab(2) }
                 }
                 Spacer(Modifier.height(16.dp))

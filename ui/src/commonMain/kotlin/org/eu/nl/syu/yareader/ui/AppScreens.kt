@@ -42,24 +42,10 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewRoute
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 
-/**
- * The parts of the first screen for audiobooks.
- *
- * @property shelf all of them; gets what opens one and what plays one
- * @property bar what is played now; gets what opens the player
- */
-class AudiobookParts(
-    val shelf: @Composable (onOpen: (Long) -> Unit, onPlay: (Long) -> Unit) -> Unit,
-    val bar: @Composable (onOpenPlayer: (Long) -> Unit) -> Unit
-)
-
 /** What the screens ask of the window they are in. */
 interface AppWindow {
     /** Null until the engine is there. */
     val covers: BookCovers?
-
-    /** Null where they can't be played. */
-    val audiobooks: AudiobookParts?
 
     /** Something still covers the screens. */
     val isCovered: Boolean

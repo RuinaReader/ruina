@@ -31,6 +31,9 @@ expect fun imageOf(pixels: IntArray, width: Int, height: Int): ImageBitmap
 /** @return null if this is no picture, or there isn't enough memory for it */
 expect fun decodePicture(data: ByteArray, width: Int): ImageBitmap?
 
+/** Only as large as it has to be for [side], the shorter one. @return null if this is no picture */
+expect fun decodeLargePicture(data: ByteArray, side: Int): ImageBitmap?
+
 expect fun ImageBitmap.encodePng(): ByteArray?
 
 expect fun ImageBitmap.encodeJpeg(quality: Int): ByteArray?

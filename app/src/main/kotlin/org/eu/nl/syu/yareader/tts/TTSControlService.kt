@@ -1944,14 +1944,11 @@ class TTSControlService : AbstractService("tts") {
         mReplaceDictionary.clear()
     }
 
-    private val IntRange.length
-        get() = last - first + 1
-
     private fun preprocessUtterance(utterance: String?): String {
         var newUtterance = utterance ?: return ""
         if (mUseDictionary) {
             val savedStr = newUtterance
-            newUtterance = replaceFromDictionary(newUtterance, mReplaceDictionary)
+            newUtterance = PronunciationDictionary.replace(newUtterance, mReplaceDictionary)
             if (savedStr != newUtterance)
                 log.debug("utterance changed: \"${savedStr}\" -> \"${newUtterance}\"")
         }
@@ -1968,109 +1965,6 @@ class TTSControlService : AbstractService("tts") {
         return newUtterance
     }
 
-    private fun replaceFromDictionary(utterance: String, dict: HashMap<String, String>): String {
-        // Replace algorithm with exclusion of previously replaced fragments, optimized
-        // The library search function is used
-        // First find all the fragments, then replace them from the last to the first
-        val searchResults = ArrayList<Pair<Int, String>>()
-        val allowedSearchRanges = ArrayList<IntRange>()
-        allowedSearchRanges.add(IntRange(0, utterance.length - 1))
-        var repeat: Boolean
-        for ((key, _) in dict) {
-            var ri = 0
-            while (ri < allowedSearchRanges.size) {
-                repeat = false
-                val range = allowedSearchRanges[ri]
-                if (key.length > 1 && '^' == key[0]) {
-                    val key1 = key.substring(1)
-                    if (0 == range.first) {
-                        if ((range.length >= key1.length)) {
-                            if (utterance.startsWith(key1)) {
-                                searchResults.add(Pair(0, key))
-                                allowedSearchRanges.removeAt(ri)
-                                // Add to allowed ranges list spaces around replaced fragment
-                                var spacesEnd = 0
-                                while (spacesEnd < key1.length && key1[key1.length - spacesEnd - 1].isWhitespace())
-                                    spacesEnd++
-                                val r = IntRange(key1.length - spacesEnd, range.last)
-                                if (r.length > 0)
-                                    allowedSearchRanges.add(ri, r)
-                            }
-                        }
-                    }
-                } else {
-                    if (range.length >= key.length) {
-                        val idx = utterance.indexOfInRange(key, range)
-                        if (idx >= 0) {
-                            searchResults.add(Pair(idx, key))
-                            allowedSearchRanges.removeAt(ri)
-                            // Add to allowed ranges list spaces around replaced fragment
-                            var spacesStart = 0
-                            while (spacesStart < key.length && key[spacesStart].isWhitespace())
-                                spacesStart++
-                            var spacesEnd = 0
-                            while (spacesEnd < key.length && key[key.length - spacesEnd - 1].isWhitespace())
-                                spacesEnd++
-                            var insIdx = ri
-                            if (idx > range.first) {
-                                allowedSearchRanges.add(
-                                    insIdx,
-                                    IntRange(range.first, idx - 1 + spacesStart)
-                                )
-                                insIdx++
-                            } else {
-                                repeat = true
-                            }
-                            val r = IntRange(idx + key.length - spacesEnd, range.last)
-                            if (r.length > 0)
-                                allowedSearchRanges.add(insIdx, r)
-                        }
-                    }
-                }
-                if (!repeat)
-                    ri++
-            }
-        }
-        searchResults.sortBy { it.first }
-        val stringBuilder = StringBuilder()
-        var i = searchResults.size - 1
-        var head = utterance
-        while (i >= 0) {
-            val pair = searchResults[i]
-            val idx = pair.first
-            var key = pair.second
-            // value can't be null here
-            val value = dict[key]
-            if (null != value) {
-                if (key.isNotEmpty() && key.startsWith('^'))
-                    key = key.substring(1)
-                val tailLength = head.length - idx - key.length
-                if (tailLength > 0) {
-                    stringBuilder.prepend(head.takeLast(tailLength))
-                } else {
-                    // Remove overlapping spaces
-                    stringBuilder.delete(0, 0 - tailLength)
-                }
-                stringBuilder.prepend(value)
-            }
-            head = head.take(idx)
-            i--
-        }
-        if (head.isNotEmpty())
-            stringBuilder.prepend(head)
-        return stringBuilder.toString()
-    }
-
-    // throws IndexOutOfBoundsException
-    private inline fun String.indexOfInRange(str: String, range: IntRange): Int {
-        val idx = substring(range).indexOf(str)
-        if (idx >= 0)
-            return range.first + idx
-        return -1
-    }
-
-    private inline fun StringBuilder.prepend(str: String): StringBuilder = this.insert(0, str)
-
     private fun importDictionary_impl(uri: Uri): HashMap<String, String>? {
         var inputStream: InputStream? = null
         var inputStreamReader: InputStreamReader? = null
@@ -2079,133 +1973,13 @@ class TTSControlService : AbstractService("tts") {
             inputStream = contentResolver.openInputStream(uri)
             inputStreamReader = InputStreamReader(inputStream)
             reader = BufferedReader(inputStreamReader)
-            var line: String? = reader.readLine()
-            val dict = HashMap<String, String>()
-            while (!line.isNullOrEmpty()) {
-                val pair = splitTTSDictLine(line)
-                pair?.let {
-                    if (it.first.isNotEmpty() && it.second.isNotEmpty()) {
-                        if (!dict.contains(it.first)) {
-                            dict[it.first] = it.second
-                        } else {
-                            log.debug("duplicate dictionary item found: $it")
-                        }
-                    }
-                }
-                line = reader.readLine()
-            }
-            return dict
+            return PronunciationDictionary.read(reader)
         } catch (e: Exception) {
             log.error("Failed to import dictionary: $e")
         } finally {
             reader?.close()
             inputStreamReader?.close()
             inputStream?.close()
-        }
-        return null
-    }
-
-    private fun splitTTSDictLine(line: String): Pair<String, String>? {
-        // Split string to pair like this:
-        //  first second -> { "first", "second" }
-        //  first "second" -> { "first", "second" }
-        //  "first" second -> { "first", "second" }
-        //  "first" "second" -> { "first", "second" }
-        //  ^"first" "second" -> { "^first", "second" }
-        var key = ""
-        var value = ""
-        var state = 0
-        var haveErrors = false
-        // 0 -> initial state
-        // 1 -> adding to key
-        // 2 -> delimiter between key and value
-        // 3 -> adding to value
-        // 4 -> end parsing
-        var keyInQuotes = false
-        var valueInQuotes = false
-        for (i in line.indices) {
-            val c = line[i]
-            when (state) {
-                0 -> {
-                    if (0xFEFF.toChar() == c) {
-                        // Just skip it
-                    } else if ('^' == c && key.isEmpty()) {
-                        key += c
-                    } else if ('"' == c) {
-                        state = 1
-                        keyInQuotes = true
-                    } else if (!c.isWhitespace()) {
-                        state = 1
-                        keyInQuotes = false
-                        key += c
-                    }
-                }
-
-                1 -> {
-                    if (keyInQuotes) {
-                        if (c != '"')
-                            key += c
-                        else
-                            state = 2
-                    } else {
-                        if (!c.isWhitespace())
-                            key += c
-                        else
-                            state = 2
-                    }
-                }
-
-                2 -> {
-                    if (c.isWhitespace()) {
-                        // Just skip it
-                    } else if ('"' == c) {
-                        valueInQuotes = true
-                        state = 3
-                    } else {
-                        valueInQuotes = false
-                        value += c
-                        state = 3
-                    }
-                }
-
-                3 -> {
-                    if (valueInQuotes) {
-                        if (c != '"')
-                            value += c
-                        else
-                            state = 4
-                    } else {
-                        if ('"' == c) {
-                            haveErrors = true
-                            state = 4
-                        }
-                        if (!c.isWhitespace())
-                            value += c
-                        else
-                            state = 4
-                    }
-                }
-
-                4 -> {
-                    break
-                }
-
-                else -> {
-                    break
-                }
-            }
-            if (haveErrors)
-                break
-        }
-        if (3 == state && !valueInQuotes)
-            state = 4
-        if (4 != state)
-            haveErrors = true
-        if (haveErrors) {
-            log.error("Broken dictionary line: $line")
-        } else {
-            if (key.isNotEmpty() && value.isNotEmpty())
-                return Pair(key, value)
         }
         return null
     }

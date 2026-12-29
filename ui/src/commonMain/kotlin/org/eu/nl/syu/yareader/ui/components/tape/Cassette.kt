@@ -60,7 +60,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -83,7 +83,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
-import org.eu.nl.syu.yareader.core.animationsEnabled
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.mixColor
 import org.eu.nl.syu.yareader.ui.theme.Literata
@@ -110,18 +110,17 @@ internal fun Cassette(
     modifier: Modifier = Modifier,
     isBlank: Boolean = false
 ) {
-    val context = LocalContext.current
     val share by rememberUpdatedState(heard)
     val tape = remember { Tape(share()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(tape, lifecycle) {
         // Not while the screen is off, which is how one mostly listens
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            snapshotFlow { share().coerceIn(0f, 1f) }.collect { tape.windTo(it, animationsEnabled(context)) }
+            snapshotFlow { share().coerceIn(0f, 1f) }.collect { tape.windTo(it, AppServices.current.areAnimationsOn) }
         }
     }
     LaunchedEffect(isPlaying, lifecycle) {
-        if (!isPlaying || !animationsEnabled(context)) return@LaunchedEffect
+        if (!isPlaying || !AppServices.current.areAnimationsOn) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             // With the frames of the screen: any clock of its own would make it stumble
             var last = withFrameNanos { it }
@@ -140,7 +139,7 @@ internal fun Cassette(
     BoxWithConstraints(modifier = modifier.aspectRatio(CASSETTE_RATIO).graphicsLayer { alpha = appear.value }.drawBehind { drawShadow() }) {
         val width = maxWidth
         val kept = Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        val plastic = Color(mixColor(colors.ground(.5f, .72f), android.graphics.Color.WHITE, .45f))
+        val plastic = Color(mixColor(colors.ground(.5f, .72f), Color.White.toArgb(), .45f))
         Spacer(kept.drawWithCache {
             val back = Back(size.width / 1000f, plastic)
             onDrawBehind { back.draw(this) }

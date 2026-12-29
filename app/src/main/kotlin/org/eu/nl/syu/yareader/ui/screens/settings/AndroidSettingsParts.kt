@@ -427,42 +427,18 @@ private fun TTSSettings(viewModel: SettingsViewModel, showIncognitoStrip: Boolea
         uri?.let { viewModel.importTTSDictionary(it) }
     }
 
-    ChapterScreen(stringResource(Res.string.read_aloud), onBack, showIncognitoStrip = showIncognitoStrip) {
-        item {
-            ListPreference(
-                title = stringResource(Res.string.options_tts_engine),
-                currentValue = properties.getProperty(PropNames.App.TTS_ENGINE),
-                entries = engines,
-                onValueChange = { viewModel.updateTTSEngine(it) }
-            )
-            SwitchPreference(
-                title = stringResource(Res.string.options_tts_autoset_language),
-                checked = properties.getBool(PropNames.App.TTS_USE_DOC_LANG, true),
-                onCheckedChange = { viewModel.setSetting(PropNames.App.TTS_USE_DOC_LANG, if (it) "1" else "0") }
-            )
-            ListPreference(
-                title = stringResource(Res.string.options_tts_language),
-                currentValue = properties.getProperty(PropNames.App.TTS_FORCE_LANGUAGE),
-                entries = languages,
-                onValueChange = { viewModel.updateTTSLanguage(it) }
-            )
-            ListPreference(
-                title = stringResource(Res.string.options_tts_voice),
-                currentValue = properties.getProperty(PropNames.App.TTS_VOICE),
-                entries = voices,
-                onValueChange = { viewModel.updateTTSVoice(it) }
-            )
-            ChapterSection(title = stringResource(Res.string.dictionaries))
-            SwitchPreference(
-                title = stringResource(Res.string.options_tts_use_dictionary),
-                checked = properties.getBool(PropNames.App.TTS_USE_DICTIONARY, true),
-                onCheckedChange = { viewModel.setSetting(PropNames.App.TTS_USE_DICTIONARY, if (it) "1" else "0") }
-            )
-            ClickablePreference(
-                title = stringResource(Res.string.import_dictionary),
-                summary = stringResource(Res.string.tap_to_import_dictionary),
-                onClick = { importDictLauncher.launch(arrayOf("application/json", "text/plain")) }
-            )
-        }
-    }
+    ReadAloudSettings(
+        properties = properties,
+        engine = properties.getProperty(PropNames.App.TTS_ENGINE),
+        engines = engines,
+        languages = languages,
+        voices = voices,
+        onEngine = viewModel::updateTTSEngine,
+        onLanguage = viewModel::updateTTSLanguage,
+        onVoice = viewModel::updateTTSVoice,
+        onSetting = viewModel::setSetting,
+        onImport = { importDictLauncher.launch(arrayOf("application/json", "text/plain")) },
+        showIncognitoStrip = showIncognitoStrip,
+        onBack = onBack
+    )
 }
