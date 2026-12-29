@@ -200,7 +200,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
         val graph: NavGraphBuilder.() -> Unit = remember(screens) {
             {
                 libraryGraph(screens, initialPage = { 0 })
-                importGraph(screens, program.imports)
+                importGraph(screens, program.imports, ComputerFolders(program.folders.home, { program.libraryFolder }, onOpen = { open(listOf(it)) }))
                 composable<ReaderRoute> { entry -> reader.Content(entry.toRoute<ReaderRoute>(), screens) }
                 aboutGraph(screens, parts.version, onReplayIntro = null)
                 composable(LibraryRoutes.Settings) { SettingsScreen(settingsModel, parts, screens.hasStatusStrip, onBack = screens::leaveSettings) }
@@ -280,6 +280,6 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     private companion object {
         val log = SRLog.create("window")
-        val UNFINISHED = with(LibraryRoutes) { listOf(Browse, Debug) }
+        val UNFINISHED = with(LibraryRoutes) { listOf(Debug) }
     }
 }

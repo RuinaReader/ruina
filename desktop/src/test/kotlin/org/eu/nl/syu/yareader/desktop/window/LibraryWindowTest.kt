@@ -222,6 +222,25 @@ class LibraryWindowTest {
         await("This week")
     }
 
+    @Test
+    fun foldersOfTheComputerCanBeWalkedThrough() = use {
+        File(home, "Books/notes.pdf.txt~").writeText("no book")
+        File(home, ".hidden").mkdir()
+        chooseFolder()
+        tap("Add books")
+        tap("Browse")
+        await("Home folder")
+        assertFalse(isShown(".hidden"))
+        tap("Books")
+        assertFalse(isShown("notes.pdf.txt~"))
+        tap("files")
+        await("night.fb2")
+        tap("Back")
+        tap("files")
+        tap("night.fb2")
+        awaitBook("A Long Night")
+    }
+
     private fun DesktopComposeUiTest.read(title: String): OpenBook {
         tap(title)
         waitUntil("$title can be read", 15_000) { READING.any { isShown(it) } }
