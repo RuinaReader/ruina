@@ -40,6 +40,7 @@ import java.net.URI
 import java.util.Calendar
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.library.DeleteResult
+import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.isOn
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.library.SeriesSuggestion
@@ -259,11 +260,17 @@ class LibraryViewModel(private val app: AppServices = AppServices.current) : Vie
         }
     }
 
-    /** It is remembered by its path. If no book has that path any more, the one read last is the best guess. */
+    /**
+     * It is remembered by its path. If no book has that path any more, the one read last is the best guess. That one is
+     * also shown if it was read on another device since then, unless the user only wants those of this one.
+     */
     private suspend fun findCurrentBook(): BookInfo? {
-        val path = dbServiceAccessor.awaitCurrentBook().trim().ifEmpty { return null }
-        return dbServiceAccessor.awaitFindBooksByPathName(resolveLookupPath(path)).firstOrNull()
-            ?: dbServiceAccessor.awaitRecentBooks(1).firstOrNull()
+        val path = dbServiceAccessor.awaitCurrentBook().trim()
+        val last = dbServiceAccessor.awaitRecentBooks(1).firstOrNull()?.takeUnless { it.isGhostBook || it.isEncrypted }
+        val current = if (path.isEmpty()) null else dbServiceAccessor.awaitFindBooksByPathName(resolveLookupPath(path)).firstOrNull()
+        val isOnlyHere = app.settings.getString(PropNames.App.HOME_LAST_READ) == PropNames.App.LAST_READ_HERE
+        if (current == null || last == null || isOnlyHere) return current ?: last?.takeIf { path.isNotEmpty() || it.lastPosition != null }
+        return if (last.fileInfo.lastAccessTime > current.fileInfo.lastAccessTime) last else current
     }
 
     fun loadCurrentBook() {

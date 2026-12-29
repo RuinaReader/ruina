@@ -331,6 +331,11 @@ object PropNames {
         const val AUDIOBOOKS_ENABLED = "app.audiobooks.enabled"
         const val HOME_LAYOUT = "app.home.layout"
 
+        /** Whose last book stands on Home: [LAST_READ_HERE] for that of this device, everything else for all of them. */
+        const val HOME_LAST_READ = "app.home.last.read"
+        const val LAST_READ_HERE = "here"
+        const val LAST_READ_ANYWHERE = "all"
+
         // The icon on the home screen and in the app, a code of AppIcon
         const val APP_ICON = "app.icon"
         // On a desktop: how large everything but the pages of books is drawn, in percent
