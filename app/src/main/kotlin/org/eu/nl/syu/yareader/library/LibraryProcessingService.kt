@@ -42,7 +42,6 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +74,6 @@ import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
@@ -89,21 +87,13 @@ import java.util.regex.Pattern
 
 class LibraryProcessingService : AbstractService("library") {
 
-    private data class FileItem(
-        val fileName: String,
-        val address: BookAddress,
-        var status: LibraryProcessingBinder.ItemStatus
-    )
-
-    /** @property filePath for the user, and to tell the files apart. It may be made up: only [address] says where the file is. */
-    private data class DocfFileItem(
-        val docFile: DocumentFile,
-        val filePath: String,
-        var status: LibraryProcessingBinder.ItemStatus
-    ) {
-        val address: BookAddress = docFile.uri.let { uri ->
-            BookAddress(if (uri.scheme == "file") BookAddress.Place.OnDevice(uri.path.orEmpty()) else BookAddress.Place.FromOutside(uri.toString()))
-        }
+    /**
+     * @property filePath for the user, and to tell the files apart. It may be made up: only [address] says where the file is.
+     * @property name of the file, without its folder
+     * @property size null if it isn't known
+     */
+    private class FileItem(val address: BookAddress, val filePath: String, val name: String, val size: Long? = null) {
+        var status = LibraryProcessingBinder.ItemStatus.Unprocessed
     }
 
     private class InternalProcessStatus {
@@ -280,47 +270,7 @@ class LibraryProcessingService : AbstractService("library") {
         postTask(object : AbstractTask("copyFolder") {
             override fun work() {
                 val pseudoFolderName = "${folderUri.path}"
-                // enumerate files in folder
-                val files = ArrayList<DocumentFile>()
-                try {
-                    var dir: DocumentFile? = null
-                    if ("file" == folderUri.scheme) {
-                        val path = folderUri.path
-                        if (null != path)
-                            dir = DocumentFile.fromFile(File(path))
-                    }
-                    if (null == dir)
-                        dir = DocumentFile.fromTreeUri(this@LibraryProcessingService, folderUri)
-                    if (null != dir) {
-                        val enumRes = enumFilesInFolderUri(dir, files)
-                        if (!enumRes) {
-                            mProgressCallback?.let {
-                                mCallbackQueue?.post {
-                                    it.onError(
-                                        LibraryProcessingBinder.ErrorStatus.NoPermissions
-                                    )
-                                }
-                            }
-                            synchronized(mLocker) {
-                                mProcessStatus.lastError =
-                                    LibraryProcessingBinder.ErrorStatus.NoPermissions
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    log.error("Failed to create DocumentFile instance: $e")
-                    mProgressCallback?.let {
-                        mCallbackQueue?.post {
-                            it.onError(
-                                LibraryProcessingBinder.ErrorStatus.NoPermissions
-                            )
-                        }
-                    }
-                    synchronized(mLocker) {
-                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.NoPermissions
-                    }
-                }
-                log.info("${files.size} files found")
+                val files = filesIn(folderUri)
                 copyFilesImpl(pseudoFolderName, files)
                 synchronized(mLocker) {
                     mBusy = false
@@ -348,14 +298,8 @@ class LibraryProcessingService : AbstractService("library") {
         postTask(object : AbstractTask("copyFile") {
             override fun work() {
                 val pseudoFileName = "${fileUri.path}"
-                val files = ArrayList<DocumentFile>(1)
-                try {
-                    val file = DocumentFile.fromSingleUri(this@LibraryProcessingService, fileUri)
-                    file?.let { files.add(it) }
-                } catch (e: Exception) {
-                    log.error("Failed to create DocumentFile instance: $e")
-                }
-                copyFilesImpl(pseudoFileName, files)
+                val name = nameOf(this@LibraryProcessingService, fileUri)
+                copyFilesImpl(pseudoFileName, listOf(FileItem(addressOf(fileUri), name, name)))
                 synchronized(mLocker) {
                     mBusy = false
                 }
@@ -457,47 +401,7 @@ class LibraryProcessingService : AbstractService("library") {
         postTask(object : AbstractTask("importFonts") {
             override fun work() {
                 val pseudoFolderName = "${folderUri.path}"
-                // enumerate files in folder
-                val files = ArrayList<DocumentFile>()
-                try {
-                    var dir: DocumentFile? = null
-                    if ("file" == folderUri.scheme) {
-                        val path = folderUri.path
-                        if (null != path)
-                            dir = DocumentFile.fromFile(File(path))
-                    }
-                    if (null == dir)
-                        dir = DocumentFile.fromTreeUri(this@LibraryProcessingService, folderUri)
-                    if (null != dir) {
-                        val enumRes = enumFilesInFolderUri(dir, files)
-                        if (!enumRes) {
-                            mProgressCallback?.let {
-                                mCallbackQueue?.post {
-                                    it.onError(
-                                        LibraryProcessingBinder.ErrorStatus.NoPermissions
-                                    )
-                                }
-                            }
-                            synchronized(mLocker) {
-                                mProcessStatus.lastError =
-                                    LibraryProcessingBinder.ErrorStatus.NoPermissions
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    log.error("Failed to enumerate directory: $e")
-                    mProgressCallback?.let {
-                        mCallbackQueue?.post {
-                            it.onError(
-                                LibraryProcessingBinder.ErrorStatus.NoPermissions
-                            )
-                        }
-                    }
-                    synchronized(mLocker) {
-                        mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.NoPermissions
-                    }
-                }
-                log.info("${files.size} files found")
+                val files = filesIn(folderUri)
                 importFontsImpl(pseudoFolderName, files)
                 synchronized(mLocker) {
                     mBusy = false
@@ -524,20 +428,7 @@ class LibraryProcessingService : AbstractService("library") {
                         "fonts"
                     )
                 }
-                val files = ArrayList<DocumentFile>()
-                var enumRes = false
-                try {
-                    val docf = DocumentFile.fromFile(dir)
-                    enumRes = enumFilesInFolderUri(docf, files)
-                } catch (e: Exception) {
-                    log.error("Failed to create DocumentFile instance: $e")
-                }
-                val data = ArrayList<String>()
-                if (enumRes) {
-                    for (f in files) {
-                        AndroidUtils.getPseudoFilePath(f)?.let { data.add(it) }
-                    }
-                }
+                val data = PlainFolder(dir).allFiles().files.map { it.path }
                 queue.post { listener.onResult(data) }
             }
         })
@@ -651,7 +542,7 @@ class LibraryProcessingService : AbstractService("library") {
         }
     }
 
-    private fun copyFilesImpl(name: String, files: List<DocumentFile>) {
+    private fun copyFilesImpl(name: String, files: List<FileItem>) {
         val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             ActivityCompat.checkSelfPermission(
                 this@LibraryProcessingService,
@@ -669,18 +560,8 @@ class LibraryProcessingService : AbstractService("library") {
         }
         mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
 
-        val fileList = ArrayList<DocfFileItem>()
         // TODO: Check each file: if it is an archive, add each archive element to the list
-        for (file in files) {
-            val itemPath = AndroidUtils.getNativeFile(file, true)?.absolutePath ?: AndroidUtils.getPseudoFilePath(file).orEmpty()
-            fileList.add(
-                DocfFileItem(
-                    file,
-                    itemPath,
-                    LibraryProcessingBinder.ItemStatus.Unprocessed
-                )
-            )
-        }
+        val fileList = ArrayList(files)
         synchronized(mLocker) {
             mProcessStatus.totalFiles = fileList.size
         }
@@ -711,8 +592,8 @@ class LibraryProcessingService : AbstractService("library") {
                     break
                 // process each new file
                 val bookInfoToSave = ArrayList<BookInfo>()
-                val booksToSave = HashMap<BookInfo, DocfFileItem>()
-                val decryptedBookData = HashMap<DocfFileItem, ByteArray>()
+                val booksToSave = HashMap<BookInfo, FileItem>()
+                val decryptedBookData = HashMap<FileItem, ByteArray>()
                 val skipEncrypted = skipsEncryptedBooks(applicationContext)
                 val bookCovers = HashMap<BookInfo, ByteArray>()
                 // Decrypted here and not in the loop below, which runs on BackgroundThread
@@ -721,9 +602,7 @@ class LibraryProcessingService : AbstractService("library") {
                         .map { fileList[it] }
                         .filter { it.filePath.isNotEmpty() && it.status == LibraryProcessingBinder.ItemStatus.Unprocessed }
                         .mapNotNull { item ->
-                            val nativeFile = AndroidUtils.getNativeFile(item.docFile, true)
-                            val basename = nativeFile?.name ?: item.docFile.name ?: ""
-                            if (!isImportCandidate(basename, exclPatterns)) return@mapNotNull null
+                            if (!isImportCandidate(item.name, exclPatterns)) return@mapNotNull null
                             DecryptCandidate(item.filePath, item.address)
                         }
                 )
@@ -734,8 +613,7 @@ class LibraryProcessingService : AbstractService("library") {
                             val item = if (i < fileList.size) fileList[i] else break
                             if (item.filePath.isEmpty())
                                 item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-                            val nativeFile = AndroidUtils.getNativeFile(item.docFile, true)
-                            val basename = nativeFile?.name ?: run { item.docFile.name ?: "" }
+                            val basename = item.name
                             // Check if operation canceled, add file to process status
                             synchronized(mLocker) {
                                 canceled = mStopRequested
@@ -969,14 +847,14 @@ class LibraryProcessingService : AbstractService("library") {
                             } else {
                                 bookCovers.remove(bi)
                                 file.status = LibraryProcessingBinder.ItemStatus.Failed
-                                log.error("${file.docFile.uri}: failed to save binary data to file")
+                                log.error("${file.address}: failed to save binary data to file")
                                 skippedCount++
                                 addedCount--
                             }
                         } catch (e: Exception) {
                             bookCovers.remove(bi)
                             file.status = LibraryProcessingBinder.ItemStatus.Failed
-                            log.error("${file.docFile.uri}: failed to open stream data")
+                            log.error("${file.address}: failed to open stream data")
                             log.error("$e")
                             skippedCount++
                             addedCount--
@@ -1110,10 +988,10 @@ class LibraryProcessingService : AbstractService("library") {
         }
         mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
 
-        // enumerate files in folder
-        val files = ArrayList<String>()
-        val enumRes = enumFilesInFolder(folderPath, files)
-        if (!enumRes) {
+        val linkedFolder = PlainFolder(File(folderPath))
+        val found = linkedFolder.allFiles()
+        val files = found.files.mapNotNull { linkedFolder.localFile(it.path)?.absolutePath }
+        if (!found.isComplete) {
             synchronized(mLocker) {
                 mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.NoPermissions
             }
@@ -1142,15 +1020,15 @@ class LibraryProcessingService : AbstractService("library") {
                     // This is archive
                     for (item in arcItems) {
                         val address = BookAddress(BookAddress.Place.OnDevice(file), item.name)
-                        fileList.add(FileItem(address.toText(), address, LibraryProcessingBinder.ItemStatus.Unprocessed))
+                        fileList.add(FileItem(address, address.toText(), item.name))
                     }
                     isArchive = true
                 }
             }
             if (!isArchive)
-                fileList.add(FileItem(file, storage.addressOf(File(file)), LibraryProcessingBinder.ItemStatus.Unprocessed))
+                fileList.add(FileItem(storage.addressOf(File(file)), file, File(file).name))
         }
-        val names = fileList.associate { it.address.toText() to it.fileName }
+        val names = fileList.associate { it.address.toText() to it.filePath }
         synchronized(mLocker) {
             mProcessStatus.totalFiles = files.size
         }
@@ -1227,9 +1105,9 @@ class LibraryProcessingService : AbstractService("library") {
                     (partNo * MAX_PART_SIZE until minOf(fileList.size, (partNo + 1) * MAX_PART_SIZE))
                         .map { fileList[it] }
                         .filter { it.status == LibraryProcessingBinder.ItemStatus.Unprocessed }
-                        .filter { isImportCandidate(File(it.fileName).name, exclPatterns) }
+                        .filter { isImportCandidate(File(it.filePath).name, exclPatterns) }
                         .map { item ->
-                            DecryptCandidate(item.fileName, item.address)
+                            DecryptCandidate(item.filePath, item.address)
                         }
                 )
                 synchronized(sema) {
@@ -1240,17 +1118,17 @@ class LibraryProcessingService : AbstractService("library") {
                             // Check if operation canceled, add file to process status
                             synchronized(mLocker) {
                                 canceled = mStopRequested
-                                mProcessStatus.processedItems[item.fileName] = item.status
+                                mProcessStatus.processedItems[item.filePath] = item.status
                             }
                             if (canceled) {
                                 log.info("Canceled")
                                 break
                             }
-                            val pos = item.fileName.lastIndexOf(File.separatorChar)
+                            val pos = item.filePath.lastIndexOf(File.separatorChar)
                             val basename = if (pos >= 0)
-                                item.fileName.substring(pos + 1)
+                                item.filePath.substring(pos + 1)
                             else
-                                item.fileName
+                                item.filePath
                             // Check file extension & skip unsupported files
                             val docType = DocumentFormat.byExtension(basename)
                             if (null == docType || DocumentFormat.NONE == docType)
@@ -1262,18 +1140,18 @@ class LibraryProcessingService : AbstractService("library") {
                             val encryption = if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) detectEncryption(applicationContext, item.address) else null
                             if (LibraryProcessingBinder.ItemStatus.Unprocessed == item.status) {
                                 // Try to open
-                                log.debug("Trying to open file ${item.fileName}")
+                                log.debug("Trying to open file ${item.filePath}")
                                 synchronized(mLocker) {
-                                    mProcessStatus.currentItem = item.fileName
+                                    mProcessStatus.currentItem = item.filePath
                                 }
                                 mProgressCallback?.let {
                                     mCallbackQueue?.post {
                                         it.onItemProcessing(
-                                            item.fileName
+                                            item.filePath
                                         )
                                     }
                                 }
-                                val decryptedData: ByteArray? = preDecrypted[item.fileName]
+                                val decryptedData: ByteArray? = preDecrypted[item.filePath]
                                 val effectiveEncryption = if (decryptedData != null) BookEncryption.None else encryption
                                 val docView = docViewInstance ?: run {
                                     log.debug("Creating EngineDocument")
@@ -1299,13 +1177,13 @@ class LibraryProcessingService : AbstractService("library") {
                                             saved.fileInfo.address?.let { decryptedCopies.add(it) }
                                             savedInfo = saved
                                         } else {
-                                            log.error("${item.fileName}: failed to save decrypted data to file")
+                                            log.error("${item.filePath}: failed to save decrypted data to file")
                                             item.status = LibraryProcessingBinder.ItemStatus.Failed
                                             skippedCount++
                                             savedInfo = null
                                         }
                                     } else if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
-                                        synchronized(mLocker) { mProcessStatus.encryptedItems[item.fileName] = effectiveEncryption }
+                                        synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
                                         if (skipEncrypted) {
                                             // Nothing could take the encryption off, and the user doesn't want it
                                             item.status = LibraryProcessingBinder.ItemStatus.Encrypted
@@ -1325,7 +1203,7 @@ class LibraryProcessingService : AbstractService("library") {
                                 } else {
                                     log.debug("  failed")
                                     if (effectiveEncryption != null && effectiveEncryption.isEncrypted) {
-                                        synchronized(mLocker) { mProcessStatus.encryptedItems[item.fileName] = effectiveEncryption }
+                                        synchronized(mLocker) { mProcessStatus.encryptedItems[item.filePath] = effectiveEncryption }
                                     }
                                     item.status = openFailureStatus(basename, effectiveEncryption)
                                     skippedCount++
@@ -1347,7 +1225,7 @@ class LibraryProcessingService : AbstractService("library") {
                                 )
                             }
                             synchronized(mLocker) {
-                                mProcessStatus.processedItems[item.fileName] = item.status
+                                mProcessStatus.processedItems[item.filePath] = item.status
                                 mProcessStatus.percent = 100 * (i + 1) / fileList.size
                                 mProcessStatus.addedCount = addedCount
                                 mProcessStatus.skippedCount = skippedCount
@@ -1355,7 +1233,7 @@ class LibraryProcessingService : AbstractService("library") {
                             // call callback in handler
                             mProgressCallback?.let {
                                 mCallbackQueue?.post {
-                                    it.onItemProcessed(item.fileName, item.status)
+                                    it.onItemProcessed(item.filePath, item.status)
                                     it.onProgress(
                                         100 * (i + 1) / fileList.size,
                                         addedCount,
@@ -1574,7 +1452,7 @@ class LibraryProcessingService : AbstractService("library") {
         }
     }
 
-    private fun importFontsImpl(name: String, files: List<DocumentFile>) {
+    private fun importFontsImpl(name: String, files: List<FileItem>) {
         val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             ActivityCompat.checkSelfPermission(
                 this@LibraryProcessingService,
@@ -1591,18 +1469,8 @@ class LibraryProcessingService : AbstractService("library") {
         }
         mProgressCallback?.let { mCallbackQueue?.post { it.onStarted() } }
 
-        val fileList = ArrayList<DocfFileItem>()
         // TODO: Check each file: if it is an archive, add each archive element to the list
-        for (file in files) {
-            val itemPath = AndroidUtils.getNativeFile(file, true)?.absolutePath ?: AndroidUtils.getPseudoFilePath(file).orEmpty()
-            fileList.add(
-                DocfFileItem(
-                    file,
-                    itemPath,
-                    LibraryProcessingBinder.ItemStatus.Unprocessed
-                )
-            )
-        }
+        val fileList = ArrayList(files)
         synchronized(mLocker) {
             mProcessStatus.totalFiles = fileList.size
         }
@@ -1612,7 +1480,7 @@ class LibraryProcessingService : AbstractService("library") {
         var addedCount = 0
         var skippedCount = 0
         var canceled = false
-        val contentResolver = applicationContext.contentResolver
+        val storage = bookStorage
 
         for ((i, item) in fileList.withIndex()) {
             // Check if operation canceled, add file to process status
@@ -1640,7 +1508,7 @@ class LibraryProcessingService : AbstractService("library") {
             }
             if (!extMatch)
                 item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
-            if (item.docFile.length() > 200 * 1024 * 1204) {
+            if ((item.size ?: 0) > 200 * 1024 * 1024) {
                 // The file is too large ( > 200 Mb ), most likely it is not a font
                 item.status = LibraryProcessingBinder.ItemStatus.UnsupportedType
             }
@@ -1652,12 +1520,7 @@ class LibraryProcessingService : AbstractService("library") {
                 }
                 mProgressCallback?.let { mCallbackQueue?.post { it.onItemProcessing(item.filePath) } }
                 var isDuplicate = false
-                val srcHash = if (item.docFile.length() > 0)
-                    AndroidUtils.calcSHA256(contentResolver, item.docFile)
-                else {
-                    log.debug("Source font file is empty, ignoring")
-                    ""
-                }
+                val srcHash = if (item.size == 0L) "" else storage.read(item.address) { font -> font.stream().use(Utils::calcSHA256) }.orEmpty()
                 if (srcHash.isNotEmpty()) {
                     var idx = 0
                     var targetName = "${pathInfo.basename}.${pathInfo.extension}"
@@ -1677,12 +1540,9 @@ class LibraryProcessingService : AbstractService("library") {
                         if (idx < 100) {
                             // Make file copy
                             try {
-                                val inputStream =
-                                    contentResolver.openInputStream(item.docFile.uri)!!
-                                val outputStream = FileOutputStream(targetFile)
-                                Utils.copyStreamData(inputStream, outputStream)
-                                outputStream.close()
-                                inputStream.close()
+                                storage.read(item.address) { font ->
+                                    font.stream().use { source -> FileOutputStream(targetFile).use { copyChecked(source, it, item.size) } }
+                                } ?: throw IOException("cannot read '${item.address}'")
                                 item.status = LibraryProcessingBinder.ItemStatus.Ok
                                 addedCount++
                                 log.info("Font $targetName copied successfully")
@@ -1776,39 +1636,25 @@ class LibraryProcessingService : AbstractService("library") {
         }
     }
 
-    private fun enumFilesInFolder(path: String, list: MutableList<String>): Boolean {
-        val dir = File(path)
-        if (!dir.canRead())
-            return false
-        // One unreadable subfolder must not hide the rest of the books
-        var result = true
-        dir.list()?.let { children ->
-            for (child in children) {
-                val item = File(path, child)
-                if (item.isDirectory) {
-                    if (!enumFilesInFolder(item.absolutePath, list))
-                        result = false
-                } else
-                    list.add(item.absolutePath)
-            }
+    /** All files in the folder that the user has chosen, or those that can be read. What can't is reported. */
+    private fun filesIn(folderUri: Uri): List<FileItem> {
+        val folder = folderAt(this, folderUri)
+        val found = folder.allFiles()
+        if (!found.isComplete) {
+            mProgressCallback?.let { mCallbackQueue?.post { it.onError(LibraryProcessingBinder.ErrorStatus.NoPermissions) } }
+            synchronized(mLocker) { mProcessStatus.lastError = LibraryProcessingBinder.ErrorStatus.NoPermissions }
         }
-        return result
+        log.info("${found.files.size} files found")
+        val folderName = folderUri.lastPathSegment.orEmpty().substringAfterLast(':').trim('/').substringAfterLast('/')
+        return found.files.mapNotNull { entry ->
+            val address = entry.platformId?.let { addressOf(Uri.parse(it)) }
+                ?: folder.localFile(entry.path)?.let { BookAddress(BookAddress.Place.OnDevice(it.absolutePath)) }
+            address?.let { FileItem(it, "$folderName/${entry.path}".trimStart('/'), entry.name, entry.size) }
+        }
     }
 
-    private fun enumFilesInFolderUri(dir: DocumentFile, list: MutableList<DocumentFile>): Boolean {
-        if (!dir.canRead())
-            return false
-        // One unreadable subfolder must not hide the rest of the books
-        var result = true
-        for (child in dir.listFiles()) {
-            if (child.isDirectory) {
-                if (!enumFilesInFolderUri(child, list))
-                    result = false
-            } else
-                list.add(child)
-        }
-        return result
-    }
+    private fun addressOf(uri: Uri) =
+        BookAddress(if (uri.scheme == "file") BookAddress.Place.OnDevice(uri.path.orEmpty()) else BookAddress.Place.FromOutside(uri.toString()))
 
     private suspend fun syncFolderImpl(treeUri: Uri, forceImport: Boolean) {
         val allowNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
@@ -1933,7 +1779,7 @@ class LibraryProcessingService : AbstractService("library") {
         false
     }
 
-    private fun markAsDuplicate(item: DocfFileItem) {
+    private fun markAsDuplicate(item: FileItem) {
         item.status = LibraryProcessingBinder.ItemStatus.SkippedCopy
         synchronized(mLocker) {
             mProcessStatus.processedItems[item.filePath] = item.status
@@ -1987,7 +1833,7 @@ class LibraryProcessingService : AbstractService("library") {
      *
      * @return folders of downloaded books, to delete once they are copied into the library.
      */
-    private fun redeemTickets(fileList: MutableList<DocfFileItem>): List<File> {
+    private fun redeemTickets(fileList: MutableList<FileItem>): List<File> {
         check(!TaskQueues.main.isCurrent) { "tickets are not redeemed on the main thread" }
         if (fileList.none { ticketKindOf(it) != null }) return emptyList()
         val manager = ExtensionManager.get(applicationContext)
@@ -2008,21 +1854,17 @@ class LibraryProcessingService : AbstractService("library") {
                 item.status = LibraryProcessingBinder.ItemStatus.TicketFailed
                 continue
             }
-            fileList[index] = DocfFileItem(DocumentFile.fromFile(book), book.absolutePath, LibraryProcessingBinder.ItemStatus.Unprocessed)
+            fileList[index] = FileItem(BookAddress(BookAddress.Place.OnDevice(book.absolutePath)), book.absolutePath, book.name)
         }
         return folders
     }
 
     /** @return the book the ticket stood for, in [folder], or null if no extension could get it. */
-    private fun redeemTicket(manager: ExtensionManager, kind: String, item: DocfFileItem, folder: File): File? {
+    private fun redeemTicket(manager: ExtensionManager, kind: String, item: FileItem, folder: File): File? {
         val ticket = File(folder, "ticket")
         val output = File(folder, "book")
         try {
-            val copied = contentResolver.openInputStream(item.docFile.uri)?.use { source ->
-                ticket.outputStream().use { source.copyTo(it) }
-                true
-            } ?: false
-            if (!copied) return null
+            bookStorage.read(item.address) { file -> file.stream().use { source -> ticket.outputStream().use { source.copyTo(it) } } } ?: return null
         } catch (e: Exception) {
             log.error("cannot read the ticket '${item.filePath}': $e")
             return null
@@ -2043,10 +1885,10 @@ class LibraryProcessingService : AbstractService("library") {
     }
 
     /** What a redeemed book is called: the extension's suggestion if it makes sense, else the ticket's name. */
-    private fun bookFileName(suggested: String?, book: File, ticket: DocfFileItem): String {
+    private fun bookFileName(suggested: String?, book: File, ticket: FileItem): String {
         val clean = suggested?.trim()?.takeIf { it.isNotEmpty() && '/' !in it && '\\' !in it && it != "." && it != ".." }
         if (clean != null && DocumentFormat.byExtension(clean).let { it != null && it != DocumentFormat.NONE }) return clean
-        val base = (clean ?: ticket.docFile.name ?: "book").substringBeforeLast('.').ifEmpty { "book" }
+        val base = (clean ?: ticket.name).substringBeforeLast('.').ifEmpty { "book" }
         val shape = try {
             RandomAccessFile(book, "r").use { handle ->
                 bookShapeOf(ByteSource(handle.length()) { offset, count ->
@@ -2067,8 +1909,8 @@ class LibraryProcessingService : AbstractService("library") {
     }
 
     /** The kind of ticket a file would be, by the extension of its name, lowercased. */
-    private fun ticketKindOf(item: DocfFileItem): String? {
-        val name = AndroidUtils.getNativeFile(item.docFile, true)?.name ?: item.docFile.name ?: return null
+    private fun ticketKindOf(item: FileItem): String? {
+        val name = item.name
         val dot = name.lastIndexOf('.')
         if (dot < 0 || dot == name.length - 1) return null
         return name.substring(dot + 1).lowercase()

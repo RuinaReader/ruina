@@ -90,6 +90,42 @@ interface FolderAccess {
     fun delete(path: String): Boolean
 }
 
+/**
+ * The files in a folder and in those below it.
+ *
+ * @property isComplete false if some folder couldn't be read
+ * @property isStopped there may be more files, nobody has looked for them
+ */
+class FolderFiles(val files: List<FolderEntry>, val isComplete: Boolean, val isStopped: Boolean)
+
+/** One folder that can't be read doesn't hide the files of the others. @param entersFolder doesn't get to see the top one. */
+internal fun FolderAccess.allFiles(isStopRequested: () -> Boolean = { false }, entersFolder: (FolderEntry) -> Boolean = { true }): FolderFiles {
+    val files = ArrayList<FolderEntry>()
+    var isComplete = true
+    val pending = ArrayDeque(listOf(""))
+    // A link can lead back to a folder above it, and there would be no end
+    val seen = HashSet<String>()
+    while (pending.isNotEmpty()) {
+        if (isStopRequested()) return FolderFiles(files, isComplete, isStopped = true)
+        val path = pending.removeFirst()
+        if (localFile(path)?.canonicalOrNull()?.let(seen::add) == false) continue
+        val entries = list(path)
+        if (entries == null) {
+            SRLog.create("folderaccess").error("cannot read the folder '$path'")
+            isComplete = false
+            continue
+        }
+        for (entry in entries) if (!entry.isFolder) files.add(entry) else if (entersFolder(entry)) pending.add(entry.path)
+    }
+    return FolderFiles(files, isComplete, isStopped = false)
+}
+
+internal fun File.canonicalOrNull(): String? = try {
+    canonicalPath
+} catch (_: IOException) {
+    null
+}
+
 /** "Dune.epub", "Dune (2).epub", … Names that only differ in capital letters are the same: they are on Android's storage. */
 internal fun freeName(name: String, taken: Collection<String>): String {
     val names = taken.mapTo(HashSet()) { it.lowercase() }

@@ -44,13 +44,13 @@ private fun Context.bookStorageWith(folder: (Context) -> Uri?): BookStorage {
 }
 
 /** By its path, if the app may write there: then a file is moved without a copy. That is not so on a card before Android 11. */
-private fun folderAt(context: Context, uri: Uri): FolderAccess {
+internal fun folderAt(context: Context, uri: Uri): FolderAccess {
     if (uri.scheme == "file") return PlainFolder(File(uri.path.orEmpty()))
     val path = SyncFolder.path(context, uri)
     return if (path != null && path.canWrite()) PlainFolder(path) else DocumentFolder(context.contentResolver, uri, path)
 }
 
-private fun nameOf(context: Context, uri: Uri): String {
+internal fun nameOf(context: Context, uri: Uri): String {
     val shown = try {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null

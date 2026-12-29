@@ -68,6 +68,27 @@ class PlainFolderTest {
     }
 
     @Test
+    fun allFilesOfAFolder() {
+        for (path in listOf("beside.fb2", "files/one.epub", "files/deep/er/two.epub", "removed/old.epub")) write(path)
+        java.nio.file.Files.createSymbolicLink(File(root, "files/again").toPath(), root.toPath())
+        fun paths(found: FolderFiles) = found.files.map { it.path }.toSet()
+
+        val all = folder.allFiles()
+        assertEquals(setOf("beside.fb2", "files/one.epub", "files/deep/er/two.epub", "removed/old.epub"), paths(all))
+        assertTrue(all.isComplete && !all.isStopped)
+        assertEquals(setOf("beside.fb2", "files/one.epub"), paths(folder.allFiles { it.name == "files" }))
+        assertTrue(folder.allFiles({ true }).isStopped)
+        assertFalse(PlainFolder(File(root, "gone")).allFiles().isComplete)
+
+        val locked = File(root, "files/deep").apply { setReadable(false) }
+        assumeTrue("not as root", !locked.canRead())
+        val rest = folder.allFiles()
+        locked.setReadable(true)
+        assertFalse(rest.isComplete)
+        assertEquals(setOf("beside.fb2", "files/one.epub", "removed/old.epub"), paths(rest))
+    }
+
+    @Test
     fun whatIsThereAndWhatIsNot() {
         write("files/book.epub")
         assertEquals(FileState.FOUND, folder.find("files/book.epub"))

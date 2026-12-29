@@ -197,30 +197,8 @@ class BookStorage(
     /** All books in the library folder. @return null if no folder has been chosen. */
     fun scan(isStopRequested: () -> Boolean = { false }): LibraryScan? {
         val folder = library() ?: return null
-        val books = ArrayList<FolderEntry>()
-        var isComplete = true
-        val pending = ArrayDeque(listOf(""))
-        // A link can lead back to a folder above it, and there would be no end
-        val seen = HashSet<String>()
-        while (pending.isNotEmpty()) {
-            if (isStopRequested()) return LibraryScan(books, isComplete, isStopped = true)
-            val path = pending.removeFirst()
-            if (folder.localFile(path)?.canonicalOrNull()?.let(seen::add) == false) continue
-            val entries = folder.list(path)
-            if (entries == null) {
-                log.error("cannot read the folder '$path'")
-                isComplete = false
-                continue
-            }
-            for (entry in entries) {
-                if (entry.isFolder) {
-                    if (SyncFolderRules.shouldScanFolder(entry.name, path.isEmpty())) pending.add(entry.path)
-                } else if (SyncFolderRules.isBook(entry.name)) {
-                    books.add(entry)
-                }
-            }
-        }
-        return LibraryScan(books, isComplete, isStopped = false)
+        val found = folder.allFiles(isStopRequested) { SyncFolderRules.shouldScanFolder(it.name, isTopLevel = '/' !in it.path) }
+        return LibraryScan(found.files.filter { SyncFolderRules.isBook(it.name) }, found.isComplete, found.isStopped)
     }
 
     /** For a path from outside: below the library folder it is one of its files, whose address is the same on all devices. */
@@ -301,10 +279,4 @@ private fun File.pathBelow(folder: File): String? {
     // The name itself is kept: it may be a link to somewhere else
     return below(path, folder.absoluteFile.path)?.takeIf { ".." !in it.split('/') }
         ?: below("${parentFile?.canonicalOrNull() ?: return null}/$name", folder.canonicalOrNull() ?: return null)?.takeIf { ".." !in it.split('/') }
-}
-
-private fun File.canonicalOrNull(): String? = try {
-    canonicalPath
-} catch (_: IOException) {
-    null
 }
