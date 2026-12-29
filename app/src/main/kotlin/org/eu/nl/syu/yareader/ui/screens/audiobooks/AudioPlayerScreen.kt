@@ -106,7 +106,7 @@ import org.eu.nl.syu.yareader.ui.components.tape.TapeLook
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookTool
-import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
+import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata

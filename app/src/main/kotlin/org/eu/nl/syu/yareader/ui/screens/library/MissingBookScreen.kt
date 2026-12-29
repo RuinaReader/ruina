@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.core.AndroidUtils
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.library.FileState
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.ui.components.SearchField
@@ -114,7 +114,7 @@ internal fun MissingBookScreen(
     state: FileState,
     folderName: String?,
     libraryBooks: List<BookInfo>,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     showIncognitoStrip: Boolean,
     onBack: () -> Unit,
     onOpenBook: () -> Unit,
@@ -384,7 +384,7 @@ private fun ChooseCopy(
     book: BookInfo,
     look: BookLook?,
     copies: Replacements,
-    covers: BookCoverManager?,
+    covers: BookCovers?,
     showIncognitoStrip: Boolean,
     onBack: () -> Unit,
     onUseBook: (BookInfo) -> Unit
@@ -468,7 +468,7 @@ private fun MissingBook(book: BookInfo, look: BookLook?, isFound: Boolean, messa
 private fun LazyListScope.replacements(
     title: StringResource?,
     books: List<BookInfo>,
-    covers: BookCoverManager?,
+    covers: BookCovers?,
     chosenId: Long?,
     onChoose: (BookInfo) -> Unit
 ) {
@@ -487,7 +487,7 @@ private fun LazyListScope.replacements(
 }
 
 @Composable
-private fun Replacement(book: BookInfo, covers: BookCoverManager?, isChosen: Boolean, onChoose: () -> Unit) {
+private fun Replacement(book: BookInfo, covers: BookCovers?, isChosen: Boolean, onChoose: () -> Unit) {
     val look by rememberBookLook(book, covers, with(LocalDensity.current) { 46.dp.roundToPx() })
     Row(
         modifier = Modifier

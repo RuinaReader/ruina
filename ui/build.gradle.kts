@@ -39,6 +39,7 @@ kotlin {
         }
         getByName("desktopTest").dependencies {
             implementation(libs.junit)
+            runtimeOnly(if (System.getProperty("os.arch") == "aarch64") libs.compose.desktop.arm64 else libs.compose.desktop.x64)
         }
     }
 }

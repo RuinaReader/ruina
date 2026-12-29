@@ -89,7 +89,7 @@ internal class TappedBook(
     override val ribbonColor = colors.accent
 
     override fun loadCover(): Bitmap = look.cover.asAndroidBitmap()
-    override fun loadEndpaper(): Bitmap = MarbledPaper.paint(colors.marble, colors.seed, 480, 684)
+    override fun loadEndpaper(): Bitmap = MarbledPaper.paint(colors.marble, colors.seed, 480, 684).asAndroidBitmap()
     override fun loadPage(screenWidth: Int, screenHeight: Int, place: RectF): Bitmap? = null
 }
 
@@ -103,6 +103,6 @@ internal class UnknownBook(override val paperColor: Int, override val inkColor: 
     override val isLaunch = true
 
     override fun loadCover(): Bitmap? = null
-    override fun loadEndpaper(): Bitmap = MarbledPaper.paint(BookColors.HOUSE.marble, BookColors.HOUSE.seed, 480, 684)
+    override fun loadEndpaper(): Bitmap = MarbledPaper.paint(BookColors.HOUSE.marble, BookColors.HOUSE.seed, 480, 684).asAndroidBitmap()
     override fun loadPage(screenWidth: Int, screenHeight: Int, place: RectF): Bitmap? = null
 }

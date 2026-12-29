@@ -60,7 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -95,7 +95,7 @@ fun LibraryScreen(
     initialPage: Int,
     activity: FragmentActivity,
     libraryViewModel: LibraryViewModel,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     bookTapAction: LibraryBookTapAction,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
@@ -142,11 +142,11 @@ fun LibraryScreen(
         // The size that the shelf asks for: any other would be thrown away
         val coverWidthPx = with(density) { LibraryUiDefaults.shelfCoverWidth(isWide).roundToPx() }
         val coverHeightPx = coverWidthPx * 3 / 2
-        manager.warmUpBookCoverDrawables(
+        manager.warmUp(
             catalogBooks,
             coverWidthPx,
             coverHeightPx,
-            maxCount = LibraryUiDefaults.COVER_WARMUP_MAX_ITEMS
+            LibraryUiDefaults.COVER_WARMUP_MAX_ITEMS
         )
     }
 
@@ -244,7 +244,7 @@ private fun DisabledAudiobooksTab() {
 private fun LibraryTabScreen(
     activity: FragmentActivity,
     viewModel: LibraryViewModel,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     tapAction: LibraryBookTapAction,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,

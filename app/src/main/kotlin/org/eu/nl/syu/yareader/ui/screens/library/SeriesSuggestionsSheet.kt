@@ -53,7 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.library.SeriesSuggestion
 import org.eu.nl.syu.yareader.ui.components.book.ShelfBook
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
@@ -92,7 +92,7 @@ private fun question(suggestion: SeriesSuggestion): String {
 
 /** Every suggestion with its books, to be accepted or declined. Nothing is changed before that. */
 @Composable
-internal fun SeriesSuggestionsSheet(viewModel: LibraryViewModel, bookCoverManager: BookCoverManager?, onDismiss: () -> Unit) {
+internal fun SeriesSuggestionsSheet(viewModel: LibraryViewModel, bookCoverManager: BookCovers?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val suggestions by viewModel.seriesSuggestions.collectAsState()
     var isBusy by remember { mutableStateOf(false) }

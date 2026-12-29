@@ -221,6 +221,13 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - Routes are in `:ui`, those without values in `LibraryRoutes`. Never rename or move a route class: Android keeps its name when it closes the app to bring it back
 - A question or an error is a `MessageDialog`; a short notice is `AppServices.current.showMessage(text)`
 
+### Covers and drawing
+
+- `BookCovers` loads covers, `BookLooks` adds colours and page edges. Pictures are `ImageBitmap`; what each system does in its own way is in `Pictures.kt`
+- Text in a picture that is drawn away from the screen: `AppServices.current.printedText`
+- `swatchesOf` finds the same colours as Palette of AndroidX. `BookDrawingTest` has values from a phone: a change there changes how every book looks
+- Tests in `:ui` that draw need Skia, which exists for Linux on x86-64 and ARM, but not for Termux
+
 ### Navigation Route Pattern
 
 ```kotlin

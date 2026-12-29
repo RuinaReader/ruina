@@ -25,6 +25,7 @@ import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.theme.PrintedText
 
 /** What the screens need of the program around them. */
 interface AppServices {
@@ -35,6 +36,11 @@ interface AppServices {
     val storage: BookStorage
 
     val seriesSuggestions: SeriesSuggestions
+
+    val printedText: PrintedText
+
+    /** What moves without need stays still if the user has said so to the system. */
+    val areAnimationsOn: Boolean
 
     /** Emits when an import has changed the library. */
     val libraryImports: Flow<*>

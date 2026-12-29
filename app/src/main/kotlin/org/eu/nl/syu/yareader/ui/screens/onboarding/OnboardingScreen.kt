@@ -116,7 +116,7 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.components.RuinaBanner
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
+import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.TapActionsEditor
 import org.eu.nl.syu.yareader.ui.screens.settings.ThemeSamples

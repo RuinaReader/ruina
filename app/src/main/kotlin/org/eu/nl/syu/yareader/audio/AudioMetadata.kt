@@ -23,7 +23,6 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.io.File
 import java.security.MessageDigest
-import kotlin.math.max
 
 data class AudioTrackMetadata(
     val title: String? = null,
@@ -355,45 +354,9 @@ private fun parseTrackNumber(value: String?): Int? {
     return relaxedLeading
 }
 
-fun naturalCompare(left: String, right: String): Int {
-    val leftParts = splitNatural(left)
-    val rightParts = splitNatural(right)
-    val count = max(leftParts.size, rightParts.size)
-    for (index in 0 until count) {
-        val l = leftParts.getOrNull(index) ?: return -1
-        val r = rightParts.getOrNull(index) ?: return 1
-        val result = when {
-            l.isDigits && r.isDigits -> l.text.toLong().compareTo(r.text.toLong())
-            l.isDigits -> -1
-            r.isDigits -> 1
-            else -> l.text.compareTo(r.text, ignoreCase = true)
-        }
-        if (result != 0) return result
-    }
-    return left.compareTo(right, ignoreCase = true)
-}
-
 fun commonAudioText(values: Iterable<String?>): String? {
     val filtered = values.mapNotNull { it?.trim()?.takeIf { trimmed -> trimmed.isNotBlank() } }
     if (filtered.isEmpty()) return null
     val distinct = filtered.distinctBy { it.lowercase() }
     return if (distinct.size == 1) distinct.first() else null
-}
-
-private data class NaturalPart(val text: String, val isDigits: Boolean)
-
-private fun splitNatural(value: String): List<NaturalPart> {
-    if (value.isBlank()) return listOf(NaturalPart("", false))
-    val parts = mutableListOf<NaturalPart>()
-    var start = 0
-    var digits = value[0].isDigit()
-    for (index in 1..value.length) {
-        val isBoundary = index == value.length || value[index].isDigit() != digits
-        if (isBoundary) {
-            parts += NaturalPart(value.substring(start, index), digits)
-            start = index
-            if (index < value.length) digits = value[index].isDigit()
-        }
-    }
-    return parts
 }

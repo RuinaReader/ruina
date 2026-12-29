@@ -88,11 +88,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
-import org.eu.nl.syu.yareader.ui.components.book.MarbledPaper
+import org.eu.nl.syu.yareader.ui.components.book.Endpaper
+import org.eu.nl.syu.yareader.ui.components.book.ENDPAPER_TAIL
 import org.eu.nl.syu.yareader.ui.components.book.StandingBook
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
@@ -117,7 +118,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun HomeScreen(
     viewModel: LibraryViewModel,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
     onShowHistory: () -> Unit,
@@ -197,7 +198,7 @@ internal fun HomeScreen(
 private fun BookRow(
     part: HomePart,
     books: List<BookInfo>,
-    covers: BookCoverManager?,
+    covers: BookCovers?,
     wide: Boolean,
     side: Dp,
     onOpenBook: (BookInfo) -> Unit,
@@ -230,7 +231,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun CurrentBook(
     book: BookInfo,
-    covers: BookCoverManager?,
+    covers: BookCovers?,
     wide: Boolean,
     side: Dp,
     showsPassage: Boolean,
@@ -361,56 +362,10 @@ private fun ContinueRow(book: BookInfo, onOpenBook: (BookInfo) -> Unit, modifier
     }
 }
 
-/** The papers of the last few books. */
-private object Endpapers {
-    private val papers = LruCache<Int, ImageBitmap>(4)
-
-    fun cached(colors: IntArray): ImageBitmap? = papers.get(colors.contentHashCode())
-
-    suspend fun load(colors: IntArray, seed: Float): ImageBitmap = cached(colors) ?: withContext(Dispatchers.Default) {
-        MarbledPaper.paint(colors, seed, 800, 616).asImageBitmap().also { papers.put(colors.contentHashCode(), it) }
-    }
-}
-
-/** How far the paper behind a book reaches below the place where it would end without fading. */
-internal val ENDPAPER_TAIL = 44.dp
-
-/** Marbled paper that goes over into the background of the screen. A book in its colors still has to stand out from it. */
-@Composable
-internal fun Endpaper(
-    colors: IntArray?,
-    seed: Float,
-    modifier: Modifier = Modifier,
-    strength: Float = if (LocalIsDarkTheme.current) .5f else .75f
-) {
-    val paper by produceState(colors?.let { Endpapers.cached(it) }, colors, seed) {
-        value = colors?.let { Endpapers.load(it, seed) }
-    }
-    val shown = remember { Animatable(if (paper == null) 0f else 1f) }
-    LaunchedEffect(paper != null) { if (paper != null) shown.animateTo(1f, tween(600)) }
-    val ground = MaterialTheme.colorScheme.background
-    Box(
-        modifier = modifier.drawWithCache {
-            val fade = Brush.verticalGradient(0f to ground.copy(alpha = 0f), .55f to ground.copy(alpha = .25f), 1f to ground)
-            onDrawBehind {
-                val image = paper ?: return@onDrawBehind
-                // Fill the width; what doesn't fit in height is cut off by the crop below
-                val scale = max(size.width / image.width, size.height / image.height)
-                val part = IntSize((size.width / scale).roundToInt(), (size.height / scale).roundToInt())
-                drawImage(
-                    image, srcOffset = IntOffset.Zero, srcSize = part,
-                    dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = strength * shown.value
-                )
-                drawRect(fade)
-            }
-        }
-    )
-}
-
 @Composable
 private fun SmallBook(
     book: BookInfo,
-    covers: BookCoverManager?,
+    covers: BookCovers?,
     width: Dp,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit

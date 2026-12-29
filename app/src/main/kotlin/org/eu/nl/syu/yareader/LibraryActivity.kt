@@ -124,7 +124,7 @@ import org.eu.nl.syu.yareader.dictionary.definitionSearchUrl
 import org.eu.nl.syu.yareader.dictionary.normalizeDefinitionQuery
 import org.eu.nl.syu.yareader.helpers.ActivityControl
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.image.ImageExporter
 import org.eu.nl.syu.yareader.image.engineFolders
 import org.eu.nl.syu.yareader.library.FileState
@@ -214,7 +214,7 @@ open class LibraryActivity : AppCompatActivity() {
 
     private val mDBServiceAccessor = DBServiceAccessor(this)
     private var mEngineObjects: ReaderEngineObjectsAccessor.EngineObjects? = null
-    private var mBookCoverManager by mutableStateOf<BookCoverManager?>(null)
+    private var mBookCovers by mutableStateOf<BookCovers?>(null)
     // The place in the table of contents to go to in the book that is being opened; -1 for none
     private var mPendingChapter = -1
 
@@ -253,7 +253,7 @@ open class LibraryActivity : AppCompatActivity() {
     private var mRoutePostNotificationResultLauncher: ActivityResultLauncher<String>? = null
 
     private val mWindow = object : AppWindow {
-        override val covers get() = mBookCoverManager
+        override val covers get() = mBookCovers
         override val isCovered get() = mStartupOpening != null
         override val isReaderJustClosed get() = SystemClock.uptimeMillis() - mReaderLeftAt < 2000
 
@@ -1005,8 +1005,8 @@ open class LibraryActivity : AppCompatActivity() {
                 }
                 ensureActive()
                 mEngineObjects = leasedEngineObjects
-                mBookCoverManager = mEngineObjects?.engine?.let {
-                    BookCoverManager(this@LibraryActivity, mDBServiceAccessor, it)
+                mBookCovers = mEngineObjects?.engine?.let {
+                    BookCovers(mDBServiceAccessor, bookStorage, it, AppServices.current.printedText)
                 }
                 mEngineReady = true
                 settingsViewModel.loadFontFamilies()
@@ -2456,9 +2456,9 @@ open class LibraryActivity : AppCompatActivity() {
     /** The cover of a book that isn't on display, if that doesn't take long, or else a plain binding. */
     private suspend fun findBookLook(bookInfo: BookInfo): BookLook {
         val width = resources.getDimensionPixelSize(R.dimen.startup_book_width)
-        val covers = mBookCoverManager
-        return withTimeoutOrNull(COVER_TIMEOUT_MS) { covers?.let { BookLooks.load(applicationContext, bookInfo, it, width) } }
-            ?: BookLooks.bound(applicationContext, bookInfo, width)
+        val covers = mBookCovers
+        return withTimeoutOrNull(COVER_TIMEOUT_MS) { covers?.let { BookLooks.load(bookInfo, it, width) } }
+            ?: BookLooks.bound(bookInfo, width)
     }
 
     /** For a book that is opened by its path alone: whoever waits for it wants to see which one it is. */
@@ -2560,13 +2560,13 @@ open class LibraryActivity : AppCompatActivity() {
             }
 
             override fun loadLook(path: String, widthPx: Int, loaded: (BookLook?) -> Unit) {
-                val manager = mBookCoverManager ?: return loaded(null)
+                val manager = mBookCovers ?: return loaded(null)
                 mDBServiceAccessor.withLibrary { binder ->
                     binder.findBooksByPathName(path) { books ->
                         val book = books?.firstOrNull() ?: return@findBooksByPathName loaded(null)
                         // Not tied to this activity: it may be closing, and this is what it leaves behind
                         CoroutineScope(Dispatchers.Default).launch {
-                            loaded(BookLooks.load(applicationContext, book, manager, widthPx))
+                            loaded(BookLooks.load(book, manager, widthPx))
                         }
                     }
                 }

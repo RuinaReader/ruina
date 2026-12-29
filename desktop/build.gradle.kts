@@ -44,6 +44,7 @@ dependencies {
     implementation(libs.androidx.sqlite.bundled.jvm)
 
     implementation(libs.dbus.java.core)
+    runtimeOnly(if (System.getProperty("os.arch") == "aarch64") libs.compose.desktop.arm64 else libs.compose.desktop.x64)
     // View models run on the thread of the window
     runtimeOnly(libs.kotlinx.coroutines.swing)
     runtimeOnly(libs.dbus.java.transport.unixsocket)

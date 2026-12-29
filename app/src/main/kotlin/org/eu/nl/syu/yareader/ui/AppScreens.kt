@@ -29,7 +29,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
@@ -45,7 +45,7 @@ import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 /** What the screens ask of the window they are in. */
 interface AppWindow {
     /** Null until the engine is there. */
-    val covers: BookCoverManager?
+    val covers: BookCovers?
 
     /** Something still covers the screens. */
     val isCovered: Boolean

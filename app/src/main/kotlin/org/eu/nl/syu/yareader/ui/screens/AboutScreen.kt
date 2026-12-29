@@ -56,7 +56,7 @@ import org.eu.nl.syu.yareader.ui.components.book.BookColors
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.Bookplate
-import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
+import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme

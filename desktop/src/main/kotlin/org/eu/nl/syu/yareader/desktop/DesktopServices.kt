@@ -18,6 +18,10 @@
 
 package org.eu.nl.syu.yareader.desktop
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.platform.Font
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -30,6 +34,7 @@ import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.theme.PrintedText
 
 /** @param suggestions where the answers about series are kept */
 class DesktopServices(
@@ -39,6 +44,17 @@ class DesktopServices(
     suggestions: KeyValueStore,
 ) : AppServices {
     override val seriesSuggestions = SeriesSuggestions(suggestions)
+
+    override val printedText by lazy {
+        val fonts = listOf("literata_regular" to FontWeight.Normal, "literata_semibold" to FontWeight.SemiBold)
+        val literata = fonts.map { (name, weight) -> Font(name, checkNotNull(readResource("font/$name.ttf")), weight) }
+        PrintedText(FontFamily(literata), createFontFamilyResolver())
+    }
+
+    private fun readResource(path: String): ByteArray? =
+        javaClass.classLoader.getResourceAsStream("composeResources/org.eu.nl.syu.yareader.ui.resources/$path")?.use { it.readBytes() }
+
+    override val areAnimationsOn get() = true
 
     /** Whoever imports books emits here. */
     override val libraryImports = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)

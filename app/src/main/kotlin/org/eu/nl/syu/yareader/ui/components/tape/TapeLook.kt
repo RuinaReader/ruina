@@ -47,6 +47,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.ui.components.book.BookColors
@@ -85,10 +86,10 @@ internal object TapeLooks {
             val height = (width / CASE_RATIO).roundToInt()
             val picture = book.coverUri?.let { readPicture(context, it, height) }
             val colors = BookColors.of(
-                picture ?: ClothBinding.paint(context, book.title, book.artist.orEmpty(), 60, 90)
+                picture?.asImageBitmap() ?: ClothBinding.paint(AppServices.current.printedText, book.title, book.artist.orEmpty(), 60, 90)
             )
             val marble = MarbledPaper.paint(colors.marble, colors.seed, 360, 160)
-            TapeLook(paintCase(context, book, picture, colors, width, height).asImageBitmap(), marble.asImageBitmap(), colors)
+            TapeLook(paintCase(context, book, picture, colors, width, height).asImageBitmap(), marble, colors)
                 .also { ready.put(key(book, width), it) }
         }
     }
@@ -143,7 +144,7 @@ internal object TapeLooks {
 
     /** Without a cover someone has written the title on a label. */
     private fun paintLabel(context: Context, canvas: Canvas, book: AudiobookInfo, colors: BookColors, w: Float, h: Float) {
-        val paper = MarbledPaper.paint(colors.marble, colors.seed, 160, 240)
+        val paper = MarbledPaper.paint(colors.marble, colors.seed, 160, 240).asAndroidBitmap()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         canvas.drawBitmap(paper, null, RectF(0f, 0f, w, h), paint)
         val label = RectF(w * .12f, h * .1f, w * .88f, h * .66f)

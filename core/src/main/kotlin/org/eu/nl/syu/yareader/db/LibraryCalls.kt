@@ -96,6 +96,10 @@ suspend fun LibraryAccess.awaitCurrentBook(): String =
 suspend fun LibraryAccess.awaitSetCurrentBook(path: String): Boolean =
     ask { answer -> setCurrentBook(path, Utils.timeStamp(), answer) }
 
+/** The picture as it is stored, null if none is stored yet. */
+suspend fun LibraryAccess.awaitBookCoverData(book: BookInfo): ByteArray? =
+    ask { answer -> getBookCoverData(book, answer) }
+
 suspend fun LibraryAccess.awaitRecentBooks(maxCount: Int): List<BookInfo> =
     ask { answer -> loadRecentBooks(maxCount) { answer(it?.toList().orEmpty()) } }
 

@@ -115,7 +115,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalDensity
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.R
@@ -182,7 +182,7 @@ private data class CatalogListEntry(
 fun LibraryCatalogScreen(
     activity: FragmentActivity,
     viewModel: LibraryViewModel,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     tapAction: LibraryBookTapAction,
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
@@ -633,7 +633,7 @@ fun LibraryCatalogScreen(
 private fun CatalogBook(
     entry: CatalogListEntry,
     icon: SeriesIcon?,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     coverWidth: Dp,
     isSelectionMode: Boolean,
     selected: Boolean,

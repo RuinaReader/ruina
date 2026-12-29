@@ -234,7 +234,6 @@ dependencies {
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.material)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.palette)
 
     // Compose extensions
     implementation(libs.androidx.activity.compose)

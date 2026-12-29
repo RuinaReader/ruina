@@ -38,8 +38,6 @@ import android.content.pm.ServiceInfo
 import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -70,7 +68,13 @@ import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.core.AbstractService
 import org.eu.nl.syu.yareader.core.AbstractTask
 import org.eu.nl.syu.yareader.core.TaskQueue
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.AppServices
+import org.eu.nl.syu.yareader.image.BookCovers
+import org.eu.nl.syu.yareader.library.bookStorage
+import androidx.compose.ui.graphics.asAndroidBitmap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.LibraryActivity
 import org.eu.nl.syu.yareader.navigation.LibraryLaunchSource
@@ -1661,24 +1665,19 @@ class TTSControlService : AbstractService("tts") {
     ) {
         postRunnable {
             val engineObjects = ReaderEngineObjectsAccessor.leaseEngineObjects()
-            engineObjects.engine?.let { engine ->
-                val bookCoverManager =
-                    BookCoverManager(this, mDBServiceAccessor, engine)
-                bookCoverManager.getBookCoverDrawable(
-                    bookInfo,
-                    MEDIA_COVER_WIDTH,
-                    MEDIA_COVER_HEIGHT,
-                    object : BookCoverManager.BookCoverDrawableResultCallback {
-                        override fun onResult(drawable: Drawable?) {
-                            if (drawable is BitmapDrawable)
-                                resultCallback.onBookCoverLoaded(drawable.bitmap)
-                            else
-                                resultCallback.onBookCoverLoaded(null)
-                        }
-                    }
-                )
+            val engine = engineObjects.engine
+            if (engine == null) {
+                ReaderEngineObjectsAccessor.releaseEngineObject(engineObjects)
+                return@postRunnable
             }
-            ReaderEngineObjectsAccessor.releaseEngineObject(engineObjects)
+            val covers = BookCovers(mDBServiceAccessor, bookStorage, engine, AppServices.current.printedText)
+            CoroutineScope(Dispatchers.Main).launch {
+                try {
+                    resultCallback.onBookCoverLoaded(covers.load(bookInfo, MEDIA_COVER_WIDTH, MEDIA_COVER_HEIGHT)?.asAndroidBitmap())
+                } finally {
+                    ReaderEngineObjectsAccessor.releaseEngineObject(engineObjects)
+                }
+            }
         }
     }
 

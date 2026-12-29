@@ -72,8 +72,8 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookDescription
 import org.eu.nl.syu.yareader.ui.screens.library.BookSectionTitle
 import org.eu.nl.syu.yareader.ui.screens.library.BookTool
-import org.eu.nl.syu.yareader.ui.screens.library.ENDPAPER_TAIL
-import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
+import org.eu.nl.syu.yareader.ui.components.book.ENDPAPER_TAIL
+import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
 import org.eu.nl.syu.yareader.ui.theme.Literata

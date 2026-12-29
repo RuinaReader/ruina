@@ -20,7 +20,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
@@ -64,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -80,11 +80,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
+import org.eu.nl.syu.yareader.image.encodePng
 import org.eu.nl.syu.yareader.image.ImageExporter
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.ui.components.EditField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
@@ -108,7 +110,7 @@ private val bookInfoLog = SRLog.create("BookInfoScreen")
 @Composable
 fun BookInfoScreen(
     initialBookInfo: BookInfo,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     availableAuthors: Set<String> = emptySet(),
     showIncognitoStrip: Boolean = false,
     ignoreReadingTimeWhenFinished: Boolean = true,
@@ -517,36 +519,6 @@ private fun EditSection(title: String, content: @Composable ColumnScope.() -> Un
 }
 
 @Composable
-internal fun EditField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    keyboard: KeyboardType = KeyboardType.Text,
-    lines: IntRange = 1..1,
-    trailing: (@Composable () -> Unit)? = null
-) {
-    TextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
-        label = { Text(label) },
-        trailingIcon = trailing,
-        singleLine = lines.last == 1,
-        minLines = lines.first,
-        maxLines = lines.last,
-        shape = MaterialTheme.shapes.small,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent
-        ),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard)
-    )
-}
-
-@Composable
 private fun StatusChoice(ordinal: Int, onChange: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BookInfo.ReadingStatus.entries.forEach { status ->
@@ -588,7 +560,7 @@ internal fun readingStatusLabelRes(statusOrdinal: Int): StringResource {
 @Composable
 private fun BookCoverPreviewDialog(
     book: BookInfo,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     showIncognitoStrip: Boolean = false,
     onDismiss: () -> Unit
 ) {
@@ -596,7 +568,7 @@ private fun BookCoverPreviewDialog(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    var coverBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var coverBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -641,11 +613,7 @@ private fun BookCoverPreviewDialog(
                     if (bitmap != null) {
                         coroutineScope.launch {
                             try {
-                                val pngData = withContext(Dispatchers.IO) {
-                                    val stream = java.io.ByteArrayOutputStream()
-                                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-                                    stream.toByteArray()
-                                }
+                                val pngData = withContext(Dispatchers.IO) { checkNotNull(bitmap.encodePng()) }
                                 val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
                                 val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
                                 if (syncDirUriString.isEmpty()) {
@@ -694,7 +662,7 @@ private fun BookCoverPreviewDialog(
                     .padding(horizontal = 24.dp)
                     .navigationBarsPadding()
                     .aspectRatio(LibraryUiDefaults.BOOK_COVER_ASPECT_RATIO),
-                onBitmapLoaded = { bitmap -> coverBitmap = bitmap }
+                onCoverLoaded = { coverBitmap = it }
             )
 
             SnackbarHost(

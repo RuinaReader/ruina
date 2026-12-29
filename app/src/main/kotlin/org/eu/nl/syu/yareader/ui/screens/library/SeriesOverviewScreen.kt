@@ -74,10 +74,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.BookInfo.Companion.formatAuthors
 import org.eu.nl.syu.yareader.models.SeriesIcon
+import org.eu.nl.syu.yareader.ui.components.book.ENDPAPER_TAIL
+import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.CoverButton
 import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
@@ -117,7 +119,7 @@ internal fun SeriesOverviewScreen(
     seriesName: String,
     seriesBooks: List<BookInfo>?,
     icon: SeriesIcon?,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     showIncognitoStrip: Boolean,
     onBack: () -> Unit,
     onAction: (SeriesAction) -> Unit,

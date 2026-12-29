@@ -70,7 +70,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.ui.components.book.BookLooks
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.backup.AutoBackupWorker
 import org.eu.nl.syu.yareader.backup.BackupContents
 import org.eu.nl.syu.yareader.backup.BackupFile
@@ -1155,7 +1155,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             binder.clearAllBookCovers { result ->
                 BackgroundThread.postGUI {
                     if (result) {
-                        BookCoverManager.clearMemoryCache()
+                        BookCovers.clearMemory()
                         BookLooks.clear()
                         Toast.makeText(getApplication(), textOf(Res.string.cover_cache_cleared), Toast.LENGTH_SHORT).show()
                         onSuccess()

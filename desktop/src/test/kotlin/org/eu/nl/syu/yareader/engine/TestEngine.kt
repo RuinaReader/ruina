@@ -23,7 +23,7 @@ import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
-import org.eu.nl.syu.yareader.desktop.engine.BufferTarget
+import org.eu.nl.syu.yareader.image.BufferTarget
 import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue

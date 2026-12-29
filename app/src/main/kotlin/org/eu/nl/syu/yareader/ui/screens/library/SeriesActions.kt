@@ -103,7 +103,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.audio.naturalCompare
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.image.PictureFrame
 import org.eu.nl.syu.yareader.image.PictureFraming
 import org.eu.nl.syu.yareader.image.PictureLoader
@@ -167,7 +167,7 @@ internal fun SeriesActionDialogs(
     action: SeriesAction?,
     seriesName: String,
     viewModel: LibraryViewModel,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     onDeleteBooks: (Collection<BookInfo>) -> Unit,
     onDismiss: () -> Unit,
     onDone: (String?) -> Unit
@@ -411,7 +411,7 @@ internal fun NewSeriesDialog(books: List<BookInfo>, viewModel: LibraryViewModel,
 private fun SeriesIconSheet(
     books: List<BookInfo>,
     icon: SeriesIcon?,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     onDismiss: () -> Unit,
     onPickPicture: () -> Unit,
     onReset: () -> Unit,
@@ -470,7 +470,7 @@ internal fun seriesToAddTo(allBooks: List<BookInfo>, books: List<BookInfo>): Map
 internal fun AddToSeriesSheet(
     books: List<BookInfo>,
     viewModel: LibraryViewModel,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     onDismiss: () -> Unit,
     onDone: () -> Unit
 ) {

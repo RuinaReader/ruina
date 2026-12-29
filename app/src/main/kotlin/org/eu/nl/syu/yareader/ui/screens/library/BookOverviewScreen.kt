@@ -96,7 +96,7 @@ import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.extensions.ExtensionPlace
-import org.eu.nl.syu.yareader.image.BookCoverManager
+import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.library.BookDecryptOutcome
 import org.eu.nl.syu.yareader.library.DecryptFailure
 import org.eu.nl.syu.yareader.library.bookDecryption
@@ -108,6 +108,8 @@ import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.isEncrypted
+import org.eu.nl.syu.yareader.ui.components.book.ENDPAPER_TAIL
+import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.components.book.BackButton
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
@@ -133,7 +135,7 @@ private val overviewLog = SRLog.create("BookOverview")
 @Composable
 fun BookOverviewScreen(
     initialBookInfo: BookInfo,
-    bookCoverManager: BookCoverManager?,
+    bookCoverManager: BookCovers?,
     showIncognitoStrip: Boolean = false,
     isCurrentScreen: Boolean = true,
     onClose: () -> Unit,

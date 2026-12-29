@@ -20,7 +20,12 @@ package org.eu.nl.syu.yareader
 
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import kotlinx.coroutines.flow.Flow
+import org.eu.nl.syu.yareader.core.animationsEnabled
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.LibraryConnection
 import org.eu.nl.syu.yareader.library.BookStorage
@@ -32,12 +37,19 @@ import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.PreferencesStore
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.androidSettings
+import org.eu.nl.syu.yareader.ui.theme.PrintedText
 import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
 
 class AndroidServices(private val app: RuinaApplication) : AppServices {
     override val settings: KeyValueStore by lazy { store("settings") }
     override val storage: BookStorage get() = app.bookStorage
     override val seriesSuggestions by lazy { SeriesSuggestions(store(SeriesSuggestions.STORE)) }
+    override val printedText by lazy {
+        val fonts = listOf("literata_regular" to FontWeight.Normal, "literata_semibold" to FontWeight.SemiBold)
+        val literata = fonts.map { (name, weight) -> Font("composeResources/org.eu.nl.syu.yareader.ui.resources/font/$name.ttf", app.assets, weight) }
+        PrintedText(FontFamily(literata), createFontFamilyResolver(app))
+    }
+    override val areAnimationsOn get() = animationsEnabled(app)
     override val libraryImports: Flow<*> get() = LibraryProcessingService.libraryChanges
 
     private fun store(name: String) = PreferencesStore(app, name)
