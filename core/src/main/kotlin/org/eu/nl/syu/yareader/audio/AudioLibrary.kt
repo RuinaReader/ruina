@@ -104,8 +104,9 @@ class AudioLibrary(connect: () -> LibraryAccess, private val memory: KeyValueSto
         try {
             val folder = files.library() ?: return
             val known = db.awaitLoadAudiobooks().associateBy { it.folderPath }
+            val scanner = AudiobookScanner(folder, files::read)
             val found = withContext(Dispatchers.IO) {
-                AudiobookScanner(folder, files::read).scan(if (isThorough && files.canReadTags) emptyMap() else known)
+                scanner.scan(if (isThorough && files.canReadTags) emptyMap() else known)
             } ?: return
             isScanned = true
             lock.withLock {
@@ -116,7 +117,7 @@ class AudioLibrary(connect: () -> LibraryAccess, private val memory: KeyValueSto
                 // Not the place in the book: it may be playing right now
                 if (changed.isNotEmpty()) db.awaitSaveAudiobooks(changed.map { it.copy(progress = null) })
                 // Where a book was left stays known, for when its folder is back
-                val gone = known.keys - found.mapTo(HashSet()) { it.folderPath }
+                val gone = (known.keys - found.mapTo(HashSet()) { it.folderPath }).filterNotTo(HashSet(), scanner::isUnknown)
                 memory.change(GONE to gone)
                 log.info("${found.size} audiobooks, ${changed.size} new or changed, ${gone.size} gone")
                 reload()

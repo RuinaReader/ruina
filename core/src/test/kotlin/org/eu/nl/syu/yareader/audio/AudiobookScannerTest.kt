@@ -93,12 +93,20 @@ class AudiobookScannerTest {
 
     @Test
     fun aFolderThatCannotBeReadIsNotEmpty() {
-        write("Dune/1.mp3")
+        write("Dune/1.mp3", "Emma/1.mp3")
         val folder = object : FolderAccess by library {
             override fun list(path: String) = if (path == "audio/Dune") null else library.list(path)
         }
-        assertNull(scan(folder))
+        val scanner = AudiobookScanner(folder) { AudioTrackMetadata(null, null, null, null, 0) }
+        assertEquals(listOf("Emma"), scanner.scan(emptyMap())?.map { it.folderPath })
+        assertEquals(listOf(true, true, false, false), listOf("Dune", "Dune/Part 2", "Dune Messiah", "Emma").map(scanner::isUnknown))
         assertNull(scan(PlainFolder(File(root, "nowhere"))))
+    }
+
+    @Test
+    fun numbersOfAnyLengthAreCompared() {
+        val names = listOf("9.mp3", "010.mp3", "123456789012345678901234.mp3", "223456789012345678901234.mp3")
+        assertEquals(names, names.reversed().sortedWith(::naturalCompare))
     }
 
     @Test

@@ -29,7 +29,7 @@ fun naturalCompare(left: String, right: String): Int {
         val l = leftParts.getOrNull(index) ?: return -1
         val r = rightParts.getOrNull(index) ?: return 1
         val result = when {
-            l.isDigits && r.isDigits -> l.text.toLong().compareTo(r.text.toLong())
+            l.isDigits && r.isDigits -> compareNumbers(l.text, r.text)
             l.isDigits -> -1
             r.isDigits -> 1
             else -> l.text.compareTo(r.text, ignoreCase = true)
@@ -37,6 +37,13 @@ fun naturalCompare(left: String, right: String): Int {
         if (result != 0) return result
     }
     return left.compareTo(right, ignoreCase = true)
+}
+
+/** Of any length: a name can consist of more digits than a number can have. */
+private fun compareNumbers(left: String, right: String): Int {
+    val l = left.trimStart('0')
+    val r = right.trimStart('0')
+    return if (l.length != r.length) l.length.compareTo(r.length) else l.compareTo(r)
 }
 
 private data class NaturalPart(val text: String, val isDigits: Boolean)

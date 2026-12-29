@@ -39,11 +39,19 @@ class AudiobookScanner(private val library: FolderAccess, private val read: (Fol
 
     private class Chapter(val chapter: AudioChapter, val coverUri: String?)
 
+    private val unreadable = ArrayList<String>()
+
+    /** Whether the last [scan] could not look there, so that nothing is known about a book in this [folderPath]. */
+    fun isUnknown(folderPath: String): Boolean = unreadable.any { folderPath == it || folderPath.startsWith("$it/") || folderPath.startsWith("$it%2F") }
+
     /**
+     * Folders of books that can't be read are left out, see [isUnknown].
+     *
      * @param known the books by their folder that needn't be read again if they still have the same files.
      * @return null if the folder can't be read.
      */
     fun scan(known: Map<String, AudiobookInfo>): List<AudiobookInfo>? {
+        unreadable.clear()
         val root = list("") ?: return null
         val audio = root.firstOrNull { it.isFolder && it.name == FOLDER }
             ?: return if (library.makeFolder(FOLDER)) emptyList() else null
@@ -52,13 +60,21 @@ class AudiobookScanner(private val library: FolderAccess, private val read: (Fol
             if (entry.isAudio) {
                 found += known.unchanged(entry, listOf(entry)) ?: fileBook(entry)
             } else if (entry.isFolder) {
-                val inside = list(entry.file.path) ?: return null
+                val inside = list(entry.file.path)
+                if (inside == null) {
+                    unreadable += entry.address
+                    continue
+                }
                 val files = inside.filter { it.isAudio }
                 if (files.isNotEmpty()) {
                     found += known.unchanged(entry, files) ?: folderBook(entry, files, inside, series = null)
                 } else {
                     for (folder in inside.filter { it.isFolder }) {
-                        val content = list(folder.file.path) ?: return null
+                        val content = list(folder.file.path)
+                        if (content == null) {
+                            unreadable += folder.address
+                            continue
+                        }
                         val chapters = content.filter { it.isAudio }
                         if (chapters.isNotEmpty()) found += known.unchanged(folder, chapters) ?: folderBook(folder, chapters, content, series = entry)
                     }
