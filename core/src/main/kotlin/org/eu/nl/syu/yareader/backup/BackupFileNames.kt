@@ -50,6 +50,16 @@ object BackupFileNames {
         }
     }
 
+    /** @param frequency what is chosen in the settings. @return minutes, 0 for no automatic backups */
+    fun autoBackupInterval(frequency: String?): Long = when (frequency?.toIntOrNull()) {
+        1 -> 6 * 60L
+        2 -> 12 * 60L
+        3 -> 24 * 60L
+        4 -> 2 * 24 * 60L
+        5 -> 7 * 24 * 60L
+        else -> 0L
+    }
+
     /** Also with what Android has added to the name: a second ending, or a number in brackets. */
     fun isAutoBackupFileName(name: String?): Boolean = autoBackupTime(name) != null
 

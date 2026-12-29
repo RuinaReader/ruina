@@ -29,6 +29,7 @@ import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
+import org.eu.nl.syu.yareader.desktop.library.AutoBackup
 import org.eu.nl.syu.yareader.desktop.library.DesktopBackupDevice
 import org.eu.nl.syu.yareader.desktop.library.DesktopLastPage
 import org.eu.nl.syu.yareader.desktop.library.DesktopLibrary
@@ -79,6 +80,7 @@ class DesktopProgram private constructor(
     val sync = DeviceSync(DesktopSync(library, storage, sources, File(folders.state, "sync/memory.json"), settings, DesktopDirect(File(folders.state, "devices"), storage, settings)) { libraryFolder })
 
     val backup = Backup(library, settings, DesktopBackupDevice(screen), sync, File(folders.state, "series-icons.json"))
+    val autoBackup = AutoBackup(backup, settings, JsonFileStore.open(File(folders.state, "backups.json"))) { libraryFolder }
 
     private val extensions = BookExtensions.None
     private val decryption = BookDecryption(extensions, settings, sources, folders.temporary)

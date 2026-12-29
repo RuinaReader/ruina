@@ -1170,6 +1170,9 @@
     <string name="pick_folder">Choose a folder</string>
     <string name="pick_picture">Choose a picture</string>
     <string name="pick_books">Choose books</string>
+    <string name="pick_backup">Choose a backup</string>
+    <string name="pick_destination">Where to save it</string>
+    <string name="replace_file">\"%1$s\" is there already. Replace it?</string>
     <string name="window_failed">Something went wrong, and Ruina has to close.\n\n%1$s</string>
     <string name="reader_select_with_mouse">To select text, drag the mouse over it or click a word twice</string>
 </resources>

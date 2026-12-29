@@ -53,7 +53,7 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
 
         // Prune old backups
         val maxBackups = appPrefs.getString(PropNames.App.SYNC_BACKUP_COUNT, "5")?.toIntOrNull() ?: 5
-        pruneOldBackups(autoBackupDir, maxBackups, intervalOf(appPrefs.getString(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")))
+        pruneOldBackups(autoBackupDir, maxBackups, BackupFileNames.autoBackupInterval(appPrefs.getString(PropNames.App.SYNC_BACKUP_FREQUENCY, "0")))
 
         return Result.success()
     }
@@ -94,20 +94,10 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
         private const val NAME = "auto_backup"
         private const val TIMEOUT_MS = 60_000L
 
-        /** @param frequency what is chosen in the settings; 0 for no automatic backups. */
-        private fun intervalOf(frequency: String?): Long = when (frequency?.toIntOrNull()) {
-            1 -> 6 * 60L
-            2 -> 12 * 60L
-            3 -> 24 * 60L
-            4 -> 2 * 24 * 60L
-            5 -> 7 * 24 * 60L
-            else -> 0L
-        }
-
         /** Can be called at any time: work that is planned already keeps its time, unless the interval is another one. */
         fun schedule(context: Context, frequency: String?) {
             val manager = WorkManager.getInstance(context)
-            val interval = intervalOf(frequency)
+            val interval = BackupFileNames.autoBackupInterval(frequency)
             if (interval == 0L) {
                 manager.cancelUniqueWork(NAME)
                 return

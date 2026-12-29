@@ -55,6 +55,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
+import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
@@ -84,6 +85,7 @@ class LibraryWindowTest {
     private var giveBackQueues = {}
     private val language = Locale.getDefault()
     private var copied = ""
+    private val saved = File(home, "saved/backup.json.gz")
 
     @Before
     fun start() {
@@ -97,7 +99,8 @@ class LibraryWindowTest {
         }
         program = DesktopProgram.start(ProgramFiles.find(), XdgFolders(emptyMap(), home), WindowTaskQueue())!!
         DesktopPickers.current = object : DesktopPickers {
-            override suspend fun pick(what: DesktopPickers.Choice) = listOf(books.path)
+            override suspend fun pick(what: DesktopPickers.Choice) = listOf(if (what == DesktopPickers.Choice.BACKUP) saved.path else books.path)
+            override suspend fun save(name: String) = saved.path
         }
         write("files/house.fb2", "A Quiet House", "Mara Lind")
         write("files/tower/gate.fb2", "The Lower Gate", "Ivo Brandt", "The Tower", 1)
@@ -239,6 +242,37 @@ class LibraryWindowTest {
         tap("files")
         tap("night.fb2")
         awaitBook("A Long Night")
+    }
+
+    @Test
+    fun backupBringsBackWhatWasChanged() = use {
+        chooseFolder()
+        fun night() = runBlocking { program.library.awaitFindBooksByPathName("stream:/files/night.fb2") }.single()
+        fun rate(stars: Int) = runBlocking { program.library.awaitSaveBookInfo(night().also { it.rating = stars }) }
+        rate(4)
+        tap("Settings")
+        tap("Backup & Restore")
+        tap("Export reading info")
+        tap("Destination")
+        await(saved.path)
+        tap("Export")
+        await("Successfully exported!")
+        tap("Done")
+        assertTrue(saved.isFile)
+        rate(2)
+        tap("Import reading info")
+        await("A Long Night")
+        tap("Apply import")
+        await("Import Summary")
+        tap("Close")
+        assertEquals(4, night().rating)
+
+        program.settings.change(PropNames.App.SYNC_BACKUP_FREQUENCY to "3")
+        runBlocking {
+            assertTrue(program.autoBackup.makeIfDue())
+            assertFalse(program.autoBackup.makeIfDue())
+        }
+        assertEquals(1, File(books, "autobackup").list()!!.size)
     }
 
     private fun DesktopComposeUiTest.read(title: String): OpenBook {

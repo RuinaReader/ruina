@@ -53,7 +53,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import org.eu.nl.syu.yareader.ui.icons.Icons
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -94,7 +93,6 @@ import java.util.Locale
 import org.eu.nl.syu.yareader.ui.screens.reader.ChoiceButtons
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.BuildConfig
-import org.eu.nl.syu.yareader.backup.ReadingInfoImportPreview
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
 import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.extensions.ExtensionSetting
@@ -112,9 +110,10 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderProgressOverlay
 import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
-import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupRestoreSettings
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupPage
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.ImportSummary
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
-import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoImportReviewScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.staysOn
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionDetailsScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.extensions.ExtensionsScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
@@ -132,14 +131,9 @@ class AndroidSettingsParts(private val viewModel: SettingsViewModel) : SettingsP
 
     override fun page(screen: SettingsSubScreen, showIncognitoStrip: Boolean, onNavigate: (SettingsSubScreen) -> Unit, onBack: () -> Unit): (@Composable () -> Unit)? = when (screen) {
         is SettingsSubScreen.BackupRestore -> ({
-            val importPreview by viewModel.importPreview.collectAsState()
-            if (importPreview.isReviewing) {
-                ReadingInfoImportReviewScreen(viewModel, showIncognitoStrip, onBack)
-            } else {
-                BackupRestoreSettings(viewModel, showIncognitoStrip, { onNavigate(SettingsSubScreen.ExportReadingInfo) }, onBack)
-            }
+            BackupPage(viewModel, viewModel.backups, showIncognitoStrip, { onNavigate(SettingsSubScreen.ExportReadingInfo) }, onBack)
         })
-        is SettingsSubScreen.ExportReadingInfo -> ({ ReadingInfoExportScreen(viewModel, showIncognitoStrip, onBack) })
+        is SettingsSubScreen.ExportReadingInfo -> ({ ReadingInfoExportScreen(viewModel.backups, showIncognitoStrip, onBack) })
         is SettingsSubScreen.DeviceSync -> ({
             DeviceSyncSettings(viewModel, showIncognitoStrip, { onNavigate(SettingsSubScreen.SyncQuestions) }, { onNavigate(SettingsSubScreen.ConnectDevice) }, onBack)
         })
@@ -151,14 +145,7 @@ class AndroidSettingsParts(private val viewModel: SettingsViewModel) : SettingsP
         else -> null
     }
 
-    override fun staysOn(screen: SettingsSubScreen): Boolean {
-        when {
-            screen is SettingsSubScreen.BackupRestore && viewModel.importPreview.value.isReviewing -> viewModel.cancelReadingInfoImport()
-            screen is SettingsSubScreen.ExportReadingInfo && viewModel.readingInfoExportState.value.inProgress -> Unit
-            else -> return false
-        }
-        return true
-    }
+    override fun staysOn(screen: SettingsSubScreen): Boolean = viewModel.backups.staysOn(screen)
 
     override val rescanAudiobooks = viewModel::rescanAudiobooks
     override val dictionaries = with(ExtDictionaryRegistry.DEFAULT) { mapOf(id to name) }
@@ -178,18 +165,8 @@ class AndroidSettingsParts(private val viewModel: SettingsViewModel) : SettingsP
 
     @Composable
     override fun Dialogs() {
-        val importInfoDialogMessage by viewModel.importInfoDialogMessage.collectAsState()
         val audioRescanInProgress by viewModel.audioRescanInProgress.collectAsState()
-        importInfoDialogMessage?.let { message ->
-            AlertDialog(
-                onDismissRequest = { viewModel.dismissImportInfoDialog() },
-                title = { Text(stringResource(Res.string.import_summary_dialog_title)) },
-                text = { Text(message) },
-                confirmButton = {
-                    TextButton(onClick = { viewModel.dismissImportInfoDialog() }) { Text(stringResource(Res.string.close)) }
-                }
-            )
-        }
+        ImportSummary(viewModel.backups)
 
         if (audioRescanInProgress) {
             // It doesn't say how far it is
@@ -203,8 +180,6 @@ class AndroidSettingsParts(private val viewModel: SettingsViewModel) : SettingsP
         }
     }
 }
-
-private val ReadingInfoImportPreview.isReviewing get() = loading || committing || conflicts.isNotEmpty() || errorMessage != null
 
 private fun getKeyActionPropName(keyCode: Int, type: SettingsManager.PressOrTapType): String {
     val prefix = PropNames.App.KEY_ACTIONS_PRESS_BASE

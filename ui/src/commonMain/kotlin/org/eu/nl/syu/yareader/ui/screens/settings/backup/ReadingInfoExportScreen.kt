@@ -18,20 +18,13 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.backup
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,35 +32,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.documentfile.provider.DocumentFile
 import org.eu.nl.syu.yareader.backup.ReadingInfoExportOptions
 import org.eu.nl.syu.yareader.ui.components.ChapterActions
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.platform.rememberSavePicker
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.SwitchPreference
-import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
+import org.eu.nl.syu.yareader.viewmodel.BackupTransfer
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun ReadingInfoExportScreen(viewModel: SettingsViewModel, showIncognitoStrip: Boolean, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val state by viewModel.readingInfoExportState.collectAsState()
-    var destination by remember { mutableStateOf<Uri?>(null) }
+fun ReadingInfoExportScreen(backups: BackupTransfer, showIncognitoStrip: Boolean, onBack: () -> Unit) {
+    val state by backups.exportState.collectAsState()
+    var destination by remember { mutableStateOf<String?>(null) }
     var options by remember { mutableStateOf(ReadingInfoExportOptions()) }
-    val label = remember(destination) {
-        destination?.let { DocumentFile.fromSingleUri(context, it)?.name ?: it.toString() } ?: viewModel.defaultReadingInfoExportPath()
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) destination = uri
-    }
-    LaunchedEffect(Unit) { viewModel.resetReadingInfoExportState() }
+    val label = remember(destination) { destination?.let(backups.files::nameOf) ?: backups.files.defaultDestination }
+    val pickDestination = rememberSavePicker { destination = it }
+    LaunchedEffect(Unit) { backups.resetExport() }
 
     val subtitle = when {
         state.inProgress -> Res.string.exporting_reading_info
@@ -83,7 +69,7 @@ internal fun ReadingInfoExportScreen(viewModel: SettingsViewModel, showIncognito
             {
                 ChapterActions(
                     action = stringResource(if (state.success) Res.string.done else Res.string.export),
-                    onAction = { if (state.success) onBack() else viewModel.exportReadingInfo(destination = destination, options = options) },
+                    onAction = { if (state.success) onBack() else backups.export(destination, options) },
                     onCancel = onBack.takeUnless { state.success }
                 )
             }
@@ -136,7 +122,7 @@ internal fun ReadingInfoExportScreen(viewModel: SettingsViewModel, showIncognito
                 ClickablePreference(
                     title = stringResource(Res.string.export_destination),
                     summary = label,
-                    onClick = { launcher.launch(viewModel.exportReadingInfoFileName(options.compressionEnabled)) }
+                    onClick = { pickDestination(backups.exportFileName(options.compressionEnabled)) }
                 )
                 SwitchPreference(
                     title = stringResource(Res.string.export_compression),

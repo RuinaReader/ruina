@@ -33,6 +33,18 @@ expect fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit
 @Composable
 expect fun rememberPicturePicker(onPicked: (String) -> Unit): () -> Unit
 
+/** @param onPicked gets the address of a backup, or of any other file: their names say little. */
+@Composable
+expect fun rememberBackupPicker(onPicked: (String) -> Unit): () -> Unit
+
+/**
+ * Lets the user choose where a new file goes.
+ *
+ * @return opens the picker, with a name for the file
+ */
+@Composable
+expect fun rememberSavePicker(onPicked: (String) -> Unit): (String) -> Unit
+
 /** The permission to use all files of the device. */
 interface StorageAccess {
     val isGranted: Boolean

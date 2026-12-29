@@ -47,7 +47,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -236,6 +238,12 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                 overlays = { Messages() },
                 screens = graph
             )
+        }
+        LaunchedEffect(settings.value.getProperty(PropNames.App.SYNC_BACKUP_FREQUENCY)) {
+            while (true) {
+                program.autoBackup.makeIfDue()
+                delay(15.minutes)
+            }
         }
         // Not before the pages are there
         LaunchedEffect(navController) {

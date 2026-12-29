@@ -70,7 +70,7 @@ class XdgFolders(
     }
 
     /** From the file in which desktops keep the names of the user's folders, in the user's language. */
-    private fun documents(): File {
+    fun documents(): File {
         val file = File(settings.parentFile, "user-dirs.dirs")
         val line = try {
             file.readLines().lastOrNull { it.trim().startsWith("XDG_DOCUMENTS_DIR=") }

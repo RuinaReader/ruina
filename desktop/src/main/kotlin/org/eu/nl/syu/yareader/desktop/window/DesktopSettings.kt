@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
+import org.eu.nl.syu.yareader.desktop.library.DesktopBackupFiles
 import org.eu.nl.syu.yareader.engine.EngineFontFamily
 import org.eu.nl.syu.yareader.engine.ReaderEngine
 import org.eu.nl.syu.yareader.image.BookCovers
@@ -40,9 +41,14 @@ import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsModel
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsParts
 import org.eu.nl.syu.yareader.ui.screens.settings.SettingsSubScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.BackupPage
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.ImportSummary
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.ReadingInfoExportScreen
+import org.eu.nl.syu.yareader.ui.screens.settings.backup.staysOn
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.ConnectDeviceScreen
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeviceSyncSettings
 import org.eu.nl.syu.yareader.ui.textOf
+import org.eu.nl.syu.yareader.viewmodel.BackupTransfer
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import org.jetbrains.compose.resources.StringResource
 
@@ -72,6 +78,15 @@ class DesktopSettings(
     }
 
     private val scope = CoroutineScope(Dispatchers.Main)
+
+    val backups = BackupTransfer(
+        scope, program.backup, program.library,
+        DesktopBackupFiles({ program.libraryFolder }, program.folders.documents(), program.services::showMessage),
+        onRestored = {
+            main.getSettingsManager().reloadSettings(true)
+            program.services.libraryImports.tryEmit(Unit)
+        }
+    )
 
     override fun chooseFolder(address: String) {
         scope.launch { if (useFolder(address)) program.imports.searchLibrary() else program.services.showMessage(textOf(Res.string.folder_not_usable)) }
@@ -107,7 +122,7 @@ class DesktopSettings(
     private fun tell(isDone: Boolean, done: StringResource, failed: StringResource) = program.services.showMessage(textOf(if (isDone) done else failed))
 
     /** What Linux doesn't have yet has no entry. */
-    class Parts(private val model: () -> SettingsModel) : SettingsParts {
+    class Parts(private val model: () -> DesktopSettings) : SettingsParts {
         override val version: String = System.getProperty("ruina.version").orEmpty()
         override val rescanAudiobooks = null
 
@@ -116,8 +131,17 @@ class DesktopSettings(
                 DeviceSyncSettings(model(), showIncognitoStrip, { onNavigate(SettingsSubScreen.SyncQuestions) }, { onNavigate(SettingsSubScreen.ConnectDevice) }, onBack)
             })
             is SettingsSubScreen.ConnectDevice -> ({ ConnectDeviceScreen(showIncognitoStrip, onBack) })
+            is SettingsSubScreen.BackupRestore -> ({
+                BackupPage(model(), model().backups, showIncognitoStrip, { onNavigate(SettingsSubScreen.ExportReadingInfo) }, onBack)
+            })
+            is SettingsSubScreen.ExportReadingInfo -> ({ ReadingInfoExportScreen(model().backups, showIncognitoStrip, onBack) })
             else -> null
         }
+
+        override fun staysOn(screen: SettingsSubScreen): Boolean = model().backups.staysOn(screen)
+
+        @Composable
+        override fun Dialogs() = ImportSummary(model().backups)
     }
 
     private companion object {
