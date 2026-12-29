@@ -126,7 +126,9 @@ import org.eu.nl.syu.yareader.image.BookCoverManager
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BookSortType
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
@@ -387,10 +389,10 @@ fun LibraryCatalogScreen(
                             onClick = { sortMenuExpanded = true },
                             contentDescription = stringResource(
                                 when (sorting.sortType) {
-                                    DBService.BookSortType.SortByAuthor -> if (sorting.sortDesc) R.string.by_author_descending else R.string.by_author_ascending
-                                    DBService.BookSortType.SortByTitle -> if (sorting.sortDesc) R.string.by_title_descending else R.string.by_title_ascending
-                                    DBService.BookSortType.SortBySeries -> if (sorting.sortDesc) R.string.by_series_descending else R.string.by_series_ascending
-                                    DBService.BookSortType.SortByLastReadTime -> if (sorting.sortDesc) R.string.by_reading_date_descending else R.string.by_reading_date_ascending
+                                    BookSortType.SortByAuthor -> if (sorting.sortDesc) R.string.by_author_descending else R.string.by_author_ascending
+                                    BookSortType.SortByTitle -> if (sorting.sortDesc) R.string.by_title_descending else R.string.by_title_ascending
+                                    BookSortType.SortBySeries -> if (sorting.sortDesc) R.string.by_series_descending else R.string.by_series_ascending
+                                    BookSortType.SortByLastReadTime -> if (sorting.sortDesc) R.string.by_reading_date_descending else R.string.by_reading_date_ascending
                                     else -> R.string.by_author_ascending
                                 }
                             ),
@@ -496,20 +498,20 @@ fun LibraryCatalogScreen(
                     onDismissRequest = { sortMenuExpanded = false }
                 ) {
                     val sortOptions = listOf(
-                        Triple(DBService.BookSortType.SortByAuthor, false, R.string.by_author_ascending),
-                        Triple(DBService.BookSortType.SortByAuthor, true, R.string.by_author_descending),
-                        Triple(DBService.BookSortType.SortByTitle, false, R.string.by_title_ascending),
-                        Triple(DBService.BookSortType.SortByTitle, true, R.string.by_title_descending),
-                        Triple(DBService.BookSortType.SortBySeries, false, R.string.by_series_ascending),
-                        Triple(DBService.BookSortType.SortBySeries, true, R.string.by_series_descending),
-                        Triple(DBService.BookSortType.SortByLastReadTime, false, R.string.by_reading_date_ascending),
-                        Triple(DBService.BookSortType.SortByLastReadTime, true, R.string.by_reading_date_descending)
+                        Triple(BookSortType.SortByAuthor, false, R.string.by_author_ascending),
+                        Triple(BookSortType.SortByAuthor, true, R.string.by_author_descending),
+                        Triple(BookSortType.SortByTitle, false, R.string.by_title_ascending),
+                        Triple(BookSortType.SortByTitle, true, R.string.by_title_descending),
+                        Triple(BookSortType.SortBySeries, false, R.string.by_series_ascending),
+                        Triple(BookSortType.SortBySeries, true, R.string.by_series_descending),
+                        Triple(BookSortType.SortByLastReadTime, false, R.string.by_reading_date_ascending),
+                        Triple(BookSortType.SortByLastReadTime, true, R.string.by_reading_date_descending)
                     )
                     sortOptions.forEach { (type, desc, resId) ->
                         DropdownMenuItem(
                             text = { Text(stringResource(resId)) },
                             onClick = {
-                                viewModel.updateSorting(DBService.BooksSorting(type, desc))
+                                viewModel.updateSorting(BooksSorting(type, desc))
                                 sortMenuExpanded = false
                             }
                         )
@@ -733,9 +735,9 @@ private fun buildCatalogEntries(
 private fun LibraryFiltersDialog(
     activity: FragmentActivity,
     sessionId: Int,
-    initialFilters: DBService.BookFilters,
+    initialFilters: BookFilters,
     onDismiss: () -> Unit,
-    onAccept: (DBService.BookFilters) -> Unit
+    onAccept: (BookFilters) -> Unit
 ) {
     val accessor = remember(sessionId) { DBServiceAccessor(activity) }
     val filterViewModel: LibraryFilterViewModel = viewModel(key = "libraryFilters_$sessionId")

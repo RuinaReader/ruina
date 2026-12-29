@@ -121,6 +121,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.eu.nl.syu.yareader.core.AssetResources
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.BuildConfig
@@ -132,14 +134,12 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
 import org.eu.nl.syu.yareader.dictionary.definitionSearchUrl
 import org.eu.nl.syu.yareader.dictionary.normalizeDefinitionQuery
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.db.DatabaseStartupResult
 import org.eu.nl.syu.yareader.db.NewerDatabaseException
-import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.MissingChange
+import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.db.awaitRecordMissingBooks
 import org.eu.nl.syu.yareader.db.awaitBookList
@@ -809,33 +809,27 @@ open class LibraryActivity : AppCompatActivity() {
                     describeLoadingBook(path)
                 }
 
-                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        binder.getCurrentBook(object : DBService.StringResultCallback {
-                            override fun onResult(result: String) {
-                                log.info("startup-last-book: currentBook result='${result.take(120)}'")
-                                if (isReadableRoutePath(result)) {
-                                    openReaderRoute(result)
-                                    readerViewModel.resolvingLastBook.value = false
+                mDBServiceAccessor.withLibrary { binder ->
+                    binder.getCurrentBook { result ->
+                        log.info("startup-last-book: currentBook result='${result.take(120)}'")
+                        if (isReadableRoutePath(result)) {
+                            openReaderRoute(result)
+                            readerViewModel.resolvingLastBook.value = false
+                        } else {
+                            log.info("startup-last-book: current book unreadable; loading recent books")
+                            binder.loadRecentBooks(1) { books ->
+                                val recentPath = books?.firstOrNull()?.fileInfo?.pathNameWA ?: ""
+                                log.info("startup-last-book: recentPath='${recentPath.take(120)}' books=${books?.size ?: 0}")
+                                if (isReadableRoutePath(recentPath)) {
+                                    openReaderRoute(recentPath, books?.firstOrNull()?.id)
                                 } else {
-                                    log.info("startup-last-book: current book unreadable; loading recent books")
-                                    binder.loadRecentBooks(1, object : DBService.BooksLoadingCallback {
-                                        override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                                            val recentPath = books?.firstOrNull()?.fileInfo?.pathNameWA ?: ""
-                                            log.info("startup-last-book: recentPath='${recentPath.take(120)}' books=${books?.size ?: 0}")
-                                            if (isReadableRoutePath(recentPath)) {
-                                                openReaderRoute(recentPath, books?.firstOrNull()?.id)
-                                            } else {
-                                                log.warn("startup-last-book: no readable path found for last-book startup")
-                                            }
-                                            readerViewModel.resolvingLastBook.value = false
-                                        }
-                                    })
+                                    log.warn("startup-last-book: no readable path found for last-book startup")
                                 }
+                                readerViewModel.resolvingLastBook.value = false
                             }
-                        })
+                        }
                     }
-                })
+                }
             }
 
             LaunchedEffect(
@@ -1222,7 +1216,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     if (seriesName.isEmpty()) {
                                         emptyList()
                                     } else {
-                                        val allBooks = mDBServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+                                        val allBooks = mDBServiceAccessor.awaitBookList(BooksSorting(), BookFilters())
                                         groupBooksBySeries(allBooks)[seriesName].orEmpty()
                                     }
                                 }
@@ -1300,19 +1294,15 @@ open class LibraryActivity : AppCompatActivity() {
                                         onInfoChanged = { updated ->
                                             EditedPositions.remember(this@LibraryActivity, loadedBookInfo, updated)
                                             mRouteReaderView?.applyEditedBookInfo(updated, loadedBookInfo)
-                                            mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                                                override fun run(binder: DBServiceBinder) {
-                                                    binder.saveBookInfo(updated, object : DBService.BooleanResultCallback {
-                                                        override fun onResult(result: Boolean) {
-                                                            if (result) {
-                                                                libraryViewModel.requestLibraryRefresh()
-                                                                libraryViewModel.loadHomeDashboard()
-                                                                libraryViewModel.loadCurrentBook()
-                                                            }
-                                                        }
-                                                    })
+                                            mDBServiceAccessor.withLibrary { binder ->
+                                                binder.saveBookInfo(updated) { result ->
+                                                    if (result) {
+                                                        libraryViewModel.requestLibraryRefresh()
+                                                        libraryViewModel.loadHomeDashboard()
+                                                        libraryViewModel.loadCurrentBook()
+                                                    }
                                                 }
-                                            })
+                                            }
                                         }
                                     )
                                 }
@@ -2784,13 +2774,11 @@ open class LibraryActivity : AppCompatActivity() {
     }
 
     private fun saveDefinitionHistory(query: String) {
-        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.saveDefinitionHistoryItem(
-                    DBService.SearchHistoryItem(Utils.timeStamp(), query)
-                )
-            }
-        })
+        mDBServiceAccessor.withLibrary { binder ->
+            binder.saveDefinitionHistoryItem(
+                SearchHistoryItem(Utils.timeStamp(), query)
+            )
+        }
     }
 
     private fun requestRoutePostNotificationPermissions() {
@@ -3437,13 +3425,9 @@ open class LibraryActivity : AppCompatActivity() {
             "${readerView.width}x${readerView.height} ${mSettingsManager?.properties?.hashCode()}"
         LastBookSnapshot.capture(this, readerView, state, object : LastBookSnapshot.Source {
             override fun findPath(found: (String) -> Unit) {
-                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        binder.getCurrentBook(object : DBService.StringResultCallback {
-                            override fun onResult(result: String) = found(result)
-                        })
-                    }
-                })
+                mDBServiceAccessor.withLibrary { binder ->
+                    binder.getCurrentBook { result -> found(result) }
+                }
             }
 
             override fun findQuote(found: (String?) -> Unit) {
@@ -3452,19 +3436,15 @@ open class LibraryActivity : AppCompatActivity() {
 
             override fun loadLook(path: String, widthPx: Int, loaded: (BookLook?) -> Unit) {
                 val manager = mBookCoverManager ?: return loaded(null)
-                mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        binder.findBooksByPathName(path, object : DBService.BookSearchCallback {
-                            override fun onBooksFound(books: Collection<BookInfo>?) {
-                                val book = books?.firstOrNull() ?: return loaded(null)
-                                // Not tied to this activity: it may be closing, and this is what it leaves behind
-                                CoroutineScope(Dispatchers.Default).launch {
-                                    loaded(BookLooks.load(applicationContext, book, manager, widthPx))
-                                }
-                            }
-                        })
+                mDBServiceAccessor.withLibrary { binder ->
+                    binder.findBooksByPathName(path) { books ->
+                        val book = books?.firstOrNull() ?: return@findBooksByPathName loaded(null)
+                        // Not tied to this activity: it may be closing, and this is what it leaves behind
+                        CoroutineScope(Dispatchers.Default).launch {
+                            loaded(BookLooks.load(applicationContext, book, manager, widthPx))
+                        }
                     }
-                })
+                }
             }
         })
     }
@@ -3492,11 +3472,9 @@ open class LibraryActivity : AppCompatActivity() {
 
     private fun setCurrentBook(path: String) {
         if (isIncognitoMode()) return
-        mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.setCurrentBook(path, Utils.timeStamp())
-            }
-        })
+        mDBServiceAccessor.withLibrary { binder ->
+            binder.setCurrentBook(path, Utils.timeStamp())
+        }
     }
 
     private fun isIncognitoMode(): Boolean {

@@ -20,8 +20,8 @@ package org.eu.nl.syu.yareader.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.db.awaitClearDefinitionHistory
 import org.eu.nl.syu.yareader.db.awaitClearTextSearchHistory
 import org.eu.nl.syu.yareader.db.awaitDefinitionHistory
@@ -39,10 +39,10 @@ import kotlinx.coroutines.launch
 
 class SearchViewModel : ViewModel() {
 
-    private val _searchHistory = MutableStateFlow<List<DBService.SearchHistoryItem>>(emptyList())
+    private val _searchHistory = MutableStateFlow<List<SearchHistoryItem>>(emptyList())
     val searchHistory = _searchHistory.asStateFlow()
 
-    private val _definitionHistory = MutableStateFlow<List<DBService.SearchHistoryItem>>(emptyList())
+    private val _definitionHistory = MutableStateFlow<List<SearchHistoryItem>>(emptyList())
     val definitionHistory = _definitionHistory.asStateFlow()
 
     private val _searchResults = MutableStateFlow<List<SearchResultItem>>(emptyList())
@@ -69,7 +69,7 @@ class SearchViewModel : ViewModel() {
         loadDefinitionHistory()
     }
 
-    fun getDefinitionHistory(): List<DBService.SearchHistoryItem> = _definitionHistory.value
+    fun getDefinitionHistory(): List<SearchHistoryItem> = _definitionHistory.value
 
     private fun loadHistory() {
         viewModelScope.launch {
@@ -108,7 +108,7 @@ class SearchViewModel : ViewModel() {
     }
 
     private fun saveToHistory(query: String, caseSensitive: Boolean) {
-        val item = DBService.SearchHistoryItem(
+        val item = SearchHistoryItem(
             Utils.timeStamp(),
             query,
             caseSensitive,
@@ -134,7 +134,7 @@ class SearchViewModel : ViewModel() {
 
     fun saveDefinitionLookup(query: String) {
         if (query.isBlank()) return
-        val item = DBService.SearchHistoryItem(Utils.timeStamp(), query)
+        val item = SearchHistoryItem(Utils.timeStamp(), query)
         viewModelScope.launch {
             val accessor = dbServiceAccessor ?: return@launch
             if (accessor.awaitSaveDefinitionHistoryItem(item)) {
@@ -143,7 +143,7 @@ class SearchViewModel : ViewModel() {
         }
     }
 
-    fun removeDefinitionLookup(item: DBService.SearchHistoryItem) {
+    fun removeDefinitionLookup(item: SearchHistoryItem) {
         viewModelScope.launch {
             val accessor = dbServiceAccessor ?: return@launch
             if (accessor.awaitRemoveDefinitionHistoryItem(item)) {

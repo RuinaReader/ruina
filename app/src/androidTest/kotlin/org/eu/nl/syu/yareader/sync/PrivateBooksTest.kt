@@ -25,8 +25,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBOpenHelper
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
@@ -80,7 +81,7 @@ class PrivateBooksTest {
 
     private fun <T> await(block: suspend () -> T): T = runBlocking(Dispatchers.IO) { block() }
 
-    private fun books(): List<BookInfo> = await { database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters()) }.toList()
+    private fun books(): List<BookInfo> = await { database.awaitBookList(BooksSorting(), BookFilters()) }.toList()
 
     private fun removeAll() = await { database.awaitRemoveMultipleBookInfo(books()) }
 

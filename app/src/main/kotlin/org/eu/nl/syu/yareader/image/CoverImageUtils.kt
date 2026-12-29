@@ -22,50 +22,21 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import org.eu.nl.syu.yareader.core.SRLog
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 
 object CoverImageUtils {
-    private val log = SRLog.create("coverutl")
-
-    /** Covers up to this size are stored as they are. */
-    private const val MAX_UNCHANGED_SIZE = 512 * 1024
-
-    /** Enough for a full screen preview, pixels. */
-    private const val MAX_DIMENSION = 2000
-    private const val JPEG_QUALITY = 88
-
     /**
-     * Make a cover small enough for the database.
-     *
-     * Android cannot read a database row bigger than 2 MB: such a cover could be written, but never
-     * read, so it was extracted from the book file again each time it was needed.
-     *
-     * @return the same data if it is small, a smaller JPEG otherwise, or the same data if it is not an image
+     * @return a JPEG that is not bigger than a full screen preview needs, or null if this is not an image
      */
-    fun limitSize(data: ByteArray): ByteArray {
-        if (data.size <= MAX_UNCHANGED_SIZE)
-            return data
-        return try {
-            shrink(data)?.takeIf { it.size < data.size } ?: data
-        } catch (e: Exception) {
-            log.error("cannot shrink a cover of ${data.size} bytes", e)
-            data
-        } catch (e: OutOfMemoryError) {
-            log.error("not enough memory to shrink a cover of ${data.size} bytes")
-            data
-        }
-    }
-
-    private fun shrink(data: ByteArray): ByteArray? {
+    fun shrink(data: ByteArray): ByteArray? {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(data, 0, data.size, options)
         val longestSide = max(options.outWidth, options.outHeight)
         if (longestSide <= 0)
             return null
         options.inJustDecodeBounds = false
-        options.inSampleSize = sampleSize(longestSide)
+        options.inSampleSize = CoverSize.sampleSize(longestSide)
         val source = BitmapFactory.decodeByteArray(data, 0, data.size, options) ?: return null
         // JPEG has no transparency: it would become black
         val opaque = if (source.hasAlpha()) {
@@ -80,18 +51,8 @@ object CoverImageUtils {
             source
         }
         val output = ByteArrayOutputStream()
-        opaque.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+        opaque.compress(Bitmap.CompressFormat.JPEG, CoverSize.JPEG_QUALITY, output)
         opaque.recycle()
         return output.toByteArray()
-    }
-
-    /**
-     * @return power of two that brings the longest side close to, but not far below, MAX_DIMENSION
-     */
-    internal fun sampleSize(longestSide: Int): Int {
-        var size = 1
-        while (longestSide / (size * 2) >= MAX_DIMENSION * 3 / 4)
-            size *= 2
-        return size
     }
 }

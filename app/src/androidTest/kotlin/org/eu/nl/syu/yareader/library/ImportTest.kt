@@ -26,8 +26,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBOpenHelper
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
@@ -83,7 +84,7 @@ class ImportTest {
     /** Not on a thread with a looper, see [SyncFolderImporter]. */
     private fun <T> await(block: suspend () -> T): T = runBlocking(Dispatchers.IO) { block() }
 
-    private fun books(): List<BookInfo> = await { database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters()) }.toList()
+    private fun books(): List<BookInfo> = await { database.awaitBookList(BooksSorting(), BookFilters()) }.toList()
 
     private fun paths() = books().map { it.fileInfo.pathNameWA }.sortedBy { it }
 

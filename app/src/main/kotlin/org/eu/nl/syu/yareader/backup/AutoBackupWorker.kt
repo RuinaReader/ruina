@@ -33,7 +33,6 @@ import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -72,16 +71,12 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
         try {
             dbServiceAccessor.bind()
 
-            dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                override fun run(binder: DBServiceBinder) {
-                    binder.loadAllReadingInfo(object : DBService.BooksLoadingCallback {
-                        override fun onBooksListLoaded(books: Collection<BookInfo>?) {
-                            booksList = books
-                            latch.countDown()
-                        }
-                    })
+            dbServiceAccessor.withLibrary { binder ->
+                binder.loadAllReadingInfo { books ->
+                    booksList = books
+                    latch.countDown()
                 }
-            })
+            }
 
             if (!latch.await(30, TimeUnit.SECONDS)) {
                 log.warn("performBackup() timed out waiting for DB service")
@@ -95,16 +90,12 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
 
             var sessionsList: List<ReadingSession>? = null
             val sessionsLatch = CountDownLatch(1)
-            dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                override fun run(binder: DBServiceBinder) {
-                    binder.loadGlobalReadingHistory(object : DBService.ReadingSessionsLoadingCallback {
-                        override fun onSessionsLoaded(sessions: List<ReadingSession>) {
-                            sessionsList = sessions
-                            sessionsLatch.countDown()
-                        }
-                    })
+            dbServiceAccessor.withLibrary { binder ->
+                binder.loadGlobalReadingHistory { sessions ->
+                    sessionsList = sessions
+                    sessionsLatch.countDown()
                 }
-            })
+            }
             if (!sessionsLatch.await(30, TimeUnit.SECONDS)) {
                 log.warn("performBackup() timed out waiting for reading history")
                 return false
@@ -117,7 +108,7 @@ class AutoBackupWorker(context: Context, workerParams: WorkerParameters) : Worke
             }.toMap()
             val sessions = (sessionsList ?: emptyList()).mapNotNull { session ->
                 val fingerprint = fingerprintByBookId[session.bookId] ?: return@mapNotNull null
-                ReadingInfoBackup.ReadingHistoryEntry(fingerprint, session.startTime, session.duration)
+                ReadingHistoryEntry(fingerprint, session.startTime, session.duration)
             }
 
             val fileName = BackupFileNames.fileName(auto = true, compressed = true)

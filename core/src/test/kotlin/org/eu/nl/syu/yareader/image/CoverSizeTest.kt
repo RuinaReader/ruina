@@ -21,22 +21,33 @@ package org.eu.nl.syu.yareader.image
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
-class CoverImageUtilsTest {
+class CoverSizeTest {
 
     @Test
     fun smallCoversAreStoredUnchanged() {
         val data = ByteArray(300 * 1024)
-        assertSame(data, CoverImageUtils.limitSize(data))
+        assertSame(data, CoverSize.limit(data) { fail("must not be shrunk"); null })
+    }
+
+    @Test
+    fun aCoverThatCannotBecomeSmallerStaysTheSame() {
+        val data = ByteArray(600 * 1024)
+        assertEquals(10, CoverSize.limit(data) { ByteArray(10) }.size)
+        assertSame(data, CoverSize.limit(data) { null })
+        assertSame(data, CoverSize.limit(data) { ByteArray(700 * 1024) })
+        assertSame(data, CoverSize.limit(data) { throw IllegalStateException("no picture") })
+        assertSame(data, CoverSize.limit(data) { throw OutOfMemoryError() })
     }
 
     @Test
     fun largeCoversStayBigEnoughForFullScreenPreview() {
-        assertEquals(1, CoverImageUtils.sampleSize(1600))
-        assertEquals(1, CoverImageUtils.sampleSize(2560))
-        assertEquals(2, CoverImageUtils.sampleSize(4000))
+        assertEquals(1, CoverSize.sampleSize(1600))
+        assertEquals(1, CoverSize.sampleSize(2560))
+        assertEquals(2, CoverSize.sampleSize(4000))
         for (side in 1500..20000 step 100)
-            assertTrue("$side", side / CoverImageUtils.sampleSize(side) in 1500..3000)
+            assertTrue("$side", side / CoverSize.sampleSize(side) in 1500..3000)
     }
 }

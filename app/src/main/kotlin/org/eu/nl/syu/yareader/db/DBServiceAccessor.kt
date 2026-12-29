@@ -30,63 +30,65 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.ServiceConnection
-import android.database.SQLException
 import android.os.IBinder
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import org.eu.nl.syu.yareader.core.SRLog
 
+sealed class DatabaseStartupResult {
+    data object Ready : DatabaseStartupResult()
+    data object BindFailed : DatabaseStartupResult()
+    data class OpenFailed(val error: SqlException) : DatabaseStartupResult()
+    data class TimedOut(val timeoutMs: Long) : DatabaseStartupResult()
+}
 
-class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
+/** The connection to [DBService], which has the library's database. */
+class DBServiceAccessor(private var contextWrapper: ContextWrapper) : LibraryAccess {
 
-    interface Callback {
-        fun run(binder: DBServiceBinder)
-    }
-
-    private var mBinder: DBServiceBinder? = null
+    private var mLibrary: LibraryDatabase? = null
     private var mServiceBound = false
     private var bindIsCalled = false
-    private val onConnectCallbacks = ArrayList<Callback>()
+    private val onConnectCallbacks = ArrayList<(LibraryDatabase) -> Unit>()
     private val mLocker = Any()
 
-    /**
-     * Execute a runnable on the calling thread with a reference to the service attached.
-     */
-    fun runWithService(callback: Callback) {
-        bind(callback)
+    override fun withLibrary(action: (LibraryDatabase) -> Unit) {
+        bind(action)
     }
 
-    fun isDatabaseReady(): Boolean {
-        synchronized(mLocker) {
-            return mBinder?.isDatabaseReady() ?: false
-        }
-    }
+    fun isDatabaseReady(): Boolean = synchronized(mLocker) { mLibrary?.isOpen ?: false }
 
     /** Why the database couldn't be opened; null if it was, or if it is still being opened. */
-    fun databaseOpenError(): SQLException? {
-        synchronized(mLocker) {
-            return mBinder?.databaseOpenError()
-        }
-    }
+    fun databaseOpenError(): SqlException? = synchronized(mLocker) { mLibrary?.openError }
 
-    /**
-     * Post runnable to run in a background DB service thread.
-     * @param runnable runnable to post
-     */
-    fun runOnService(runnable: Runnable) {
-        synchronized(mLocker) {
-            if (null != mBinder) {
-                mBinder?.service?.runOn(runnable)
+    suspend fun awaitDatabaseReady(timeoutMs: Long = 15_000L, pollDelayMs: Long = 50L): DatabaseStartupResult {
+        if (!bind()) {
+            return DatabaseStartupResult.BindFailed
+        }
+
+        return withTimeoutOrNull(timeoutMs) {
+            while (!isDatabaseReady()) {
+                databaseOpenError()?.let { error ->
+                    // The next attempt starts the service again
+                    unbind()
+                    return@withTimeoutOrNull DatabaseStartupResult.OpenFailed(error)
+                }
+                delay(pollDelayMs)
             }
+            DatabaseStartupResult.Ready
+        } ?: run {
+            unbind()
+            DatabaseStartupResult.TimedOut(timeoutMs)
         }
     }
 
     /**
      * Bind service to using initial contextWrapper
      */
-    fun bind(boundCallback: Callback? = null): Boolean {
+    fun bind(boundCallback: ((LibraryDatabase) -> Unit)? = null): Boolean {
         synchronized(mLocker) {
-            mBinder?.let {
+            mLibrary?.let {
                 log.verbose("DBService is already bound")
-                boundCallback?.run(it)
+                boundCallback?.invoke(it)
                 return true
             }
             //log.verbose("binding DBService");
@@ -128,7 +130,7 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
             }
             mServiceBound = false
             bindIsCalled = false
-            mBinder = null
+            mLibrary = null
             synchronized(onConnectCallbacks) {
                 onConnectCallbacks.clear()
             }
@@ -145,13 +147,14 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
                     }
                     return
                 }
-                mBinder = service as DBServiceBinder
+                val library = (service as DBService.Connection).library
+                mLibrary = library
                 log.info("connected to DBService")
                 synchronized(onConnectCallbacks) {
                     if (onConnectCallbacks.isNotEmpty()) {
                         // run once
                         for (callback in onConnectCallbacks)
-                            callback.run(mBinder!!)
+                            callback(library)
                         onConnectCallbacks.clear()
                     }
                 }
@@ -162,7 +165,7 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) {
             synchronized(mLocker) {
                 mServiceBound = false
                 bindIsCalled = false
-                mBinder = null
+                mLibrary = null
             }
             log.info("disconnected from DBService")
         }

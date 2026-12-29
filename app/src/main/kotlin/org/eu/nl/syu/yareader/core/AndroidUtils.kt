@@ -45,34 +45,15 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
 /** What [Utils] needs Android for. */
 object AndroidUtils {
 
-    private val HTML_MARKUP_REGEX = Regex("(<[^>]+>|&(?:#\\d+|#x[0-9a-fA-F]+|[A-Za-z]+);)")
+    fun sanitizeHtmlText(value: String?): String? = htmlToPlainText(value, ::textOfHtml)
 
-    fun sanitizeHtmlText(value: String?): String? {
-        val candidate = value?.trim().orEmpty()
-        if (candidate.isBlank()) return null
-
-        val normalizedSeparators = candidate
-            .replace('\u2028', '\n')
-            .replace('\u2029', '\n')
-
-        val decoded = if (HTML_MARKUP_REGEX.containsMatchIn(normalizedSeparators)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                Html.fromHtml(normalizedSeparators, Html.FROM_HTML_MODE_LEGACY).toString()
-            } else {
-                @Suppress("DEPRECATION") // deprecated in api 24 but minapi is 23 so...
-                Html.fromHtml(normalizedSeparators).toString()
-            }
+    fun textOfHtml(html: String): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY).toString()
         } else {
-            normalizedSeparators
+            @Suppress("DEPRECATION") // deprecated in api 24 but minapi is 23 so...
+            Html.fromHtml(html).toString()
         }
-
-        return decoded
-            .replace('\u00A0', ' ')
-            .replace('\r', '\n')
-            .replace(Regex("\\n{3,}"), "\n\n")
-            .trim()
-            .ifBlank { null }
-    }
 
     fun retrieveAndUseDPI(activity: Activity) {
         Utils.useDpi(activity.resources.configuration.densityDpi)

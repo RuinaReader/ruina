@@ -26,7 +26,7 @@ package org.eu.nl.syu.yareader.db
  *
  * Every function throws [SqlException] if SQLite refuses.
  */
-interface SqlDatabase {
+interface SqlDatabase : AutoCloseable {
 
     /** Close the rows after use. */
     fun query(sql: String, args: List<Any?> = emptyList()): SqlRows
@@ -40,13 +40,29 @@ interface SqlDatabase {
     fun executeUpdate(sql: String, args: List<Any?> = emptyList()): Int
 
     /** @return the id of the new row, -1 if there is none because of [OnConflict.IGNORE] */
-    fun insert(table: String, values: Map<String, Any?>, onConflict: OnConflict = OnConflict.ABORT): Long
+    fun insert(table: String, values: Map<String, Any?>, onConflict: OnConflict = OnConflict.ABORT): Long {
+        val command = when (onConflict) {
+            OnConflict.ABORT -> "INSERT"
+            OnConflict.IGNORE -> "INSERT OR IGNORE"
+            OnConflict.REPLACE -> "INSERT OR REPLACE"
+        }
+        val content = if (values.isEmpty()) "DEFAULT VALUES"
+        else "(${values.keys.joinToString(",")}) VALUES (${values.keys.joinToString(",") { "?" }})"
+        return executeInsert("$command INTO $table $content", values.values.toList())
+    }
 
     /** @return how many rows were changed */
-    fun update(table: String, values: Map<String, Any?>, where: String, args: List<Any?> = emptyList()): Int
+    fun update(table: String, values: Map<String, Any?>, where: String, args: List<Any?> = emptyList()): Int {
+        require(values.isNotEmpty()) { "nothing to change" }
+        return executeUpdate("UPDATE $table SET ${values.keys.joinToString(",") { "$it=?" }} WHERE $where", values.values + args)
+    }
 
     /** @return how many rows were deleted */
-    fun delete(table: String, where: String, args: List<Any?> = emptyList()): Int
+    fun delete(table: String, where: String, args: List<Any?> = emptyList()): Int =
+        executeUpdate("DELETE FROM $table WHERE $where", args)
+
+    /** Whether the calling thread is in a transaction. */
+    val isInTransaction: Boolean
 
     /** Prefer [transaction]. May be nested: then only the outermost one is real. */
     fun beginTransaction()
@@ -64,6 +80,8 @@ interface SqlDatabase {
      * and `[` in them are ordinary characters.
      */
     fun contains(column: String, words: List<String>): SqlCondition
+
+    override fun close()
 }
 
 /** What to do if a new row breaks a rule of the table, such as UNIQUE. */
@@ -108,6 +126,16 @@ interface SqlRows : AutoCloseable {
 
     override fun close()
 }
+
+/** 0 if there is no value, see [SqlRows.isNull]. */
+fun SqlRows.int(index: Int): Int = long(index).toInt()
+
+fun SqlRows.intOrNull(index: Int): Int? = if (isNull(index)) null else int(index)
+
+fun SqlRows.longOrNull(index: Int): Long? = if (isNull(index)) null else long(index)
+
+/** The index of a column that has to be there. */
+fun SqlRows.column(name: String): Int = columnIndex(name).also { if (it < 0) throw SqlException("no column '$name'") }
 
 interface Transaction {
     /** The block may save what it does. Once, and at its end. */

@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.desktop.db
 
 import java.io.File
 import java.util.concurrent.TimeUnit
+import org.eu.nl.syu.yareader.db.LibrarySchema
 import org.eu.nl.syu.yareader.db.SqlSchema
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -43,6 +44,9 @@ class OldSqliteTest {
 
     @Test
     fun `the schema of the tests can be read`() = OldSqlite.assertCanRead(TestSchema(), folder.root)
+
+    @Test
+    fun `the schema of the library can be read`() = OldSqlite.assertCanRead(LibrarySchema, folder.root)
 
     @Test
     fun `a copy can be read and changed`() {

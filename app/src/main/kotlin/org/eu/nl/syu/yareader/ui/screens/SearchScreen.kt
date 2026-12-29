@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.NumberFormat
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.engine.EngineDocument
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.SearchResultItem
@@ -184,8 +184,8 @@ fun SearchScreen(
 
 @Composable
 fun SearchHistoryList(
-    history: List<DBService.SearchHistoryItem>,
-    onHistoryClick: (DBService.SearchHistoryItem) -> Unit
+    history: List<SearchHistoryItem>,
+    onHistoryClick: (SearchHistoryItem) -> Unit
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(history) { item ->

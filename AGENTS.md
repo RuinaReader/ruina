@@ -144,7 +144,7 @@ Call sites that create `BookInfoRoute` must pass `bookId = bookInfo.id` whenever
 
 - ViewModels extend `AndroidViewModel` for Application context access
 - Use `viewModelScope` for coroutine launching
-- Database access via `DBServiceAccessor`/`DBServiceBinder` callback pattern
+- Database access via `LibraryAccess` (on Android `DBServiceAccessor`), see "Database"
 - Navigation uses Jetpack Navigation Compose with type-safe routes (`@Serializable`)
 
 ### Error Handling
@@ -220,15 +220,25 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 data class MyRoute(val id: Long, val param: String = "")
 ```
 
-### DB Service Access Pattern
+### Database Access Pattern
 
 ```kotlin
-dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-    override fun run(binder: DBServiceBinder) {
-        binder.doOperation(..., callback)
-    }
-})
+val books = dbServiceAccessor.awaitRecentBooks(10)       // in a coroutine, see LibraryCalls.kt
+
+dbServiceAccessor.withLibrary { library ->               // elsewhere
+    library.loadRecentBooks(10) { books -> … }
+}
 ```
+
+## Database
+
+`DBWrapper` (all queries), `LibrarySchema` and `LibraryDatabase` (its queue) are in `:core`. They use `SqlDatabase`: `AndroidDatabase` over the SQLite of the device, `DesktopDatabase` over a bundled one.
+
+- **Only SQL that SQLite 3.8 can read**: no `STRICT`, generated columns or indexes on expressions. Android 6 deletes a database that it can't read.
+- Values are arguments, never a part of the SQL. Searches use `SqlDatabase.contains`.
+- No row may be above 2 MB, Android can't read it again. `CoverSize` keeps covers small.
+- An upgrade adds only what is missing, and lets errors out. Never catch them in `LibrarySchema`.
+- Tests in `app/src/sharedTest` run on a device and on Linux.
 
 ## Sync between devices
 

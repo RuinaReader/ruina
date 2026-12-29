@@ -19,16 +19,19 @@
 package org.eu.nl.syu.yareader.library
 
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import org.eu.nl.syu.yareader.db.AndroidLibraryPlatform
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBOpenHelper
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBWrapper
+import org.eu.nl.syu.yareader.db.SqlDatabase
+import org.eu.nl.syu.yareader.db.openLibraryDatabase
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.FileInfo
@@ -51,7 +54,7 @@ class BookFilesTest {
     private val folder = TestFolder(context)
     private val outside = File(context.cacheDir, "outside")
     private val own = context.getDir("books", Context.MODE_PRIVATE)
-    private lateinit var db: SQLiteDatabase
+    private lateinit var db: SqlDatabase
     private lateinit var books: DBWrapper
 
     @Before
@@ -61,8 +64,8 @@ class BookFilesTest {
         outside.mkdirs()
         own.listFiles()?.forEach { it.delete() }
         context.deleteDatabase(DBOpenHelper.DATABASE_NAME)
-        db = DBOpenHelper(context).writableDatabase
-        books = DBWrapper(db)
+        db = openLibraryDatabase(context)
+        books = DBWrapper(db, AndroidLibraryPlatform)
     }
 
     @After
@@ -98,11 +101,11 @@ class BookFilesTest {
         return books.findBooks(BookInfo().apply { fileInfo.fingerprint = "fingerprint" })!!.single()
     }
 
-    private fun row(): List<String?> = db.rawQuery(
-        "SELECT b.filepath, d.name, b.filename FROM book b LEFT JOIN directory d ON d._id = b.directory", null,
+    private fun row(): List<String?> = db.query(
+        "SELECT b.filepath, d.name, b.filename FROM book b LEFT JOIN directory d ON d._id = b.directory"
     ).use {
-        assertTrue(it.moveToFirst())
-        listOf(it.getString(0), it.getString(1), it.getString(2))
+        assertTrue(it.next())
+        listOf(it.text(0), it.text(1), it.text(2))
     }
 
     private fun state(book: BookInfo) = context.bookStorage.find(book.fileInfo.address!!)
@@ -123,7 +126,7 @@ class BookFilesTest {
             Triple("content://com.example.files/document/12", "content:/com.example.files/document", "12"),
             Triple("restored://0123456789abcdef", null, "book.epub"),
         )) {
-            db.execSQL("DELETE FROM book")
+            db.execute("DELETE FROM book")
             val book = fromLibrary(address, folder, name)
             assertEquals(address, book.fileInfo.pathNameWA)
             val before = row()
@@ -200,7 +203,7 @@ class BookFilesTest {
         folder.write("files/a/book.epub", BYTES)
         folder.write("files/b/book.epub", OTHER_BYTES)
         for (name in listOf("a", "b")) {
-            db.execSQL("DELETE FROM book")
+            db.execute("DELETE FROM book")
             val book = fromLibrary("stream:/files/$name/book.epub", "stream:/files/$name", "book.epub")
             assertEquals(DeleteResult.DONE, delete(book))
         }
@@ -249,7 +252,7 @@ class BookFilesTest {
         assertEquals(DeleteResult.LEFT_ALONE, delete(book))
         assertTrue(pack.exists())
         // Only the archive is looked at, not what is in it
-        db.execSQL("DELETE FROM book")
+        db.execute("DELETE FROM book")
         assertEquals(FileState.FOUND, state(fromLibrary("${pack.path}@/three.fb2", "three.fb2", "three.fb2")))
     }
 
@@ -278,7 +281,7 @@ class BookFilesTest {
     fun missingBooks() {
         fun isMissing() = books.findBooks(BookInfo().apply { fileInfo.fingerprint = "fingerprint" })!!.single().isFileMissing
         fun update(vararg found: String): Int {
-            val all = books.loadBookList(DBService.BooksSorting(), DBService.BookFilters())!!
+            val all = books.loadBookList(BooksSorting(), BookFilters())!!
             return books.recordMissingBooks(findMissingChanges(context.bookStorage, all, found.mapTo(HashSet(), BookAddress::inLibrary)))
         }
         val file = File(outside, "book.epub").apply { writeBytes(BYTES) }
@@ -296,18 +299,18 @@ class BookFilesTest {
         assertEquals(1, update("files/book.epub"))
         assertFalse(isMissing())
 
-        db.execSQL("DELETE FROM book")
+        db.execute("DELETE FROM book")
         fromLibrary("/stream:/files/book.epub", "stream:/files", "book.epub")
         assertEquals(1, update())
         assertEquals(1, update("files/book.epub"))
         assertFalse(isMissing())
 
-        db.execSQL("DELETE FROM book")
+        db.execute("DELETE FROM book")
         fromLibrary("stream:/files/pack.zip@/one.fb2", "", "one.fb2")
         assertEquals(0, update("files/pack.zip"))
         assertFalse(isMissing())
 
-        db.execSQL("DELETE FROM book")
+        db.execute("DELETE FROM book")
         fromLibrary(file.path, outside.path, "book.epub")
         assertEquals(0, update())
         file.delete()

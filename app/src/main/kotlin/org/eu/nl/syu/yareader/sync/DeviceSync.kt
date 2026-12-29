@@ -41,15 +41,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import org.eu.nl.syu.yareader.backup.ReadingInfoBackup
+import org.eu.nl.syu.yareader.backup.ReadingHistoryEntry
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.DatabaseStartupResult
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
-import org.eu.nl.syu.yareader.db.awaitDatabaseReady
 import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
 import org.eu.nl.syu.yareader.db.awaitLoadSeriesIcons
@@ -428,7 +428,7 @@ object DeviceSync {
 
         val sessions = database.awaitGlobalReadingHistory().groupBy { it.bookId }
         val icons = database.awaitLoadSeriesIcons()
-        val bookList = database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+        val bookList = database.awaitBookList(BooksSorting(), BookFilters())
         val known = HashMap(before.books)
         val records = HashMap(before.records)
         val iconExchange = SeriesIconExchange(database, store, files, before.device, ::isLibraryHeld)
@@ -441,7 +441,7 @@ object DeviceSync {
             iconExchange.writePictures(iconMemory)
         }
         val questions = ArrayList<Question>()
-        val newSessions = ArrayList<ReadingInfoBackup.ReadingHistoryEntry>()
+        val newSessions = ArrayList<ReadingHistoryEntry>()
         var arrival: Arrival? = null
         var changed = 0
         val now = System.currentTimeMillis()
@@ -550,7 +550,7 @@ object DeviceSync {
                 if (duration == BookState.DELETED) {
                     if (here != null) for (id in ids) database.awaitDeleteReadingSessionsByBookAndDay(id, start, start + 1)
                 } else if (here == null) {
-                    newSessions.add(ReadingInfoBackup.ReadingHistoryEntry(fingerprint, start, duration))
+                    newSessions.add(ReadingHistoryEntry(fingerprint, start, duration))
                 }
             }
             known[fingerprint] = merged
@@ -566,7 +566,7 @@ object DeviceSync {
             if (changed > 0) {
                 // The books may belong to other series now
                 val iconsNow = database.awaitLoadSeriesIcons()
-                booksNow = database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+                booksNow = database.awaitBookList(BooksSorting(), BookFilters())
                 if (iconsNow != null && booksNow.isNotEmpty())
                     iconMemory = iconExchange.look(iconMemory, SeriesIconExchange.seriesOf(bookList), iconsNow, booksNow, now)
             }

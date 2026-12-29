@@ -24,7 +24,8 @@ import java.io.IOException
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
@@ -145,7 +146,7 @@ class SyncFolderImporter(
     }
 
     private suspend fun updateMissingBooks(storage: BookStorage, found: Set<BookAddress>): Int {
-        val books = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+        val books = dbServiceAccessor.awaitBookList(BooksSorting(), BookFilters())
         return dbServiceAccessor.awaitRecordMissingBooks(findMissingChanges(storage, books, found))
     }
 

@@ -105,9 +105,8 @@ import org.eu.nl.syu.yareader.settings.PageAnimationType
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SRProperties
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.LibraryDatabase
 import org.eu.nl.syu.yareader.db.awaitFindBooks
 import org.eu.nl.syu.yareader.db.awaitLoadBookInfo
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
@@ -1875,21 +1874,17 @@ class ReaderView : SurfaceView, Recyclable {
     private fun saveLoaded(startPos: String?) = BackgroundThread.postBackground {
         val infoToSave = mBookInfo?.let { BookInfo(it) } ?: return@postBackground
         infoToSave.updateAccess()
-        dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                if (isIncognitoMode()) return
-                if (null != infoToSave.id) {
-                    binder.saveBookInfo(infoToSave)
-                } else {
-                    binder.saveBookInfo(infoToSave, object : DBService.BooleanResultCallback {
-                        override fun onResult(result: Boolean) {
-                            if (result) adoptStoredBookInfo(binder, infoToSave, null == startPos)
-                        }
-                    })
+        dbServiceAcc?.withLibrary { binder ->
+            if (isIncognitoMode()) return@withLibrary
+            if (null != infoToSave.id) {
+                binder.saveBookInfo(infoToSave)
+            } else {
+                binder.saveBookInfo(infoToSave) { result ->
+                    if (result) adoptStoredBookInfo(binder, infoToSave, null == startPos)
                 }
-                infoToSave.fileInfo.pathNameWA?.let { binder.setCurrentBook(it, Utils.timeStamp()) }
             }
-        })
+            infoToSave.fileInfo.pathNameWA?.let { binder.setCurrentBook(it, Utils.timeStamp()) }
+        }
     }
 
     private fun showLoadingFailed(address: BookAddress) {
@@ -1914,37 +1909,35 @@ class ReaderView : SurfaceView, Recyclable {
      * @param restoreStoredPosition go to the stored position, if this book is already known under another path
      */
     private fun adoptStoredBookInfo(
-        binder: DBServiceBinder,
+        binder: LibraryDatabase,
         savedInfo: BookInfo,
         restoreStoredPosition: Boolean
     ) {
-        binder.findBooks(savedInfo, object : DBService.BookSearchCallback {
-            override fun onBooksFound(books: Collection<BookInfo>?) {
-                val path = savedInfo.fileInfo.pathNameWA
-                val stored = books?.firstOrNull { it.fileInfo.pathNameWA == path } ?: return
-                val current = mBookInfo ?: return
-                if (null != current.id || current.fileInfo.pathNameWA != path)
-                    return // already done, or another book is open now
-                current.id = stored.id
-                // The library may have known the file under another path, with a title or series that was edited there
-                current.copyDetailsFrom(stored)
-                for (i in 0 until stored.bookmarkCount)
-                    current.addBookmark(Bookmark(stored.getBookmark(i)))
-                val position = stored.lastPosition
-                BackgroundThread.postBackground {
-                    showBookDetails(current)
-                    if (stored.bookmarkCount > 0) {
-                        mDoc.setBookmarks(current)
-                        invalidateImageCache()
-                        asyncDrawPage()
-                    }
-                    if (restoreStoredPosition && null != position) {
-                        current.setLastPosition(Bookmark(position))
-                        restorePositionBackground(position.startPos)
-                    }
+        binder.findBooks(savedInfo) { books ->
+            val path = savedInfo.fileInfo.pathNameWA
+            val stored = books?.firstOrNull { it.fileInfo.pathNameWA == path } ?: return@findBooks
+            val current = mBookInfo ?: return@findBooks
+            if (null != current.id || current.fileInfo.pathNameWA != path)
+                return@findBooks // already done, or another book is open now
+            current.id = stored.id
+            // The library may have known the file under another path, with a title or series that was edited there
+            current.copyDetailsFrom(stored)
+            for (i in 0 until stored.bookmarkCount)
+                current.addBookmark(Bookmark(stored.getBookmark(i)))
+            val position = stored.lastPosition
+            BackgroundThread.postBackground {
+                showBookDetails(current)
+                if (stored.bookmarkCount > 0) {
+                    mDoc.setBookmarks(current)
+                    invalidateImageCache()
+                    asyncDrawPage()
+                }
+                if (restoreStoredPosition && null != position) {
+                    current.setLastPosition(Bookmark(position))
+                    restorePositionBackground(position.startPos)
                 }
             }
-        })
+        }
     }
 
     private fun showProgress(position: Int, titleResource: Int) {
@@ -3105,13 +3098,11 @@ class ReaderView : SurfaceView, Recyclable {
                         "readingTime=${bi.lastPosition?.readingTime}"
                 )
                 bi.updateAccess()
-                dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                    override fun run(binder: DBServiceBinder) {
-                        if (!isIncognitoMode()) {
-                            binder.saveBookInfo(bi)
-                        }
+                dbServiceAcc?.withLibrary { binder ->
+                    if (!isIncognitoMode()) {
+                        binder.saveBookInfo(bi)
                     }
-                })
+                }
             }
         }
     }
@@ -4719,12 +4710,10 @@ class ReaderView : SurfaceView, Recyclable {
             mBookInfo?.let {
                 if (mLastSavedBookmark?.isSamePlaceAs(bmk) != true) {
                     it.setLastPosition(bmk)
-                    dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                        override fun run(binder: DBServiceBinder) {
-                            binder.saveBookInfo(it)
-                            mLastSavedBookmark = bmk
-                        }
-                    })
+                    dbServiceAcc?.withLibrary { binder ->
+                        binder.saveBookInfo(it)
+                        mLastSavedBookmark = bmk
+                    }
                 }
             }
         }
@@ -5250,11 +5239,9 @@ class ReaderView : SurfaceView, Recyclable {
                 startTime = realStartTime,
                 duration = duration
             )
-            dbServiceAcc?.runWithService(object : DBServiceAccessor.Callback {
-                override fun run(binder: DBServiceBinder) {
-                    binder.saveReadingSession(session)
-                }
-            })
+            dbServiceAcc?.withLibrary { binder ->
+                binder.saveReadingSession(session)
+            }
         }
     }
 

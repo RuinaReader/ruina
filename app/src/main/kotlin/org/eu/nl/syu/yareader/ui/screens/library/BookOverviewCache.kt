@@ -20,7 +20,6 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.util.LruCache
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.db.OverviewCacheRecord
 import org.eu.nl.syu.yareader.db.OverviewCacheTypes
 import org.eu.nl.syu.yareader.db.awaitClearOverviewCacheByType
@@ -49,21 +48,17 @@ internal object BookOverviewCache {
         if (chapters.isEmpty() || memoryCache.get(key(bookInfo)) == chapters) return
         memoryCache.put(key(bookInfo), chapters)
         val record = encode(bookInfo, chapters)
-        accessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.saveOverviewCacheRecord(record, null)
-            }
-        })
+        accessor.withLibrary { binder ->
+            binder.saveOverviewCacheRecord(record, null)
+        }
     }
 
     /** For a book that has been deleted. */
     fun forget(accessor: DBServiceAccessor, bookInfo: BookInfo) {
         memoryCache.remove(key(bookInfo))
-        accessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.clearOverviewCacheByPathKey(pathKey(bookInfo))
-            }
-        })
+        accessor.withLibrary { binder ->
+            binder.clearOverviewCacheByPathKey(pathKey(bookInfo))
+        }
     }
 
     /** Covers and colours of book pages used to be kept here as well; they are not needed any more. */

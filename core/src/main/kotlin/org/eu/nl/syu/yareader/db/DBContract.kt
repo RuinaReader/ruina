@@ -25,13 +25,14 @@
 
 package org.eu.nl.syu.yareader.db
 
-import android.provider.BaseColumns
-
 object DBContract {
+    /** The number of a row, in most tables. */
+    const val ID = "_id"
+
     /**
      * List of authors
      */
-    object AuthorTable : BaseColumns {
+    object AuthorTable {
         const val TABLE_NAME = "author"
 
         // Author name. First name, Last Name, etc.
@@ -39,7 +40,7 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "$COLUMN_NAME_NAME VARCHAR NOT NULL UNIQUE" +
                     ")"
         private const val SQL_CREATE_NAME_INDEX =
@@ -47,7 +48,7 @@ object DBContract {
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_NAME_INDEX)
 
         const val SQL_QUERY_ALL = "SELECT " +
-                "  ${BaseColumns._ID}" +
+                "  $ID" +
                 ", $COLUMN_NAME_NAME" +
                 " FROM $TABLE_NAME"
     }
@@ -55,7 +56,7 @@ object DBContract {
     /**
      * File system directories
      */
-    object DirectoryTable : BaseColumns {
+    object DirectoryTable {
         const val TABLE_NAME = "directory"
 
         // Full path to folder
@@ -63,7 +64,7 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "$COLUMN_NAME_NAME VARCHAR NOT NULL UNIQUE" +
                     ")"
         private const val SQL_CREATE_NAME_INDEX =
@@ -71,7 +72,7 @@ object DBContract {
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_NAME_INDEX)
 
         const val SQL_QUERY_ALL = "SELECT " +
-                "  ${BaseColumns._ID}" +
+                "  $ID" +
                 ", $COLUMN_NAME_NAME" +
                 " FROM $TABLE_NAME"
     }
@@ -79,7 +80,7 @@ object DBContract {
     /**
      * List of book series
      */
-    object SeriesTable : BaseColumns {
+    object SeriesTable {
         const val TABLE_NAME = "series"
 
         // Series name
@@ -87,7 +88,7 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "$COLUMN_NAME_NAME VARCHAR NOT NULL UNIQUE" +
                     ")"
         private const val SQL_CREATE_NAME_INDEX =
@@ -95,7 +96,7 @@ object DBContract {
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_NAME_INDEX)
 
         const val SQL_QUERY_ALL = "SELECT " +
-                "  ${BaseColumns._ID}" +
+                "  $ID" +
                 ", $COLUMN_NAME_NAME" +
                 " FROM $TABLE_NAME"
     }
@@ -122,8 +123,8 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "$COLUMN_NAME_SERIES INTEGER PRIMARY KEY NOT NULL REFERENCES ${SeriesTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE, " +
-                    "$COLUMN_NAME_BOOK INTEGER REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE, " +
+                    "$COLUMN_NAME_SERIES INTEGER PRIMARY KEY NOT NULL REFERENCES ${SeriesTable.TABLE_NAME}($ID) ON DELETE CASCADE, " +
+                    "$COLUMN_NAME_BOOK INTEGER REFERENCES ${BookTable.TABLE_NAME}($ID) ON DELETE CASCADE, " +
                     "$COLUMN_NAME_PICTURE BLOB, " +
                     "$COLUMN_NAME_CHANGED INTEGER NOT NULL" +
                     ")"
@@ -135,7 +136,7 @@ object DBContract {
     /**
      * List of keywords
      */
-    object KeywordTable : BaseColumns {
+    object KeywordTable {
         const val TABLE_NAME = "keyword"
 
         // Author name. First name, Last Name, etc.
@@ -143,7 +144,7 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "$COLUMN_NAME_NAME VARCHAR NOT NULL UNIQUE" +
                     ")"
         private const val SQL_CREATE_NAME_INDEX =
@@ -151,7 +152,7 @@ object DBContract {
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_NAME_INDEX)
 
         const val SQL_QUERY_ALL = "SELECT " +
-                "  ${BaseColumns._ID}" +
+                "  $ID" +
                 ", $COLUMN_NAME_NAME" +
                 " FROM $TABLE_NAME"
     }
@@ -159,7 +160,7 @@ object DBContract {
     /**
      * List of unsupported genres
      */
-    object UnsupportedGenreTable : BaseColumns {
+    object UnsupportedGenreTable {
         const val TABLE_NAME = "unsupported_genre"
 
         // Unsupported genre code
@@ -167,7 +168,7 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "$COLUMN_NAME_CODE VARCHAR NOT NULL UNIQUE" +
                     ")"
         private const val SQL_CREATE_NAME_INDEX =
@@ -175,7 +176,7 @@ object DBContract {
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_NAME_INDEX)
 
         const val SQL_QUERY_ALL = "SELECT " +
-                "  ${BaseColumns._ID}" +
+                "  $ID" +
                 ", $COLUMN_NAME_CODE" +
                 " FROM $TABLE_NAME"
     }
@@ -183,7 +184,7 @@ object DBContract {
     /**
      * List of books
      */
-    object BookTable : BaseColumns {
+    object BookTable {
         const val TABLE_NAME = "book"
 
         // Full path to the book file (if this file is inside an archive, then the path to the archive is added to the beginning of this path).
@@ -256,12 +257,12 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "$COLUMN_NAME_FILEPATH VARCHAR NOT NULL UNIQUE, " +
-                    "$COLUMN_NAME_DIRECTORY INTEGER REFERENCES ${DirectoryTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_DIRECTORY INTEGER REFERENCES ${DirectoryTable.TABLE_NAME}($ID), " +
                     "$COLUMN_NAME_FILENAME VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_TITLE VARCHAR, " +
-                    "$COLUMN_NAME_SERIES INTEGER REFERENCES ${SeriesTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_SERIES INTEGER REFERENCES ${SeriesTable.TABLE_NAME}($ID), " +
                     "$COLUMN_NAME_SERIES_NUMBER INTEGER, " +
                     "$COLUMN_NAME_FORMAT INTEGER NOT NULL, " +
                     "$COLUMN_NAME_FILESIZE INTEGER NOT NULL, " +
@@ -287,7 +288,7 @@ object DBContract {
             "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_FILENAME}_idx ON $TABLE_NAME($COLUMN_NAME_FILENAME)"
         private const val SQL_CREATE_TITLE_INDEX =
             "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_TITLE}_idx ON $TABLE_NAME($COLUMN_NAME_TITLE)"
-        private const val SQL_CREATE_FINGERPRINT_INDEX =
+        const val SQL_CREATE_FINGERPRINT_INDEX =
             "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_FINGERPRINT}_idx ON $TABLE_NAME($COLUMN_NAME_FINGERPRINT)"
         val SQL_CREATE = arrayOf(
             SQL_CREATE_TABLE,
@@ -299,7 +300,7 @@ object DBContract {
 
         // query all fields except cover image data
         const val SQL_QUERY_ALL = "SELECT" +
-                "  $TABLE_NAME.${BaseColumns._ID}" +
+                "  $TABLE_NAME.$ID" +
                 ", $COLUMN_NAME_FILEPATH" +
                 ", ${DirectoryTable.TABLE_NAME}.${DirectoryTable.COLUMN_NAME_NAME} as path" +
                 ", $COLUMN_NAME_FILENAME" +
@@ -307,24 +308,24 @@ object DBContract {
                 ", (SELECT GROUP_CONCAT(${AuthorTable.TABLE_NAME}.${AuthorTable.COLUMN_NAME_NAME},'|')" +
                 "    FROM ${AuthorTable.TABLE_NAME}" +
                 "    JOIN ${BookAuthorTable.TABLE_NAME} ON" +
-                "         ${AuthorTable.TABLE_NAME}.${BaseColumns._ID}=${BookAuthorTable.TABLE_NAME}.${BookAuthorTable.COLUMN_NAME_AUTHOR}" +
-                "    WHERE ${BookAuthorTable.TABLE_NAME}.${BookAuthorTable.COLUMN_NAME_BOOK}=$TABLE_NAME.${BaseColumns._ID})" +
+                "         ${AuthorTable.TABLE_NAME}.$ID=${BookAuthorTable.TABLE_NAME}.${BookAuthorTable.COLUMN_NAME_AUTHOR}" +
+                "    WHERE ${BookAuthorTable.TABLE_NAME}.${BookAuthorTable.COLUMN_NAME_BOOK}=$TABLE_NAME.$ID)" +
                 "  as authors" +
                 ", (SELECT GROUP_CONCAT(${KeywordTable.TABLE_NAME}.${KeywordTable.COLUMN_NAME_NAME},'|')" +
                 "    FROM ${KeywordTable.TABLE_NAME}" +
                 "    JOIN ${BookKeywordTable.TABLE_NAME} ON" +
-                "         ${KeywordTable.TABLE_NAME}.${BaseColumns._ID}=${BookKeywordTable.TABLE_NAME}.${BookKeywordTable.COLUMN_NAME_KEYWORD}" +
-                "    WHERE ${BookKeywordTable.TABLE_NAME}.${BookKeywordTable.COLUMN_NAME_BOOK}=$TABLE_NAME.${BaseColumns._ID})" +
+                "         ${KeywordTable.TABLE_NAME}.$ID=${BookKeywordTable.TABLE_NAME}.${BookKeywordTable.COLUMN_NAME_KEYWORD}" +
+                "    WHERE ${BookKeywordTable.TABLE_NAME}.${BookKeywordTable.COLUMN_NAME_BOOK}=$TABLE_NAME.$ID)" +
                 "  as keywords" +
                 ", (SELECT GROUP_CONCAT(${BookGenreTable.TABLE_NAME}.${BookGenreTable.COLUMN_NAME_GENRE},'|')" +
                 "    FROM ${BookGenreTable.TABLE_NAME}" +
-                "    WHERE ${BookGenreTable.TABLE_NAME}.${BookGenreTable.COLUMN_NAME_BOOK}=$TABLE_NAME.${BaseColumns._ID})" +
+                "    WHERE ${BookGenreTable.TABLE_NAME}.${BookGenreTable.COLUMN_NAME_BOOK}=$TABLE_NAME.$ID)" +
                 "  as genres" +
                 ", (SELECT GROUP_CONCAT(${UnsupportedGenreTable.TABLE_NAME}.${UnsupportedGenreTable.COLUMN_NAME_CODE},'|')" +
                 "    FROM ${UnsupportedGenreTable.TABLE_NAME}" +
                 "    JOIN ${BookUnsupportedGenreTable.TABLE_NAME} ON" +
-                "         ${UnsupportedGenreTable.TABLE_NAME}.${BaseColumns._ID}=${BookUnsupportedGenreTable.TABLE_NAME}.${BookUnsupportedGenreTable.COLUMN_NAME_UNSUPPORTED_GENRE}" +
-                "    WHERE ${BookUnsupportedGenreTable.TABLE_NAME}.${BookUnsupportedGenreTable.COLUMN_NAME_BOOK}=$TABLE_NAME.${BaseColumns._ID})" +
+                "         ${UnsupportedGenreTable.TABLE_NAME}.$ID=${BookUnsupportedGenreTable.TABLE_NAME}.${BookUnsupportedGenreTable.COLUMN_NAME_UNSUPPORTED_GENRE}" +
+                "    WHERE ${BookUnsupportedGenreTable.TABLE_NAME}.${BookUnsupportedGenreTable.COLUMN_NAME_BOOK}=$TABLE_NAME.$ID)" +
                 "  as un_genres" +
                 ", ${SeriesTable.TABLE_NAME}.${SeriesTable.COLUMN_NAME_NAME} as series_name" +
                 ", $COLUMN_NAME_SERIES_NUMBER" +
@@ -346,30 +347,15 @@ object DBContract {
                 ", $COLUMN_NAME_EXTRA" +
                 ", $COLUMN_NAME_ENCRYPTION" +
                 " FROM $TABLE_NAME" +
-                " LEFT JOIN ${SeriesTable.TABLE_NAME} ON ${SeriesTable.TABLE_NAME}.${BaseColumns._ID}=$TABLE_NAME.$COLUMN_NAME_SERIES" +
-                " LEFT JOIN ${DirectoryTable.TABLE_NAME} ON ${DirectoryTable.TABLE_NAME}.${BaseColumns._ID}=$TABLE_NAME.$COLUMN_NAME_DIRECTORY"
+                " LEFT JOIN ${SeriesTable.TABLE_NAME} ON ${SeriesTable.TABLE_NAME}.$ID=$TABLE_NAME.$COLUMN_NAME_SERIES" +
+                " LEFT JOIN ${DirectoryTable.TABLE_NAME} ON ${DirectoryTable.TABLE_NAME}.$ID=$TABLE_NAME.$COLUMN_NAME_DIRECTORY"
 
-        // Queries to upgrade database from version 1 to 2
-        val SQL_QUERY_UPGRADE_VER_1_to_2 = arrayOf(
-            "ALTER TABLE $TABLE_NAME ADD COLUMN $COLUMN_NAME_STATUS INTEGER DEFAULT 0",
-            "ALTER TABLE $TABLE_NAME ADD COLUMN $COLUMN_NAME_RATING INTEGER DEFAULT 0"
-        )
-
-        // Queries to upgrade database from version 5 to 6
-        val SQL_QUERY_UPGRADE_VER_5_to_6 = arrayOf(
-            "ALTER TABLE $TABLE_NAME ADD COLUMN $COLUMN_NAME_PACKSIZE INTEGER"
-        )
-
-        // Queries to upgrade database from version 7 to 8
-        val SQL_QUERY_UPGRADE_VER_7_to_8 = arrayOf(
-            "ALTER TABLE $TABLE_NAME ADD COLUMN $COLUMN_NAME_EXTRA BLOB"
-        )
     }
 
     /**
      * Table of links between authors and books
      */
-    object BookAuthorTable : BaseColumns {
+    object BookAuthorTable {
         const val TABLE_NAME = "book_author"
 
         // Foreign key to the book
@@ -380,8 +366,8 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}), " +
-                    "$COLUMN_NAME_AUTHOR INTEGER NOT NULL  REFERENCES ${AuthorTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}($ID), " +
+                    "$COLUMN_NAME_AUTHOR INTEGER NOT NULL  REFERENCES ${AuthorTable.TABLE_NAME}($ID), " +
                     "UNIQUE ($COLUMN_NAME_BOOK, $COLUMN_NAME_AUTHOR)" +
                     ")"
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE)
@@ -390,7 +376,7 @@ object DBContract {
     /**
      * Table of links between keywords and books
      */
-    object BookKeywordTable : BaseColumns {
+    object BookKeywordTable {
         const val TABLE_NAME = "book_keyword"
 
         // Foreign key to the book
@@ -401,8 +387,8 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}), " +
-                    "$COLUMN_NAME_KEYWORD INTEGER NOT NULL  REFERENCES ${KeywordTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}($ID), " +
+                    "$COLUMN_NAME_KEYWORD INTEGER NOT NULL  REFERENCES ${KeywordTable.TABLE_NAME}($ID), " +
                     "UNIQUE ($COLUMN_NAME_BOOK, $COLUMN_NAME_KEYWORD)" +
                     ")"
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE)
@@ -411,7 +397,7 @@ object DBContract {
     /**
      * Table of links between genres and books
      */
-    object BookGenreTable : BaseColumns {
+    object BookGenreTable {
         const val TABLE_NAME = "book_genre"
 
         // Foreign key to the book
@@ -422,7 +408,7 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}($ID), " +
                     "$COLUMN_NAME_GENRE INTEGER NOT NULL, " +
                     "UNIQUE ($COLUMN_NAME_BOOK, $COLUMN_NAME_GENRE)" +
                     ")"
@@ -432,7 +418,7 @@ object DBContract {
     /**
      * Table of links between unsupported genres and books
      */
-    object BookUnsupportedGenreTable : BaseColumns {
+    object BookUnsupportedGenreTable {
         const val TABLE_NAME = "book_unsupported_genre"
 
         // Foreign key to the book
@@ -443,8 +429,8 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}), " +
-                    "$COLUMN_NAME_UNSUPPORTED_GENRE INTEGER NOT NULL  REFERENCES ${UnsupportedGenreTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}($ID), " +
+                    "$COLUMN_NAME_UNSUPPORTED_GENRE INTEGER NOT NULL  REFERENCES ${UnsupportedGenreTable.TABLE_NAME}($ID), " +
                     "UNIQUE ($COLUMN_NAME_BOOK, $COLUMN_NAME_UNSUPPORTED_GENRE)" +
                     ")"
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE)
@@ -453,7 +439,7 @@ object DBContract {
     /**
      * List of bookmark for each book
      */
-    object BookmarkTable : BaseColumns {
+    object BookmarkTable {
         const val TABLE_NAME = "bookmark"
 
         // The foreign key to the book this bookmark is for
@@ -491,8 +477,8 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
-                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$COLUMN_NAME_BOOK INTEGER NOT NULL REFERENCES ${BookTable.TABLE_NAME}($ID), " +
                     "$COLUMN_NAME_TYPE INTEGER NOT NULL, " +
                     "$COLUMN_NAME_PERCENT INTEGER, " +
                     "$COLUMN_NAME_TIME_STAMP INTEGER, " +
@@ -507,7 +493,7 @@ object DBContract {
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE)
 
         const val SQL_QUERY_ALL = "SELECT " +
-                "  ${BaseColumns._ID}" +
+                "  $ID" +
                 ", $COLUMN_NAME_BOOK" +
                 ", $COLUMN_NAME_TYPE" +
                 ", $COLUMN_NAME_PERCENT" +
@@ -525,7 +511,7 @@ object DBContract {
     /**
      * Table of book covers
      */
-    object BookCoverTable : BaseColumns {
+    object BookCoverTable {
         const val TABLE_NAME = "book_cover"
 
         // Foreign key to the book
@@ -536,7 +522,7 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "$COLUMN_NAME_BOOK INTEGER NOT NULL UNIQUE REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_BOOK INTEGER NOT NULL UNIQUE REFERENCES ${BookTable.TABLE_NAME}($ID), " +
                     "$COLUMN_NAME_COVER_DATA BLOB" +
                     ")"
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE)
@@ -608,7 +594,7 @@ object DBContract {
     /**
      * Book search history table
      */
-    object BookSearchHistoryTable : BaseColumns {
+    object BookSearchHistoryTable {
         const val TABLE_NAME = "book_search_history"
 
         // Timestamp for adding a search query
@@ -635,7 +621,7 @@ object DBContract {
     /**
      * Text search history table (in any book)
      */
-    object TextSearchHistoryTable : BaseColumns {
+    object TextSearchHistoryTable {
         const val TABLE_NAME = "text_search_history"
 
         // Timestamp for adding a search query
@@ -672,7 +658,7 @@ object DBContract {
     /**
      * Definition lookup history table
      */
-    object DefinitionHistoryTable : BaseColumns {
+    object DefinitionHistoryTable {
         const val TABLE_NAME = "definition_history"
 
         const val COLUMN_NAME_TIMESTAMP = "timestamp"
@@ -696,7 +682,7 @@ object DBContract {
     /**
      * Currently reading book
      */
-    object CurrentBookTable : BaseColumns {
+    object CurrentBookTable {
         const val TABLE_NAME = "current_book"
 
         // Full path to the book file (if this file is inside an archive, then the path to the archive is added to the beginning of this path).
@@ -723,7 +709,7 @@ object DBContract {
     /**
      * Reading sessions history
      */
-    object ReadingSessionTable : BaseColumns {
+    object ReadingSessionTable {
         const val TABLE_NAME = "reading_session"
 
         // Foreign key to the book
@@ -737,25 +723,25 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "$COLUMN_NAME_BOOK_ID INTEGER NOT NULL, " +
                     "$COLUMN_NAME_START_TIME INTEGER NOT NULL, " +
                     "$COLUMN_NAME_DURATION INTEGER NOT NULL, " +
-                    "FOREIGN KEY ($COLUMN_NAME_BOOK_ID) REFERENCES ${BookTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE" +
+                    "FOREIGN KEY ($COLUMN_NAME_BOOK_ID) REFERENCES ${BookTable.TABLE_NAME}($ID) ON DELETE CASCADE" +
                     ")"
         private const val SQL_CREATE_BOOK_INDEX =
             "CREATE INDEX IF NOT EXISTS ${TABLE_NAME}_${COLUMN_NAME_BOOK_ID}_idx ON $TABLE_NAME($COLUMN_NAME_BOOK_ID)"
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_BOOK_INDEX)
 
         const val SQL_QUERY_ALL = "SELECT " +
-                "  ${BaseColumns._ID}" +
+                "  $ID" +
                 ", $COLUMN_NAME_BOOK_ID" +
                 ", $COLUMN_NAME_START_TIME" +
                 ", $COLUMN_NAME_DURATION" +
                 " FROM $TABLE_NAME"
     }
 
-    object AudioSeriesTable : BaseColumns {
+    object AudioSeriesTable {
         const val TABLE_NAME = "audio_series"
 
         const val COLUMN_NAME_ROOT_PATH = "root_path"
@@ -766,7 +752,7 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "$COLUMN_NAME_ROOT_PATH VARCHAR NOT NULL UNIQUE, " +
                     "$COLUMN_NAME_NAME VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_DISPLAY_NAME VARCHAR, " +
@@ -778,7 +764,7 @@ object DBContract {
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_ROOT_INDEX)
     }
 
-    object AudiobookTable : BaseColumns {
+    object AudiobookTable {
         const val TABLE_NAME = "audiobook"
 
         const val COLUMN_NAME_FOLDER_PATH = "folder_path"
@@ -799,7 +785,7 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "$COLUMN_NAME_FOLDER_PATH VARCHAR NOT NULL UNIQUE, " +
                     "$COLUMN_NAME_FOLDER_NAME VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_TITLE VARCHAR NOT NULL, " +
@@ -808,7 +794,7 @@ object DBContract {
                     "$COLUMN_NAME_SCANNER_TITLE VARCHAR, " +
                     "$COLUMN_NAME_SCANNER_DESCRIPTION TEXT, " +
                     "$COLUMN_NAME_SCANNER_COVER_URI VARCHAR, " +
-                    "$COLUMN_NAME_SERIES INTEGER REFERENCES ${AudioSeriesTable.TABLE_NAME}(${BaseColumns._ID}), " +
+                    "$COLUMN_NAME_SERIES INTEGER REFERENCES ${AudioSeriesTable.TABLE_NAME}($ID), " +
                     "$COLUMN_NAME_ARTIST VARCHAR, " +
                     "$COLUMN_NAME_SCANNER_ARTIST VARCHAR, " +
                     "$COLUMN_NAME_ALBUM VARCHAR, " +
@@ -823,7 +809,7 @@ object DBContract {
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_FOLDER_INDEX, SQL_CREATE_SERIES_INDEX)
     }
 
-    object AudioChapterTable : BaseColumns {
+    object AudioChapterTable {
         const val TABLE_NAME = "audio_chapter"
 
         const val COLUMN_NAME_AUDIOBOOK = "audiobook"
@@ -838,8 +824,8 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
-                    "$COLUMN_NAME_AUDIOBOOK INTEGER NOT NULL REFERENCES ${AudiobookTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$COLUMN_NAME_AUDIOBOOK INTEGER NOT NULL REFERENCES ${AudiobookTable.TABLE_NAME}($ID) ON DELETE CASCADE, " +
                     "$COLUMN_NAME_TITLE VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_FILE_NAME VARCHAR NOT NULL, " +
                     "$COLUMN_NAME_URI VARCHAR NOT NULL, " +
@@ -855,7 +841,7 @@ object DBContract {
         val SQL_CREATE = arrayOf(SQL_CREATE_TABLE, SQL_CREATE_AUDIOBOOK_INDEX)
     }
 
-    object AudiobookProgressTable : BaseColumns {
+    object AudiobookProgressTable {
         const val TABLE_NAME = "audio_progress"
 
         const val COLUMN_NAME_AUDIOBOOK = "audiobook"
@@ -865,8 +851,8 @@ object DBContract {
 
         private const val SQL_CREATE_TABLE =
             "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +
-                    "${BaseColumns._ID} INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
-                    "$COLUMN_NAME_AUDIOBOOK INTEGER NOT NULL UNIQUE REFERENCES ${AudiobookTable.TABLE_NAME}(${BaseColumns._ID}) ON DELETE CASCADE, " +
+                    "$ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "$COLUMN_NAME_AUDIOBOOK INTEGER NOT NULL UNIQUE REFERENCES ${AudiobookTable.TABLE_NAME}($ID) ON DELETE CASCADE, " +
                     "$COLUMN_NAME_CHAPTER_INDEX INTEGER NOT NULL DEFAULT 0, " +
                     "$COLUMN_NAME_POSITION_MS INTEGER NOT NULL DEFAULT 0, " +
                     "$COLUMN_NAME_UPDATED_AT INTEGER NOT NULL DEFAULT 0" +

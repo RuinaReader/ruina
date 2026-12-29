@@ -46,8 +46,8 @@ import kotlinx.coroutines.withContext
 import org.eu.nl.syu.genrescollection.GenreRecord
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.Handbook
+import org.eu.nl.syu.yareader.db.UNSUPPORTED_GENRE_ID_BASE
 import org.eu.nl.syu.yareader.ui.components.SearchField
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
@@ -89,7 +89,7 @@ fun buildGenreBrowserSections(
         }
     }
 
-    val unsupportedBase = DBService.UnsupportedGenreIdBase
+    val unsupportedBase = UNSUPPORTED_GENRE_ID_BASE
     val filteredUnsupported = unsupportedGenres
         .asSequence()
         .sortedBy { it.name.lowercase(Locale.getDefault()) }

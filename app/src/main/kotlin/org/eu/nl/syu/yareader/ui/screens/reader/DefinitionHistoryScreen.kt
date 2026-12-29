@@ -48,7 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.theme.Literata
@@ -56,10 +56,10 @@ import org.eu.nl.syu.yareader.ui.theme.Literata
 /** The words that were looked up, the last one first. */
 @Composable
 fun DefinitionHistoryScreen(
-    history: List<DBService.SearchHistoryItem>,
+    history: List<SearchHistoryItem>,
     onBack: () -> Unit,
-    onHistoryClick: (DBService.SearchHistoryItem) -> Unit,
-    onRemoveItem: (DBService.SearchHistoryItem) -> Unit,
+    onHistoryClick: (SearchHistoryItem) -> Unit,
+    onRemoveItem: (SearchHistoryItem) -> Unit,
     onClearAll: () -> Unit
 ) {
     var isClearing by remember { mutableStateOf(false) }

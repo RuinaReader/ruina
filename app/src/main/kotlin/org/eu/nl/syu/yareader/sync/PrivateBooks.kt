@@ -19,7 +19,8 @@ package org.eu.nl.syu.yareader.sync
 
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
@@ -53,7 +54,7 @@ internal object PrivateBooks {
      * @param onMoved from one address to the other, before the original is deleted
      */
     suspend fun move(storage: BookStorage, database: DBServiceAccessor, isOpen: (BookInfo) -> Boolean, onMoved: (BookAddress, BookAddress) -> Unit) {
-        val books = database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters()).filter { book -> book.fileInfo.address?.let(storage::isOwn) == true }
+        val books = database.awaitBookList(BooksSorting(), BookFilters()).filter { book -> book.fileInfo.address?.let(storage::isOwn) == true }
         for (book in books) {
             val address = book.fileInfo.address ?: continue
             val fingerprint = book.fileInfo.fingerprint?.ifEmpty { null } ?: continue

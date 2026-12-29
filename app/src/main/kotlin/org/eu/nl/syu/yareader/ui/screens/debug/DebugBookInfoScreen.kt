@@ -48,9 +48,8 @@ import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.ReadingSession
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
+import org.eu.nl.syu.yareader.db.LibraryDatabase
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 
 @Composable
@@ -86,36 +85,32 @@ fun DebugBookInfoScreen(
         }
     }
 
-    fun loadBooks(loader: (DBServiceBinder, (Collection<BookInfo>?) -> Unit) -> Unit) {
+    fun loadBooks(loader: (LibraryDatabase, (Collection<BookInfo>?) -> Unit) -> Unit) {
         statusText = "Loading..."
         dumpText = ""
-        accessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                loader(binder) { books ->
-                    val foundBooks = books.orEmpty()
-                    val ids = foundBooks.mapNotNull { it.id }
-                    if (ids.isEmpty()) {
-                        statusText = "No matching book found."
-                        dumpText = ""
-                        return@loader
-                    }
-                    val sessionsByBook = linkedMapOf<Long, List<ReadingSession>>()
-                    var remaining = ids.size
-                    ids.forEach { id ->
-                        binder.loadBookReadingHistory(id, object : DBService.ReadingSessionsLoadingCallback {
-                            override fun onSessionsLoaded(sessions: List<ReadingSession>) {
-                                sessionsByBook[id] = sessions
-                                remaining -= 1
-                                if (remaining == 0) {
-                                    statusText = "Loaded ${foundBooks.size} book(s)."
-                                    renderDump(foundBooks, sessionsByBook)
-                                }
-                            }
-                        })
+        accessor.withLibrary { binder ->
+            loader(binder) { books ->
+                val foundBooks = books.orEmpty()
+                val ids = foundBooks.mapNotNull { it.id }
+                if (ids.isEmpty()) {
+                    statusText = "No matching book found."
+                    dumpText = ""
+                    return@loader
+                }
+                val sessionsByBook = linkedMapOf<Long, List<ReadingSession>>()
+                var remaining = ids.size
+                ids.forEach { id ->
+                    binder.loadBookReadingHistory(id) { sessions ->
+                        sessionsByBook[id] = sessions
+                        remaining -= 1
+                        if (remaining == 0) {
+                            statusText = "Loaded ${foundBooks.size} book(s)."
+                            renderDump(foundBooks, sessionsByBook)
+                        }
                     }
                 }
             }
-        })
+        }
     }
 
     fun loadByPath(path: String) {
@@ -125,11 +120,9 @@ fun DebugBookInfoScreen(
             return
         }
         loadBooks { binder, result ->
-            binder.findBooksByPathName(normalized, object : DBService.BookSearchCallback {
-                override fun onBooksFound(books: Collection<BookInfo>?) {
-                    result(books)
-                }
-            })
+            binder.findBooksByPathName(normalized) { books ->
+                result(books)
+            }
         }
     }
 
@@ -140,32 +133,26 @@ fun DebugBookInfoScreen(
             return
         }
         loadBooks { binder, result ->
-            binder.findBooksByFingerprint(normalized, object : DBService.BookSearchCallback {
-                override fun onBooksFound(books: Collection<BookInfo>?) {
-                    result(books)
-                }
-            })
+            binder.findBooksByFingerprint(normalized) { books ->
+                result(books)
+            }
         }
     }
 
     fun loadCurrentBook() {
         statusText = "Loading current book..."
         dumpText = ""
-        accessor.runWithService(object : DBServiceAccessor.Callback {
-            override fun run(binder: DBServiceBinder) {
-                binder.getCurrentBook(object : DBService.StringResultCallback {
-                    override fun onResult(result: String) {
-                        pathQuery = result
-                        if (result.isBlank()) {
-                            statusText = "No current book stored."
-                            dumpText = ""
-                        } else {
-                            loadByPath(result)
-                        }
-                    }
-                })
+        accessor.withLibrary { binder ->
+            binder.getCurrentBook { result ->
+                pathQuery = result
+                if (result.isBlank()) {
+                    statusText = "No current book stored."
+                    dumpText = ""
+                } else {
+                    loadByPath(result)
+                }
             }
-        })
+        }
     }
 
     LaunchedEffect(initialPath, initialFingerprint) {

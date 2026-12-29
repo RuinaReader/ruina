@@ -31,8 +31,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBOpenHelper
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
@@ -104,7 +105,7 @@ class OpenBookTest {
 
     private fun removeAll() = await { database.awaitRemoveMultipleBookInfo(books()) }
 
-    private fun books(): List<BookInfo> = await { database.awaitBookList(DBService.BooksSorting(), DBService.BookFilters()) }.toList()
+    private fun books(): List<BookInfo> = await { database.awaitBookList(BooksSorting(), BookFilters()) }.toList()
 
     private fun book(id: Long?) = await { database.awaitFindBooks(BookInfo().apply { this.id = id }) }.single()
 

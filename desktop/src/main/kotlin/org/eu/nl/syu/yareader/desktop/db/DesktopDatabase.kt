@@ -30,7 +30,7 @@ import java.nio.file.StandardOpenOption
 import java.util.Locale
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import org.eu.nl.syu.yareader.db.OnConflict
+import org.eu.nl.syu.yareader.db.NewerDatabaseException
 import org.eu.nl.syu.yareader.db.SqlCondition
 import org.eu.nl.syu.yareader.db.SqlDatabase
 import org.eu.nl.syu.yareader.db.SqlException
@@ -38,15 +38,12 @@ import org.eu.nl.syu.yareader.db.SqlRows
 import org.eu.nl.syu.yareader.db.SqlSchema
 import org.eu.nl.syu.yareader.db.transaction
 
-/** The database was changed by a newer version of the app, and this one doesn't know how to read it. */
-class DatabaseTooNewException(found: Int, known: Int) : SqlException("Database version $found, this app knows $known")
-
 /**
  * A database file that behaves as Android's do, so that a file can go from one to the other.
  *
  * Any thread may use it. While one is in a transaction, the others wait, as on Android.
  */
-class DesktopDatabase private constructor(private val connection: SQLiteConnection) : SqlDatabase, AutoCloseable {
+class DesktopDatabase private constructor(private val connection: SQLiteConnection) : SqlDatabase {
 
     private class Level {
         var isSuccessful = false
@@ -86,24 +83,7 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
         number("SELECT changes()").toInt()
     }
 
-    override fun insert(table: String, values: Map<String, Any?>, onConflict: OnConflict): Long {
-        val command = when (onConflict) {
-            OnConflict.ABORT -> "INSERT"
-            OnConflict.IGNORE -> "INSERT OR IGNORE"
-            OnConflict.REPLACE -> "INSERT OR REPLACE"
-        }
-        val content = if (values.isEmpty()) "DEFAULT VALUES"
-        else "(${values.keys.joinToString(",")}) VALUES (${values.keys.joinToString(",") { "?" }})"
-        return executeInsert("$command INTO $table $content", values.values.toList())
-    }
-
-    override fun update(table: String, values: Map<String, Any?>, where: String, args: List<Any?>): Int {
-        require(values.isNotEmpty()) { "nothing to change" }
-        return executeUpdate("UPDATE $table SET ${values.keys.joinToString(",") { "$it=?" }} WHERE $where", values.values + args)
-    }
-
-    override fun delete(table: String, where: String, args: List<Any?>): Int =
-        executeUpdate("DELETE FROM $table WHERE $where", args)
+    override val isInTransaction get() = lock.isHeldByCurrentThread && levels.isNotEmpty()
 
     override fun beginTransaction() {
         // Held until the end of the transaction
@@ -307,7 +287,7 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
         run("PRAGMA busy_timeout=$BUSY_MILLIS")
         val version = number("PRAGMA user_version").toInt()
         // Before anything is changed: the newer version can still open it
-        if (version > schema.version) throw DatabaseTooNewException(version, schema.version)
+        if (version > schema.version) throw NewerDatabaseException(version, schema.version)
 
         if (number("PRAGMA page_count") == 0L) run("PRAGMA auto_vacuum=1")
         val journal = text("PRAGMA journal_mode=TRUNCATE")
@@ -342,7 +322,7 @@ class DesktopDatabase private constructor(private val connection: SQLiteConnecti
          * SingleInstance.
          *
          * @param libraryFolder where SQLite's library is unpacked; emptied at each start of the app
-         * @throws DatabaseTooNewException the file stays as it was
+         * @throws NewerDatabaseException the file stays as it was
          */
         @Throws(IOException::class)
         fun open(file: File, schema: SqlSchema, libraryFolder: File): DesktopDatabase {

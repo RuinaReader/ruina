@@ -22,7 +22,7 @@ val programFiles = mapOf(
 kotlin {
     // Tests that :app has too
     sourceSets.test {
-        kotlin.srcDir(rootProject.file("app/src/engineTest/kotlin"))
+        kotlin.srcDir(rootProject.file("app/src/sharedTest/kotlin"))
         resources.srcDir(rootProject.file("app/src/androidTest/assets"))
     }
     compilerOptions {

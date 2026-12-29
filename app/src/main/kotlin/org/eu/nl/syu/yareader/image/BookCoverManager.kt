@@ -43,9 +43,7 @@ import org.eu.nl.syu.yareader.library.FileState
 import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.library.getBookCoverData
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
 import org.eu.nl.syu.yareader.db.awaitLoadSeriesPicture
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -94,44 +92,38 @@ class BookCoverManager(
         if (!shouldStartLoading)
             return
 
-        getBookCoverImageData(
-            bookInfo,
-            maxWidth,
-            maxHeight,
-            object : DBService.BookCoverDataResultCallback {
-                override fun onResult(data: ByteArray?) {
-                    if (null != data) {
-                        BackgroundThread.postBackground {
-                            val bitmap = engine.drawBookCover(
-                                data,
-                                maxWidth,
-                                maxHeight,
-                                true,
-                                null,
-                                null,
-                                null,
-                                null,
-                                0,
-                                // Half the memory of the other pictures: many covers are kept
-                                BitmapAllocator(Bitmap.Config.RGB_565)
-                            )?.bitmap
-                            if (null != bitmap) {
-                                log.debug("Successfully drawing cover on bitmap")
-                                synchronized(bitmapCacheLocker) {
-                                    bitmapCache.put(cacheKey, bitmap)
-                                }
-                                notifyPendingRequests(cacheKey, makeCoverDrawable(bitmap))
-                            } else {
-                                log.error("Failed to draw cover on bitmap for book $bookInfo")
-                                notifyPendingRequests(cacheKey, null)
-                            }
+        getBookCoverImageData(bookInfo, maxWidth, maxHeight) { data ->
+            if (null != data) {
+                BackgroundThread.postBackground {
+                    val bitmap = engine.drawBookCover(
+                        data,
+                        maxWidth,
+                        maxHeight,
+                        true,
+                        null,
+                        null,
+                        null,
+                        null,
+                        0,
+                        // Half the memory of the other pictures: many covers are kept
+                        BitmapAllocator(Bitmap.Config.RGB_565)
+                    )?.bitmap
+                    if (null != bitmap) {
+                        log.debug("Successfully drawing cover on bitmap")
+                        synchronized(bitmapCacheLocker) {
+                            bitmapCache.put(cacheKey, bitmap)
                         }
+                        notifyPendingRequests(cacheKey, makeCoverDrawable(bitmap))
                     } else {
-                        log.error("Failed obtain/generate cover for book $bookInfo")
+                        log.error("Failed to draw cover on bitmap for book $bookInfo")
                         notifyPendingRequests(cacheKey, null)
                     }
                 }
-            })
+            } else {
+                log.error("Failed obtain/generate cover for book $bookInfo")
+                notifyPendingRequests(cacheKey, null)
+            }
+        }
     }
 
     fun warmUpBookCoverDrawables(
@@ -171,55 +163,49 @@ class BookCoverManager(
         bookInfo: BookInfo,
         maxWidth: Int,
         maxHeight: Int,
-        result: DBService.BookCoverDataResultCallback
+        result: (ByteArray?) -> Unit
     ) {
         if (bookInfo.fileInfo.pathNameWA != null) {
-            dbServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                override fun run(binder: DBServiceBinder) {
-                    binder.getBookCoverData(
-                        bookInfo,
-                        object : DBService.BookCoverDataResultCallback {
-                            override fun onResult(data: ByteArray?) {
-                                if (null == data) {
-                                    log.debug("Book cover not found in database")
-                                    // Not found in DB, fetch cover from file
-                                    BackgroundThread.postBackground {
-                                        var imgData = extractCoverDataFromBookSource(bookInfo, maxWidth, maxHeight)
-                                        // Its own cover may be found when the card or drive is there again
-                                        val isFinal = imgData != null || !isOutOfReach(bookInfo)
-                                if (null == imgData) {
-                                    // there is no cover in the book file or it could not be obtained
-                                    // generate a minimalistic fallback cover from the title/file name.
-                                    log.debug("Book without cover or cover can't be obtained, generating fallback cover...")
-                                            var titleOrFileName = ""
-                                            if (!bookInfo.title.isNullOrEmpty())
-                                                titleOrFileName = bookInfo.title!!
-                                            if (bookInfo.authors.isNullOrEmpty() && bookInfo.series.isNullOrEmpty())
-                                                bookInfo.fileInfo.fileName?.let {
-                                                    titleOrFileName = it
-                                                }
-                                            val bitmap = createFallbackCoverBitmap(bookInfo, maxWidth, maxHeight)
-                                            if (null != bitmap) {
-                                                imgData = bitmapToPng(bitmap)
-                                                if (imgData == null) {
-                                                    log.error("Failed to compress generated book cover to png")
-                                                }
-                                            }
-                                        }
-                                        if (null != imgData && isFinal) {
-                                            binder.saveBookCoverData(bookInfo, imgData, null)
-                                        }
-                                        deliverCoverDataResult(result, imgData)
+            dbServiceAccessor.withLibrary { binder ->
+                binder.getBookCoverData(bookInfo) { data ->
+                    if (null == data) {
+                        log.debug("Book cover not found in database")
+                        // Not found in DB, fetch cover from file
+                        BackgroundThread.postBackground {
+                            var imgData = extractCoverDataFromBookSource(bookInfo, maxWidth, maxHeight)
+                            // Its own cover may be found when the card or drive is there again
+                            val isFinal = imgData != null || !isOutOfReach(bookInfo)
+                            if (null == imgData) {
+                                // there is no cover in the book file or it could not be obtained
+                                // generate a minimalistic fallback cover from the title/file name.
+                                log.debug("Book without cover or cover can't be obtained, generating fallback cover...")
+                                var titleOrFileName = ""
+                                if (!bookInfo.title.isNullOrEmpty())
+                                    titleOrFileName = bookInfo.title!!
+                                if (bookInfo.authors.isNullOrEmpty() && bookInfo.series.isNullOrEmpty())
+                                    bookInfo.fileInfo.fileName?.let {
+                                        titleOrFileName = it
                                     }
-                                } else {
-                                    // Found in DB
-                                    log.debug("Book cover found in DB")
-                                    deliverCoverDataResult(result, data)
+                                val bitmap = createFallbackCoverBitmap(bookInfo, maxWidth, maxHeight)
+                                if (null != bitmap) {
+                                    imgData = bitmapToPng(bitmap)
+                                    if (imgData == null) {
+                                        log.error("Failed to compress generated book cover to png")
+                                    }
                                 }
                             }
-                        })
+                            if (null != imgData && isFinal) {
+                                binder.saveBookCoverData(bookInfo, imgData, null)
+                            }
+                            deliverCoverDataResult(result, imgData)
+                        }
+                    } else {
+                        // Found in DB
+                        log.debug("Book cover found in DB")
+                        deliverCoverDataResult(result, data)
+                    }
                 }
-            })
+            }
         } else {
             throw RuntimeException("postBookCoverDataQuery(): pathNameWA can't be null!")
         }
@@ -359,11 +345,11 @@ class BookCoverManager(
     }
 
     private fun deliverCoverDataResult(
-        callback: DBService.BookCoverDataResultCallback,
+        callback: (ByteArray?) -> Unit,
         data: ByteArray?
     ) {
         BackgroundThread.postGUI(Runnable {
-            callback.onResult(data)
+            callback(data)
         })
     }
 

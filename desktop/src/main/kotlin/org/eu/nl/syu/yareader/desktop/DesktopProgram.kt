@@ -25,6 +25,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.desktop.engine.DesktopEngine
+import org.eu.nl.syu.yareader.desktop.library.DesktopLibrary
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.desktop.platform.ProgramEnd
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
@@ -38,9 +39,14 @@ class DesktopProgram private constructor(
     val folders: XdgFolders,
     val instance: SingleInstance,
     val settings: JsonFileStore,
+    val library: DesktopLibrary,
 ) {
     /** Steps are added by whatever is started later; giving back the lock is always the last one. */
     val end = ProgramEnd { message, cause -> if (cause == null) log.error(message) else log.error(message, cause) }
+
+    init {
+        end.addStep("library", 5.seconds, isUrgent = true) { library.close() }
+    }
 
     /** Ends the program. */
     fun end(status: Int = 0): Nothing {
@@ -73,7 +79,8 @@ class DesktopProgram private constructor(
             TaskQueues.engine = ThreadTaskQueue("engine")
             TaskQueues.finder = { if (main.isCurrent) main else ThreadTaskQueue.current() }
             DesktopEngine.install(files)
-            return DesktopProgram(files, folders, instance, settings)
+            val library = DesktopLibrary(ThreadTaskQueue("db"), folders.database, File(folders.temporary, "sqlite"))
+            return DesktopProgram(files, folders, instance, settings, library)
         }
     }
 }

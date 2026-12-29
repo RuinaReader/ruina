@@ -57,7 +57,11 @@ import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.eu.nl.syu.yareader.settings.SettingsPrefs
 import org.eu.nl.syu.yareader.sync.DeviceSync
-import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.BookFilter
+import org.eu.nl.syu.yareader.db.BookFilterType
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BookSortType
+import org.eu.nl.syu.yareader.db.BooksSorting
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitAddBooksToSeries
 import org.eu.nl.syu.yareader.db.awaitBookList
@@ -155,11 +159,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _sorting = MutableStateFlow(DBService.BooksSorting())
-    val sorting: StateFlow<DBService.BooksSorting> = _sorting.asStateFlow()
+    private val _sorting = MutableStateFlow(BooksSorting())
+    val sorting: StateFlow<BooksSorting> = _sorting.asStateFlow()
 
-    private val _filters = MutableStateFlow(DBService.BookFilters())
-    val filters: StateFlow<DBService.BookFilters> = _filters.asStateFlow()
+    private val _filters = MutableStateFlow(BookFilters())
+    val filters: StateFlow<BookFilters> = _filters.asStateFlow()
 
     private val _missingBook = MutableStateFlow<BookInfo?>(null)
     val missingBook: StateFlow<BookInfo?> = _missingBook.asStateFlow()
@@ -197,12 +201,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private fun loadPersistedSorting() {
         val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
         val sortTypeName = prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_SORT_TYPE, null) ?: return
-        val sortType = runCatching { DBService.BookSortType.valueOf(sortTypeName) }.getOrNull() ?: return
+        val sortType = runCatching { BookSortType.valueOf(sortTypeName) }.getOrNull() ?: return
         val sortDesc = prefs.getBooleanCompat(SettingsPrefs.PREF_KEY_LIBRARY_SORT_DESC, false)
-        _sorting.value = DBService.BooksSorting(sortType, sortDesc)
+        _sorting.value = BooksSorting(sortType, sortDesc)
     }
 
-    private fun persistSorting(sorting: DBService.BooksSorting) {
+    private fun persistSorting(sorting: BooksSorting) {
         val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
         prefs.edit()
             .putString(SettingsPrefs.PREF_KEY_LIBRARY_SORT_TYPE, sorting.sortType.name)
@@ -213,7 +217,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private fun loadPersistedFilters() {
         val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
         if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, "0") != "1") {
-            _filters.value = DBService.BookFilters()
+            _filters.value = BookFilters()
             return
         }
 
@@ -224,7 +228,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun persistFilters(filters: DBService.BookFilters) {
+    private fun persistFilters(filters: BookFilters) {
         val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
         if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, "0") == "1") {
             prefs.edit()
@@ -259,7 +263,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun encodeFilters(filters: DBService.BookFilters): String {
+    private fun encodeFilters(filters: BookFilters): String {
         val array = JSONArray()
         for (filter in filters) {
             array.put(JSONObject().apply {
@@ -270,16 +274,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         return array.toString()
     }
 
-    private fun decodeFilters(raw: String): DBService.BookFilters? {
+    private fun decodeFilters(raw: String): BookFilters? {
         return try {
             val array = JSONArray(raw)
-            val filters = DBService.BookFilters(array.length())
+            val filters = BookFilters(array.length())
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
                 val fieldName = item.optString("field", "")
                 val value = item.optString("value", "")
-                val field = runCatching { DBService.BookFilterType.valueOf(fieldName) }.getOrNull() ?: continue
-                filters.add(DBService.BookFilter(field, value))
+                val field = runCatching { BookFilterType.valueOf(fieldName) }.getOrNull() ?: continue
+                filters.add(BookFilter(field, value))
             }
             filters
         } catch (_: Exception) {
@@ -345,14 +349,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun loadBookmarkBooks() {
         viewModelScope.launch(Dispatchers.Default) {
-            val books = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+            val books = dbServiceAccessor.awaitBookList(BooksSorting(), BookFilters())
             _bookmarkBooks.value = books.filter { it.bookmarkCount > 0 }
         }
     }
 
     fun loadBookmarkEntries() {
         viewModelScope.launch(Dispatchers.Default) {
-            val books = dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+            val books = dbServiceAccessor.awaitBookList(BooksSorting(), BookFilters())
             _bookmarkEntries.value = buildBookmarkEntries(books)
         }
     }
@@ -374,7 +378,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /** Shows how far the last books have been read now, without loading the whole library again. */
     fun refreshAfterReading() {
-        if (_sorting.value.sortType == DBService.BookSortType.SortByLastReadTime) {
+        if (_sorting.value.sortType == BookSortType.SortByLastReadTime) {
             // The order changes too
             requestLibraryRefresh()
             return
@@ -419,7 +423,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 val allBooks = if (query.isEmpty() && filter.isEmpty())
                     catalogBooks
                 else
-                    dbServiceAccessor.awaitBookList(DBService.BooksSorting(), DBService.BookFilters())
+                    dbServiceAccessor.awaitBookList(BooksSorting(), BookFilters())
                 val seriesIcons = dbServiceAccessor.awaitLoadSeriesIcons()?.filterValues { !it.isDefault } ?: _seriesIcons.value
                 val homeCurrentBook = findCurrentBook()
                 val readingWeek = buildReadingWeek(dbServiceAccessor.awaitGlobalReadingHistory())
@@ -520,13 +524,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         loadCatalogBooks()
     }
 
-    fun updateSorting(sorting: DBService.BooksSorting) {
+    fun updateSorting(sorting: BooksSorting) {
         _sorting.value = sorting
         persistSorting(sorting)
         loadCatalogBooks()
     }
 
-    fun updateFilters(filters: DBService.BookFilters) {
+    fun updateFilters(filters: BookFilters) {
         _filters.value = filters
         persistFilters(filters)
         loadCatalogBooks()

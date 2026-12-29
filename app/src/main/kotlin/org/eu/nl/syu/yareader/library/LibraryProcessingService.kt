@@ -75,9 +75,7 @@ import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
-import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DBServiceBinder
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -770,33 +768,28 @@ class LibraryProcessingService : AbstractService("library") {
                             for ((i, bi) in bookInfoToSave.withIndex()) {
                                 val fingerprint = bi.fileInfo.fingerprint
                                 if (!fingerprint.isNullOrEmpty()) {
-                                    mDBServiceAccessor.runWithService(object :
-                                        DBServiceAccessor.Callback {
-                                        override fun run(binder: DBServiceBinder) {
-                                            binder.findBooksByFingerprint(
-                                                fingerprint,
-                                                object : DBService.BookSearchCallback {
-                                                    override fun onBooksFound(books: Collection<BookInfo>?) {
-                                                        if (!books.isNullOrEmpty()) {
-                                                            val dubItem = books.iterator().next()
-                                                            log.info("duplicate found (in DB): $dubItem")
-                                                            if (storage.hasFileOf(dubItem))
-                                                                duplicatesToSkip.add(bi)
-                                                            else {
-                                                                // The database knows the book by its checksum, so everything about it is kept
-                                                                log.info("but this duplicate does not exist or is not readable, the new file takes its place")
-                                                            }
-                                                        }
-                                                        if (i == bookInfoToSave.size - 1) {
-                                                            // Last item
-                                                            synchronized(sema) {
-                                                                sema.notify()
-                                                            }
-                                                        }
+                                    mDBServiceAccessor.withLibrary { binder ->
+                                        binder.findBooksByFingerprint(
+                                            fingerprint
+                                        ) { books ->
+                                                if (!books.isNullOrEmpty()) {
+                                                    val dubItem = books.iterator().next()
+                                                    log.info("duplicate found (in DB): $dubItem")
+                                                    if (storage.hasFileOf(dubItem))
+                                                        duplicatesToSkip.add(bi)
+                                                    else {
+                                                        // The database knows the book by its checksum, so everything about it is kept
+                                                        log.info("but this duplicate does not exist or is not readable, the new file takes its place")
                                                     }
-                                                })
-                                        }
-                                    })
+                                                }
+                                                if (i == bookInfoToSave.size - 1) {
+                                                    // Last item
+                                                    synchronized(sema) {
+                                                        sema.notify()
+                                                    }
+                                                }
+                                            }
+                                    }
                                 } else {
                                     if (i == bookInfoToSave.size - 1) {
                                         // Last item
@@ -877,41 +870,35 @@ class LibraryProcessingService : AbstractService("library") {
                     log.debug("Saving new book info to DB...")
                     synchronized(sema) {
                         BackgroundThread.postBackground {
-                            mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                                override fun run(binder: DBServiceBinder) {
-                                    binder.saveMultipleBookInfo(
-                                        bookInfoToSave,
-                                        object : DBService.BooksOperationCallback {
-                                            override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
-                                                // filter not saved books
-                                                val covers = HashMap<BookInfo, ByteArray?>()
-                                                result?.let {
-                                                    for ((bi, res) in result) {
-                                                        if (res)
-                                                            bookCovers[bi]?.let { covers[bi] = it }
-                                                        else
-                                                            bi.fileInfo.address?.let(storage::undoAdd)
-                                                    }
-                                                }
-                                                if (covers.isNotEmpty()) {
-                                                    binder.saveMultipleBookCoverData(
-                                                        bookCovers,
-                                                        object : DBService.BooksOperationCallback {
-                                                            override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
-                                                                synchronized(sema) {
-                                                                    sema.notify()
-                                                                }
-                                                            }
-                                                        })
-                                                } else {
+                            mDBServiceAccessor.withLibrary { binder ->
+                                binder.saveMultipleBookInfo(
+                                    bookInfoToSave
+                                ) { result ->
+                                        // filter not saved books
+                                        val covers = HashMap<BookInfo, ByteArray?>()
+                                        result?.let {
+                                            for ((bi, res) in result) {
+                                                if (res)
+                                                    bookCovers[bi]?.let { covers[bi] = it }
+                                                else
+                                                    bi.fileInfo.address?.let(storage::undoAdd)
+                                            }
+                                        }
+                                        if (covers.isNotEmpty()) {
+                                            binder.saveMultipleBookCoverData(
+                                                bookCovers
+                                            ) { result ->
                                                     synchronized(sema) {
                                                         sema.notify()
                                                     }
                                                 }
+                                        } else {
+                                            synchronized(sema) {
+                                                sema.notify()
                                             }
-                                        })
-                                }
-                            })
+                                        }
+                                    }
+                            }
                         }
                         sema.wait()
                     }
@@ -1042,33 +1029,29 @@ class LibraryProcessingService : AbstractService("library") {
             var existCount = 0
             synchronized(sema) {
                 BackgroundThread.postBackground {
-                    mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                        override fun run(binder: DBServiceBinder) {
-                            for ((i, file) in fileList.withIndex()) {
-                                binder.findBooksByPathName(
-                                    file.address.toText(),
-                                    object : DBService.BookSearchCallback {
-                                        override fun onBooksFound(books: Collection<BookInfo>?) {
-                                            if (null == books) {
-                                                // this book not found
-                                            } else {
-                                                // We are searching for a book by an existing file name
-                                                // If book info is found in the database, then the book file exists by definition
-                                                file.status =
-                                                    LibraryProcessingBinder.ItemStatus.SkippedCopy
-                                                existCount++
-                                            }
-                                            if (i == fileList.size - 1) {
-                                                // Last item processed
-                                                synchronized(sema) {
-                                                    sema.notify()
-                                                }
-                                            }
+                    mDBServiceAccessor.withLibrary { binder ->
+                        for ((i, file) in fileList.withIndex()) {
+                            binder.findBooksByPathName(
+                                file.address.toText()
+                            ) { books ->
+                                    if (null == books) {
+                                        // this book not found
+                                    } else {
+                                        // We are searching for a book by an existing file name
+                                        // If book info is found in the database, then the book file exists by definition
+                                        file.status =
+                                            LibraryProcessingBinder.ItemStatus.SkippedCopy
+                                        existCount++
+                                    }
+                                    if (i == fileList.size - 1) {
+                                        // Last item processed
+                                        synchronized(sema) {
+                                            sema.notify()
                                         }
-                                    })
-                            }
+                                    }
+                                }
                         }
-                    })
+                    }
                 }
                 // wait DB operations complete
                 sema.wait()
@@ -1292,33 +1275,28 @@ class LibraryProcessingService : AbstractService("library") {
                             for ((i, bi) in bookInfoToSave.withIndex()) {
                                 val fingerprint = bi.fileInfo.fingerprint
                                 if (!fingerprint.isNullOrEmpty()) {
-                                    mDBServiceAccessor.runWithService(object :
-                                        DBServiceAccessor.Callback {
-                                        override fun run(binder: DBServiceBinder) {
-                                            binder.findBooksByFingerprint(
-                                                fingerprint,
-                                                object : DBService.BookSearchCallback {
-                                                    override fun onBooksFound(books: Collection<BookInfo>?) {
-                                                        if (!books.isNullOrEmpty()) {
-                                                            val dubItem = books.iterator().next()
-                                                            log.info("duplicate found (in DB): $dubItem")
-                                                            if (storage.hasFileOf(dubItem))
-                                                                duplicatesToSkip.add(bi)
-                                                            else {
-                                                                // The database knows the book by its checksum, so everything about it is kept
-                                                                log.info("but this duplicate does not exist, the new file takes its place")
-                                                            }
-                                                        }
-                                                        if (i == bookInfoToSave.size - 1) {
-                                                            // Last item
-                                                            synchronized(sema) {
-                                                                sema.notify()
-                                                            }
-                                                        }
+                                    mDBServiceAccessor.withLibrary { binder ->
+                                        binder.findBooksByFingerprint(
+                                            fingerprint
+                                        ) { books ->
+                                                if (!books.isNullOrEmpty()) {
+                                                    val dubItem = books.iterator().next()
+                                                    log.info("duplicate found (in DB): $dubItem")
+                                                    if (storage.hasFileOf(dubItem))
+                                                        duplicatesToSkip.add(bi)
+                                                    else {
+                                                        // The database knows the book by its checksum, so everything about it is kept
+                                                        log.info("but this duplicate does not exist, the new file takes its place")
                                                     }
-                                                })
-                                        }
-                                    })
+                                                }
+                                                if (i == bookInfoToSave.size - 1) {
+                                                    // Last item
+                                                    synchronized(sema) {
+                                                        sema.notify()
+                                                    }
+                                                }
+                                            }
+                                    }
                                 } else {
                                     if (i == bookInfoToSave.size - 1) {
                                         // Last item
@@ -1362,41 +1340,35 @@ class LibraryProcessingService : AbstractService("library") {
                     log.debug("Saving new book info to DB...")
                     synchronized(sema) {
                         BackgroundThread.postBackground {
-                            mDBServiceAccessor.runWithService(object : DBServiceAccessor.Callback {
-                                override fun run(binder: DBServiceBinder) {
-                                    binder.saveMultipleBookInfo(
-                                        bookInfoToSave,
-                                        object : DBService.BooksOperationCallback {
-                                            override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
-                                                // filter not saved books
-                                                val covers = HashMap<BookInfo, ByteArray?>()
-                                                result?.let {
-                                                    for ((bi, res) in result) {
-                                                        if (res)
-                                                            bookCovers[bi]?.let { covers[bi] = it }
-                                                        else
-                                                            bi.fileInfo.address?.takeIf { it in decryptedCopies }?.let(storage::undoAdd)
-                                                    }
-                                                }
-                                                if (covers.isNotEmpty()) {
-                                                    binder.saveMultipleBookCoverData(
-                                                        bookCovers,
-                                                        object : DBService.BooksOperationCallback {
-                                                            override fun onBooksProcessed(result: Map<BookInfo, Boolean>?) {
-                                                                synchronized(sema) {
-                                                                    sema.notify()
-                                                                }
-                                                            }
-                                                        })
-                                                } else {
+                            mDBServiceAccessor.withLibrary { binder ->
+                                binder.saveMultipleBookInfo(
+                                    bookInfoToSave
+                                ) { result ->
+                                        // filter not saved books
+                                        val covers = HashMap<BookInfo, ByteArray?>()
+                                        result?.let {
+                                            for ((bi, res) in result) {
+                                                if (res)
+                                                    bookCovers[bi]?.let { covers[bi] = it }
+                                                else
+                                                    bi.fileInfo.address?.takeIf { it in decryptedCopies }?.let(storage::undoAdd)
+                                            }
+                                        }
+                                        if (covers.isNotEmpty()) {
+                                            binder.saveMultipleBookCoverData(
+                                                bookCovers
+                                            ) { result ->
                                                     synchronized(sema) {
                                                         sema.notify()
                                                     }
                                                 }
+                                        } else {
+                                            synchronized(sema) {
+                                                sema.notify()
                                             }
-                                        })
-                                }
-                            })
+                                        }
+                                    }
+                            }
                         }
                         sema.wait()
                     }

@@ -26,9 +26,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.BookFilter
+import org.eu.nl.syu.yareader.db.BookFilterType
+import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.Handbook
+import org.eu.nl.syu.yareader.db.HandbookType
 import org.eu.nl.syu.yareader.db.awaitHandbook
 
 class LibraryFilterViewModel : ViewModel() {
@@ -37,7 +40,7 @@ class LibraryFilterViewModel : ViewModel() {
         Author, Series, Genre, Keyword, Language, Status, Rating, Encryption
     }
 
-    private val _filters = MutableStateFlow<DBService.BookFilters?>(null)
+    private val _filters = MutableStateFlow<BookFilters?>(null)
     val filters = _filters.asStateFlow()
 
     private val _selectionMode = MutableStateFlow<SelectionMode?>(null)
@@ -61,7 +64,7 @@ class LibraryFilterViewModel : ViewModel() {
     private val handbooks = mutableMapOf<SelectionMode, Handbook>()
     private var dbServiceAccessor: DBServiceAccessor? = null
 
-    fun init(initialFilters: DBService.BookFilters?, accessor: DBServiceAccessor?) {
+    fun init(initialFilters: BookFilters?, accessor: DBServiceAccessor?) {
         _filters.value = initialFilters
         this.dbServiceAccessor = accessor
     }
@@ -139,12 +142,12 @@ class LibraryFilterViewModel : ViewModel() {
             try {
                 val genresCollection = GenresCollection.getInstance()
                 val referenced = dbServiceAccessor
-                    ?.awaitHandbook(DBService.HandbookType.HandbookReferencedGenre)
+                    ?.awaitHandbook(HandbookType.HandbookReferencedGenre)
                     ?.map { it.id.toInt() }
                     ?.toSet()
                     ?: emptySet()
                 val unsupported = dbServiceAccessor
-                    ?.awaitHandbook(DBService.HandbookType.HandbookUnsupportedGenres)
+                    ?.awaitHandbook(HandbookType.HandbookUnsupportedGenres)
                     ?.toList()
                     .orEmpty()
 
@@ -161,10 +164,10 @@ class LibraryFilterViewModel : ViewModel() {
 
     private fun loadDbHandbook(mode: SelectionMode) {
         val type = when (mode) {
-            SelectionMode.Author -> DBService.HandbookType.HandbookAuthor
-            SelectionMode.Series -> DBService.HandbookType.HandbookSeries
-            SelectionMode.Keyword -> DBService.HandbookType.HandbookKeywords
-            SelectionMode.Language -> DBService.HandbookType.HandbookLanguage
+            SelectionMode.Author -> HandbookType.HandbookAuthor
+            SelectionMode.Series -> HandbookType.HandbookSeries
+            SelectionMode.Keyword -> HandbookType.HandbookKeywords
+            SelectionMode.Language -> HandbookType.HandbookLanguage
             else -> return
         }
 
@@ -185,23 +188,23 @@ class LibraryFilterViewModel : ViewModel() {
     }
 
     fun toggleFilter(type: SelectionMode, checked: Boolean) {
-        val current = _filters.value ?: DBService.BookFilters()
+        val current = _filters.value ?: BookFilters()
         if (checked) {
             // If checking, we might need to open selection if no value exists
             // But for now just handle the boolean state if possible
         } else {
             val filterTypes = when (type) {
-                SelectionMode.Author -> listOf(DBService.BookFilterType.FilterAuthor, DBService.BookFilterType.FilterAuthorId)
-                SelectionMode.Series -> listOf(DBService.BookFilterType.FilterSeries, DBService.BookFilterType.FilterSeriesId)
-                SelectionMode.Genre -> listOf(DBService.BookFilterType.FilterGenreId)
-                SelectionMode.Keyword -> listOf(DBService.BookFilterType.FilterKeyword, DBService.BookFilterType.FilterKeywordId)
-                SelectionMode.Language -> listOf(DBService.BookFilterType.FilterLanguage)
-                SelectionMode.Status -> listOf(DBService.BookFilterType.FilterStatus)
-                SelectionMode.Rating -> listOf(DBService.BookFilterType.FilterRating)
-                SelectionMode.Encryption -> listOf(DBService.BookFilterType.FilterEncrypted)
+                SelectionMode.Author -> listOf(BookFilterType.FilterAuthor, BookFilterType.FilterAuthorId)
+                SelectionMode.Series -> listOf(BookFilterType.FilterSeries, BookFilterType.FilterSeriesId)
+                SelectionMode.Genre -> listOf(BookFilterType.FilterGenreId)
+                SelectionMode.Keyword -> listOf(BookFilterType.FilterKeyword, BookFilterType.FilterKeywordId)
+                SelectionMode.Language -> listOf(BookFilterType.FilterLanguage)
+                SelectionMode.Status -> listOf(BookFilterType.FilterStatus)
+                SelectionMode.Rating -> listOf(BookFilterType.FilterRating)
+                SelectionMode.Encryption -> listOf(BookFilterType.FilterEncrypted)
             }
             val filtered = current.filter { it.filterField !in filterTypes }
-            val newFilters = DBService.BookFilters()
+            val newFilters = BookFilters()
             newFilters.addAll(filtered)
             _filters.value = newFilters
         }
@@ -217,14 +220,14 @@ class LibraryFilterViewModel : ViewModel() {
 
     fun selectItem(item: Handbook.HandbookItem) {
         val mode = _selectionMode.value ?: return
-        val current = _filters.value ?: DBService.BookFilters()
+        val current = _filters.value ?: BookFilters()
 
         val filterToToggle = getFilterForItem(mode, item)
         val hasFilter = current.any {
             it.filterField == filterToToggle.filterField && it.filterValue == filterToToggle.filterValue
         }
 
-        val newFilters = DBService.BookFilters()
+        val newFilters = BookFilters()
         if (hasFilter) {
             newFilters.addAll(current.filterNot {
                 it.filterField == filterToToggle.filterField && it.filterValue == filterToToggle.filterValue
@@ -236,16 +239,16 @@ class LibraryFilterViewModel : ViewModel() {
         _filters.value = newFilters
     }
 
-    private fun getFilterForItem(mode: SelectionMode, item: Handbook.HandbookItem): DBService.BookFilter {
+    private fun getFilterForItem(mode: SelectionMode, item: Handbook.HandbookItem): BookFilter {
         return when (mode) {
-            SelectionMode.Author -> DBService.BookFilter(DBService.BookFilterType.FilterAuthorId, item.id.toString())
-            SelectionMode.Series -> DBService.BookFilter(DBService.BookFilterType.FilterSeriesId, item.id.toString())
-            SelectionMode.Genre -> DBService.BookFilter(DBService.BookFilterType.FilterGenreId, item.id.toString())
-            SelectionMode.Keyword -> DBService.BookFilter(DBService.BookFilterType.FilterKeywordId, item.id.toString())
-            SelectionMode.Language -> DBService.BookFilter(DBService.BookFilterType.FilterLanguage, item.name)
-            SelectionMode.Status -> DBService.BookFilter(DBService.BookFilterType.FilterStatus, item.id.toString())
-            SelectionMode.Rating -> DBService.BookFilter(DBService.BookFilterType.FilterRating, item.id.toString())
-            SelectionMode.Encryption -> DBService.BookFilter(DBService.BookFilterType.FilterEncrypted, item.id.toString())
+            SelectionMode.Author -> BookFilter(BookFilterType.FilterAuthorId, item.id.toString())
+            SelectionMode.Series -> BookFilter(BookFilterType.FilterSeriesId, item.id.toString())
+            SelectionMode.Genre -> BookFilter(BookFilterType.FilterGenreId, item.id.toString())
+            SelectionMode.Keyword -> BookFilter(BookFilterType.FilterKeywordId, item.id.toString())
+            SelectionMode.Language -> BookFilter(BookFilterType.FilterLanguage, item.name)
+            SelectionMode.Status -> BookFilter(BookFilterType.FilterStatus, item.id.toString())
+            SelectionMode.Rating -> BookFilter(BookFilterType.FilterRating, item.id.toString())
+            SelectionMode.Encryption -> BookFilter(BookFilterType.FilterEncrypted, item.id.toString())
         }
     }
 }

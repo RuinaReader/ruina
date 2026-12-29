@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.desktop.db
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import org.eu.nl.syu.yareader.db.NewerDatabaseException
 import org.eu.nl.syu.yareader.db.OnConflict
 import org.eu.nl.syu.yareader.db.SqlDatabase
 import org.eu.nl.syu.yareader.db.SqlException
@@ -29,6 +30,7 @@ import org.eu.nl.syu.yareader.desktop.OtherProgram
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -116,7 +118,7 @@ class DesktopDatabaseTest {
         database.execute("PRAGMA user_version=3")
         database.close()
         val before = file.readBytes()
-        assertThrows(DatabaseTooNewException::class.java) { openTestDatabase(file) }
+        assertThrows(NewerDatabaseException::class.java) { openTestDatabase(file) }
         assertArrayEquals(before, file.readBytes())
     }
 
@@ -141,7 +143,10 @@ class DesktopDatabaseTest {
     fun `SQLite's library is unpacked into the app's folder only`() {
         val maps = File("/proc/self/maps").readLines().filter { "sqliteJni" in it }.map { it.substring(it.indexOf('/')) }.toSet()
         assertEquals(1, maps.size)
-        assertTrue(maps.single(), maps.single().contains("/library/libsqliteJni.so"))
+        // It is loaded once, by whichever test was the first. Left to itself, SQLite would use a random name in /tmp
+        val library = File(maps.single().removeSuffix(" (deleted)"))
+        assertEquals("libsqliteJni.so", library.name)
+        assertNotEquals(File(System.getProperty("java.io.tmpdir")), library.parentFile)
     }
 
     // Values

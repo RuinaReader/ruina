@@ -52,7 +52,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.eu.nl.syu.yareader.R
-import org.eu.nl.syu.yareader.db.DBService
+import org.eu.nl.syu.yareader.db.BookFilter
+import org.eu.nl.syu.yareader.db.BookFilterType
+import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.Handbook
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -83,7 +85,7 @@ private val SelectionMode.title: Int
 fun LibraryFilterScreen(
     viewModel: LibraryFilterViewModel,
     onDismiss: () -> Unit,
-    onAccept: (DBService.BookFilters) -> Unit
+    onAccept: (BookFilters) -> Unit
 ) {
     val filters by viewModel.filters.collectAsState()
     val mode by viewModel.selectionMode.collectAsState()
@@ -111,7 +113,7 @@ fun LibraryFilterScreen(
 }
 
 @Composable
-private fun FilterKinds(filters: DBService.BookFilters?, onChoose: (SelectionMode) -> Unit, onClear: (SelectionMode) -> Unit) {
+private fun FilterKinds(filters: BookFilters?, onChoose: (SelectionMode) -> Unit, onClear: (SelectionMode) -> Unit) {
     Column {
         for (mode in SelectionMode.entries) {
             val count = countFiltersForMode(filters, mode)
@@ -133,7 +135,7 @@ private fun FilterKinds(filters: DBService.BookFilters?, onChoose: (SelectionMod
 }
 
 @Composable
-private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode, filters: DBService.BookFilters?) {
+private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode, filters: BookFilters?) {
     val context = LocalContext.current
     val isLoading by viewModel.isLoading.collectAsState()
     val choices by viewModel.handbookItems.collectAsState()
@@ -192,7 +194,7 @@ private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode
                     onlyReferencedGenres = onlyReferenced,
                     unsupportedGenres = unsupportedGenres
                 ),
-                selected = filters?.filter { it.filterField == DBService.BookFilterType.FilterGenreId }?.mapNotNull { it.filterValue.toLongOrNull() }?.toSet().orEmpty(),
+                selected = filters?.filter { it.filterField == BookFilterType.FilterGenreId }?.mapNotNull { it.filterValue.toLongOrNull() }?.toSet().orEmpty(),
                 onChoose = { viewModel.selectItem(Handbook.HandbookItem(it.id, it.label)) }
             )
         } else {
@@ -235,37 +237,37 @@ internal fun LazyListScope.genreChoices(sections: List<GenreBrowserSectionUi>, s
     }
 }
 
-private fun countFiltersForMode(filters: DBService.BookFilters?, mode: SelectionMode): Int {
+private fun countFiltersForMode(filters: BookFilters?, mode: SelectionMode): Int {
     if (filters == null) return 0
     val types = when (mode) {
-        SelectionMode.Author -> listOf(DBService.BookFilterType.FilterAuthor, DBService.BookFilterType.FilterAuthorId)
-        SelectionMode.Series -> listOf(DBService.BookFilterType.FilterSeries, DBService.BookFilterType.FilterSeriesId)
-        SelectionMode.Genre -> listOf(DBService.BookFilterType.FilterGenreId)
-        SelectionMode.Keyword -> listOf(DBService.BookFilterType.FilterKeyword, DBService.BookFilterType.FilterKeywordId)
-        SelectionMode.Language -> listOf(DBService.BookFilterType.FilterLanguage)
-        SelectionMode.Status -> listOf(DBService.BookFilterType.FilterStatus)
-        SelectionMode.Rating -> listOf(DBService.BookFilterType.FilterRating)
-        SelectionMode.Encryption -> listOf(DBService.BookFilterType.FilterEncrypted)
+        SelectionMode.Author -> listOf(BookFilterType.FilterAuthor, BookFilterType.FilterAuthorId)
+        SelectionMode.Series -> listOf(BookFilterType.FilterSeries, BookFilterType.FilterSeriesId)
+        SelectionMode.Genre -> listOf(BookFilterType.FilterGenreId)
+        SelectionMode.Keyword -> listOf(BookFilterType.FilterKeyword, BookFilterType.FilterKeywordId)
+        SelectionMode.Language -> listOf(BookFilterType.FilterLanguage)
+        SelectionMode.Status -> listOf(BookFilterType.FilterStatus)
+        SelectionMode.Rating -> listOf(BookFilterType.FilterRating)
+        SelectionMode.Encryption -> listOf(BookFilterType.FilterEncrypted)
     }
     return filters.count { it.filterField in types }
 }
 
 private fun isItemSelectedForMode(
-    filters: DBService.BookFilters?,
+    filters: BookFilters?,
     mode: SelectionMode?,
     item: org.eu.nl.syu.yareader.db.Handbook.HandbookItem
 ): Boolean {
     if (filters == null || mode == null) return false
 
     val probe = when (mode) {
-        SelectionMode.Author -> DBService.BookFilter(DBService.BookFilterType.FilterAuthorId, item.id.toString())
-        SelectionMode.Series -> DBService.BookFilter(DBService.BookFilterType.FilterSeriesId, item.id.toString())
-        SelectionMode.Genre -> DBService.BookFilter(DBService.BookFilterType.FilterGenreId, item.id.toString())
-        SelectionMode.Keyword -> DBService.BookFilter(DBService.BookFilterType.FilterKeywordId, item.id.toString())
-        SelectionMode.Language -> DBService.BookFilter(DBService.BookFilterType.FilterLanguage, item.name)
-        SelectionMode.Status -> DBService.BookFilter(DBService.BookFilterType.FilterStatus, item.id.toString())
-        SelectionMode.Rating -> DBService.BookFilter(DBService.BookFilterType.FilterRating, item.id.toString())
-        SelectionMode.Encryption -> DBService.BookFilter(DBService.BookFilterType.FilterEncrypted, item.id.toString())
+        SelectionMode.Author -> BookFilter(BookFilterType.FilterAuthorId, item.id.toString())
+        SelectionMode.Series -> BookFilter(BookFilterType.FilterSeriesId, item.id.toString())
+        SelectionMode.Genre -> BookFilter(BookFilterType.FilterGenreId, item.id.toString())
+        SelectionMode.Keyword -> BookFilter(BookFilterType.FilterKeywordId, item.id.toString())
+        SelectionMode.Language -> BookFilter(BookFilterType.FilterLanguage, item.name)
+        SelectionMode.Status -> BookFilter(BookFilterType.FilterStatus, item.id.toString())
+        SelectionMode.Rating -> BookFilter(BookFilterType.FilterRating, item.id.toString())
+        SelectionMode.Encryption -> BookFilter(BookFilterType.FilterEncrypted, item.id.toString())
     }
 
     return filters.any { it.filterField == probe.filterField && it.filterValue == probe.filterValue }

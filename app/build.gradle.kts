@@ -174,7 +174,7 @@ android {
     }
 
     // Tests that :desktop has too
-    sourceSets.getByName("androidTest").kotlin.directories.add("src/engineTest/kotlin")
+    sourceSets.getByName("androidTest").kotlin.directories.add("src/sharedTest/kotlin")
 
     // An engine without native code has no CMakeLists.txt
     file("$readerEngineDir/cpp/CMakeLists.txt").takeIf { it.exists() }?.let { cmakeLists ->

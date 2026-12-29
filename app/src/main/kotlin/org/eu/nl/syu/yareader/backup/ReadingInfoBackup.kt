@@ -52,12 +52,6 @@ object ReadingInfoBackup {
     private const val KEY_AUTHORS = "authors"
     private const val KEY_SESSIONS = "sessions"
 
-    data class ReadingHistoryEntry(
-        val fingerprint: String,
-        val startTime: Long,
-        val duration: Long,
-    )
-
     data class ReadingBackup(
         val books: List<BookInfo>,
         val settings: JSONObject?,

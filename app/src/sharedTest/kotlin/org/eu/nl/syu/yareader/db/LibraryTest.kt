@@ -18,14 +18,17 @@
 
 package org.eu.nl.syu.yareader.db
 
-import android.database.sqlite.SQLiteDatabase
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
+import org.eu.nl.syu.yareader.audio.AudioChapter
+import org.eu.nl.syu.yareader.audio.AudioSeries
+import org.eu.nl.syu.yareader.audio.AudiobookInfo
+import org.eu.nl.syu.yareader.audio.AudiobookProgress
+import org.eu.nl.syu.yareader.image.CoverSize
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.FileInfo
 import org.eu.nl.syu.yareader.reader.Bookmark
+import org.eu.nl.syu.yareader.reader.ReadingSession
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,31 +37,28 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
 
-/** The database as the app uses it, with the SQLite of the device. */
-@RunWith(AndroidJUnit4::class)
-class DatabaseTest {
+/** The library's database, with the SQLite of the platform. */
+class LibraryTest {
 
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private lateinit var db: SQLiteDatabase
+    private lateinit var db: SqlDatabase
     private lateinit var books: DBWrapper
 
     @Before
     fun openEmptyDatabase() {
-        context.deleteDatabase(DBOpenHelper.DATABASE_NAME)
+        TestLibrary.delete()
         open()
     }
 
     private fun open() {
-        db = DBOpenHelper(context).writableDatabase
-        books = DBWrapper(db)
+        db = TestLibrary.open()
+        books = DBWrapper(db, TestLibrary.platform)
     }
 
     @After
     fun close() {
         books.close()
-        context.deleteDatabase(DBOpenHelper.DATABASE_NAME)
+        TestLibrary.delete()
     }
 
     private fun book(n: Int, path: String = "stream:/files/book$n.epub", change: BookInfo.() -> Unit = {}): BookInfo {
@@ -101,23 +101,23 @@ class DatabaseTest {
 
     private fun titles(list: Collection<BookInfo>?) = list.orEmpty().map { it.title }
 
-    private fun search(text: String, sort: DBService.BookSortType = DBService.BookSortType.SortByTitle) =
-        titles(books.searchBooks(text, DBService.BooksSorting(sort)))
+    private fun search(text: String, sort: BookSortType = BookSortType.SortByTitle) =
+        titles(books.searchBooks(text, BooksSorting(sort)))
 
-    private fun filter(field: DBService.BookFilterType, value: String) =
-        titles(books.loadBookList(DBService.BooksSorting(), DBService.BookFilters().apply { add(DBService.BookFilter(field, value)) }))
+    private fun filter(field: BookFilterType, value: String) =
+        titles(books.loadBookList(BooksSorting(), BookFilters().apply { add(BookFilter(field, value)) }))
 
-    private fun count(sql: String): Long = db.rawQuery("SELECT COUNT(*) FROM $sql", null).use { it.moveToFirst(); it.getLong(0) }
+    private fun count(sql: String): Long = db.query("SELECT COUNT(*) FROM $sql").use { it.next(); it.long(0) }
 
     /** Everything in the database, as text. */
     private fun dump(): List<String> {
-        val tables = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name", null).use { rows ->
-            buildList { while (rows.moveToNext()) add(rows.getString(0)) }
+        val tables = db.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").use { rows ->
+            buildList { while (rows.next()) add(rows.text(0).orEmpty()) }
         }
         return tables.flatMap { table ->
-            val columns = db.rawQuery("PRAGMA table_info($table)", null).use { rows -> buildList { while (rows.moveToNext()) add("quote(${rows.getString(1)})") } }
-            db.rawQuery("SELECT ${columns.joinToString()} FROM $table", null).use { rows ->
-                buildList { while (rows.moveToNext()) add("$table: " + columns.indices.joinToString("|") { rows.getString(it) }) }.sorted()
+            val columns = db.query("PRAGMA table_info($table)").use { rows -> buildList { while (rows.next()) add("quote(${rows.text(1)})") } }
+            db.query("SELECT ${columns.joinToString()} FROM $table").use { rows ->
+                buildList { while (rows.next()) add("$table: " + columns.indices.joinToString("|") { rows.text(it).orEmpty() }) }.sorted()
             }
         }
     }
@@ -209,9 +209,9 @@ class DatabaseTest {
 
     /** Makes the save of a keyword fail, late in the middle of saving a book. */
     private fun breakKeywords(condition: String = "1") =
-        db.execSQL("CREATE TEMP TRIGGER broken BEFORE INSERT ON book_keyword WHEN $condition BEGIN SELECT RAISE(ABORT, 'test'); END")
+        db.execute("CREATE TEMP TRIGGER broken BEFORE INSERT ON book_keyword WHEN $condition BEGIN SELECT RAISE(ABORT, 'test'); END")
 
-    private fun repair() = db.execSQL("DROP TRIGGER broken")
+    private fun repair() = db.execute("DROP TRIGGER broken")
 
     @Test
     fun aBookThatCannotBeSavedLeavesNothingBehind() {
@@ -277,32 +277,148 @@ class DatabaseTest {
         assertEquals(listOf("Title 1"), search("o'brien"))
         assertEquals(listOf("Title 1"), search("BRIEN'S SER"))
         assertEquals(listOf("Title 1", "Title 2"), search("title"))
-        assertEquals(listOf("Title 2", "Title 1"), titles(books.searchBooks("title", DBService.BooksSorting(DBService.BookSortType.SortByTitle, true))))
+        assertEquals(listOf("Title 2", "Title 1"), titles(books.searchBooks("title", BooksSorting(BookSortType.SortByTitle, true))))
+    }
+
+    /** They stand for any text in SQL. */
+    @Test
+    fun percentAndUnderscoreAreOrdinaryCharacters() {
+        save(book(1) { title = "100% wool"; keywords = setOf("a_b") }, book(2) { title = "100 days"; keywords = setOf("acb") })
+        save(book(3) { title = "[1984]*?\\"; keywords = null })
+        assertEquals(listOf("100% wool"), search("%"))
+        assertEquals(listOf("100% wool"), search("0% w"))
+        assertEquals(emptyList<String>(), search("_"))
+        for (text in listOf("[1984]", "*", "?", "\\")) assertEquals(text, listOf("[1984]*?\\"), search(text))
+        assertEquals(listOf("100% wool"), filter(BookFilterType.FilterKeyword, "a_b"))
+        assertEquals(emptyList<String>(), filter(BookFilterType.FilterAuthor, "%"))
+        assertEquals(3, search("").size)
+    }
+
+    @Test
+    fun filtersOfOneKindAddUpAndOthersNarrow() {
+        save(book(1) { rating = 1 }, book(2) { language = "de" }, book(3) { rating = 5 })
+        val filters = BookFilters().apply {
+            add(BookFilter(BookFilterType.FilterRating, "1"))
+            add(BookFilter(BookFilterType.FilterRating, "3"))
+            add(BookFilter(BookFilterType.FilterAuthor, "brien"))
+            add(BookFilter(BookFilterType.FilterLanguage, "en"))
+        }
+        assertEquals(listOf("Title 1"), titles(books.loadBookList(BooksSorting(), filters)))
+        val author = books.getHandbook(HandbookType.HandbookAuthor).getByName("Author 2")!!.id
+        assertEquals(listOf("Title 2"), filter(BookFilterType.FilterAuthorId, "$author"))
+        assertEquals(3, filter(BookFilterType.FilterGenreId, "1001").size)
+        assertEquals(emptyList<String>(), filter(BookFilterType.FilterRating, "x"))
     }
 
     @Test
     fun filtersTakeAnyText() {
         save(book(1) { language = "x'y" }, book(2) { authors = setOf("Other"); series = null; keywords = null; language = null })
-        assertEquals(listOf("Title 1"), filter(DBService.BookFilterType.FilterAuthor, "O'B"))
-        assertEquals(listOf("Title 1"), filter(DBService.BookFilterType.FilterSeries, "O'B"))
-        assertEquals(listOf("Title 1"), filter(DBService.BookFilterType.FilterKeyword, "o'n"))
-        assertEquals(listOf("Title 1"), filter(DBService.BookFilterType.FilterLanguage, "x'y"))
+        assertEquals(listOf("Title 1"), filter(BookFilterType.FilterAuthor, "O'B"))
+        assertEquals(listOf("Title 1"), filter(BookFilterType.FilterSeries, "O'B"))
+        assertEquals(listOf("Title 1"), filter(BookFilterType.FilterKeyword, "o'n"))
+        assertEquals(listOf("Title 1"), filter(BookFilterType.FilterLanguage, "x'y"))
     }
 
     @Test
     fun languagesWithoutTheBooksThatHaveNone() {
         save(book(1), book(2) { language = null })
-        assertEquals(listOf("en"), books.getHandbook(DBService.HandbookType.HandbookLanguage).map { it.name })
+        assertEquals(listOf("en"), books.getHandbook(HandbookType.HandbookLanguage).map { it.name })
     }
 
     @Test
     fun aSearchWithAnApostropheIsKeptOnce() {
         for (time in 1L..2L) {
-            assertTrue(books.saveTextSearchHistoryItem(DBService.SearchHistoryItem(time, "it's")))
-            assertTrue(books.saveDefinitionHistoryItem(DBService.SearchHistoryItem(time, "it's")))
+            assertTrue(books.saveTextSearchHistoryItem(SearchHistoryItem(time, "it's")))
+            assertTrue(books.saveDefinitionHistoryItem(SearchHistoryItem(time, "it's")))
         }
         assertEquals(listOf(2L), books.loadTextSearchHistory(10)?.map { it.timeStamp })
         assertEquals(listOf(2L), books.loadDefinitionHistory(10)?.map { it.timeStamp })
+    }
+
+    // What the platform does
+
+    @Test
+    fun descriptionsAreText() {
+        val texts = mapOf(
+            "<p>One &amp; <b>two</b></p>\n<p>It&#8217;s   <i>three</i></p>" to "One & two\n\nIt\u2019s three",
+            "Line<br>next<br/>last" to "Line\nnext\nlast",
+            "<div>A</div><div>B</div>" to "A\n\nB",
+            "Caf&eacute; &ldquo;x&rdquo;&hellip;" to "Caf\u00e9 \u201cx\u201d\u2026",
+            "1 < 2, no HTML" to "1 < 2, no HTML",
+        )
+        for ((n, html) in texts.keys.withIndex()) {
+            save(book(n) { description = html })
+            assertEquals(texts[html], find(n)?.description)
+        }
+    }
+
+    /** Android can't read a row of more than 2 MB. */
+    @Test
+    fun aBigCoverIsMadeSmaller() {
+        save(book(1))
+        val book = find(1)!!
+        val big = TestLibrary.picture(1600, 2400)
+        assertTrue("${big.size}", big.size > 2_000_000)
+        assertTrue(books.saveBookCoverData(book, big))
+        val stored = books.getBookCoverData(book)!!
+        assertTrue("${stored.size}", stored.size < CoverSize.MAX_STORED_SIZE)
+        assertEquals("a JPEG", listOf(0xFF, 0xD8), stored.take(2).map { it.toInt() and 0xFF })
+        val small = byteArrayOf(1, 2, 3)
+        assertTrue(books.saveBookCoverData(book, small))
+        assertEquals(small.toList(), books.getBookCoverData(book)?.toList())
+        assertFalse("not a picture", books.saveBookCoverData(book, ByteArray(CoverSize.MAX_STORED_SIZE + 1)))
+        assertNull(books.getBookCoverData(book))
+        assertEquals(0, count("book_cover"))
+    }
+
+    /** As when the database of a phone is opened on a computer. */
+    @Test
+    fun booksOfAnotherDeviceAreMissingUntilTheyAreFound() {
+        for ((n, path) in ADDRESSES.withIndex()) save(book(n, path))
+        assertEquals(2, books.markBooksOfOtherDevices { it.startsWith("/storage/") })
+        assertEquals(0, books.markBooksOfOtherDevices { it.startsWith("/storage/") })
+        assertEquals(setOf("Title 3", "Title 4"), titles(books.loadMissingBooks()).toSet())
+        assertEquals("/body/p[3]", find(3)?.lastPosition?.startPos)
+        assertTrue(books.updateBookPathByFingerprint("fingerprint3", "stream:/files/a.epub", "stream:/files", "a.epub"))
+        assertEquals(listOf("Title 4"), titles(books.loadMissingBooks()))
+    }
+
+    // Reading and listening
+
+    @Test
+    fun readingTimeIsKeptByBook() {
+        save(book(1), book(2))
+        val (first, second) = listOf(find(1)!!.id!!, find(2)!!.id!!)
+        for ((book, start) in listOf(first to 10L, second to 20L, first to 30L))
+            assertTrue(books.saveReadingSession(ReadingSession(bookId = book, startTime = start, duration = 5)))
+        assertEquals(listOf(30L, 20L, 10L), books.loadGlobalReadingHistory().map { it.startTime })
+        assertEquals(listOf(30L, 10L), books.loadBookReadingHistory(first).map { it.startTime })
+        assertTrue(books.deleteReadingSessionsByBookAndDay(first, 25, 35))
+        assertEquals(listOf(10L), books.loadBookReadingHistory(first).map { it.startTime })
+        assertTrue(books.portBookInfo(first, second))
+        assertEquals(listOf(20L, 10L), books.loadBookReadingHistory(second).map { it.startTime })
+        assertNull(find(1))
+    }
+
+    @Test
+    fun audiobooksComeBackWithChaptersAndProgress() {
+        val chapters = listOf(
+            AudioChapter(title = "B", fileName = "2.mp3", uri = "uri2", sortOrder = 2, trackNumber = null, durationMs = 20),
+            AudioChapter(title = "A", fileName = "1.mp3", uri = "uri1", sortOrder = 1, trackNumber = 1, durationMs = 10),
+        )
+        val audiobook = AudiobookInfo(
+            folderPath = "/a", folderName = "a", title = "It's", chapters = chapters,
+            series = AudioSeries(rootPath = "/", name = "s", displayName = "S")
+        )
+        assertTrue(books.saveAudiobooks(listOf(audiobook)))
+        val id = books.loadAudiobooks().single().id!!
+        assertTrue(books.saveAudiobookProgress(AudiobookProgress(id, 1, 1234, TIME)))
+        books.close()
+        open()
+        val found = books.loadAudiobookById(id)!!
+        assertEquals("It's" to "S", found.title to found.series?.displayName)
+        assertEquals(listOf("A" to 1, "B" to null), found.chapters.map { it.title to it.trackNumber })
+        assertEquals(1 to 1234L, found.progress?.let { it.chapterIndex to it.positionMs })
     }
 
     // Series
@@ -333,13 +449,50 @@ class DatabaseTest {
     /** Android deletes a database whose schema its SQLite can't read, and Android 6 has version 3.8.10. */
     @Test
     fun theSchemaUsesNothingThatAndroid6CannotRead() {
-        val statements = db.rawQuery("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL", null).use { rows ->
-            buildList { while (rows.moveToNext()) add(rows.getString(0)) }
+        val statements = db.query("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL").use { rows ->
+            buildList { while (rows.next()) add(rows.text(0).orEmpty()) }
         }
         assertTrue(statements.isNotEmpty())
         val tooNew = Regex("""\bSTRICT\b|\bGENERATED\b|\bAS\s*\(|\biif\s*\(|\bDO\s+UPDATE\b|\bOVER\s*\(|CREATE (UNIQUE )?INDEX [^(]*\([^)]*\(""", RegexOption.IGNORE_CASE)
         assertEquals(emptyList<String>(), statements.filter { tooNew.containsMatchIn(it) })
-        assertEquals(19, db.version)
+        assertEquals(19, db.query("PRAGMA user_version").use { it.next(); it.int(0) })
+    }
+
+    private fun columns(database: SqlDatabase): Map<String, Set<String>> {
+        fun texts(sql: String, column: String) =
+            database.query(sql).use { rows -> buildList { while (rows.next()) add(rows.text(rows.column(column)).orEmpty()) } }
+        return texts("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", "name")
+            .associateWith { texts("PRAGMA table_info($it)", "name").toSet() }
+    }
+
+    @Test
+    fun theFirstVersionGetsAllTablesAndColumnsOfToday() {
+        val today = columns(db)
+        books.close()
+        TestLibrary.delete()
+        TestLibrary.open(FirstSchema).use { it.execute("INSERT INTO book (filepath, filename, title, format, filesize) VALUES ('/a.epub', 'a.epub', 'Old', 1, 5)") }
+        open()
+        assertEquals(today, columns(db))
+        assertEquals(listOf("Old"), titles(books.loadBookList(BooksSorting(), BookFilters())))
+        assertEquals(LibrarySchema.version, db.query("PRAGMA user_version").use { it.next(); it.int(0) })
+    }
+
+    /** What is new since the first version is left out. */
+    private object FirstSchema : SqlSchema {
+        override val version = 1
+
+        private val newColumns = Regex(", (status|rating|packsize|extra|file_missing|encryption|snippet_text) (INTEGER|BLOB|VARCHAR)( DEFAULT 0)?")
+
+        override fun create(database: SqlDatabase) {
+            val tables = listOf(
+                DBContract.AuthorTable.SQL_CREATE, DBContract.DirectoryTable.SQL_CREATE, DBContract.SeriesTable.SQL_CREATE,
+                DBContract.BookTable.SQL_CREATE.dropLast(1).toTypedArray(), DBContract.BookAuthorTable.SQL_CREATE,
+                DBContract.BookGenreTable.SQL_CREATE, DBContract.BookmarkTable.SQL_CREATE, DBContract.BookCoverTable.SQL_CREATE,
+            )
+            for (sql in tables.flatMap { it.toList() }) database.execute(sql.replace(newColumns, ""))
+        }
+
+        override fun upgrade(database: SqlDatabase, oldVersion: Int) = Unit
     }
 
     private companion object {

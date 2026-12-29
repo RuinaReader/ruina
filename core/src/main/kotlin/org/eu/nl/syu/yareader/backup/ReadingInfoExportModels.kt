@@ -25,6 +25,13 @@
 
 package org.eu.nl.syu.yareader.backup
 
+/** A time that was spent reading the book with this [fingerprint]. */
+data class ReadingHistoryEntry(
+    val fingerprint: String,
+    val startTime: Long,
+    val duration: Long,
+)
+
 data class ReadingInfoExportOptions(
     val bookInformation: Boolean = true,
     val readingHistory: Boolean = true,
