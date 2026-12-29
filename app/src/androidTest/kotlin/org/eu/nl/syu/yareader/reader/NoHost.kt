@@ -39,7 +39,6 @@ object NoHost : ReaderNavigation, ReaderMessages, ReaderDevice {
     override fun openUrl(url: String) = Unit
     override fun openDefinition(text: String) = Unit
     override fun openDictionary(text: String) = Unit
-    override fun editBookmark(bookmark: Bookmark, isNew: Boolean, listener: BookmarkEditActionsListener) = Unit
     override fun leaveReader() = Unit
     override fun showMessage(text: StringResource, vararg values: Any) = Unit
     override fun showProgress(task: String, progress: ReaderProgress, book: BookInfo?) = Unit

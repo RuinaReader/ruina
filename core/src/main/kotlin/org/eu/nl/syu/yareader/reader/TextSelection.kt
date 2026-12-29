@@ -47,6 +47,9 @@ class TextSelection internal constructor(private val session: ReaderSession) {
     @Volatile
     var isBeginning = false
 
+    /** When the end of the selection comes near the edge of the page, the book scrolls, so that it can go on there. */
+    var isScrolling = true
+
     val isThere: Boolean get() = current?.isNotEmpty == true
 
     /** Where the finger or the mouse was, in the coordinates of the page. */
@@ -64,13 +67,19 @@ class TextSelection internal constructor(private val session: ReaderSession) {
         }
     }
 
+    /** Selects what is between two places at once, as with the button of a mouse. The first one can be below the other. */
+    fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int, isWholeWords: Boolean, isFinal: Boolean) {
+        if (current == null) current = Selection()
+        isBeginning = false
+        from.set(fromX, fromY)
+        to.set(toX, toY)
+        update(isWholeWords, isFinal)
+    }
+
     /** Selects the word at a place. */
     fun selectWord(x: Int, y: Int) {
         current = Selection()
-        from.set(x, y)
-        to.set(x, y)
-        isBeginning = false
-        update(isWholeWords = true, isFinal = true)
+        drag(x, y, x, y, isWholeWords = true, isFinal = true)
     }
 
     /** Selects what is between [from] and [to]. */
@@ -94,7 +103,7 @@ class TextSelection internal constructor(private val session: ReaderSession) {
                 to.y = selected.endHandleWndPos.y - HANDLE_GAP
             }
             listener?.onChanged(selected, hasNewText = selected != null && selected.text != textBefore, isFinal)
-            if (selected != null) {
+            if (selected != null && isScrolling) {
                 val height = session.images.height
                 val edge = height / EDGE_PART
                 // The rest of the text may be on the next page

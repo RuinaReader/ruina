@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.eu.nl.syu.yareader.ui.screens.startup
+package org.eu.nl.syu.yareader.reader
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

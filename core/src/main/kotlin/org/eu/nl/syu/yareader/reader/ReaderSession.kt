@@ -317,6 +317,7 @@ class ReaderSession(
             }
             return withEngine {
                 book = found
+                placeOfUser = null
                 clock.reset(found.lastPosition?.readingTime ?: 0L)
                 document.setBookmarks(found)
                 showDetails(found)
@@ -479,6 +480,12 @@ class ReaderSession(
     private var requested = 0 to 0
 
     /**
+     * Where the user was before the size has changed, until they move. A page of another size begins earlier, so
+     * without this the book would go back a bit with each change. On the thread of the engine.
+     */
+    private var placeOfUser: String? = null
+
+    /**
      * The surface has another size. The place in the book stays.
      *
      * @param onDrawn the first page of that size was drawn
@@ -489,7 +496,11 @@ class ReaderSession(
         if (size == images.width to images.height) return redrawIfSteady()
         onEngine({
             // Only the last size counts
-            if (size == requested && size != images.width to images.height) images.resize(size.first, size.second)
+            if (size != requested || size == images.width to images.height) return@onEngine
+            val place = placeOfUser ?: document.getCurrentPageBookmark()?.startPos?.takeIf { isOpen }
+            images.resize(size.first, size.second)
+            place?.let(::moveTo)
+            placeOfUser = place
         }) { draw(onDrawn) }
     }
 
@@ -678,6 +689,7 @@ class ReaderSession(
         onEngine({
             isDone = document.processCommand(command, param)
             if (isDone && command in MOVES && isOpen) {
+                placeOfUser = null
                 surface.stopTurning()
                 if (isDrawn) images.invalidate()
             }
@@ -699,6 +711,7 @@ class ReaderSession(
     fun goTo(place: String?, isBackPossible: Boolean = false) {
         if (place.isNullOrEmpty()) return
         BackgroundThread.postBackground {
+            placeOfUser = null
             document.goToPosition(place, isBackPossible)
             draw()
         }
@@ -719,6 +732,7 @@ class ReaderSession(
         var from: Bookmark? = null
         onEngine({
             from = makePlace()
+            placeOfUser = null
             isFollowed = document.goLink(link)
         }) {
             if (!isFollowed) return@onEngine
@@ -727,7 +741,10 @@ class ReaderSession(
         }
     }
 
-    fun showSearchResult(result: SearchResultItem) = onEngine({ document.selectSearchResult(result) }, ::redraw)
+    fun showSearchResult(result: SearchResultItem) = onEngine({
+        placeOfUser = null
+        document.selectSearchResult(result)
+    }, ::redraw)
 
     /** Moves the page so that the text can be seen, a bit below the top. */
     fun goTo(selection: Selection) = run(ReaderCommand.DCMD_GO_POS, topFor(selection))
@@ -860,8 +877,14 @@ class ReaderSession(
         if (book?.removeBookmark(bookmark) != null) bookmarksHaveChanged()
     }
 
-    /** One of the open book was edited. */
-    fun bookmarksHaveChanged() {
+    fun replaceBookmark(old: Bookmark, new: Bookmark) {
+        val current = book ?: return
+        current.removeBookmark(old)
+        current.addBookmark(new)
+        bookmarksHaveChanged()
+    }
+
+    private fun bookmarksHaveChanged() {
         val current = book ?: return
         save()
         change { document.setBookmarks(current) }

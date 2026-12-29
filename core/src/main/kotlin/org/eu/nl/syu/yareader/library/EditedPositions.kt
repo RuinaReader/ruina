@@ -16,11 +16,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.eu.nl.syu.yareader.ui.screens.library
+package org.eu.nl.syu.yareader.library
 
-import android.content.Context
-import androidx.core.content.edit
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.settings.KeyValueStore
 
 /**
  * Pages that were typed in on the details page of a book.
@@ -28,23 +27,20 @@ import org.eu.nl.syu.yareader.models.BookInfo
  * The reader opens a book at a place in the text, and that place is not known for a page number
  * before the book is open. Until then the number is kept here, and used once.
  */
-internal object EditedPositions {
+class EditedPositions(private val store: KeyValueStore) {
+    /** @property pages how many the book had then. With another number, [page] means nothing. */
     class Position(val page: Int, val pages: Int)
 
-    private const val FILE = "edited_positions"
-
-    private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-
-    fun remember(context: Context, before: BookInfo?, after: BookInfo) {
+    fun remember(before: BookInfo?, after: BookInfo) {
         val id = after.id ?: return
         val position = after.lastPosition?.posText
-        if (position != null && position != before?.lastPosition?.posText) prefs(context).edit { putString("$id", position) }
+        if (position != null && position != before?.lastPosition?.posText) store.changeSoon("$id" to position)
     }
 
     /** The page for this book, if one was typed in since it was last opened. */
-    fun take(context: Context, bookId: Long): Position? {
-        val text = prefs(context).getString("$bookId", null) ?: return null
-        prefs(context).edit { remove("$bookId") }
+    fun take(bookId: Long): Position? {
+        val text = store.getString("$bookId") ?: return null
+        store.changeSoon("$bookId" to null)
         val numbers = text.split('/').mapNotNull { it.trim().toIntOrNull() }
         return if (numbers.size == 2) Position(numbers[0], numbers[1]) else null
     }

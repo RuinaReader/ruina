@@ -556,4 +556,5 @@
     <string name="pick_picture">Выберите изображение</string>
     <string name="pick_books">Выберите книги</string>
     <string name="window_failed">Что-то пошло не так, и Ruina придётся закрыть.\n\n%1$s</string>
+    <string name="reader_select_with_mouse">Чтобы выделить текст, проведите по нему мышью или дважды щёлкните по слову</string>
 </resources>

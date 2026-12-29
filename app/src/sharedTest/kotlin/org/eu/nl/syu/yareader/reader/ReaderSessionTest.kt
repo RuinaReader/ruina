@@ -257,6 +257,27 @@ class ReaderSessionTest {
     }
 
     @Test
+    fun manySizesInARowDoNotMoveThePlace() {
+        val session = session().open()
+        session.goToPage(9)
+        val place = onMain { session.placeNow() }
+        // As when the edge of a window is dragged: each size begins its pages somewhere else
+        for (step in 1..12) {
+            onMain { session.resize(600 - step * 17, 800 - step * 23) }
+            settle()
+        }
+        onMain { session.resize(600, 800) }
+        settle()
+        assertEquals(place, onMain { session.placeNow() })
+        session.goToPage(4)
+        onMain { session.resize(500, 700) }
+        settle()
+        onMain { session.resize(600, 800) }
+        settle()
+        assertEquals("The place of before the last command came back", 4, session.state.value.page)
+    }
+
+    @Test
     fun anotherSizeOfTheFontKeepsThePlace() {
         val session = session().open()
         session.goToPage(9)
@@ -268,6 +289,24 @@ class ReaderSessionTest {
         onMain { session.setSettings(settings()) }
         settle()
         assertEquals(9 to pages, session.state.value.run { page to pageCount })
+    }
+
+    @Test
+    fun aChangedBookmarkReplacesTheOldOne() {
+        val session = session().open()
+        session.goToPage(4)
+        onMain { session.markPage() }
+        settle()
+        val old = onMain { session.bookmarks() }.single()
+        val new = Bookmark(old).apply {
+            type = Bookmark.TYPE_COMMENT
+            setCommentText("A thought")
+        }
+        onMain { session.replaceBookmark(old, new) }
+        settle()
+        assertEquals(listOf(Bookmark.TYPE_COMMENT to "A thought"), onMain { session.bookmarks() }.map { it.type to it.commentText })
+        val kept = stored().run { (0 until bookmarkCount).map(::getBookmark) }.filter { it.type != Bookmark.TYPE_LAST_POSITION }
+        assertEquals(listOf("A thought"), kept.map { it.commentText })
     }
 
     @Test

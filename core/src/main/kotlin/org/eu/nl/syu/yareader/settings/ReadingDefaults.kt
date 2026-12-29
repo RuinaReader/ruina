@@ -27,6 +27,9 @@ interface ScreenUnits {
     fun dpToPx(dp: Int): Float
     /** Follows the size of text that the user has set for the system. */
     fun spToPx(sp: Float): Float
+
+    /** Of the text of books, in pixels. Null if the engine should choose one. */
+    val fontSize: Int? get() = null
 }
 
 /** How the pages of a book look until someone chooses something else. */
@@ -79,7 +82,7 @@ object ReadingDefaults {
             // A pixel between the letters of a line with little text, or its spaces would be far too wide.
             // Of the font size; with 2 it is still nothing at the usual sizes.
             PropNames.Engine.PROP_FORMAT_MAX_ADDED_LETTER_SPACING_PERCENT to "3"
-        )
+        ) + screen.fontSize?.let { mapOf(PropNames.Engine.PROP_FONT_SIZE to "$it") }.orEmpty()
     }
 
     /** Defaults are stored like a choice of the user. Before the letters could be spaced, this was the one for spaces. */

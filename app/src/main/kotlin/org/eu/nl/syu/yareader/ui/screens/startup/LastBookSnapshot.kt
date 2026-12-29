@@ -50,6 +50,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import org.eu.nl.syu.yareader.reader.quoteFrom
 
 /**
  * What the book looked like when it was closed: its cover and a picture of the page that was

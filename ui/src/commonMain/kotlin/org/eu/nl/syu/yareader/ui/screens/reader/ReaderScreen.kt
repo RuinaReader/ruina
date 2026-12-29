@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import org.eu.nl.syu.yareader.ui.icons.Icons
@@ -164,8 +165,10 @@ private fun BookmarkOverlay(
                         )
                     }
                 }
-                .padding(8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
+                .padding(8.dp)
+                .widthIn(max = 480.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -274,12 +277,12 @@ fun ReaderScreen(
     onTtsOpenOptions: () -> Unit = {},
     onTtsStopAndClose: () -> Unit = {},
     onSelectionCopyToClipboard: () -> Unit = {},
-    onSelectionShare: () -> Unit = {},
+    onSelectionShare: (() -> Unit)? = null,
     onSelectionNewBookmark: () -> Unit = {},
     onSelectionDefine: () -> Unit = {},
     onSelectionOpenDefinitionHistory: () -> Unit = {},
     onOpenDefinitionQuery: (String) -> Unit = {},
-    onSelectionOpenDictionary: () -> Unit = {},
+    onSelectionOpenDictionary: (() -> Unit)? = null,
     onSelectionStickToWordBoundary: (Boolean) -> Unit = {},
     onSelectionClose: () -> Unit = {},
     onSelectionExtensionAction: (ExtensionActionButton) -> Unit = {},
@@ -314,7 +317,7 @@ fun ReaderScreen(
     var activeBookmarkEditItem by remember { mutableStateOf<Bookmark?>(null) }
     var activeBookmarkEditIsNew by remember { mutableStateOf(false) }
     var bookmarkOverlayExpanded by remember { mutableStateOf(true) }
-    var bookmarkOverlayOffset by remember { mutableStateOf(IntOffset(24, 120)) }
+    var bookmarkOverlayOffset by remember { mutableStateOf(IntOffset(0, 120)) }
     var showExitConfirm by remember { mutableStateOf(false) }
     val definitionHistoryViewModel: SearchViewModel = viewModel { SearchViewModel() }
     val imageViewerControlsState = readerViewModel.imageViewerControlsState.value

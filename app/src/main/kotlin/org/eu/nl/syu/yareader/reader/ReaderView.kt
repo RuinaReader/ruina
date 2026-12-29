@@ -81,7 +81,6 @@ import org.eu.nl.syu.yareader.image.bitmap
 import org.eu.nl.syu.yareader.library.bookStorage
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.settings.BrightnessControlType
 import org.eu.nl.syu.yareader.settings.PageAnimationType
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -98,6 +97,7 @@ import org.eu.nl.syu.yareader.tts.TTSControlBinder
 import org.eu.nl.syu.yareader.tts.TTSControlService
 import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
 import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.screens.reader.ReaderPanels
 import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
 import org.eu.nl.syu.yareader.ui.screens.settings.nameResId
 import org.eu.nl.syu.yareader.ui.textOf
@@ -109,7 +109,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.text.DecimalFormatSymbols
-import java.text.NumberFormat
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -127,8 +126,11 @@ class ReaderView(
     var readerViewModel: ReaderViewModel? = null
         set(value) {
             field = value
+            panels = value?.let { ReaderPanels(it, session) }
             pushBatteryStateToViewModel()
         }
+    var panels: ReaderPanels? = null
+        private set
     private var batteryState = BatteryState.NoBattery
     private var batteryChargeLevel = 0
     val isAnimationAllowed: Boolean
@@ -941,10 +943,8 @@ class ReaderView(
                         startImageViewer(mmmImage!!)
                         completed = true
                     } else if (null != mmmBookmark) {
-                        mmmBookmark?.let {
-                            editBookmark(it)
-                            completed = true
-                        }
+                        panels?.editFound(mmmBookmark!!)
+                        completed = true
                     } else if (null != mmmLink) {
                         mmmLink?.let { link ->
                             if (link.startsWith("#")) {
@@ -987,22 +987,6 @@ class ReaderView(
                 override fun fail(e: Exception) {
                     log.error("examine page failed: $e")
                 }
-            })
-        }
-
-        /** @param found on the page, a copy */
-        private fun editBookmark(found: Bookmark) {
-            val book = session.book ?: return
-            val edited = (0 until book.bookmarkCount).map(book::getBookmark).lastOrNull(found::equalUniqueKey)
-                ?: found.also(book::addBookmark)
-            val before = Bookmark(edited)
-            host.navigation.editBookmark(edited, false, object : BookmarkEditActionsListener {
-                override fun onAddBookmark(bookmark: Bookmark) {
-                    if (before != edited)
-                        session.bookmarksHaveChanged()
-                }
-
-                override fun onRemoveBookmark(bookmark: Bookmark) = session.removeBookmark(bookmark)
             })
         }
 
@@ -1390,8 +1374,6 @@ class ReaderView(
 
     /** A copy of the book as it is read now. */
     fun getBookInfoAtCurrentPage(): BookInfo? = session.bookAtPage()
-
-    fun getTocSnapshot(): DocumentTOCItem? = session.contentsNow()
 
     fun ttsState(): ReaderTtsUiState {
         BackgroundThread.ensureGUI()
@@ -2220,7 +2202,7 @@ class ReaderView(
             ReaderCommand.DCMD_TOGGLE_ORIENTATION -> toggleOrientationMode()
             ReaderCommand.DCMD_TOGGLE_FULLSCREEN,
             ReaderCommand.DCMD_TOGGLE_TITLEBAR -> host.device.isFullScreen = !host.device.isFullScreen
-            ReaderCommand.DCMD_SHOW_POSITION_INFO_POPUP -> showPositionInfoPopup()
+            ReaderCommand.DCMD_SHOW_POSITION_INFO_POPUP -> panels?.showPosition()
             ReaderCommand.DCMD_TOGGLE_SELECTION_MODE -> {
                 if (session.isOpen) {
                     val hasSelection = session.selection.isThere
@@ -2326,34 +2308,12 @@ class ReaderView(
      */
     private fun goToPage(page: Int, onComplete: (() -> Unit)? = null) {
         BackgroundThread.ensureGUI()
-        val currPageNo = currentPageNumber()
-        when (page) {
-            currPageNo -> return
-            currPageNo + 1 -> processCommand(ReaderCommand.DCMD_PAGEDOWN, 1, onComplete)
-            currPageNo - 1 -> processCommand(ReaderCommand.DCMD_PAGEUP, 1, onComplete)
+        when (panels?.directionTo(page)) {
+            0 -> onComplete?.invoke()
+            1 -> processCommand(ReaderCommand.DCMD_PAGEDOWN, 1, onComplete)
+            -1 -> processCommand(ReaderCommand.DCMD_PAGEUP, 1, onComplete)
             else -> processCommand(ReaderCommand.DCMD_GO_PAGE, page - 1, onComplete)
         }
-    }
-
-    private fun showPositionInfoPopup() {
-        val pos = session.images.current?.position
-        if (pos == null) {
-            readerViewModel?.positionInfoMessage?.value = textOf(Res.string.position_information_unavailable)
-            return
-        }
-        val pageNo = pos.pageNo + 1
-        val pageCount = pos.pageCount
-        val percent = NumberFormat.getPercentInstance(SettingsManager.activeLang.locale).apply {
-            minimumFractionDigits = 0
-            maximumFractionDigits = 1
-        }.format(pos.percent.toFloat() / 10000f)
-        val chapter = session.state.value.chapter ?: ""
-        val message = if (chapter.isNotEmpty()) {
-            textOf(Res.string.reader_position_info_with_chapter, pageNo, pageCount, percent, chapter)
-        } else {
-            textOf(Res.string.reader_position_info, pageNo, pageCount, percent)
-        }
-        readerViewModel?.positionInfoMessage?.value = message
     }
 
     private fun toggleOrientationMode() {
@@ -2521,17 +2481,7 @@ class ReaderView(
                     }
                 }
             },
-            onNewBookmark = {
-                session.bookmarkOfSelection()?.let { bookmark ->
-                    host.navigation.editBookmark(bookmark, true, object : BookmarkEditActionsListener {
-                        override fun onAddBookmark(bookmark: Bookmark) {
-                            session.addBookmark(bookmark)
-                        }
-
-                        override fun onRemoveBookmark(bookmark: Bookmark) = Unit
-                    })
-                }
-            },
+            onNewBookmark = { panels?.editSelection() },
             onDefine = {
                 session.selection.current?.let { sel ->
                     sel.text?.takeIf { it.isNotEmpty() }?.let { text ->

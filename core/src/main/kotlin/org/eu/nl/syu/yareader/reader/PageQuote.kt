@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.eu.nl.syu.yareader.ui.screens.startup
+package org.eu.nl.syu.yareader.reader
 
 private const val QUOTE_LENGTH = 190
 private const val SHORTEST_CUT = 50
@@ -30,7 +30,7 @@ private val SPACES = Regex("\\s+")
  *
  * @param pageText the text of the page, one paragraph per line. It starts and ends anywhere.
  */
-internal fun quoteFrom(pageText: String): String {
+fun quoteFrom(pageText: String): String {
     val paragraphs = pageText.lines().map { it.replace(SPACES, " ").trim() }.filter { it.isNotEmpty() }
     // Headings stand at the top and don't end like a sentence
     val text = paragraphs.dropWhile { it.length < ENOUGH_TEXT && it.last() !in ".!?…”’\"»" }.ifEmpty { paragraphs }

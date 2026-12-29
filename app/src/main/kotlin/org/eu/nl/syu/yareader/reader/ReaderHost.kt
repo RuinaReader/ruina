@@ -48,7 +48,6 @@ interface ReaderNavigation {
     fun openUrl(url: String)
     fun openDefinition(text: String)
     fun openDictionary(text: String)
-    fun editBookmark(bookmark: Bookmark, isNew: Boolean, listener: BookmarkEditActionsListener)
     fun leaveReader()
 }
 

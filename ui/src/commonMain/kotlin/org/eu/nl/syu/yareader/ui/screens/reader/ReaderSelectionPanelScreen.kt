@@ -61,10 +61,10 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ReaderSelectionPanelScreen(
     onCopyToClipboard: () -> Unit,
-    onShare: () -> Unit,
+    onShare: (() -> Unit)?,
     onNewBookmark: () -> Unit,
     onDefine: () -> Unit,
-    onOpenDictionary: () -> Unit,
+    onOpenDictionary: (() -> Unit)?,
     onDefinitionHistory: () -> Unit,
     onCancel: () -> Unit,
     onHide: () -> Unit,
@@ -73,12 +73,12 @@ fun ReaderSelectionPanelScreen(
     onExtensionAction: (ExtensionActionButton) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tools = listOf(
+    val tools = listOfNotNull(
         Triple(Icons.Outlined.ContentCopy, Res.string.selection_copy, onCopyToClipboard),
         Triple(Icons.Outlined.BookmarkAdd, Res.string.selection_bookmark, onNewBookmark),
-        Triple(Icons.Outlined.Share, Res.string.share, onShare),
+        onShare?.let { Triple(Icons.Outlined.Share, Res.string.share, it) },
         Triple(Icons.Outlined.Search, Res.string.define, onDefine),
-        Triple(Icons.Outlined.Translate, Res.string.translate, onOpenDictionary),
+        onOpenDictionary?.let { Triple(Icons.Outlined.Translate, Res.string.translate, it) },
         Triple(Icons.Outlined.History, Res.string.selection_history, onDefinitionHistory)
     )
     Surface(
@@ -88,7 +88,7 @@ fun ReaderSelectionPanelScreen(
         shadowElevation = 8.dp
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
-            for (row in tools.chunked(3)) {
+            for (row in tools.chunked(if (tools.size == 4) 4 else 3)) {
                 Row {
                     for ((icon, label, action) in row) {
                         SelectionTool(icon, stringResource(label), Modifier.weight(1f)) {
