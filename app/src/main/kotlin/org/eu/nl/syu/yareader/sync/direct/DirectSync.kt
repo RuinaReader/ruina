@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.sync.direct
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -46,6 +47,9 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.sync.BookDelivery
+import org.eu.nl.syu.yareader.sync.BookMode
+import org.eu.nl.syu.yareader.sync.BookState
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.sync.SyncJson
 import org.eu.nl.syu.yareader.sync.SyncStore
@@ -55,8 +59,8 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Exchanges the status files with the user's other devices, without another app in between. It only carries them; what
- * they mean is the business of [DeviceSync].
+ * Exchanges the status files and the books with the user's other devices, without another app in between. It only carries
+ * them; what they mean is the business of [DeviceSync].
  *
  * It is active while the app is open, and for a short while after that.
  */
@@ -108,6 +112,7 @@ object DirectSync {
     private var memory: Memory? = null
     private lateinit var app: Context
     private var files: ReceivedFiles? = null
+    private var delivery: BookDelivery? = null
 
     @Volatile
     private var ownId = ""
@@ -122,6 +127,18 @@ object DirectSync {
     val passages: SharedFlow<Passage> = _passages.asSharedFlow()
 
     private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    private val bookChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    private val _coming = MutableStateFlow<BookDelivery.Progress?>(null)
+
+    /** The book that is on its way to this device. */
+    val coming: StateFlow<BookDelivery.Progress?> = _coming.asStateFlow()
+
+    private val _arrivedBooks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Emits when there are books in the folder that the library doesn't know yet. */
+    val arrivedBooks: SharedFlow<Unit> = _arrivedBooks.asSharedFlow()
 
     /** Try again now, instead of when the pause is over: the network is another one, or a device was found. */
     private val news = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -181,6 +198,32 @@ object DirectSync {
     /** [DeviceSync] has written something new. */
     fun onStatusWritten() {
         changes.tryEmit(Unit)
+    }
+
+    /** [DeviceSync] knows what is in the library. */
+    internal fun onLibraryKnown(context: Context, shelf: BookDelivery.Shelf) {
+        if (!isPossible || !remember(context).isOn) return
+        val delivery = delivery ?: openDelivery(context)
+        val before = delivery.shelf
+        delivery.shelf = shelf
+        if (before == null || before.files != shelf.files || before.states.mapValues { it.value.wishes() } != shelf.states.mapValues { it.value.wishes() }) bookChanges.tryEmit(Unit)
+    }
+
+    private fun BookState.wishes() = Triple(removed, chosen, deleteFrom)
+
+    /** The user has decided anew which books shall go to other devices, or when. */
+    fun onBookModeChanged() {
+        bookChanges.tryEmit(Unit)
+    }
+
+    /** Gets these books from whichever device has them, also those that were removed here. */
+    fun fetch(context: Context, fingerprints: Collection<String>) {
+        val app = context.applicationContext
+        scope.launch {
+            mutex.withLock { remember(app) }
+            (delivery ?: openDelivery(app)).fetch(fingerprints)
+            bookChanges.tryEmit(Unit)
+        }
     }
 
     /** @return the shared folder together with what came directly. */
@@ -316,8 +359,18 @@ object DirectSync {
         var nearby: Nearby? = null
         val networks = app.getSystemService(ConnectivityManager::class.java)
         val watcher = object : ConnectivityManager.NetworkCallback() {
+            private var isFree: Boolean? = null
+
             override fun onAvailable(network: Network) {
                 news.tryEmit(Unit)
+                bookChanges.tryEmit(Unit)
+            }
+
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                // Books may have been waiting for that
+                val isFreeNow = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                if (isFreeNow != isFree) bookChanges.tryEmit(Unit)
+                isFree = isFreeNow
             }
         }
         try {
@@ -449,13 +502,16 @@ object DirectSync {
                         // For a third device
                         changes.tryEmit(Unit)
                     },
+                    books = delivery ?: openDelivery(app),
                     onSent = { _passages.tryEmit(Passage(peer.id, isToHere = false)) },
                     onSettled = { met(peer.id) }
-                ).run(changes)
+                ).run(changes, bookChanges)
                 watch.cancel()
             }
         } finally {
             if (connections.remove(peer.id, pipe)) setLink(peer.id, Link.Away)
+            // Another device may have what was coming from this one
+            bookChanges.tryEmit(Unit)
         }
     }
 
@@ -473,6 +529,20 @@ object DirectSync {
     @Synchronized
     private fun openFiles(context: Context): ReceivedFiles =
         ReceivedFiles(File(folder(context), "received")) { ownId }.also { files = it }
+
+    @Synchronized
+    private fun openDelivery(context: Context): BookDelivery = delivery ?: BookDelivery(
+        File(folder(context), "books"),
+        store = { files?.store },
+        mode = { BookMode.current(context) },
+        isMetered = { context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered },
+        onArrived = {
+            log.info("a book has arrived")
+            _arrivedBooks.tryEmit(Unit)
+        },
+        onProgress = { _coming.value = it },
+        log = { log.warn(it) }
+    ).also { delivery = it }
 
     private fun folder(context: Context) = File(context.noBackupFilesDir, "devicesync").apply { mkdirs() }
 

@@ -153,7 +153,7 @@ fun BookOverviewScreen(
     onShowReadingHistory: (BookInfo) -> Unit,
     onShowBookmarks: (BookInfo) -> Unit,
     onOpenChapter: (BookInfo, Int) -> Unit,
-    onDeleteBook: (BookInfo) -> Unit,
+    onDeleteBook: (BookInfo, isEverywhere: Boolean) -> Unit,
     dbServiceAccessor: DBServiceAccessor? = null,
     onBookDecrypted: (BookInfo) -> Unit = {}
 ) {
@@ -185,22 +185,10 @@ fun BookOverviewScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.confirmation)) },
-            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_this_book_)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                    onDeleteBook(book)
-                }) { Text(stringResource(R.string.delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
+        DeleteBooksDialog(listOf(book), onDismiss = { showDeleteConfirm = false }) { isEverywhere ->
+            showDeleteConfirm = false
+            onDeleteBook(book, isEverywhere)
+        }
     }
 
     if (showCoverPreview) {

@@ -359,4 +359,26 @@ class SyncMergeTest {
         assertFalse(SyncMerge.knowsAll(old, old.copy(marks = old.marks + ("n" to Stamped(null, mapOf("a" to 2L))))))
         assertFalse(SyncMerge.knowsAll(old.copy(status = Stamped(2, mapOf("b" to 9L))), old))
     }
+
+    // ---- deleting everywhere
+
+    @Test
+    fun aBookThatCameBackIsNotDeletedAgain() {
+        val deleted = BookState(removed = Stamped(true, mapOf("a" to 1L)), deleteFrom = Stamped(setOf("b", "c"), mapOf("a" to 1L)))
+        // b has deleted it, and then a gets it back
+        val onB = SyncMerge.merge(BookState(), deleted).book
+        assertEquals(setOf("b", "c"), onB.deleteFrom.value)
+        val again = deleted.copy(removed = SyncMerge.change(deleted.removed, false, "a", 2L), deleteFrom = SyncMerge.change(deleted.deleteFrom, emptySet(), "a", 2L))
+        val after = SyncMerge.mergeAway(onB, again)
+        assertEquals(false, after.removed.value)
+        assertEquals(emptySet<String>(), after.deleteFrom.value)
+    }
+
+    @Test
+    fun whatWasOnlyRemovedHereStaysRemovedHere() {
+        val here = BookState(removed = Stamped(true, mapOf("b" to 1L)))
+        assertEquals(true, SyncMerge.mergeAway(here, BookState()).removed.value)
+        // Removed and brought back there, without knowing of this
+        assertEquals(true, SyncMerge.mergeAway(here, BookState(removed = Stamped(false, mapOf("a" to 7L)))).removed.value)
+    }
 }

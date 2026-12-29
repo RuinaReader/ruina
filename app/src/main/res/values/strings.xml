@@ -1301,8 +1301,58 @@
     <string name="connect_again">Try again</string>
 
     <string name="device_sync_setup">Syncthing</string>
-    <string name="device_sync_setup_text">This also carries your books. An app that keeps a folder the same on several devices, such as Syncthing, does the work.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on \"Sync with my other devices\" on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>
+    <string name="device_sync_setup_text">Another way, for devices that aren\'t connected directly: an app that keeps a folder the same on several devices, such as Syncthing.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on \"Sync with my other devices\" on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>
 
+    <string name="sync_books">Sync books</string>
+    <string name="sync_books_summary">Which books go to your other devices</string>
+    <string name="sync_books_always">All, on any network</string>
+    <string name="sync_books_wifi">All, on Wi-Fi only</string>
+    <string name="sync_books_chosen">Only the ones I pick</string>
+    <string name="sync_books_coming">Getting “%s”</string>
+    <plurals name="sync_books_left">
+        <item quantity="one">%d more</item>
+        <item quantity="other">%d more</item>
+    </plurals>
+    <string name="book_sync">Sync</string>
+    <string name="book_sync_stop">Don\'t sync</string>
+    <string name="other_books_show">Books only on %s</string>
+    <string name="other_books_title">Only on %s</string>
+    <string name="other_books_get_all">Get all</string>
+    <plurals name="other_books_get">
+        <item quantity="one">Get %d book</item>
+        <item quantity="other">Get %d books</item>
+    </plurals>
+    <plurals name="delete_books_title">
+        <item quantity="one">Delete %d book?</item>
+        <item quantity="other">Delete %d books?</item>
+    </plurals>
+    <string name="delete_books_everywhere">Delete on all devices</string>
+    <string name="delete_books_here">Delete only here</string>
+    <string name="delete_books_syncthing">Syncthing shares this folder, so your other devices lose it too.</string>
+    <string name="delete_books_kept">You can still get it back under “Deleted books”.</string>
+    <plurals name="delete_books_kept_days">
+        <item quantity="one">You can still get it back for %d day.</item>
+        <item quantity="other">You can still get it back for %d days.</item>
+    </plurals>
+    <string name="deleted_books">Deleted books</string>
+    <string name="deleted_books_summary">Get them back, or choose how long they are kept</string>
+    <string name="deleted_books_keep">Keep them for</string>
+    <plurals name="deleted_books_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="deleted_books_forever">Until I delete them</string>
+    <string name="deleted_books_none">Nothing here.</string>
+    <string name="deleted_books_restore">Restore</string>
+    <string name="deleted_books_restored">Back in your library</string>
+    <string name="deleted_books_failed">Couldn\'t bring it back</string>
+    <string name="deleted_books_empty">Delete all for good</string>
+    <string name="deleted_books_empty_summary">Frees up space on this device</string>
+    <string name="deleted_books_empty_title">Delete all for good?</string>
+    <plurals name="deleted_books_empty_text">
+        <item quantity="one">%d book can\'t be brought back after that.</item>
+        <item quantity="other">%d books can\'t be brought back after that.</item>
+    </plurals>
     <plurals name="sync_questions_waiting">
         <item quantity="one">%d book doesn\'t match</item>
         <item quantity="other">%d books don\'t match</item>
@@ -1331,7 +1381,7 @@
     <string name="sync_question_keep">Keep it here</string>
     <string name="sync_question_keep_summary">Your place and your notes stay. The file itself is gone.</string>
     <string name="sync_question_remove">Remove it here too</string>
-    <string name="sync_question_remove_summary">Your place and your notes in this book are deleted</string>
+    <string name="sync_question_remove_summary">If you add it again, your place and notes come back</string>
     <string name="sync_percent">%d%%</string>
     <string name="sync_arrival_title">%s is at another place</string>
     <string name="sync_arrival_go">Go there</string>

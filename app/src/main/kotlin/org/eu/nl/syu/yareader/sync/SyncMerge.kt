@@ -98,10 +98,27 @@ object SyncMerge {
             readingTime = mergeReadingTime(mine.readingTime, theirs.readingTime),
             sessions = mergeSessions(mine.sessions, theirs.sessions),
             // Whoever still has the book is asked about it
-            removed = merge(mine.removed, theirs.removed) { a, b -> if (a.value) b else a } ?: mine.removed
+            removed = merge(mine.removed, theirs.removed) { a, b -> if (a.value) b else a } ?: mine.removed,
+            chosen = mergeChosen(mine.chosen, theirs.chosen),
+            deleteFrom = mergeDeleteFrom(mine.deleteFrom, theirs.deleteFrom)
         )
         return Result(book, questions)
     }
+
+    /**
+     * For a book that isn't in the library here. That the user has removed it on this device is only over when another
+     * one brings it back after that.
+     */
+    fun mergeAway(mine: BookState, theirs: BookState): BookState = mine.copy(
+        removed = if (mine.removed.value && compare(mine.removed.versions, theirs.removed.versions) == Order.Older) theirs.removed else mine.removed,
+        chosen = mergeChosen(mine.chosen, theirs.chosen),
+        deleteFrom = mergeDeleteFrom(mine.deleteFrom, theirs.deleteFrom)
+    )
+
+    private fun mergeChosen(mine: Stamped<Boolean>, theirs: Stamped<Boolean>) = merge(mine, theirs) { a, b -> if (a.value) a else b }!!
+
+    private fun mergeDeleteFrom(mine: Stamped<Set<String>>, theirs: Stamped<Set<String>>) =
+        merge(mine, theirs) { a, b -> Stamped(a.value + b.value, at = max(a.at, b.at)) }!!
 
     /** Neither has been set by the user, if both are without a version; then the one that says something is better. */
     private fun notDefault(a: Stamped<Int>, b: Stamped<Int>, default: Int): Stamped<Int>? = when (default) {

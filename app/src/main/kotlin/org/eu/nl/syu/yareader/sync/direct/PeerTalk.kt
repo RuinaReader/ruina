@@ -22,13 +22,20 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import org.eu.nl.syu.yareader.sync.BookFile
+import org.eu.nl.syu.yareader.sync.SharedBook
+import org.eu.nl.syu.yareader.sync.SharedBooks
 import org.eu.nl.syu.yareader.sync.SyncJson
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 /**
@@ -60,6 +67,7 @@ class PeerTalk(
     private val pipe: SealedPipe,
     private val files: SharedFiles,
     private val onReceived: suspend (List<SharedFile>) -> Unit,
+    private val books: SharedBooks? = null,
     private val onSent: () -> Unit = {},
     private val onSettled: suspend () -> Unit = {}
 ) {
@@ -67,20 +75,44 @@ class PeerTalk(
         data object Tell : Task
         class Ask(val names: List<String>) : Task
         class Give(val name: String) : Task
+        data object TellBooks : Task
+        class AskBook(val fingerprint: String) : Task
+        class DescribeBook(val fingerprint: String) : Task
+        class GetBook(val range: BookRange) : Task
+        class GiveBook(val range: BookRange) : Task
     }
+
+    @Serializable
+    private data class BookRange(val file: BookFile, val from: Long)
 
     // What there is to send. Receiving never waits for sending, or two devices could wait for each other forever
     private val tasks = Channel<Task>(Channel.UNLIMITED)
 
-    /** @param changes emits when this device has something new. Ends when the connection does. */
-    suspend fun run(changes: Flow<Unit>) = coroutineScope {
+    private val coming = Coming()
+
+    /**
+     * Ends when the connection does.
+     *
+     * @param changes emits when this device has something new.
+     * @param bookChanges emits when other books than before can be sent, or are wanted.
+     */
+    suspend fun run(changes: Flow<Unit>, bookChanges: Flow<Unit> = emptyFlow()) = coroutineScope {
         tasks.trySend(Task.Tell)
+        if (books != null) tasks.trySend(Task.TellBooks)
         val sender = launch { for (task in tasks) send(task) }
         val listener = launch { changes.collect { tasks.trySend(Task.Tell) } }
+        val bookListener = launch {
+            bookChanges.collect {
+                tasks.trySend(Task.TellBooks)
+                coming.consider()
+            }
+        }
         try {
             receive()
         } finally {
+            coming.stop()
             listener.cancel()
+            bookListener.cancel()
             sender.cancel()
         }
     }
@@ -97,6 +129,121 @@ class PeerTalk(
                 for (start in content.indices step SealedPipe.MAX_DATA)
                     pipe.send(content.copyOfRange(start, minOf(content.size, start + SealedPipe.MAX_DATA)))
                 onSent()
+            }
+            Task.TellBooks -> books?.let { sendList(BOOKS, it.offered(), SharedBook.serializer()) }
+            is Task.AskBook -> pipe.send(byteArrayOf(ASK_BOOK) + task.fingerprint.toByteArray())
+            is Task.DescribeBook -> books?.let { describe(it, task.fingerprint) }
+            is Task.GetBook -> pipe.send(byteArrayOf(GET_BOOK) + SyncJson.encodeToString(BookRange.serializer(), task.range).toByteArray())
+            is Task.GiveBook -> books?.let { books ->
+                val range = task.range
+                val data = books.read(range.file, range.from, RANGE) ?: return describe(books, range.file.fingerprint)
+                for (start in data.indices step PART)
+                    pipe.send(byteArrayOf(BOOK_PART) + headerOf(range.file, range.from + start) + data.copyOfRange(start, minOf(data.size, start + PART)))
+                if (range.from + data.size == range.file.size) onSent()
+            }
+        }
+    }
+
+    private suspend fun describe(books: SharedBooks, fingerprint: String) =
+        pipe.send(byteArrayOf(BOOK_FILE) + SyncJson.encodeToString(BookFile.serializer(), books.describe(fingerprint)).toByteArray())
+
+    /** Which file a part belongs to, and where. */
+    private fun headerOf(file: BookFile, at: Long): ByteArray =
+        ByteBuffer.allocate(HEADER).put(file.hash.take(16).padEnd(16).toByteArray(Charsets.US_ASCII)).putLong(at).array()
+
+    /** The book that is on its way to this device. One after the other, each in ranges that this device asks for. */
+    private inner class Coming {
+        private val lock = Mutex()
+        private var offered = emptyList<SharedBook>()
+
+        /** Not again as long as the connection lasts. */
+        private val failed = HashSet<String>()
+        private var book: SharedBook? = null
+        private var file: BookFile? = null
+        private var at = 0L
+        private var asked = 0L
+        private var left = 0
+        private var hasStopped = false
+
+        suspend fun offer(offered: List<SharedBook>) {
+            lock.withLock { this.offered = offered }
+            consider()
+        }
+
+        /** Whether something else is wanted than before. */
+        suspend fun consider() = lock.withLock {
+            val books = books ?: return@withLock
+            val wanted = wanted(books)
+            left = wanted.size
+            if (book != null && wanted.none { it.fingerprint == book?.fingerprint }) drop()
+            if (book == null) next(books, wanted)
+        }
+
+        private fun wanted(books: SharedBooks) = if (hasStopped) emptyList() else books.wanted(offered).filter { it.fingerprint !in failed }
+
+        private fun next(books: SharedBooks, wanted: List<SharedBook> = wanted(books)) {
+            left = wanted.size
+            book = wanted.firstOrNull(books::claim) ?: return
+            tasks.trySend(Task.AskBook(book!!.fingerprint))
+        }
+
+        private fun drop() {
+            book?.let { books?.release(it) }
+            book = null
+            file = null
+        }
+
+        private fun fail(books: SharedBooks) {
+            failed += book!!.fingerprint
+            drop()
+            next(books)
+        }
+
+        suspend fun describe(described: BookFile) = lock.withLock {
+            val books = books ?: return@withLock
+            if (described.fingerprint != book?.fingerprint) return@withLock
+            // If it became another file in the meantime, it begins again. A device where that goes on and on isn't asked
+            if (file != null && (described == file || failed.contains(CHANGED + described.fingerprint))) return@withLock fail(books)
+            if (file != null) failed += CHANGED + described.fingerprint
+            val from = books.begin(described) ?: return@withLock fail(books)
+            file = described
+            at = from
+            asked = from
+            goOn(books, described)
+        }
+
+        suspend fun add(message: ByteArray) = lock.withLock {
+            val books = books ?: return@withLock
+            val file = file ?: return@withLock
+            // What was still on its way of another file, or was asked for before
+            if (message.size <= 1 + HEADER || !message.copyOfRange(1, 1 + HEADER).contentEquals(headerOf(file, at))) return@withLock
+            val data = message.copyOfRange(1 + HEADER, message.size)
+            if (at + data.size > file.size) throw IOException("more of a book than was announced")
+            books.append(file, at, data)
+            at += data.size
+            goOn(books, file)
+        }
+
+        private suspend fun goOn(books: SharedBooks, file: BookFile) {
+            val book = book!!
+            if (at < file.size) {
+                books.show(book, at.toFloat() / file.size, left)
+                while (asked < file.size && asked < at + AHEAD) {
+                    tasks.trySend(Task.GetBook(BookRange(file, asked)))
+                    asked += RANGE
+                }
+                return
+            }
+            if (!books.finish(book, file)) return fail(books)
+            // The library doesn't know it yet, but it knows that it was taken
+            drop()
+            next(books)
+        }
+
+        suspend fun stop() = withContext(NonCancellable) {
+            lock.withLock {
+                hasStopped = true
+                drop()
             }
         }
     }
@@ -128,6 +275,7 @@ class PeerTalk(
 
     private suspend fun receive(offered: MutableList<SharedFile>, received: MutableList<SharedFile>, report: suspend () -> Unit) {
         var expected = emptySet<String>()
+        val offeredBooks = ArrayList<SharedBook>()
         while (true) {
             val message = pipe.receive()
             if (message.isEmpty()) throw IOException("an empty message")
@@ -163,6 +311,18 @@ class PeerTalk(
                             onSettled()
                         }
                     }
+                    BOOKS -> {
+                        offeredBooks += SyncJson.decodeFromString(ListSerializer(SharedBook.serializer()), message.text(2))
+                        if (offeredBooks.size > MAX_BOOKS) throw IOException("too many books")
+                        if (message[1].toInt() == 1) {
+                            coming.offer(offeredBooks.toList())
+                            offeredBooks.clear()
+                        }
+                    }
+                    ASK_BOOK -> tasks.trySend(Task.DescribeBook(message.text(1)))
+                    BOOK_FILE -> coming.describe(SyncJson.decodeFromString(BookFile.serializer(), message.text(1)))
+                    GET_BOOK -> tasks.trySend(Task.GiveBook(SyncJson.decodeFromString(BookRange.serializer(), message.text(1))))
+                    BOOK_PART -> coming.add(message)
                     // A newer version may say more
                     else -> Unit
                 }
@@ -191,6 +351,19 @@ class PeerTalk(
         private const val HAVE: Byte = 1
         private const val WANT: Byte = 2
         private const val FILE: Byte = 3
+        private const val BOOKS: Byte = 4
+        private const val ASK_BOOK: Byte = 5
+        private const val BOOK_FILE: Byte = 6
+        private const val GET_BOOK: Byte = 7
+        private const val BOOK_PART: Byte = 8
+        private const val MAX_BOOKS = 100_000
+        private const val HEADER = 24
+        private const val PART = SealedPipe.MAX_DATA - HEADER - 1
+
+        /** Small enough that a new status file doesn't have to wait long, and enough of it that the line is never idle. */
+        private const val RANGE = 8 * PART
+        private const val AHEAD = 3L * RANGE
+        private const val CHANGED = "changed:"
         private const val ITEMS_IN_PART = 150
         private const val MAX_FILES = 20_000
         private const val MAX_SIZE = 64 * 1024 * 1024

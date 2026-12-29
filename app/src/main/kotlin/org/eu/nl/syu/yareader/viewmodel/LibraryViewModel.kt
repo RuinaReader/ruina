@@ -570,6 +570,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun deleteBooks(
         books: Collection<BookInfo>,
         saveBookInfo: Boolean,
+        isEverywhere: Boolean = false,
         onComplete: (DeleteBooksResult) -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -610,7 +611,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             viewModelScope.launch {
                 // Whoever still has one of them to save, the reader or an exchange with other devices, would bring it back
                 val result = DeviceSync.holdingAll(getApplication()) { dbServiceAccessor.awaitRemoveMultipleBookInfo(deletedBooks) }
-                forgetBooks(deletedBooks)
+                forgetBooks(deletedBooks, isEverywhere)
                 val infoDeleteFailed = ArrayList<BookInfo>()
                 result.forEach { (book, removed) ->
                     if (!removed) {
@@ -674,10 +675,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         changeSeries(onComplete) { dbServiceAccessor.awaitSaveSeriesIcon(name, bookId, picture, System.currentTimeMillis()) }
 
     /** What is kept about books apart from their records. */
-    private suspend fun forgetBooks(books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
+    private suspend fun forgetBooks(books: Collection<BookInfo>, isEverywhere: Boolean = false) = withContext(Dispatchers.IO) {
         LastBookSnapshot.forget(getApplication(), books)
         SeriesSuggestions.forget(getApplication(), books)
-        DeviceSync.onBooksRemoved(getApplication(), books)
+        DeviceSync.onBooksRemoved(getApplication(), books, isEverywhere)
         books.forEach { BookOverviewCache.forget(dbServiceAccessor, it) }
     }
 

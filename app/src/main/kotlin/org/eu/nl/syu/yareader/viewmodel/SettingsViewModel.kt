@@ -114,9 +114,11 @@ import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.library.SyncFolderScanner
 import org.eu.nl.syu.yareader.library.SyncFolderWatcher
 import org.eu.nl.syu.yareader.sync.DeviceSync
+import org.eu.nl.syu.yareader.sync.direct.DirectSync
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.db.awaitLoadAllReadingInfo
 import org.eu.nl.syu.yareader.db.awaitGlobalReadingHistory
+import org.eu.nl.syu.yareader.library.Trash
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -255,6 +257,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             scheduleAutoBackup()
         }
 
+        if (name == PropNames.App.SYNC_BOOKS) DirectSync.onBookModeChanged()
+
         if (name == PropNames.App.SYNC_AUTO_IMPORT) {
             restartSyncMonitoring()
         }
@@ -288,6 +292,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     }
             }
         }
+        // The user has asked for them, so they are taken into the library even if new files aren't
+        viewModelScope.launch { DirectSync.arrivedBooks.collect { requestSync(false) } }
         restartSyncMonitoring()
     }
 
@@ -307,6 +313,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         syncPollJob = viewModelScope.launch(Dispatchers.IO) {
             // Reading a large folder is slow: do not compete with the startup
             delay(FIRST_SYNC_CHECK_DELAY_MS)
+            Trash.clean(context)
             SyncFolder.path(context, syncDirUri)?.let { root ->
                 val watcher = SyncFolderWatcher(
                     root,
@@ -343,6 +350,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     private val syncForceImportRequested = AtomicBoolean(false)
+
+    /** There is something new in the folder that the user wants to have in the library. */
+    fun onBooksArrived() = requestSync(false)
 
     private fun requestSync(forceImport: Boolean) {
         if (forceImport) {

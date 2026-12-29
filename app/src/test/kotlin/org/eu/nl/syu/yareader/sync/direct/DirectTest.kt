@@ -53,7 +53,7 @@ import java.io.IOException
 import java.util.Random
 
 /** Two ends in this program instead of two devices. What goes over the line can be watched and changed. */
-private class Line(private val out: Channel<ByteArray>, private val inp: Channel<ByteArray>, override val remoteKey: String, val seen: MutableList<ByteArray>, var change: (ByteArray) -> ByteArray = { it }) : Pipe {
+internal class Line(private val out: Channel<ByteArray>, private val inp: Channel<ByteArray>, override val remoteKey: String, val seen: MutableList<ByteArray>, var change: (ByteArray) -> ByteArray = { it }) : Pipe {
     private var rest = ByteArray(0)
     override val isDirect = true
 

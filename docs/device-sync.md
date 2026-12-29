@@ -59,7 +59,9 @@ The other devices show up on the same page, usually within a minute.
 
 **Icons of series:** if you choose different ones on two devices, the later choice counts everywhere. An icon that is the cover of a book shows up once that book has arrived.
 
-**Deleting a book** also deletes its file on the other devices. If you have read it there, you are asked whether to keep your place and notes.
+**Deleting a book:** Ruina asks whether to delete it only on this device or on all of them. A book deleted only here isn't sent here again, unless you get it back yourself. Deleted books can be restored for 30 days under *Your devices → Options → Deleted books*, where you can also choose another time. If Syncthing shares the folder, the file always disappears from the other devices too; if you have read the book there, you are asked whether to keep your place and notes.
+
+**Choosing the books** (direct connection): *Options → Sync books* sends all books on any network, all of them on Wi-Fi only, or only the ones you pick. For the last one, hold a book in the library and tap **Sync**. Tap a device under *Your devices* to get books that are only there.
 
 ## If something doesn't arrive
 
@@ -84,8 +86,9 @@ The code is in `sync/` (`app/src/main/kotlin/org/eu/nl/syu/yareader/sync`):
 | `PrivateBooks.kt` | Moves books that only the app can see to the shared folder |
 | `SeriesIconSync.kt` | The icons of series: their rules, and their part in an exchange |
 | `SyncStore.kt` | Access to the shared folder |
+| `SharedBooks.kt` | Which book files are offered to and wanted from other devices, and what has arrived of them |
 
-New books are noticed by `library/SyncFolderWatcher.kt`.
+New books are noticed by `library/SyncFolderWatcher.kt`. Deleted ones go to `library/Trash.kt`, which only ever deletes files that are on its own list.
 
 The direct connection, without another app, is in `sync/direct/` ([plan](sync-plan.md)):
 
@@ -107,7 +110,8 @@ What has to stay true:
 - **A saved file must be noticed.** On newer versions of Android a program that watches the folder isn't told when a file is replaced. `FileStore.write` therefore writes the last byte once more; without that, Syncthing finds the change up to an hour later.
 - **A book in use is left alone.** The reader and the edit page save the whole book as they know it and would overwrite changes. They take `DeviceSync.hold()` and give it back when they have saved. Any new code that keeps a `BookInfo` and saves it later has to do the same. A change of many books directly in the database, like renaming a series, or of the icon of a series goes into `DeviceSync.holdingAll()`.
 - **Never publish a deletion because something couldn't be read.** A missing book or an empty history means "unknown". Only an explicit removal by the user counts as one. In the same way a series without a row in `series_cover` says nothing about its icon; going back to the default icon is a row of its own. An icon whose book or picture hasn't arrived is remembered as pending (`IconMemory.shown` differs from `shared`).
+- **A deletion names the devices it is for** (`BookState.deleteFrom`). A device that isn't named keeps the book, and one that has removed it doesn't take it from anybody until a later version says that it is back, or the user asks for it.
 - **What is remembered about other devices stays in `noBackupFilesDir`.** With a restored backup, two devices would have the same id.
 - **Raise `DeviceState.FORMAT`** only if an older app would misunderstand the file. Unknown fields are ignored, so new optional ones don't need it.
 
-The tests are `SyncMergeTest`, `SeriesIconRulesTest` and `SyncStoreTest`. For anything beyond the rules, test with two emulators and a folder that is copied between them, and with a release build as well: it strips unused code.
+The tests are `SyncMergeTest`, `BookDeliveryTest`, `DirectTest`, `SeriesIconRulesTest` and `SyncStoreTest`. For anything beyond the rules, test with two emulators and a folder that is copied between them, and with a release build as well: it strips unused code.

@@ -551,7 +551,7 @@ class BookInfo() : Parcelable {
     }
 
     fun deleteBookFile(context: Context? = null): FileInfo.DeleteResult {
-        return fileInfo.deleteFile(context)
+        return fileInfo.deleteFile(context, title)
     }
 
     val isBookFileExists: Boolean

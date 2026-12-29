@@ -69,7 +69,7 @@ class ReceivedFiles(private val folder: File, private val ownDevice: () -> Strin
             val byName = here.associateByTo(LinkedHashMap()) { it.name }
             for (entry in there) {
                 val other = byName[entry.name]
-                byName[entry.name] = if (other == null || !entry.isStatus || stampOf(entry, "shared") >= stampOf(other, "here")) entry else other.shared()
+                byName[entry.name] = if (other == null || !entry.isStatus || stampOf(entry, "shared") >= stampOf(other, "here")) entry else other
             }
             return byName.values.toList()
         }
@@ -88,6 +88,7 @@ class ReceivedFiles(private val folder: File, private val ownDevice: () -> Strin
         override fun addBook(source: File, name: String) = shared?.addBook(source, name) ?: throw IOException("there is no folder for books")
         override fun deleteBook(name: String) = shared?.deleteBook(name) ?: Unit
         override fun openBook(name: String): InputStream? = shared?.openBook(name)
+        override fun stampOf(name: String) = shared?.stampOf(name)
     }
 
     /** What is offered to other devices: also what came from a third one, so that it doesn't need to meet all of them. */

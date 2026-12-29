@@ -1060,7 +1060,7 @@ open class LibraryActivity : AppCompatActivity() {
                                     onRemoveBookFromRecent = { bookInfo ->
                                         libraryViewModel.removeBooksFromRecent(listOf(bookInfo))
                                     },
-                                    onDeleteBooks = { books -> deleteBooks(libraryViewModel, books) }
+                                    onDeleteBooks = { books, isEverywhere -> deleteBooks(libraryViewModel, books, isEverywhere) }
                                 )
 
                             }
@@ -1135,8 +1135,8 @@ open class LibraryActivity : AppCompatActivity() {
                                         onBookDecrypted = {
                                             libraryViewModel.requestLibraryRefresh()
                                         },
-                                        onDeleteBook = { bookToDelete ->
-                                            libraryViewModel.deleteBooks(listOf(bookToDelete), saveBookInfo = false) { result ->
+                                        onDeleteBook = { bookToDelete, isEverywhere ->
+                                            libraryViewModel.deleteBooks(listOf(bookToDelete), saveBookInfo = false, isEverywhere = isEverywhere) { result ->
                                                 if (result.infoDeleteFailed.isNotEmpty()) {
                                                     val dialog = MessageDialog(
                                                         R.string.error,
@@ -1239,7 +1239,7 @@ open class LibraryActivity : AppCompatActivity() {
                                 seriesName = currentName,
                                 viewModel = libraryViewModel,
                                 bookCoverManager = mBookCoverManager,
-                                onDeleteBooks = { books -> deleteBooks(libraryViewModel, books) },
+                                onDeleteBooks = { books, isEverywhere -> deleteBooks(libraryViewModel, books, isEverywhere) },
                                 onDismiss = { action = null },
                                 onDone = { newName ->
                                     action = null
@@ -2732,8 +2732,8 @@ open class LibraryActivity : AppCompatActivity() {
         return if (path.startsWith("/stream:/")) path.removePrefix("/") else path
     }
 
-    private fun deleteBooks(libraryViewModel: LibraryViewModel, books: Collection<BookInfo>) {
-        libraryViewModel.deleteBooks(books, saveBookInfo = false) { result ->
+    private fun deleteBooks(libraryViewModel: LibraryViewModel, books: Collection<BookInfo>, isEverywhere: Boolean) {
+        libraryViewModel.deleteBooks(books, saveBookInfo = false, isEverywhere = isEverywhere) { result ->
             if (result.infoDeleteFailed.isNotEmpty()) {
                 val dialog = MessageDialog(R.string.error, R.string.failed_to_delete_info_about_following_files_)
                 dialog.setButton(MessageDialog.StandardButtons.Ok)

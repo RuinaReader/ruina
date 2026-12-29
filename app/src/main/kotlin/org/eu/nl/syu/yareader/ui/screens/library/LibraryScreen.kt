@@ -110,7 +110,7 @@ fun LibraryScreen(
     onOpenBookInfo: (BookInfo) -> Unit,
     onOpenSeries: (BookInfo) -> Unit,
     onRemoveBookFromRecent: (BookInfo) -> Unit,
-    onDeleteBooks: (Collection<BookInfo>) -> Unit
+    onDeleteBooks: (Collection<BookInfo>, isEverywhere: Boolean) -> Unit
 ) {
     val appPrefs = activity.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     val rememberLastTab = appPrefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_LAST_TAB, "0") == "1"
@@ -259,7 +259,7 @@ private fun LibraryTabScreen(
     onOpenBookInfo: (BookInfo) -> Unit,
     onOpenSeries: (BookInfo) -> Unit,
     onRemoveBookFromRecent: (BookInfo) -> Unit,
-    onDeleteBooks: (Collection<BookInfo>) -> Unit,
+    onDeleteBooks: (Collection<BookInfo>, isEverywhere: Boolean) -> Unit,
     isSelectionMode: Boolean,
     onSelectionModeChanged: (Boolean) -> Unit,
     onOpenImport: () -> Unit,

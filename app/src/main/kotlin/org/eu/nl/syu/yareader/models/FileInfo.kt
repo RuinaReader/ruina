@@ -36,6 +36,8 @@ import java.util.zip.ZipEntry
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.engine.activeReaderEngine
+import org.eu.nl.syu.yareader.library.SyncFolder
+import org.eu.nl.syu.yareader.library.Trash
 import org.eu.nl.syu.yareader.settings.PropNames
 
 @org.eu.nl.syu.yareader.engine.UsedInJNI
@@ -228,7 +230,8 @@ class FileInfo : Parcelable {
         NOT_SYNC_FILE_SKIPPED
     }
 
-    fun deleteFile(context: Context? = null): DeleteResult {
+    /** @param title of the book, for the list of deleted ones. */
+    fun deleteFile(context: Context? = null, title: String? = null): DeleteResult {
         log.debug("deleting book file $this")
         if (isRestoredPlaceholder)
             return DeleteResult.SUCCESS
@@ -241,7 +244,7 @@ class FileInfo : Parcelable {
             if (getSyncRoot(context)?.canRead() != true)
                 return DeleteResult.MOVE_FAILED
             val docFile = findStreamDocFile(context, streamPath) ?: return DeleteResult.SUCCESS
-            return if (moveToRemovedFolder(context, docFile)) DeleteResult.SUCCESS else DeleteResult.MOVE_FAILED
+            return if (moveToRemovedFolder(context, docFile, streamPath, title)) DeleteResult.SUCCESS else DeleteResult.MOVE_FAILED
         }
 
         // A copy that only the app can see: nobody else could ever delete it
@@ -514,7 +517,6 @@ class FileInfo : Parcelable {
     companion object {
         private val log = SRLog.create("finfo")
         private const val STREAM_PATH_PREFIX = "stream:/"
-        private const val REMOVED_DIR_NAME = "removed"
         private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
         private val streamCacheLock = Any()
         private val streamRootCache = HashMap<String, DocumentFile?>()
@@ -571,14 +573,14 @@ class FileInfo : Parcelable {
          * Move a file from the sync folder to its "removed" subfolder, where it is not a part of the library.
          * The original is deleted only after the whole file has been copied.
          */
-        private fun moveToRemovedFolder(context: Context, docFile: DocumentFile): Boolean {
+        private fun moveToRemovedFolder(context: Context, docFile: DocumentFile, streamPath: String, title: String?): Boolean {
             val root = getSyncRoot(context) ?: return false
             var copy: DocumentFile? = null
             try {
                 val name = docFile.name ?: return false
                 val size = docFile.length() // 0 if it is not known
-                val removedDir = root.findFile(REMOVED_DIR_NAME)
-                    ?: root.createDirectory(REMOVED_DIR_NAME)
+                val removedDir = root.findFile(Trash.FOLDER)
+                    ?: root.createDirectory(Trash.FOLDER)
                     ?: return false
                 copy = removedDir.createFile("application/octet-stream", name) ?: return false
                 val copiedSize = context.contentResolver.openInputStream(docFile.uri)?.use { input ->
@@ -587,6 +589,8 @@ class FileInfo : Parcelable {
                 val isCopied = null != copiedSize && copiedSize > 0 && (size <= 0 || copiedSize == size)
                 if (isCopied && docFile.delete()) {
                     log.info("'$name' is moved to the removed folder")
+                    val path = streamPath.removePrefix(STREAM_PATH_PREFIX).trimStart('/').substringBefore(ARC_SEPARATOR).removePrefix("${SyncFolder.BOOKS}/")
+                    Trash.add(context, copy.name ?: name, path, title, copiedSize)
                     return true
                 }
                 log.error("cannot move '$name' to the removed folder: copied $copiedSize of $size bytes")

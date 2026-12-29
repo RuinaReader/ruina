@@ -33,10 +33,8 @@ import java.io.RandomAccessFile
  * business: that is done by Syncthing, or by any other program that keeps folders the same.
  */
 interface SyncStore {
-    /** @property isShared whether it is in the shared folder. */
+    /** @property isShared whether the shared folder has it, and not an older one. */
     class Entry(val name: String, val stamp: String, val isShared: Boolean = true, private val open: () -> InputStream?) {
-        fun shared() = Entry(name, stamp, isShared = true, open)
-
         val isStatus: Boolean get() = STATUS_FILE.matches(name)
 
         fun readBytes(): ByteArray? = open()?.use { it.readBytes() }
@@ -56,6 +54,7 @@ interface SyncStore {
 
     /**
      * Copies a book into the folder.
+     * @param name may begin with folders below it.
      * @return the name it has there.
      */
     @Throws(IOException::class)
@@ -64,6 +63,9 @@ interface SyncStore {
     fun deleteBook(name: String)
 
     fun openBook(name: String): InputStream?
+
+    /** @return the time and the size of a book, or null if it isn't there. */
+    fun stampOf(name: String): Pair<Long, Long>?
 
     companion object {
         /** @return null if there is no folder that can be used. */
@@ -133,7 +135,9 @@ internal class FileStore(private val books: File) : SyncStore {
 
     override fun addBook(source: File, name: String): String {
         val free = SyncStore.freeName(name) { File(books, it).exists() }
-        val part = File(books, ".$free.tmp")
+        val folder = File(books, free).parentFile!!
+        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("cannot create $folder")
+        val part = File(folder, ".${free.substringAfterLast('/')}.tmp")
         try {
             source.inputStream().use { input ->
                 part.outputStream().use {
@@ -153,6 +157,8 @@ internal class FileStore(private val books: File) : SyncStore {
     }
 
     override fun openBook(name: String): InputStream = File(books, name).inputStream()
+
+    override fun stampOf(name: String) = File(books, name).takeIf { it.isFile }?.let { it.lastModified() to it.length() }
 }
 
 /** For a folder that the app only knows by its address. */
@@ -176,7 +182,8 @@ private class DocumentStore(private val context: Context, private val books: Doc
     override fun delete(name: String) = books.findFile(SyncFolder.STATUS)?.findFile(name)?.delete() ?: false
 
     override fun addBook(source: File, name: String): String {
-        val free = SyncStore.freeName(name) { books.findFile(it) != null }
+        // Making folders this way is slow and seldom needed
+        val free = SyncStore.freeName(name.substringAfterLast('/')) { books.findFile(it) != null }
         val file = books.createFile("application/octet-stream", free) ?: throw IOException("cannot create $free")
         try {
             val output = resolver.openOutputStream(file.uri) ?: throw IOException("cannot write $free")
@@ -189,10 +196,14 @@ private class DocumentStore(private val context: Context, private val books: Doc
     }
 
     override fun deleteBook(name: String) {
-        books.findFile(name)?.delete()
+        find(name)?.delete()
     }
 
-    override fun openBook(name: String): InputStream? = books.findFile(name)?.let { resolver.openInputStream(it.uri) }
+    override fun openBook(name: String): InputStream? = find(name)?.let { resolver.openInputStream(it.uri) }
+
+    override fun stampOf(name: String) = find(name)?.takeIf { it.isFile }?.let { it.lastModified() to it.length() }
+
+    private fun find(name: String): DocumentFile? = name.split('/').fold(books as DocumentFile?) { folder, part -> folder?.findFile(part) }
 }
 
 /** Not the copies that a sync program makes when it finds two versions of a file. */

@@ -305,6 +305,12 @@ object PropNames {
         const val SYNC_BACKUP_COUNT = "app.sync.backup.count"
         const val SYNC_AUTO_IMPORT = "app.sync.auto.import"
 
+        /** Which books go to the other devices: one of [org.eu.nl.syu.yareader.sync.BookMode]. */
+        const val SYNC_BOOKS = "app.sync.books"
+
+        /** How many days deleted books are kept; 0 for as long as nobody deletes them. */
+        const val TRASH_DAYS = "app.trash.days"
+
         // Leave out encrypted books when books are imported, if nothing can decrypt them
         const val IMPORT_SKIP_ENCRYPTED = "app.import.skip.encrypted"
 

@@ -113,11 +113,14 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.SyncDisabled
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -127,6 +130,8 @@ import org.eu.nl.syu.yareader.models.SeriesIcon
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.db.DBService
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.sync.BookMode
+import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.viewmodel.LibraryFilterViewModel
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -188,7 +193,7 @@ fun LibraryCatalogScreen(
     onOpenBook: (BookInfo) -> Unit,
     onOpenBookInfo: (BookInfo) -> Unit,
     onOpenSeries: (BookInfo) -> Unit,
-    onDeleteBooks: (Collection<BookInfo>) -> Unit,
+    onDeleteBooks: (Collection<BookInfo>, isEverywhere: Boolean) -> Unit,
     onSelectionModeChanged: (Boolean) -> Unit,
     onOpenImport: () -> Unit
 ) {
@@ -219,6 +224,10 @@ fun LibraryCatalogScreen(
     var seriesOfAction by rememberSaveable { mutableStateOf("") }
     val moveFailures by viewModel.moveFailures.collectAsState()
     val isSearchExpanded = searchFocused
+    val context = LocalContext.current
+    val syncState by DeviceSync.state.collectAsState()
+    // Otherwise all books go to the other devices by themselves
+    val isPickingForSync = remember(isSelectionMode, syncState) { DeviceSync.hasOthers && BookMode.current(context) == BookMode.Chosen }
 
     if (moveFailures.isNotEmpty()) {
         AlertDialog(
@@ -326,25 +335,11 @@ fun LibraryCatalogScreen(
     }
 
     if (showDeleteSelectionDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteSelectionDialog = false },
-            title = { Text(stringResource(R.string.confirmation)) },
-            text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_these_books_)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteSelectionDialog = false
-                    onDeleteBooks(selectedBooks)
-                    clearSelection()
-                }) {
-                    Text(stringResource(R.string.delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteSelectionDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
+        DeleteBooksDialog(selectedBooks, onDismiss = { showDeleteSelectionDialog = false }) { isEverywhere ->
+            showDeleteSelectionDialog = false
+            onDeleteBooks(selectedBooks, isEverywhere)
+            clearSelection()
+        }
     }
 
     fun submitSearch() {
@@ -615,6 +610,17 @@ fun LibraryCatalogScreen(
                                 BookTool(
                                     Icons.Outlined.LibraryAdd, stringResource(R.string.series_add_books),
                                     { showAddToSeries = true }, Modifier.weight(1f)
+                                )
+                            }
+                            if (isPickingForSync) {
+                                val areAllChosen = selectedBooks.all { it.fileInfo.fingerprint in syncState.chosen }
+                                BookTool(
+                                    if (areAllChosen) Icons.Outlined.SyncDisabled else Icons.Outlined.Sync,
+                                    stringResource(if (areAllChosen) R.string.book_sync_stop else R.string.book_sync),
+                                    {
+                                        DeviceSync.choose(context, selectedBooks, !areAllChosen)
+                                        clearSelection()
+                                    }, Modifier.weight(1f)
                                 )
                             }
                             BookTool(

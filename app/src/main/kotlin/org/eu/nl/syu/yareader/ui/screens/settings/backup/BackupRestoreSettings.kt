@@ -24,6 +24,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -31,6 +34,7 @@ import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
+import org.eu.nl.syu.yareader.ui.screens.settings.sync.DeletedBooksScreen
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
 
 @Composable
@@ -48,6 +52,8 @@ internal fun BackupRestoreSettings(
         uri?.let { viewModel.setSyncDirectory(it) }
     }
 
+    var isInTrash by rememberSaveable { mutableStateOf(false) }
+    if (isInTrash) return DeletedBooksScreen(viewModel, showIncognitoStrip) { isInTrash = false }
     ChapterScreen(stringResource(R.string.category_backup_restore), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
             ChapterSection(stringResource(R.string.backup_section_folder))
@@ -56,6 +62,11 @@ internal fun BackupRestoreSettings(
                 title = stringResource(R.string.sync_dir),
                 summary = if (folder.isEmpty()) stringResource(R.string.sync_dir_summary) else folderName(folder),
                 onClick = { folderLauncher.launch(null) }
+            )
+            if (folder.isNotEmpty()) ClickablePreference(
+                title = stringResource(R.string.deleted_books),
+                summary = stringResource(R.string.deleted_books_summary),
+                onClick = { isInTrash = true }
             )
             ListPreference(
                 title = stringResource(R.string.backup_frequency),
