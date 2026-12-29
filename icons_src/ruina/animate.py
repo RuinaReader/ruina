@@ -10,6 +10,8 @@ import re
 import sys
 from pathlib import Path
 
+from finished import finished
+
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "banner-animated"
 STEPS = 12
@@ -54,7 +56,7 @@ names = sys.argv[1:] or [f.stem.removeprefix("ruina-banner-") for f in sorted((H
 OUT.mkdir(exist_ok=True)
 for name in names:
     source = HERE / f"banner/ruina-banner-{name}.svg"
-    still, moving = animate(source.read_text())
+    still, moving = animate(finished(source.read_text()))
     (OUT / f"{source.stem}-still.svg").write_text(still)
     (OUT / source.name).write_text(moving)
     print(f"{name}: {len(moving) // 1024} KB")
