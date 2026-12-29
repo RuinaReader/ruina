@@ -568,7 +568,7 @@ private fun TouchActionsPage(
         subtitle = stringResource(Res.string.onboarding_touch_actions_subtitle)
     ) {
         // A double tap does nothing until it is turned on in the settings
-        TapPresets(viewModel, Modifier.widthIn(max = 400.dp))
+        TapPresets(viewModel)
         Spacer(Modifier.height(8.dp))
         TapActionsEditor(viewModel = viewModel, type = SettingsManager.PressOrTapType.NORMAL)
         Spacer(Modifier.height(20.dp))

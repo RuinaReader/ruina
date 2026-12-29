@@ -42,7 +42,7 @@ fun StatusBarGround(pushed: () -> Int) {
     val top = LocalTabTop.current
     if (top > 0.dp) Box(
         Modifier.fillMaxWidth().height(top)
-            .graphicsLayer { alpha = (pushed() / top.toPx()).coerceIn(0f, 1f) * .94f }
+            .graphicsLayer { alpha = (pushed() / top.toPx()).coerceIn(0f, 1f) }
             .background(MaterialTheme.colorScheme.background)
     )
 }

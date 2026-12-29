@@ -114,12 +114,12 @@ fun DeviceSyncSettings(
         stringResource(Res.string.device_sync_title), onBack, showIncognitoStrip = showIncognitoStrip
     ) {
         if (folder.isEmpty()) item {
-            Explanation(stringResource(Res.string.device_sync_description))
-            ClickablePreference(
-                title = stringResource(Res.string.select_sync_folder),
-                summary = stringResource(Res.string.device_sync_needs_folder),
-                onClick = pickFolder
-            )
+            Column(Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                for (text in listOf(Res.string.device_sync_description, Res.string.device_sync_needs_folder)) {
+                    Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                ChoiceBlock(Choice(stringResource(Res.string.select_sync_folder), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, icon = Icons.Outlined.FolderOpen, onClick = pickFolder))
+            }
         } else item {
             val options = Choice(stringResource(Res.string.device_sync_options), MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, icon = Icons.Outlined.Tune) { isInOptions = true }
             Column(Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

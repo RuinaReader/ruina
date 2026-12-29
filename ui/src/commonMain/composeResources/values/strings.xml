@@ -471,7 +471,7 @@
     <string name="folder_not_usable">This folder can't be used. Ruina has to be allowed to write in it.</string>
     <string name="auto_import_on_start">Add new books automatically</string>
     <string name="auto_import_on_start_summary">New books in the folder appear by themselves</string>
-    <string name="select_sync_folder">Select sync folder</string>
+    <string name="select_sync_folder">Choose your book folder</string>
     <string name="sync_folder_setup_successful">Sync folder setup successful</string>
     <string name="failed_to_setup_sync_folder">Failed to setup sync folder</string>
     <string name="change_folder">Change folder</string>
@@ -971,7 +971,7 @@
     <string name="device_sync_description">Syncs your progress, bookmarks, notes, ratings, and reading time. If two devices don't match, you pick which one to keep.</string>
     <string name="device_sync_switch">Sync with my other devices</string>
     <string name="device_sync_switch_summary">Books saved inside the app move to your book folder</string>
-    <string name="device_sync_needs_folder">This is where your books and what you have read are shared from</string>
+    <string name="device_sync_needs_folder">First choose the folder for your books. It may be empty: the books of your other devices go into it.</string>
     <string name="device_sync_this_device">This device</string>
     <string name="device_sync_name">Name of this device</string>
     <string name="device_sync_last_change">Last change: %1$s</string>
