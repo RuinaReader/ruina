@@ -13,7 +13,7 @@ Ruina doesn't go online. Another app keeps one folder the same on all devices, a
 
 Any app that keeps folders the same can do this. This guide uses [Syncthing](https://syncthing.net), which has no server in between: the files go straight from one device to another. Two devices therefore have to be switched on and connected at the same time for a while. A computer that is often on makes this easier, because it passes changes on.
 
-Sync without a second app is planned: see the [plan](sync-plan.md).
+Ruina can also connect your devices directly, without another app: *Settings → Your devices*.
 
 ## Setting it up
 
@@ -90,7 +90,7 @@ The code is in `sync/` (`app/src/main/kotlin/org/eu/nl/syu/yareader/sync`):
 
 New books are noticed by `library/SyncFolderWatcher.kt`. Deleted ones go to `library/Trash.kt`, which only ever deletes files that are on its own list.
 
-The direct connection, without another app, is in `sync/direct/` ([plan](sync-plan.md)):
+The direct connection, without another app, is in `sync/direct/`:
 
 | File | What it does |
 |---|---|
