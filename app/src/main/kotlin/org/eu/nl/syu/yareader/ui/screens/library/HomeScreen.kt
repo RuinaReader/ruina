@@ -107,7 +107,7 @@ import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 import org.eu.nl.syu.yareader.ui.theme.gray
-import org.eu.nl.syu.yareader.ui.components.IncognitoButton
+import org.eu.nl.syu.yareader.ui.components.HomeIncognitoButton
 import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import java.text.SimpleDateFormat
@@ -168,11 +168,10 @@ internal fun HomeScreen(
                     }
                 }
                 Row(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = if (wide) 20.dp else 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = if (wide) 20.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IncognitoButton(isHome = true)
+                    HomeIncognitoButton()
                     if (layout.shows(HomePart.SyncStatus)) SyncStatus(onShowDevices)
                 }
             }

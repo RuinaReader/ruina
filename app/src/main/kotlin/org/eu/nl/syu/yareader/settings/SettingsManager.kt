@@ -450,6 +450,7 @@ class SettingsManager(var context: Context) {
             PropNames.App.NIGHT_MODE to "0",
             PropNames.App.INCOGNITO_MODE to "0",
             PropNames.App.INCOGNITO_EYE_EVERYWHERE to "1",
+            PropNames.App.INCOGNITO_EYE_ALWAYS to "0",
             PropNames.App.INCOGNITO_GRAY to "1",
             PropNames.App.DICTIONARY to ExtDictionaryRegistry.DEFAULT.id,
             PropNames.App.STARTUP_ACTION to "0",

@@ -929,8 +929,9 @@ open class LibraryActivity : AppCompatActivity() {
             }
             val isEyeEverywhere = effectiveSettings.getBool(PropNames.App.INCOGNITO_EYE_EVERYWHERE, true)
             val isIncognitoGray = effectiveSettings.getBool(PropNames.App.INCOGNITO_GRAY, true)
-            val incognito = remember(incognitoMode, isEyeEverywhere, isIncognitoGray) {
-                Incognito(incognitoMode, isEyeEverywhere, isIncognitoGray, turnOff = { setIncognito(false) })
+            val isEyeAlwaysThere = effectiveSettings.getBool(PropNames.App.INCOGNITO_EYE_ALWAYS, false)
+            val incognito = remember(incognitoMode, isEyeEverywhere, isEyeAlwaysThere, isIncognitoGray) {
+                Incognito(incognitoMode, isEyeEverywhere, isEyeAlwaysThere, isIncognitoGray, ::setIncognito)
             }
             val bookTint by LastBookSnapshot.tint.collectAsState()
             RuinaTheme(

@@ -27,6 +27,7 @@ import androidx.core.view.WindowCompat
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
@@ -616,6 +617,7 @@ fun ReaderScreen(
         topBar = {
             if (!isFullscreen) {
                 val incognito = LocalIncognito.current
+                val context = LocalContext.current
                 var currentTime by remember { mutableStateOf("") }
                 val batteryState = readerViewModel.batteryState.value
 
@@ -674,9 +676,9 @@ fun ReaderScreen(
                                 )
                             }
                         }
-                        if (incognito.isOn && incognito.isEverywhere) {
-                            IconButton(onClick = incognito.turnOff) {
-                                Icon(Icons.Outlined.VisibilityOff, contentDescription = stringResource(R.string.incognito_turn_off))
+                        if (incognito.hasEye && incognito.isEverywhere) {
+                            IconButton(onClick = { incognito.toggle(context) }) {
+                                Icon(incognito.icon, contentDescription = stringResource(incognito.action))
                             }
                         }
                         IconButton(onClick = { showReaderMenu = true }) {

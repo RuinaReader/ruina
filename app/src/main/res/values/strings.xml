@@ -966,10 +966,14 @@
     <string name="status_bar_line_width">Line width</string>
     <string name="status_bar_line_thickness">Line thickness</string>
     <string name="incognito_turn_off">Turn off incognito mode</string>
+    <string name="incognito_turn_on">Turn on incognito mode</string>
+    <string name="incognito_is_on">Incognito mode is on</string>
     <string name="incognito_is_off">Incognito mode is off</string>
-    <string name="incognito_eye">Show the crossed-out eye</string>
+    <string name="incognito_eye">Show the eye</string>
     <string name="incognito_eye_home">Only on Home</string>
     <string name="incognito_eye_everywhere">Everywhere</string>
+    <string name="incognito_eye_always">Keep the eye there</string>
+    <string name="incognito_eye_always_summary">Tap it to turn incognito mode on or off</string>
     <string name="incognito_gray">Gray paper</string>
     <string name="incognito_gray_summary">Marbled paper loses its colors in incognito mode</string>
     <string name="marbled_paper">Marbled paper</string>

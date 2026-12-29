@@ -162,6 +162,9 @@ object PropNames {
         /** Whether the eye of the incognito mode is on every page, and not only on Home */
         const val INCOGNITO_EYE_EVERYWHERE = "app.incognito.eye.everywhere"
 
+        /** Whether the eye is also there while the incognito mode is off, to turn it on */
+        const val INCOGNITO_EYE_ALWAYS = "app.incognito.eye.always"
+
         /** Whether the marbled papers are gray in incognito mode */
         const val INCOGNITO_GRAY = "app.incognito.gray"
 

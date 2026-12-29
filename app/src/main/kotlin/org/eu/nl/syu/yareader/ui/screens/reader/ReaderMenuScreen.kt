@@ -51,7 +51,6 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -104,6 +104,7 @@ internal fun ReaderMenuScreen(
     onExit: () -> Unit,
     onExtensionAction: (ExtensionActionButton) -> Unit
 ) {
+    val context = LocalContext.current
     val incognito = LocalIncognito.current
     val main = listOf(
         ReaderMenuAction(stringResource(R.string.action_toc), Icons.AutoMirrored.Outlined.FormatListBulleted, onToc),
@@ -119,7 +120,7 @@ internal fun ReaderMenuScreen(
             ReaderMenuAction(stringResource(R.string.action_toggle_fullscreen), Icons.Outlined.Fullscreen, onToggleFullscreen),
             ReaderMenuAction(stringResource(R.string.save_all_images), Icons.Outlined.PhotoLibrary, onSaveAllImages),
             ReaderMenuAction(stringResource(R.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones),
-            ReaderMenuAction(stringResource(R.string.incognito_turn_off), Icons.Outlined.VisibilityOff, incognito.turnOff).takeIf { incognito.isOn }
+            ReaderMenuAction(stringResource(incognito.action), incognito.icon) { incognito.toggle(context) }.takeIf { incognito.hasEye }
         ),
         listOf(
             ReaderMenuAction(stringResource(R.string.dlg_book_info), Icons.Outlined.Info, onBookInfo),

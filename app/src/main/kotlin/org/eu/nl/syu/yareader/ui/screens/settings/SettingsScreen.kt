@@ -753,6 +753,12 @@ private fun AppearanceSettings(
                 )
             }
             SwitchPreference(
+                title = stringResource(R.string.incognito_eye_always),
+                summary = stringResource(R.string.incognito_eye_always_summary),
+                checked = properties.getBool(PropNames.App.INCOGNITO_EYE_ALWAYS, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.INCOGNITO_EYE_ALWAYS, if (it) "1" else "0") }
+            )
+            SwitchPreference(
                 title = stringResource(R.string.incognito_gray),
                 summary = stringResource(R.string.incognito_gray_summary),
                 checked = properties.getBool(PropNames.App.INCOGNITO_GRAY, true),
