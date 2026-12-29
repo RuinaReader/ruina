@@ -25,6 +25,7 @@
 
 package org.eu.nl.syu.yareader.reader.helpers
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -42,8 +43,6 @@ import org.eu.nl.syu.yareader.helpers.OnCloseListener
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.image.ImageExporter
-import org.eu.nl.syu.yareader.image.PageImageCache
-import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.reader.ReaderView
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.resources.*
@@ -51,7 +50,7 @@ import org.eu.nl.syu.yareader.ui.textOf
 
 internal class ImageViewer(
     private val mReaderView: ReaderView,
-    private val mImage: PageImageCache,
+    private val mImage: Bitmap,
     private val mBookTitle: String? = null,
     private val mBookId: Long? = null
 ) :
@@ -60,10 +59,10 @@ internal class ImageViewer(
     internal var onCloseListener: OnCloseListener? = null
     private var mX: Int = 0
     private var mY: Int = 0
-    private val mWidth = mImage.bitmap!!.width
-    private val mHeight = mImage.bitmap!!.height
-    private val mBufWidth = mReaderView.mRenderWidth
-    private val mBufHeight = mReaderView.mRenderHeight
+    private val mWidth = mImage.width
+    private val mHeight = mImage.height
+    private val mBufWidth = mReaderView.session.images.width
+    private val mBufHeight = mReaderView.session.images.height
     private var mScaledWidth = mWidth
     private var mScaledHeight = mHeight
     private var mScaleFactor = 1f
@@ -78,11 +77,11 @@ internal class ImageViewer(
     private val mQuickPaint: Paint
 
     private fun lockOrientation() {
-        mReaderView.activityControl?.lockOrientation()
+        mReaderView.host.device.lockOrientation()
     }
 
     private fun unlockOrientation() {
-        mReaderView.activityControl?.unlockOrientation()
+        mReaderView.host.device.unlockOrientation()
     }
 
     private fun centerIfLessThanScreen() {
@@ -110,13 +109,13 @@ internal class ImageViewer(
     private fun updatePosition() {
         centerIfLessThanScreen()
         fixScreenBounds()
-        mReaderView.asyncDrawPage()
+        mReaderView.drawAgain()
     }
 
     private fun showButtonBar() {
         mControlsVisible = true
         mHandler.removeCallbacks(mHideControlsRunnable)
-        mReaderView.activityControl?.showImageViewerControls(
+        mReaderView.readerViewModel?.showImageViewerControls(
             onZoomIn = {
                 zoomIn()
                 showButtonBar()
@@ -147,7 +146,7 @@ internal class ImageViewer(
         if (!mControlsVisible)
             return
         mControlsVisible = false
-        mReaderView.activityControl?.hideImageViewerControls()
+        mReaderView.readerViewModel?.hideImageViewerControls()
     }
 
     private fun zoomIn() {
@@ -402,11 +401,12 @@ internal class ImageViewer(
     override fun onScaleEnd(det: ScaleGestureDetector) {
         mGestScaleActive = false
         showButtonBar()
-        mReaderView.asyncDrawPage()
+        mReaderView.drawAgain()
     }
 
     private fun saveCurrentImage() {
-        val bitmap = mImage.bitmap ?: return
+        val bitmap = mImage
+        if (bitmap.isRecycled) return
         val context = mReaderView.context
         val appPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
         val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
@@ -459,13 +459,14 @@ internal class ImageViewer(
     }
 
     fun draw(canvas: Canvas) {
+        if (mImage.isRecycled) return
         // TODO: draw background
         val dst = Rect(mX, mY, mX + mScaledWidth, mY + mScaledHeight)
-        val src = Rect(0, 0, mImage.bitmap!!.width, mImage.bitmap!!.height)
+        val src = Rect(0, 0, mImage.width, mImage.height)
         if (dst.width() != canvas.width || dst.height() != canvas.height)
             canvas.drawColor(Color.rgb(32, 32, 32))
         canvas.drawBitmap(
-            mImage.bitmap!!,
+            mImage,
             src,
             dst,
             if (mGestScaleActive) mQuickPaint else mFilterBitmapPaint

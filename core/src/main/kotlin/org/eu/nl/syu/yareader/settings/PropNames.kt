@@ -190,9 +190,6 @@ object PropNames {
         // Immobility timeout value (seconds)
         const val TTS_IMMOBILITY_TIMEOUT_VALUE = "app.tts.immobility.timeout.value"
 
-        // Average animation frame generation time
-        const val VIEW_ANIM_DURATION = "app.view.anim.duration"
-
         // Page flip animation type: possible values in PageAnimationType (use ordinal property)
         const val PAGE_ANIM_TYPE = "app.view.anim.type"
 

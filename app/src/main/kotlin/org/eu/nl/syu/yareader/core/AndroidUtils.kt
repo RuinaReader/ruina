@@ -40,7 +40,10 @@ import android.os.Build
 import android.os.Environment
 import android.view.WindowManager
 import java.io.File
-import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.reader.PageBackgrounds
+
+/** The pictures that can lie behind the text of a book. */
+val Context.pageBackgrounds: PageBackgrounds get() = PageBackgrounds(File(filesDir, "backgrounds"), AssetResources(this))
 
 /** What [Utils] needs Android for. */
 object AndroidUtils {
@@ -57,49 +60,6 @@ object AndroidUtils {
 
     fun retrieveAndUseDPI(activity: Activity) {
         Utils.useDpi(activity.resources.configuration.densityDpi)
-    }
-
-    fun getAvailableTextures(context: Context): Array<SettingsManager.PageBackgroundInfo> {
-        val list = ArrayList<SettingsManager.PageBackgroundInfo>()
-        //list.add(SettingsManager.BACKGROUND_NONE)
-        list.addAll(SettingsManager.INTERNAL_BACKGROUNDS)
-        list.addAll(findExtraTextures(context))
-        return list.toTypedArray()
-    }
-
-    private fun findExtraTextures(context: Context): Collection<SettingsManager.PageBackgroundInfo> {
-        val resList = ArrayList<SettingsManager.PageBackgroundInfo>()
-        val filesDir = context.filesDir
-        val extraBackgrounds = File(filesDir, "backgrounds")
-        if (extraBackgrounds.exists()) {
-            val filesList = extraBackgrounds.listFiles()
-            if (null != filesList) {
-                for (f in filesList) {
-                    if (f.isFile && f.exists()) {
-                        val name = f.name
-                        val lcName = name.lowercase()
-                        if (lcName.endsWith(".png") ||
-                            lcName.endsWith(".jpg") ||
-                            lcName.endsWith(".jpeg") ||
-                            lcName.endsWith(".gif")
-                        ) {
-                            val itemName = name.substring(0, name.lastIndexOf('.'))
-                            var tiled = false
-                            if (itemName.indexOf("tiled") != -1)
-                                tiled = true
-                            val item = SettingsManager.PageBackgroundInfo(
-                                id = f.absolutePath,
-                                name = itemName,
-                                tiled = tiled,
-                                filePath = f.absolutePath
-                            )
-                            resList.add(item)
-                        }
-                    }
-                }
-            }
-        }
-        return resList
     }
 
     fun getScreenOrientation(activity: Activity): Int {

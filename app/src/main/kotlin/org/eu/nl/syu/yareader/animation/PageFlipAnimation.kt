@@ -27,101 +27,51 @@ package org.eu.nl.syu.yareader.animation
 
 import android.graphics.Canvas
 import android.graphics.Rect
-import org.eu.nl.syu.yareader.image.PageImageCache
+import org.eu.nl.syu.yareader.image.bitmap
+import org.eu.nl.syu.yareader.reader.PageImage
 
 internal class PageFlipAnimation constructor(
     dir: Int,
-    page1: PageImageCache,
-    page2: PageImageCache
-) : AbstractAnimation() {
+    page1: PageImage,
+    page2: PageImage
+) : AbstractAnimation(dir, page1.position.pageWidth - 1, isVertical = false) {
 
-    private val mPage1: PageImageCache = page1
-    private val mPage2: PageImageCache = page2
-    private var mPos = 0
-    private var mSpeed = 50f
+    private val mPage1: PageImage = page1
+    private val mPage2: PageImage = page2
     private val mSrcRect1 = Rect()
     private val mDstRect1 = Rect()
     private val mSrcRect2 = Rect()
     private val mDstRect2 = Rect()
-    private var mDone: Boolean = false
-
-    override val direction: Int = dir
-
-    override val isAnimationComplete
-        get() = mDone
-
-    override val position: Int
-        get() = if (direction > 0) mPos else -mPos
-
-    override fun setSpeed(speed: Float) {
-        mSpeed = speed
-    }
-
-    override fun autoIncrementPosition(acceleration: Float) {
-        // TODO: use a physical model of smooth acceleration/deceleration
-        if (mDone)
-            return
-        mPos = (mPos.toFloat() + mSpeed).toInt()
-        if (mPos >= mPage1.position!!.pageWidth) {
-            mPos = mPage1.position!!.pageWidth - 1
-            mDone = true
-        }
-    }
-
-    override fun autoDecrementPosition(acceleration: Float) {
-        // TODO: use a physical model of smooth acceleration/deceleration
-        if (mDone) return
-        mPos = (mPos.toFloat() - mSpeed).toInt()
-        if (mPos < 0) {
-            mPos = 0
-            mDone = true
-        }
-    }
-
-    override fun overridePosition(x: Int, y: Int) {
-        if (direction > 0)
-            mPos = -x
-        else
-            mPos = x
-        if (mPos < 0)
-            mPos = 0
-        else if (mPos >= mPage1.position!!.pageWidth)
-            mPos = mPage1.position!!.pageWidth
-    }
-
-    override fun resetPosition() {
-        mPos = 0
-    }
 
     override fun renderFrame(canvas: Canvas): Boolean {
         if (mPage1.isReleased || mPage2.isReleased) return false
         if (direction > 0) {
             // from right to left
-            mSrcRect1.set(mPos, 0, mPage1.position!!.pageWidth, mPage1.position!!.pageHeight)
-            mDstRect1.set(0, 0, mPage1.position!!.pageWidth - mPos, mPage1.position!!.pageHeight)
-            mSrcRect2.set(0, 0, mPos, mPage2.position!!.pageHeight)
+            mSrcRect1.set(motion.position, 0, mPage1.position.pageWidth, mPage1.position.pageHeight)
+            mDstRect1.set(0, 0, mPage1.position.pageWidth - motion.position, mPage1.position.pageHeight)
+            mSrcRect2.set(0, 0, motion.position, mPage2.position.pageHeight)
             mDstRect2.set(
-                mPage2.position!!.pageWidth - mPos,
+                mPage2.position.pageWidth - motion.position,
                 0,
-                mPage2.position!!.pageWidth,
-                mPage2.position!!.pageHeight
+                mPage2.position.pageWidth,
+                mPage2.position.pageHeight
             )
         } else {
             // from left to right
-            mSrcRect1.set(0, 0, mPage1.position!!.pageWidth - mPos, mPage1.position!!.pageHeight)
-            mDstRect1.set(mPos, 0, mPage1.position!!.pageWidth, mPage1.position!!.pageHeight)
+            mSrcRect1.set(0, 0, mPage1.position.pageWidth - motion.position, mPage1.position.pageHeight)
+            mDstRect1.set(motion.position, 0, mPage1.position.pageWidth, mPage1.position.pageHeight)
             mSrcRect2.set(
-                mPage2.position!!.pageWidth - mPos,
+                mPage2.position.pageWidth - motion.position,
                 0,
-                mPage2.position!!.pageWidth,
-                mPage2.position!!.pageHeight
+                mPage2.position.pageWidth,
+                mPage2.position.pageHeight
             )
-            mDstRect2.set(0, 0, mPos, mPage2.position!!.pageHeight)
+            mDstRect2.set(0, 0, motion.position, mPage2.position.pageHeight)
         }
         if (mSrcRect1.width() > 0)
-            canvas.drawBitmap(mPage1.bitmap!!, mSrcRect1, mDstRect1, null)
+            canvas.drawBitmap(mPage1.pixels.bitmap, mSrcRect1, mDstRect1, null)
         if (mSrcRect2.width() > 0)
-            canvas.drawBitmap(mPage2.bitmap!!, mSrcRect2, mDstRect2, null)
+            canvas.drawBitmap(mPage2.pixels.bitmap, mSrcRect2, mDstRect2, null)
         return true
     }
 }

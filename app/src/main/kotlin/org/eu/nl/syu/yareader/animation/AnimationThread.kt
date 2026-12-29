@@ -27,8 +27,8 @@ package org.eu.nl.syu.yareader.animation
 
 import android.graphics.Canvas
 import android.os.Build
+import android.os.SystemClock
 import android.view.SurfaceHolder
-import org.eu.nl.syu.yareader.core.RingBuffer
 import org.eu.nl.syu.yareader.core.SRLog
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -37,27 +37,24 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
     private var mSurfaceHolder: SurfaceHolder? = null
     @Volatile
     private var mAnimation: AbstractAnimation? = null
-    private var mForwardDirection = false
     private var mOnCompleteCallback: (() -> Unit)? = null
     private var mOnStopCallback: (() -> Unit)? = null
     private var mPostFrameRenderCallback: ((Canvas) -> Unit)? = null
-    private var mAcceleration = 0f
     private val mStopRequested = AtomicBoolean(false)
     private val mIsAnimationActive = AtomicBoolean(false)
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val mWaitObject = Object()
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val mSyncObject = Object()
-    private val mRingBuffer = RingBuffer(32, 17)
+    private var mLastFrameTime = 0L
 
     /**
-     * Start specific animation.
+     * Lets a page go by itself.
      *
-     * @param animation        animation to start
-     * @param forward
-     * @param speed
-     * @param acceleration
-     * @param completeCallback callback to run after completion.
+     * @param forward to the end of the turn, or back
+     * @param speed in pixels per millisecond
+     * @param acceleration see [org.eu.nl.syu.yareader.reader.PageMotion.start]
+     * @param completeCallback is run when it has arrived
      */
     fun startAnimation(
         animation: AbstractAnimation,
@@ -68,9 +65,8 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
     ) {
         synchronized(mSyncObject) {
             mAnimation = animation
-            mAnimation!!.setSpeed(speed)
-            mForwardDirection = forward
-            mAcceleration = acceleration
+            animation.motion.start(forward, speed, acceleration)
+            mLastFrameTime = SystemClock.uptimeMillis()
             mOnCompleteCallback = completeCallback
         }
         synchronized(mWaitObject) {
@@ -130,14 +126,6 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
         get() = mAnimation != null || mIsAnimationActive.get()
 
     /**
-     * Returns the average frame generation time in milliseconds.
-     *
-     * @return average frame generation time in milliseconds
-     */
-    val avgFrameTime: Long
-        get() = mRingBuffer.average()
-
-    /**
      * Stops this animation thread. After this operation, no animation can be started.
      */
     fun shutdown() {
@@ -158,8 +146,6 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
 
     override fun run() {
         var waitNeeded: Boolean
-        var frameStartTime: Long
-        var frameGenTime: Long
         while (!mStopRequested.get()) {
             var needCallOnComplete = false
             var needCallOnStop = false
@@ -168,12 +154,10 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
                 if (null != mAnimation) {
                     mIsAnimationActive.compareAndSet(false, true)
                     // 2. increase/advance animation
-                    if (mForwardDirection)
-                        mAnimation!!.autoIncrementPosition(mAcceleration)
-                    else
-                        mAnimation!!.autoDecrementPosition(mAcceleration)
+                    val now = SystemClock.uptimeMillis()
+                    mAnimation!!.motion.advance(now - mLastFrameTime)
+                    mLastFrameTime = now
                     // 3. render frame
-                    frameStartTime = System.currentTimeMillis()
                     var canvas: Canvas? = null
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         try {
@@ -187,7 +171,7 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
                             //Log.i(TAG, "render frame...");
                             if (!mAnimation!!.renderFrame(canvas)) {
                                 log.error("failed to render frame, stopping animation!")
-                                mAnimation!!.resetPosition()
+                                mAnimation!!.motion.moveTo(0)
                                 if (!mAnimation!!.renderFrame(canvas))
                                     log.error("failed to render frame (in reset position)!")
                                 mAnimation = null
@@ -202,11 +186,8 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
                             mSurfaceHolder!!.unlockCanvasAndPost(canvas)
                         }
                     }
-                    frameGenTime = System.currentTimeMillis() - frameStartTime
-                    //log.d("frameGenTime=" + frameGenTime + " ms");
-                    mRingBuffer.add(frameGenTime)
                     waitNeeded = false
-                    if (null != mAnimation && mAnimation!!.isAnimationComplete) {
+                    if (null != mAnimation && mAnimation!!.motion.isDone) {
                         // animation is done
                         // 4. call onComplete callback & unset animation object
                         log.debug("animation finished")
@@ -273,7 +254,6 @@ class AnimationThread(surfaceHolder: SurfaceHolder?) : Thread("AnimationThread")
             mSurfaceHolder = surfaceHolder
             mOnStopCallback = null
             mOnCompleteCallback = null
-            mAcceleration = 0.0f
         }
         log.debug("AnimationThread created")
     }

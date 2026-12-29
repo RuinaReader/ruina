@@ -30,25 +30,23 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
-import org.eu.nl.syu.yareader.image.PageImageCache
+import org.eu.nl.syu.yareader.image.bitmap
+import org.eu.nl.syu.yareader.reader.PageImage
 import kotlin.math.asin
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 internal class NaturalPageFlipAnimation constructor(
     dir: Int,
-    page1: PageImageCache,
-    page2: PageImageCache,
+    page1: PageImage,
+    page2: PageImage,
     nightMode: Boolean
-) :
-    AbstractAnimation() {
+) : AbstractAnimation(dir, page1.position.pageWidth - 1, isVertical = false) {
 
-    private val mPage1: PageImageCache = page1
-    private val mPage2: PageImageCache = page2
+    private val mPage1: PageImage = page1
+    private val mPage2: PageImage = page2
     private val isNightMode: Boolean = nightMode
-    private val mPageCount: Int = mPage1.position!!.pageMode
-    private var mPos = 0
-    private var mSpeed = 50f
+    private val mPageCount: Int = mPage1.position.pageMode
     private val mSrcRect1 = Rect()
     private val mDstRect1 = Rect()
     private val mSrcRect2 = Rect()
@@ -56,67 +54,17 @@ internal class NaturalPageFlipAnimation constructor(
     private val mSrcRect3 = Rect()
     private val mDstRect3 = Rect()
     private val mShadowRect = Rect()
-    private val mWidth: Int = mPage1.position!!.pageWidth
-    private val mHeight: Int = mPage1.position!!.fullHeight
-    private var mDone: Boolean = false
+    private val mWidth: Int = mPage1.position.pageWidth
+    private val mHeight: Int = mPage1.position.fullHeight
     private val mShadePaints: Array<Paint?>
     private val mHilitePaints: Array<Paint?>
-
-    override val direction: Int = dir
-
-    override val isAnimationComplete: Boolean
-        get() = mDone
-
-    override val position: Int
-        get() = if (direction > 0) mPos else -mPos
-
-    override fun setSpeed(speed: Float) {
-        mSpeed = speed
-    }
-
-    override fun autoIncrementPosition(acceleration: Float) {
-        // TODO: use a physical model of smooth acceleration/deceleration
-        if (mDone)
-            return
-        mPos = (mPos.toFloat() + mSpeed).toInt()
-        if (mPos >= mWidth) {
-            mPos = mWidth - 1
-            mDone = true
-        }
-    }
-
-    override fun autoDecrementPosition(acceleration: Float) {
-        // TODO: use a physical model of smooth acceleration/deceleration
-        if (mDone)
-            return
-        mPos = (mPos.toFloat() - mSpeed).toInt()
-        if (mPos < 0) {
-            mPos = 0
-            mDone = true
-        }
-    }
-
-    override fun overridePosition(x: Int, y: Int) {
-        if (direction > 0)
-            mPos = -x
-        else
-            mPos = x
-        if (mPos < 0)
-            mPos = 0
-        else if (mPos >= mWidth)
-            mPos = mWidth
-    }
-
-    override fun resetPosition() {
-        mPos = 0
-    }
 
     override fun renderFrame(canvas: Canvas): Boolean {
         if (mPage1.isReleased || mPage2.isReleased) return false
         val div: Int
         if (direction > 0) {
             // from right to left
-            div = mWidth - mPos
+            div = mWidth - motion.position
             mShadowRect[div, 0, div + mWidth / 10] = mHeight
             if (2 == mPageCount) {
                 val w2 = mWidth / 2
@@ -124,43 +72,43 @@ internal class NaturalPageFlipAnimation constructor(
                     // left - part of old page
                     mSrcRect1.set(0, 0, div, mHeight)
                     mDstRect1.set(0, 0, div, mHeight)
-                    canvas.drawBitmap(mPage1.bitmap!!, mSrcRect1, mDstRect1, null)
+                    canvas.drawBitmap(mPage1.pixels.bitmap, mSrcRect1, mDstRect1, null)
                     // left, resized part of new page
                     mSrcRect2.set(0, 0, w2, mHeight)
                     mDstRect2.set(div, 0, w2, mHeight)
-                    drawDistorted(canvas, mPage2.bitmap, mSrcRect2, mDstRect2, -1)
+                    drawDistorted(canvas, mPage2.pixels.bitmap, mSrcRect2, mDstRect2, -1)
                     // right, new page
                     mSrcRect3.set(w2, 0, mWidth, mHeight)
                     mDstRect3.set(w2, 0, mWidth, mHeight)
-                    canvas.drawBitmap(mPage2.bitmap!!, mSrcRect3, mDstRect3, null)
+                    canvas.drawBitmap(mPage2.pixels.bitmap, mSrcRect3, mDstRect3, null)
                 } else {
                     // left - old page
                     mSrcRect1.set(0, 0, w2, mHeight)
                     mDstRect1.set(0, 0, w2, mHeight)
-                    canvas.drawBitmap(mPage1.bitmap!!, mSrcRect1, mDstRect1, null)
+                    canvas.drawBitmap(mPage1.pixels.bitmap, mSrcRect1, mDstRect1, null)
                     // right, resized old page
                     mSrcRect2.set(w2, 0, mWidth, mHeight)
                     mDstRect2.set(w2, 0, div, mHeight)
-                    drawDistorted(canvas, mPage1.bitmap, mSrcRect2, mDstRect2, 1)
+                    drawDistorted(canvas, mPage1.pixels.bitmap, mSrcRect2, mDstRect2, 1)
                     // right, new page
                     mSrcRect3.set(div, 0, mWidth, mHeight)
                     mDstRect3.set(div, 0, mWidth, mHeight)
-                    canvas.drawBitmap(mPage2.bitmap!!, mSrcRect3, mDstRect3, null)
+                    canvas.drawBitmap(mPage2.pixels.bitmap, mSrcRect3, mDstRect3, null)
 
                     //if (div > 0 && div < m_width)
                     //    drawShadow(canvas, m_shadowRect);
                 }
             } else {
                 mSrcRect1.set(0, 0, mWidth, mHeight)
-                mDstRect1.set(0, 0, mWidth - mPos, mHeight)
-                mSrcRect2.set(mWidth - mPos, 0, mWidth, mHeight)
-                mDstRect2.set(mWidth - mPos, 0, mWidth, mHeight)
-                canvas.drawBitmap(mPage2.bitmap!!, mSrcRect2, mDstRect2, null)
-                drawDistorted(canvas, mPage1.bitmap, mSrcRect1, mDstRect1, 1)
+                mDstRect1.set(0, 0, mWidth - motion.position, mHeight)
+                mSrcRect2.set(mWidth - motion.position, 0, mWidth, mHeight)
+                mDstRect2.set(mWidth - motion.position, 0, mWidth, mHeight)
+                canvas.drawBitmap(mPage2.pixels.bitmap, mSrcRect2, mDstRect2, null)
+                drawDistorted(canvas, mPage1.pixels.bitmap, mSrcRect1, mDstRect1, 1)
             }
         } else {
             // from left to right
-            div = mPos
+            div = motion.position
             mShadowRect[div, 0, div + 10] = mHeight
             if (2 == mPageCount) {
                 val w2 = mWidth / 2
@@ -168,39 +116,39 @@ internal class NaturalPageFlipAnimation constructor(
                     // left - part of old page
                     mSrcRect1.set(0, 0, div, mHeight)
                     mDstRect1.set(0, 0, div, mHeight)
-                    canvas.drawBitmap(mPage2.bitmap!!, mSrcRect1, mDstRect1, null)
+                    canvas.drawBitmap(mPage2.pixels.bitmap, mSrcRect1, mDstRect1, null)
                     // left, resized part of new page
                     mSrcRect2.set(0, 0, w2, mHeight)
                     mDstRect2.set(div, 0, w2, mHeight)
-                    drawDistorted(canvas, mPage1.bitmap, mSrcRect2, mDstRect2, -1)
+                    drawDistorted(canvas, mPage1.pixels.bitmap, mSrcRect2, mDstRect2, -1)
                     // right, new page
                     mSrcRect3.set(w2, 0, mWidth, mHeight)
                     mDstRect3.set(w2, 0, mWidth, mHeight)
-                    canvas.drawBitmap(mPage1.bitmap!!, mSrcRect3, mDstRect3, null)
+                    canvas.drawBitmap(mPage1.pixels.bitmap, mSrcRect3, mDstRect3, null)
                 } else {
                     // left - old page
                     mSrcRect1.set(0, 0, w2, mHeight)
                     mDstRect1.set(0, 0, w2, mHeight)
-                    canvas.drawBitmap(mPage2.bitmap!!, mSrcRect1, mDstRect1, null)
+                    canvas.drawBitmap(mPage2.pixels.bitmap, mSrcRect1, mDstRect1, null)
                     // right, resized old page
                     mSrcRect2.set(w2, 0, mWidth, mHeight)
                     mDstRect2.set(w2, 0, div, mHeight)
-                    drawDistorted(canvas, mPage2.bitmap, mSrcRect2, mDstRect2, 1)
+                    drawDistorted(canvas, mPage2.pixels.bitmap, mSrcRect2, mDstRect2, 1)
                     // right, new page
                     mSrcRect3.set(div, 0, mWidth, mHeight)
                     mDstRect3.set(div, 0, mWidth, mHeight)
-                    canvas.drawBitmap(mPage1.bitmap!!, mSrcRect3, mDstRect3, null)
+                    canvas.drawBitmap(mPage1.pixels.bitmap, mSrcRect3, mDstRect3, null)
 
                     //if (div > 0 && div < m_width)
                     //    drawShadow(canvas, m_shadowRect);
                 }
             } else {
-                mSrcRect1.set(mPos, 0, mWidth, mHeight)
-                mDstRect1.set(mPos, 0, mWidth, mHeight)
+                mSrcRect1.set(motion.position, 0, mWidth, mHeight)
+                mDstRect1.set(motion.position, 0, mWidth, mHeight)
                 mSrcRect2.set(0, 0, mWidth, mHeight)
-                mDstRect2.set(0, 0, mPos, mHeight)
-                canvas.drawBitmap(mPage1.bitmap!!, mSrcRect1, mDstRect1, null)
-                drawDistorted(canvas, mPage2.bitmap, mSrcRect2, mDstRect2, 1)
+                mDstRect2.set(0, 0, motion.position, mHeight)
+                canvas.drawBitmap(mPage1.pixels.bitmap, mSrcRect1, mDstRect1, null)
+                drawDistorted(canvas, mPage2.pixels.bitmap, mSrcRect2, mDstRect2, 1)
             }
         }
         if (div in 1 until mWidth)

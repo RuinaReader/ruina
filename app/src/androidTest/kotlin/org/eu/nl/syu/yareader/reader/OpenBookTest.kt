@@ -82,7 +82,7 @@ class OpenBookTest {
         context.deleteDatabase(DBOpenHelper.DATABASE_NAME)
         database = DBServiceAccessor(context as? ContextWrapper ?: ContextWrapper(context))
         removeAll()
-        instrumentation.runOnMainSync { reader = ReaderView(context).also { it.dbServiceAcc = database } }
+        instrumentation.runOnMainSync { reader = ReaderView(context, NoHost.make(context), database) }
     }
 
     @After

@@ -26,7 +26,7 @@ import android.speech.tts.TextToSpeech
 import java.io.File
 import java.io.IOException
 import java.util.Date
-import org.eu.nl.syu.yareader.core.AndroidUtils
+import org.eu.nl.syu.yareader.core.pageBackgrounds
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.LibraryAccess
@@ -88,7 +88,7 @@ private class AndroidBackupDevice(private val app: Context) : BackupDevice {
 
     private fun findPicture(id: String): String? {
         if (id == SettingsManager.BACKGROUND_NONE.id) return id
-        val all = AndroidUtils.getAvailableTextures(app)
+        val all = app.pageBackgrounds.all()
         // Those of the user are called by their path, which is another one on each device
         return (all.firstOrNull { it.id == id } ?: all.firstOrNull { it.isFile() && File(it.id).name == File(id).name })?.id
     }

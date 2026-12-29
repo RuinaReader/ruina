@@ -77,7 +77,7 @@ import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.reader.ReaderStyleLimits
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
-import org.eu.nl.syu.yareader.core.AndroidUtils
+import org.eu.nl.syu.yareader.core.pageBackgrounds
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.ui.SettingChoices
 import org.eu.nl.syu.yareader.ui.resources.*
@@ -183,7 +183,7 @@ private fun CommonTab(props: SRProperties, onCommit: (SRProperties.() -> Unit) -
     val backgroundId = props.getProperty(PropNames.App.BACKGROUND_IMAGE, SettingsManager.BACKGROUND_NONE.id)
     val useImageBackground = backgroundId != SettingsManager.BACKGROUND_NONE.id
 
-    val backgrounds = remember { AndroidUtils.getAvailableTextures(context) }
+    val backgrounds = remember { context.pageBackgrounds.all() }
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState())

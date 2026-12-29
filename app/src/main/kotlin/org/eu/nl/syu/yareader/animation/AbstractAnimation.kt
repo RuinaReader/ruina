@@ -26,42 +26,22 @@
 package org.eu.nl.syu.yareader.animation
 
 import android.graphics.Canvas
+import org.eu.nl.syu.yareader.reader.PageMotion
 
-abstract class AbstractAnimation {
-    /**
-     * Override to set automatically increase/decrease animation speed.
-     * @param speed new animation speed.
-     */
-    abstract fun setSpeed(speed: Float)
+/**
+ * The turn from one page to another.
+ *
+ * @param direction 1 to the next page, -1 to the previous one
+ * @param end how far the page goes, in pixels
+ */
+abstract class AbstractAnimation(val direction: Int, end: Int, private val isVertical: Boolean) {
+    val motion = PageMotion(end)
 
-    /**
-     * Override to automatically increase animation progress.
-     * @param acceleration position change acceleration, can be less than or equal to 0.
-     */
-    abstract fun autoIncrementPosition(acceleration: Float)
+    /** How far the page has gone, negative towards the beginning of the book. */
+    val position: Int get() = if (direction > 0) motion.position else -motion.position
 
-    /**
-     * Override to automatically decrease animation progress.
-     * @param acceleration position change acceleration, can be less than or equal to 0.
-     */
-    abstract fun autoDecrementPosition(acceleration: Float)
-
-    /**
-     * Override animation progress.
-     * @param x
-     * @param y
-     *
-     * Useful when implementing touch handlers.
-     */
-    abstract fun overridePosition(x: Int, y: Int)
-    abstract fun resetPosition()
-    abstract val direction: Int
-    abstract val position: Int
-
-    /**
-     * Override to set the correct animation ending condition.
-     */
-    abstract val isAnimationComplete: Boolean
+    /** Moves the page to where the finger is, given by its distance from where it began. */
+    fun follow(dX: Int, dY: Int) = motion.moveTo((if (isVertical) dY else dX) * -direction)
 
     /**
      * Render the frame on the canvas in the current animation state.
