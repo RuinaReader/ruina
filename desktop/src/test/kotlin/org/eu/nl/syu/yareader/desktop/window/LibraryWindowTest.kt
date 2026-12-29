@@ -47,6 +47,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import java.io.File
 import java.nio.file.Files
+import java.time.LocalTime
 import java.util.Locale
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.Dispatchers
@@ -56,8 +57,10 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
+import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
+import org.eu.nl.syu.yareader.desktop.platform.ProgramLog
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
 import org.eu.nl.syu.yareader.engine.TestEngine
 import org.eu.nl.syu.yareader.image.encodePng
@@ -295,6 +298,16 @@ class LibraryWindowTest {
         tap("Try it")
         val address = "https://en.wiktionary.org/w/index.php?search=ruin"
         assertEquals(listOf(listOf("https://www.google.com/search?q=define%20ruin"), listOf(address), listOf("words", "--in", "my books", "ruin")), asked)
+    }
+
+    @Test
+    fun theLogCanBeReadAndIsWrittenToFiles() = use {
+        chooseFolder()
+        program.logBook.keep(ProgramLog.Line(LocalTime.NOON, SRLog.WARN, "test", "something is odd"))
+        tap("Settings")
+        tap("Debug")
+        tap("Program log")
+        await(hasText("12:00:00.000 test: something is odd"))
     }
 
     private fun DesktopComposeUiTest.read(title: String): OpenBook {

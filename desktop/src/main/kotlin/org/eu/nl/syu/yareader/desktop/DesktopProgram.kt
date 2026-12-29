@@ -39,6 +39,7 @@ import org.eu.nl.syu.yareader.desktop.library.LibraryImports
 import org.eu.nl.syu.yareader.desktop.platform.JsonFileStore
 import org.eu.nl.syu.yareader.desktop.platform.ProgramEnd
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
+import org.eu.nl.syu.yareader.desktop.platform.ProgramLog
 import org.eu.nl.syu.yareader.desktop.platform.SingleInstance
 import org.eu.nl.syu.yareader.desktop.platform.ThreadTaskQueue
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
@@ -85,6 +86,7 @@ class DesktopProgram private constructor(
     private val extensions = BookExtensions.None
     private val decryption = BookDecryption(extensions, settings, sources, folders.temporary)
     val preferences = DesktopPreferences()
+    val logBook = ProgramLog(File(folders.state, "logs"))
     val lastPage = DesktopLastPage(JsonFileStore.open(File(folders.state, "last-book.json")))
     val services = DesktopServices(
         settings, storage, library, decryption, { libraryFolder }, files,

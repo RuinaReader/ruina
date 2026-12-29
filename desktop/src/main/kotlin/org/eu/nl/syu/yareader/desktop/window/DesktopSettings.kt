@@ -30,6 +30,7 @@ import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.library.DesktopBackupFiles
+import org.eu.nl.syu.yareader.desktop.platform.ProgramLog
 import org.eu.nl.syu.yareader.engine.EngineFontFamily
 import org.eu.nl.syu.yareader.engine.ReaderEngine
 import org.eu.nl.syu.yareader.image.BookCovers
@@ -74,6 +75,7 @@ class DesktopSettings(
 
     override fun setSetting(name: String, value: String) {
         main.updateSetting(name, value)
+        if (name in ProgramLog.SETTINGS) BackgroundThread.postBackground { program.logBook.apply(program.settings) }
         if (value != "1") FORGOTTEN[name]?.let { program.settings.change(it to null) }
     }
 
@@ -119,6 +121,8 @@ class DesktopSettings(
         }
     }
 
+    val log get() = program.logBook
+
     fun tryDictionary(word: String) {
         Dictionary.lookUp(program, properties.value, word)
     }
@@ -140,6 +144,7 @@ class DesktopSettings(
             })
             is SettingsSubScreen.ExportReadingInfo -> ({ ReadingInfoExportScreen(model().backups, showIncognitoStrip, onBack) })
             is SettingsSubScreen.Dictionary -> ({ DictionarySettings(model(), model()::tryDictionary, showIncognitoStrip, onBack) })
+            is SettingsSubScreen.ProgramLog -> ({ LogPage(model().log, version, showIncognitoStrip, onBack) })
             else -> null
         }
 

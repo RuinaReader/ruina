@@ -72,6 +72,6 @@ interface SettingsParts {
 /** Whether the page is there. Some are the same everywhere. */
 internal fun SettingsParts.has(screen: SettingsSubScreen): Boolean = when (screen) {
     is SettingsSubScreen.BackupRestore, is SettingsSubScreen.ExportReadingInfo, is SettingsSubScreen.DeviceSync, is SettingsSubScreen.ConnectDevice,
-    is SettingsSubScreen.Dictionary, is SettingsSubScreen.KeyActions, is SettingsSubScreen.TTS, is SettingsSubScreen.Extensions, is SettingsSubScreen.ExtensionDetails -> page(screen, false, {}, {}) != null
+    is SettingsSubScreen.Dictionary, is SettingsSubScreen.ProgramLog, is SettingsSubScreen.KeyActions, is SettingsSubScreen.TTS, is SettingsSubScreen.Extensions, is SettingsSubScreen.ExtensionDetails -> page(screen, false, {}, {}) != null
     else -> true
 }

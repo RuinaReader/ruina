@@ -158,6 +158,13 @@
     <string name="title_debug">Debug</string>
     <string name="enable_program_logging">Enable program logging</string>
     <string name="enable_program_logging_summary">Write logs to a file in the sync folder logs directory.</string>
+    <string name="program_log_files">Write the log to files</string>
+    <string name="program_log_files_summary">One for each start. The last 10 are kept.</string>
+    <string name="program_log">Program log</string>
+    <string name="program_log_hint">What the program has noted since it was started</string>
+    <string name="program_log_copy">Copy all</string>
+    <string name="program_log_folder">Open the folder</string>
+    <string name="program_log_empty">Nothing yet. A higher logging level notes more.</string>
     <string name="program_logging_level">Program logging level</string>
     <string name="logging_level_off">Off</string>
     <string name="logging_level_error">Error</string>

@@ -115,6 +115,7 @@ sealed class SettingsSubScreen(val key: String) {
     data class TapActions(val type: SettingsManager.PressOrTapType) : SettingsSubScreen("taps.${type.name}")
     object KeyActions : SettingsSubScreen("keys")
     object Dictionary : SettingsSubScreen("dictionary")
+    object ProgramLog : SettingsSubScreen("log")
     object Rendering : SettingsSubScreen("rendering")
     object TTS : SettingsSubScreen("tts")
     object Extensions : SettingsSubScreen("extensions")
@@ -126,7 +127,7 @@ sealed class SettingsSubScreen(val key: String) {
 
     companion object {
         private val all by lazy {
-            listOf(Main, General, Appearance, Home, Icon, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, ConnectDevice, Debug, GenericFonts, KeyActions, Dictionary, Rendering, TTS, Extensions) +
+            listOf(Main, General, Appearance, Home, Icon, Controls, BackupRestore, ExportReadingInfo, DeviceSync, SyncQuestions, ConnectDevice, Debug, GenericFonts, KeyActions, Dictionary, ProgramLog, Rendering, TTS, Extensions) +
                 SettingsManager.PressOrTapType.entries.map(::TapActions)
         }
 
@@ -197,7 +198,7 @@ fun SettingsScreen(
                 is SettingsSubScreen.Icon -> AppIconSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.Controls -> ControlsSettings(viewModel, parts, showIncognitoStrip, ::navigateTo, ::goBack)
                 is SettingsSubScreen.SyncQuestions -> SyncQuestionsScreen(showIncognitoStrip, ::goBack)
-                is SettingsSubScreen.Debug -> DebugSettings(viewModel, parts, showIncognitoStrip, ::goBack)
+                is SettingsSubScreen.Debug -> DebugSettings(viewModel, parts, showIncognitoStrip, ::navigateTo, ::goBack)
                 is SettingsSubScreen.GenericFonts -> GenericFontsSettings(viewModel, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.TapActions -> TapActionsSettings(viewModel, screen.type, showIncognitoStrip, ::goBack)
                 is SettingsSubScreen.Rendering -> RenderingSettings(viewModel, showIncognitoStrip, ::navigateTo, ::goBack)
@@ -362,7 +363,7 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         Res.string.fullscreen_mode, Res.string.reader_fullscreen_allow_cutout_overlap, Res.string.screen_orientation, Res.string.leave_screen_on_for_up_to,
         Res.string.action_on_startup, Res.string.interface_language, Res.string.toolbar_position, Res.string.night_mode, Res.string.double_tap_mode, Res.string.long_tap_mode,
         Res.string.adjust_screen_brightness_by_sliding_along_the_edge_of_the_screen, Res.string.selection_action,
-        Res.string.touch_screen_actions_double_tap, Res.string.touch_screen_actions_long_tap, Res.string.enable_program_logging, Res.string.debug_rescan_audiobooks
+        Res.string.touch_screen_actions_double_tap, Res.string.touch_screen_actions_long_tap, Res.string.debug_rescan_audiobooks
     ).map { stringResource(it) }
 
     return listOf(
@@ -435,7 +436,8 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         entry(stringResource(Res.string.tap_zones_keep_until_tapped), stringResource(Res.string.tap_zones_keep_until_tapped_summary), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.keys_actions), SettingsSubScreen.KeyActions, control, keysActions),
 
-        entry(stringResource(Res.string.enable_program_logging), SettingsSubScreen.Debug, debug),
+        entry(stringResource(if (hasMouse) Res.string.program_log_files else Res.string.enable_program_logging), SettingsSubScreen.Debug, debug),
+        entry(stringResource(Res.string.program_log), stringResource(Res.string.program_log_hint), SettingsSubScreen.ProgramLog, debug),
         entry(stringResource(Res.string.pref_clear_cover_cache_title), stringResource(Res.string.pref_clear_cover_cache_summary), SettingsSubScreen.Debug, debug),
         entry(stringResource(Res.string.debug_rescan_audiobooks), stringResource(Res.string.debug_rescan_audiobooks_summary), SettingsSubScreen.Debug, debug),
 
@@ -875,23 +877,28 @@ private fun ControlsSettings(
 }
 
 @Composable
-private fun DebugSettings(viewModel: SettingsModel, parts: SettingsParts, showIncognitoStrip: Boolean, onBack: () -> Unit) {
+private fun DebugSettings(viewModel: SettingsModel, parts: SettingsParts, showIncognitoStrip: Boolean, onNavigate: (SettingsSubScreen) -> Unit, onBack: () -> Unit) {
     val properties by viewModel.properties.collectAsState()
 
     ChapterScreen(stringResource(Res.string.title_debug), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            if (!hasMouse) {
-                ListPreference(
-                    title = stringResource(Res.string.program_logging_level),
-                    currentValue = properties.getProperty(PropNames.App.LOGGING_LEVEL),
-                    entries = SettingsManager.LoggingLevel.values().associate { it.code.toString() to stringResource(it.nameResId) },
-                    onValueChange = { viewModel.setSetting(PropNames.App.LOGGING_LEVEL, it) }
-                )
-                SwitchPreference(
-                    title = stringResource(Res.string.enable_program_logging),
-                    summary = stringResource(Res.string.enable_program_logging_summary),
-                    checked = properties.getBool(PropNames.App.LOGGING_FILE_ENABLED, false),
-                    onCheckedChange = { viewModel.setSetting(PropNames.App.LOGGING_FILE_ENABLED, if (it) "1" else "0") }
+            ListPreference(
+                title = stringResource(Res.string.program_logging_level),
+                currentValue = properties.getProperty(PropNames.App.LOGGING_LEVEL),
+                entries = SettingsManager.LoggingLevel.values().associate { it.code.toString() to stringResource(it.nameResId) },
+                onValueChange = { viewModel.setSetting(PropNames.App.LOGGING_LEVEL, it) }
+            )
+            SwitchPreference(
+                title = stringResource(if (hasMouse) Res.string.program_log_files else Res.string.enable_program_logging),
+                summary = stringResource(if (hasMouse) Res.string.program_log_files_summary else Res.string.enable_program_logging_summary),
+                checked = properties.getBool(PropNames.App.LOGGING_FILE_ENABLED, false),
+                onCheckedChange = { viewModel.setSetting(PropNames.App.LOGGING_FILE_ENABLED, if (it) "1" else "0") }
+            )
+            if (parts.has(SettingsSubScreen.ProgramLog)) {
+                ClickablePreference(
+                    title = stringResource(Res.string.program_log),
+                    summary = stringResource(Res.string.program_log_hint),
+                    onClick = { onNavigate(SettingsSubScreen.ProgramLog) }
                 )
             }
             ClickablePreference(

@@ -217,12 +217,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
                     )
                 }
                 composable(LibraryRoutes.ConnectDevice) { ConnectDeviceScreen(screens.hasStatusStrip, onBack = screens::back) }
-                for (route in UNFINISHED) composable(route) {
-                    LaunchedEffect(Unit) {
-                        program.services.showMessage("This page isn't there for Linux yet")
-                        navController.popBackStack()
-                    }
-                }
+                composable(LibraryRoutes.Debug) { LogPage(program.logBook, parts.version, screens.hasStatusStrip, onBack = screens::back) }
             }
         }
         LaunchedEffect(library) { library.requestLibraryRefresh() }
@@ -289,6 +284,5 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     private companion object {
         val log = SRLog.create("window")
-        val UNFINISHED = with(LibraryRoutes) { listOf(Debug) }
     }
 }
