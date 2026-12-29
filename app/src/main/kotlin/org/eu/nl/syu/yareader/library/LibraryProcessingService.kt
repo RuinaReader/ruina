@@ -232,7 +232,7 @@ class LibraryProcessingService : Service() {
         if (changedBooksCount > 0) {
             mLibraryChanges.tryEmit(changedBooksCount)
             // Another device may already know something about the new books
-            DeviceSync.request(applicationContext)
+            DeviceSync.current.request()
         }
     }
 

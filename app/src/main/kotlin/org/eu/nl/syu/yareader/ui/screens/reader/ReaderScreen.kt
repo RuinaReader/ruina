@@ -1049,7 +1049,7 @@ fun ReaderScreen(
                 ReaderImageViewerSheet(state = imageViewerControlsState)
             }
 
-            val arrival by DeviceSync.arrival.collectAsState()
+            val arrival by DeviceSync.current.arrival.collectAsState()
             arrival?.takeIf { !bookLoadingState.visible && !incognitoMode }?.let { shown ->
                 Box(modifier = Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
                     ArrivalCard(shown, onAnswer = { onArrivalAnswer(shown, it) })

@@ -65,7 +65,7 @@ import kotlin.math.ceil
  */
 @Composable
 internal fun SyncStatus(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val state by DeviceSync.state.collectAsState()
+    val state by DeviceSync.current.state.collectAsState()
     if (!state.isEnabled) return
     val device = state.devices.maxByOrNull { it.updatedAt }
     val hasProblem = state.problem != null

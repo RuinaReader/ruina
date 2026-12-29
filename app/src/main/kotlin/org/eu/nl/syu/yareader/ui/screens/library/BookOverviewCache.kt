@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.ui.screens.library
 
 import android.util.LruCache
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.OverviewCacheRecord
 import org.eu.nl.syu.yareader.db.OverviewCacheTypes
 import org.eu.nl.syu.yareader.db.awaitClearOverviewCacheByType
@@ -54,7 +55,7 @@ internal object BookOverviewCache {
     }
 
     /** For a book that has been deleted. */
-    fun forget(accessor: DBServiceAccessor, bookInfo: BookInfo) {
+    fun forget(accessor: LibraryAccess, bookInfo: BookInfo) {
         memoryCache.remove(key(bookInfo))
         accessor.withLibrary { binder ->
             binder.clearOverviewCacheByPathKey(pathKey(bookInfo))

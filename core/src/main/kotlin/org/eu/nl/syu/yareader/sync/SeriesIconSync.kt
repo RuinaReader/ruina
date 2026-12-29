@@ -17,11 +17,12 @@
  */
 package org.eu.nl.syu.yareader.sync
 
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.eu.nl.syu.yareader.core.SRLog
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.core.asDispatcher
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.awaitLoadSeriesPicture
 import org.eu.nl.syu.yareader.db.awaitSaveSeriesIcon
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -120,7 +121,7 @@ internal object SeriesIconRules {
  * @param isBusy whether the library is being changed; asked on the main thread.
  */
 internal class SeriesIconExchange(
-    private val database: DBServiceAccessor,
+    private val database: LibraryAccess,
     private val store: SyncStore,
     files: List<SyncStore.Entry>,
     private val device: String,
@@ -201,7 +202,7 @@ internal class SeriesIconExchange(
         val picture = if (bookId == null) look?.picture?.let(::findPicture) else null
         if (look != null && bookId == null && picture == null) return false
         // The user changes the library from the main thread: there, nothing can begin between the question and the saving
-        return withContext(Dispatchers.Main.immediate) {
+        return withContext(TaskQueues.main.asDispatcher()) {
             if (isBusy()) false else database.awaitSaveSeriesIcon(name, bookId, picture, icon.at)
         }
     }

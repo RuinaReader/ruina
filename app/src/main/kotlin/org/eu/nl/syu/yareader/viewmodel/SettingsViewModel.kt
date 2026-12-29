@@ -314,7 +314,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val watcher = SyncFolderWatcher(
                     root,
                     onBooksChanged = { if (isAutomatic) requestSync(false) },
-                    onStatusChanged = { DeviceSync.request(context) }
+                    onStatusChanged = { DeviceSync.current.request() }
                 )
                 syncWatcher = watcher
                 watcher.start()

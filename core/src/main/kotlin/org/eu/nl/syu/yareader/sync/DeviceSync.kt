@@ -17,10 +17,6 @@
  */
 package org.eu.nl.syu.yareader.sync
 
-import android.content.Context
-import android.content.ContextWrapper
-import android.os.Build
-import android.provider.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,10 +40,11 @@ import kotlinx.serialization.Serializable
 import org.eu.nl.syu.yareader.backup.ReadingHistoryEntry
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BooksSorting
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.db.DatabaseStartupResult
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitDeleteReadingSessionsByBookAndDay
@@ -56,11 +53,8 @@ import org.eu.nl.syu.yareader.db.awaitLoadSeriesIcons
 import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
 import org.eu.nl.syu.yareader.db.awaitRestoreReadingInfo
 import org.eu.nl.syu.yareader.db.awaitSaveBookInfo
-import org.eu.nl.syu.yareader.library.decryptedSources
-import org.eu.nl.syu.yareader.library.RemovedBooks
-import org.eu.nl.syu.yareader.library.SyncFolder
-import org.eu.nl.syu.yareader.library.uri
-import org.eu.nl.syu.yareader.library.bookStorage
+import org.eu.nl.syu.yareader.library.DecryptedSources
+import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.normalizeSeriesName
@@ -68,13 +62,40 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
+/** What the exchange needs from the app that it runs in. */
+interface SyncPlatform {
+    /** What is remembered about the other devices. It must not get into a backup: two devices with the same id would ruin everything. */
+    val memoryFile: File
+
+    /** What the user has called this device. */
+    val defaultName: String
+
+    val storage: BookStorage
+    val sources: DecryptedSources
+
+    /** @return null if there is no folder that can be used now. */
+    fun openStore(): SyncStore?
+
+    /** Whoever asks for it closes it. */
+    fun connect(): Connection
+
+    /** Another device has removed these books: whatever else is kept about them can go. */
+    suspend fun onBooksRemoved(library: LibraryAccess, books: Collection<BookInfo>)
+
+    interface Connection : LibraryAccess, AutoCloseable {
+        /** @return false if the database can't be used. */
+        suspend fun awaitReady(): Boolean
+        override fun close()
+    }
+}
+
 /**
  * Keeps what the user has read, marked and rated the same on all of their devices.
  *
  * Each device writes one file into a folder that all of them share, and reads the files of the others.
  * No file is written by two devices, so whatever carries the folder around never finds a conflict in it.
  */
-object DeviceSync {
+class DeviceSync(private val platform: SyncPlatform) {
     /** @property isTooNew it has a newer version of the app, whose file can't be read here. */
     data class Device(val id: String, val name: String, val updatedAt: Long, val isTooNew: Boolean)
 
@@ -122,10 +143,10 @@ object DeviceSync {
 
     private class Answer(val fingerprint: String, val deviceId: String)
 
-    private val log = SRLog.create("devicesync")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     private var memory: Memory? = null
+    private var isClosed = false
 
     // Books that are in use, and those that were at any time since the last exchange began
     private val holds = ArrayList<Hold>()
@@ -142,91 +163,89 @@ object DeviceSync {
     /** Emits when books have been changed by another device. */
     val libraryChanges: SharedFlow<Unit> = _libraryChanges.asSharedFlow()
 
-    private val requests = MutableSharedFlow<Context>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val requests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     init {
         scope.launch {
             // Files often arrive one after the other
-            requests.collectLatest { context ->
+            requests.collectLatest {
                 delay(REQUEST_DELAY_MS)
                 // From here on it must not be interrupted by the next request
-                scope.launch { run(context) }.join()
+                scope.launch { run() }.join()
             }
         }
     }
 
     /** Reads the settings, for the screens. */
-    fun load(context: Context) {
-        val app = context.applicationContext
-        scope.launch { mutex.withLock { remember(app) } }
+    fun load() {
+        scope.launch { mutex.withLock { remember() } }
     }
 
     /** Something may have changed, here or on another device. */
-    fun request(context: Context) {
-        requests.tryEmit(context.applicationContext)
+    fun request() {
+        requests.tryEmit(Unit)
     }
 
-    fun runNow(context: Context) {
-        val app = context.applicationContext
-        scope.launch { run(app, isForced = true) }
+    /** As [runNow], and returns when it is done. */
+    suspend fun runAndWait() = scope.launch { run(isForced = true) }.join()
+
+    /** Lets an exchange that is running finish; no other begins afterwards. */
+    suspend fun close() = mutex.withLock { isClosed = true }
+
+    fun runNow() {
+        scope.launch { run(isForced = true) }
     }
 
     /** At the start of the app and when it comes back: only if another device has something new. */
-    fun check(context: Context) {
-        val app = context.applicationContext
-        scope.launch { run(app, onlyIfNews = true) }
+    fun check() {
+        scope.launch { run(onlyIfNews = true) }
     }
 
-    fun setEnabled(context: Context, isEnabled: Boolean) {
-        val app = context.applicationContext
+    fun setEnabled(isEnabled: Boolean) {
         scope.launch {
             mutex.withLock {
-                keep(app, remember(app).copy(isEnabled = isEnabled))
+                keep(remember().copy(isEnabled = isEnabled))
                 if (!isEnabled) _state.update { it.copy(devices = emptyList(), questions = emptyList(), problem = null) }
             }
-            if (isEnabled) run(app, isForced = true)
+            if (isEnabled) run(isForced = true)
         }
     }
 
-    fun setName(context: Context, name: String) {
-        val app = context.applicationContext
+    fun setName(name: String) {
         scope.launch {
-            val clean = name.trim().take(MAX_NAME_LENGTH).ifEmpty { defaultName(app) }
-            mutex.withLock { keep(app, remember(app).copy(name = clean)) }
-            run(app, isForced = true)
+            val clean = name.trim().take(MAX_NAME_LENGTH).ifEmpty { platform.defaultName }
+            mutex.withLock { keep(remember().copy(name = clean)) }
+            run(isForced = true)
         }
     }
 
     /** Forgets a device that isn't used any more. If it still is, it comes back by itself. */
-    fun removeDevice(context: Context, id: String) {
-        val app = context.applicationContext
+    fun removeDevice(id: String) {
         scope.launch {
             mutex.withLock {
-                openStore(app)?.let { store ->
+                platform.openStore()?.let { store ->
                     store.delete(fileName(id))
                     store.list().filter { PictureName.parse(it.name)?.device == id }.forEach { store.delete(it.name) }
                 }
             }
-            run(app, isForced = true)
+            run(isForced = true)
         }
     }
 
     /** @param deviceId the version that is right for the user. */
-    fun answer(context: Context, fingerprint: String, deviceId: String) = answerAll(context, mapOf(fingerprint to deviceId))
+    fun answer(fingerprint: String, deviceId: String) = answerAll(mapOf(fingerprint to deviceId))
 
-    fun answerAll(context: Context, choices: Map<String, String>) {
+    fun answerAll(choices: Map<String, String>) {
         if (choices.isEmpty()) return
-        val app = context.applicationContext
         _state.update { state -> state.copy(questions = state.questions.filter { it.fingerprint !in choices }) }
         if (_arrival.value?.fingerprint in choices) _arrival.value = null
-        scope.launch { run(app, choices.map { Answer(it.key, it.value) }) }
+        scope.launch { run(choices.map { Answer(it.key, it.value) }) }
     }
 
     /** The user has removed these books from the library. */
-    suspend fun onBooksRemoved(context: Context, books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
-        val app = context.applicationContext
+    suspend fun onBooksRemoved(books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val before = remember(app)
+            val before = remember()
             if (!before.isEnabled) return@withLock
             val known = HashMap(before.books)
             val now = System.currentTimeMillis()
@@ -239,9 +258,9 @@ object DeviceSync {
                     removed = SyncMerge.change(removed, true, before.device, now)
                 )
             }
-            keep(app, before.copy(books = known, records = before.records - books.mapNotNull { it.fileInfo.fingerprint }.toSet(), isUnshared = true))
+            keep(before.copy(books = known, records = before.records - books.mapNotNull { it.fileInfo.fingerprint }.toSet(), isUnshared = true))
         }
-        request(app)
+        request()
     }
 
     /**
@@ -302,11 +321,10 @@ object DeviceSync {
     }
 
     /** Call it on the main thread, after whoever used the book has begun to save it. */
-    fun releaseWhenSaved(context: Context, hold: Hold) {
-        val app = context.applicationContext
+    fun releaseWhenSaved(hold: Hold) {
         hold.isBeingSaved = true
         scope.launch {
-            val database = DBServiceAccessor(app as ContextWrapper)
+            val database = platform.connect()
             try {
                 // What was asked for before this is done when these have answered: first the engine, then the database
                 withTimeoutOrNull(SAVE_TIMEOUT_MS) {
@@ -314,8 +332,8 @@ object DeviceSync {
                     database.awaitCurrentBook()
                 }
             } finally {
-                database.unbind()
-                release(app, hold)
+                database.close()
+                release(hold)
             }
         }
     }
@@ -324,21 +342,21 @@ object DeviceSync {
      * Changes many books at once in the database. An exchange that is running has read them before, and would
      * put back what it knows. Call it on the main thread.
      */
-    suspend fun <T> holdingAll(context: Context, change: suspend () -> T): T {
+    suspend fun <T> holdingAll(change: suspend () -> T): T {
         val hold = Hold(null, isReader = false, isWholeLibrary = true).also(::add)
         try {
             // A book that was closed just now is saved as it was before the change, so that has to come first
             withTimeoutOrNull(SAVE_TIMEOUT_MS) { while (isAnyBeingSaved()) delay(SAVE_CHECK_MS) }
             return change()
         } finally {
-            release(context.applicationContext, hold)
+            release(hold)
         }
     }
 
-    private fun release(context: Context, hold: Hold) {
+    private fun release(hold: Hold) {
         synchronized(holds) { holds.remove(hold) }
         if (hold.isReader) _arrival.value = null
-        request(context)
+        request()
     }
 
     private fun isOpen(book: BookInfo): Boolean = synchronized(holds) { recentHolds.any { it.isOf(book) } }
@@ -350,19 +368,19 @@ object DeviceSync {
 
     private fun openInReader(): Boolean = synchronized(holds) { holds.any { it.isReader } }
 
-    private suspend fun run(context: Context, answers: List<Answer> = emptyList(), isForced: Boolean = false, onlyIfNews: Boolean = false) {
+    private suspend fun run(answers: List<Answer> = emptyList(), isForced: Boolean = false, onlyIfNews: Boolean = false) {
         mutex.withLock {
-            val before = remember(context)
-            if (!before.isEnabled) return
+            val before = remember()
+            if (!before.isEnabled || isClosed) return
             synchronized(holds) {
                 recentHolds.clear()
                 recentHolds.addAll(holds)
             }
             _state.update { it.copy(isRunning = true) }
-            val database = DBServiceAccessor(context as ContextWrapper)
+            val database = platform.connect()
             var problem: Problem? = null
             try {
-                val store = openStore(context)
+                val store = platform.openStore()
                 if (store == null) {
                     problem = Problem.NoFolder
                 } else {
@@ -372,8 +390,8 @@ object DeviceSync {
                     // The questions are not kept, so the first look after the start is always a complete one
                     val isKnown = onlyIfNews && hasOwnFile && !before.isUnshared && seen == before.seen && _state.value.lastRun != 0L
                     if (!isKnown) {
-                        if (database.awaitDatabaseReady() is DatabaseStartupResult.Ready)
-                            exchange(context, store, files, seen, before, database, answers, isForced || !hasOwnFile)
+                        if (database.awaitReady())
+                            exchange(store, files, seen, before, database, answers, isForced || !hasOwnFile)
                         else
                             problem = Problem.Database
                     }
@@ -390,23 +408,22 @@ object DeviceSync {
                 log.error("the exchange with other devices failed", e)
                 problem = Problem.Database
             } finally {
-                database.unbind()
+                database.close()
                 _state.update { it.copy(isRunning = false, problem = problem) }
             }
         }
     }
 
     private suspend fun exchange(
-        context: Context,
         store: SyncStore,
         files: List<SyncStore.Entry>,
         seen: String,
         before: Memory,
-        database: DBServiceAccessor,
+        database: LibraryAccess,
         answers: List<Answer>,
         isForced: Boolean
     ) {
-        PrivateBooks.move(context.bookStorage, database, ::isOpen, decryptedSources(context)::moved)
+        PrivateBooks.move(platform.storage, database, ::isOpen, platform.sources::moved)
 
         val own = fileName(before.device)
         val devices = ArrayList<Device>()
@@ -476,7 +493,7 @@ object DeviceSync {
                 }
                 var result = SyncMerge.merge(merged, version.book)
                 if (SyncQuestionField.About in result.questions && !isOpen(book)) {
-                    BookFiles.about(context.bookStorage, book)?.let { SyncMerge.edited(merged.about, before.device, version.book.about, version.deviceId, it) }
+                    BookFiles.about(platform.storage, book)?.let { SyncMerge.edited(merged.about, before.device, version.book.about, version.deviceId, it) }
                         ?.let { result = SyncMerge.merge(merged.copy(about = it), version.book) }
                 }
                 merged = result.book
@@ -577,12 +594,12 @@ object DeviceSync {
         val isNews = isForced || before.isUnshared || known != before.books || iconMemory.shared != before.icons.shared
         val memory = before.copy(books = known, records = records, seen = seen, lastRun = now, isUnshared = isNews, icons = iconMemory)
         // First what is remembered: a file that is ahead of it would look like a change made by nobody
-        keep(context, memory)
+        keep(memory)
         iconExchange.writePictures(iconMemory)
         if (isNews) {
             val state = DeviceState(device = memory.device, name = memory.name, updatedAt = now, books = known, series = iconMemory.shared)
             store.write(own, SyncJson.encodeToString(DeviceState.serializer(), state).toByteArray())
-            keep(context, memory.copy(isUnshared = false))
+            keep(memory.copy(isUnshared = false))
         }
         iconExchange.deleteOldPictures(iconMemory)
         log.info("${others.size} other devices, ${bookList.size} books, $changed changed here, ${questions.size} questions")
@@ -592,11 +609,11 @@ object DeviceSync {
     }
 
     /** @return false if it could not be saved, or the book has been opened in the meantime. */
-    private suspend fun apply(database: DBServiceAccessor, book: BookInfo, before: BookState, after: BookState): Boolean {
+    private suspend fun apply(database: LibraryAccess, book: BookInfo, before: BookState, after: BookState): Boolean {
         val copy = BookInfo(book)
         if (!BookFactsMapper.write(copy, before, after)) return true
         // Books are opened on the main thread: there, no book can be opened between the question and the saving
-        return withContext(Dispatchers.Main.immediate) {
+        return withContext(TaskQueues.main.asDispatcher()) {
             if (isOpen(book)) false else database.awaitSaveBookInfo(copy)
         }
     }
@@ -626,32 +643,29 @@ object DeviceSync {
 
     private fun isFar(a: Place, b: Place?) = b == null || !SyncMerge.isNearby(a, b)
 
-    private suspend fun removeHere(database: DBServiceAccessor, books: List<BookInfo>) {
+    private suspend fun removeHere(database: LibraryAccess, books: List<BookInfo>) {
         database.awaitRemoveMultipleBookInfo(books)
-        RemovedBooks.listener(database, books)
+        platform.onBooksRemoved(database, books)
     }
-
-    private fun openStore(context: Context): SyncStore? = SyncFolder.uri(context)?.let { SyncStore.open(context, it) }
 
     private fun fileName(device: String) = "$device.json"
 
-    private fun memoryFile(context: Context) = File(File(context.noBackupFilesDir, "devicesync").apply { mkdirs() }, "memory.json")
-
-    private fun remember(context: Context): Memory {
+    private fun remember(): Memory {
         memory?.let { return it }
-        val file = memoryFile(context)
+        val file = platform.memoryFile
         val stored = if (file.exists()) try {
             SyncJson.decodeFromString<Memory>(file.readText())
         } catch (e: Exception) {
             log.error("cannot read what is remembered about other devices", e)
             null
         } else null
-        return (stored ?: Memory(device = UUID.randomUUID().toString().replace("-", "").take(16), name = defaultName(context)))
+        return (stored ?: Memory(device = UUID.randomUUID().toString().replace("-", "").take(16), name = platform.defaultName))
             .also(::show)
     }
 
-    private fun keep(context: Context, new: Memory) {
-        val file = memoryFile(context)
+    private fun keep(new: Memory) {
+        val file = platform.memoryFile
+        file.parentFile?.mkdirs()
         val part = File(file.path + ".tmp")
         part.outputStream().use {
             it.write(SyncJson.encodeToString(Memory.serializer(), new).toByteArray())
@@ -666,16 +680,17 @@ object DeviceSync {
         _state.update { it.copy(isEnabled = new.isEnabled, name = new.name) }
     }
 
-    /** What the user has called the device in the settings of Android. */
-    private fun defaultName(context: Context): String =
-        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) else null)
-            ?.trim()?.ifEmpty { null } ?: Build.MODEL
-
     @Serializable
     private data class DeviceHeader(val format: Int = DeviceState.FORMAT, val device: String, val name: String, val updatedAt: Long = 0L)
 
-    const val MAX_NAME_LENGTH = 40
-    private const val REQUEST_DELAY_MS = 700L
-    private const val SAVE_TIMEOUT_MS = 10_000L
-    private const val SAVE_CHECK_MS = 50L
+    companion object {
+        private val log = SRLog.create("devicesync")
+        const val MAX_NAME_LENGTH = 40
+        private const val REQUEST_DELAY_MS = 700L
+        private const val SAVE_TIMEOUT_MS = 10_000L
+        private const val SAVE_CHECK_MS = 50L
+
+        /** The one of the app, set at its start. */
+        lateinit var current: DeviceSync
+    }
 }

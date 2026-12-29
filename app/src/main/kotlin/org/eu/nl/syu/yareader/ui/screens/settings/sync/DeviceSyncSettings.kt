@@ -72,14 +72,14 @@ internal fun DeviceSyncSettings(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val state by DeviceSync.state.collectAsState()
+    val state by DeviceSync.current.state.collectAsState()
     val properties by viewModel.properties.collectAsState()
     val folder = properties.getProperty(PropNames.App.SYNC_DIR).orEmpty()
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { viewModel.setSyncDirectory(it) }
     }
     var leaving by remember { mutableStateOf<DeviceSync.Device?>(null) }
-    LaunchedEffect(Unit) { DeviceSync.load(context) }
+    LaunchedEffect(Unit) { DeviceSync.current.load() }
 
     ChapterScreen(stringResource(R.string.device_sync_title), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
@@ -95,7 +95,7 @@ internal fun DeviceSyncSettings(
                     title = stringResource(R.string.device_sync_switch),
                     summary = stringResource(R.string.device_sync_switch_summary),
                     checked = state.isEnabled,
-                    onCheckedChange = { DeviceSync.setEnabled(context, it) }
+                    onCheckedChange = { DeviceSync.current.setEnabled(it) }
                 )
             }
         }
@@ -110,7 +110,7 @@ internal fun DeviceSyncSettings(
             }
             item {
                 ChapterSection(stringResource(R.string.device_sync_this_device))
-                DeviceName(state.name) { DeviceSync.setName(context, it) }
+                DeviceName(state.name) { DeviceSync.current.setName(it) }
             }
             item { ChapterSection(stringResource(R.string.device_sync_other_devices)) }
             if (state.devices.isEmpty()) item { Explanation(stringResource(R.string.device_sync_no_devices)) }
@@ -126,7 +126,7 @@ internal fun DeviceSyncSettings(
                         else -> stringResource(R.string.device_sync_last_run, whenText(state.lastRun))
                     },
                     enabled = !state.isRunning,
-                    onClick = { DeviceSync.runNow(context) }
+                    onClick = { DeviceSync.current.runNow() }
                 )
             }
         }
@@ -145,7 +145,7 @@ internal fun DeviceSyncSettings(
             confirmButton = {
                 TextButton(onClick = {
                     leaving = null
-                    DeviceSync.removeDevice(context, device.id)
+                    DeviceSync.current.removeDevice(device.id)
                 }) { Text(stringResource(R.string.device_sync_remove)) }
             },
             dismissButton = { TextButton(onClick = { leaving = null }) { Text(stringResource(R.string.cancel)) } }

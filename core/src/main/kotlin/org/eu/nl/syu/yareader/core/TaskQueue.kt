@@ -18,6 +18,10 @@
 
 package org.eu.nl.syu.yareader.core
 
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
+
 fun interface Cancellable {
     fun cancel()
 }
@@ -38,6 +42,12 @@ interface TaskQueue {
 }
 
 /** The queues of the app. The platform sets them at its start, before anything is posted. */
+/** For coroutines. What is on the queue already isn't posted again, so nothing can come in between. */
+fun TaskQueue.asDispatcher(): CoroutineDispatcher = object : CoroutineDispatcher() {
+    override fun isDispatchNeeded(context: CoroutineContext) = !isCurrent
+    override fun dispatch(context: CoroutineContext, block: Runnable) = post(block::run)
+}
+
 object TaskQueues {
 
     /** The only one that may touch the screen. No other queue waits for it while it may wait for that queue. */

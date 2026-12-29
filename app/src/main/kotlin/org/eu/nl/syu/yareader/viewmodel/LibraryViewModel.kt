@@ -190,7 +190,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         viewModelScope.launch {
-            DeviceSync.libraryChanges.collect {
+            DeviceSync.current.libraryChanges.collect {
                 requestLibraryRefresh()
             }
         }
@@ -610,7 +610,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
             viewModelScope.launch {
                 // Whoever still has one of them to save, the reader or an exchange with other devices, would bring it back
-                val result = DeviceSync.holdingAll(getApplication()) { dbServiceAccessor.awaitRemoveMultipleBookInfo(deletedBooks) }
+                val result = DeviceSync.current.holdingAll { dbServiceAccessor.awaitRemoveMultipleBookInfo(deletedBooks) }
                 forgetBooks(deletedBooks)
                 val infoDeleteFailed = ArrayList<BookInfo>()
                 result.forEach { (book, removed) ->
@@ -663,7 +663,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private fun changeSeries(onComplete: (Boolean) -> Unit, change: suspend () -> Boolean) {
         viewModelScope.launch {
-            val isDone = DeviceSync.holdingAll(getApplication()) { change().also { _seriesChanges.tryEmit(Unit) } }
+            val isDone = DeviceSync.current.holdingAll { change().also { _seriesChanges.tryEmit(Unit) } }
             // Whoever asks for the books of the series next must not get the old ones
             refreshLibraryData()
             onComplete(isDone)
@@ -678,13 +678,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun forgetBooks(books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
         LastBookSnapshot.forget(getApplication(), books)
         SeriesSuggestions.forget(getApplication(), books)
-        DeviceSync.onBooksRemoved(getApplication(), books)
+        DeviceSync.current.onBooksRemoved(books)
         books.forEach { BookOverviewCache.forget(dbServiceAccessor, it) }
     }
 
     fun removeBooksFromAppOnly(books: Collection<BookInfo>) {
         viewModelScope.launch {
-            DeviceSync.holdingAll(getApplication()) { dbServiceAccessor.awaitRemoveMultipleBookInfo(books) }
+            DeviceSync.current.holdingAll { dbServiceAccessor.awaitRemoveMultipleBookInfo(books) }
             forgetBooks(books)
             _moveFailures.value = _moveFailures.value.filter { it !in books }
             requestLibraryRefresh()

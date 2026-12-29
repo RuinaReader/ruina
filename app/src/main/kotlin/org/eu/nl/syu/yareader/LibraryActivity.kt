@@ -1040,7 +1040,7 @@ open class LibraryActivity : AppCompatActivity() {
                         composable<BookOverviewRoute> { backStackEntry ->
                             val route = backStackEntry.toRoute<BookOverviewRoute>()
                             var changesByOthers by remember { mutableIntStateOf(0) }
-                            LaunchedEffect(Unit) { DeviceSync.libraryChanges.collect { changesByOthers++ } }
+                            LaunchedEffect(Unit) { DeviceSync.current.libraryChanges.collect { changesByOthers++ } }
                             val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId, changesByOthers) {
                                 suspend fun load(): BookInfo = withContext(Dispatchers.IO) {
                                     val lookupPath = resolveBookInfoLookupPath(route.filePath)
@@ -1259,8 +1259,8 @@ open class LibraryActivity : AppCompatActivity() {
                             val route = backStackEntry.toRoute<BookInfoRoute>()
                             // It saves the whole book as it was when the screen was opened
                             DisposableEffect(route.filePath) {
-                                val hold = DeviceSync.hold(addressOfRoute(route.filePath), bookId = route.bookId)
-                                onDispose { DeviceSync.releaseWhenSaved(this@LibraryActivity, hold) }
+                                val hold = DeviceSync.current.hold(addressOfRoute(route.filePath), bookId = route.bookId)
+                                onDispose { DeviceSync.current.releaseWhenSaved(hold) }
                             }
                             val loadedBookInfo by produceState<BookInfo?>(initialValue = null, route.filePath, route.bookId) {
                                 value = withContext(Dispatchers.IO) {
@@ -2276,7 +2276,7 @@ open class LibraryActivity : AppCompatActivity() {
         applyWindowInsets()
         libraryViewModel.requestLibraryRefresh()
         settingsViewModel.onAppShown()
-        DeviceSync.check(this)
+        DeviceSync.current.check()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -2300,7 +2300,7 @@ open class LibraryActivity : AppCompatActivity() {
             outState.putString(STATE_ROUTE_READER_START_POS, position)
         }
         super.onSaveInstanceState(outState)
-        DeviceSync.request(this)
+        DeviceSync.current.request()
     }
 
     override fun onDestroy() {
@@ -2573,7 +2573,7 @@ open class LibraryActivity : AppCompatActivity() {
         val restoreStartPos = mRouteReaderRestoreStartPos
         mRouteReaderRestoreStartPos = null
         val address = addressOfRoute(route.filePath)
-        val hold = DeviceSync.hold(address, isReader = true, bookId = route.bookId)
+        val hold = DeviceSync.current.hold(address, isReader = true, bookId = route.bookId)
         holdReaderBook(hold)
         // As the library knows it, until the book has been read
         readerViewModel.bookTitle.value = readerViewModel.bookLoadingState.value.title
@@ -2812,7 +2812,7 @@ open class LibraryActivity : AppCompatActivity() {
         }
 
         val address = if (uri.scheme == "file") BookAddress(BookAddress.Place.OnDevice(uri.path.orEmpty())) else BookAddress(BookAddress.Place.FromOutside(uri.toString()))
-        holdReaderBook(DeviceSync.hold(null, isReader = true))
+        holdReaderBook(DeviceSync.current.hold(null, isReader = true))
         mRouteReaderLoadedPath = uri.toString()
         readerView.loadBook(
             address,
@@ -3258,7 +3258,7 @@ open class LibraryActivity : AppCompatActivity() {
     private fun holdReaderBook(hold: DeviceSync.Hold?) {
         val before = mReaderHold
         mReaderHold = hold
-        before?.let { DeviceSync.releaseWhenSaved(this, it) }
+        before?.let { DeviceSync.current.releaseWhenSaved(it) }
     }
 
     /** The user wants to go on where another device has stopped, or not. */
@@ -3269,12 +3269,12 @@ open class LibraryActivity : AppCompatActivity() {
             // The new place has to be in the database before the answer, or the old one would look like a change
             readerView.snapshotCurrentPositionStartPos(persist = true)
         }
-        DeviceSync.answer(this, arrival.fingerprint, if (isWanted) arrival.deviceId else "")
+        DeviceSync.current.answer(arrival.fingerprint, if (isWanted) arrival.deviceId else "")
     }
 
     private fun finishBookLoading(readerView: ReaderView) {
         readerView.getBookInfo()?.let { mReaderHold?.becomes(it) }
-        DeviceSync.request(this)
+        DeviceSync.current.request()
         val chapter = mPendingChapter
         mPendingChapter = -1
         val edited = readerView.getBookInfo()?.id?.let { EditedPositions.take(this, it) }

@@ -60,8 +60,8 @@ internal fun HomeSettings(viewModel: SettingsViewModel, showIncognitoStrip: Bool
     val properties by viewModel.properties.collectAsState()
     val saved = properties.getProperty(PropNames.App.HOME_LAYOUT)
     val layout = remember(saved) { HomeLayout.of(saved) }
-    val sync by DeviceSync.state.collectAsState()
-    LaunchedEffect(Unit) { DeviceSync.load(context) }
+    val sync by DeviceSync.current.state.collectAsState()
+    LaunchedEffect(Unit) { DeviceSync.current.load() }
 
     fun save(changed: HomeLayout) = viewModel.setSetting(PropNames.App.HOME_LAYOUT, changed.toString())
 

@@ -25,7 +25,7 @@ import java.io.IOException
 import java.io.InputStream
 import org.eu.nl.syu.yareader.engine.EngineInput
 import org.eu.nl.syu.yareader.models.BookAddress
-import org.eu.nl.syu.yareader.sync.SyncStore
+import org.eu.nl.syu.yareader.sync.openSyncStore
 import org.eu.nl.syu.yareader.testfolder.TestFolder
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -209,9 +209,9 @@ class BookStorageTest {
         assertEquals(emptyList<String>(), documents.files())
         assertEquals(0, files.list()!!.size)
         // Sync doesn't make it either
-        assertNull(SyncStore.open(context, documents.tree))
+        assertNull(openSyncStore(context, documents.tree))
         documents.write("files/book.epub", BYTES)
-        assertNotNull(SyncStore.open(context, documents.tree))
+        assertNotNull(openSyncStore(context, documents.tree))
     }
 
     @Test

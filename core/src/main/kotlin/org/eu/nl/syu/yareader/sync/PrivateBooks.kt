@@ -18,10 +18,12 @@
 package org.eu.nl.syu.yareader.sync
 
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BooksSorting
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
 import org.eu.nl.syu.yareader.db.awaitSetCurrentBook
@@ -36,7 +38,6 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.ObjectInputStream
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -44,7 +45,7 @@ import kotlinx.coroutines.withContext
  * Books that were opened from another app, copied into the library or decrypted are kept where only this app can see
  * them. To reach the other devices they have to be in the shared folder.
  */
-internal object PrivateBooks {
+object PrivateBooks {
     private val log = SRLog.create("privatebooks")
 
     /**
@@ -53,7 +54,7 @@ internal object PrivateBooks {
      * @param isOpen whether somebody uses the book. It is asked on the main thread, where books are opened.
      * @param onMoved from one address to the other, before the original is deleted
      */
-    suspend fun move(storage: BookStorage, database: DBServiceAccessor, isOpen: (BookInfo) -> Boolean, onMoved: (BookAddress, BookAddress) -> Unit) {
+    suspend fun move(storage: BookStorage, database: LibraryAccess, isOpen: (BookInfo) -> Boolean, onMoved: (BookAddress, BookAddress) -> Unit) {
         val books = database.awaitBookList(BooksSorting(), BookFilters()).filter { book -> book.fileInfo.address?.let(storage::isOwn) == true }
         for (book in books) {
             val address = book.fileInfo.address ?: continue
@@ -72,7 +73,7 @@ internal object PrivateBooks {
 
     @Throws(IOException::class)
     private suspend fun moveBook(
-        storage: BookStorage, database: DBServiceAccessor, book: BookInfo, address: BookAddress, fingerprint: String,
+        storage: BookStorage, database: LibraryAccess, book: BookInfo, address: BookAddress, fingerprint: String,
         isOpen: (BookInfo) -> Boolean, onMoved: (BookAddress, BookAddress) -> Unit,
     ) {
         val copy = storage.use(address) { storage.add(it.stream(), nameFor(book, it.name), BookStorage.Target.Library(), it.parts().size) }
@@ -82,7 +83,7 @@ internal object PrivateBooks {
             val isSame = contentsOf(storage, copy).let { it.isNotEmpty() && it == contentsOf(storage, address) }
             // Copying takes a while, and the book may have been opened since. Nobody can do that between the question and
             // the change: both are on the main thread, and whoever opens it then finds it at the new place.
-            isMoved = isSame && withContext(Dispatchers.Main) {
+            isMoved = isSame && withContext(TaskQueues.main.asDispatcher()) {
                 !isOpen(book) && database.awaitUpdateBookPath(
                     fingerprint, new.toText(), copy.toText().substringBeforeLast('/'),
                     if (address.entryInArchive == null) copy.toText().substringAfterLast('/') else book.fileInfo.fileName,

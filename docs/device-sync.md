@@ -80,10 +80,12 @@ The code is in the package `sync`, in `:core` what both apps share and in `:app`
 | `SyncMerge.kt` | The rules by which two states become one |
 | `ChangeFinder.kt` | Finds local changes by comparing the database with what it contained last time |
 | `BookFiles.kt` | What a book file says about itself, to tell which device has edited it |
-| `DeviceSync.kt` | One exchange: read, find changes, merge, save, write; also questions and holds |
+| `DeviceSync.kt` | One exchange: read, find changes, merge, save, write; also questions and holds. `SyncPlatform` is what it needs from the app it runs in |
 | `PrivateBooks.kt` | Moves books that only the app can see to the shared folder |
 | `SeriesIconSync.kt` | The icons of series: their rules, and their part in an exchange |
 | `SyncStore.kt` | Access to the shared folder |
+| `AndroidSync.kt`, `AndroidSyncStore.kt` | In `:app`: `SyncPlatform` for Android, and a folder that Android's file picker has given |
+| `DesktopSync.kt` | In `:desktop`: `SyncPlatform` for Linux |
 
 New books are noticed by `library/SyncFolderWatcher.kt`.
 
@@ -93,9 +95,9 @@ What has to stay true:
 - **Both devices must come to the same result on their own.** Nothing in `SyncMerge` may depend on which one is asking.
 - **Time doesn't decide what is newer.** Every value has a version for each device that has changed it. If neither side contains the other's version, both changed it independently. The time only breaks ties and is shown to the user.
 - **A saved file must be noticed.** On newer versions of Android a program that watches the folder isn't told when a file is replaced. `FileStore.write` therefore writes the last byte once more; without that, Syncthing finds the change up to an hour later.
-- **A book in use is left alone.** The reader and the edit page save the whole book as they know it and would overwrite changes. They take `DeviceSync.hold()` and give it back when they have saved. Any new code that keeps a `BookInfo` and saves it later has to do the same. A change of many books directly in the database, like renaming a series, or of the icon of a series goes into `DeviceSync.holdingAll()`.
+- **A book in use is left alone.** The reader and the edit page save the whole book as they know it and would overwrite changes. They take `DeviceSync.current.hold()` and give it back when they have saved. Any new code that keeps a `BookInfo` and saves it later has to do the same. A change of many books directly in the database, like renaming a series, or of the icon of a series goes into `DeviceSync.current.holdingAll()`.
 - **Never publish a deletion because something couldn't be read.** A missing book or an empty history means "unknown". Only an explicit removal by the user counts as one. In the same way a series without a row in `series_cover` says nothing about its icon; going back to the default icon is a row of its own. An icon whose book or picture hasn't arrived is remembered as pending (`IconMemory.shown` differs from `shared`).
-- **What is remembered about other devices stays in `noBackupFilesDir`.** With a restored backup, two devices would have the same id.
+- **What is remembered about other devices stays out of backups**: in `noBackupFilesDir`, on Linux in the state folder (`~/.local/state/ruina/sync`). With a restored backup, two devices would have the same id.
 - **Raise `DeviceState.FORMAT`** only if an older app would misunderstand the file. Unknown fields are ignored, so new optional ones don't need it.
 
-The tests are `SyncMergeTest`, `SeriesIconRulesTest` and `SyncStoreTest`. For anything beyond the rules, test with two emulators and a folder that is copied between them, and with a release build as well: it strips unused code.
+The tests of the rules are `SyncMergeTest`, `SeriesIconRulesTest`, `HoldTest` and `SyncStoreTest`. `TwoDevicesTest` in `:desktop` lets two devices with real libraries share a folder. For what only Android does, test with two emulators and a folder that is copied between them, and with a release build as well: it strips unused code.

@@ -64,7 +64,7 @@ import org.eu.nl.syu.yareader.ui.theme.Literata
 @Composable
 internal fun SyncQuestionsScreen(showIncognitoStrip: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
-    val state by DeviceSync.state.collectAsState()
+    val state by DeviceSync.current.state.collectAsState()
     // What the user has chosen, by book; the suggestion for all others
     var chosen by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
     fun choiceFor(question: DeviceSync.Question) = chosen[question.fingerprint]?.takeIf { id -> question.versions.any { it.deviceId == id } } ?: suggestion(question)
@@ -77,7 +77,7 @@ internal fun SyncQuestionsScreen(showIncognitoStrip: Boolean, onBack: () -> Unit
         bar = if (state.questions.isEmpty()) null else {
             {
                 ChapterActions(stringResource(R.string.sync_questions_apply), onAction = {
-                    DeviceSync.answerAll(context, state.questions.associate { it.fingerprint to choiceFor(it) })
+                    DeviceSync.current.answerAll(state.questions.associate { it.fingerprint to choiceFor(it) })
                     onBack()
                 }, onCancel = onBack)
             }
@@ -206,7 +206,7 @@ internal fun placeText(place: Place): String {
 /** Leads to the questions, from where the user looks first. */
 @Composable
 internal fun SyncQuestionsNotice(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val state by DeviceSync.state.collectAsState()
+    val state by DeviceSync.current.state.collectAsState()
     val count = state.questions.size
     if (count == 0) return
     Surface(

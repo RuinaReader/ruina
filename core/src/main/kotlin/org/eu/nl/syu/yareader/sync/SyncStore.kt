@@ -17,12 +17,8 @@
  */
 package org.eu.nl.syu.yareader.sync
 
-import android.content.Context
-import android.net.Uri
-import androidx.documentfile.provider.DocumentFile
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.library.SyncFolder
-import org.eu.nl.syu.yareader.library.path
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -49,19 +45,15 @@ interface SyncStore {
     fun delete(name: String): Boolean
 
     companion object {
+        /** Whether a file of this name belongs to this. Not the copies that a sync program makes when it finds two versions of a file. */
+        fun isOurs(name: String) = STATUS_FILE.matches(name) || PictureName.parse(name) != null
+
         /**
-         * @return null if there is no folder that can be used. The one for books is only made when the user chooses the
-         * folder around it: without it, this may be the place of a drive that isn't there.
+         * @param root the library folder
+         * @return null if it can't be used. Its folder for books is only made when the user chooses it: without that, this may be
+         * the place of a drive that isn't there.
          */
-        fun open(context: Context, treeUri: Uri): SyncStore? {
-            SyncFolder.path(context, treeUri)?.let { root ->
-                val books = File(root, SyncFolder.BOOKS)
-                if (books.isDirectory && books.canWrite()) return FileStore(books)
-            }
-            val root = DocumentFile.fromTreeUri(context, treeUri)?.takeIf { it.canWrite() } ?: return null
-            val books = root.findFile(SyncFolder.BOOKS)?.takeIf { it.isDirectory } ?: return null
-            return DocumentStore(context, books)
-        }
+        fun inFolder(root: File): SyncStore? = File(root, SyncFolder.BOOKS).takeIf { it.isDirectory && it.canWrite() }?.let(::FileStore)
     }
 }
 
@@ -70,7 +62,7 @@ internal class FileStore(private val books: File) : SyncStore {
     private val status = File(books, SyncFolder.STATUS)
     private val log = SRLog.create("syncstore")
 
-    override fun list() = status.listFiles { file -> file.isFile && isOurs(file.name) }.orEmpty()
+    override fun list() = status.listFiles { file -> file.isFile && SyncStore.isOurs(file.name) }.orEmpty()
         .map { file -> SyncStore.Entry(file.name, "${file.lastModified()}:${file.length()}") { file.inputStream() } }
 
     override fun write(name: String, content: ByteArray) {
@@ -108,29 +100,5 @@ internal class FileStore(private val books: File) : SyncStore {
 
     override fun delete(name: String) = File(status, name).delete()
 }
-
-/** For a folder that the app only knows by its address. */
-private class DocumentStore(private val context: Context, private val books: DocumentFile) : SyncStore {
-    private val resolver = context.contentResolver
-
-    override fun list(): List<SyncStore.Entry> = books.findFile(SyncFolder.STATUS)?.listFiles().orEmpty().mapNotNull { file ->
-        val name = file.name?.takeIf(::isOurs) ?: return@mapNotNull null
-        SyncStore.Entry(name, "${file.lastModified()}:${file.length()}") { resolver.openInputStream(file.uri) }
-    }
-
-    override fun write(name: String, content: ByteArray) {
-        val type = if (name.endsWith(".jpg")) "image/jpeg" else "application/json"
-        val folder = books.findFile(SyncFolder.STATUS) ?: books.createDirectory(SyncFolder.STATUS)
-            ?: throw IOException("cannot create the folder")
-        val file = folder.findFile(name) ?: folder.createFile(type, name) ?: throw IOException("cannot create $name")
-        val output = resolver.openOutputStream(file.uri, "wt") ?: throw IOException("cannot write $name")
-        output.use { it.write(content) }
-    }
-
-    override fun delete(name: String) = books.findFile(SyncFolder.STATUS)?.findFile(name)?.delete() ?: false
-}
-
-/** Not the copies that a sync program makes when it finds two versions of a file. */
-private fun isOurs(name: String) = STATUS_FILE.matches(name) || PictureName.parse(name) != null
 
 private val STATUS_FILE = Regex("[0-9a-f]{8,}\\.json")
