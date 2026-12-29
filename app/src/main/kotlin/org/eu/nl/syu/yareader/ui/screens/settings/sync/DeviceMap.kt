@@ -48,11 +48,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +60,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -87,6 +86,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** What two devices are to each other. */
@@ -100,7 +100,7 @@ internal data class MappedDevice(val id: String, val name: String, val note: Str
 
 /**
  * The user's devices and how they stand to each other. Two are next to each other, three in a triangle, more in a circle.
- * As long as nothing happens, nothing moves; when something is sent, a small book walks along the line.
+ * As long as nothing happens, nothing moves; when something is sent, a small book walks along the line and sews it.
  *
  * @param devices the first one is this device.
  */
@@ -110,13 +110,18 @@ internal fun DeviceMap(devices: List<MappedDevice>, tie: (String, String) -> Tie
     val broken = MaterialTheme.colorScheme.error
     BoxWithConstraints(modifier.fillMaxWidth().height(heightFor(devices.size))) {
         val places = remember(devices.size, maxWidth) { placesFor(devices.size, minOf(maxWidth, 460.dp), maxWidth) }
+        val walked = remember { Animatable(0f) }
+        val passage by rememberPassage(walked) { passed -> devices.any { it.id == passed.device } }
         Canvas(Modifier.fillMaxSize()) {
-            for (a in devices.indices) for (b in a + 1 until devices.size)
-                drawTie(places[a].toPx(this), devices[a], places[b].toPx(this), devices[b], tie(devices[a].id, devices[b].id), line, broken)
+            for (a in devices.indices) for (b in a + 1 until devices.size) {
+                val walking = passage?.takeIf { a == 0 && it.device == devices[b].id }
+                val sewn = walking?.let { if (it.isToHere) 1f - walked.value..1f else 0f..walked.value }
+                drawTie(places[a].toPx(this), devices[a], places[b].toPx(this), devices[b], tie(devices[a].id, devices[b].id), sewn, line, broken)
+            }
         }
-        WalkingBook { passage ->
-            val there = devices.indexOfFirst { it.id == passage.device }
-            if (there < 0) null else if (passage.isToHere) places[there] to places[0] else places[0] to places[there]
+        passage?.let { passed ->
+            val there = devices.indexOfFirst { it.id == passed.device }
+            if (there > 0) WalkingBook(places[if (passed.isToHere) there else 0], places[if (passed.isToHere) 0 else there]) { walked.value }
         }
         devices.forEachIndexed { i, device ->
             // In a triangle the text of the one on top would be in the way of the lines
@@ -158,7 +163,14 @@ private fun placesFor(count: Int, width: Dp, whole: Dp): List<DpOffset> {
 
 private fun DpOffset.toPx(scope: DrawScope) = with(scope) { Offset(x.toPx(), y.toPx()) }
 
-private fun DrawScope.drawTie(from: Offset, one: MappedDevice, to: Offset, other: MappedDevice, tie: Tie, color: Color, broken: Color) {
+/**
+ * A thread like the one in the spine of a book. A dot stands for every stitch that is still missing.
+ *
+ * @param sewn the part of the way where a book has already been, while one walks.
+ */
+private fun DrawScope.drawTie(
+    from: Offset, one: MappedDevice, to: Offset, other: MappedDevice, tie: Tie, sewn: ClosedFloatingPointRange<Float>?, color: Color, broken: Color
+) {
     val length = hypot(to.x - from.x, to.y - from.y)
     // How far the line stays away from the middle of a device, so that it begins at the same distance from every edge
     fun edge(device: MappedDevice): Float {
@@ -174,8 +186,18 @@ private fun DrawScope.drawTie(from: Offset, one: MappedDevice, to: Offset, other
     val middle = (cut + length - cutThere) / 2
     val width = 2.dp.toPx()
     when (tie) {
-        Tie.Same -> drawLine(color, start, end, width, StrokeCap.Round)
-        Tie.Behind -> drawLine(color, start, end, width, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(.1f, 7.dp.toPx())))
+        Tie.Same, Tie.Behind -> {
+            val gap = 6.dp.toPx()
+            val room = length - cut - cutThere + gap
+            val count = (room / 15.dp.toPx()).roundToInt().coerceAtLeast(1)
+            for (i in 0 until count) {
+                val first = cut + room / count * i
+                val last = first + room / count - gap
+                val isSewn = if (sewn == null) tie == Tie.Same else first / length >= sewn.start && last / length <= sewn.endInclusive
+                if (isSewn) drawLine(color, at(first), at(last), width, StrokeCap.Round)
+                else drawCircle(color, width * .55f, at((first + last) / 2), alpha = .7f)
+            }
+        }
         Tie.Disagree -> {
             val along = (to - from) / length
             val across = Offset(-along.y, along.x)
@@ -233,25 +255,29 @@ private fun DeviceText(device: MappedDevice, align: TextAlign, modifier: Modifie
     }
 }
 
-/** @param way from where to where, or null if the device isn't on the map. */
+/** What is on its way just now, one after the other. [walked] says how far it is. */
 @Composable
-private fun WalkingBook(way: (DirectSync.Passage) -> Pair<DpOffset, DpOffset>?) {
+private fun rememberPassage(walked: Animatable<Float, *>, isShown: (DirectSync.Passage) -> Boolean): State<DirectSync.Passage?> {
     val context = LocalContext.current
-    val find by rememberUpdatedState(way)
-    var current by remember { mutableStateOf<Pair<DpOffset, DpOffset>?>(null) }
-    val walked = remember { Animatable(0f) }
+    val shown by rememberUpdatedState(isShown)
+    val current = remember { mutableStateOf<DirectSync.Passage?>(null) }
     LaunchedEffect(Unit) {
         if (!animationsEnabled(context)) return@LaunchedEffect
         DirectSync.passages.collect { passage ->
-            current = find(passage) ?: return@collect
+            if (!shown(passage)) return@collect
             walked.snapTo(0f)
+            current.value = passage
             walked.animateTo(1f, tween(WALK_MS, easing = FastOutSlowInEasing))
-            current = null
+            current.value = null
         }
     }
-    val (from, to) = current ?: return
-    Canvas(Modifier.fillMaxSize().padding(0.dp)) {
-        val share = walked.value
+    return current
+}
+
+@Composable
+private fun WalkingBook(from: DpOffset, to: DpOffset, walked: () -> Float) {
+    Canvas(Modifier.fillMaxSize()) {
+        val share = walked()
         val start = from.toPx(this)
         val end = to.toPx(this)
         val steps = abs(sin(share * PI.toFloat() * STEPS))
