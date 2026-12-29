@@ -262,6 +262,7 @@ fun ReaderScreen(
     onOpenExit: () -> Unit = {},
     onNewBookmark: () -> Unit = {},
     onTtsPlay: () -> Unit = {},
+    onTtsPlayPause: () -> Unit = {},
     onShowGoPanel: () -> Unit = {},
     onStyle: () -> Unit = {},
     onStartSelection: () -> Unit = {},
@@ -930,8 +931,8 @@ fun ReaderScreen(
                 ) {
                     KeepFullscreen(isFullscreen)
                     ReaderTtsSheet(
-                        state = ttsState,
-                        onPlayPause = onTtsPlay,
+                        state = ttsState.copy(isSpeaking = readerViewModel.isReadingAloud.value),
+                        onPlayPause = onTtsPlayPause,
                         onPrev = onTtsPrev,
                         onNext = onTtsNext,
                         onSetVolume = onTtsSetVolume,

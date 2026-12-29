@@ -242,6 +242,7 @@ class ReaderViewModel(
     val tocOpenRequestToken = mutableStateOf(0)
     val goOpenRequestToken = mutableStateOf(0)
     val ttsOpenRequestToken = mutableStateOf(0)
+    val isReadingAloud = mutableStateOf(false)
     val styleOpenRequestToken = mutableStateOf(0)
     val definitionHistoryOpenRequestToken = mutableStateOf(0)
     val searchOpenRequestToken = mutableStateOf(0)
@@ -499,6 +500,7 @@ class ReaderViewModel(
         tocOpenRequestToken.value = 0
         goOpenRequestToken.value = 0
         ttsOpenRequestToken.value = 0
+        isReadingAloud.value = false
         styleOpenRequestToken.value = 0
         selectionPanel.value = SelectionPanel.Closed
         definitionHistoryOpenRequestToken.value = 0
