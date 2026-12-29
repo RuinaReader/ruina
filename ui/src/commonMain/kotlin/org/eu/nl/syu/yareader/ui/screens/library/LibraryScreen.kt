@@ -42,6 +42,11 @@ import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
@@ -69,6 +74,7 @@ import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.components.LocalSidebar
 import org.eu.nl.syu.yareader.ui.components.RibbonDestination
 import org.eu.nl.syu.yareader.ui.components.RibbonNavigationBar
+import org.eu.nl.syu.yareader.ui.components.LocalTabTop
 import org.eu.nl.syu.yareader.ui.components.statusBarScaffoldContentWindowInsets
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
@@ -166,12 +172,14 @@ fun LibraryScreen(
             }
         }
     ) { paddingValues ->
+        // Their paper goes on behind the status bar
+        val hasPaper = selectedTab == 0 || (selectedTab == 2 && audiobooksEnabled && audiobooks != null)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(paddingValues.withoutTop(hasPaper))
         ) {
-            when (selectedTab) {
+            CompositionLocalProvider(LocalTabTop provides if (hasPaper) paddingValues.calculateTopPadding() else 0.dp) { when (selectedTab) {
                 0 -> HomeScreen(
                     viewModel = libraryViewModel,
                     bookCoverManager = bookCoverManager,
@@ -216,7 +224,7 @@ fun LibraryScreen(
                     onShowAbout = onShowAbout,
                     onShowDebug = onShowDebug
                 )
-            }
+            } }
             // Home has its own place for it, and the last tab the switch, like the sidebar
             if (selectedTab in 1..2 && !hasSidebar) {
                 IncognitoButton(
@@ -225,6 +233,12 @@ fun LibraryScreen(
             }
         }
     }
+}
+
+@Composable
+private fun PaddingValues.withoutTop(isWithout: Boolean): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    return if (isWithout) PaddingValues(start = calculateStartPadding(direction), end = calculateEndPadding(direction), bottom = calculateBottomPadding()) else this
 }
 
 @Composable

@@ -38,6 +38,7 @@ private fun icon(name: String, vararg paths: String, isMirrored: Boolean = false
  */
 object Icons {
     object Outlined {
+        val RadioButtonUnchecked: ImageVector by icon("Outlined.RadioButtonUnchecked", "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8s8 3.58 8 8S16.42 20 12 20z")
         val AutoFixHigh: ImageVector by icon("Outlined.AutoFixHigh", "M20 7l0.94-2.06l2.06-0.94l-2.06-0.94l-0.94-2.06l-0.94 2.06l-2.06 0.94l2.06 0.94z", "M8.5 7l0.94-2.06l2.06-0.94l-2.06-0.94l-0.94-2.06l-0.94 2.06l-2.06 0.94l2.06 0.94z", "M20 12.5l-0.94 2.06l-2.06 0.94l2.06 0.94l0.94 2.06l0.94-2.06l2.06-0.94l-2.06-0.94z", "M17.71 9.12l-2.83-2.83C14.68 6.1 14.43 6 14.17 6c-0.26 0-0.51 0.1-0.71 0.29L2.29 17.46c-0.39 0.39-0.39 1.02 0 1.41l2.83 2.83C5.32 21.9 5.57 22 5.83 22s0.51-0.1 0.71-0.29l11.17-11.17C18.1 10.15 18.1 9.51 17.71 9.12zM14.17 8.42l1.41 1.41L14.41 11L13 9.59L14.17 8.42zM5.83 19.59l-1.41-1.41L11.59 11L13 12.41L5.83 19.59z")
         val Bedtime: ImageVector by icon("Outlined.Bedtime", "M9.27 4.49c-1.63 7.54 3.75 12.41 7.66 13.8C15.54 19.38 13.81 20 12 20c-4.41 0-8-3.59-8-8C4 8.55 6.2 5.6 9.27 4.49M11.99 2.01C6.4 2.01 2 6.54 2 12c0 5.52 4.48 10 10 10c3.71 0 6.93-2.02 8.66-5.02c-7.51-0.25-12.09-8.43-8.32-14.97C12.22 2.01 12.11 2.01 11.99 2.01L11.99 2.01z")
         val BookmarkAdd: ImageVector by icon("Outlined.BookmarkAdd", "M17 11v6.97l-5-2.14l-5 2.14V5h6V3H7C5.9 3 5 3.9 5 5v16l7-3l7 3V11H17zM21 7h-2v2h-2V7h-2V5h2V3h2v2h2V7z")

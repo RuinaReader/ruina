@@ -18,17 +18,11 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import org.eu.nl.syu.yareader.BuildConfig
@@ -76,7 +70,6 @@ fun NavGraphBuilder.settingsGraph(app: AppScreens, settingsModel: SettingsViewMo
     aboutGraph(app, BuildConfig.VERSION_NAME, BuildConfig.BUILD_TYPE.takeIf { BuildConfig.DEBUG }, onReplayIntro = app.window::replayFirstStart)
 
     composable(LibraryRoutes.Onboarding) {
-        val context = LocalContext.current
         Surface(modifier = Modifier.fillMaxSize()) {
             OnboardingScreen(
                 viewModel = settingsModel,
@@ -84,18 +77,8 @@ fun NavGraphBuilder.settingsGraph(app: AppScreens, settingsModel: SettingsViewMo
                 onComplete = {
                     app.window.applySettings()
                     app.back()
-                },
-                onRequestAllFilesAccess = context::askForAllFiles
+                }
             )
         }
-    }
-}
-
-private fun Context.askForAllFiles() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    try {
-        startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:$packageName".toUri()))
-    } catch (_: ActivityNotFoundException) {
-        startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
     }
 }

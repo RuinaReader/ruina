@@ -29,7 +29,6 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -74,25 +73,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +92,6 @@ import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.ui.components.book.FlatBook
 import org.eu.nl.syu.yareader.ui.components.book.Endpaper
-import org.eu.nl.syu.yareader.ui.components.book.ENDPAPER_TAIL
 import org.eu.nl.syu.yareader.ui.components.book.StandingBook
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
@@ -113,12 +102,13 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncQuestionsNotice
 import org.eu.nl.syu.yareader.ui.screens.settings.sync.SyncStatus
 import org.eu.nl.syu.yareader.ui.theme.Literata
-import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.ui.theme.LocalMarble
-import org.eu.nl.syu.yareader.ui.theme.gray
+import org.eu.nl.syu.yareader.ui.components.ClosedBook
+import org.eu.nl.syu.yareader.ui.components.EmptyPage
 import org.eu.nl.syu.yareader.ui.components.HomeIncognitoButton
-import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.components.LocalSidebar
+import org.eu.nl.syu.yareader.ui.components.LocalTabTop
+import org.eu.nl.syu.yareader.ui.components.StatusBarGround
 import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -168,20 +158,22 @@ fun HomeScreen(
         val wide = maxWidth >= 600.dp
         val side = if (wide) 40.dp else 20.dp
         val scroll = rememberScrollState()
+        val top = LocalTabTop.current
+        val isEmpty = book == null && allBooks.isEmpty() && !isLoading && !isLibraryLoading
         Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll)) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     // An empty library always says what to do
                     if (!layout.shows(HomePart.CurrentBook) && (book != null || allBooks.isNotEmpty() || isLoading || isLibraryLoading)) {
-                        Spacer(Modifier.height(36.dp))
+                        Spacer(Modifier.height(top + 36.dp))
                     } else if (book != null) {
                         CurrentBook(book, bookCoverManager, wide, side, layout.shows(HomePart.Passage), onOpenBook, onOpenBookInfo)
                     } else if (!isLoading && !isLibraryLoading) {
-                        NoCurrentBook(hasBooks = allBooks.isNotEmpty(), side = side, onShowBooks = onShowBooks, onOpenImport = onOpenImport)
+                        NoCurrentBook(hasBooks = !isEmpty, side = side, onShowBooks = onShowBooks, onOpenImport = onOpenImport, onShowDevices = onShowDevices)
                     }
                 }
                 Row(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(end = if (wide) 20.dp else 8.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = top, end = if (wide) 20.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (LocalSidebar.current?.isShown != true) HomeIncognitoButton()
@@ -194,14 +186,15 @@ fun HomeScreen(
                     when (part) {
                         HomePart.AlsoOpen -> BookRow(part, alsoOpen, bookCoverManager, wide, side, onOpenBook, onOpenBookInfo)
                         HomePart.NewBooks -> BookRow(part, newBooks, bookCoverManager, wide, side, onOpenBook, onOpenBookInfo)
-                        HomePart.ThisWeek -> week?.let { reading ->
+                        // Nothing can have been read without a book, and a week of zeros only looks reproachful
+                        HomePart.ThisWeek -> week?.takeIf { !isEmpty || it.days.sum() > 0 }?.let { reading ->
                             ReadingWeekSection(reading, Modifier.padding(start = side - 12.dp, end = side - 12.dp, top = 28.dp), onShowHistory)
                         }
                         else -> Unit
                     }
                 }
             }
-            TextButton(
+            if (!isEmpty) TextButton(
                 onClick = onCustomize,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp, bottom = 20.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -210,6 +203,7 @@ fun HomeScreen(
                 Text(stringResource(Res.string.home_customize), modifier = Modifier.padding(start = 8.dp))
             }
         }
+        StatusBarGround { scroll.value }
         PageScrollbar(scroll)
     }
 }
@@ -302,7 +296,7 @@ private fun CurrentBook(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = side, end = side, top = if (wide) 44.dp else 24.dp, bottom = if (wide) 28.dp else 12.dp),
+                .padding(start = side, end = side, top = LocalTabTop.current + if (wide) 44.dp else 24.dp, bottom = if (wide) 28.dp else 12.dp),
             horizontalArrangement = Arrangement.spacedBy(if (wide) 48.dp else 24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -541,44 +535,17 @@ private fun readingTime(duration: Long): String {
 }
 
 @Composable
-private fun NoCurrentBook(hasBooks: Boolean, side: Dp, onShowBooks: () -> Unit, onOpenImport: () -> Unit) {
+private fun NoCurrentBook(hasBooks: Boolean, side: Dp, onShowBooks: () -> Unit, onOpenImport: () -> Unit, onShowDevices: () -> Unit) {
     Box {
         Endpaper(LocalMarble.current, 2f, strength = .3f, modifier = Modifier.matchParentSize())
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = 64.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Image(
-                painter = painterResource(Res.drawable.startup_cover),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.width(150.dp).height(214.dp)
-            )
-            Text(
-                text = stringResource(if (hasBooks) Res.string.home_no_active_book_title else Res.string.library_empty_title),
-                modifier = Modifier.padding(top = 28.dp),
-                style = MaterialTheme.typography.headlineMedium,
-                fontFamily = Literata,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = stringResource(if (hasBooks) Res.string.home_no_active_book_message else Res.string.library_empty_message),
-                modifier = Modifier.padding(top = 10.dp).widthIn(max = 420.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = if (hasBooks) onShowBooks else onOpenImport,
-                shape = MaterialTheme.shapes.small,
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
-            ) {
-                Text(
-                    text = stringResource(if (hasBooks) Res.string.home_choose_book else Res.string.library_empty_action),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-        }
+        EmptyPage(
+            title = stringResource(if (hasBooks) Res.string.home_no_active_book_title else Res.string.library_empty_title),
+            message = stringResource(if (hasBooks) Res.string.home_no_active_book_message else Res.string.library_empty_message),
+            action = stringResource(if (hasBooks) Res.string.home_choose_book else Res.string.library_empty_action),
+            onAction = if (hasBooks) onShowBooks else onOpenImport,
+            modifier = Modifier.padding(start = side, end = side, top = LocalTabTop.current + 64.dp, bottom = 64.dp),
+            secondAction = if (hasBooks) null else stringResource(Res.string.library_empty_devices),
+            onSecondAction = onShowDevices
+        ) { ClosedBook() }
     }
 }

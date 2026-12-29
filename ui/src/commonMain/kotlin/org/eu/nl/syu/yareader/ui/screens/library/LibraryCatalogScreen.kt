@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import org.eu.nl.syu.yareader.ui.components.bookMenu
 import org.eu.nl.syu.yareader.AppServices
@@ -47,7 +46,6 @@ import org.eu.nl.syu.yareader.ui.components.book.rememberSeriesPicture
 import org.eu.nl.syu.yareader.ui.components.book.rememberShelfCover
 import org.eu.nl.syu.yareader.ui.components.book.bookPlace
 import org.eu.nl.syu.yareader.ui.components.book.readFraction
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,11 +69,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,7 +86,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -110,7 +104,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -130,8 +123,9 @@ import org.eu.nl.syu.yareader.sync.BookMode
 import org.eu.nl.syu.yareader.sync.DeviceSync
 import org.eu.nl.syu.yareader.ui.components.LocalSidebar
 import org.eu.nl.syu.yareader.ui.components.MenuEntry
-import org.eu.nl.syu.yareader.ui.components.WavyHorizontalDivider
 import org.eu.nl.syu.yareader.ui.components.WithMenu
+import org.eu.nl.syu.yareader.ui.components.ClosedBook
+import org.eu.nl.syu.yareader.ui.components.EmptyPage
 import org.eu.nl.syu.yareader.ui.platform.PageScrollbar
 import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.ui.resources.*
@@ -145,6 +139,16 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 private fun EmptyCatalogMessage(isLibraryEmpty: Boolean, onOpenImport: () -> Unit) {
+    if (isLibraryEmpty) {
+        EmptyPage(
+            title = stringResource(Res.string.library_empty_title),
+            message = stringResource(Res.string.library_empty_message),
+            action = stringResource(Res.string.library_empty_action),
+            onAction = onOpenImport,
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 48.dp)
+        ) { ClosedBook() }
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -154,24 +158,15 @@ private fun EmptyCatalogMessage(isLibraryEmpty: Boolean, onOpenImport: () -> Uni
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = stringResource(
-                if (isLibraryEmpty) Res.string.library_empty_title else Res.string.library_no_matches_title
-            ),
+            text = stringResource(Res.string.library_no_matches_title),
             style = MaterialTheme.typography.titleLarge
         )
         Text(
-            text = stringResource(
-                if (isLibraryEmpty) Res.string.library_empty_message else Res.string.library_no_matches_message
-            ),
+            text = stringResource(Res.string.library_no_matches_message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        if (isLibraryEmpty) {
-            FilledTonalButton(onClick = onOpenImport) {
-                Text(stringResource(Res.string.library_empty_action))
-            }
-        }
     }
 }
 

@@ -23,7 +23,29 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+
+/** How far the status bar reaches into the tab that is shown. Only its marbled paper may lie there. */
+val LocalTabTop = compositionLocalOf { 0.dp }
+
+/** Hides what is pushed up behind the status bar. At the top of the page there is only the paper, which may be seen. */
+@Composable
+fun StatusBarGround(pushed: () -> Int) {
+    val top = LocalTabTop.current
+    if (top > 0.dp) Box(
+        Modifier.fillMaxWidth().height(top)
+            .graphicsLayer { alpha = (pushed() / top.toPx()).coerceIn(0f, 1f) * .94f }
+            .background(MaterialTheme.colorScheme.background)
+    )
+}
 
 fun Modifier.statusBarPaddingIfHidden(showStatusBar: Boolean): Modifier =
     if (showStatusBar) this else this.statusBarsPadding()

@@ -32,11 +32,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
@@ -64,7 +64,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -82,6 +81,9 @@ import org.eu.nl.syu.yareader.ui.components.tape.Cassette
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookSectionTitle
+import org.eu.nl.syu.yareader.ui.components.EmptyPage
+import org.eu.nl.syu.yareader.ui.components.LocalTabTop
+import org.eu.nl.syu.yareader.ui.components.StatusBarGround
 import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.theme.BookTheme
 import org.eu.nl.syu.yareader.ui.theme.BookTint
@@ -112,10 +114,12 @@ fun AudiobooksScreen(onOpenAudiobook: (Long) -> Unit, onOpenPlayer: (Long) -> Un
                 val current = shown.firstOrNull { it.id == now?.book?.id }
                     ?: shown.filter { it.progress != null && !isHeard(it.heardShare()) }.maxByOrNull { it.progress?.updatedAt ?: 0L }
                 val shelves = remember(shown) { shelves(shown) }
+                val grid = rememberLazyGridState()
                 LazyVerticalGrid(
+                    state = grid,
                     columns = GridCells.Adaptive(if (isWide) 132.dp else 100.dp),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = side, end = side, bottom = 40.dp),
+                    contentPadding = PaddingValues(start = side, end = side, top = if (current == null) LocalTabTop.current else 0.dp, bottom = 40.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (isWide) 28.dp else 18.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
@@ -140,6 +144,7 @@ fun AudiobooksScreen(onOpenAudiobook: (Long) -> Unit, onOpenPlayer: (Long) -> Un
                         }
                     }
                 }
+                StatusBarGround { if (grid.firstVisibleItemIndex > 0) Int.MAX_VALUE else grid.firstVisibleItemScrollOffset }
             }
         }
         PullRefreshIndicator(refreshing = isScanning && shown != null, state = refresh, modifier = Modifier.align(Alignment.TopCenter))
@@ -174,7 +179,7 @@ private fun CurrentTape(book: AudiobookInfo, isWide: Boolean, side: Dp, onOpenPl
         ) {
             Endpaper(look?.colors?.marble, look?.colors?.seed ?: 0f, strength = .34f, modifier = Modifier.matchParentSize())
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = if (isWide) 40.dp else 26.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = if (isWide) 40.dp else 26.dp).padding(top = LocalTabTop.current),
                 horizontalArrangement = Arrangement.spacedBy(if (isWide) 40.dp else 20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -261,24 +266,20 @@ private fun ShelfTape(book: AudiobookInfo, isWide: Boolean, onClick: () -> Unit)
 @Composable
 private fun NoAudiobooks(isScanning: Boolean, onLookAgain: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Endpaper(LocalMarble.current, 2f, strength = .3f, modifier = Modifier.matchParentSize())
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Cassette(null, stringResource(Res.string.audio_empty_tape), "", heard = { 0f }, isPlaying = isScanning, modifier = Modifier.width(250.dp))
-            Text(
-                text = stringResource(Res.string.audiobooks_empty_title),
-                modifier = Modifier.padding(top = 34.dp),
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = stringResource(Res.string.audiobooks_empty_message),
-                modifier = Modifier.padding(top = 10.dp).widthIn(max = 420.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Button(onClick = onLookAgain, enabled = !isScanning, modifier = Modifier.padding(top = 24.dp), shape = MaterialTheme.shapes.small) {
-                Text(stringResource(if (isScanning) Res.string.audio_looking else Res.string.audio_look_again), style = MaterialTheme.typography.titleMedium)
+        Box {
+            Endpaper(LocalMarble.current, 2f, strength = .3f, modifier = Modifier.matchParentSize())
+            EmptyPage(
+                title = stringResource(Res.string.audiobooks_empty_title),
+                message = stringResource(Res.string.audiobooks_empty_message),
+                action = stringResource(if (isScanning) Res.string.audio_looking else Res.string.audio_look_again),
+                onAction = onLookAgain,
+                isActionEnabled = !isScanning,
+                modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = LocalTabTop.current + 64.dp, bottom = 64.dp)
+            ) {
+                Cassette(
+                    null, stringResource(Res.string.audio_empty_tape), "", heard = { 0f }, isPlaying = isScanning, isBlank = true,
+                    modifier = Modifier.width(250.dp)
+                )
             }
         }
     }

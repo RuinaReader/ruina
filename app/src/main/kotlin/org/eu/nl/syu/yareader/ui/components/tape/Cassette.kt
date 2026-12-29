@@ -96,6 +96,7 @@ internal const val CASSETTE_RATIO = 1.57f
  * left to the empty one on the right. The fuller a reel is the more slowly it turns, as with a real one.
  *
  * @param length how long it is, which every tape says.
+ * @param isBlank whether it has no book, so that there is no [look] to wait for.
  * @param heard how much of the whole book has been heard, from 0 to 1. Only read outside of composition.
  */
 @Composable
@@ -106,7 +107,8 @@ internal fun Cassette(
     length: String = "",
     heard: () -> Float,
     isPlaying: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isBlank: Boolean = false
 ) {
     val context = LocalContext.current
     val share by rememberUpdatedState(heard)
@@ -129,7 +131,7 @@ internal fun Cassette(
             }
         }
     }
-    val appear = remember { Animatable(if (look == null) 0f else 1f) }
+    val appear = remember { Animatable(if (look == null && !isBlank) 0f else 1f) }
     LaunchedEffect(look != null) { if (look != null) appear.animateTo(1f, tween(320)) }
     val texts = rememberTextMeasurer(4)
     val face = Literata

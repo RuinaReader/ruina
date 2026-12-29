@@ -18,6 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.screens.onboarding
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -35,10 +36,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,7 +49,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.AlertDialog
@@ -59,7 +60,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -78,13 +78,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -92,10 +87,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -118,6 +113,7 @@ import org.eu.nl.syu.yareader.ui.components.book.Endpaper
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
 import org.eu.nl.syu.yareader.ui.screens.settings.TapActionsEditor
+import org.eu.nl.syu.yareader.ui.screens.settings.TapPresets
 import org.eu.nl.syu.yareader.ui.screens.settings.ThemeSamples
 import org.eu.nl.syu.yareader.ui.theme.LocalMarble
 import org.eu.nl.syu.yareader.viewmodel.SettingsViewModel
@@ -145,11 +141,9 @@ private sealed interface LegacyPromptState {
 
 private enum class OnboardingPage(val index: Int) {
     Theme(0),
-    Permissions(1),
-    Audiobooks(2),
-    TouchActions(3),
-    Sync(4),
-    Backups(5);
+    Books(1),
+    TouchActions(2),
+    Backups(3);
 }
 
 @Suppress("AssignedValueIsNeverRead")
@@ -158,15 +152,14 @@ private enum class OnboardingPage(val index: Int) {
 fun OnboardingScreen(
     viewModel: SettingsViewModel,
     isCovered: () -> Boolean,
-    onComplete: () -> Unit,
-    onRequestAllFilesAccess: () -> Unit
+    onComplete: () -> Unit
 ) {
     val properties by viewModel.properties.collectAsState()
-    val pagerState = rememberPagerState(pageCount = { 6 })
+    val pagerState = rememberPagerState(pageCount = { OnboardingPage.entries.size })
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == OnboardingPage.Backups.index
     val isFirstPage = pagerState.currentPage == 0
-    val isPermissionPage = pagerState.currentPage == OnboardingPage.Permissions.index
+    val isBooksPage = pagerState.currentPage == OnboardingPage.Books.index
     val context = LocalContext.current
     var allFilesGranted by remember { mutableStateOf(AndroidUtils.checkStoragePermissions(context)) }
     var selectedSyncDir by remember { mutableStateOf(properties.getProperty(PropNames.App.SYNC_DIR, "")) }
@@ -205,9 +198,10 @@ fun OnboardingScreen(
             if (hasBackups) legacyPromptStateSetter(LegacyPromptState.AskRestoreBackup) else askAboutBooks()
         }
     }
-    val canSwipe = !isPermissionPage
+    val canSwipe = !isBooksPage || allFilesGranted
     val entrance = rememberEntrance(isCovered)
-    val batteryIntent = remember(context) { BatteryOptimizationHelper.createRequestIntent(context) }
+    var batteryIntent by remember { mutableStateOf(BatteryOptimizationHelper.createRequestIntent(context)) }
+    val asksForBattery = remember { batteryIntent != null }
     val batteryOptimizationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { }
@@ -215,9 +209,18 @@ fun OnboardingScreen(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
         allFilesGranted = AndroidUtils.checkStoragePermissions(context)
-        if (allFilesGranted && pagerState.currentPage == OnboardingPage.Permissions.index) {
-            scope.launch { pagerState.animateScrollToPage(OnboardingPage.Permissions.index + 1) }
-        }
+    }
+    // Before Android 11. Who says no can go on all the same: a folder can be chosen without it there
+    var wasAsked by remember { mutableStateOf(false) }
+    val storageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        wasAsked = true
+        allFilesGranted = true
+    }
+    // It can also be given in the settings of the system
+    LifecycleResumeEffect(Unit) {
+        allFilesGranted = wasAsked || AndroidUtils.checkStoragePermissions(context)
+        batteryIntent = BatteryOptimizationHelper.createRequestIntent(context)
+        onPauseOrDispose {}
     }
 
     val syncDirLauncher = rememberLauncherForActivityResult(
@@ -241,10 +244,7 @@ fun OnboardingScreen(
                 allFilesAccessLauncher.launch(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
             }
         } else {
-            allFilesGranted = true
-            if (pagerState.currentPage == OnboardingPage.Permissions.index) {
-                scope.launch { pagerState.animateScrollToPage(OnboardingPage.Permissions.index + 1) }
-            }
+            storageLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
         }
     }
 
@@ -282,16 +282,14 @@ fun OnboardingScreen(
                     Button(onClick = {
                         if (isLastPage) {
                             finish()
-                        } else if (pagerState.currentPage == OnboardingPage.Permissions.index && !allFilesGranted) {
-                            onRequestAllFilesAccess()
                         } else {
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                         }
-                    }, enabled = !isPermissionPage || allFilesGranted) {
+                    }, enabled = !isBooksPage || allFilesGranted) {
                         Text(
                             when {
                                 isLastPage -> stringResource(Res.string.onboarding_finish)
-                                pagerState.currentPage == OnboardingPage.Sync.index && selectedSyncDir.isBlank() ->
+                                isBooksPage && allFilesGranted && selectedSyncDir.isBlank() ->
                                     stringResource(Res.string.onboarding_skip)
                                 else -> stringResource(Res.string.onboarding_next)
                             }
@@ -317,23 +315,18 @@ fun OnboardingScreen(
                 // The paper goes on behind the status bar
                 .padding(bottom = padding.calculateBottomPadding())
         ) { page ->
-            when (page) {
-                0 -> ThemePage(viewModel, properties, entrance)
-                1 -> PermissionsPage(
-                    hasAllFilesAccess = allFilesGranted,
-                    onRequestAllFilesAccess = { requestAllFilesAccess() }
-                )
-                2 -> AudiobooksPage(viewModel, properties)
-                3 -> TouchActionsPage(viewModel)
-                4 -> SyncPage(
-                    syncDir = selectedSyncDir,
+            when (OnboardingPage.entries[page]) {
+                OnboardingPage.Theme -> ThemePage(viewModel, properties, entrance)
+                OnboardingPage.Books -> BooksPage(
+                    folder = selectedSyncDir,
                     viewModel = viewModel,
                     properties = properties,
-                    hasAllFilesAccess = allFilesGranted,
-                    onRequestAllFilesAccess = { requestAllFilesAccess() },
-                    onChangeLocation = { syncDirLauncher.launch(null) }
+                    hasAccess = allFilesGranted,
+                    onAllowAccess = { requestAllFilesAccess() },
+                    onChooseFolder = { syncDirLauncher.launch(null) }
                 )
-                5 -> BackupPage(viewModel, properties, batteryIntent, batteryOptimizationLauncher)
+                OnboardingPage.TouchActions -> TouchActionsPage(viewModel)
+                OnboardingPage.Backups -> BackupPage(viewModel, properties, asksForBattery, batteryIntent, batteryOptimizationLauncher)
             }
         }
     }
@@ -420,33 +413,6 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun PermissionsPage(
-    hasAllFilesAccess: Boolean,
-    onRequestAllFilesAccess: () -> Unit
-) {
-    Step(
-        title = stringResource(Res.string.onboarding_permissions_title),
-        subtitle = stringResource(Res.string.onboarding_permissions_subtitle)
-    ) {
-        if (!hasAllFilesAccess) {
-            Text(
-                text = stringResource(Res.string.for_this_to_work_you_must_grant_permission_to_access_external_storage),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Button(onClick = onRequestAllFilesAccess, modifier = Modifier.padding(vertical = 8.dp)) {
-                Text(stringResource(Res.string.request_permissions))
-            }
-        }
-
-        Text(
-            text = if (hasAllFilesAccess) stringResource(Res.string.permissions_granted) else stringResource(Res.string.permissions_not_granted),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (hasAllFilesAccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-        )
-    }
-}
-
-@Composable
 private fun ThemePage(
     viewModel: SettingsViewModel,
     properties: org.eu.nl.syu.yareader.settings.SRProperties,
@@ -521,7 +487,7 @@ private fun Modifier.entering(entrance: Entrance, place: Int) = graphicsLayer {
     translationY = (1 - share) * 18.dp.toPx()
 }
 
-/** One step, under the marbled paper of a cover. The first one has the [banner] there. */
+/** One step. The first one has the [banner] on top, the others only an edge of marbled paper: the room is for the step. */
 @Composable
 private fun Step(
     title: String,
@@ -536,14 +502,14 @@ private fun Step(
     ) {
         val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         Box(
-            modifier = Modifier.fillMaxWidth().height(if (banner != null) statusBar + 200.dp else 170.dp),
+            modifier = Modifier.fillMaxWidth().height(statusBar + if (banner != null) 200.dp else 12.dp),
             contentAlignment = Alignment.Center
         ) {
             if (banner != null) Box(Modifier.padding(top = statusBar)) { banner() }
             else Endpaper(LocalMarble.current, 2f, modifier = Modifier.matchParentSize())
         }
         Column(
-            modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(start = 28.dp, top = 12.dp, end = 28.dp),
+            modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(start = 28.dp, top = if (banner != null) 12.dp else 24.dp, end = 28.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
@@ -601,89 +567,45 @@ private fun TouchActionsPage(
         title = stringResource(Res.string.onboarding_touch_actions_title),
         subtitle = stringResource(Res.string.onboarding_touch_actions_subtitle)
     ) {
-        Text(
-            text = stringResource(Res.string.touch_screen_actions_single_tap),
-            style = MaterialTheme.typography.titleMedium
-        )
+        // A double tap does nothing until it is turned on in the settings
+        TapPresets(viewModel, Modifier.widthIn(max = 400.dp))
+        Spacer(Modifier.height(8.dp))
         TapActionsEditor(viewModel = viewModel, type = SettingsManager.PressOrTapType.NORMAL)
+        Spacer(Modifier.height(20.dp))
+    }
+}
 
+/** Where the books are. The folder can only be read with the access to all files, so that comes first. */
+@Composable
+private fun BooksPage(
+    folder: String,
+    viewModel: SettingsViewModel,
+    properties: SRProperties,
+    hasAccess: Boolean,
+    onAllowAccess: () -> Unit,
+    onChooseFolder: () -> Unit,
+) {
+    Step(
+        title = stringResource(Res.string.onboarding_books_title),
+        subtitle = stringResource(Res.string.onboarding_books_subtitle)
+    ) {
+        Task(
+            title = stringResource(Res.string.onboarding_access_title),
+            text = stringResource(Res.string.onboarding_access_text),
+            action = stringResource(Res.string.onboarding_access_allow),
+            isDone = hasAccess,
+            onAction = onAllowAccess
+        )
+        Task(
+            title = stringResource(Res.string.onboarding_folder_title),
+            text = if (folder.isEmpty()) stringResource(Res.string.onboarding_folder_text) else viewModel.nameOfFolder(folder),
+            action = stringResource(if (folder.isEmpty()) Res.string.onboarding_folder_choose else Res.string.onboarding_folder_change),
+            isDone = folder.isNotEmpty(),
+            isPossible = hasAccess,
+            canRepeat = true,
+            onAction = onChooseFolder
+        )
         Spacer(Modifier.height(12.dp))
-
-        Text(
-            text = stringResource(Res.string.touch_screen_actions_double_tap),
-            style = MaterialTheme.typography.titleMedium
-        )
-        TapActionsEditor(viewModel = viewModel, type = SettingsManager.PressOrTapType.DOUBLE)
-    }
-}
-
-@Composable
-private fun AudiobooksPage(
-    viewModel: SettingsViewModel,
-    properties: org.eu.nl.syu.yareader.settings.SRProperties
-) {
-    Step(
-        title = stringResource(Res.string.onboarding_audiobooks_title),
-        subtitle = stringResource(Res.string.onboarding_audiobooks_subtitle)
-    ) {
-        ListItem(
-            leadingContent = {
-                Icon(imageVector = Icons.Outlined.Headphones, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            headlineContent = { Text(stringResource(Res.string.audiobooks_enabled_title)) },
-            supportingContent = { Text(stringResource(Res.string.audiobooks_enabled_summary)) },
-            trailingContent = {
-                Switch(
-                    checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
-                    onCheckedChange = { viewModel.setSetting(PropNames.App.AUDIOBOOKS_ENABLED, if (it) "1" else "0") }
-                )
-            },
-            modifier = Modifier.clickable {
-                viewModel.setSetting(
-                    PropNames.App.AUDIOBOOKS_ENABLED,
-                    if (!properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true)) "1" else "0"
-                )
-            }
-        )
-    }
-}
-
-@Composable
-private fun SyncPage(
-    syncDir: String,
-    viewModel: SettingsViewModel,
-    properties: org.eu.nl.syu.yareader.settings.SRProperties,
-    hasAllFilesAccess: Boolean,
-    onRequestAllFilesAccess: () -> Unit,
-    onChangeLocation: () -> Unit,
-) {
-    Step(
-        title = stringResource(Res.string.onboarding_sync_title),
-        subtitle = stringResource(Res.string.onboarding_sync_subtitle)
-    ) {
-        ListItem(
-            headlineContent = {
-                Text(stringResource(Res.string.onboarding_sync_select_dir))
-            },
-            supportingContent = {
-                if (syncDir.isNotEmpty()) {
-                    Text(stringResource(Res.string.onboarding_sync_selected, syncDir))
-                } else {
-                    Text(stringResource(Res.string.sync_dir_summary))
-                }
-            },
-            modifier = Modifier.clickable(enabled = hasAllFilesAccess) {
-                if (hasAllFilesAccess) onChangeLocation() else onRequestAllFilesAccess()
-            }
-        )
-
-        if (!hasAllFilesAccess) {
-            Text(
-                text = stringResource(Res.string.permissions_not_granted),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
 
         SwitchPreferenceSimple(
             title = stringResource(Res.string.auto_import_on_start),
@@ -714,11 +636,43 @@ private fun SyncPage(
             )
         }
 
-        Button(
-            onClick = { if (hasAllFilesAccess) onChangeLocation() else onRequestAllFilesAccess() },
-            modifier = Modifier.padding(top = 12.dp)
-        ) {
-            Text(stringResource(if (syncDir.isBlank()) Res.string.onboarding_sync_select_dir else Res.string.change_location))
+        SwitchPreferenceSimple(
+            title = stringResource(Res.string.audiobooks_enabled_title),
+            summary = stringResource(Res.string.audiobooks_enabled_summary),
+            checked = properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true),
+            onCheckedChange = { viewModel.setSetting(PropNames.App.AUDIOBOOKS_ENABLED, if (it) "1" else "0") }
+        )
+    }
+}
+
+/** One thing to do on a page, with a tick once it is done. */
+@Composable
+private fun Task(
+    title: String,
+    text: String,
+    action: String,
+    isDone: Boolean,
+    isPossible: Boolean = true,
+    canRepeat: Boolean = false,
+    onAction: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = if (isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when {
+            !isDone -> Button(onClick = onAction, enabled = isPossible) { Text(action) }
+            canRepeat -> OutlinedButton(onClick = onAction) { Text(action) }
         }
     }
 }
@@ -727,6 +681,7 @@ private fun SyncPage(
 private fun BackupPage(
     viewModel: SettingsViewModel,
     properties: org.eu.nl.syu.yareader.settings.SRProperties,
+    asksForBattery: Boolean,
     batteryIntent: Intent?,
     batteryOptimizationLauncher: androidx.activity.result.ActivityResultLauncher<Intent>
 ) {
@@ -757,17 +712,13 @@ private fun BackupPage(
             onValueChange = { viewModel.setSetting(PropNames.App.SYNC_BACKUP_COUNT, it) }
         )
 
-        if (batteryIntent != null) {
-            ListItem(
-                leadingContent = { Icon(imageVector = Icons.Outlined.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                headlineContent = { Text(stringResource(Res.string.onboarding_battery_title)) },
-                supportingContent = { Text(stringResource(Res.string.onboarding_battery_subtitle)) },
-                trailingContent = { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                modifier = Modifier.clickable {
-                    batteryOptimizationLauncher.launch(batteryIntent)
-                }
-            )
-        }
+        if (asksForBattery) Task(
+            title = stringResource(Res.string.onboarding_battery_title),
+            text = stringResource(Res.string.onboarding_battery_subtitle),
+            action = stringResource(Res.string.onboarding_access_allow),
+            isDone = batteryIntent == null,
+            onAction = { batteryIntent?.let(batteryOptimizationLauncher::launch) }
+        )
     }
 }
 
@@ -778,18 +729,17 @@ private fun SwitchPreferenceSimple(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    ListItem(
-        leadingContent = { Icon(imageVector = Icons.Outlined.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-        headlineContent = { Text(title) },
-        supportingContent = summary?.let { { Text(it) } },
-        trailingContent = {
-            androidx.compose.material3.Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange
-            )
-        },
-        modifier = Modifier.clickable { onCheckedChange(!checked) }
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
 }
 
 private fun resolveLegacyRoot(context: android.content.Context): File? {
