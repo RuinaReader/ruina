@@ -29,8 +29,11 @@ import android.view.animation.PathInterpolator
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
 import org.eu.nl.syu.yareader.ui.components.book.mixColor
+import org.eu.nl.syu.yareader.ui.components.book.ribbonScale
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * A book opens: the cover swings aside, some pages fall, and the page that is read grows until it
@@ -75,6 +78,7 @@ internal class LastBookScene(
     private var fadeSince = NOT_YET
     private var ribbonSince = NOT_YET
     private var ribbonLength = 0f
+    private var tugSince = NOT_YET
     private val origin = subject.origin
     private val closed = RectF()
     private val resting = RectF()
@@ -190,7 +194,10 @@ internal class LastBookScene(
         if (restSince != NOT_YET) drawTurningLeaf(canvas, now)
         if (restSince != NOT_YET && size < 1f) caption.draw(canvas, now - restSince, signals.loaded, resting.bottom, 1f - size)
         if (turn < .5f) drawLid(canvas, turn, dressed)
-        if (size >= 1f) drawRibbon(canvas, now)
+        if (size >= 1f) {
+            signals.showsPage = lastPage != null
+            drawRibbon(canvas, now)
+        }
     }
 
     /** Picked up from its shelf, a book comes to the middle while it opens. */
@@ -282,20 +289,24 @@ internal class LastBookScene(
         }
     }
 
-    /** Only when the engine needs noticeably longer than the animation. */
+    /** Only when the engine needs noticeably longer than the animation, or is waited for. A touch pulls at it. */
     private fun drawRibbon(canvas: Canvas, now: Float) {
         if (ribbonSince == NOT_YET) ribbonSince = now
+        if (tugSince == NOT_YET && signals.hasWaitingTouch) tugSince = now
         val waited = now - ribbonSince
         val goal = when {
             signals.ready -> 0f
-            waited < 450f -> 0f
+            waited < 450f && tugSince == NOT_YET -> 0f
             else -> .25f + .75f * min(1f, signals.step / OpeningSignals.STEPS.toFloat() * .7f + waited / 12000f)
         }
         ribbonLength += (goal - ribbonLength) * .14f
         if (ribbonLength < .01f) return
-        val width = book.dp(18f)
-        val length = max(width, book.dp(150f) * ribbonLength)
+        val pulled = if (tugSince == NOT_YET) 0f else (now - tugSince).let { .3f * sin(it / 85f) * exp(-it / 260f) }
+        val width = book.dp(28f) * ribbonScale
+        val length = max(width, book.dp(170f) * (ribbonLength + pulled))
         val right = pageWidth - book.dp(36f)
+        // Its shadow on the page
+        brush.box(canvas, right, 0f, right + book.dp(2f), length + width * .3f, 0x30000000)
         brush.box(canvas, right - width, 0f, right, length, subject.ribbonColor)
         ribbonTail.rewind()
         ribbonTail.moveTo(right - width, length - .5f)
@@ -305,6 +316,8 @@ internal class LastBookScene(
         ribbonTail.lineTo(right - width, length + width * .5f)
         ribbonTail.close()
         canvas.drawPath(ribbonTail, brush.fill)
+        // It is brighter along one side
+        brush.box(canvas, right - width, 0f, right - width * .8f, length, 0x29FFFFFF)
     }
 
     private companion object {

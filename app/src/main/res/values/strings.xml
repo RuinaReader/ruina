@@ -976,6 +976,10 @@
     <string name="incognito_eye_always_summary">Tap it to turn incognito mode on or off</string>
     <string name="incognito_gray">Gray paper</string>
     <string name="incognito_gray_summary">Marbled paper loses its colors in incognito mode</string>
+    <string name="bookmark_width">Bookmarks on books</string>
+    <string name="bookmark_width_thin">Thin</string>
+    <string name="bookmark_width_normal">Normal</string>
+    <string name="bookmark_width_wide">Wide</string>
     <string name="marbled_paper">Marbled paper</string>
     <string name="marbled_paper_app">Same as the app</string>
     <string name="marbled_paper_none">None</string>

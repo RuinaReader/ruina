@@ -723,6 +723,16 @@ private fun AppearanceSettings(
                 onValueChange = { viewModel.setSetting(PropNames.App.OPENING_ANIMATION, it) }
             )
 
+            Column(modifier = Modifier.padding(horizontal = CHAPTER_MARGIN, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.bookmark_width), style = MaterialTheme.typography.titleMedium)
+                val widths = SettingsManager.BookmarkWidth.entries
+                ChoiceButtons(
+                    widths.map { stringResource(it.nameResId) },
+                    selected = SettingsManager.BookmarkWidth.fromCode(properties.getProperty(PropNames.App.BOOKMARK_WIDTH)).ordinal,
+                    onSelect = { viewModel.setSetting(PropNames.App.BOOKMARK_WIDTH, widths[it].code) }
+                )
+            }
+
             ListPreference(
                 title = stringResource(R.string.interface_language),
                 currentValue = properties.getProperty(PropNames.App.LOCALE),

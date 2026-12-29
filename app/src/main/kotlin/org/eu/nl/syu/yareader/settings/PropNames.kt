@@ -159,6 +159,9 @@ object PropNames {
         // Incognito mode, disables reading history tracking
         const val INCOGNITO_MODE = "app.incognito.mode"
 
+        /** How wide the ribbons in the books are, see SettingsManager.BookmarkWidth */
+        const val BOOKMARK_WIDTH = "app.ui.bookmark.width"
+
         /** Whether the eye of the incognito mode is on every page, and not only on Home */
         const val INCOGNITO_EYE_EVERYWHERE = "app.incognito.eye.everywhere"
 

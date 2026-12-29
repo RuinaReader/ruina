@@ -56,6 +56,14 @@ internal class OpeningSignals {
     @Volatile
     var skip = false
 
+    /** The page that was read last fills the screen. What is done to it now is meant for the reader. */
+    @Volatile
+    var showsPage = false
+
+    /** The page has been touched, and that has to wait until the reader is there. */
+    @Volatile
+    var hasWaitingTouch = false
+
     /** The scene is going away and shows what is behind it. Written by the scene. */
     @Volatile
     var leaving = false

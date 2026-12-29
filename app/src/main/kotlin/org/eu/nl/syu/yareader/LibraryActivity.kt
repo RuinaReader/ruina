@@ -94,6 +94,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -161,6 +162,7 @@ import org.eu.nl.syu.yareader.navigation.StartupRouteResolver
 import org.eu.nl.syu.yareader.ui.components.AppStatusBar
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import org.eu.nl.syu.yareader.ui.components.Incognito
+import org.eu.nl.syu.yareader.ui.components.book.ribbonScale
 import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.components.MessageDialog
 import org.eu.nl.syu.yareader.ui.components.MessageDialogHost
@@ -634,6 +636,7 @@ open class LibraryActivity : AppCompatActivity() {
 
         // The theme takes its colours from here
         val lastBook = LastBookSnapshot.read(this)
+        ribbonScale = SettingsManager.BookmarkWidth.fromCode(mSettingsManager?.properties?.getProperty(PropNames.App.BOOKMARK_WIDTH)).scale
         // Not after a rotation or when the system brings the app back: that is no new start
         if (savedInstanceState == null) {
             mStartupOpening = when {
@@ -927,6 +930,8 @@ open class LibraryActivity : AppCompatActivity() {
                 // This activity keeps a copy of the settings and writes all of them when one changes
                 mSettingsManager?.reloadSettings(true)
             }
+            val bookmarkWidth = SettingsManager.BookmarkWidth.fromCode(effectiveSettings.getProperty(PropNames.App.BOOKMARK_WIDTH))
+            SideEffect { ribbonScale = bookmarkWidth.scale }
             val isEyeEverywhere = effectiveSettings.getBool(PropNames.App.INCOGNITO_EYE_EVERYWHERE, true)
             val isIncognitoGray = effectiveSettings.getBool(PropNames.App.INCOGNITO_GRAY, true)
             val isEyeAlwaysThere = effectiveSettings.getBool(PropNames.App.INCOGNITO_EYE_ALWAYS, false)
@@ -3388,8 +3393,9 @@ open class LibraryActivity : AppCompatActivity() {
             if (lastBook != null && lastBook.path != readerRoute?.filePath) {
                 LastBookSnapshot.clear(this@LibraryActivity)
             }
-            if (readerRoute != null && !readerViewModel.bookLoadingState.value.isFailed) awaitPageDrawn() else awaitFrame()
-            mStartupOpening?.reveal()
+            val isBookShown = readerRoute != null && !readerViewModel.bookLoadingState.value.isFailed
+            if (isBookShown) awaitPageDrawn() else awaitFrame()
+            mStartupOpening?.reveal(isSamePage = isBookShown && lastBook != null && lastBook.path == readerRoute?.filePath)
             mStartupSettled.value = true
         }
         // A picture of a book that was just opened, in case the app never gets to say goodbye

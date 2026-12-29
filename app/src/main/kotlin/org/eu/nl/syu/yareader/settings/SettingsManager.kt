@@ -181,6 +181,17 @@ class SettingsManager(var context: Context) {
         CUSTOM("custom", R.string.custom_colors)
     }
 
+    /** @property scale compared to the normal width. */
+    enum class BookmarkWidth(val code: String, val nameResId: Int, val scale: Float) {
+        THIN("thin", R.string.bookmark_width_thin, .7f),
+        NORMAL("normal", R.string.bookmark_width_normal, 1f),
+        WIDE("wide", R.string.bookmark_width_wide, 1.45f);
+
+        companion object {
+            fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: NORMAL
+        }
+    }
+
     enum class OpeningAnimation(val code: String, val nameResId: Int) {
         /** The story when the app starts with the library, and every book that is opened */
         ALL("all", R.string.opening_animation_all),
@@ -421,6 +432,7 @@ class SettingsManager(var context: Context) {
         val MAIN = mapOf(
             PropNames.App.THEME to Theme.DAYNIGHT.name,
             PropNames.App.THEME_COLOR to ThemeColor.BOOK.code,
+            PropNames.App.BOOKMARK_WIDTH to BookmarkWidth.NORMAL.code,
             PropNames.App.MARBLE to MARBLE_APP,
             PropNames.App.OPENING_ANIMATION to OpeningAnimation.ALL.code,
             PropNames.App.APP_ICON to AppIcon.DEFAULT.code,
