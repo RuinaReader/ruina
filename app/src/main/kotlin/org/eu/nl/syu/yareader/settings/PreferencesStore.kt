@@ -37,6 +37,12 @@ class PreferencesStore(private val preferences: SharedPreferences) : KeyValueSto
     @SuppressLint("ApplySharedPref") // The caller wants to know whether it is on the storage
     override fun change(values: Map<String, Any?>): Boolean {
         if (values.isEmpty()) return true
+        return edited(values).commit()
+    }
+
+    override fun changeSoon(vararg values: Pair<String, Any?>) = edited(values.toMap()).apply()
+
+    private fun edited(values: Map<String, Any?>): SharedPreferences.Editor {
         val editor = preferences.edit()
         for ((key, value) in values) {
             when (value) {
@@ -49,6 +55,6 @@ class PreferencesStore(private val preferences: SharedPreferences) : KeyValueSto
                 else -> editor.putString(key, value.toString())
             }
         }
-        return editor.commit()
+        return editor
     }
 }

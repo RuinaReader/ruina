@@ -43,6 +43,7 @@ class RuinaApplication : Application() {
         // Must stay cheap: this only names the engine. Its library is loaded later, on the engine's thread
         ReaderEngines.active = activeReaderEngine
         GenresCollection.setLanguage(textOf(Res.string.genre_names_language))
+        AppServices.current = AndroidServices(this)
         DeviceSync.current = DeviceSync(AndroidSync(this) { library, books ->
             LastBookSnapshot.forget(this, books)
             books.forEach { BookOverviewCache.forget(library, it) }

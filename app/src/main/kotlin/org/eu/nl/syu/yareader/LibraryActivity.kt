@@ -211,7 +211,6 @@ import org.eu.nl.syu.yareader.ui.screens.library.SeriesAction
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesActionDialogs
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewRoute
 import org.eu.nl.syu.yareader.ui.screens.library.SeriesOverviewScreen
-import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerRoute
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudioPlayerScreen
 import org.eu.nl.syu.yareader.ui.screens.audiobooks.AudiobookInfoRoute
@@ -2960,7 +2959,7 @@ open class LibraryActivity : AppCompatActivity() {
                 }
                 // The file may have been replaced since it was added, so it is looked at again
                 if (bookInfo.encryption != BookEncryption.None) {
-                    val encryption = bookInfo.detectEncryption(this@LibraryActivity)
+                    val encryption = bookInfo.detectEncryption(bookStorage)
                     val id = bookInfo.id
                     if (encryption != null && encryption != bookInfo.encryption && id != null) {
                         mDBServiceAccessor.awaitSetBookEncryption(id, encryption)

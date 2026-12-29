@@ -38,6 +38,11 @@ interface LibraryAccess {
     fun withLibrary(action: (LibraryDatabase) -> Unit)
 }
 
+/** For a part of the app that needs the library as long as it is there itself. */
+interface LibraryConnection : LibraryAccess {
+    fun close()
+}
+
 private suspend fun <T> LibraryAccess.ask(call: LibraryDatabase.((T) -> Unit) -> Unit): T = suspendCancellableCoroutine { continuation ->
     withLibrary { library ->
         try {

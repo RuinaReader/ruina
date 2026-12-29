@@ -43,7 +43,7 @@ sealed class DatabaseStartupResult {
 }
 
 /** The connection to [DBService], which has the library's database. */
-class DBServiceAccessor(private var contextWrapper: ContextWrapper) : LibraryAccess {
+class DBServiceAccessor(private var contextWrapper: ContextWrapper) : LibraryConnection {
 
     private var mLibrary: LibraryDatabase? = null
     private var mServiceBound = false
@@ -120,6 +120,8 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) : LibraryAcc
             return true
         }
     }
+
+    override fun close() = unbind()
 
     fun unbind() {
         log.verbose("unbinding DBService")

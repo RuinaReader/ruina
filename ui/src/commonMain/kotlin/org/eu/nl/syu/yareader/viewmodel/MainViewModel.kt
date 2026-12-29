@@ -18,22 +18,21 @@
 
 package org.eu.nl.syu.yareader.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
-import org.eu.nl.syu.yareader.settings.androidSettings
 import org.eu.nl.syu.yareader.ui.components.AppStatusBarCoordinator
 import kotlinx.coroutines.launch
 
-class MainViewModel(application: Application) : AndroidViewModel(application), SettingsManager.OnSettingsChangeListener {
+class MainViewModel(app: AppServices = AppServices.current) : ViewModel(), SettingsManager.OnSettingsChangeListener {
 
-    private val settingsManager = androidSettings(application, this)
+    private val settingsManager = app.settingsManager(this)
     init {
         AppStatusBarCoordinator.setIncognito(settingsManager.properties.getBool(PropNames.App.INCOGNITO_MODE, false))
     }

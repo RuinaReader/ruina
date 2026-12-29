@@ -22,6 +22,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.backup.Backup
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.TaskQueue
@@ -66,6 +67,8 @@ class DesktopProgram private constructor(
 
     val backup = Backup(library, settings, DesktopBackupDevice, sync, File(folders.state, "series-icons.json"))
 
+    val services = DesktopServices(settings, storage, library, JsonFileStore.open(File(folders.state, "series-suggestions.json")))
+
     fun importJob(listener: ImportListener): ImportJob {
         // Extensions come later
         val extensions = BookExtensions.None
@@ -74,6 +77,7 @@ class DesktopProgram private constructor(
     }
 
     init {
+        AppServices.current = services
         DeviceSync.current = sync
         end.addStep("sync", 10.seconds) { runBlocking { sync.close() } }
         end.addStep("library", 5.seconds, isUrgent = true) { library.close() }

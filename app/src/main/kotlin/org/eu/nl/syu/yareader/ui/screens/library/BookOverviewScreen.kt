@@ -130,12 +130,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private val overviewLog = SRLog.create("BookOverview")
 
-internal data class BookOverviewChapterUi(
-    val page: Int,
-    val title: String,
-    val level: Int
-)
-
 @Composable
 fun BookOverviewScreen(
     initialBookInfo: BookInfo,

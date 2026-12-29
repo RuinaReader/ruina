@@ -145,7 +145,7 @@ private fun FilterChoices(viewModel: LibraryFilterViewModel, mode: SelectionMode
     val referencedGenreIds by viewModel.referencedGenreIds.collectAsState()
     val unsupportedGenres by viewModel.unsupportedGenreItems.collectAsState()
     var search by remember { mutableStateOf("") }
-    LaunchedEffect(mode) { if (mode == SelectionMode.Genre) viewModel.loadGenreHandbookWithContext(context) }
+    LaunchedEffect(mode) { if (mode == SelectionMode.Genre) viewModel.loadGenres() }
 
     val encrypted = stringResource(Res.string.filter_encrypted)
     val notEncrypted = stringResource(Res.string.filter_not_encrypted)

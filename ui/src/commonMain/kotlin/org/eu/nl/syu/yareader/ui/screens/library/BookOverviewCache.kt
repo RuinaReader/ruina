@@ -18,36 +18,51 @@
 
 package org.eu.nl.syu.yareader.ui.screens.library
 
-import android.util.LruCache
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.OverviewCacheRecord
 import org.eu.nl.syu.yareader.db.OverviewCacheTypes
 import org.eu.nl.syu.yareader.db.awaitClearOverviewCacheByType
 import org.eu.nl.syu.yareader.db.awaitLoadOverviewCacheRecord
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.json.JSONArray
-import org.json.JSONException
-import org.json.JSONObject
+import java.util.Collections
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+/** @property page counted from 1. */
+data class BookOverviewChapterUi(
+    val page: Int,
+    val title: String,
+    val level: Int
+)
 
 /** The chapters of books. They are only known when a book is opened, so they are kept for its page. */
-internal object BookOverviewCache {
+object BookOverviewCache {
     private const val SCHEMA_VERSION = 2
     private const val CACHE_TYPE = "chapters"
     private const val BOOKS_IN_MEMORY = 30
 
-    private val memoryCache = LruCache<String, List<BookOverviewChapterUi>>(BOOKS_IN_MEMORY)
+    private val memoryCache: MutableMap<String, List<BookOverviewChapterUi>> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, List<BookOverviewChapterUi>>(16, .75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<BookOverviewChapterUi>>?) = size > BOOKS_IN_MEMORY
+        }
+    )
 
-    suspend fun load(accessor: DBServiceAccessor?, bookInfo: BookInfo): List<BookOverviewChapterUi>? {
+    suspend fun load(accessor: LibraryAccess?, bookInfo: BookInfo): List<BookOverviewChapterUi>? {
         val cacheKey = key(bookInfo)
-        memoryCache.get(cacheKey)?.let { return it }
+        memoryCache[cacheKey]?.let { return it }
         val record = accessor?.awaitLoadOverviewCacheRecord(cacheKey) ?: return null
-        return decode(record)?.also { memoryCache.put(cacheKey, it) }
+        return decode(record)?.also { memoryCache[cacheKey] = it }
     }
 
-    fun save(accessor: DBServiceAccessor, bookInfo: BookInfo, chapters: List<BookOverviewChapterUi>) {
-        if (chapters.isEmpty() || memoryCache.get(key(bookInfo)) == chapters) return
-        memoryCache.put(key(bookInfo), chapters)
+    fun save(accessor: LibraryAccess, bookInfo: BookInfo, chapters: List<BookOverviewChapterUi>) {
+        if (chapters.isEmpty() || memoryCache[key(bookInfo)] == chapters) return
+        memoryCache[key(bookInfo)] = chapters
         val record = encode(bookInfo, chapters)
         accessor.withLibrary { binder ->
             binder.saveOverviewCacheRecord(record, null)
@@ -63,13 +78,13 @@ internal object BookOverviewCache {
     }
 
     /** Covers and colours of book pages used to be kept here as well; they are not needed any more. */
-    suspend fun dropOldRecords(accessor: DBServiceAccessor) {
+    suspend fun dropOldRecords(accessor: LibraryAccess) {
         accessor.awaitClearOverviewCacheByType(OverviewCacheTypes.BOOK)
         accessor.awaitClearOverviewCacheByType(OverviewCacheTypes.SERIES)
     }
 
     fun clearMemoryCache() {
-        memoryCache.evictAll()
+        memoryCache.clear()
     }
 
     private fun encode(bookInfo: BookInfo, chapters: List<BookOverviewChapterUi>) = OverviewCacheRecord(
@@ -84,9 +99,11 @@ internal object BookOverviewCache {
         swatchCode = "",
         brightnessCode = "",
         schemaVersion = SCHEMA_VERSION,
-        payload = JSONArray().apply {
-            chapters.forEach { chapter ->
-                put(JSONObject().put("page", chapter.page).put("title", chapter.title).put("level", chapter.level))
+        payload = buildJsonArray {
+            for (chapter in chapters) addJsonObject {
+                put("page", chapter.page)
+                put("title", chapter.title)
+                put("level", chapter.level)
             }
         }.toString(),
         bitmapData = null,
@@ -96,12 +113,17 @@ internal object BookOverviewCache {
     private fun decode(record: OverviewCacheRecord): List<BookOverviewChapterUi>? {
         if (record.cacheType != CACHE_TYPE || record.schemaVersion != SCHEMA_VERSION) return null
         return try {
-            val chapters = JSONArray(record.payload)
-            List(chapters.length()) { i ->
-                val chapter = chapters.getJSONObject(i)
-                BookOverviewChapterUi(chapter.optInt("page"), chapter.optString("title"), chapter.optInt("level"))
+            Json.parseToJsonElement(record.payload).jsonArray.map {
+                val chapter = it.jsonObject
+                BookOverviewChapterUi(
+                    page = chapter.getValue("page").jsonPrimitive.int,
+                    title = chapter.getValue("title").jsonPrimitive.content,
+                    level = chapter.getValue("level").jsonPrimitive.int
+                )
             }
-        } catch (_: JSONException) {
+        } catch (_: IllegalArgumentException) {
+            null // Not JSON, or something else
+        } catch (_: NoSuchElementException) {
             null
         }
     }
@@ -113,8 +135,4 @@ internal object BookOverviewCache {
         val fileInfo = bookInfo.fileInfo
         return fileInfo.pathNameWA ?: fileInfo.pathName ?: fileInfo.fileName ?: "unknown"
     }
-}
-
-fun clearBookOverviewMemoryCache() {
-    BookOverviewCache.clearMemoryCache()
 }

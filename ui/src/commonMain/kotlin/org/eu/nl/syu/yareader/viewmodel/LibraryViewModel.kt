@@ -18,13 +18,8 @@
 
 package org.eu.nl.syu.yareader.viewmodel
 
-import android.app.Application
-import android.content.Context
-import android.content.SharedPreferences
-import android.net.Uri
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.core.content.edit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Dispatchers
@@ -41,14 +36,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.URI
 import java.util.Calendar
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.library.DeleteResult
-import org.eu.nl.syu.yareader.library.bookStorage
-import org.eu.nl.syu.yareader.ui.screens.startup.LastBookSnapshot
+import org.eu.nl.syu.yareader.settings.isOn
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
-import org.eu.nl.syu.yareader.library.LibraryProcessingService
 import org.eu.nl.syu.yareader.library.SeriesSuggestion
-import org.eu.nl.syu.yareader.library.SeriesSuggestions
 import org.eu.nl.syu.yareader.library.detectEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.isEncrypted
@@ -62,7 +56,6 @@ import org.eu.nl.syu.yareader.db.BookFilterType
 import org.eu.nl.syu.yareader.db.BookFilters
 import org.eu.nl.syu.yareader.db.BookSortType
 import org.eu.nl.syu.yareader.db.BooksSorting
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.awaitAddBooksToSeries
 import org.eu.nl.syu.yareader.db.awaitBookList
 import org.eu.nl.syu.yareader.db.awaitCurrentBook
@@ -80,19 +73,15 @@ import org.eu.nl.syu.yareader.db.awaitRenameSeries
 import org.eu.nl.syu.yareader.db.awaitSaveSeriesIcon
 import org.eu.nl.syu.yareader.db.awaitSearchBooks
 import org.eu.nl.syu.yareader.db.awaitSetBookEncryption
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.put
 
-class LibraryViewModel(application: Application) : AndroidViewModel(application) {
-
-    private fun SharedPreferences.getBooleanCompat(key: String, defaultValue: Boolean): Boolean {
-        return when (val value = all[key]) {
-            is Boolean -> value
-            is String -> value == "1" || value.equals("true", ignoreCase = true)
-            is Number -> value.toInt() != 0
-            else -> defaultValue
-        }
-    }
+class LibraryViewModel(private val app: AppServices = AppServices.current) : ViewModel() {
 
     data class DeleteBooksResult(
         val deletedCount: Int,
@@ -100,7 +89,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val infoDeleteFailed: List<BookInfo>
     )
 
-    private val dbServiceAccessor = DBServiceAccessor(application)
+    private val dbServiceAccessor = app.connectToLibrary()
 
     private val _recentBooks = MutableStateFlow<List<BookInfo>>(emptyList())
     val recentBooks: StateFlow<List<BookInfo>> = _recentBooks.asStateFlow()
@@ -177,7 +166,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val encryptionTried = HashSet<Long>()
 
     init {
-        dbServiceAccessor.bind()
         loadPersistedSearchQuery()
         viewModelScope.launch {
             libraryRefreshRequests.collectLatest {
@@ -185,7 +173,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         viewModelScope.launch {
-            LibraryProcessingService.libraryChanges.collect {
+            app.libraryImports.collect {
                 requestLibraryRefresh()
             }
         }
@@ -199,96 +187,51 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun loadPersistedSorting() {
-        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
-        val sortTypeName = prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_SORT_TYPE, null) ?: return
-        val sortType = runCatching { BookSortType.valueOf(sortTypeName) }.getOrNull() ?: return
-        val sortDesc = prefs.getBooleanCompat(SettingsPrefs.PREF_KEY_LIBRARY_SORT_DESC, false)
-        _sorting.value = BooksSorting(sortType, sortDesc)
+        val sortType = app.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_SORT_TYPE)
+            ?.let { name -> BookSortType.entries.find { it.name == name } } ?: return
+        _sorting.value = BooksSorting(sortType, app.settings.isOn(SettingsPrefs.PREF_KEY_LIBRARY_SORT_DESC))
     }
 
-    private fun persistSorting(sorting: BooksSorting) {
-        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
-        prefs.edit()
-            .putString(SettingsPrefs.PREF_KEY_LIBRARY_SORT_TYPE, sorting.sortType.name)
-            .putString(SettingsPrefs.PREF_KEY_LIBRARY_SORT_DESC, if (sorting.sortDesc) "1" else "0")
-            .apply()
-    }
+    private fun persistSorting(sorting: BooksSorting) = app.settings.changeSoon(
+        SettingsPrefs.PREF_KEY_LIBRARY_SORT_TYPE to sorting.sortType.name,
+        SettingsPrefs.PREF_KEY_LIBRARY_SORT_DESC to if (sorting.sortDesc) "1" else "0"
+    )
 
     private fun loadPersistedFilters() {
-        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
-        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, "0") != "1") {
-            _filters.value = BookFilters()
-            return
-        }
-
-        val rawFilters = prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS, null) ?: return
-        val parsedFilters = decodeFilters(rawFilters)
-        if (parsedFilters != null) {
-            _filters.value = parsedFilters
-        }
+        if (!app.settings.isOn(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER)) return
+        app.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS)?.let(::decodeFilters)?.let { _filters.value = it }
     }
 
-    private fun persistFilters(filters: BookFilters) {
-        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
-        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER, "0") == "1") {
-            prefs.edit()
-                .putString(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS, encodeFilters(filters))
-                .apply()
-        } else {
-            prefs.edit()
-                .remove(SettingsPrefs.PREF_KEY_LIBRARY_FILTERS)
-                .apply()
-        }
-    }
+    private fun persistFilters(filters: BookFilters) = app.settings.changeSoon(
+        SettingsPrefs.PREF_KEY_LIBRARY_FILTERS to encodeFilters(filters).takeIf { app.settings.isOn(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_FILTER) }
+    )
 
     private fun loadPersistedSearchQuery() {
-        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
-        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, "0") == "1") {
-            _searchQuery.value = prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_SEARCH_QUERY, "").orEmpty()
-        } else {
-            _searchQuery.value = ""
-        }
+        if (!app.settings.isOn(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY)) return
+        _searchQuery.value = app.settings.getString(SettingsPrefs.PREF_KEY_LIBRARY_SEARCH_QUERY).orEmpty()
     }
 
-    private fun persistSearchQuery(query: String) {
-        val prefs = getApplication<Application>().getSharedPreferences("settings", Context.MODE_PRIVATE)
-        if (prefs.getString(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY, "0") == "1") {
-            prefs.edit()
-                .putString(SettingsPrefs.PREF_KEY_LIBRARY_SEARCH_QUERY, query)
-                .apply()
-        } else {
-            prefs.edit()
-                .remove(SettingsPrefs.PREF_KEY_LIBRARY_SEARCH_QUERY)
-                .apply()
-        }
-    }
+    private fun persistSearchQuery(query: String) = app.settings.changeSoon(
+        SettingsPrefs.PREF_KEY_LIBRARY_SEARCH_QUERY to query.takeIf { app.settings.isOn(SettingsPrefs.PREF_KEY_LIBRARY_REMEMBER_SEARCH_QUERY) }
+    )
 
-    private fun encodeFilters(filters: BookFilters): String {
-        val array = JSONArray()
-        for (filter in filters) {
-            array.put(JSONObject().apply {
-                put("field", filter.filterField.name)
-                put("value", filter.filterValue)
-            })
+    private fun encodeFilters(filters: BookFilters): String = buildJsonArray {
+        for (filter in filters) addJsonObject {
+            put("field", filter.filterField.name)
+            put("value", filter.filterValue)
         }
-        return array.toString()
-    }
+    }.toString()
 
-    private fun decodeFilters(raw: String): BookFilters? {
-        return try {
-            val array = JSONArray(raw)
-            val filters = BookFilters(array.length())
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                val fieldName = item.optString("field", "")
-                val value = item.optString("value", "")
-                val field = runCatching { BookFilterType.valueOf(fieldName) }.getOrNull() ?: continue
-                filters.add(BookFilter(field, value))
-            }
-            filters
-        } catch (_: Exception) {
-            null
+    private fun decodeFilters(raw: String): BookFilters? = try {
+        val filters = BookFilters()
+        for (item in Json.parseToJsonElement(raw).jsonArray) {
+            fun text(name: String) = ((item as? JsonObject)?.get(name) as? JsonPrimitive)?.content.orEmpty()
+            val field = BookFilterType.entries.find { it.name == text("field") } ?: continue
+            filters.add(BookFilter(field, text("value")))
         }
+        filters
+    } catch (_: IllegalArgumentException) {
+        null // Not JSON, or something else
     }
 
     fun loadRecentBooks() {
@@ -433,7 +376,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 _catalogBooks.value = catalogBooks
                 _allBooks.value = allBooks
                 // The books don't have to wait for this
-                _seriesSuggestions.value = SeriesSuggestions.find(getApplication(), allBooks)
+                _seriesSuggestions.value = app.seriesSuggestions.find(allBooks)
                 _allAuthors.value = allBooks.asSequence()
                     .flatMap { it.authors.orEmpty().asSequence() }
                     .map { it.trim() }
@@ -465,7 +408,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 ensureActive()
                 val id = book.id ?: continue
                 encryptionTried.add(id)
-                val encryption = book.detectEncryption(getApplication()) ?: continue
+                val encryption = book.detectEncryption(app.storage) ?: continue
                 dbServiceAccessor.awaitSetBookEncryption(id, encryption)
                 if (encryption.isEncrypted) isAnyEncrypted = true
             }
@@ -511,12 +454,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         return ReadingWeek(firstDay, days, today)
     }
 
-    private fun resolveLookupPath(rawPath: String): String {
-        return runCatching {
-            val uri = Uri.parse(rawPath)
-            if (uri.scheme == "file") uri.path ?: rawPath else rawPath
-        }.getOrDefault(rawPath)
-    }
+    private fun resolveLookupPath(rawPath: String): String =
+        if (rawPath.startsWith("file:")) runCatching { URI(rawPath).path }.getOrNull() ?: rawPath.removePrefix("file://") else rawPath
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
@@ -581,9 +520,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val deletedBooks = ArrayList<BookInfo>()
             val moveFailed = ArrayList<BookInfo>()
             val deleteFailed = ArrayList<BookInfo>()
-            val appContext = getApplication<Application>().applicationContext
             for (book in books) {
-                when (book.fileInfo.address?.let(appContext.bookStorage::delete)) {
+                when (book.fileInfo.address?.let(app.storage::delete)) {
                     // A linked file stays, only the library forgets it
                     DeleteResult.DONE, DeleteResult.LEFT_ALONE, null -> deletedBooks.add(book)
                     DeleteResult.FAILED -> moveFailed.add(book)
@@ -655,9 +593,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun declineSeries(suggestion: SeriesSuggestion) {
         _seriesSuggestions.update { it - suggestion }
         viewModelScope.launch(Dispatchers.IO) {
-            SeriesSuggestions.decline(getApplication(), suggestion)
+            app.seriesSuggestions.decline(suggestion)
             // A refresh that has begun before may bring it back
-            refreshing.withLock { _seriesSuggestions.value = SeriesSuggestions.find(getApplication(), _allBooks.value) }
+            refreshing.withLock { _seriesSuggestions.value = app.seriesSuggestions.find(_allBooks.value) }
         }
     }
 
@@ -676,8 +614,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /** What is kept about books apart from their records. */
     private suspend fun forgetBooks(books: Collection<BookInfo>) = withContext(Dispatchers.IO) {
-        LastBookSnapshot.forget(getApplication(), books)
-        SeriesSuggestions.forget(getApplication(), books)
+        app.forget(books)
+        app.seriesSuggestions.forget(books)
         DeviceSync.current.onBooksRemoved(books)
         books.forEach { BookOverviewCache.forget(dbServiceAccessor, it) }
     }
@@ -697,7 +635,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         super.onCleared()
-        dbServiceAccessor.unbind()
+        dbServiceAccessor.close()
     }
 
     companion object {

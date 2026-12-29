@@ -143,7 +143,8 @@ Call sites that create `BookInfoRoute` must pass `bookId = bookInfo.id` whenever
 
 ### Architecture
 
-- ViewModels extend `AndroidViewModel` for Application context access
+- A ViewModel in `:ui` is a plain `ViewModel`. What it needs of the program it gets from `AppServices` (`AndroidServices`, `DesktopServices`); make it on the main thread
+- ViewModels that only Android has are in `:app` and extend `AndroidViewModel`
 - Use `viewModelScope` for coroutine launching
 - Database access via `LibraryAccess` (on Android `DBServiceAccessor`), see "Database"
 - Navigation uses Jetpack Navigation Compose with type-safe routes (`@Serializable`)

@@ -20,7 +20,6 @@ package org.eu.nl.syu.yareader.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -29,7 +28,7 @@ import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.db.BookFilter
 import org.eu.nl.syu.yareader.db.BookFilterType
 import org.eu.nl.syu.yareader.db.BookFilters
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.Handbook
 import org.eu.nl.syu.yareader.db.HandbookType
 import org.eu.nl.syu.yareader.db.awaitHandbook
@@ -62,9 +61,9 @@ class LibraryFilterViewModel : ViewModel() {
     val unsupportedGenreItems = _unsupportedGenreItems.asStateFlow()
 
     private val handbooks = mutableMapOf<SelectionMode, Handbook>()
-    private var dbServiceAccessor: DBServiceAccessor? = null
+    private var dbServiceAccessor: LibraryAccess? = null
 
-    fun init(initialFilters: BookFilters?, accessor: DBServiceAccessor?) {
+    fun init(initialFilters: BookFilters?, accessor: LibraryAccess?) {
         _filters.value = initialFilters
         this.dbServiceAccessor = accessor
     }
@@ -95,16 +94,14 @@ class LibraryFilterViewModel : ViewModel() {
             SelectionMode.Status -> loadStatusHandbook()
             SelectionMode.Rating -> loadRatingHandbook()
             SelectionMode.Encryption -> loadEncryptionHandbook()
-            SelectionMode.Genre -> loadGenreHandbook()
+            // Loaded by the screen
+            SelectionMode.Genre -> Unit
             else -> loadDbHandbook(mode)
         }
     }
 
     private fun loadStatusHandbook() {
         val h = Handbook()
-        // These need to be localized, but ViewModel shouldn't hold Context. 
-        // We'll pass raw strings or let UI handle display if possible.
-        // Actually, Status names are simple enough.
         h.addEntry(BookInfo.ReadingStatus.NONE.ordinal.toLong(), "Unspecified")
         h.addEntry(BookInfo.ReadingStatus.IN_READING.ordinal.toLong(), "In Reading")
         h.addEntry(BookInfo.ReadingStatus.DONE.ordinal.toLong(), "Finished")
@@ -132,11 +129,7 @@ class LibraryFilterViewModel : ViewModel() {
         _isLoading.value = false
     }
 
-    private fun loadGenreHandbook() {
-        // Loaded from the screen with a Context.
-    }
-
-    fun loadGenreHandbookWithContext(context: Context) {
+    fun loadGenres() {
         _isLoading.value = true
         viewModelScope.launch {
             try {

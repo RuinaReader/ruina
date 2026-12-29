@@ -92,7 +92,7 @@ import org.eu.nl.syu.yareader.backup.keepFurther
 import org.eu.nl.syu.yareader.backup.writeTo
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.ui.screens.settings.backup.folderName
-import org.eu.nl.syu.yareader.ui.screens.library.clearBookOverviewMemoryCache
+import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.engine.EngineFontFamily
@@ -1172,7 +1172,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             binder.clearOverviewCache { result ->
                 BackgroundThread.postGUI {
                     if (result) {
-                        clearBookOverviewMemoryCache()
+                        BookOverviewCache.clearMemoryCache()
                         Toast.makeText(getApplication(), textOf(Res.string.overview_cache_cleared), Toast.LENGTH_SHORT).show()
                         onSuccess()
                     } else {

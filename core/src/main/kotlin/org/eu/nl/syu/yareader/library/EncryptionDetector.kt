@@ -26,6 +26,8 @@ import java.util.zip.InflaterInputStream
 import javax.xml.parsers.SAXParserFactory
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.xml.sax.Attributes
 import org.xml.sax.InputSource
 import org.xml.sax.helpers.DefaultHandler
@@ -262,3 +264,14 @@ private fun ByteArray.u32be(at: Int): Long = (u8(at).toLong() shl 24) or (u8(at 
 
 /** The book may be inside an archive. @return null if the file can't be read. */
 fun BookStorage.detectEncryption(address: BookAddress): BookEncryption? = read(address) { EncryptionDetector.detect(it.parts(), address.entryInArchive) }
+
+/**
+ * Looks into the file of this book, which can take a moment.
+ *
+ * @return null if the file can't be read.
+ */
+fun BookInfo.detectEncryption(storage: BookStorage): BookEncryption? {
+    // Other kinds of books are never encrypted
+    if (format != DocumentFormat.EPUB && format != DocumentFormat.PDB && format != DocumentFormat.NONE) return BookEncryption.None
+    return storage.detectEncryption(fileInfo.address ?: return null)
+}

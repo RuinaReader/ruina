@@ -37,4 +37,17 @@ interface KeyValueStore {
     fun change(values: Map<String, Any?>): Boolean
 
     fun change(vararg values: Pair<String, Any?>): Boolean = change(values.toMap())
+
+    /** Like [change], but doesn't wait until it is written: for what is changed while somebody types. */
+    fun changeSoon(vararg values: Pair<String, Any?>) {
+        change(values.toMap())
+    }
+}
+
+/** Settings of the app are texts, "1" and "0"; those of older versions may be anything. */
+fun KeyValueStore.isOn(key: String, default: Boolean = false): Boolean = when (val value = all[key]) {
+    is Boolean -> value
+    is String -> value == "1" || value.equals("true", ignoreCase = true)
+    is Number -> value.toInt() != 0
+    else -> default
 }

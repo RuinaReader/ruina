@@ -17,6 +17,7 @@ dbusJava = "5.2.2"
 # On Android these stand for the libraries of androidx in the versions above, so change them together
 composeMultiplatform = "1.11.1"
 composeMultiplatformMaterial3 = "1.11.0-alpha07"
+composeMultiplatformNavigation = "2.9.2"
 materialColorUtilities = "4.1.1" # Later ones need Kotlin 2.4
 slf4j = "2.0.17"
 palette = "1.0.0"
@@ -59,6 +60,8 @@ compose-runtime = { group = "org.jetbrains.compose.runtime", name = "runtime", v
 compose-foundation = { group = "org.jetbrains.compose.foundation", name = "foundation", version.ref = "composeMultiplatform" }
 compose-ui = { group = "org.jetbrains.compose.ui", name = "ui", version.ref = "composeMultiplatform" }
 compose-resources = { group = "org.jetbrains.compose.components", name = "components-resources", version.ref = "composeMultiplatform" }
+compose-viewmodel = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+compose-navigation = { group = "org.jetbrains.androidx.navigation", name = "navigation-compose", version.ref = "composeMultiplatformNavigation" }
 compose-material3 = { group = "org.jetbrains.compose.material3", name = "material3", version.ref = "composeMultiplatformMaterial3" }
 material-color-utilities = { group = "com.materialkolor", name = "material-color-utilities", version.ref = "materialColorUtilities" }
 
@@ -74,6 +77,7 @@ androidx-media3-session = { group = "androidx.media3", name = "media3-session", 
 
 # Third-Party Libraries
 androidx-sqlite-bundled-jvm = { group = "androidx.sqlite", name = "sqlite-bundled-jvm", version.ref = "sqlite" }
+kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }

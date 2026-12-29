@@ -29,6 +29,9 @@ kotlin {
             api(libs.compose.ui)
             api(libs.compose.material3)
             api(libs.compose.resources)
+            api(libs.compose.viewmodel)
+            api(libs.compose.navigation)
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.material.color.utilities)
         }
         androidMain.dependencies {

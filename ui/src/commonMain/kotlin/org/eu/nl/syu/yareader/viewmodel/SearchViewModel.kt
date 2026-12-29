@@ -20,7 +20,7 @@ package org.eu.nl.syu.yareader.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import org.eu.nl.syu.yareader.db.DBServiceAccessor
+import org.eu.nl.syu.yareader.db.LibraryAccess
 import org.eu.nl.syu.yareader.db.SearchHistoryItem
 import org.eu.nl.syu.yareader.db.awaitClearDefinitionHistory
 import org.eu.nl.syu.yareader.db.awaitClearTextSearchHistory
@@ -54,17 +54,17 @@ class SearchViewModel : ViewModel() {
     private val _searchNotFound = MutableStateFlow(false)
     val searchNotFound = _searchNotFound.asStateFlow()
 
-    private var dbServiceAccessor: DBServiceAccessor? = null
+    private var dbServiceAccessor: LibraryAccess? = null
     private var docView: EngineDocument? = null
 
-    fun init(dbServiceAccessor: DBServiceAccessor?, docView: EngineDocument?) {
+    fun init(dbServiceAccessor: LibraryAccess?, docView: EngineDocument?) {
         this.dbServiceAccessor = dbServiceAccessor
         this.docView = docView
         loadHistory()
         loadDefinitionHistory()
     }
 
-    fun initDefinitionHistory(dbServiceAccessor: DBServiceAccessor?) {
+    fun initDefinitionHistory(dbServiceAccessor: LibraryAccess?) {
         this.dbServiceAccessor = dbServiceAccessor
         loadDefinitionHistory()
     }

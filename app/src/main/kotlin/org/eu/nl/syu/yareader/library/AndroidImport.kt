@@ -37,17 +37,6 @@ internal fun bookDecryption(context: Context) = BookDecryption(
 internal fun addressOf(uri: Uri) =
     BookAddress(if (uri.scheme == "file") BookAddress.Place.OnDevice(uri.path.orEmpty()) else BookAddress.Place.FromOutside(uri.toString()))
 
-/**
- * Looks into the file of this book, which can take a moment.
- *
- * @return null if the file can't be read.
- */
-internal fun BookInfo.detectEncryption(context: Context): BookEncryption? {
-    // Other kinds of books are never encrypted
-    if (format != DocumentFormat.EPUB && format != DocumentFormat.PDB && format != DocumentFormat.NONE) return BookEncryption.None
-    return detectEncryption(context, fileInfo.address ?: return null)
-}
-
 /** The book may be inside an archive. */
 internal fun detectEncryption(context: Context, address: BookAddress): BookEncryption? = context.bookStorage.detectEncryption(address)
 

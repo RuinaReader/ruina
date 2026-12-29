@@ -17,46 +17,49 @@
  */
 package org.eu.nl.syu.yareader.library
 
-import android.content.Context
-import androidx.core.content.edit
 import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.settings.KeyValueStore
 
 /**
  * Remembers about which books the user doesn't have to be asked any more: those that were in a series before, because
  * someone has taken them out of it, and those for which a suggestion was declined.
  */
-object SeriesSuggestions {
-    private const val BOOKS = "books"
-    private const val NAMES = "names"
+class SeriesSuggestions(private val store: KeyValueStore) {
 
     /** @param books the whole library. */
     @Synchronized
-    fun find(context: Context, books: List<BookInfo>): List<SeriesSuggestion> {
-        val known = read(context, BOOKS)
+    fun find(books: List<BookInfo>): List<SeriesSuggestion> {
+        val known = read(BOOKS)
         val inSeries = books.filter { !it.series.isNullOrBlank() }.mapNotNull(::keyOf)
-        if (!known.containsAll(inSeries)) prefs(context).edit { putStringSet(BOOKS, known + inSeries) }
-        val names = read(context, NAMES)
+        if (!known.containsAll(inSeries)) store.change(BOOKS to known + inSeries)
+        val names = read(NAMES)
         return SeriesDetector.find(books, isOpen = { keyOf(it).let { key -> key != null && key !in known } }, isNameOpen = { it !in names })
     }
 
     @Synchronized
-    fun decline(context: Context, suggestion: SeriesSuggestion) = prefs(context).edit {
-        putStringSet(BOOKS, read(context, BOOKS) + suggestion.books.mapNotNull { keyOf(it.book) })
+    fun decline(suggestion: SeriesSuggestion) {
+        val changes = hashMapOf<String, Any?>(BOOKS to read(BOOKS) + suggestion.books.mapNotNull { keyOf(it.book) })
         // Neither for the volumes that are added later
-        if (suggestion.isNew) putStringSet(NAMES, read(context, NAMES) + SeriesDetector.keyOf(suggestion.name))
+        if (suggestion.isNew) changes[NAMES] = read(NAMES) + SeriesDetector.keyOf(suggestion.name)
+        store.change(changes)
     }
 
     /** For books that were deleted: if they are imported again some day, they are new. */
     @Synchronized
-    fun forget(context: Context, books: Collection<BookInfo>) {
-        val known = read(context, BOOKS)
+    fun forget(books: Collection<BookInfo>) {
+        val known = read(BOOKS)
         val left = known - books.mapNotNull(::keyOf).toSet()
-        if (left.size != known.size) prefs(context).edit { putStringSet(BOOKS, left) }
+        if (left.size != known.size) store.change(BOOKS to left)
     }
 
     private fun keyOf(book: BookInfo) = book.fileInfo.fingerprint?.ifEmpty { null } ?: book.fileInfo.pathNameWA?.ifEmpty { null }
 
-    private fun read(context: Context, name: String): Set<String> = prefs(context).getStringSet(name, null)?.toSet().orEmpty()
+    private fun read(name: String): Set<String> = (store.all[name] as? Set<*>)?.filterIsInstanceTo(LinkedHashSet<String>()).orEmpty()
 
-    private fun prefs(context: Context) = context.getSharedPreferences("series_suggestions", Context.MODE_PRIVATE)
+    companion object {
+        /** The store, on Android a file of its own. */
+        const val STORE = "series_suggestions"
+        private const val BOOKS = "books"
+        private const val NAMES = "names"
+    }
 }
