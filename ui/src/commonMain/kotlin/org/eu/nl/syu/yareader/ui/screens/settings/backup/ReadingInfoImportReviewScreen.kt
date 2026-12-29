@@ -60,6 +60,7 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.theme.Literata
 import org.eu.nl.syu.yareader.viewmodel.BackupTransfer
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** What an import would change, and for every book which of the two versions to keep. */
@@ -74,7 +75,7 @@ internal fun ReadingInfoImportReviewScreen(backups: BackupTransfer, showIncognit
             preview.loading -> stringResource(Res.string.import_review_loading)
             preview.committing -> stringResource(Res.string.import_review_committing)
             isEmpty -> null
-            else -> stringResource(Res.string.import_review_summary, preview.importedCount, preview.conflictCount)
+            else -> pluralStringResource(Res.plurals.import_review_summary, preview.importedCount, preview.importedCount, preview.conflictCount)
         },
         onBack = onBack,
         showIncognitoStrip = showIncognitoStrip,

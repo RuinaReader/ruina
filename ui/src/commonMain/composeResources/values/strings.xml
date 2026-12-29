@@ -183,6 +183,7 @@
     <string name="run_action">Perform an action</string>
     <string name="select_text">Select text</string>
     <string name="touch_screen_actions_single_tap">Touch screen actions (single tap)</string>
+    <string name="click_actions">What a click does</string>
     <string name="touch_screen_actions_long_tap">Touch screen actions (long tap)</string>
     <string name="touch_screen_actions_double_tap">Touch screen actions (double tap)</string>
     <string name="serif_font">Serif font</string>
@@ -462,7 +463,10 @@
     <string name="import_mode_overwrite">Overwrite</string>
     <string name="import_mode_overwrite_description">Replace existing reading progress and bookmarks with imported data. Local changes may be lost.</string>
     <string name="import_review_title">Review Import Changes</string>
-    <string name="import_review_summary">%1$d books found, %2$d with changes</string>
+    <plurals name="import_review_summary">
+        <item quantity="one">%1$d book found, %2$d with changes</item>
+        <item quantity="other">%1$d books found, %2$d with changes</item>
+    </plurals>
     <string name="import_review_percent_read">Percent read</string>
     <string name="import_review_reading_time">Reading time</string>
     <string name="import_review_use_imported_all">Use imported for all</string>
@@ -828,6 +832,7 @@
     <string name="settings_section_reading">Reading</string>
     <string name="settings_section_start">Start</string>
     <string name="settings_section_taps">Taps</string>
+    <string name="settings_section_clicks">Clicks</string>
     <string name="settings_section_selection">Selected text</string>
     <string name="settings_section_zones">Tap zones</string>
     <string name="settings_section_menu">Keys</string>
@@ -838,6 +843,7 @@
     <string name="tap_zones_double">Double tap</string>
     <string name="tap_zones_long">Long press</string>
     <string name="tap_zones_hint">Tap a part of the page to choose what happens there.</string>
+    <string name="click_zones_hint">Click a part of the page to choose what happens there.</string>
     <string name="backup_section_folder">Your folder</string>
     <string name="backup_section_file">As a file</string>
     <string name="export_reading_info_summary">Save your progress, bookmarks and settings to a file</string>

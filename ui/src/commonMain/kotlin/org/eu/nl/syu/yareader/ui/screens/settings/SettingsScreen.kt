@@ -430,7 +430,7 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         entry(stringResource(Res.string.selection_action), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.dictionary), if (parts.has(SettingsSubScreen.Dictionary)) SettingsSubScreen.Dictionary else SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.touch_screen_actions_double_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.DOUBLE), control, stringResource(Res.string.touch_screen_actions_double_tap)),
-        entry(stringResource(Res.string.touch_screen_actions_single_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL), control, stringResource(Res.string.touch_screen_actions_single_tap)),
+        entry(stringResource(if (hasMouse) Res.string.click_actions else Res.string.touch_screen_actions_single_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL), control, stringResource(if (hasMouse) Res.string.click_actions else Res.string.touch_screen_actions_single_tap)),
         entry(stringResource(Res.string.touch_screen_actions_long_tap), SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.LONG), control, stringResource(Res.string.touch_screen_actions_long_tap)),
         entry(stringResource(Res.string.show_tap_zones_on_open), SettingsSubScreen.Controls, control),
         entry(stringResource(Res.string.tap_zones_keep_until_tapped), stringResource(Res.string.tap_zones_keep_until_tapped_summary), SettingsSubScreen.Controls, control),
@@ -751,7 +751,7 @@ private fun ControlsSettings(
 
     ChapterScreen(stringResource(Res.string.control), onBack, showIncognitoStrip = showIncognitoStrip) {
         item {
-            ChapterSection(stringResource(Res.string.settings_section_taps))
+            ChapterSection(stringResource(if (hasMouse) Res.string.settings_section_clicks else Res.string.settings_section_taps))
             if (!hasMouse) {
                 // Double tap mode: 0=disabled, 1=select text, 2=run action
                 // Maps to two boolean flags: DOUBLE_TAP_ACTIONS and DOUBLE_TAP_SELECTION
@@ -845,7 +845,7 @@ private fun ControlsSettings(
                 )
             }
             ClickablePreference(
-                title = stringResource(Res.string.touch_screen_actions_single_tap),
+                title = stringResource(if (hasMouse) Res.string.click_actions else Res.string.touch_screen_actions_single_tap),
                 onClick = { onNavigate(SettingsSubScreen.TapActions(SettingsManager.PressOrTapType.NORMAL)) }
             )
             if (!hasMouse) {
@@ -1275,11 +1275,11 @@ private fun TapActionsSettings(
     onBack: () -> Unit
 ) {
     val title = when (type) {
-        SettingsManager.PressOrTapType.NORMAL -> Res.string.tap_zones_single
+        SettingsManager.PressOrTapType.NORMAL -> if (hasMouse) Res.string.click_actions else Res.string.tap_zones_single
         SettingsManager.PressOrTapType.LONG -> Res.string.tap_zones_long
         SettingsManager.PressOrTapType.DOUBLE -> Res.string.tap_zones_double
     }
-    ChapterScreen(stringResource(title), onBack, subtitle = stringResource(Res.string.tap_zones_hint), showIncognitoStrip = showIncognitoStrip) {
+    ChapterScreen(stringResource(title), onBack, subtitle = stringResource(if (hasMouse) Res.string.click_zones_hint else Res.string.tap_zones_hint), showIncognitoStrip = showIncognitoStrip) {
         if (type == SettingsManager.PressOrTapType.NORMAL) item {
             TapPresets(viewModel, Modifier.padding(horizontal = CHAPTER_MARGIN).padding(top = 12.dp))
         }
