@@ -814,9 +814,12 @@
     <!-- Settings -->
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_general_summary">Library, reading and what opens at the start</string>
+    <string name="settings_general_summary_computer">Library, new books and reading time</string>
     <string name="settings_appearance_summary">Theme, colors, animations and language</string>
+    <string name="settings_appearance_summary_computer">Theme, colors, icon and size</string>
     <string name="settings_rendering_summary">Pages, footnotes and fonts</string>
     <string name="settings_control_summary">Taps, selected text and keys</string>
+    <string name="settings_control_summary_computer">Clicks and the dictionary</string>
     <string name="settings_read_aloud_summary">Voice, language and pronunciation</string>
     <string name="settings_backup_summary">Folder, automatic backups, export and import</string>
     <string name="settings_debug_summary">Program log and caches</string>

@@ -215,10 +215,10 @@ fun SettingsScreen(
 private class SettingsPart(val screen: SettingsSubScreen, val icon: ImageVector, val title: StringResource, val summary: StringResource)
 
 private val SETTINGS_PARTS = listOf(
-    SettingsPart(SettingsSubScreen.General, Icons.Outlined.Settings, Res.string.general, Res.string.settings_general_summary),
-    SettingsPart(SettingsSubScreen.Appearance, Icons.Outlined.Palette, Res.string.appearance, Res.string.settings_appearance_summary),
+    SettingsPart(SettingsSubScreen.General, Icons.Outlined.Settings, Res.string.general, if (hasMouse) Res.string.settings_general_summary_computer else Res.string.settings_general_summary),
+    SettingsPart(SettingsSubScreen.Appearance, Icons.Outlined.Palette, Res.string.appearance, if (hasMouse) Res.string.settings_appearance_summary_computer else Res.string.settings_appearance_summary),
     SettingsPart(SettingsSubScreen.Rendering, Icons.Outlined.AutoFixHigh, Res.string.rendering, Res.string.settings_rendering_summary),
-    SettingsPart(SettingsSubScreen.Controls, Icons.Outlined.TouchApp, Res.string.control, Res.string.settings_control_summary),
+    SettingsPart(SettingsSubScreen.Controls, Icons.Outlined.TouchApp, Res.string.control, if (hasMouse) Res.string.settings_control_summary_computer else Res.string.settings_control_summary),
     SettingsPart(SettingsSubScreen.TTS, Icons.Outlined.Headphones, Res.string.read_aloud, Res.string.settings_read_aloud_summary),
     SettingsPart(SettingsSubScreen.DeviceSync, Icons.Outlined.Devices, Res.string.device_sync_title, Res.string.device_sync_summary),
     SettingsPart(SettingsSubScreen.Extensions, Icons.Outlined.Extension, Res.string.extensions_title, Res.string.extensions_summary),

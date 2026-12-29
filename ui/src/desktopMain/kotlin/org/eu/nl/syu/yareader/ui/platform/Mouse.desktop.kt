@@ -21,8 +21,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollbarAdapter
@@ -50,7 +50,8 @@ private fun BoxScope.Bar(adapter: ScrollbarAdapter) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     VerticalScrollbar(
         adapter = adapter,
-        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 3.dp),
+        // Beside a list that is as high as its lines, it must not ask for more
+        modifier = Modifier.matchParentSize().wrapContentWidth(Alignment.End).padding(vertical = 4.dp, horizontal = 3.dp),
         style = ScrollbarStyle(
             minimalHeight = 40.dp, thickness = 8.dp, shape = CircleShape, hoverDurationMillis = 200,
             unhoverColor = color.copy(alpha = .28f), hoverColor = color.copy(alpha = .6f)
