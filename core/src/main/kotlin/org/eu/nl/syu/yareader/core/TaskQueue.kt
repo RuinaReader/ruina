@@ -41,13 +41,13 @@ interface TaskQueue {
     val isCurrent: Boolean
 }
 
-/** The queues of the app. The platform sets them at its start, before anything is posted. */
 /** For coroutines. What is on the queue already isn't posted again, so nothing can come in between. */
 fun TaskQueue.asDispatcher(): CoroutineDispatcher = object : CoroutineDispatcher() {
     override fun isDispatchNeeded(context: CoroutineContext) = !isCurrent
     override fun dispatch(context: CoroutineContext, block: Runnable) = post(block::run)
 }
 
+/** The queues of the app. The platform sets them at its start, before anything is posted. */
 object TaskQueues {
 
     /** The only one that may touch the screen. No other queue waits for it while it may wait for that queue. */

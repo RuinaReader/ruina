@@ -1,0 +1,431 @@
+/*
+ * Ruina - An open-source ebook reader
+ * Copyright (C) 2026 Ruina Contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.eu.nl.syu.yareader.reader
+
+import java.io.File
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.core.asDispatcher
+import org.eu.nl.syu.yareader.db.BookFilters
+import org.eu.nl.syu.yareader.db.BooksSorting
+import org.eu.nl.syu.yareader.db.awaitBookList
+import org.eu.nl.syu.yareader.db.awaitCurrentBook
+import org.eu.nl.syu.yareader.db.awaitFindBooks
+import org.eu.nl.syu.yareader.db.awaitRemoveMultipleBookInfo
+import org.eu.nl.syu.yareader.engine.PixelTarget
+import org.eu.nl.syu.yareader.engine.TestEngine
+import org.eu.nl.syu.yareader.library.ImportPlace
+import org.eu.nl.syu.yareader.models.BookAddress
+import org.eu.nl.syu.yareader.models.BookInfo
+import org.eu.nl.syu.yareader.settings.PropNames
+import org.eu.nl.syu.yareader.settings.SRProperties
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** Reads a book as the reader does, without a screen. This file is a part of the tests of both `:app` and `:desktop`. */
+class ReaderSessionTest {
+
+    /** Remembers the last page that it got. */
+    private class Screen(override var width: Int = 600, override var height: Int = 800) : PageSurface {
+        override val isInFront = true
+        override var isSteady = true
+        @Volatile
+        override var isTurning = false
+        @Volatile
+        var shown = 0
+
+        override fun unlessTurning(work: () -> Unit) = !isTurning.also { if (!it) work() }
+        override fun stopTurning() { isTurning = false }
+        override fun show(images: PageImages) { shown++ }
+    }
+
+    private object EnglishTexts : ReaderSession.Texts {
+        override val noBookTitle = "Nothing"
+        override val noBookText = "is open"
+        override val errorTitle = "Error"
+        override fun errorText(address: String) = address
+        override val pagesLeftInChapter = "%d left"
+    }
+
+    private lateinit var place: ImportPlace
+    private lateinit var address: String
+    private val screen = Screen()
+    private var isIncognito = false
+    private val sessions = mutableListOf<ReaderSession>()
+    private var allocated = 0
+    private var released = 0
+
+    @Before
+    fun prepare() {
+        TestEngine.engine
+        place = ImportPlace()
+        await { place.database.awaitRemoveMultipleBookInfo(books()) }
+        place.folder.write("files/story.epub", TestEngine.asset("books/test.epub"))
+        address = "stream:/files/story.epub"
+    }
+
+    @After
+    fun cleanUp() {
+        onMain { sessions.forEach { it.close(); it.dispose() } }
+        settle()
+        place.close()
+    }
+
+    private fun <T> await(block: suspend () -> T): T = runBlocking(Dispatchers.IO) { withTimeout(60_000) { block() } }
+
+    private fun <T> onMain(block: () -> T): T = await { withContext(TaskQueues.main.asDispatcher()) { block() } }
+
+    /** Until nobody has anything left to do, except for what is done later on purpose. */
+    private fun settle() = await {
+        repeat(4) {
+            BackgroundThread.await { }
+            withContext(TaskQueues.main.asDispatcher()) { }
+            place.database.awaitCurrentBook()
+        }
+    }
+
+    private fun books(): List<BookInfo> = await { place.database.awaitBookList(BooksSorting(), BookFilters()) }.toList()
+
+    /** As the library has it. */
+    private fun stored(): BookInfo = await { place.database.awaitFindBooks(BookInfo().apply { id = books().single().id }) }.single()
+
+    private fun session(): ReaderSession = onMain {
+        ReaderSession(
+            library = place.database,
+            storage = place.storage,
+            resources = TestEngine.resources,
+            backgrounds = PageBackgrounds(File(place.temporary, "backgrounds"), TestEngine.resources),
+            texts = EnglishTexts,
+            surface = screen,
+            allocator = { width, height -> TestEngine.allocator.allocate(width, height)?.also { allocated++ } },
+            release = { _: PixelTarget -> released++ },
+            isIncognito = { isIncognito },
+        ).also {
+            sessions += it
+            it.start(ReaderSession.MIN_SIZE, ReaderSession.MIN_SIZE, '.')
+            it.setSettings(settings())
+        }
+    }
+
+    private fun settings(change: SRProperties.() -> Unit = {}) = SRProperties().apply {
+        setProperty(PropNames.Engine.PROP_FONT_FACE, "Literata")
+        setInt("crengine.font.size", 24)
+        setInt("window.landscape.pages", 1)
+        setInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1)
+        setInt("crengine.highlight.bookmarks", 1)
+        change()
+    }
+
+    private fun ReaderSession.open(id: Long? = null): ReaderSession = apply {
+        await {
+            withContext(TaskQueues.main.asDispatcher()) {
+                suspendCancellableCoroutine { waiting ->
+                    load(BookAddress.parse(address), id, onDone = { waiting.resume(Unit) }, onFailed = { waiting.resumeWithException(it) })
+                }
+            }
+        }
+        settle()
+    }
+
+    private fun ReaderSession.goToPage(page: Int) {
+        onMain { run(ReaderCommand.DCMD_GO_PAGE, page - 1) }
+        settle()
+        assertEquals(page, state.value.page)
+    }
+
+    private fun ReaderSession.goToPageWithMostText(): Int = await {
+        BackgroundThread.await {
+            (1..30).maxBy { page ->
+                document.processCommand(ReaderCommand.DCMD_GO_PAGE_DONT_SAVE_HISTORY, page - 1)
+                document.getPositionProps(null, true)!!.charCount
+            }
+        }
+    }.also { goToPage(it) }
+
+    private fun ReaderSession.end() {
+        onMain { close() }
+        settle()
+    }
+
+    private suspend fun waitUntil(what: String, condition: suspend () -> Boolean) {
+        val end = System.nanoTime() + 20_000_000_000
+        while (!condition()) {
+            check(System.nanoTime() < end) { "never: $what" }
+            delay(100)
+        }
+    }
+
+    @Test
+    fun aBookGoesOnWhereItWasLeft() {
+        val first = session().open()
+        assertEquals(1, first.state.value.page)
+        assertTrue(first.state.value.isOpen)
+        assertNull(first.state.value.progress)
+        assertTrue(screen.shown > 0)
+        assertEquals(screen.width to screen.height, first.images.width to first.images.height)
+        first.goToPage(7)
+        val pages = first.state.value.pageCount
+        first.end()
+        assertFalse(first.state.value.isOpen)
+        val kept = stored()
+        assertEquals("7/$pages", kept.lastPosition!!.posText)
+        assertEquals(address, kept.fileInfo.pathNameWA)
+
+        val second = session().open(kept.id)
+        assertEquals(7, second.state.value.page)
+        assertEquals(kept.id, second.book!!.id)
+    }
+
+    @Test
+    fun thePlaceIsSavedSoonAfterATurn() {
+        val session = session().open()
+        // As someone who turns many pages at once
+        onMain { repeat(5) { session.run(ReaderCommand.DCMD_PAGEDOWN, 1) } }
+        settle()
+        assertEquals(6, session.state.value.page)
+        await { waitUntil("the sixth page is saved") { stored().lastPosition?.posText?.startsWith("6/") == true } }
+    }
+
+    @Test
+    fun theLastPageIsTheEndOfTheBook() {
+        val session = session().open()
+        onMain { session.run(ReaderCommand.DCMD_END) }
+        settle()
+        assertEquals(session.state.value.pageCount, session.state.value.page)
+        assertEquals(10000, onMain { session.bookAtPage() }!!.lastPosition!!.percent)
+        session.end()
+        assertEquals(10000, stored().lastPosition!!.percent)
+    }
+
+    @Test
+    fun nothingIsRememberedInIncognitoMode() {
+        val before = session().open()
+        before.goToPage(3)
+        before.end()
+        isIncognito = true
+        val session = session().open(books().single().id)
+        assertEquals(3, session.state.value.page)
+        session.goToPage(9)
+        session.end()
+        assertEquals("3", stored().lastPosition!!.posText!!.substringBefore('/'))
+    }
+
+    @Test
+    fun anotherSizeKeepsThePlace() {
+        val session = session().open()
+        session.goToPage(9)
+        val text = onMain { session.placeNow() }
+        for ((width, height) in listOf(1000 to 500, 400 to 700, 600 to 800)) {
+            var isDrawn = false
+            onMain { session.resize(width, height) { isDrawn = true } }
+            settle()
+            assertTrue(isDrawn)
+            assertEquals(width to height, session.images.current!!.pixels.run { this.width to this.height })
+        }
+        assertEquals(9, session.state.value.page)
+        assertEquals(text, onMain { session.placeNow() })
+    }
+
+    @Test
+    fun anotherSizeOfTheFontKeepsThePlace() {
+        val session = session().open()
+        session.goToPage(9)
+        val pages = session.state.value.pageCount
+        onMain { session.setSettings(settings { setInt("crengine.font.size", 48) }) }
+        settle()
+        assertTrue(session.state.value.pageCount > pages)
+        assertTrue(session.state.value.page > 9)
+        onMain { session.setSettings(settings()) }
+        settle()
+        assertEquals(9 to pages, session.state.value.run { page to pageCount })
+    }
+
+    @Test
+    fun bookmarks() {
+        val session = session().open()
+        session.goToPage(4)
+        onMain { session.markPage() }
+        settle()
+        val mark = onMain { session.bookmarks() }.single()
+        assertEquals(Bookmark.TYPE_POSITION, mark.type)
+        assertEquals(listOf("4"), stored().run { (0 until bookmarkCount).map(::getBookmark) }.filter { it.type == Bookmark.TYPE_POSITION }.map { it.posText!!.substringBefore('/') })
+        session.goToPage(1)
+        onMain { session.goTo(mark.startPos, isBackPossible = true) }
+        settle()
+        assertEquals(4, session.state.value.page)
+        assertTrue(session.state.value.canGoBack)
+        onMain { session.goThroughHistory(isBack = true) }
+        settle()
+        assertEquals(1, session.state.value.page)
+        onMain { session.removeBookmark(mark) }
+        session.end()
+        assertEquals(0, stored().run { (0 until bookmarkCount).map(::getBookmark) }.count { it.type == Bookmark.TYPE_POSITION })
+    }
+
+    @Test
+    fun selectedText() {
+        val session = session().open()
+        session.goToPageWithMostText()
+        val events = mutableListOf<String>()
+        onMain {
+            session.selection.listener = object : TextSelection.Listener {
+                override fun onChanged(selection: Selection?, hasNewText: Boolean, isFinal: Boolean) { events += "changed $isFinal" }
+                override fun onCleared() { events += "cleared" }
+            }
+            session.selection.selectWord(300, 400)
+        }
+        settle()
+        assertEquals(listOf("changed true"), events)
+        val word = session.selection.current!!.text!!
+        assertTrue(word, word.isNotBlank() && word.trim().split(Regex("\\s+")).size <= 2)
+        onMain {
+            session.selection.from.run { x = 100; y = 200 }
+            session.selection.to.run { x = 500; y = 600 }
+            session.selection.update(isWholeWords = true, isFinal = true)
+        }
+        settle()
+        val text = session.selection.current!!.text!!
+        assertTrue(text, ' ' in text.trim())
+        val bookmark = onMain { session.bookmarkOfSelection() }!!
+        assertEquals(text, bookmark.posText)
+        assertTrue(onMain { session.addBookmark(bookmark) })
+        onMain { session.selection.clear() }
+        settle()
+        assertNull(session.selection.current)
+        assertEquals("cleared", events.last())
+        session.end()
+        assertEquals(text, stored().run { (0 until bookmarkCount).map(::getBookmark) }.single { it.type == Bookmark.TYPE_COMMENT }.posText)
+    }
+
+    @Test
+    fun aSelectionAtTheEdgeScrollsTheBook() {
+        val session = session().open()
+        val page = session.goToPageWithMostText()
+        assertTrue(session.images.isPageMode)
+        onMain {
+            session.selection.begin()
+        }
+        settle()
+        assertTrue(session.selection.isBeginning)
+        onMain {
+            session.selection.from.run { x = 100; y = 300 }
+            session.selection.to.run { x = 500; y = 760 }
+            session.selection.update(isWholeWords = true, isFinal = true)
+        }
+        settle()
+        assertTrue(session.selection.isThere)
+        assertFalse(session.images.isPageMode)
+        onMain { session.selection.clear() }
+        settle()
+        settle()
+        assertTrue(session.images.isPageMode)
+        assertEquals(page, session.state.value.page)
+    }
+
+    @Test
+    fun search() {
+        val session = session().open()
+        val word = await { BackgroundThread.await { session.document.run { processCommand(ReaderCommand.DCMD_GO_PAGE_DONT_SAVE_HISTORY, 9); getPageText(200) } } }!!
+            .split(Regex("\\W+")).maxBy { it.length }
+        val found = await { BackgroundThread.await { session.document.findTextAll(word, false, 1000) } }!!
+        session.goToPage(1)
+        onMain { session.showSearchResult(found.last()) }
+        settle()
+        assertTrue(await { BackgroundThread.await { session.document.getPageText(100_000) } }!!.contains(word, ignoreCase = true))
+    }
+
+    @Test
+    fun theStyleOfOneBook() {
+        val session = session().open()
+        assertTrue(onMain { session.settingsOfBook() }.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, false))
+        onMain { session.toggleStylesOfBook() }
+        settle()
+        assertFalse(onMain { session.settingsOfBook() }.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, true))
+        session.end()
+        assertTrue(stored().isFlagSet(BookInfo.DONT_USE_DOCUMENT_STYLES_FLAG))
+        val again = session().open(books().single().id)
+        assertFalse(onMain { again.settingsOfBook() }.getBool(PropNames.Document.PROP_PER_DOC_EMBEDDED_STYLES, true))
+    }
+
+    @Test
+    fun editsWhileTheBookIsOpenAreKept() {
+        val session = session().open()
+        val before = stored()
+        val after = BookInfo(before).apply { title = "Another title" }
+        onMain { session.onBookEdited(before, after) }
+        onMain { session.onSeriesChanged(BookInfo(after).apply { series = "Series"; seriesNumber = 3 }) }
+        session.end()
+        assertEquals(listOf("Another title", "Series", "3"), stored().run { listOf(title, series, seriesNumber.toString()) })
+    }
+
+    @Test
+    fun aFileThatIsNoBook() {
+        place.folder.write("files/none.epub", ByteArray(500) { it.toByte() })
+        val session = session()
+        address = "stream:/files/none.epub"
+        assertTrue(runCatching { session.open() }.isFailure)
+        assertFalse(session.state.value.isOpen)
+        assertNull(session.state.value.progress)
+        assertNull(session.book)
+        address = "stream:/files/story.epub"
+        session.open()
+        assertTrue(session.state.value.isOpen)
+    }
+
+    @Test
+    fun nothingIsDrawnWhileAPageIsTurned() {
+        val session = session().open()
+        val page = session.images.current
+        screen.isTurning = true
+        val shown = screen.shown
+        onMain { session.redraw() }
+        settle()
+        assertEquals(shown, screen.shown)
+        assertFalse(page!!.isReleased)
+        screen.isTurning = false
+        onMain { session.draw() }
+        settle()
+        assertNotEquals(shown, screen.shown)
+    }
+
+    @Test
+    fun allMemoryIsGivenBack() {
+        val session = session().open()
+        for (page in 2..8) session.goToPage(page)
+        session.end()
+        onMain { session.dispose() }
+        settle()
+        assertEquals(allocated, released)
+        sessions.clear()
+    }
+}

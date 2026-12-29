@@ -22,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.runBlocking
+import org.eu.nl.syu.yareader.core.AppResources
 import org.eu.nl.syu.yareader.core.AssetFiles
 import org.eu.nl.syu.yareader.core.AssetResources
 import org.eu.nl.syu.yareader.core.BackgroundThread
@@ -37,6 +38,7 @@ object TestEngine {
     private val books = File(context.filesDir, "testbooks").apply { mkdirs() }
 
     val allocator: PixelAllocator = BitmapAllocator()
+    val resources: AppResources = AssetResources(context)
 
     fun pixels(picture: PixelTarget): ByteArray =
         ByteArray(picture.bitmap.byteCount).also { picture.bitmap.copyPixelsToBuffer(ByteBuffer.wrap(it)) }
@@ -69,7 +71,6 @@ object TestEngine {
 
     /** A class with a name, as in the app: Android's checks refuse calls from C++ to generated ones. */
     open class Callback : DocViewCallback {
-        private val resources = AssetResources(context)
         override fun onLoadFileStart(filename: String?) = Unit
         override fun onLoadFileFormatDetected(fileFormat: DocumentFormat?) =
             fileFormat?.let { resources.read("css/${it.cssName}")?.decodeToString() }

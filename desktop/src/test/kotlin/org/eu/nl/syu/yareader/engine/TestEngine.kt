@@ -21,6 +21,7 @@ package org.eu.nl.syu.yareader.engine
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
+import org.eu.nl.syu.yareader.core.AppResources
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.image.BufferTarget
@@ -57,6 +58,7 @@ object TestEngine {
         return runBlocking { BackgroundThread.await(block) }
     }
 
+    val resources: AppResources = files
     val allocator: PixelAllocator = BufferTarget.ALLOCATOR
 
     fun pixels(picture: PixelTarget): ByteArray =
