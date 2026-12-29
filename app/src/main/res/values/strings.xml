@@ -332,9 +332,9 @@
     <string name="_55_min">55 minutes</string>
     <string name="_60_min">60 minutes</string>
     <string name="book_cover">Book cover</string>
-    <string name="unspecified">Unspecified</string>
-    <string name="in_reading">In reading</string>
-    <string name="finished_reading">Finished reading</string>
+    <string name="unspecified">None</string>
+    <string name="in_reading">Reading</string>
+    <string name="finished_reading">Finished</string>
     <string name="planned">Planned</string>
     <string name="title_dialog_bookinfo">Book Information</string>
     <string name="open">Open</string>
@@ -1042,7 +1042,7 @@
     <string name="series_change_failed">The series could not be changed</string>
 
     <!-- Settings -->
-    <string name="settings_search_hint">Search the settings</string>
+    <string name="settings_search_hint">Search settings</string>
     <string name="settings_general_summary">Library, reading and what opens at the start</string>
     <string name="settings_appearance_summary">Theme, colors, animations and language</string>
     <string name="settings_rendering_summary">Pages, footnotes and fonts</string>
@@ -1087,7 +1087,7 @@
     <string name="filter_encryption">Encryption</string>
     <string name="filter_encrypted">Encrypted</string>
     <string name="filter_not_encrypted">Not encrypted</string>
-    <string name="filter_show_books">Show the books</string>
+    <string name="filter_show_books">Show books</string>
     <string name="filter_only_my_genres">Only genres of my books</string>
 
     <!-- Editing, bookmarks, selected text, browsing -->
@@ -1209,7 +1209,7 @@
     <string name="device_sync_summary">Go on reading on another device</string>
     <string name="device_sync_description">Syncs your progress, bookmarks, notes, ratings, and reading time. If two devices don\'t match, you pick which one to keep.</string>
     <string name="device_sync_switch">Sync with my other devices</string>
-    <string name="device_sync_switch_summary">Moves books saved inside the app to your book folder, so all your devices get them</string>
+    <string name="device_sync_switch_summary">Books saved inside the app move to your book folder</string>
     <string name="device_sync_needs_folder">This is where your books and what you have read are shared from</string>
     <string name="device_sync_this_device">This device</string>
     <string name="device_sync_name">Name of this device</string>
@@ -1222,15 +1222,19 @@
     <string name="device_sync_remove_text">Shared data stays on your other devices. If that device still syncs, it will show up here again.</string>
     <string name="device_sync_remove">Remove</string>
     <string name="direct_add">Connect a device</string>
-    <string name="direct_add_another">Connect another device</string>
+    <string name="direct_add_another">Add device</string>
     <string name="device_sync_now">Sync now</string>
     <string name="device_sync_running">Working…</string>
-    <string name="device_sync_last_run">Last looked: %s</string>
+    <string name="device_sync_last_run">Last checked: %s</string>
     <string name="device_sync_options">Options</string>
-    <string name="device_sync_same">All the same</string>
+    <string name="device_sync_same">Up to date</string>
     <plurals name="device_sync_same_books">
-        <item quantity="one">%d book, with its page and notes</item>
-        <item quantity="other">%d books, with their pages and notes</item>
+        <item quantity="one">%d book on both</item>
+        <item quantity="other">%d books on both</item>
+    </plurals>
+    <plurals name="device_sync_same_books_all">
+        <item quantity="one">%d book on all devices</item>
+        <item quantity="other">%d books on all devices</item>
     </plurals>
     <plurals name="device_sync_books_both">
         <item quantity="one">%d book is on both.</item>
@@ -1238,26 +1242,31 @@
     </plurals>
     <string name="device_sync_books_here">Only here: %d.</string>
     <string name="device_sync_books_there">Only there: %d.</string>
-    <string name="device_sync_decide">Choose what is right</string>
-    <string name="device_sync_behind">Not the latest yet: %s</string>
-    <string name="device_sync_behind_direct">It gets the rest as soon as Ruina is open on both.</string>
-    <string name="device_sync_behind_syncthing">It gets the rest as soon as Syncthing has carried it and Ruina is open there.</string>
-    <string name="device_sync_has_same">It has the same as this device.</string>
-    <string name="device_sync_has_not_latest">It doesn\'t have the latest from this device yet.</string>
+    <string name="device_sync_decide">Choose</string>
+    <plurals name="device_sync_behind">
+        <item quantity="one">%2$s is behind</item>
+        <item quantity="other">%1$d devices are behind</item>
+    </plurals>
+    <string name="device_sync_behind_direct">Open Ruina there too and it catches up</string>
+    <string name="device_sync_behind_syncthing">It catches up once Syncthing is done and Ruina is open there</string>
+    <string name="device_sync_has_same">Up to date</string>
+    <string name="device_sync_has_not_latest">Doesn\'t have the latest from this device yet</string>
+    <string name="device_sync_has_other">Some books don\'t match</string>
     <string name="device_sync_by_syncthing">Through Syncthing</string>
     <string name="device_sync_by_other">Through another device</string>
     <string name="device_sync_by_other_long">Not connected with this device, but with one of your others, which passes everything on</string>
-    <string name="device_sync_behind_other">It gets the rest when it next meets one of your other devices.</string>
+    <string name="device_sync_behind_other">It catches up when it next meets one of your other devices</string>
     <string name="device_sync_by_syncthing_long">Connected through Syncthing, or another app that shares the book folder</string>
     <string name="direct_switch">Connect directly</string>
     <string name="direct_switch_summary">While Ruina is open, and for a few minutes after that</string>
-    <string name="direct_only_nearby">Only in the same network</string>
-    <string name="direct_only_nearby_summary">No server is used, so your devices only find each other at home</string>
-    <string name="direct_link_away">Last seen: %s</string>
+    <string name="direct_only_nearby">Same Wi-Fi only</string>
+    <string name="direct_only_nearby_summary">Your devices won\'t find each other when you\'re out</string>
+    <string name="direct_section">Direct connection</string>
+    <string name="direct_link_away">Last seen %s</string>
     <string name="direct_link_never">Not connected yet</string>
     <string name="direct_link_connecting">Looking for it…</string>
-    <string name="direct_link_direct">Connected now</string>
-    <string name="direct_link_relayed">Connected now, with the help of a server that can\'t read anything</string>
+    <string name="direct_link_direct">Connected</string>
+    <string name="direct_link_relayed">Connected through a server, which can\'t read anything</string>
     <string name="direct_remove_text">These two devices won\'t find each other any more. What was already shared stays on both.</string>
 
     <!-- Connecting two devices with a code -->
@@ -1291,18 +1300,24 @@
     <string name="connect_no_network">The connection can\'t be started. Is this device online?</string>
     <string name="connect_again">Try again</string>
 
-    <string name="device_sync_setup">With Syncthing</string>
-    <string name="device_sync_setup_text">This also carries your books. An app that keeps a folder the same on several devices, such as Syncthing, does the work.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on the switch above on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>
+    <string name="device_sync_setup">Syncthing</string>
+    <string name="device_sync_setup_text">This also carries your books. An app that keeps a folder the same on several devices, such as Syncthing, does the work.\n\n1. Install that app on each device.\n2. Let it share this folder: %s\n3. Turn on \"Sync with my other devices\" on each device.\n\nShare only this folder, not the one around it: that one also holds the backups of this device.</string>
 
     <plurals name="sync_questions_waiting">
-        <item quantity="one">%d book needs your decision</item>
-        <item quantity="other">%d books need your decision</item>
+        <item quantity="one">%d book doesn\'t match</item>
+        <item quantity="other">%d books don\'t match</item>
     </plurals>
-    <string name="sync_questions_open">Your devices disagree about what is right</string>
-    <string name="sync_questions_title">Which one is right?</string>
-    <string name="sync_questions_description">These were changed on more than one device before the devices could talk to each other. The latest is already selected.</string>
-    <string name="sync_questions_none">All your devices agree.</string>
-    <string name="sync_questions_apply">Use the selected</string>
+    <string name="sync_questions_open">Your devices don\'t match</string>
+    <string name="sync_questions_title">Which one do you want to keep?</string>
+    <string name="sync_questions_description">You changed these on two devices while they were apart. The latest is already selected.</string>
+    <string name="sync_questions_none">Everything matches.</string>
+    <plurals name="sync_questions_apply">
+        <item quantity="one">Keep this one</item>
+        <item quantity="other">Keep these</item>
+    </plurals>
+    <string name="sync_difference">%1$s here, %2$s on %3$s</string>
+    <string name="sync_difference_pages">Page %1$s here, %2$s on %3$s</string>
+    <string name="sync_difference_other">Not the same on %s</string>
     <string name="sync_question_this_device">%s (this device)</string>
     <string name="sync_question_not_begun">Not begun</string>
     <string name="sync_question_last_read">Read: %s</string>

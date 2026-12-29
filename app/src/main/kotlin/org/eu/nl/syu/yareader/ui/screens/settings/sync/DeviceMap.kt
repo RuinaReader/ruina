@@ -39,7 +39,11 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,8 +92,11 @@ import kotlin.math.sin
 /** What two devices are to each other. */
 internal enum class Tie { Same, Behind, Disagree }
 
-/** @property note one short line below the name. */
-internal data class MappedDevice(val id: String, val name: String, val note: String, val isTablet: Boolean, val icon: AppIcon)
+/**
+ * @property note one short line below the name.
+ * @property isAway it can't be reached at the moment.
+ */
+internal data class MappedDevice(val id: String, val name: String, val note: String, val isTablet: Boolean, val icon: AppIcon, val isAway: Boolean = false)
 
 /**
  * The user's devices and how they stand to each other. Two are next to each other, three in a triangle, more in a circle.
@@ -130,8 +137,8 @@ private val GAP = 16.dp
 private val MappedDevice.size get() = if (isTablet) DpSize(66.dp, 84.dp) else DpSize(46.dp, 78.dp)
 
 private fun heightFor(count: Int): Dp = when {
-    count <= 2 -> 168.dp
-    count == 3 -> 288.dp
+    count <= 2 -> 156.dp
+    count == 3 -> 296.dp
     else -> 380.dp
 }
 
@@ -139,8 +146,8 @@ private fun placesFor(count: Int, width: Dp, whole: Dp): List<DpOffset> {
     val middle = whole / 2
     val half = (width - TEXT) / 2
     return when (count) {
-        1 -> listOf(DpOffset(middle, 56.dp))
-        2 -> listOf(DpOffset(middle - half, 56.dp), DpOffset(middle + half, 56.dp))
+        1 -> listOf(DpOffset(middle, 46.dp))
+        2 -> listOf(DpOffset(middle - half, 46.dp), DpOffset(middle + half, 46.dp))
         3 -> listOf(DpOffset(middle, 48.dp), DpOffset(middle - half, 198.dp), DpOffset(middle + half, 198.dp))
         else -> List(count) { i ->
             val angle = -PI / 2 + 2 * PI * i / count
@@ -170,20 +177,14 @@ private fun DrawScope.drawTie(from: Offset, one: MappedDevice, to: Offset, other
         Tie.Same -> drawLine(color, start, end, width, StrokeCap.Round)
         Tie.Behind -> drawLine(color, start, end, width, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(.1f, 7.dp.toPx())))
         Tie.Disagree -> {
-            val gap = 17.dp.toPx()
             val along = (to - from) / length
             val across = Offset(-along.y, along.x)
-            // The two ends have come apart, and what was between them lies around as crumbs
+            // Cut through: two short strokes with nothing between them
             for ((edge, side) in listOf(start to -1f, end to 1f)) {
-                val torn = at(middle + side * gap)
-                val bend = at(middle + side * (gap + 9.dp.toPx()))
-                drawLine(broken, edge, bend, width * 1.5f, StrokeCap.Round)
-                drawLine(broken, bend, torn + across * (side * 6.dp.toPx()), width * 1.5f, StrokeCap.Round)
-            }
-            for ((x, y, turn) in listOf(Triple(-8f, 5f, 12f), Triple(0f, -2f, 40f), Triple(8f, -6f, 68f))) {
-                val at = at(middle + x.dp.toPx()) + across * y.dp.toPx()
-                val side = 5.dp.toPx()
-                rotate(turn, at) { drawRect(broken, at - Offset(side / 2, side / 2), Size(side, side)) }
+                drawLine(broken, edge, at(middle + side * 9.dp.toPx()), width * 1.3f, StrokeCap.Round)
+                val stroke = at(middle + side * 3.5.dp.toPx())
+                val lean = along * 2.5.dp.toPx() + across * 7.dp.toPx()
+                drawLine(broken, stroke - lean, stroke + lean, width * 1.3f, StrokeCap.Round)
             }
         }
     }
@@ -198,12 +199,22 @@ private fun DeviceShape(device: MappedDevice, modifier: Modifier) {
                 .size(device.size)
                 .clip(shape)
                 .background(colorResource(device.icon.background))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .6f), shape),
             contentAlignment = Alignment.Center
         ) {
             // The drawing has the empty edge of an icon around it
             Image(painterResource(device.icon.mark), contentDescription = null, modifier = Modifier.requiredSize(if (device.isTablet) 86.dp else 60.dp))
         }
+        if (device.isAway) Icon(
+            Icons.Outlined.LinkOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .offset(device.size.width / 2 - 2.dp, device.size.height / 2 - 4.dp)
+                .size(28.dp)
+                .background(MaterialTheme.colorScheme.background, CircleShape)
+                .padding(3.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
+                .padding(4.dp)
+        )
     }
 }
 

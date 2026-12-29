@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -40,6 +41,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.FilledIconButton
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import org.eu.nl.syu.yareader.R
 import org.eu.nl.syu.yareader.ui.components.statusBarPaddingIfHidden
 import org.eu.nl.syu.yareader.ui.screens.library.Endpaper
@@ -77,6 +80,7 @@ private val CHAPTER_WIDTH = 680.dp
  *
  * @param marble the colours of the paper: those of a book, on a screen that is about it.
  * @param bar stays at the bottom, for the buttons that end what is done here.
+ * @param isTitleOnMarble puts the title beside the way back, for a screen that begins with a picture.
  */
 @Composable
 internal fun ChapterScreen(
@@ -89,6 +93,7 @@ internal fun ChapterScreen(
     seed: Float = 2f,
     state: LazyListState = rememberLazyListState(),
     bar: (@Composable () -> Unit)? = null,
+    isTitleOnMarble: Boolean = false,
     content: LazyListScope.() -> Unit
 ) {
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
@@ -100,7 +105,10 @@ internal fun ChapterScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = side, end = side, bottom = bottom + 32.dp)
             ) {
-                item(contentType = "title") { ChapterTitle(title, subtitle, side, marble, seed) }
+                item(contentType = "title") {
+                    if (isTitleOnMarble) TitleOnMarble(title, side, marble, seed, Modifier.statusBarPaddingIfHidden(showIncognitoStrip))
+                    else ChapterTitle(title, subtitle, side, marble, seed)
+                }
                 content()
             }
             if (!showIncognitoStrip) StatusBarGround { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
@@ -137,6 +145,31 @@ private fun ChapterTitle(title: String, subtitle: String?, side: Dp, marble: Int
                 modifier = Modifier.padding(start = CHAPTER_MARGIN, end = CHAPTER_MARGIN, top = 6.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun TitleOnMarble(title: String, side: Dp, marble: IntArray?, seed: Float, modifier: Modifier) {
+    Box(Modifier.fillPast(side)) {
+        Endpaper(marble, seed, modifier = Modifier.fillMaxWidth().height(118.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()))
+        // As high as the way back, and as far from it as that is from the edge
+        Box(
+            modifier
+                .padding(start = 68.dp, end = 12.dp, top = 8.dp)
+                .heightIn(min = 48.dp)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = .9f), CircleShape)
+                .padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
     }

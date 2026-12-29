@@ -20,8 +20,12 @@ package org.eu.nl.syu.yareader.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,23 +68,40 @@ internal fun ChoiceBlock(vararg choices: Choice, modifier: Modifier = Modifier, 
         choices.forEachIndexed { index, choice ->
             val top = if (index == 0 && head == null) OUTER else INNER
             val bottom = if (index == choices.lastIndex) OUTER else INNER
-            Button(
-                onClick = choice.onClick,
-                enabled = choice.isEnabled,
-                shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
-                colors = ButtonDefaults.buttonColors(containerColor = choice.color, contentColor = choice.textColor),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            ) {
-                if (choice.icon != null) Icon(choice.icon, contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(20.dp))
-                Text(
-                    text = choice.label,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
-            }
+            Segment(choice, RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom), Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** The same, but next to each other: for two or three short ones. */
+@Composable
+internal fun ChoiceLine(vararg choices: Choice, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        choices.forEachIndexed { index, choice ->
+            val start = if (index == 0) OUTER else INNER
+            val end = if (index == choices.lastIndex) OUTER else INNER
+            Segment(choice, RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end), Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun Segment(choice: Choice, shape: Shape, modifier: Modifier) {
+    Button(
+        onClick = choice.onClick,
+        enabled = choice.isEnabled,
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = choice.color, contentColor = choice.textColor),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier.heightIn(min = 56.dp)
+    ) {
+        if (choice.icon != null) Icon(choice.icon, contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(20.dp))
+        Text(
+            text = choice.label,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
