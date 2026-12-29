@@ -88,14 +88,16 @@ class DesktopServices(
     // Extensions come later
     override val extensions = AppExtensions.None
 
-    override fun savePicture(data: ByteArray, folder: String, name: String): Boolean? {
-        val library = libraryFolder() ?: return null
-        return try {
-            PlainFolder(library).create("images/$folder", name, data.inputStream(), data.size.toLong())
-            true
-        } catch (e: IOException) {
-            log.error("cannot save the picture '$name'", e)
-            false
+    override fun savePictures(folder: String, pictures: List<Pair<String, ByteArray>>): Int? {
+        val library = PlainFolder(libraryFolder() ?: return null)
+        return pictures.count { (name, data) ->
+            try {
+                library.create("images/$folder", name, data.inputStream(), data.size.toLong())
+                true
+            } catch (e: IOException) {
+                log.error("cannot save the picture '$name'", e)
+                false
+            }
         }
     }
 

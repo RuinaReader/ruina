@@ -102,7 +102,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.eu.nl.syu.yareader.image.ImageNames
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.yareader.core.AndroidUtils
 import org.eu.nl.syu.yareader.core.AssetFiles
@@ -124,7 +123,6 @@ import org.eu.nl.syu.yareader.dictionary.definitionSearchUrl
 import org.eu.nl.syu.yareader.dictionary.normalizeDefinitionQuery
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.image.BookCovers
-import org.eu.nl.syu.yareader.image.ImageExporter
 import org.eu.nl.syu.yareader.image.engineFolders
 import org.eu.nl.syu.yareader.library.FileState
 import org.eu.nl.syu.yareader.library.bookStorage
@@ -1239,58 +1237,9 @@ open class LibraryActivity : AppCompatActivity() {
                     onExtensionAction = { button ->
                         button.run(book = mRouteReaderView?.getBookInfoAtCurrentPage())
                     },
-                    onSaveAllImages = {
-                        val readerView = mRouteReaderView ?: return@ReaderScreen
-                        val bookInfo = readerView.getBookInfo()
-                        val bookTitle = bookInfo?.title
-                        val bookId = bookInfo?.id
-                        val subfolder = ImageNames.bookSubfolderName(bookTitle, bookId)
-                        val appPrefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-                        val syncDirUriString = appPrefs.getString(PropNames.App.SYNC_DIR, "") ?: ""
-                        if (syncDirUriString.isEmpty()) {
-                            Toast.makeText(this@LibraryActivity, textOf(Res.string.sync_dir_not_set), Toast.LENGTH_SHORT).show()
-                            return@ReaderScreen
-                        }
-
-                        readerViewModel.showProgress(
-                            textOf(Res.string.saving_images),
-                            0,
-                            isIndeterminate = true
-                        )
-
-                        BackgroundThread.postBackground {
-                            try {
-                                val images = readerView.engineDocument.getDocumentImages()
-                                if (images.isNullOrEmpty()) {
-                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                        readerViewModel.hideProgress()
-                                        Toast.makeText(this@LibraryActivity, textOf(Res.string.no_images_found), Toast.LENGTH_SHORT).show()
-                                    }
-                                    return@postBackground
-                                }
-
-                                val syncDirUri = Uri.parse(syncDirUriString)
-                                val exporter = ImageExporter(this@LibraryActivity)
-                                val exported = exporter.exportAllImagesToSyncDir(syncDirUri, images.toList(), subfolder)
-
-                                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                    readerViewModel.hideProgress()
-                                    if (exported.isNotEmpty()) {
-                                        Toast.makeText(this@LibraryActivity, textOf(Res.string.images_saved_successfully, exported.size), Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(this@LibraryActivity, textOf(Res.string.failed_to_save_images), Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            } catch (e: Throwable) {
-                                // All images are in memory at once, a big comic may not fit
-                                if (e !is Exception && e !is OutOfMemoryError) throw e
-                                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                    readerViewModel.hideProgress()
-                                    Toast.makeText(this@LibraryActivity, textOf(Res.string.failed_to_save_images), Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    },
+                    onSaveAllImages = { mRouteReaderView?.panels?.saveAllPictures() },
+                    onSavePicture = { mRouteReaderView?.panels?.savePicture(it) },
+                    onPictureClosed = { mRouteReaderView?.drawAgain() },
                     onApplyStyleProps = ::applyTextSettings,
                     onLeft = {
                         detachReaderRouteNativeHost()

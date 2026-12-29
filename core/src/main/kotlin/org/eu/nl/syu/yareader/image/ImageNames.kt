@@ -40,7 +40,8 @@ object ImageNames {
     fun generateFileName(refName: String, index: Int): String {
         if (refName.isNotBlank()) {
             // Extract the base name from path-like refs (e.g., "OEBPS/images/cover.png" -> "cover.png")
-            val baseName = refName.substringAfterLast('/').substringAfterLast('\\')
+            // In FB2 it is the name of a part of the file, "#cover.png"
+            val baseName = refName.substringAfterLast('/').substringAfterLast('\\').substringAfterLast('#')
             if (baseName.isNotBlank() && baseName.contains('.')) {
                 return baseName
             }

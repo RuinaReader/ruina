@@ -25,7 +25,7 @@ import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.reader.BookmarkEditActionsListener
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.ui.screens.reader.ImageViewerControlsState
+import org.eu.nl.syu.yareader.ui.screens.reader.OpenPicture
 import org.eu.nl.syu.yareader.ui.screens.reader.ProgressState
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
 import org.eu.nl.syu.yareader.ui.screens.loading.LoadingUiState
@@ -298,32 +298,8 @@ class ReaderViewModel : ViewModel() {
 
     // ── Image viewer ──
 
-    val imageViewerControlsState = mutableStateOf<ImageViewerControlsState?>(null)
-
-    /** Closes the picture that covers the page, null while there is none. Its controls hide themselves, the picture stays. */
-    val closeImageViewer = mutableStateOf<(() -> Unit)?>(null)
-
-    fun showImageViewerControls(
-        onZoomIn: () -> Unit,
-        onZoom100: () -> Unit,
-        onZoomFit: () -> Unit,
-        onZoomOut: () -> Unit,
-        onSave: () -> Unit,
-        onClose: () -> Unit
-    ) {
-        imageViewerControlsState.value = ImageViewerControlsState(
-            onZoomIn = onZoomIn,
-            onZoom100 = onZoom100,
-            onZoomFit = onZoomFit,
-            onZoomOut = onZoomOut,
-            onSave = onSave,
-            onClose = onClose
-        )
-    }
-
-    fun hideImageViewerControls() {
-        imageViewerControlsState.value = null
-    }
+    /** The picture of the book that covers the page, null while there is none. */
+    val openPicture = mutableStateOf<OpenPicture?>(null)
 
     // ── Bookmarks state ──
 
@@ -464,8 +440,7 @@ class ReaderViewModel : ViewModel() {
         showProgressJob?.cancel()
         progressVisible.value = false
         progressState.value = ProgressState()
-        imageViewerControlsState.value = null
-        closeImageViewer.value = null
+        openPicture.value = null
         selectionCallbacks.value = null
         readerBookmarks.value = emptyList()
         bookmarkEditRequest.value = null

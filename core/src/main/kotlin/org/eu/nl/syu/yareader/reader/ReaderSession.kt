@@ -641,7 +641,7 @@ class ReaderSession(
         if (isOpen) savePlaceSoon()
         val id = synchronized(images) { ++lastDraw }
         onEngine({
-            if (!surface.drawInstead() && id == lastDraw) surface.unlessTurning(::drawPage)
+            if (id == lastDraw) surface.unlessTurning(::drawPage)
         }, onDrawn)
     }
 

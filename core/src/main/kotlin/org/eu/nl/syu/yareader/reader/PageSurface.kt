@@ -43,9 +43,6 @@ interface PageSurface {
     /** The page that is turned to is not the right one any more. On the thread of the engine. */
     fun stopTurning()
 
-    /** If something covers the whole page, such as a picture of the book, draws that. On the thread of the engine. */
-    fun drawInstead(): Boolean = false
-
     /** Shows the current page of [images], which was just drawn. On the thread of the engine. */
     fun show(images: PageImages)
 }

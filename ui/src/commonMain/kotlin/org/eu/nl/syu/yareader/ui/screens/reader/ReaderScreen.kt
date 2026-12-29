@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -264,6 +265,8 @@ fun ReaderScreen(
     onRequestStyleSnapshot: () -> Pair<SRProperties, String>? = { null },
     onRequestTapZoneActionNames: () -> List<String> = { emptyList() },
     onSaveAllImages: () -> Unit = {},
+    onSavePicture: (ImageBitmap) -> Unit = {},
+    onPictureClosed: () -> Unit = {},
     onSelectTocPage: (Int) -> Unit = {},
     onGoPrevChapter: () -> Unit = {},
     onGoNextChapter: () -> Unit = {},
@@ -320,7 +323,7 @@ fun ReaderScreen(
     var bookmarkOverlayOffset by remember { mutableStateOf(IntOffset(0, 120)) }
     var showExitConfirm by remember { mutableStateOf(false) }
     val definitionHistoryViewModel: SearchViewModel = viewModel { SearchViewModel() }
-    val imageViewerControlsState = readerViewModel.imageViewerControlsState.value
+    var openPicture by readerViewModel.openPicture
     val bookLoadingState = readerViewModel.bookLoadingState.value
 
     log.debug("ReaderScreen: entered with route=${route.filePath}")
@@ -438,7 +441,7 @@ fun ReaderScreen(
     // Back navigation: close top-most reader overlay first; route pop is handled by NavHost.
     BackHandler(enabled = isBackHandlerEnabled && (
         showExitConfirm ||
-            readerViewModel.closeImageViewer.value != null ||
+            openPicture != null ||
             readerViewModel.focusedBookmark.value != null ||
             showReaderBookmarkEdit ||
             showReaderSearch ||
@@ -454,7 +457,7 @@ fun ReaderScreen(
     )) {
         when {
             showExitConfirm -> showExitConfirm = false
-            readerViewModel.closeImageViewer.value != null -> readerViewModel.closeImageViewer.value?.invoke()
+            openPicture != null -> openPicture = null
             readerViewModel.focusedBookmark.value != null -> {
                 bookmarkOverlayExpanded = true
                 readerViewModel.clearFocusedBookmark()
@@ -1002,8 +1005,9 @@ fun ReaderScreen(
                 )
             }
 
-            if (imageViewerControlsState != null) {
-                ReaderImageViewerSheet(state = imageViewerControlsState)
+            openPicture?.let { open ->
+                PictureView(open, onSave = { onSavePicture(open.picture) }, onClose = { openPicture = null })
+                DisposableEffect(open) { onDispose(onPictureClosed) }
             }
 
             val arrival by DeviceSync.current.arrival.collectAsState()

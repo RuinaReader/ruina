@@ -93,12 +93,13 @@ interface AppServices {
     fun forget(books: Collection<BookInfo>)
 
     /**
-     * Keeps a picture where the user finds it, in the folder of the library. Takes a moment.
+     * Keeps pictures where the user finds them, in the folder of the library. Takes a while.
      *
      * @param folder for the pictures of one book.
-     * @return false if it can't be written there, null if the user hasn't chosen such a folder.
+     * @param pictures the names of the files, and what is in them. A name that is taken is changed a little.
+     * @return how many could be written there, null if the user hasn't chosen such a folder.
      */
-    fun savePicture(data: ByteArray, folder: String, name: String): Boolean?
+    fun savePictures(folder: String, pictures: List<Pair<String, ByteArray>>): Int?
 
     /** Says something in passing, over whatever is on the screen. Can be called from any thread. */
     fun showMessage(text: String)

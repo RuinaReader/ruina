@@ -48,12 +48,13 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowInsets
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.Insets
 import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.graphics.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.eu.nl.syu.yareader.core.AssetResources
-import org.eu.nl.syu.yareader.helpers.OnCloseListener
 import org.eu.nl.syu.genrescollection.GenresCollection
 import org.eu.nl.syu.mygesturedetector.MyGestureDetector
 import org.eu.nl.syu.yareader.animation.AbstractAnimation
@@ -88,7 +89,6 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.LibraryDatabase
-import org.eu.nl.syu.yareader.reader.helpers.ImageViewer
 import org.eu.nl.syu.yareader.reader.helpers.ReaderTtsBridge
 import org.eu.nl.syu.yareader.reader.helpers.ReaderTtsLifecycle
 import org.eu.nl.syu.yareader.tts.OnTTSCreatedListener
@@ -97,6 +97,7 @@ import org.eu.nl.syu.yareader.tts.TTSControlBinder
 import org.eu.nl.syu.yareader.tts.TTSControlService
 import org.eu.nl.syu.yareader.tts.TTSControlServiceAccessor
 import org.eu.nl.syu.yareader.ui.resources.*
+import org.eu.nl.syu.yareader.ui.screens.reader.OpenPicture
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderPanels
 import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
 import org.eu.nl.syu.yareader.ui.screens.settings.nameResId
@@ -113,6 +114,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @SuppressLint("ViewConstructor")
 class ReaderView(
@@ -174,7 +176,6 @@ class ReaderView(
     @Volatile
     private var mCurrentAnimation: AbstractAnimation? = null
     private val mAnimationLocker = Any()
-    private var mImageViewer: ImageViewer? = null
 
     private val mReaderTtsLifecycle = ReaderTtsLifecycle(context)
     private val mReaderTtsBridge = ReaderTtsBridge(
@@ -940,7 +941,7 @@ class ReaderView(
                 override fun done() {
                     var completed = false
                     if (null != mmmImage) {
-                        startImageViewer(mmmImage!!)
+                        showPicture(mmmImage!!)
                         completed = true
                     } else if (null != mmmBookmark) {
                         panels?.editFound(mmmBookmark!!)
@@ -1040,7 +1041,7 @@ class ReaderView(
         onAnotherBook: () -> Unit = {},
         onDone: () -> Unit = {},
         onFailed: (Exception) -> Unit = {}
-    ) = session.load(address, bookId, onAnotherBook, onDone, onFailed)
+    ) = session.load(address, bookId, onAnotherBook = onAnotherBook, onDone = onDone, onFailed = onFailed)
 
     private fun showProgress(progress: ReaderProgress?) {
         if (progress == null) {
@@ -1117,28 +1118,34 @@ class ReaderView(
         mBrightnessIndicatorHandle.postDelayed(mBrightnessHideRunnable, BRIGHTNESS_SHOW_TIME)
     }
 
-    private fun startImageViewer(image: Bitmap) {
-        mImageViewer?.close()
+    private fun showPicture(picture: Bitmap) {
         // Pages can be drawn again, and both together may need a lot of memory
         session.images.clear()
-        mImageViewer = ImageViewer(this, image, session.book?.title, session.book?.id).apply {
-            onCloseListener = object : OnCloseListener {
-                override fun onClose() {
-                    mImageViewer = null
-                    readerViewModel?.closeImageViewer?.value = null
-                    session.draw()
-                }
-            }
-        }
-        readerViewModel?.closeImageViewer?.value = { closeImageViewer() }
-        session.draw()
+        // Android can't draw larger ones
+        val factor = sqrt(MAX_PICTURE_BYTES / picture.byteCount.toFloat())
+        val shown = if (factor >= 1f) picture else picture.scale((picture.width * factor).toInt(), (picture.height * factor).toInt())
+        readerViewModel?.openPicture?.value = OpenPicture(shown.asImageBitmap())
     }
 
-    private fun closeImageViewer() {
-        if (null != mImageViewer) {
-            mImageViewer?.close()
-            mImageViewer = null
+    private val openPicture get() = readerViewModel?.openPicture?.value
+
+    private fun closePicture() {
+        readerViewModel?.openPicture?.value = null
+    }
+
+    /** The page has the keys also while there is a picture on top of it. */
+    private fun useKey(picture: OpenPicture, keyCode: Int): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> picture.zoomIn()
+            KeyEvent.KEYCODE_VOLUME_DOWN -> picture.zoomOut()
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENDCALL -> closePicture()
+            KeyEvent.KEYCODE_DPAD_LEFT -> picture.look(-1, 0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> picture.look(1, 0)
+            KeyEvent.KEYCODE_DPAD_UP -> picture.look(0, -1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> picture.look(0, 1)
+            else -> return false
         }
+        return true
     }
 
     private fun setup() {
@@ -1191,12 +1198,6 @@ class ReaderView(
 
         override fun stopTurning() {
             dropPageTurn()
-        }
-
-        override fun drawInstead(): Boolean {
-            val viewer = mImageViewer ?: return false
-            drawOnSurfaceUsingCallback(viewer::draw)
-            return true
         }
 
         override fun show(images: PageImages) {
@@ -1682,7 +1683,7 @@ class ReaderView(
     fun close() {
         BackgroundThread.ensureGUI()
         if (session.isOpen)
-            closeImageViewer()
+            closePicture()
         session.close { mAnimationThread.stopAnimation() }
     }
 
@@ -1767,7 +1768,6 @@ class ReaderView(
         true
     }
 
-    /** Draws the page, or the picture that is on top of it. */
     internal fun drawAgain() = session.draw()
 
     private fun drawOnSurface() = drawOnSurfaceUsingCallback(::drawPage)
@@ -1845,8 +1845,8 @@ class ReaderView(
      * @return true if the back event was processed, false otherwise.
      */
     fun onBackPressed(): Boolean {
-        if (null != mImageViewer) {
-            closeImageViewer()
+        if (openPicture != null) {
+            closePicture()
             return true
         }
         if (mTTSIsActive) {
@@ -2016,7 +2016,6 @@ class ReaderView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (mIsTouchScreenLocked)
             return true
-        mImageViewer?.let { return it.onTouchEvent(event) }
         return mGestureDetector.onTouchEvent(event)
     }
 
@@ -2038,7 +2037,7 @@ class ReaderView(
             // Just skip this; the Compose back handler resolves reader navigation.
             return super.onKeyUp(keyCode, event)
         }
-        mImageViewer?.let { return it.onKeyDown(keyCode, event) }
+        openPicture?.let { return useKey(it, keyCode) }
         if (haveAnyOpenPopups)
             return false
         if (isVolumeKey(keyCode) && !mAllowVolumeKeys)
@@ -2063,7 +2062,7 @@ class ReaderView(
             // Just skip this; the Compose back handler resolves reader navigation.
             return super.onKeyUp(keyCode, event)
         }
-        mImageViewer?.let { return it.onKeyUp(keyCode, event) }
+        if (openPicture != null) return false
         if (haveAnyOpenPopups)
             return false
         if (isVolumeKey(keyCode) && !mAllowVolumeKeys)
@@ -2091,7 +2090,7 @@ class ReaderView(
     override fun onKeyLongPress(keyCode: Int, event: KeyEvent?): Boolean {
         if (null == event)
             return false
-        mImageViewer?.let { return false }
+        if (openPicture != null) return false
         if (haveAnyOpenPopups)
             return false
         if (isVolumeKey(keyCode) && !mAllowVolumeKeys)
@@ -2678,6 +2677,9 @@ class ReaderView(
     }
 
     companion object {
+        /** More than this in one picture is an error of Android. */
+        private const val MAX_PICTURE_BYTES = 96 * 1024 * 1024
+
         private val log = SRLog.create("creview")
         /** How long a page takes to turn, in milliseconds. */
         private const val TURN_TIME = 300f

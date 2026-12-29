@@ -22,119 +22,52 @@ import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
-import org.eu.nl.syu.yareader.models.DocumentImage
+import org.eu.nl.syu.yareader.core.SRLog
 
-/**
- * Exports document images to the app's sync directory using SAF.
- */
+/** Writes pictures of books to the folder that the user has chosen for the library. */
 class ImageExporter(private val context: Context) {
 
     /**
-     * Export a single image's raw data to the sync directory.
-     *
-     * @param syncDirUri the URI of the sync directory
-     * @param imageData raw image bytes
-     * @param fileName desired file name (will be sanitized)
-     * @param bookSubfolder optional subfolder name under images/ (e.g. from [bookSubfolderName])
-     * @return URI of the created file, or null on failure
+     * @param library as the user has chosen it
+     * @param folder below that for pictures
+     * @param pictures the names of the files, and what is in them
+     * @return how many were written
      */
-    fun exportImageToSyncDir(syncDirUri: Uri, imageData: ByteArray, fileName: String, bookSubfolder: String? = null): Uri? {
-        val root = DocumentFile.fromTreeUri(context, syncDirUri) ?: return null
-        val imagesDir = root.findFile(IMAGES_DIR_NAME)
-            ?: root.createDirectory(IMAGES_DIR_NAME)
-            ?: return null
+    fun save(library: Uri, folder: String, pictures: List<Pair<String, ByteArray>>): Int {
+        val root = DocumentFile.fromTreeUri(context, library) ?: return 0
+        val all = root.folder(IMAGES_DIR_NAME) ?: return 0
+        val target = all.folder(folder) ?: all
+        return pictures.count { (name, data) -> save(target, name, data) }
+    }
 
-        val targetDir = if (!bookSubfolder.isNullOrBlank()) {
-            val sanitizedSubfolder = ImageNames.sanitizeFileName(bookSubfolder)
-            imagesDir.findFile(sanitizedSubfolder)
-                ?: imagesDir.createDirectory(sanitizedSubfolder)
-                ?: imagesDir
-        } else {
-            imagesDir
-        }
+    private fun DocumentFile.folder(name: String) = findFile(name) ?: createDirectory(name)
 
-        val sanitized = ImageNames.sanitizeFileName(fileName)
-        val mimeType = guessMimeType(sanitized)
-        val file = targetDir.createFile(mimeType, sanitized) ?: return null
-
-        return try {
-            context.contentResolver.openOutputStream(file.uri)?.use { os ->
-                os.write(imageData)
+    private fun save(folder: DocumentFile, name: String, data: ByteArray): Boolean {
+        val file = folder.createFile(guessMimeType(name), name) ?: return false
+        try {
+            context.contentResolver.openOutputStream(file.uri)?.use {
+                it.write(data)
+                return true
             }
-            file.uri
         } catch (e: Exception) {
-            file.delete()
-            null
+            log.error("cannot save the picture '$name'", e)
         }
+        file.delete()
+        return false
     }
 
-    /**
-     * Export all images from a list to a subdirectory named after the book.
-     *
-     * @param syncDirUri the URI of the sync directory
-     * @param images list of DocumentImage to export
-     * @param bookTitle optional book title for subdirectory naming
-     * @return list of URIs for successfully exported files
-     */
-    fun exportAllImagesToSyncDir(
-        syncDirUri: Uri,
-        images: List<DocumentImage>,
-        bookTitle: String? = null
-    ): List<Uri> {
-        if (images.isEmpty()) return emptyList()
-
-        val root = DocumentFile.fromTreeUri(context, syncDirUri) ?: return emptyList()
-        val imagesDir = root.findFile(IMAGES_DIR_NAME)
-            ?: root.createDirectory(IMAGES_DIR_NAME)
-            ?: return emptyList()
-
-        // Create book-specific subdirectory if title provided
-        val targetDir = if (!bookTitle.isNullOrBlank()) {
-            val bookDirName = ImageNames.sanitizeFileName(bookTitle)
-            imagesDir.findFile(bookDirName)
-                ?: imagesDir.createDirectory(bookDirName)
-                ?: imagesDir
-        } else {
-            imagesDir
-        }
-
-        val exported = mutableListOf<Uri>()
-        for ((index, img) in images.withIndex()) {
-            val data = img.data ?: continue
-            if (data.isEmpty()) continue
-            val name = ImageNames.generateFileName(img.refName, index)
-            val sanitized = ImageNames.sanitizeFileName(name)
-            val mimeType = guessMimeType(sanitized)
-            val file = targetDir.createFile(mimeType, sanitized) ?: continue
-            try {
-                context.contentResolver.openOutputStream(file.uri)?.use { os ->
-                    os.write(data)
-                }
-                exported.add(file.uri)
-            } catch (e: Exception) {
-                file.delete()
-            }
-        }
-        return exported
-    }
-
-    companion object {
+    private companion object {
+        val log = SRLog.create("pictures")
         const val IMAGES_DIR_NAME = "images"
 
-        /**
-         * Guess MIME type from file extension.
-         */
-        fun guessMimeType(fileName: String): String {
-            val ext = File(fileName).extension.lowercase()
-            return when (ext) {
-                "png" -> "image/png"
-                "jpg", "jpeg" -> "image/jpeg"
-                "gif" -> "image/gif"
-                "webp" -> "image/webp"
-                "svg" -> "image/svg+xml"
-                "bmp" -> "image/bmp"
-                else -> "application/octet-stream"
-            }
+        fun guessMimeType(fileName: String): String = when (File(fileName).extension.lowercase()) {
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "gif" -> "image/gif"
+            "webp" -> "image/webp"
+            "svg" -> "image/svg+xml"
+            "bmp" -> "image/bmp"
+            else -> "application/octet-stream"
         }
     }
 }

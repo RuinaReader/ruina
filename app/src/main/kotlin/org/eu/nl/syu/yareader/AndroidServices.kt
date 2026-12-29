@@ -84,9 +84,9 @@ class AndroidServices(private val app: RuinaApplication) : AppServices, HasConte
 
     override fun forget(books: Collection<BookInfo>) = LastBookSnapshot.forget(app, books)
 
-    override fun savePicture(data: ByteArray, folder: String, name: String): Boolean? {
+    override fun savePictures(folder: String, pictures: List<Pair<String, ByteArray>>): Int? {
         val library = settings.getString(PropNames.App.SYNC_DIR)?.ifEmpty { null } ?: return null
-        return ImageExporter(app).exportImageToSyncDir(library.toUri(), data, name, folder) != null
+        return ImageExporter(app).save(library.toUri(), folder, pictures)
     }
 
     override fun showMessage(text: String) = ContextCompat.getMainExecutor(app).execute { Toast.makeText(app, text, Toast.LENGTH_LONG).show() }

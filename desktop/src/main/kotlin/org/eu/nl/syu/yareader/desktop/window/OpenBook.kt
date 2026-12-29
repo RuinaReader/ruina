@@ -38,6 +38,8 @@ import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
+import org.eu.nl.syu.yareader.image.pictureAllocator
+import org.eu.nl.syu.yareader.image.toImageBitmap
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
@@ -62,6 +64,7 @@ import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookInfoRoute
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewCache
 import org.eu.nl.syu.yareader.ui.screens.library.BookOverviewChapterUi
+import org.eu.nl.syu.yareader.ui.screens.reader.OpenPicture
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderPanels
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderRoute
 import org.eu.nl.syu.yareader.ui.screens.reader.nameResId
@@ -301,7 +304,12 @@ internal class OpenBook(
     }
 
     override fun onDoubleClick(at: Offset) {
-        if (session.isOpen) session.selection.selectWord(at.x.roundToInt(), at.y.roundToInt())
+        if (!session.isOpen) return
+        val (x, y) = at.x.roundToInt() to at.y.roundToInt()
+        scope.launch {
+            val picture = BackgroundThread.await { session.document.getEmbeddedImage(x, y, pictureAllocator)?.toImageBitmap() }
+            if (picture != null) model.openPicture.value = OpenPicture(picture) else session.selection.selectWord(x, y)
+        }
     }
 
     override fun onDrag(from: Offset, to: Offset, isDone: Boolean) {
@@ -368,6 +376,21 @@ internal class OpenBook(
             PageKey.LARGER -> changeTextSize(1)
             PageKey.SMALLER -> changeTextSize(-1)
             PageKey.USUAL_SIZE -> changeTextSize(0)
+        }
+        return true
+    }
+
+    /** The page has the keys also while there is a picture on top of it. */
+    private fun useKey(picture: OpenPicture, key: PageKey): Boolean {
+        when (key) {
+            PageKey.NEXT_PAGE -> picture.look(1, 0)
+            PageKey.PREVIOUS_PAGE -> picture.look(-1, 0)
+            PageKey.DOWN -> picture.look(0, 1)
+            PageKey.UP -> picture.look(0, -1)
+            PageKey.LARGER -> picture.zoomIn()
+            PageKey.SMALLER -> picture.zoomOut()
+            PageKey.USUAL_SIZE -> picture.fit()
+            else -> return false
         }
         return true
     }

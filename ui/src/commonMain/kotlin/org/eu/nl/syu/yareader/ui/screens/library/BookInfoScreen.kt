@@ -609,11 +609,11 @@ private fun BookCoverPreviewDialog(
                                 val bookTitle = book.title ?: book.fileInfo.fileName ?: "book"
                                 val name = "${ImageNames.sanitizeFileName(bookTitle)}_cover.png"
                                 val folder = ImageNames.bookSubfolderName(bookTitle, book.id)
-                                val isSaved = withContext(Dispatchers.IO) { AppServices.current.savePicture(pngData, folder, name) }
+                                val isSaved = withContext(Dispatchers.IO) { AppServices.current.savePictures(folder, listOf(name to pngData)) }
                                 snackbarHostState.showSnackbar(textOf(when (isSaved) {
                                     null -> Res.string.sync_dir_not_set
-                                    true -> Res.string.image_saved
-                                    false -> Res.string.image_save_failed
+                                    0 -> Res.string.image_save_failed
+                                    else -> Res.string.image_saved
                                 }))
                             } catch (e: Exception) {
                                 snackbarHostState.showSnackbar(textOf(Res.string.image_save_failed))

@@ -18,11 +18,20 @@
 
 package org.eu.nl.syu.yareader.ui.screens.reader
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.viewModelScope
 import java.text.NumberFormat
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.core.BackgroundThread
+import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.image.ImageNames
+import org.eu.nl.syu.yareader.image.encodePng
 import org.eu.nl.syu.yareader.library.EditedPositions
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.reader.Bookmark
@@ -33,6 +42,7 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.textOf
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
+import org.jetbrains.compose.resources.StringResource
 
 /** Answers what the panels of [ReaderScreen] want to know about the open book, and does what is chosen there. */
 class ReaderPanels(private val model: ReaderViewModel, private val session: ReaderSession) {
@@ -167,7 +177,52 @@ class ReaderPanels(private val model: ReaderViewModel, private val session: Read
         model.bookmarkEditRequest.value = null
     }
 
+    // ---- Pictures
+
+    /** Keeps the [picture] that is open. */
+    fun savePicture(picture: ImageBitmap) {
+        val name = "${ImageNames.sanitizeFileName(titleOfFolder)}_image_${System.currentTimeMillis()}.png"
+        save(Res.string.image_save_failed) { listOfNotNull(picture.encodePng()?.let { name to it }) }
+    }
+
+    /** Keeps those of the whole book, as they are in its file. */
+    fun saveAllPictures() = save(Res.string.failed_to_save_images) {
+        // With all of them in memory at once
+        val found = BackgroundThread.await { session.document.getDocumentImages() }.orEmpty().withIndex().mapNotNull { (index, image) ->
+            image.data?.takeIf { it.isNotEmpty() }?.let { ImageNames.sanitizeFileName(ImageNames.generateFileName(image.refName, index)) to it }
+        }
+        found.ifEmpty { null }
+    }
+
+    private val titleOfFolder get() = session.book?.title ?: "unknown"
+
+    /** @param pictures null if there are none */
+    private fun save(failure: StringResource, pictures: suspend () -> List<Pair<String, ByteArray>>?) {
+        val folder = ImageNames.bookSubfolderName(titleOfFolder, session.book?.id)
+        model.showProgress(textOf(Res.string.saving_images), 0, isIndeterminate = true)
+        // It goes on when the book is closed
+        model.viewModelScope.launch {
+            val message = try {
+                withContext(Dispatchers.IO) {
+                    val found = pictures() ?: return@withContext textOf(Res.string.no_images_found)
+                    when (val count = AppServices.current.savePictures(folder, found)) {
+                        null -> textOf(Res.string.sync_dir_not_set)
+                        0 -> textOf(failure)
+                        else -> if (found.size == 1) textOf(Res.string.image_saved) else textOf(Res.string.images_saved_successfully, count)
+                    }
+                }
+            } catch (e: OutOfMemoryError) {
+                log.error("the pictures are too big", e)
+                textOf(failure)
+            } finally {
+                model.hideProgress()
+            }
+            AppServices.current.showMessage(message)
+        }
+    }
+
     private companion object {
+        val log = SRLog.create("panels")
         const val MOVE_MILLIS = 1500L
     }
 }
