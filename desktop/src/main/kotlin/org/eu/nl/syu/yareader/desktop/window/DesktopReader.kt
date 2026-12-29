@@ -130,6 +130,29 @@ class DesktopReader(
         }
     }
 
+    /** Files that were opened from anywhere, and where the library has these books; empty as long as that isn't known. */
+    internal val filesFromOutside = HashMap<String, String>()
+
+    fun open(file: File, navController: NavController) {
+        val book = BookInfo(program.storage.addressOf(file).toText())
+        val path = book.fileInfo.pathNameWA ?: return
+        asked?.cancel()
+        asked = scope.launch {
+            when (val readiness = BookReadiness.of(book, program.storage, program.library, engine.isPdfSupportEnabled()) {}) {
+                BookReadiness.Missing -> program.services.showMessage(textOf(Res.string.file_not_found, file.path))
+                BookReadiness.Unsupported -> refuse(MessageDialog(Res.string.error, Res.string.unfortunately_this_file_type_is_not_supported))
+                is BookReadiness.Encrypted -> refuse(MessageDialog(textOf(Res.string.encrypted_book_title), readiness.encryption.message()))
+                BookReadiness.Ready -> {
+                    if (current?.isOf(path) == true) return@launch
+                    model.beginBookLoading(message = textOf(Res.string.loading), filePath = path, title = file.name, authors = null, format = book.format.name)
+                    filesFromOutside.getOrPut(path) { "" }
+                    beginning = null
+                    navController.navigate(ReaderRoute(filePath = path)) { launchSingleTop = true }
+                }
+            }
+        }
+    }
+
     private fun refuse(reason: MessageDialog) {
         model.clearBookLoading()
         reason.setButton(MessageDialog.StandardButtons.Close)

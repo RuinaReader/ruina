@@ -216,10 +216,12 @@ class ReaderSession(
      * @param onAnotherBook the file isn't the one that the library knows, so from now on it could be any book. Until this
      * was called, or everything is done, only the book that was asked for is in use.
      * @param onFailed with a [NoFileException] if there is no file to open
+     * @param isFromOutside a file that the library may have at another place. If it doesn't, it gets a copy.
      */
     fun load(
         address: BookAddress,
         bookId: Long? = null,
+        isFromOutside: Boolean = false,
         onAnotherBook: () -> Unit = {},
         onDone: () -> Unit = {},
         onFailed: (Exception) -> Unit = {},
@@ -237,7 +239,7 @@ class ReaderSession(
                     draw()
                     return@launch
                 }
-                val isKnownPlace = open(place, stored ?: library.awaitLoadBookInfo(FileInfo(place.toText())), onAnotherBook)
+                val isKnownPlace = open(place, stored ?: library.awaitLoadBookInfo(FileInfo(place.toText())), isFromOutside, onAnotherBook)
                 isOpen = true
                 hideProgress()
                 // Without this, nothing counted until something had been in front of the page
@@ -267,7 +269,7 @@ class ReaderSession(
      *
      * @return whether it is known where the user has stopped reading. Then the page is there.
      */
-    private suspend fun open(address: BookAddress, stored: BookInfo?, onAnotherBook: () -> Unit): Boolean {
+    private suspend fun open(address: BookAddress, stored: BookInfo?, isFromOutside: Boolean, onAnotherBook: () -> Unit): Boolean {
         val asked = stored?.let(::BookInfo) ?: newBook(address)
         if (asked.notReadingYet) BookStyles.useDefaults(asked, areStylesWanted)
         // Between opening the file and the "try" nothing may interrupt this, or it would never be closed
@@ -293,7 +295,7 @@ class ReaderSession(
                 document.updateBookInfo(read, address, file.name, genres())
             }
             val found: BookInfo
-            if (OpenedBook.isToBeFound(address, stored, read)) {
+            if (OpenedBook.isToBeFound(address, stored, read, isFromOutside)) {
                 onAnotherBook()
                 val candidates = library.awaitFindBooks(read)
                 val known = withContext(Dispatchers.IO) { OpenedBook.choose(candidates, storage::hasFileOf) }

@@ -48,20 +48,28 @@ import androidx.compose.ui.test.withKeyDown
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.TaskQueues
 import org.eu.nl.syu.yareader.db.awaitFindBooksByPathName
 import org.eu.nl.syu.yareader.desktop.DesktopProgram
 import org.eu.nl.syu.yareader.desktop.platform.ProgramFiles
 import org.eu.nl.syu.yareader.desktop.platform.XdgFolders
 import org.eu.nl.syu.yareader.engine.TestEngine
+import org.eu.nl.syu.yareader.image.encodePng
+import org.eu.nl.syu.yareader.image.imageOf
+import org.eu.nl.syu.yareader.image.pictureAllocator
+import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.ui.platform.DesktopPickers
+import org.eu.nl.syu.yareader.ui.screens.reader.PICTURE
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -116,15 +124,15 @@ class LibraryWindowTest {
         home.deleteRecursively()
     }
 
-    private fun write(path: String, title: String, author: String, series: String? = null, number: Int = 0, text: String = "<p>The text of $title.</p>") {
+    private fun write(path: String, title: String, author: String, series: String? = null, number: Int = 0, text: String = "<p>The text of $title.</p>", picture: ByteArray? = null) {
         val sequence = series?.let { "<sequence name=\"$it\" number=\"$number\"/>" }.orEmpty()
         val file = File(books, path)
         file.parentFile.mkdirs()
         file.writeText(
-            """<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info>
+            """<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info>
             <genre>sf</genre><author><first-name>${author.substringBefore(' ')}</first-name><last-name>${author.substringAfter(' ')}</last-name></author>
             <book-title>$title</book-title><lang>en</lang>$sequence</title-info></description>
-            <body><section><title><p>One</p></title>$text</section></body></FictionBook>"""
+            <body><section><title><p>One</p></title>$text</section></body>${picture?.let { "<binary id=\"map.png\" content-type=\"image/png\">${Base64.encode(it)}</binary>" }.orEmpty()}</FictionBook>"""
         )
     }
 
@@ -213,7 +221,11 @@ class LibraryWindowTest {
         tap(title)
         waitUntil("$title can be read", 15_000) { READING.any { isShown(it) } }
         tap(READING.first { isShown(it) })
-        waitUntil("$title is open", 15_000) { window.reader.current?.session?.state?.value?.let { it.isOpen && it.pageCount > 0 } == true }
+        return awaitBook(title)
+    }
+
+    private fun DesktopComposeUiTest.awaitBook(title: String): OpenBook {
+        waitUntil("$title is open", 15_000) { window.reader.current?.session?.run { state.value.isOpen && state.value.pageCount > 0 && book?.title == title } == true }
         waitUntil("nothing is in front of the page", 15_000) { !window.reader.model.bookLoadingState.value.visible }
         return window.reader.current!!
     }
@@ -232,6 +244,7 @@ class LibraryWindowTest {
     @Test
     fun bookIsReadAndFoundAgainWhereItWasLeft() = use {
         chooseFolder()
+        program.sync.setEnabled(true)
         var book = read("A Long Night")
         val pages = book.session.state.value.pageCount
         assertTrue("$pages pages", pages > 5)
@@ -273,6 +286,9 @@ class LibraryWindowTest {
         tap("Library")
         waitUntil("the book is closed", 5_000) { window.reader.current == null }
         waitUntil("the place is known", 10_000) { runBlocking { program.library.awaitFindBooksByPathName("stream:/files/night.fb2") }.single().lastPosition?.posText?.startsWith("5/") == true }
+        // From there it gets to a phone, see TwoDevicesTest
+        val place = runBlocking { program.library.awaitFindBooksByPathName("stream:/files/night.fb2") }.single().lastPosition!!.startPos!!
+        waitUntil("other devices can know it", 15_000) { File(books, "files/.yareader").walk().any { it.isFile && place in it.readText() } }
         tap("Back")
         book = read("A Long Night")
         assertEquals(5, book.session.state.value.page)
@@ -311,6 +327,64 @@ class LibraryWindowTest {
         onNode(page).performMouseInput { doubleClick(middle) }
         waitUntil("a word is selected", 5_000) { book.session.selection.isThere }
         assertTrue(copied.contains(book.session.selection.current!!.text!!))
+    }
+
+    @Test
+    fun aFileFromAnywhereIsRead() = use {
+        chooseFolder()
+        // One of the library, under another name
+        val known = File(books, "files/night.fb2").copyTo(File(home, "download.fb2"))
+        runOnIdle { window.open(listOf(known)) }
+        var book = awaitBook("A Long Night")
+        assertEquals("stream:/files/night.fb2", book.session.book!!.fileInfo.pathNameWA)
+
+        // While that is open: one that is new, with a picture as wide as the page
+        val colours = IntArray(300 * 200) { if (it % 300 < 150) 0xFFCC0000.toInt() else 0xFF0000CC.toInt() }
+        val picture = imageOf(colours, 300, 200).encodePng()!!
+        write("../new.fb2", "Another One", "Mara Lind", text = "<image l:href=\"#map.png\"/><p>Text.</p>", picture = picture)
+        val new = File(home, "new.fb2")
+        runOnIdle { window.open(listOf(new)) }
+        book = awaitBook("Another One")
+        val copy = book.session.book!!.fileInfo.pathNameWA!!
+        assertTrue(copy, copy.startsWith(program.folders.books.path))
+        assertEquals(1, program.folders.books.listFiles()!!.size)
+
+        // The picture is somewhere in the upper half
+        val at = runBlocking {
+            BackgroundThread.await { (20 until 440 step 20).map { Offset(270f, it.toFloat()) }.firstOrNull { book.session.document.getEmbeddedImage(it.x.toInt(), it.y.toInt(), pictureAllocator) != null } }
+        }
+        assertNotNull("the picture is on the page", at)
+        onNode(page).performMouseInput { doubleClick(at!!) }
+        val shown = SemanticsMatcher("the picture") { it.config.getOrNull(SemanticsProperties.TestTag) == PICTURE }
+        await(shown)
+        val open = window.reader.model.openPicture.value!!
+        assertEquals(300 to 200, open.picture.width to open.picture.height)
+        val fitting = open.place!!
+        onNode(shown).performMouseInput {
+            moveTo(center)
+            scroll(-1f)
+        }
+        waitUntil("the wheel enlarges it", 5_000) { open.place!!.scale > fitting.scale }
+        press(Key.Zero, isCtrl = true)
+        waitUntil("it fits again", 5_000) { open.place == fitting }
+        tap("Save Image")
+        val folder = File(books, "images")
+        waitUntil("the picture is saved", 10_000) { folder.walk().count { it.isFile && it.extension == "png" } == 1 }
+        tap("Close Image")
+        awaitGone("Save Image")
+        runOnIdle { book.panels.saveAllPictures() }
+        waitUntil("the picture of the file is saved", 10_000) { folder.walk().count { it.isFile && it.extension == "png" } == 2 }
+        assertTrue(folder.walk().joinToString(), folder.walk().any { it.name == "map.png" && it.readBytes().contentEquals(picture) })
+
+        // It is found again without the file, by the way back from another page
+        assertTrue(new.delete())
+        runBlocking(Dispatchers.Main) { book.act(ReaderActionRegistry.BOOK_INFO) }
+        waitUntil("the book is closed", 5_000) { window.reader.current == null }
+        tap("Back")
+        book = awaitBook("Another One")
+        assertEquals(copy, book.session.book!!.fileInfo.pathNameWA)
+        runOnIdle { window.open(listOf(File(home, "nothing.epub"))) }
+        await(hasText("nothing.epub", substring = true))
     }
 
     @Test

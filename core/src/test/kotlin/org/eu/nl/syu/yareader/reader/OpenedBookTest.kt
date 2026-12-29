@@ -67,6 +67,9 @@ class OpenedBookTest {
         assertTrue(OpenedBook.isToBeFound(BookAddress.parse("stream:/files/a.epub"), null, book("1")))
         // It gets an entry with its own path
         assertFalse(OpenedBook.isToBeFound(BookAddress.parse("/Books/a.epub"), null, book("1")))
+        // Unless somebody only wants to read it
+        assertTrue(OpenedBook.isToBeFound(BookAddress.parse("/Books/a.epub"), null, book("1"), isFromOutside = true))
+        assertFalse(OpenedBook.isToBeFound(BookAddress.parse("/Books/a.epub"), book("1"), book("2"), isFromOutside = true))
     }
 
     @Test

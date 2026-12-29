@@ -122,21 +122,25 @@ internal class OpenBook(
 
     // ---- Beginning and end
 
+    fun isOf(path: String) = path == route.filePath || path == session.book?.fileInfo?.pathNameWA
+
     /** As soon as the page has its size: before that, the book would be laid out for another one. */
     fun load() {
         session.start(page.width, page.height, DecimalFormatSymbols(SettingsManager.activeLang.locale).decimalSeparator)
         isStarted = true
         session.setSettings(settings)
         if (accentColor != 0) session.setAccentColor(accentColor)
-        val address = BookAddress.parse(AppScreens.lookupPathOf(route.filePath))
+        val address = BookAddress.parse(reader.filesFromOutside[route.filePath]?.ifEmpty { null } ?: AppScreens.lookupPathOf(route.filePath))
         model.bookTitle.value = model.bookLoadingState.value.title
         model.updateBookLoading(ReaderViewModel.ReaderLoadingPhase.LoadingMetadata, textOf(Res.string.loading), 50, true, route.filePath)
         scope.launch {
             // If this book was just left, its place is still being saved
             BackgroundThread.await { }
-            val hold = DeviceSync.current.hold(address, isReader = true, bookId = route.bookId)
+            // Until such a file was read, it could be any book of the library
+            val isFromOutside = reader.filesFromOutside[route.filePath] == ""
+            val hold = DeviceSync.current.hold(address.takeIf { !isFromOutside }, isReader = true, bookId = route.bookId)
             this@OpenBook.hold = hold
-            session.load(address, route.bookId, onAnotherBook = hold::becomesUnknown, onDone = { begin(hold) }, onFailed = { fail(address, it) })
+            session.load(address, route.bookId, isFromOutside, onAnotherBook = hold::becomesUnknown, onDone = { begin(hold) }, onFailed = { fail(address, it) })
         }
     }
 
@@ -144,6 +148,7 @@ internal class OpenBook(
         val book = session.book ?: return
         session.goTo(beginning.place)
         hold.becomes(book)
+        reader.filesFromOutside.computeIfPresent(route.filePath) { _, _ -> book.fileInfo.pathNameWA }
         DeviceSync.current.request()
         model.bookTitle.value = book.title
         if (settings.getBool(PropNames.App.SHOW_TAP_ZONES_ON_OPEN, false)) {
@@ -361,7 +366,9 @@ internal class OpenBook(
     // ---- Keys and commands
 
     fun onKey(event: KeyEvent): Boolean {
-        when (PageKey.of(event) ?: return false) {
+        val key = PageKey.of(event) ?: return false
+        model.openPicture.value?.let { return useKey(it, key) }
+        when (key) {
             PageKey.NEXT_PAGE -> turn(1)
             PageKey.PREVIOUS_PAGE -> turn(-1)
             PageKey.DOWN -> if (isScrolled) scroll(KEY_PART) else turn(1)

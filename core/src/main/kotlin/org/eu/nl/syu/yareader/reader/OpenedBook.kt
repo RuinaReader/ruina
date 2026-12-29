@@ -36,8 +36,9 @@ object OpenedBook {
      * Whether the [file] may be another book than the one that was asked for, so that the library has to be searched for its contents.
      *
      * @param stored what the library has at [address]
+     * @param isFromOutside somebody only wants to read this file, which may be anywhere
      */
-    fun isToBeFound(address: BookAddress, stored: BookInfo?, file: BookInfo): Boolean = when (address.place) {
+    fun isToBeFound(address: BookAddress, stored: BookInfo?, file: BookInfo, isFromOutside: Boolean = false): Boolean = when (address.place) {
         // Another app may give a file that the library knows from somewhere else
         is BookAddress.Place.FromOutside -> true
         is BookAddress.Place.InLibrary -> {
@@ -46,7 +47,7 @@ object OpenedBook {
             stored == null || (!before.isNullOrBlank() && !now.isNullOrBlank() && before != now)
         }
         // A linked book, or a copy of the app: its contents may change, it stays the same book
-        else -> false
+        else -> isFromOutside && stored == null
     }
 
     /**

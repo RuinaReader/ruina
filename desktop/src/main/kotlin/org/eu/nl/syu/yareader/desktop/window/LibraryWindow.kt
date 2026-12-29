@@ -113,8 +113,22 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     /** Files that the program was started with, or got from another start. */
     fun open(files: List<File>) {
-        if (files.isNotEmpty()) program.services.showMessage("Only books of the library can be opened yet")
+        val controller = navController
+        when {
+            files.isEmpty() -> Unit
+            controller == null -> waiting = files
+            files.size == 1 -> reader.open(files.single(), controller)
+            // Nobody reads several books at once
+            else -> {
+                program.imports.copyFiles(files)
+                controller.navigate(LibraryRoutes.Import) { launchSingleTop = true }
+            }
+        }
     }
+
+    /** To be opened as soon as there is a window. */
+    @Volatile
+    private var waiting: List<File> = emptyList()
 
     /** The reader isn't open behind another page, so it only has to know which page was typed in. */
     override fun onBookEdited(before: BookInfo, after: BookInfo) = reader.edited.remember(before, after)
@@ -149,7 +163,7 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
 
     @Composable
     fun Content() {
-        val navController = rememberNavController().also { this.navController = it }
+        val navController = rememberNavController()
         val settings = main.settings.collectAsState()
         val statusItems = AppStatusBarCoordinator.items.collectAsState()
         val screens = remember(navController) { AppScreens(this, navController, main, library, program.library, settings, statusItems) }
@@ -175,6 +189,12 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             overlays = { Messages() },
             screens = graph
         )
+        // Not before the pages are there
+        LaunchedEffect(navController) {
+            this@LibraryWindow.navController = navController
+            open(waiting)
+            waiting = emptyList()
+        }
     }
 
     @Composable
