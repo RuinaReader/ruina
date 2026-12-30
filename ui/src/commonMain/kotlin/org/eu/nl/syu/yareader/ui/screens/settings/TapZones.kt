@@ -221,7 +221,7 @@ private fun zoneIcon(action: String): ImageVector? = when (action) {
     NEXT, ReaderActionRegistry.PAGE_DOWN_10.id -> Icons.AutoMirrored.Filled.ArrowForward
     BACK, ReaderActionRegistry.PAGE_UP_10.id -> Icons.AutoMirrored.Filled.ArrowBack
     MENU -> Icons.Filled.Menu
-    STYLE -> Icons.Outlined.TextFormat
+    STYLE -> Icons.Outlined.Palette
     ReaderActionRegistry.TOC.id -> Icons.AutoMirrored.Outlined.FormatListBulleted
     ReaderActionRegistry.OPTIONS.id -> Icons.Outlined.Tune
     ReaderActionRegistry.TOGGLE_FULLSCREEN.id -> Icons.Outlined.Fullscreen

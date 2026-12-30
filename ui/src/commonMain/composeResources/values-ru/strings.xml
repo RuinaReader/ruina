@@ -23,7 +23,6 @@
     <string name="action_chapter_next">Следующая глава</string>
     <string name="action_chapter_prev">Предыдущая глава</string>
     <string name="action_exit">Выйти</string>
-    <string name="confirm_exit_app">Вы уверены, что хотите выйти из приложения?</string>
     <string name="action_font_size_increase">Увеличить размер шрифта</string>
     <string name="action_font_size_decrease">Уменьшить размер шрифта</string>
     <string name="action_toggle_document_styles">Переключить стили документа</string>
@@ -377,7 +376,6 @@
     <string name="book_start_reading">Начать чтение</string>
     <string name="book_edit">Изменить</string>
     <!-- The menu and the text settings of the reader -->
-    <string name="reader_text_settings">Текст</string>
     <string name="reader_add_bookmark">Закладка</string>
     <string name="reader_see_bookmarks">Закладки</string>
     <string name="reader_paper_white">Белая</string>
@@ -556,5 +554,4 @@
     <string name="pick_picture">Выберите изображение</string>
     <string name="pick_books">Выберите книги</string>
     <string name="window_failed">Что-то пошло не так, и Ruina придётся закрыть.\n\n%1$s</string>
-    <string name="reader_select_with_mouse">Чтобы выделить текст, проведите по нему мышью или дважды щёлкните по слову</string>
 </resources>

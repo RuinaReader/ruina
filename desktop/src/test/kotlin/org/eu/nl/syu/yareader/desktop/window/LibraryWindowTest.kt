@@ -432,17 +432,16 @@ class LibraryWindowTest {
         awaitPage(book, "the same place") { it == 5 }
 
         press(Key.M)
-        await("Library")
+        await("Exit")
         onNode(page).performKeyInput { pressKey(Key.M) }
-        waitUntil("the same key closes it", 5_000) { onAllNodes(named("Library")).fetchSemanticsNodes().isEmpty() }
+        waitUntil("the same key closes it", 5_000) { onAllNodes(named("Exit")).fetchSemanticsNodes().isEmpty() }
         press(Key.M)
-        tap("Library")
+        tap("Exit")
         waitUntil("the book is closed", 5_000) { window.reader.current == null }
         waitUntil("the place is known", 10_000) { runBlocking { program.library.awaitFindBooksByPathName("stream:/files/night.fb2") }.single().lastPosition?.posText?.startsWith("5/") == true }
         // From there it gets to a phone, see TwoDevicesTest
         val place = runBlocking { program.library.awaitFindBooksByPathName("stream:/files/night.fb2") }.single().lastPosition!!.startPos!!
         waitUntil("other devices can know it", 15_000) { File(books, "files/.yareader").walk().any { it.isFile && place in it.readText() } }
-        tap("Back")
         book = read("A Long Night")
         assertEquals(5, book.session.state.value.page)
         assertTrue(program.lastPage.readQuote(book.session.book!!).contains("the night is long and quiet"))
@@ -612,6 +611,21 @@ class LibraryWindowTest {
         await(pages)
         onNode(page).performMouseInput { click(Offset(width * .97f, height * .97f)) }
         waitUntil("a click beside it closes it", 5_000) { onAllNodes(pages).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
+    }
+
+    /** Also if the book was opened from its page, or while the window started. */
+    @Test
+    fun exitInTheMenuLeadsToTheLibrary() = use {
+        chooseFolder()
+        read("A Long Night")
+        onNode(page).performMouseInput { rightClick(Offset(200f, 200f)) }
+        await(hasText("Style"))
+        for (gone in listOf("Text", "Select text", "Open book", "Recent books", "Library"))
+            assertTrue(gone, onAllNodes(hasText(gone)).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+        tap("Exit")
+        await("A Quiet House")
+        waitUntil("the book is closed", 5_000) { window.reader.current == null }
+        assertTrue(isShown("A Long Night"))
     }
 
     /** At the left and right of the page a click turns it. Everything else opens the menu, and nothing else. */

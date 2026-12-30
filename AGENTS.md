@@ -229,7 +229,7 @@ val items: StateFlow<List<T>> = _items.asStateFlow()
 - They get everything from `AppScreens`, and ask the window through `AppWindow` (`openBook`, `applySettings`). Read `AppScreens.settings` inside of a screen, never while the graph is built
 - `ReaderScreen` of `:ui` is everything around the page of a book; the page itself is its slot `page`. On Android `LibraryActivity` (`ReaderPage`) fills it with `ReaderView`
 - On Linux `DesktopReader` fills it: `OpenBook` is one book in the window with its mouse and keys (`PageInput.kt`), `BookPage` shows its pages. The book is closed as soon as another screen is shown, and opened again on the way back
-- What is around the page opens in a `PanelSheet` of our own, because the sheet of Material takes a tenth of a second to appear. With a mouse, the menu and its submenu *Text* are a `MenuPopup` at the pointer
+- What is around the page opens in a `PanelSheet` of our own, because the sheet of Material takes a tenth of a second to appear. With a mouse, the menu and its submenu *Style* are a `MenuPopup` at the pointer
 - What the panels of the reader want to know or change is in `ReaderPanels`, for both systems
 - On Linux `LibraryWindow` holds the screens. `MainWindow` is the window around it: place, full screen, scale, keys that work everywhere, errors
 - The size of the interface on Linux is the scale of the screen (`ScreenScale`, Java doesn't know it) times the setting `INTERFACE_SCALE`, as `LocalDensity`. So measure with `isWideWindow` or `LocalDensity`, never with `containerDpSize`
@@ -300,7 +300,7 @@ All texts are in `ui/src/commonMain/composeResources/values` and `values-ru`, no
 
 ## Import
 
-`ImportJob` in `:core` copies, links and searches for books; `BookImporter` reads one file; `LibraryProcessingService` only runs it on Android and shows it. It waits for the engine, the database and extensions, so never start it on one of the `TaskQueues`. On Linux `LibraryImports` does the same, and also looks for new books by itself. `ImportTest` runs on both systems.
+`ImportJob` in `:core` copies, links and searches for books; `BookImporter` reads one file; the files of the next few books are opened, copied and hashed at the same time (`prepare`), while the engine reads one after the other; `LibraryProcessingService` only runs it on Android and shows it. It waits for the engine, the database and extensions, so never start it on one of the `TaskQueues`. On Linux `LibraryImports` does the same, and also looks for new books by itself. `ImportTest` runs on both systems.
 
 ## Backup
 

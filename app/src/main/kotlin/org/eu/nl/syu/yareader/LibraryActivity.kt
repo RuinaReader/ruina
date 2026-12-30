@@ -1116,15 +1116,9 @@ open class LibraryActivity : AppCompatActivity() {
                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.BOOK_INFO)
                     },
                     onOpenBookmarks = { mRouteReaderView?.panels?.showBookmarks() },
-                    onOpenRecentBooks = {
-                        navController.navigate(LibraryRoutes.History)
-                    },
-                    onOpenLibrary = {
-                        closeReaderRoute(navController, openLibraryFallback = true)
-                    },
-                    onOpenExit = {
-                        NavigationCoordinator.traceUiEvent("LibraryActivity", "route=ExitApp:fromReaderRoute")
-                        NavigationCoordinator.navigate(this@LibraryActivity, AppNavigationEvent.ExitApp)
+                    onExit = {
+                        screens.toLibrary()
+                        detachReaderRouteNativeHost()
                     },
                     onNewBookmark = {
                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.NEW_BOOKMARK_PAGE)
@@ -1142,14 +1136,8 @@ open class LibraryActivity : AppCompatActivity() {
                     onStyle = {
                         readerViewModel.styleOpenRequestToken.value += 1
                     },
-                    onStartSelection = {
-                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.START_SELECTION)
-                    },
                     onToggleFullscreen = {
                         mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.TOGGLE_FULLSCREEN)
-                    },
-                    onOpenBook = {
-                        mRouteReaderView?.dispatchReaderAction(ReaderActionRegistry.OPEN_BOOK)
                     },
                     onBookmarkGoBack = {
                         mRouteReaderView?.goBackFromBookmark()

@@ -108,6 +108,15 @@ class AppScreens(
         }
     }
 
+    /** From wherever, and nothing stays behind it. */
+    fun toLibrary() {
+        if (navController.popBackStack(LibraryRoutes.Library, inclusive = false)) return
+        navController.navigate(LibraryRoutes.Library) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
     fun leaveSettings() {
         window.applySettings()
         backOr(LibraryRoutes.Library)

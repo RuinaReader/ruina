@@ -101,7 +101,6 @@ class MainWindow(private val program: DesktopProgram, private val library: Libra
                 val image = painterResource(icon.mark)
                 // A window can't get or lose it once it is there
                 val hasSystemBar = remember { !WindowMover.isPossible || library.settings.value.getBool(PropNames.App.SYSTEM_TITLE_BAR, false) }
-                library.reader.onExit = ::exitApplication
                 Window(
                     onCloseRequest = ::exitApplication,
                     state = state,
