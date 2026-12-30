@@ -18,19 +18,8 @@
 
 package org.eu.nl.syu.yareader.extensions
 
-import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.content.res.Configuration
-import android.net.Uri
-import android.os.SystemClock
-import android.widget.Toast
-import androidx.core.net.toUri
 import java.io.File
 import java.io.IOException
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
@@ -55,9 +44,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.models.BookInfo
-import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.textOf
 
 private val log = SRLog.create("extensions")
 
@@ -80,10 +70,34 @@ class ExtensionFileTooBigException(val maxBytes: Int) : IOException("the file ha
 /** A text that an extension shows. */
 data class ExtensionMessage(val extensionName: String, val title: String, val text: String)
 
-/** The extensions of the app: what is installed, what is set, and the way to run them. */
-class ExtensionManager private constructor(private val context: Context) : AppExtensions {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val store = ExtensionStore(context)
+/** What extensions need of the system. Called on the main queue. */
+interface ExtensionPlatform {
+    /** Where the scripts run. */
+    val runners: ScriptRunner.Factory
+
+    /** The title for the message that an action of an extension has failed. */
+    val failureTitle: String
+
+    /** What to say about an [error]: the message of the script, except where the app has something better. */
+    fun describe(error: ExtensionScriptException): String
+
+    fun showToast(text: String)
+
+    /**
+     * @param label for lists of what was copied, such as the name of the extension
+     * @param isByUser whether the user has asked for it, and not a script. Then they are told, unless the system does that
+     */
+    fun copy(label: String?, text: String, isByUser: Boolean)
+    fun share(text: String)
+
+    /** @param url of http or https */
+    fun openLink(url: String)
+}
+
+/** The extensions of the app: what is installed, what is set, and the way to run them. There is only one. */
+class ExtensionManager(private val store: ExtensionStore, private val platform: ExtensionPlatform) : AppExtensions {
+    private val onMain = TaskQueues.main.asDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + onMain)
 
     /** Held while folders change, and while a script is looked up: it must be of the version that is installed. */
     private val changes = Mutex()
@@ -123,9 +137,9 @@ class ExtensionManager private constructor(private val context: Context) : AppEx
     }
 
     /** @throws ExtensionFormatException if the file isn't an extension. @throws java.io.IOException if it can't be read. */
-    suspend fun read(uri: Uri): ExtensionOffer {
+    suspend fun read(file: ChosenFile): ExtensionOffer {
         val installed = extensions.first { it != null }.orEmpty()
-        return withContext(Dispatchers.IO) { store.readOffer(uri) { id -> installed.find { it.id == id } } }
+        return withContext(Dispatchers.IO) { store.readOffer(file) { id -> installed.find { it.id == id } } }
     }
 
     /**
@@ -183,9 +197,9 @@ class ExtensionManager private constructor(private val context: Context) : AppEx
      * @throws ExtensionFileTooBigException if it has more than the setting allows.
      * @throws java.io.IOException if it can't be read or saved.
      */
-    suspend fun setFile(id: String, key: String, uri: Uri) {
+    suspend fun setFile(id: String, key: String, file: ChosenFile) {
         val setting = findFile(id, key) ?: return
-        val (name, data) = withContext(Dispatchers.IO) { store.readChosenFile(uri, setting.maxBytes) }
+        val (name, data) = withContext(Dispatchers.IO) { store.readChosenFile(file, setting.maxBytes) }
         changeFiles {
             // It may have been removed or replaced while the file was read
             if (data.size <= (findFile(id, key)?.maxBytes ?: -1)) {
@@ -231,17 +245,10 @@ class ExtensionManager private constructor(private val context: Context) : AppEx
                 withScript(extensionId) { it.runAction(actionId, input) }
             } catch (e: ExtensionScriptException) {
                 log.error("$extensionId: action $actionId failed", e)
-                _message.value = ExtensionMessage(name, textOf(Res.string.extension_action_failed), messageOf(e).orEmpty())
+                _message.value = ExtensionMessage(name, platform.failureTitle, platform.describe(e))
             }
         }
     }
-
-    private fun messageOf(e: ExtensionScriptException) =
-        if (e is ExtensionEngineMissingException) textOf(Res.string.extension_error_no_webview) else e.message
-
-    /** The language of the app can differ from that of the device, which the context has. */
-    private fun texts(): Context =
-        context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.getDefault()) })
 
     /** Gets the scripts ready that change what is read aloud, so that the first sentence doesn't wait for them. */
     fun prepareSpeech() {
@@ -279,16 +286,24 @@ class ExtensionManager private constructor(private val context: Context) : AppEx
         speechChange?.cancel()
     }
 
+    /** Lets extensions change a sentence before it is read aloud. If they take too long, it stays as far as they have come. */
+    suspend fun changeSpeech(text: String): String {
+        if (text.isBlank() || speechExtensions().isEmpty()) return text
+        val changed = AtomicReference(text)
+        withTimeoutOrNull(SPEECH_WAIT_MS) { changeSpeech(changed) }
+        return changed.get()
+    }
+
     private suspend fun changeSpeech(sentence: AtomicReference<String>) {
         for (extension in speechExtensions()) {
-            val start = SystemClock.elapsedRealtime()
+            val start = Utils.uptime()
             try {
                 val changed = withScript(extension.id) { it.changeSpeech(sentence.get()) }
                 currentCoroutineContext().ensureActive()
                 if (!changed.isNullOrBlank()) sentence.set(changed)
                 speechFailures.remove(extension.id)
             } catch (e: CancellationException) {
-                if (SystemClock.elapsedRealtime() - start >= SLOW_SPEECH_MS) countSpeechFailure(extension.id)
+                if (Utils.uptime() - start >= SLOW_SPEECH_MS) countSpeechFailure(extension.id)
                 throw e
             } catch (e: ExtensionScriptException) {
                 log.error("${extension.id}: speech failed", e)
@@ -431,7 +446,7 @@ class ExtensionManager private constructor(private val context: Context) : AppEx
             }
         } catch (e: ExtensionScriptException) {
             log.error("$id: can't write a book", e)
-            return WriteOutcome(id, messageOf(e).orEmpty())
+            return WriteOutcome(id, platform.describe(e))
         } catch (e: IOException) {
             log.error("$id: can't write a book", e)
             return WriteOutcome(id, e.message.orEmpty())
@@ -440,12 +455,15 @@ class ExtensionManager private constructor(private val context: Context) : AppEx
         }
     }
 
+    /** What the user copies from a message. */
+    fun copy(label: String, text: String) = platform.copy(label, text, isByUser = true)
+
     fun dismissMessage() {
         _message.value = null
     }
 
     /** @return null if the extension is gone or turned off. */
-    private suspend fun <T> withScript(id: String, block: suspend (ExtensionScript) -> T): T? = withContext(Dispatchers.Main.immediate) {
+    private suspend fun <T> withScript(id: String, block: suspend (ExtensionScript) -> T): T? = withContext(onMain) {
         val current = changes.withLock {
             val extension = find(id)?.takeIf { it.isEnabled } ?: return@withContext null
             running[id] ?: run {
@@ -456,7 +474,7 @@ class ExtensionManager private constructor(private val context: Context) : AppEx
                 } ?: return@withContext null
                 // It may have been turned off while its script was read
                 if (find(id)?.isEnabled != true) return@withContext null
-                RunningScript(WebViewExtensionScript(context, extension.manifest, source, Host(id))).also { running[id] = it }
+                RunningScript(SandboxedExtensionScript(extension.manifest, source, Host(id), platform.runners)).also { running[id] = it }
             }
         }
         current.end?.cancel()
@@ -474,7 +492,13 @@ class ExtensionManager private constructor(private val context: Context) : AppEx
         }
     }
 
-    /** On the main thread, as all that touches [running]. */
+    /** Ends all scripts, when the app ends. What they have stored is saved. */
+    fun close() {
+        val end = { running.keys.toList().forEach(::stop) }
+        if (TaskQueues.main.isCurrent) end() else TaskQueues.main.post(end)
+    }
+
+    /** On the main queue, as all that touches [running]. */
     private fun stop(id: String) {
         running.remove(id)?.let {
             it.end?.cancel()
@@ -503,49 +527,29 @@ class ExtensionManager private constructor(private val context: Context) : AppEx
 
         override fun readFile(key: String) = findFile(id, key)?.let { store.readFile(id, it) }
 
-        override fun showToast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        override fun showToast(text: String) = platform.showToast(text)
 
         override fun showText(title: String, text: String) {
             val name = find(id)?.manifest?.name?.get() ?: return
             _message.value = ExtensionMessage(name, title, text)
         }
 
-        override fun copy(text: String) {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText(find(id)?.manifest?.name?.get(), text))
-        }
-
-        override fun share(text: String) = open(
-            Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)
-        )
-
-        override fun openLink(url: String) = open(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
-
-        private fun open(intent: Intent) {
-            try {
-                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e: ActivityNotFoundException) {
-                log.error("$id: no app for this", e)
-                Toast.makeText(context, textOf(Res.string.extension_no_app), Toast.LENGTH_LONG).show()
-            }
-        }
+        override fun copy(text: String) = platform.copy(find(id)?.manifest?.name?.get(), text, isByUser = false)
+        override fun share(text: String) = platform.share(text)
+        override fun openLink(url: String) = platform.openLink(url)
     }
 
-    companion object {
+    private companion object {
         /** A ticket is only a page of text. */
-        private const val MAX_TICKET_BYTES = 1024 * 1024L
-        private const val IDLE_MS = 2 * 60 * 1000L
-        private const val SPEECH_TIMEOUT_MS = 2000L
-        private const val MAX_SPEECH_FAILURES = 3
+        const val MAX_TICKET_BYTES = 1024 * 1024L
+        const val IDLE_MS = 2 * 60 * 1000L
+        const val SPEECH_TIMEOUT_MS = 2000L
+
+        /** Less than [org.eu.nl.syu.yareader.tts.SentenceFlow] waits, which would lose all of it */
+        const val SPEECH_WAIT_MS = 1400L
+        const val MAX_SPEECH_FAILURES = 3
 
         /** An extension that is stopped after this time was too slow itself, and not only behind a slow one. */
-        private const val SLOW_SPEECH_MS = 1500L
-
-        @Volatile
-        private var instance: ExtensionManager? = null
-
-        fun get(context: Context): ExtensionManager = instance ?: synchronized(this) {
-            instance ?: ExtensionManager(context.applicationContext).also { instance = it }
-        }
+        const val SLOW_SPEECH_MS = 1300L
     }
 }

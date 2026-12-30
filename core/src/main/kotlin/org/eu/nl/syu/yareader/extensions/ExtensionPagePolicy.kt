@@ -21,7 +21,7 @@ package org.eu.nl.syu.yareader.extensions
 import java.util.Locale
 
 /**
- * What the WebView of [WebViewExtensionScript] may load.
+ * What the WebView of WebViewScriptRunner may load.
  *
  * runtime.js takes WebRTC and the rest of the browser out of the page, but only out of that one page. Any other document,
  * in the frame or in one that the script makes, would have all of it back, and no policy of its own: a page from a `data:`

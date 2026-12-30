@@ -94,8 +94,6 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ChoiceButtons
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.BuildConfig
 import org.eu.nl.syu.yareader.dictionary.ExtDictionaryRegistry
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
-import org.eu.nl.syu.yareader.extensions.ExtensionSetting
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -149,19 +147,6 @@ class AndroidSettingsParts(private val viewModel: SettingsViewModel) : SettingsP
 
     override val rescanAudiobooks = viewModel::rescanAudiobooks
     override val dictionaries = with(ExtDictionaryRegistry.DEFAULT) { mapOf(id to name) }
-
-    @Composable
-    override fun findableExtensions(path: String): List<SettingsSearchEntry> {
-        val app = stringResource(Res.string.action_settings)
-        val installed by ExtensionManager.get(LocalContext.current).extensions.collectAsState()
-        return installed.orEmpty().flatMap { extension ->
-            val name = extension.manifest.name.get()
-            val target = SettingsSubScreen.ExtensionDetails(extension.id)
-            listOf(SettingsSearchEntry(name, extension.manifest.description?.get(), listOf(app, path, name), target)) +
-                extension.manifest.settings.filterIsInstance<ExtensionSetting.Keyed>()
-                    .map { SettingsSearchEntry(it.title.get(), it.summary?.get(), listOf(app, path, name), target) }
-        }
-    }
 
     @Composable
     override fun Dialogs() {

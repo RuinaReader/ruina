@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.eu.nl.syu.yareader.audio.AudioLibrary
 import org.eu.nl.syu.yareader.db.LibraryConnection
 import org.eu.nl.syu.yareader.extensions.AppExtensions
+import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.library.BookDecryption
 import org.eu.nl.syu.yareader.library.BookStorage
 import org.eu.nl.syu.yareader.library.SeriesSuggestions
@@ -80,6 +81,9 @@ interface AppServices {
     val areAnimationsOn: Boolean
 
     val extensions: AppExtensions
+
+    /** For the pages that manage them. Only asked where there are such pages. */
+    val extensionManager: ExtensionManager get() = error("no extensions here")
 
     val decryption: BookDecryption
 

@@ -63,7 +63,7 @@ import org.eu.nl.syu.yareader.core.TaskQueue
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.engine.ReaderEngine
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.extensions.AndroidExtensions
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.sync.DeviceSync
@@ -210,7 +210,7 @@ class LibraryProcessingService : Service() {
     private fun job(engine: ReaderEngine?, storage: BookStorage = bookStorage) = ImportJob(
         storage,
         database,
-        ExtensionManager.get(applicationContext),
+        AndroidExtensions.get(applicationContext),
         bookDecryption(applicationContext),
         decryptedSources(applicationContext),
         temporary = File(cacheDir, "import"),

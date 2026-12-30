@@ -86,7 +86,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.MainActivity
 import org.eu.nl.syu.yareader.core.Utils
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.extensions.AndroidExtensions
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileInputStream
@@ -702,7 +702,7 @@ class TTSControlService : AbstractService("tts") {
         log.debug("onDestroy")
         // The end of the service thread is awaited below, on the thread that extensions need
         mIsEnding = true
-        ExtensionManager.get(applicationContext).cancelSpeechChange()
+        AndroidExtensions.get(applicationContext).cancelSpeechChange()
         mVolumeSettingsContentObserver?.let { observer ->
             applicationContext.contentResolver.unregisterContentObserver(observer)
         }
@@ -1204,7 +1204,7 @@ class TTSControlService : AbstractService("tts") {
     fun initTTS(engine: String?, listener: OnTTSCreatedListener?) {
         postTask(object : AbstractTask("initTTS") {
             override fun work() {
-                ExtensionManager.get(applicationContext).prepareSpeech()
+                AndroidExtensions.get(applicationContext).prepareSpeech()
                 initTTS_impl(engine, listener)
             }
         })
@@ -1232,7 +1232,7 @@ class TTSControlService : AbstractService("tts") {
             override fun work() {
                 // The dictionary of the user has the last word
                 val interruptions = mInterruptions.get()
-                mCurrentUtterance = preprocessUtterance(utterance?.let { if (mIsEnding) it else ExtensionManager.get(applicationContext).changeSpeechBlocking(it) })
+                mCurrentUtterance = preprocessUtterance(utterance?.let { if (mIsEnding) it else AndroidExtensions.get(applicationContext).changeSpeechBlocking(it) })
                 var result: Boolean
                 // Extensions can take a while, and reading aloud may have been paused or stopped since then
                 if (interruptions == mInterruptions.get())

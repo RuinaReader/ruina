@@ -86,11 +86,11 @@ enum class ExtensionFulfillAnswer(val key: String) {
 /** A script that failed. The message comes from the script or is about it, so it isn't translated. */
 open class ExtensionScriptException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** A script that was ended for a reason that may lie elsewhere: all scripts share one process of WebView. */
+/** A script that was ended for a reason that may lie elsewhere: on Android all scripts share one process of WebView. */
 class ExtensionScriptLostException : ExtensionScriptException("the system has ended the script")
 
 /** There is nothing on this device that can run scripts. */
-class ExtensionEngineMissingException(cause: Throwable) : ExtensionScriptException("there is no WebView", cause)
+class ExtensionEngineMissingException(cause: Throwable? = null) : ExtensionScriptException("there is nothing that can run scripts", cause)
 
 /** What a script asks of the app. The functions are called on the main thread, except for [readFile]. */
 interface ExtensionHost {
@@ -106,7 +106,7 @@ interface ExtensionHost {
 
     /**
      * What is in the file that the user has chosen for a setting, or null if there is none.
-     * This is called on a thread of WebView.
+     * This is called on a thread of the runner.
      */
     fun readFile(key: String): ByteArray?
 

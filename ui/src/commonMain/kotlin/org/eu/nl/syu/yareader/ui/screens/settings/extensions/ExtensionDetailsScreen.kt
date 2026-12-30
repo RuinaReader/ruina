@@ -18,12 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.extensions
 
-import android.content.ActivityNotFoundException
-import android.text.format.Formatter
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,7 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,15 +62,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.extensions.ExtensionActionInput
 import org.eu.nl.syu.yareader.extensions.ExtensionFileTooBigException
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.extensions.ExtensionPlace
 import org.eu.nl.syu.yareader.extensions.ExtensionSetting
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.platform.FileKind
+import org.eu.nl.syu.yareader.ui.platform.rememberFilePicker
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.eu.nl.syu.yareader.ui.screens.settings.ListPreference
@@ -87,16 +83,19 @@ import org.jetbrains.compose.resources.stringResource
 
 private val log = SRLog.create("ExtensionDetails")
 
+private fun tell(text: String) = AppServices.current.showMessage(text)
+
+private fun shortSize(bytes: Int) = if (bytes >= 1024 * 1024) "${bytes / 1024 / 1024} MB" else "${(bytes + 1023) / 1024} KB"
+
 private const val MAX_PREVIEW_TEXT_LENGTH = 120
 
 @Composable
-internal fun ExtensionDetailsScreen(
+fun ExtensionDetailsScreen(
     extensionId: String,
     showIncognitoStrip: Boolean,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
-    val manager = remember(context) { ExtensionManager.get(context) }
+    val manager = AppServices.current.extensionManager
     val extensions by manager.extensions.collectAsState()
     val extension = remember(extensions, extensionId) { extensions?.find { it.id == extensionId } }
     val currentOnBack by rememberUpdatedState(onBack)
@@ -153,18 +152,24 @@ internal fun ExtensionDetailsScreen(
 
     // The picker covers the page, which can be gone and back before a file has been chosen
     var pickingKey by rememberSaveable(extensionId) { mutableStateOf<String?>(null) }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val filePicker = rememberFilePicker(
+        FileKind.ANY,
+        onMissing = {
+            pickingKey = null
+            tell(textOf(Res.string.extension_error_no_picker_message))
+        }
+    ) { file ->
         val key = pickingKey
         pickingKey = null
-        if (uri != null && key != null) scope.launch {
+        if (file != null && key != null) scope.launch {
             try {
-                manager.setFile(extensionId, key, uri)
+                manager.setFile(extensionId, key, file)
             } catch (e: ExtensionFileTooBigException) {
-                val limit = Formatter.formatShortFileSize(context, e.maxBytes.toLong())
-                Toast.makeText(context, textOf(Res.string.extension_file_too_big, limit), Toast.LENGTH_LONG).show()
+                val limit = shortSize(e.maxBytes)
+                tell(textOf(Res.string.extension_file_too_big, limit))
             } catch (e: IOException) {
                 log.error("Failed to set the file", e)
-                Toast.makeText(context, textOf(Res.string.extension_file_error), Toast.LENGTH_LONG).show()
+                tell(textOf(Res.string.extension_file_error))
             }
         }
     }
@@ -172,13 +177,7 @@ internal fun ExtensionDetailsScreen(
     fun pickFile(key: String) {
         if (pickingKey != null) return
         pickingKey = key
-        try {
-            filePicker.launch(arrayOf("*/*"))
-        } catch (e: ActivityNotFoundException) {
-            pickingKey = null
-            log.warn("No file picker available", e)
-            Toast.makeText(context, textOf(Res.string.extension_error_no_picker_message), Toast.LENGTH_LONG).show()
-        }
+        filePicker()
     }
 
     fun clearFile(key: String) {
@@ -187,7 +186,7 @@ internal fun ExtensionDetailsScreen(
                 manager.clearFile(extensionId, key)
             } catch (e: IOException) {
                 log.error("Failed to clear the file", e)
-                Toast.makeText(context, textOf(Res.string.extension_file_clear_error), Toast.LENGTH_LONG).show()
+                tell(textOf(Res.string.extension_file_clear_error))
             }
         }
     }
@@ -349,7 +348,7 @@ internal fun ExtensionDetailsScreen(
                                 }
                             } catch (e: IOException) {
                                 log.error("Failed to remove extension", e)
-                                Toast.makeText(context, textOf(Res.string.extension_error_remove), Toast.LENGTH_LONG).show()
+                                tell(textOf(Res.string.extension_error_remove))
                             } finally {
                                 isRemoving = false
                             }

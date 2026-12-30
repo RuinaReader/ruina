@@ -78,6 +78,7 @@ import java.util.Locale
 import org.eu.nl.syu.yareader.ui.screens.reader.ChoiceButtons
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.AppServices
+import org.eu.nl.syu.yareader.extensions.ExtensionSetting
 import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -472,7 +473,20 @@ private fun rememberSettingsSearchEntries(parts: SettingsParts): List<SettingsSe
         entry(stringResource(Res.string.key_camera), SettingsSubScreen.KeyActions, control, keysActions),
 
         entry(stringResource(Res.string.keys_actions_long_press), SettingsSubScreen.KeyActions, control, keysActionsLongPress)
-    ).filter { parts.has(it.target) && (!hasMouse || it.title !in ofPhones) } + parts.findableExtensions(extensions)
+    ).filter { parts.has(it.target) && (!hasMouse || it.title !in ofPhones) } + if (parts.has(SettingsSubScreen.Extensions)) findableExtensions(app, extensions) else emptyList()
+}
+
+/** What the search finds in the settings of the extensions. */
+@Composable
+private fun findableExtensions(app: String, path: String): List<SettingsSearchEntry> {
+    val installed by AppServices.current.extensions.extensions.collectAsState()
+    return installed.orEmpty().flatMap { extension ->
+        val name = extension.manifest.name.get()
+        val target = SettingsSubScreen.ExtensionDetails(extension.id)
+        listOf(SettingsSearchEntry(name, extension.manifest.description?.get(), listOf(app, path, name), target)) +
+            extension.manifest.settings.filterIsInstance<ExtensionSetting.Keyed>()
+                .map { SettingsSearchEntry(it.title.get(), it.summary?.get(), listOf(app, path, name), target) }
+    }
 }
 
 /** Whether an extension can. */

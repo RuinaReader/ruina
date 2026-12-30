@@ -18,11 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.extensions
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.Build
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,19 +33,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.textOf
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun ExtensionMessageHost() {
-    val context = LocalContext.current
-    val manager = remember(context) { ExtensionManager.get(context) }
+fun ExtensionMessageHost() {
+    val manager = AppServices.current.extensionManager
     val message by manager.message.collectAsState()
 
     val current = message ?: return
@@ -90,12 +81,7 @@ internal fun ExtensionMessageHost() {
             },
             dismissButton = {
                 TextButton(onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    val label = current.title.ifBlank { current.extensionName }
-                    clipboard?.setPrimaryClip(ClipData.newPlainText(label, current.text))
-                    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-                        Toast.makeText(context, textOf(Res.string.extension_text_copied), Toast.LENGTH_SHORT).show()
-                    }
+                    manager.copy(current.title.ifBlank { current.extensionName }, current.text)
                 }) {
                     Text(stringResource(Res.string.selection_copy))
                 }

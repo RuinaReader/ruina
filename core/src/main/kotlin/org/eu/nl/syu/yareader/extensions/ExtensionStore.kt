@@ -18,36 +18,43 @@
 
 package org.eu.nl.syu.yareader.extensions
 
-import android.content.Context
-import android.net.Uri
-import android.os.Build
-import android.provider.OpenableColumns
-import androidx.core.content.edit
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.settings.KeyValueStore
 
 private val log = SRLog.create("extensions")
 
-/** Keeps the installed extensions on the device, each in a folder that has its id as its name. */
-internal class ExtensionStore(private val context: Context) {
-    private val folder = File(context.filesDir, "extensions")
+/** A file that the user has chosen. The functions throw an [IOException] if it can't be read. */
+interface ChosenFile {
+    /** Null if it isn't known. */
+    val name: String?
+    fun open(): InputStream
+}
 
-    /**
-     * The files that the user has chosen in settings, each with the key of its setting as its name, in a folder for each
-     * extension. They stay when an extension is replaced, unless the new version can reach more of the internet, see
-     * [install]. They may be secret, so they are not in the backup of Android.
-     */
-    private val settingFiles = File(context.noBackupFilesDir, "extension_files")
-    private val prefs = context.getSharedPreferences("extensions", Context.MODE_PRIVATE)
+/**
+ * Keeps the installed extensions on the device, each in a folder that has its id as its name.
+ *
+ * @param settingFiles for the files that the user has chosen in settings, each with the key of its setting as its name, in a
+ *   folder for each extension. They stay when an extension is replaced, unless the new version can reach more of the internet,
+ *   see [install]. They may be secret, so they belong into no backup of the system.
+ * @param general which extensions are off
+ */
+abstract class ExtensionStore(private val folder: File, private val settingFiles: File, private val general: KeyValueStore) {
+    /** What is set and stored for one extension. */
+    protected abstract fun values(id: String): KeyValueStore
 
-    fun readOffer(uri: Uri, installed: (String) -> InstalledExtension?): ExtensionOffer {
+    /** Deletes the file of [values], which is empty. */
+    protected abstract fun removeValues(id: String)
+
+    internal fun readOffer(file: ChosenFile, installed: (String) -> InstalledExtension?): ExtensionOffer {
         val data = try {
-            context.contentResolver.openInputStream(uri)?.use(ExtensionPackage::readFile)
+            file.open().use(ExtensionPackage::readFile)
         } catch (e: RuntimeException) {
             // From the app that has the file: no access, or whatever else went wrong there
             throw IOException("the file can't be opened", e)
-        } ?: throw IOException("the file can't be opened")
+        }
         val content = ExtensionPackage.parse(data)
         val current = installed(content.manifest.id)
         // What install() deletes. It decides again, from what is installed then.
@@ -79,10 +86,10 @@ internal class ExtensionStore(private val context: Context) {
             manifest = manifest,
             isEnabled = manifest.id !in disabled(),
             values = manifest.values.associate { setting ->
-                setting.key to (saved.getString(VALUE + setting.key, null)?.takeIf(setting::accepts) ?: setting.default)
+                setting.key to (saved.getString(VALUE + setting.key)?.takeIf(setting::accepts) ?: setting.default)
             },
             files = manifest.files.filter { settingFile(manifest.id, it.key).isFile }.associate { setting ->
-                setting.key to (saved.getString(FILE_NAME + setting.key, null) ?: setting.key)
+                setting.key to (saved.getString(FILE_NAME + setting.key) ?: setting.key)
             }
         )
     }
@@ -151,30 +158,31 @@ internal class ExtensionStore(private val context: Context) {
     private fun removeData(id: String) {
         setEnabled(id, true)
         File(settingFiles, id).deleteRecursively()
-        values(id).edit(commit = true) { clear() }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) context.deleteSharedPreferences(VALUES_FILE + id)
+        val values = values(id)
+        values.change(values.all.mapValues { null })
+        removeValues(id)
     }
 
     fun setEnabled(id: String, isEnabled: Boolean) {
         val disabled = disabled()
-        prefs.edit { putStringSet(DISABLED, if (isEnabled) disabled - id else disabled + id) }
+        general.changeSoon(DISABLED to if (isEnabled) disabled - id else disabled + id)
     }
 
-    fun setValue(id: String, key: String, value: String) = values(id).edit { putString(VALUE + key, value) }
+    fun setValue(id: String, key: String, value: String) = values(id).changeSoon(VALUE + key to value)
 
-    fun resetValues(id: String) = values(id).edit {
-        values(id).all.keys.filter { it.startsWith(VALUE) }.forEach(::remove)
+    fun resetValues(id: String) = removeAll(id, VALUE)
+
+    private fun removeAll(id: String, start: String) {
+        val values = values(id)
+        values.change(values.all.filterKeys { it.startsWith(start) }.mapValues { null })
     }
 
     /** @return the name of the file and what is in it. @throws ExtensionFileTooBigException if there is more than [limit]. */
-    fun readChosenFile(uri: Uri, limit: Int): Pair<String, ByteArray> = try {
-        val data = context.contentResolver.openInputStream(uri)?.use {
+    fun readChosenFile(file: ChosenFile, limit: Int): Pair<String, ByteArray> = try {
+        val data = file.open().use {
             ExtensionToolkit.readUpTo(it, limit) ?: throw ExtensionFileTooBigException(limit)
-        } ?: throw IOException("the file can't be opened")
-        val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) it.getString(0) else null
-        } ?: uri.lastPathSegment
-        name.orEmpty().substringAfterLast('/').filterNot { it.isISOControl() }.take(MAX_FILE_NAME_LENGTH).ifBlank { "?" } to data
+        }
+        file.name.orEmpty().substringAfterLast('/').filterNot { it.isISOControl() }.take(MAX_FILE_NAME_LENGTH).ifBlank { "?" } to data
     } catch (e: RuntimeException) {
         // From the app that has the file: no access, or whatever else went wrong there
         throw IOException("the file can't be opened", e)
@@ -190,22 +198,20 @@ internal class ExtensionStore(private val context: Context) {
         } finally {
             fresh.delete()
         }
-        values(id).edit { putString(FILE_NAME + key, name) }
+        values(id).change(FILE_NAME + key to name)
     }
 
     fun removeFile(id: String, key: String) {
         val file = settingFile(id, key)
         if (file.exists() && !file.delete()) throw IOException("the file can't be removed")
-        values(id).edit { remove(FILE_NAME + key) }
+        values(id).change(FILE_NAME + key to null)
     }
 
     /** Deletes all files chosen for an extension, also those of settings that it doesn't have any more. @throws IOException */
     private fun removeFiles(id: String) {
         val files = File(settingFiles, id)
         if (!files.deleteRecursively() || files.exists()) throw IOException("the files of the old version can't be removed")
-        values(id).edit(commit = true) {
-            values(id).all.keys.filter { it.startsWith(FILE_NAME) }.forEach(::remove)
-        }
+        removeAll(id, FILE_NAME)
     }
 
     /** @return null if there is no such file, or if it is too big since the extension was replaced. */
@@ -217,9 +223,9 @@ internal class ExtensionStore(private val context: Context) {
     /** Ids and keys have been checked in the manifest: neither can leave the folder. */
     private fun settingFile(id: String, key: String) = File(File(settingFiles, id), key)
 
-    fun loadStorage(id: String): String = values(id).getString(STORAGE, null) ?: "{}"
+    fun loadStorage(id: String): String = values(id).getString(STORAGE) ?: "{}"
 
-    fun saveStorage(id: String, json: String) = values(id).edit { putString(STORAGE, json) }
+    fun saveStorage(id: String, json: String) = values(id).changeSoon(STORAGE to json)
 
     /** The app may have been stopped while an extension was being replaced or removed. */
     private fun finishChanges() {
@@ -235,13 +241,10 @@ internal class ExtensionStore(private val context: Context) {
         files.filter { it.name.startsWith(".") }.forEach { it.deleteRecursively() }
     }
 
-    private fun disabled(): Set<String> = prefs.getStringSet(DISABLED, null).orEmpty().toSet()
-
-    private fun values(id: String) = context.getSharedPreferences(VALUES_FILE + id, Context.MODE_PRIVATE)
+    private fun disabled(): Set<String> = (general.all[DISABLED] as? Set<*>)?.filterIsInstanceTo(HashSet<String>()).orEmpty()
 
     private companion object {
         const val DISABLED = "disabled"
-        const val VALUES_FILE = "extension_"
         const val VALUE = "value."
         const val FILE_NAME = "file."
         const val MAX_FILE_NAME_LENGTH = 200

@@ -26,7 +26,7 @@ import time
 
 FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = os.path.dirname(FOLDER)
-with open(os.path.join(PROJECT, "app/src/main/assets/extensions/runtime.js"), encoding="utf-8") as file:
+with open(os.path.join(PROJECT, "core/src/main/resources/extensions/runtime.js"), encoding="utf-8") as file:
     RUNTIME = file.read().strip()
 
 MAX_MESSAGE_BYTES = 32 << 20
@@ -168,7 +168,7 @@ class Host:
 
 
 def make_config(manifest=None, language="en-US", storage="{}", **values):
-    """What WebViewExtensionScript.kt gives to runtime.js"""
+    """What SandboxedExtensionScript.kt gives to runtime.js"""
     manifest = manifest or {"actions": [{"id": "go"}], "hooks": ["speech", "decrypt", "fulfill"]}
     types = {"switch": "boolean", "number": "number", "choice": "string", "text": "string"}
     settings = [setting for setting in manifest.get("settings", []) if setting["type"] in types]

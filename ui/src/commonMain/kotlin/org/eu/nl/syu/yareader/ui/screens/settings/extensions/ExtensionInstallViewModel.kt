@@ -18,9 +18,7 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.extensions
 
-import android.app.Application
-import android.net.Uri
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import kotlinx.coroutines.Job
@@ -28,9 +26,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.extensions.ChosenFile
 import org.eu.nl.syu.yareader.extensions.ExtensionFormatException
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.extensions.ExtensionOffer
 import org.eu.nl.syu.yareader.extensions.ExtensionTooNewException
 import org.eu.nl.syu.yareader.ui.resources.*
@@ -39,7 +38,7 @@ import org.jetbrains.compose.resources.StringResource
 private val log = SRLog.create("ExtensionInstall")
 
 /** The way from a file to an installed extension. It goes on when the screen is rotated. */
-internal class ExtensionInstallViewModel(application: Application) : AndroidViewModel(application) {
+internal class ExtensionInstallViewModel : ViewModel() {
     sealed interface Step {
         data object Reading : Step
         data class Asking(val offer: ExtensionOffer, val isInstalling: Boolean = false) : Step
@@ -48,18 +47,18 @@ internal class ExtensionInstallViewModel(application: Application) : AndroidView
         data class Failed(val title: StringResource, val message: StringResource?, val detail: String? = null) : Step
     }
 
-    private val manager = ExtensionManager.get(application)
+    private val manager = AppServices.current.extensionManager
     private val _step = MutableStateFlow<Step?>(null)
     val step: StateFlow<Step?> = _step.asStateFlow()
     private var reading: Job? = null
 
-    fun read(uri: Uri) {
+    fun read(file: ChosenFile) {
         if (_step.value != null) return
         _step.value = Step.Reading
         reading = viewModelScope.launch {
             // A file from the internet can take long, and reading it can't be interrupted: what comes after a cancel is ignored
             _step.value = try {
-                Step.Asking(manager.read(uri))
+                Step.Asking(manager.read(file))
             } catch (e: ExtensionTooNewException) {
                 Step.Failed(Res.string.extension_error_invalid_title, Res.string.extension_error_too_new)
             } catch (e: ExtensionFormatException) {

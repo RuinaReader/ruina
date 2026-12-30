@@ -60,10 +60,6 @@ interface SettingsParts {
     /** By their codes. */
     val dictionaries: Map<String, String> get() = emptyMap()
 
-    /** What the search finds in the settings of the extensions. */
-    @Composable
-    fun findableExtensions(path: String): List<SettingsSearchEntry> = emptyList()
-
     /** What can be in front of all pages. */
     @Composable
     fun Dialogs() = Unit

@@ -18,27 +18,6 @@
 
 package org.eu.nl.syu.yareader.extensions
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.graphics.Bitmap
-import android.net.Uri
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.os.Message
-import android.webkit.ConsoleMessage
-import android.webkit.JavascriptInterface
-import android.webkit.JsPromptResult
-import android.webkit.JsResult
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.annotation.RequiresApi
-import java.io.ByteArrayInputStream
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -46,7 +25,6 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
@@ -58,41 +36,40 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import org.eu.nl.syu.yareader.core.Cancellable
 import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.core.TaskQueues
+import org.eu.nl.syu.yareader.core.asDispatcher
 import org.eu.nl.syu.yareader.models.BookInfo
 
 /**
- * Runs the script of an extension in a hidden WebView of its own, which has no network, files or storage. With the
- * permission for it, a script can ask the app for a request, see [ExtensionTasks].
+ * Runs the script of an extension in a [ScriptRunner], which has no network, files or storage. With the permission for it, a
+ * script can ask the app for a request, see [ExtensionTasks].
  *
  * The script is not trusted. It can reach [Engine.Bridge] without the functions of runtime.js, so everything that
- * matters is checked there and not in JavaScript. There is one exception: WebRTC goes to the network whatever the
- * settings of the WebView and the policy of the page say, so runtime.js takes it out of the page before the script runs.
- * Another page would have it back, so once the script runs, the WebView loads nothing more, see [ExtensionPagePolicy], and
- * an extension whose page starts to change is stopped.
+ * matters is checked there and not in JavaScript.
  */
-internal class WebViewExtensionScript(
-    context: Context,
+class SandboxedExtensionScript(
     private val manifest: ExtensionManifest,
     private val source: String,
-    private val host: ExtensionHost
+    private val host: ExtensionHost,
+    private val runners: ScriptRunner.Factory
 ) : ExtensionScript {
-    private val context = context.applicationContext
-    private val handler = Handler(Looper.getMainLooper())
+    private val main = TaskQueues.main
+    private val onMain = main.asDispatcher()
 
     @Volatile
     private var isClosed = false
 
-    // Both are only used on the main thread
+    // Both are only used on the main queue
     private var engine: Engine? = null
     private var lastCallId = 0
 
     override suspend fun prepare() {
-        withContext(Dispatchers.Main.immediate) { startedEngine(CallKind.ACTION.loadTimeout) }
+        withContext(onMain) { startedEngine(CallKind.ACTION.loadTimeout) }
     }
 
     override suspend fun runAction(actionId: String, input: ExtensionActionInput) {
@@ -136,15 +113,15 @@ internal class WebViewExtensionScript(
 
     override fun close() {
         isClosed = true
-        val end = Runnable {
+        val end = {
             engine?.stop(ExtensionScriptException(CLOSED))
             engine = null
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) end.run() else handler.post(end)
+        if (main.isCurrent) end() else main.post(end)
     }
 
     private suspend fun call(kind: CallKind, name: String, book: ExtensionBookFile? = null, input: () -> JsonElement): String =
-        withContext(Dispatchers.Main.immediate) {
+        withContext(onMain) {
             val engine = startedEngine(kind.loadTimeout)
             val id = (++lastCallId).toString()
             engine.run(id, kind, book) {
@@ -210,10 +187,10 @@ internal class WebViewExtensionScript(
     }
 
     /**
-     * One WebView with the script in it. It is thrown away if the script hangs or the renderer ends.
-     * Its functions are called on the main thread, except for those of [Bridge].
+     * One runner with the script in it. It is thrown away if the script hangs or the runner ends.
+     * Its functions are called on the main queue, except for those of [Bridge].
      */
-    private inner class Engine {
+    private inner class Engine : ScriptRunner.Listener {
         /** Done when the script has run once and calls can start. */
         val loaded = CompletableDeferred<Unit>()
 
@@ -234,53 +211,33 @@ internal class WebViewExtensionScript(
         private val logLines = Allowance(MAX_LOG_LINES)
         private val dataCalls = Allowance(MAX_DATA_CALLS)
         private val unsavedStorage = AtomicReference<String?>()
-        private val saveStorage = Runnable { unsavedStorage.getAndSet(null)?.let(host::saveStorage) }
-        /** Read on a thread of WebView as well. */
-        @Volatile
-        private var isPageReady = false
+        private var storageSaving: Cancellable? = null
+        override val bridge: ScriptRunner.Bridge = Bridge()
 
-        /** Set at once when the page starts to change, before [stop] can run. Read on a thread of WebView as well. */
-        @Volatile
-        private var hasLeftPage = false
-        private val loadTimeout = Runnable { stop(ExtensionScriptException("the script takes too long to start"), isHanging = true) }
-        private val view: WebView = try {
-            createView()
-        } catch (e: Throwable) {
-            // The system throws all kinds of things if WebView is missing, disabled or being updated
-            log.error("no WebView", e)
-            throw ExtensionEngineMissingException(e)
-        }
+        private val loadTimeout: Cancellable
+        private val runner: ScriptRunner = runners.start(manifest.id, this)
 
         init {
-            engines.add(this)
-            handler.postDelayed(loadTimeout, LOAD_TIMEOUT)
-            // Without a base URL the page has an origin of its own, so extensions can't share anything
-            view.loadDataWithBaseURL(null, PAGE, "text/html", "utf-8", null)
+            loadTimeout = main.postDelayed(LOAD_TIMEOUT) { stop(ExtensionScriptException("the script takes too long to start"), isHanging = true) }
         }
 
-        @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
-        private fun createView() = WebView(context).apply {
-            settings.apply {
-                javaScriptEnabled = true
-                javaScriptCanOpenWindowsAutomatically = false
-                setSupportMultipleWindows(false)
-                allowFileAccess = false
-                allowContentAccess = false
-                @Suppress("DEPRECATION")
-                allowFileAccessFromFileURLs = false
-                @Suppress("DEPRECATION")
-                allowUniversalAccessFromFileURLs = false
-                domStorageEnabled = false
-                @Suppress("DEPRECATION")
-                databaseEnabled = false
-                setGeolocationEnabled(false)
-                blockNetworkLoads = true
-                cacheMode = WebSettings.LOAD_NO_CACHE
+        override fun onReady() {
+            if (isStopped) return
+            try {
+                load()
+            } catch (e: Exception) {
+                log.error("${manifest.id}: can't start", e)
+                stop(ExtensionScriptException("the script can't be started", e))
             }
-            webViewClient = Client()
-            webChromeClient = ChromeClient()
-            addJavascriptInterface(Bridge(), "yareaderBridge")
         }
+
+        override fun onLost(reason: ExtensionScriptException, isFinal: Boolean) = stop(reason, isFinal = isFinal)
+
+        override fun onProblem(text: String) {
+            if (logLines.take()) log.warn("${manifest.id}: ${text.take(MAX_LOG_LENGTH)}")
+        }
+
+        override val isWorkingOnBook get() = calls.values.any { it.book != null }
 
         private fun load() {
             val config = buildJsonObject {
@@ -307,22 +264,14 @@ internal class WebViewExtensionScript(
                 put("storage", host.loadStorage())
                 putState()
             }
-            val runtime = context.assets.open("extensions/runtime.js").bufferedReader().use { it.readText() }
-            view.evaluateJavascript("${runtime.trim()}(${quote(config.toString())})", null)
-            evaluate("__yareader('load', ${quote(source)})") { result ->
-                val error = result?.takeIf { it.length <= MAX_LOG_LENGTH * 10 }?.let {
-                    try {
-                        (Json.parseToJsonElement(it) as? JsonPrimitive)?.contentOrNull
-                    } catch (_: SerializationException) {
-                        null
-                    }
-                }
+            runner.load(runtime, config.toString(), source) { error ->
+                if (isStopped) return@load
                 when {
-                    error == null -> stop(ExtensionScriptException("the script can't run in this version of Android System WebView"))
+                    error == null || error.length > MAX_LOG_LENGTH * 10 -> stop(ExtensionScriptException("the script can't run in this version of its engine"))
                     // It would only fail again, so later calls get the same error at once
                     error.isNotEmpty() -> stop(ExtensionScriptException(error), isFinal = true)
                     else -> {
-                        handler.removeCallbacks(loadTimeout)
+                        loadTimeout.cancel()
                         loaded.complete(Unit)
                     }
                 }
@@ -330,7 +279,7 @@ internal class WebViewExtensionScript(
         }
 
         suspend fun run(id: String, kind: CallKind, book: ExtensionBookFile?, message: JsonObjectBuilder.() -> Unit): String {
-            val script = "__yareader('call', ${quote(buildJsonObject(message).toString())})"
+            val script = "__yareader('call', ${ScriptRunner.quote(buildJsonObject(message).toString())})"
             val call = Call(kind, book)
             if (kind == CallKind.ACTION) requests.refill()
             if (kind != CallKind.SPEECH) tasks.refill()
@@ -364,10 +313,8 @@ internal class WebViewExtensionScript(
         private fun takeCall(id: String): Call? = calls.remove(id)?.also { tasks.endUnneeded() }
 
         /** Tells the script what has come of a task. */
-        private fun settle(message: String) {
-            handler.post {
-                if (!isStopped) view.evaluateJavascript("__yareader('settle', ${quote(message)})", null)
-            }
+        private fun settle(message: String) = main.post {
+            if (!isStopped) runner.evaluate("__yareader('settle', ${ScriptRunner.quote(message)})", null)
         }
 
         private inner class Work : ExtensionWork {
@@ -385,20 +332,14 @@ internal class WebViewExtensionScript(
         /** A script can't be interrupted, so one that nobody waits for any more has to show that it's not in an endless loop. */
         private fun stopIfHanging() {
             if (isStopped) return
-            val giveUp = Runnable {
+            val giveUp = main.postDelayed(ANSWER_TIMEOUT) {
                 if (!isAtWork()) stop(ExtensionScriptException("the script takes too long"), isHanging = true)
             }
-            handler.postDelayed(giveUp, ANSWER_TIMEOUT)
-            evaluate("1") { handler.removeCallbacks(giveUp) }
+            evaluate("1") { giveUp.cancel() }
         }
 
-        private fun isWorkingOnBook() = calls.values.any { it.book != null }
-
-        private fun evaluate(script: String, onResult: (String?) -> Unit) {
-            view.evaluateJavascript(script) { result ->
-                // The view must not be destroyed in its own callback
-                handler.post { if (!isStopped) onResult(result) }
-            }
+        private fun evaluate(script: String, onResult: (String?) -> Unit) = runner.evaluate(script) { result ->
+            if (!isStopped) onResult(result)
         }
 
         /** @param isFinal whether the script can't be started again. */
@@ -406,19 +347,11 @@ internal class WebViewExtensionScript(
             if (isStopped) return
             isStopped = true
             if (engine === this && !isFinal) engine = null
-            engines.remove(this)
             tasks.close()
-            handler.removeCallbacks(loadTimeout)
-            handler.removeCallbacks(saveStorage)
-            saveStorage.run()
-            // All WebViews of the app share the renderer and its thread. While another script works on a book, this one had
-            // to wait for it and may do nothing wrong. If it does, the other one gets no further, and its time ends too.
-            val endsRenderer = isHanging && engines.none { it.isWorkingOnBook() }
-            // The others come back after their onRenderProcessGone
-            if (endsRenderer && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) view.webViewRenderProcess?.terminate()
-            view.destroy()
-            // Before that, the renderer only ends when nothing uses it any more
-            if (endsRenderer && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) engines.toList().forEach { it.stop(ExtensionScriptLostException()) }
+            loadTimeout.cancel()
+            storageSaving?.cancel()
+            saveStorage()
+            runner.end(isHanging)
             // This can run the code that waits, so it comes last
             loaded.completeExceptionally(reason)
             val failed = calls.values.toList()
@@ -426,99 +359,17 @@ internal class WebViewExtensionScript(
             failed.forEach { it.result.completeExceptionally(reason) }
         }
 
-        /**
-         * The script has tried to make the frame go somewhere else. The new page would have all that runtime.js took away,
-         * so the WebView goes at once. On the main thread, in a callback of the view.
-         *
-         * @param isRefused whether the navigation has been refused. If not, the new page is on its way and is stopped.
-         */
-        private fun leavePage(url: String?, isRefused: Boolean) {
-            // The page itself starts before it is ready
-            if (!isPageReady || isStopped || hasLeftPage) return
-            hasLeftPage = true
-            log.warn("${manifest.id}: the script has tried to leave its page for ${url?.take(100)}")
-            if (!isRefused) {
-                try {
-                    view.stopLoading()
-                } catch (e: RuntimeException) {
-                    log.error("${manifest.id}: can't stop loading", e)
-                }
-            }
-            // Not here, as the view must not be destroyed in its own callback. Before anything else that waits.
-            handler.postAtFrontOfQueue { stop(ExtensionScriptException(LEFT_PAGE)) }
+        private fun saveStorage() {
+            unsavedStorage.getAndSet(null)?.let(host::saveStorage)
         }
 
-        private inner class Client : WebViewClient() {
-            // Too late to keep the new page from running, as it is called after that has begun, but it ends it. Not
-            // onPageCommitVisible: the view is never shown, so that may come after the page itself is ready.
-            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) = leavePage(url, isRefused = false)
-
-            override fun onPageFinished(view: WebView?, url: String?) {
-                if (isPageReady || isStopped) return
-                isPageReady = true
-                try {
-                    load()
-                } catch (e: Exception) {
-                    log.error("${manifest.id}: can't start", e)
-                    stop(ExtensionScriptException("the script can't be started", e))
-                }
-            }
-
-            // Not called for every navigation in every version, and not for frames that a page makes: see shouldInterceptRequest
-            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                leavePage(request?.url?.toString(), isRefused = true)
-                return true
-            }
-
-            @Deprecated("Used before Android 7")
-            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                leavePage(url, isRefused = true)
-                return true
-            }
-
-            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest): WebResourceResponse? {
-                // The page itself can come through here as a data URL. Once the script runs, nothing can: not data:,
-                // about:, blob: or javascript: either, and in no frame.
-                if (!hasLeftPage && ExtensionPagePolicy.allowsRequest(request.url?.toString(), isPageReady)) return null
-                return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-            }
-
-            @RequiresApi(Build.VERSION_CODES.O)
-            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-                stop(ExtensionScriptLostException())
-                return true
-            }
-        }
-
-        private inner class ChromeClient : WebChromeClient() {
-            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                // What the script writes comes through the bridge. This is about errors that nobody caught.
-                if (logLines.take()) log.warn("${manifest.id}: ${message.message()?.take(MAX_LOG_LENGTH)} (line ${message.lineNumber()})")
-                return true
-            }
-
-            /** Windows are off in the settings as well, and window.open is taken out of the page. */
-            override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?) = false
-
-            override fun onJsAlert(view: WebView?, url: String?, message: String?, result: JsResult) = result.refuse()
-            override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult) = result.refuse()
-            override fun onJsBeforeUnload(view: WebView?, url: String?, message: String?, result: JsResult) = result.refuse()
-            override fun onJsPrompt(view: WebView?, url: String?, message: String?, defaultValue: String?, result: JsPromptResult) = result.refuse()
-
-            private fun JsResult.refuse(): Boolean {
-                cancel()
-                return true
-            }
-        }
-
-        /** What the script can call. It runs on a thread of WebView, for one message after the other. */
-        private inner class Bridge {
+        /** What the script can call. Called on a thread of the runner, for one message after the other. */
+        private inner class Bridge : ScriptRunner.Bridge {
             private val dataAnswers = ExtensionDataCalls(manifest, tasks::takeBytes, host::readFile)
 
             /** @return what is wrong, or an empty text. */
-            @JavascriptInterface
-            fun send(name: String?, first: String?, second: String?): String = try {
-                receive(name.orEmpty(), first.orEmpty(), second.orEmpty()).orEmpty()
+            override fun send(name: String, first: String, second: String): String = try {
+                receive(name, first, second).orEmpty()
             } catch (e: Exception) {
                 log.error("${manifest.id}: bad message", e)
                 "it failed"
@@ -528,13 +379,12 @@ internal class WebViewExtensionScript(
             }
 
             /** For all with bytes, see [ExtensionDataCalls]. */
-            @JavascriptInterface
-            fun data(name: String?, options: String?, data: String?): String = try {
+            override fun data(name: String, options: String, data: String): String = try {
                 when {
-                    isStopped || hasLeftPage -> ExtensionDataCalls.ERROR + CLOSED
+                    isStopped || runner.isLeaving -> ExtensionDataCalls.ERROR + CLOSED
                     !dataCalls.take() -> ExtensionDataCalls.ERROR + "there are too many calls"
                     // A call that has ended isn't there any more, and neither is its book
-                    else -> dataAnswers.answer(name.orEmpty(), options.orEmpty(), data.orEmpty()) { calls[it]?.book }
+                    else -> dataAnswers.answer(name, options, data) { calls[it]?.book }
                 }
             } catch (e: Exception) {
                 log.error("${manifest.id}: bad message", e)
@@ -545,12 +395,11 @@ internal class WebViewExtensionScript(
             }
 
             /** For all that takes long, see [ExtensionTasks]. The answer comes through [settle]. @return what is wrong, or an empty text. */
-            @JavascriptInterface
-            fun start(name: String?, options: String?, data: String?): String = try {
+            override fun start(name: String, options: String, data: String): String = try {
                 when {
-                    isStopped || hasLeftPage -> CLOSED
+                    isStopped || runner.isLeaving -> CLOSED
                     !dataCalls.take() -> "there are too many calls"
-                    else -> tasks.start(name.orEmpty(), options.orEmpty(), data.orEmpty())
+                    else -> tasks.start(name, options, data)
                 }
             } catch (e: Exception) {
                 log.error("${manifest.id}: bad message", e)
@@ -561,7 +410,7 @@ internal class WebViewExtensionScript(
             }
 
             private fun receive(name: String, first: String, second: String): String? {
-                if (isStopped || hasLeftPage) return CLOSED
+                if (isStopped || runner.isLeaving) return CLOSED
                 if (first.length + second.length > MAX_MESSAGE_LENGTH) return "there is too much data"
                 when (name) {
                     "log" -> writeLog(first, second)
@@ -604,7 +453,7 @@ internal class WebViewExtensionScript(
                 }
                 if (!isObject) return "the storage has to be a JSON object"
                 // Only the last one counts, however many a script sends
-                if (unsavedStorage.getAndSet(json) == null) handler.postDelayed(saveStorage, SAVE_DELAY)
+                if (unsavedStorage.getAndSet(json) == null) main.post { if (!isStopped) storageSaving = main.postDelayed(SAVE_DELAY, ::saveStorage) else saveStorage() }
                 return null
             }
 
@@ -635,13 +484,14 @@ internal class WebViewExtensionScript(
 
             private fun webLink(url: String): String? {
                 if (url.length > MAX_LINK_LENGTH || url.any { it <= ' ' || it == '\\' }) return null
-                val uri = Uri.parse(url).normalizeScheme()
-                return uri.toString().takeIf { (uri.scheme == "https" || uri.scheme == "http") && !uri.host.isNullOrEmpty() }
+                val (scheme, authority) = WEB_ADDRESS.find(url)?.destructured ?: return null
+                val server = authority.substringAfterLast('@').replace(PORT, "")
+                return if (server.isEmpty()) null else scheme.lowercase(Locale.ROOT) + url.substring(scheme.length)
             }
 
             /** Messages keep their order, so what a script asks for comes before the end of its call. */
             private fun post(block: () -> Unit) {
-                handler.post {
+                main.post {
                     if (isStopped) return@post
                     try {
                         block()
@@ -658,9 +508,7 @@ internal class WebViewExtensionScript(
 
         const val CLOSED = "the extension has ended"
 
-        const val LEFT_PAGE = "the script has tried to leave its page"
-
-        /** How long the WebView and the script may take to start before they are given up. */
+        /** How long the runner and the script may take to start before they are given up. */
         const val LOAD_TIMEOUT = 10_000L
 
         const val ANSWER_TIMEOUT = 3_000L
@@ -668,9 +516,6 @@ internal class WebViewExtensionScript(
         const val NETWORK_ACTION_TIMEOUT = 120_000L
 
         const val SAVE_DELAY = 1_000L
-
-        /** Those that run, of all extensions. Only used on the main thread. */
-        val engines = HashSet<WebViewExtensionScript.Engine>()
 
         // Lengths are in characters
         const val MAX_MESSAGE_LENGTH = 1024 * 1024
@@ -692,12 +537,12 @@ internal class WebViewExtensionScript(
         /** Books of some kinds have many small parts, and each takes a few of these. */
         const val MAX_DATA_CALLS = 500_000
 
-        const val PAGE = "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
-            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-eval'; base-uri 'none'; form-action 'none'\">" +
-            "</head><body></body></html>"
+        val WEB_ADDRESS = Regex("^(https?)://([^/?#]*)", RegexOption.IGNORE_CASE)
+        val PORT = Regex(":[0-9]*$")
 
-        /** A text as it is written in JavaScript. JSON allows two line ends in texts that old JavaScript doesn't. */
-        fun quote(text: String): String =
-            JsonPrimitive(text).toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+        val runtime: String by lazy {
+            checkNotNull(SandboxedExtensionScript::class.java.classLoader?.getResourceAsStream("extensions/runtime.js"))
+                .use { it.reader().readText() }.trim()
+        }
     }
 }

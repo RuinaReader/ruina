@@ -21,7 +21,7 @@ package org.eu.nl.syu.yareader.library
 import android.content.Context
 import android.net.Uri
 import java.io.File
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.extensions.AndroidExtensions
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookEncryption
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -31,7 +31,7 @@ import org.eu.nl.syu.yareader.settings.PreferencesStore
 internal fun decryptedSources(context: Context) = DecryptedSources(PreferencesStore(context, "decrypted_sources"))
 
 internal fun bookDecryption(context: Context) = BookDecryption(
-    ExtensionManager.get(context), PreferencesStore(context, "settings"), decryptedSources(context), File(context.cacheDir, "decrypt")
+    AndroidExtensions.get(context), PreferencesStore(context, "settings"), decryptedSources(context), File(context.cacheDir, "decrypt")
 )
 
 internal fun addressOf(uri: Uri) =

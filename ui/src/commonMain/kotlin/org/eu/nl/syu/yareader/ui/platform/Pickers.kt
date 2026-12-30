@@ -19,6 +19,7 @@
 package org.eu.nl.syu.yareader.ui.platform
 
 import androidx.compose.runtime.Composable
+import org.eu.nl.syu.yareader.extensions.ChosenFile
 
 /**
  * Lets the user choose a folder for the library.
@@ -44,6 +45,17 @@ expect fun rememberBackupPicker(onPicked: (String) -> Unit): () -> Unit
  */
 @Composable
 expect fun rememberSavePicker(onPicked: (String) -> Unit): (String) -> Unit
+
+enum class FileKind { ANY, EXTENSION }
+
+/**
+ * For a file that is only read once.
+ *
+ * @param onMissing if there is nothing here that can choose files
+ * @param onAnswered gets null if the user has changed their mind
+ */
+@Composable
+expect fun rememberFilePicker(kind: FileKind, onMissing: () -> Unit, onAnswered: (ChosenFile?) -> Unit): () -> Unit
 
 /** The permission to use all files of the device. */
 interface StorageAccess {

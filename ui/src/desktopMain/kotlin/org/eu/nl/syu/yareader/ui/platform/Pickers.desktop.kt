@@ -22,7 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import java.io.File
 import kotlinx.coroutines.launch
+import org.eu.nl.syu.yareader.extensions.ChosenFile
 
 /** How this program lets the user choose files. */
 interface DesktopPickers {
@@ -37,7 +39,7 @@ interface DesktopPickers {
      */
     suspend fun save(name: String): String?
 
-    enum class Choice { FOLDER, PICTURE, BOOKS, BACKUP, PRONUNCIATIONS }
+    enum class Choice { FOLDER, PICTURE, BOOKS, BACKUP, PRONUNCIATIONS, EXTENSION, ANY }
 
     companion object {
         /** Set at the start. */
@@ -66,6 +68,23 @@ actual fun rememberSavePicker(onPicked: (String) -> Unit): (String) -> Unit {
     val scope = rememberCoroutineScope()
     val answer by rememberUpdatedState(onPicked)
     return { name -> scope.launch { DesktopPickers.current.save(name)?.let { answer(it) } } }
+}
+
+@Composable
+actual fun rememberFilePicker(kind: FileKind, onMissing: () -> Unit, onAnswered: (ChosenFile?) -> Unit): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val answer by rememberUpdatedState(onAnswered)
+    return {
+        scope.launch {
+            val path = DesktopPickers.current.pick(if (kind == FileKind.EXTENSION) DesktopPickers.Choice.EXTENSION else DesktopPickers.Choice.ANY).firstOrNull()
+            answer(path?.let(::File)?.let {
+                object : ChosenFile {
+                    override val name: String get() = it.name
+                    override fun open() = it.inputStream()
+                }
+            })
+        }
+    }
 }
 
 /** Here a program may read what its user may read. */

@@ -20,10 +20,13 @@ package org.eu.nl.syu.yareader.ui.platform
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -32,6 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import java.io.IOException
+import java.io.InputStream
+import org.eu.nl.syu.yareader.extensions.ChosenFile
 
 @Composable
 actual fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit {
@@ -56,6 +62,30 @@ actual fun rememberBackupPicker(onPicked: (String) -> Unit): () -> Unit {
 actual fun rememberSavePicker(onPicked: (String) -> Unit): (String) -> Unit {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> if (uri != null) onPicked(uri.toString()) }
     return { picker.launch(it) }
+}
+
+@Composable
+actual fun rememberFilePicker(kind: FileKind, onMissing: () -> Unit, onAnswered: (ChosenFile?) -> Unit): () -> Unit {
+    val context = LocalContext.current.applicationContext
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> onAnswered(uri?.let { DocumentFile(context, it) }) }
+    return {
+        try {
+            // .yarx has no type of its own
+            picker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            onMissing()
+        }
+    }
+}
+
+/** The app that has the file can throw anything, so whoever reads it has to expect a [RuntimeException] too. */
+private class DocumentFile(private val context: Context, private val uri: Uri) : ChosenFile {
+    override val name: String?
+        get() = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: uri.lastPathSegment
+
+    override fun open(): InputStream = context.contentResolver.openInputStream(uri) ?: throw IOException("the file can't be opened")
 }
 
 private val OLD_PERMISSIONS = arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)

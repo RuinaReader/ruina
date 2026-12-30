@@ -102,7 +102,7 @@ import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.backup.BackupFileNames
 import org.eu.nl.syu.yareader.backup.BatteryOptimizationHelper
 import org.eu.nl.syu.yareader.core.AndroidUtils
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.extensions.AndroidExtensions
 import org.eu.nl.syu.yareader.helpers.StorageEnumerator
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -616,9 +616,9 @@ private fun BooksPage(
 
         // As in the settings: decrypting is only offered when an extension can do it
         val importContext = LocalContext.current
-        val extensionsForImport by ExtensionManager.get(importContext).extensions.collectAsState()
+        val extensionsForImport by AndroidExtensions.get(importContext).extensions.collectAsState()
         val canDecryptOnImport = remember(extensionsForImport) {
-            ExtensionManager.get(importContext).decryptableSchemes().isNotEmpty()
+            AndroidExtensions.get(importContext).decryptableSchemes().isNotEmpty()
         }
         if (canDecryptOnImport) {
             SwitchPreferenceSimple(

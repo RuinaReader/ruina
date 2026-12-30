@@ -18,10 +18,6 @@
 
 package org.eu.nl.syu.yareader.ui.screens.settings.extensions
 
-import android.content.ActivityNotFoundException
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -58,7 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,10 +63,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
-import org.eu.nl.syu.yareader.core.SRLog
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.extensions.ExtensionHook
 import org.eu.nl.syu.yareader.extensions.ExtensionHosts
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
 import org.eu.nl.syu.yareader.extensions.ExtensionManifest
 import org.eu.nl.syu.yareader.extensions.ExtensionOffer
 import org.eu.nl.syu.yareader.extensions.ExtensionPermission
@@ -79,12 +74,12 @@ import org.eu.nl.syu.yareader.extensions.InstalledExtension
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.components.book.ChapterSection
+import org.eu.nl.syu.yareader.ui.platform.FileKind
+import org.eu.nl.syu.yareader.ui.platform.rememberFilePicker
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-
-private val log = SRLog.create("ExtensionsScreen")
 
 internal enum class ExtensionAbility(val labelRes: StringResource) {
     NETWORK(Res.string.extension_ability_network),
@@ -236,35 +231,34 @@ private fun AbilityRow(text: String, isNew: Boolean, isStrong: Boolean, color: C
 }
 
 @Composable
-internal fun ExtensionsScreen(
+fun ExtensionsScreen(
     showIncognitoStrip: Boolean,
     onOpen: (extensionId: String) -> Unit,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
-    val manager = remember(context) { ExtensionManager.get(context) }
+    val manager = AppServices.current.extensionManager
     val extensions by manager.extensions.collectAsState()
 
     var isPickerOpen by remember { mutableStateOf(false) }
-    val installer: ExtensionInstallViewModel = viewModel()
+    val installer = viewModel { ExtensionInstallViewModel() }
     val step by installer.step.collectAsState()
 
-    val pickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        isPickerOpen = false
-        if (uri != null) installer.read(uri)
-    }
+    val picker = rememberFilePicker(
+        FileKind.EXTENSION,
+        onMissing = {
+            isPickerOpen = false
+            installer.fail(Res.string.extension_error_no_picker_title, Res.string.extension_error_no_picker_message)
+        },
+        onAnswered = {
+            isPickerOpen = false
+            if (it != null) installer.read(it)
+        }
+    )
 
     fun openFilePicker() {
         if (isPickerOpen || step != null) return
         isPickerOpen = true
-        try {
-            // .yarx has no standard MIME type, so accept any file.
-            pickerLauncher.launch(arrayOf("*/*"))
-        } catch (e: ActivityNotFoundException) {
-            isPickerOpen = false
-            log.warn("No file picker available", e)
-            installer.fail(Res.string.extension_error_no_picker_title, Res.string.extension_error_no_picker_message)
-        }
+        picker()
     }
 
     val asking = step as? ExtensionInstallViewModel.Step.Asking

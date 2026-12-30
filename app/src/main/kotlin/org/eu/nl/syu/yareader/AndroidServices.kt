@@ -33,7 +33,7 @@ import org.eu.nl.syu.yareader.core.animationsEnabled
 import org.eu.nl.syu.yareader.core.pageBackgrounds
 import org.eu.nl.syu.yareader.db.DBServiceAccessor
 import org.eu.nl.syu.yareader.db.LibraryConnection
-import org.eu.nl.syu.yareader.extensions.ExtensionManager
+import org.eu.nl.syu.yareader.extensions.AndroidExtensions
 import org.eu.nl.syu.yareader.image.HasContext
 import org.eu.nl.syu.yareader.image.ImageExporter
 import org.eu.nl.syu.yareader.library.BookStorage
@@ -75,7 +75,8 @@ class AndroidServices(private val app: RuinaApplication) : AppServices, HasConte
     override fun pageFont(face: String): FontFamily = ReaderFonts.sample(face)?.let { FontFamily(Font(it, app.assets)) }
         ?: FontFamily(Typeface.create(face, Typeface.NORMAL))
 
-    override val extensions get() = ExtensionManager.get(app)
+    override val extensions get() = extensionManager
+    override val extensionManager get() = AndroidExtensions.get(app)
     override val decryption get() = bookDecryption(app)
     override val lastPage = object : LastPage {
         override val version get() = LastBookSnapshot.quoteVersion

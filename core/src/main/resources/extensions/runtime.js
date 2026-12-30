@@ -17,7 +17,7 @@
  */
 
 /*
- * What the script of an extension finds when it starts. WebViewExtensionScript.kt calls this function with its
+ * What the script of an extension finds when it starts. SandboxedExtensionScript.kt calls this function with its
  * configuration. Nothing here protects the app, except for closePage(): the rest is done in Kotlin, which gets all that
  * is sent.
  *
@@ -36,6 +36,9 @@
     var toBase64 = global.btoa.bind(global);
     var fromBase64 = global.atob.bind(global);
     var fromCharCodes = String.fromCharCode;
+    // In the language itself since 2025, and a hundred times as fast
+    var toBase64Fast = Bytes.prototype.toBase64 && Function.prototype.call.bind(Bytes.prototype.toBase64);
+    var fromBase64Fast = Bytes.fromBase64 && Bytes.fromBase64.bind(Bytes);
     var WRITE_LENGTH = 1024 * 1024;
 
     var config = parse(configText);
@@ -112,7 +115,7 @@
      * put something into it is gone or refuses the page. Workers, which have a global of their own, are gone as well.
      *
      * location can't be taken away, so the script can still send its frame to another page, such as a data: URL, which
-     * would have all of it back. WebViewExtensionScript.kt refuses that: the WebView loads nothing once this has run.
+     * would have all of it back. WebViewScriptRunner.kt refuses that: the WebView loads nothing once this has run.
      */
     function closePage() {
         var page = global.document;
@@ -292,6 +295,7 @@
     }
 
     function encode(bytes) {
+        if (toBase64Fast) return toBase64Fast(bytes);
         var parts = [];
         // A multiple of 3, so that the parts fit together, and not more than a function can have arguments
         for (var i = 0; i < bytes.length; i += 8190) {
@@ -301,6 +305,7 @@
     }
 
     function decode(text) {
+        if (fromBase64Fast) return fromBase64Fast(text);
         var characters = fromBase64(text);
         var bytes = new Bytes(characters.length);
         for (var i = 0; i < bytes.length; i++) bytes[i] = characters.charCodeAt(i);
