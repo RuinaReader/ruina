@@ -35,6 +35,8 @@ import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.SettingsManager
 import org.eu.nl.syu.yareader.ui.components.book.BookLook
+import org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES
+import org.eu.nl.syu.yareader.ui.screens.licenses.LicenseEntry
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
 
 /** What is kept of the page on which the last book was left. */
@@ -76,6 +78,9 @@ interface AppServices {
 
     /** @return what the file [name] says, one of those in `assets/licenses` */
     fun readLicense(name: String): String
+
+    /** Of all that is a part of this program. */
+    val licenses: List<LicenseEntry> get() = LICENSES
 
     /** What moves without need stays still if the user has said so to the system. */
     val areAnimationsOn: Boolean

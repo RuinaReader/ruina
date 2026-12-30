@@ -50,6 +50,7 @@ import org.eu.nl.syu.yareader.reader.PageBackgrounds
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.ScreenUnits
 import org.eu.nl.syu.yareader.settings.SettingsManager
+import org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES
 import org.eu.nl.syu.yareader.ui.screens.reader.ReaderFonts
 import org.eu.nl.syu.yareader.ui.theme.PrintedText
 
@@ -95,7 +96,12 @@ class DesktopServices(
         return FontFamily(Font(File(files.folder, sample)))
     }
 
-    override fun readLicense(name: String): String = HtmlText.of(files.open("licenses/$name").use { it.reader().readText() })
+    override fun readLicense(name: String): String {
+        val file = javaClass.getResourceAsStream("/licenses/$name") ?: files.open("licenses/$name")
+        return HtmlText.of(file.use { it.reader().readText() })
+    }
+
+    override val licenses = LICENSES.filter { it.id !in NOT_ON_LINUX } + LINUX_LICENSES
 
 
     override fun savePictures(folder: String, pictures: List<Pair<String, ByteArray>>): Int? {

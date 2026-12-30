@@ -25,9 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.savedstate.read
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
 import org.eu.nl.syu.yareader.ui.AppScreens
-import org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES
 import org.eu.nl.syu.yareader.ui.screens.licenses.LicenseDetailScreen
 
 /**
@@ -60,7 +60,7 @@ fun NavGraphBuilder.aboutGraph(app: AppScreens, version: String, buildType: Stri
     }
     composable("${LibraryRoutes.OpenSourceLicenses}/{componentId}") { entry ->
         val id = entry.arguments?.read { getStringOrNull("componentId") }
-        val license = LICENSES.firstOrNull { it.id == id }
+        val license = AppServices.current.licenses.firstOrNull { it.id == id }
         if (license != null) LicenseDetailScreen(license = license, onNavigateBack = app::back)
         else LaunchedEffect(Unit) { app.back() }
     }

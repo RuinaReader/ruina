@@ -1,7 +1,7 @@
 package org.eu.nl.syu.yareader.ui.screens.licenses
 
 // Simple repository of third-party components and their license asset filenames.
-// Asset files live under app/src/main/assets/licenses/*.html
+// Asset files live under app/src/main/assets/licenses/*.html, those only for Linux in the resources of :desktop
 data class LicenseEntry(
     val id: String,
     val displayName: String,
@@ -14,6 +14,8 @@ val LICENSES: List<LicenseEntry> = listOf(
     LicenseEntry("crengine-ng", "crengine-ng", "GNU General Public License v2+", "gpl-2.0.html"),
     LicenseEntry("antiword", "antiword", "GNU General Public License v2+", "gpl-2.0.html"),
     LicenseEntry("apache_components", "Android Jetpack / Material / Kotlin coroutines", "Apache License 2.0", "Apache-2.0-license.html"),
+    LicenseEntry("iroh", "iroh", "Apache License 2.0", "Apache-2.0-license.html"),
+    LicenseEntry("jna", "Java Native Access", "Apache License 2.0", "Apache-2.0-license.html"),
     LicenseEntry("freetype", "FreeType", "FreeType Project License / GPLv2+", "freetype-license.html"),
     LicenseEntry("freetype_ftl", "FreeType (FTL variant)", "FreeType Project License (FTL)", "FTL.html"),
     LicenseEntry("harfbuzz", "HarfBuzz", "Old MIT", "harfbuzz-4-old-mit-license.html"),

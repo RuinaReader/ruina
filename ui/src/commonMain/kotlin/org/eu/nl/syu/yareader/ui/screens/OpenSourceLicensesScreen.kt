@@ -24,10 +24,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.ui.components.book.CHAPTER_MARGIN
 import org.eu.nl.syu.yareader.ui.components.book.ChapterScreen
 import org.eu.nl.syu.yareader.ui.resources.*
-import org.eu.nl.syu.yareader.ui.screens.licenses.LICENSES
 import org.eu.nl.syu.yareader.ui.screens.settings.ClickablePreference
 import org.jetbrains.compose.resources.stringResource
 
@@ -43,7 +43,7 @@ fun OpenSourceLicensesScreen(
         onBack = onNavigateBack,
         showIncognitoStrip = showIncognitoStrip
     ) {
-        itemsIndexed(LICENSES, key = { _, component -> component.id }) { index, component ->
+        itemsIndexed(AppServices.current.licenses, key = { _, component -> component.id }) { index, component ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = CHAPTER_MARGIN), color = MaterialTheme.colorScheme.outlineVariant)
             ClickablePreference(component.displayName, component.licenseName, onClick = { onComponentSelected(component.id) })
         }

@@ -262,6 +262,7 @@ class LibraryWindowTest {
         tap("Open source licenses")
         tap("zlib")
         await("Copyright notice:")
+        for (license in program.services.licenses) assertTrue(license.id, program.services.readLicense(license.assetFileName).length > 500)
         tap("Home")
         await("This week")
     }
