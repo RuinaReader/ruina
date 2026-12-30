@@ -921,6 +921,7 @@ ldomXPointer ldomDocument::createXPointer(lvPoint pt, int direction, bool strict
                 } else {
                     font->measureText(str.c_str() + word->u.t.start, word->u.t.len, width, flg, word->width + 50, '?',
                                       src->lang_cfg, src->letter_spacing + word->added_letter_spacing, false, hints);
+                    addFineSpacing(word, width);
                 }
 
                 bool word_is_rtl = word->flags & LTEXT_WORD_DIRECTION_IS_RTL;

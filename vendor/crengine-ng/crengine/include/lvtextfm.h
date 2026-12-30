@@ -178,8 +178,18 @@ typedef struct
     lInt16 distinct_glyphs;      /* nb of glyphs in this word that can have letter-spacing added to */
     lInt16 _top_to_baseline;     /* temporary storage slots when delaying y computation, */
     lInt16 _baseline_to_bottom;  /* when valign top or bottom */
-                                 // lUInt16  padding;         /**< \brief not used */
+    // Only with fonts that place letters between pixels (see LVFont::measureFine()), else 0:
+    lUInt8 x_fine;       /* 1/64 pixels to add to x */
+    lUInt8 spacing_fine; /* 1/64 pixels to add to added_letter_spacing */
 } formatted_word_t;
+
+/// Adds the part of the letter spacing that is less than a pixel to the widths LVFont::measureText() has given for a word
+inline void addFineSpacing(const formatted_word_t* word, lUInt16* widths) {
+    if (word->spacing_fine) {
+        for (int i = 0; i < word->u.t.len; i++)
+            widths[i] += (i + 1) * word->spacing_fine / 64;
+    }
+}
 
 // formatted_word_t flags
 #define LTEXT_WORD_CAN_ADD_SPACE_AFTER       0x0001 /// can add space after this word

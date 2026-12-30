@@ -396,6 +396,7 @@ bool ldomXPointer::getRect(lvRect& rect, bool extended, bool adjusted) const {
                                         txtform->GetSrcInfo(srcIndex)->letter_spacing + word->added_letter_spacing,
                                         false,
                                         hints);
+                                addFineSpacing(word, w);
                                 rect.top = rc.top + frmline->y;
                                 rect.bottom = rect.top + frmline->height;
                                 // chx is the width of previous chars in the word
@@ -565,6 +566,7 @@ bool ldomXPointer::getRect(lvRect& rect, bool extended, bool adjusted) const {
                                 txtform->GetSrcInfo(srcIndex)->letter_spacing + word->added_letter_spacing,
                                 false,
                                 hints);
+                        addFineSpacing(word, w);
                         // chx is the width of previous chars in the word
                         int chx = (offset > word->u.t.start) ? w[offset - word->u.t.start - 1] : 0;
                         rect.left = word->x + chx + rc.left + frmline->x;

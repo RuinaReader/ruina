@@ -384,6 +384,26 @@ public:
                                int target_w = -1, int target_h = -1,
                                lUInt32 fallbackPassMask = 0) = 0;
 
+    /** \brief measures a word without rounding, if this font places letters between pixels
+        \param width gets the width, 1/64 pixels
+        \return false if this font only has whole pixels
+    */
+    virtual bool measureFine(const lChar32* text, int len, lInt32& width, TextLangCfg* lang_cfg = NULL,
+                             int letter_spacing = 0, lUInt32 hints = 0) {
+        return false;
+    }
+
+    /// Like DrawTextString(), for a word that starts between two pixels.
+    /// x_fine, spacing_fine: 1/64 pixels to add to x and letter_spacing, for fonts whose measureFine() works.
+    virtual int DrawFineTextString(LVDrawBuf* buf, int x, int x_fine, int y,
+                                   const lChar32* text, int len,
+                                   lChar32 def_char, bool addHyphen, TextLangCfg* lang_cfg,
+                                   lUInt32 flags, int letter_spacing, int spacing_fine, int width,
+                                   int text_decoration_back_gap) {
+        return DrawTextString(buf, x, y, text, len, def_char, NULL, addHyphen, lang_cfg, flags,
+                              letter_spacing, width, text_decoration_back_gap);
+    }
+
     /// constructor
     LVFont()
             : _visual_alignment_width(-1)

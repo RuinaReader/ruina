@@ -2138,6 +2138,116 @@ public:
 #define MIN_WORD_LEN_TO_HYPHENATE 4
 #define MAX_WORD_SIZE             64
 
+    /// Like alignLine(), for a line of a font that places letters between pixels: words and spaces keep their
+    /// exact widths, and what is left is shared equally by the gaps.
+    /// Lines were broken before, and are not changed. Returns false without having changed anything if that isn't possible.
+    bool alignLineFine(formatted_line_t* frmline, int alignment, int usable_width) {
+        const int count = frmline->word_count;
+        if (count < 1 || (frmline->flags & LTEXT_LINE_IS_BIDI))
+            return false;
+        LVArray<lInt32> widths(count, 0);
+        bool is_fine = false;
+        lInt32 total = 0;
+        int max_font_size = 0;
+        for (int i = 0; i < count; i++) {
+            formatted_word_t* word = &frmline->words[i];
+            widths[i] = word->width * 64;
+            if (!(word->flags & (LTEXT_WORD_IS_OBJECT | LTEXT_WORD_IS_INLINE_BOX))) {
+                if (word->flags & LTEXT_WORD_DIRECTION_IS_RTL)
+                    return false;
+                src_text_fragment_t* srcline = &m_pbuffer->srctext[word->src_text_index];
+                LVFont* font = (LVFont*)srcline->u.t.font;
+                lInt32 exact;
+                if (srcline->flags & LTEXT_MATH_TRANSFORM)
+                    return false;
+                // The last word can be shorter than its text, because of punctuation in the margin
+                if (font->measureFine(srcline->u.t.text + word->u.t.start, word->u.t.len, exact, srcline->lang_cfg,
+                                      srcline->letter_spacing, WORD_FLAGS_TO_FNT_FLAGS(word->flags))) {
+                    is_fine = true;
+                    if (i < count - 1 && exact - widths[i] <= 64 && widths[i] - exact <= 64) // else its width has more to it than its letters
+                        widths[i] = exact;
+                }
+                if (word->distinct_glyphs > 0 && font->getSize() > max_font_size)
+                    max_font_size = font->getSize();
+            }
+            total += widths[i];
+        }
+        if (!is_fine)
+            return false;
+
+        const lInt32 usable = usable_width * 64;
+        lInt32 extra = usable - total;
+        // A bit of space between letters if the gaps would be too wide, see alignLine()
+        lInt32 ratio = 0; // for a letter of the largest font
+        const lInt32 allowed = usable / 100 * m_pbuffer->unused_space_threshold_percent;
+        if (alignment == LTEXT_ALIGN_WIDTH && count > 1 && max_font_size > 0 && extra > allowed) {
+            lInt32 letters = 0; // counted as ones of the largest font
+            for (int i = 0; i < count; i++) {
+                formatted_word_t* word = &frmline->words[i];
+                if (word->distinct_glyphs > 0)
+                    letters += word->distinct_glyphs * ((LVFont*)m_pbuffer->srctext[word->src_text_index].u.t.font)->getSize();
+            }
+            letters /= max_font_size;
+            if (letters > 0) {
+                ratio = (extra - allowed + letters - 1) / letters;
+                const lInt32 most = max_font_size * 64 * m_pbuffer->max_added_letter_spacing_percent / 100;
+                if (ratio > most)
+                    ratio = most;
+            }
+        }
+        int gaps = 0;
+        lInt32 can_shrink = 0;
+        for (int i = 0; i < count; i++) {
+            formatted_word_t* word = &frmline->words[i];
+            if (ratio > 0 && word->distinct_glyphs > 0) {
+                lInt32 spacing = ratio * ((LVFont*)m_pbuffer->srctext[word->src_text_index].u.t.font)->getSize() / max_font_size;
+                word->added_letter_spacing = spacing / 64;
+                word->spacing_fine = spacing % 64;
+                // None after the last letter of the line, see alignLine()
+                bool is_end = i == count - 1 && !(word->flags & LTEXT_WORD_CAN_HYPH_BREAK_LINE_AFTER);
+                lInt32 added = (word->distinct_glyphs - (is_end ? 1 : 0)) * spacing;
+                widths[i] += added;
+                extra -= added;
+            }
+            if (i < count - 1 && (word->flags & LTEXT_WORD_CAN_ADD_SPACE_AFTER)) {
+                gaps++;
+                if (word->width > word->min_width)
+                    can_shrink += (word->width - word->min_width) * 64;
+            }
+        }
+
+        const lInt32 shrink = extra >= 0 ? 0 : (-extra < can_shrink ? -extra : can_shrink);
+        const lInt32 stretch = alignment == LTEXT_ALIGN_WIDTH && extra > 0 && gaps > 0 ? extra : 0;
+        lInt32 x = frmline->words[0].x * 64;
+        lInt32 moved = 0; // of all gaps before: how much of can_shrink, or how many gaps
+        for (int i = 0; i < count; i++) {
+            formatted_word_t* word = &frmline->words[i];
+            lInt32 at = x;
+            if (shrink > 0)
+                at -= (lInt32)((lInt64)shrink * moved / can_shrink);
+            else if (stretch > 0)
+                at += (lInt32)((lInt64)stretch * moved / gaps);
+            const int narrower = word->width - word->min_width;
+            word->x = at >> 6;
+            word->x_fine = at & 63;
+            word->width = ((at + widths[i] + 32) >> 6) - word->x;
+            word->min_width = word->width - narrower;
+            if (i < count - 1 && (word->flags & LTEXT_WORD_CAN_ADD_SPACE_AFTER)) {
+                if (shrink <= 0)
+                    moved++;
+                else if (narrower > 0)
+                    moved += narrower * 64;
+            }
+            x += widths[i];
+        }
+        frmline->width = (total + (usable - total - extra) - shrink + stretch + 32) >> 6;
+        if (extra > 0 && alignment == LTEXT_ALIGN_CENTER)
+            frmline->x += extra / 128;
+        else if (extra > 0 && alignment == LTEXT_ALIGN_RIGHT)
+            frmline->x += extra / 64;
+        return true;
+    }
+
     /// align line: add or reduce widths of spaces to achieve desired text alignment
     void alignLine(formatted_line_t* frmline, int alignment, int rightIndent = 0, bool hasInlineBoxes = false) {
         // Fetch current line x offset and max width
@@ -2149,9 +2259,11 @@ public:
         int usable_width = width - (frmline->x - x_offset) - rightIndent; // remove both sides indents
         int extra_width = usable_width - frmline->width;
 
+        const bool is_done = alignLineFine(frmline, alignment, usable_width);
+
         // We might want to prevent this when LangCfg == "de" (in german,
         // letter spacing is used for emphasis)
-        if (m_pbuffer->max_added_letter_spacing_percent > 0 // only if allowed
+        if (!is_done && m_pbuffer->max_added_letter_spacing_percent > 0 // only if allowed
             && alignment == LTEXT_ALIGN_WIDTH               // only when justifying
             && frmline->word_count > 1                      // not if single word (expanded, but not taking the full width is ugly)
             && 100 * extra_width > m_pbuffer->unused_space_threshold_percent * usable_width) {
@@ -2261,7 +2373,9 @@ public:
         }
         extra_width = usable_width - frmline->width;
 
-        if (extra_width < 0) {
+        if (is_done) {
+            // nothing left to do
+        } else if (extra_width < 0) {
             // line is too wide
             // reduce spaces to fit line
             int extraSpace = -extra_width;
@@ -3134,6 +3248,7 @@ public:
                     // might be done in alignLine() (or not). We have to do it now even if
                     // not used, as we won't have that information anymore in alignLine().
                     word->added_letter_spacing = 0;
+                    word->x_fine = word->spacing_fine = 0;
                     word->distinct_glyphs = word->u.t.len; // start with all chars are distinct glyphs
                     bool seen_non_space = false;
                     int tailing_spaces = 0;
@@ -4949,21 +5064,29 @@ void LFormattedText::Draw(LVDrawBuf* buf, int x, int y, ldomMarkedRangeList* mar
                         y0 = line_y + (frmline->baseline - font->getBaseline()) + word->y;
                         w = h = 0; // unused
                     }
-                    font->DrawTextString(
-                            buf,
-                            x0,
-                            y0,
-                            str,
-                            word->u.t.len,
-                            '?',
-                            NULL,
-                            flgHyphen,
-                            srcline->lang_cfg,
-                            drawFlags,
-                            srcline->letter_spacing + word->added_letter_spacing,
-                            word->width,
-                            text_decoration_back_gap,
-                            w, h);
+                    if (word->x_fine || word->spacing_fine) {
+                        font->DrawFineTextString(
+                                buf, x0, word->x_fine, y0, str, word->u.t.len, '?', flgHyphen,
+                                srcline->lang_cfg, drawFlags,
+                                srcline->letter_spacing + word->added_letter_spacing, word->spacing_fine,
+                                word->width, text_decoration_back_gap);
+                    } else {
+                        font->DrawTextString(
+                                buf,
+                                x0,
+                                y0,
+                                str,
+                                word->u.t.len,
+                                '?',
+                                NULL,
+                                flgHyphen,
+                                srcline->lang_cfg,
+                                drawFlags,
+                                srcline->letter_spacing + word->added_letter_spacing,
+                                word->width,
+                                text_decoration_back_gap,
+                                w, h);
+                    }
                     /* To display the added letter spacing % at end of line
                     if (j == frmline->word_count-1 && word->added_letter_spacing ) {
                         // lString32 val = lString32::itoa(word->added_letter_spacing);

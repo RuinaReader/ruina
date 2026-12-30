@@ -474,8 +474,8 @@ class FinePen
 {
     lInt32 _rest;
 public:
-    FinePen()
-            : _rest(0) { }
+    explicit FinePen(lInt32 rest = 0)
+            : _rest(rest) { }
     /// Position in the pixel, 1/64 of it; may be negative.
     lInt32 rest() const {
         return _rest;
@@ -490,6 +490,8 @@ public:
 
 // How many places a letter can have in a pixel, and how a picture of it is found in the cache
 #define FINE_PLACES           4
+// Longer words are placed by whole pixels
+#define MAX_FINE_WORD         256
 #define FINE_KEY(glyph, place) ((lUInt32)(glyph) | ((lUInt32)(place) << 28))
 
 inline lUInt32 getHash(const struct LVCharTriplet& triplet) {
@@ -569,6 +571,7 @@ LVFreeTypeFace::LVFreeTypeFace(LVMutex& mutex, FT_Library library,
         , _aa_mode(font_aa_all)
         , _hintingMode(HINTING_MODE_AUTOHINT)
         , _shapingMode(SHAPING_MODE_FREETYPE)
+        , _measured_rest(0)
         , _fallbackFontIsSet(false)
         , _fallback_mask(0)
         , _synth_weight(0)
@@ -2089,6 +2092,8 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
             }
         }
 
+        _measured_rest = pen.rest();
+
         // i is used below to "fill props for rest of chars", so make it accurate
         i = lastFitChar;
 
@@ -2149,6 +2154,7 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
                 lastFitChar = i + 1;
             }
         }
+        _measured_rest = pen.rest();
     } else {
 #endif // USE_HARFBUZZ==1 \
     // Simple FreeType text rendering
@@ -2884,10 +2890,44 @@ bool LVFreeTypeFace::hasOTMathSupport() const {
     return false;
 }
 
+bool LVFreeTypeFace::measureFine(const lChar32* text, int len, lInt32& width, TextLangCfg* lang_cfg,
+                                 int letter_spacing, lUInt32 hints) {
+    FONT_GUARD
+#if USE_HARFBUZZ == 1
+    if (len <= 0 || len > MAX_FINE_WORD || !hasFinePositions() || _shapingMode == SHAPING_MODE_FREETYPE)
+        return false;
+    lUInt16 widths[MAX_FINE_WORD];
+    lUInt8 flags[MAX_FINE_WORD];
+    _measured_rest = 0;
+    if (measureText(text, len, widths, flags, 0x7FFF, '?', lang_cfg, letter_spacing, false, hints) != len)
+        return false;
+    width = widths[len - 1] * 64 + _measured_rest;
+    return true;
+#else
+    return false;
+#endif
+}
+
 int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* text, int len,
                                    lChar32 def_char, lUInt32* palette, bool addHyphen, TextLangCfg* lang_cfg,
                                    lUInt32 flags, int letter_spacing, int width, int text_decoration_back_gap,
                                    int target_w, int target_h, lUInt32 fallbackPassMask) {
+    return drawText(buf, x, 0, y, text, len, def_char, palette, addHyphen, lang_cfg, flags, letter_spacing, 0,
+                    width, text_decoration_back_gap, target_w, target_h, fallbackPassMask);
+}
+
+int LVFreeTypeFace::DrawFineTextString(LVDrawBuf* buf, int x, int x_fine, int y, const lChar32* text, int len,
+                                       lChar32 def_char, bool addHyphen, TextLangCfg* lang_cfg,
+                                       lUInt32 flags, int letter_spacing, int spacing_fine, int width,
+                                       int text_decoration_back_gap) {
+    return drawText(buf, x, x_fine, y, text, len, def_char, NULL, addHyphen, lang_cfg, flags, letter_spacing, spacing_fine,
+                    width, text_decoration_back_gap, -1, -1, 0);
+}
+
+int LVFreeTypeFace::drawText(LVDrawBuf* buf, int x, int x_fine, int y, const lChar32* text, int len,
+                             lChar32 def_char, lUInt32* palette, bool addHyphen, TextLangCfg* lang_cfg,
+                             lUInt32 flags, int letter_spacing, int spacing_fine, int width, int text_decoration_back_gap,
+                             int target_w, int target_h, lUInt32 fallbackPassMask) {
     FONT_GUARD
     if (len <= 0 || _face == NULL)
         return 0;
@@ -2919,7 +2959,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
 #if USE_HARFBUZZ == 1
     if (_shapingMode == SHAPING_MODE_HARFBUZZ) {
         // Full HarfBuzz text shaping
-        FinePen pen;
+        FinePen pen(x_fine);
 
         // See measureText() for more comments on how to work with Harfbuzz,
         // as we do and must work the same way here.
@@ -2968,7 +3008,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
             // Don't apply letter-spacing if the script is cursive
             hb_script_t script = hb_buffer_get_script(_hb_buffer);
             if (isHBScriptCursive(script))
-                letter_spacing_w = 0;
+                letter_spacing_w = spacing_fine = 0;
         }
 
         // Shape
@@ -3186,7 +3226,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
                     // But only if this cluster has some advance
                     // (e.g. a soft-hyphen makes its own cluster, that
                     // draws a space glyph, but with no advance)
-                    x += letter_spacing_w;
+                    x += letter_spacing_w + pen.advance(spacing_fine);
                 }
             }
             hg = hg2;
@@ -3218,7 +3258,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
         }
     } else if (_shapingMode == SHAPING_MODE_HARFBUZZ_LIGHT) {
         // HarfBuzz light rendering mode
-        FinePen pen;
+        FinePen pen(x_fine);
         struct LVCharTriplet triplet;
         struct LVCharPosInfo posInfo;
         triplet.Char = 0;
@@ -3283,7 +3323,7 @@ int LVFreeTypeFace::DrawTextString(LVDrawBuf* buf, int x, int y, const lChar32* 
                         // Assume zero advance means it's a diacritic, and we should not apply
                         // any letter spacing on this char (now, and when justifying)
                     } else {
-                        x += (hasFinePositions() ? pen.advance(posInfo.advance) : posInfo.advance) + letter_spacing_w;
+                        x += (hasFinePositions() ? pen.advance(posInfo.advance + spacing_fine) : posInfo.advance) + letter_spacing_w;
                     }
                 }
             }

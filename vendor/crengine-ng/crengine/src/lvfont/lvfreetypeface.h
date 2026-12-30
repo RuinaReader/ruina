@@ -414,6 +414,15 @@ public:
                                int target_w = -1, int target_h = -1,
                                lUInt32 fallbackPassMask = 0);
 
+    virtual bool measureFine(const lChar32* text, int len, lInt32& width, TextLangCfg* lang_cfg = NULL,
+                             int letter_spacing = 0, lUInt32 hints = 0);
+
+    virtual int DrawFineTextString(LVDrawBuf* buf, int x, int x_fine, int y,
+                                   const lChar32* text, int len,
+                                   lChar32 def_char, bool addHyphen, TextLangCfg* lang_cfg,
+                                   lUInt32 flags, int letter_spacing, int spacing_fine, int width,
+                                   int text_decoration_back_gap);
+
     /// returns true if font is empty
     virtual bool IsNull() const {
         return _face == NULL;
@@ -432,6 +441,12 @@ protected:
     FT_UInt getCharIndex(lUInt32 code, lChar32 def_char);
     bool getGlyphIndexInfo(lUInt32 glyph_index, glyph_info_t* glyph);
     void DrawStretchedGlyph(LVDrawBuf* buf, int glyph_index, int x, int y, int w, int h, lUInt32* palette = NULL);
+    /// Where the text measured last ends: 1/64 pixels to add to its width
+    lInt32 _measured_rest;
+    int drawText(LVDrawBuf* buf, int x, int x_fine, int y, const lChar32* text, int len,
+                 lChar32 def_char, lUInt32* palette, bool addHyphen, TextLangCfg* lang_cfg,
+                 lUInt32 flags, int letter_spacing, int spacing_fine, int width, int text_decoration_back_gap,
+                 int target_w, int target_h, lUInt32 fallbackPassMask);
     /// Whether letters are placed between pixels, see HINTING_MODE_AUTOHINT_FINE
     bool hasFinePositions() const {
         return _hintingMode == HINTING_MODE_AUTOHINT_FINE;
