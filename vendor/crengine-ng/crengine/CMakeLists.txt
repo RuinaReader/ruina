@@ -27,6 +27,7 @@ set(CRENGINE_NG_SOURCES
     src/lvstream/lvtcrstream.cpp
     src/lvstream/lvblockwritestream.cpp
     src/lvstream/lvstream.cpp
+    src/lvstream/lvfasthash.cpp
     src/lvstream/lvbase64stream.cpp
     src/lvstream/lvstreamutils.cpp
     src/lvxml/lvfileparserbase.cpp
@@ -95,6 +96,7 @@ set(CRENGINE_NG_SOURCES
     src/lvfont/lvwin32fontman.cpp
     src/lvfont/lvcolrv1.cpp
     src/lvfont/lvfreetypeface.cpp
+    src/lvfont/lvshapedwords.cpp
     src/lvfont/lvfreetypefontman.cpp
     src/lvdrawbuf/lvbasedrawbuf.cpp
     src/lvdrawbuf/lvgraydrawbuf.cpp

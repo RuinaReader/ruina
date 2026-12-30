@@ -40,7 +40,16 @@ class LVDocViewCallback;
 class CacheLoadingCallback;
 
 bool DetectEpubFormat(LVStreamRef stream);
-bool ImportEpubDocument(LVStreamRef stream, ldomDocument* doc, LVDocViewCallback* progressCallback, CacheLoadingCallback* formatCallback, bool metadataOnly = false);
+/// A few files of a big book around the one that is read, to have a page of it before all of them have been laid out
+struct EpubPart
+{
+    int fragment; // which DocFragment is needed, from 1 on
+    bool isUsed;  // set if only a part was loaded. Then all other fragments before it are there, but empty.
+    double place; // of the fragment in the book, from 0 to 1
+};
+
+/// part: NULL to load the whole book, whatever its size
+bool ImportEpubDocument(LVStreamRef stream, ldomDocument* doc, LVDocViewCallback* progressCallback, CacheLoadingCallback* formatCallback, bool metadataOnly = false, EpubPart* part = NULL);
 lString32 EpubGetRootFilePath(LVContainerRef m_arc);
 LVStreamRef GetEpubCoverpage(LVContainerRef arc);
 

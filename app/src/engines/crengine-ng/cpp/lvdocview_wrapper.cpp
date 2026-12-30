@@ -153,25 +153,22 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_deleteLVDocView_1native(
   CRLog::debug("deleteLVDocView_native(): resources released");
 }
 
-/*
- * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
- * Method:    loadDocument_native
- * Signature: (JLjava/lang/String;[BILjava/lang/String;Ljava/lang/String;Z)Z
- *
- * See openBookInput()
- */
-JNIEXPORT jboolean JNICALL
-Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
-    JNIEnv *env_, jobject _this, jlong instance, jstring jpath,
-    jbyteArray jbytes, jint descriptor, jstring jname, jstring jentry,
-    jboolean metadataOnly) {
+/// What was loaded, in the order of EngineDocument.Loaded
+enum LoadedDocument { LOADED_NOTHING, LOADED_PART, LOADED_WHOLE };
+
+/// See openBookInput()
+/// @param position null for the whole book, else where the page is that is needed first
+static LoadedDocument loadBook(JNIEnv *env_, jobject _this, jlong instance,
+                               jstring jpath, jbyteArray jbytes,
+                               jint descriptor, jstring jfingerprint,
+                               jstring jname, jstring jentry, bool metadataOnly, const lString32 *position) {
   CRJNIEnv env(env_);
   auto *wrapper = (LVDocViewWrapperPrivate *)instance;
   auto *doc = wrapper->getDocView();
   const lString32 path = env.fromJavaString(jpath);
   const lString32 name = env.fromJavaString(jname);
   const lString32 entry = env.fromJavaString(jentry);
-  LVStreamRef stream = openBookInput(env, jpath, jbytes, descriptor);
+  LVStreamRef stream = openBookInput(env, jpath, jbytes, descriptor, jfingerprint);
   if (stream.isNull())
     CRLog::error("Can't read %s", LCSTR(name));
 
@@ -180,7 +177,7 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
     CRLog::info("Loading PDF document %s", LCSTR(name));
     wrapper->closeBook();
     if (stream.isNull())
-      return JNI_FALSE;
+      return LOADED_NOTHING;
     auto *pdfView = new LVPdfViewWrapperPrivate();
     pdfView->resize(doc->GetWidth(), doc->GetHeight());
     // By its path a big file is read bit by bit
@@ -190,14 +187,14 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
     if (!res) {
       delete pdfView;
       CRLog::error("PDF document %s was not loaded", LCSTR(name));
-      return JNI_FALSE;
+      return LOADED_NOTHING;
     }
     wrapper->setPdfView(pdfView);
     setPdfHeaderTitle(doc, name);
-    return JNI_TRUE;
+    return LOADED_WHOLE;
 #else
     CRLog::error("PDF support not available, cannot load %s", LCSTR(name));
-    return JNI_FALSE;
+    return LOADED_NOTHING;
 #endif
   }
 
@@ -205,19 +202,23 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
   LVDocViewCallbackJNIBridge callback(env_, wrapper->getDocView(), _this);
   CRLog::info("Loading document %s %s", LCSTR(name), LCSTR(entry));
   bool res;
+  bool isPart = false;
+  const lChar32 *entryInArchive = entry.empty() ? nullptr : entry.c_str();
   if (entry.empty() && readsFilesBesideIt(name) &&
       LVExtractFilename(path) == name)
     // By path the engine looks at the whole folder, which is slow if it's big
-    res = doc->LoadDocument(path.c_str(), metadataOnly != JNI_FALSE);
+    res = doc->LoadDocument(path.c_str(), metadataOnly);
+  else if (position != nullptr)
+    res = doc->LoadDocumentPart(stream, name.c_str(), entryInArchive, *position,
+                                isPart);
   else
-    res = doc->LoadDocument(stream, name.c_str(), metadataOnly != JNI_FALSE,
-                            entry.empty() ? nullptr : entry.c_str());
+    res = doc->LoadDocument(stream, name.c_str(), metadataOnly, entryInArchive);
   if (res) {
     CRLog::info("Document %s is loaded successfully", LCSTR(name));
 #ifdef _DEBUG
     env.dumpPropsToDebugLog(doc->getDocProps());
 #endif
-    return JNI_TRUE;
+    return isPart ? LOADED_PART : LOADED_WHOLE;
   }
   CRLog::info("Document %s was not loaded due to an error", LCSTR(name));
   if (nullptr == doc->getDocument()) {
@@ -229,7 +230,42 @@ Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
                                cs32("Error while opening file \"") + name +
                                    "\"!");
   }
-  return JNI_FALSE;
+  return LOADED_NOTHING;
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    loadDocument_native
+ * Signature: (JLjava/lang/String;[BILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Z
+ */
+JNIEXPORT jboolean JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadDocument_1native(
+    JNIEnv *env, jobject _this, jlong instance, jstring jpath,
+    jbyteArray jbytes, jint descriptor, jstring jfingerprint, jstring jname,
+    jstring jentry,
+    jboolean metadataOnly) {
+  return loadBook(env, _this, instance, jpath, jbytes, descriptor,
+                  jfingerprint, jname, jentry,
+                  metadataOnly != JNI_FALSE, nullptr) == LOADED_WHOLE
+             ? JNI_TRUE
+             : JNI_FALSE;
+}
+
+/*
+ * Class:     org.eu.nl.syu.yareader.engine_LVDocViewWrapper
+ * Method:    loadForPage_native
+ * Signature: (JLjava/lang/String;[BILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+ */
+JNIEXPORT jint JNICALL
+Java_org_eu_nl_syu_yareader_engine_LVDocViewWrapper_loadForPage_1native(
+    JNIEnv *env, jobject _this, jlong instance, jstring jpath,
+    jbyteArray jbytes, jint descriptor, jstring jfingerprint, jstring jname,
+    jstring jentry,
+    jstring jposition) {
+  const lString32 position = CRJNIEnv(env).fromJavaString(jposition);
+  return loadBook(env, _this, instance, jpath, jbytes, descriptor,
+                  jfingerprint, jname, jentry,
+                  false, &position);
 }
 
 /*

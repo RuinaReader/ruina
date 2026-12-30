@@ -1573,6 +1573,23 @@ public:
 #endif
     }
 
+    /**
+     * Images are enlarged because their pixels are tiny on a screen with many of them. The size of this one was already
+     * multiplied according to gRenderDPI, so only what is missing up to maxScale is left to do.
+     * Returns false if there was no such multiplication.
+     */
+    static bool zoomInForDPI(int& width, int& height, int maxw, int maxh, int maxScale) {
+        if (gRenderDPI <= BASE_CSS_DPI)
+            return false;
+        int zoomed_width = (int)((lInt64)width * maxScale * BASE_CSS_DPI / gRenderDPI);
+        int zoomed_height = (int)((lInt64)height * maxScale * BASE_CSS_DPI / gRenderDPI);
+        if (zoomed_width > width && zoomed_width <= maxw && zoomed_height <= maxh) {
+            width = zoomed_width;
+            height = zoomed_height;
+        }
+        return true;
+    }
+
     void resizeImage(int& width, int& height, int maxw, int maxh, bool isInline) {
         //CRLog::trace("Resize image (%dx%d) max %dx%d %s", width, height, maxw, maxh, isInline ? "inline" : "block");
         bool arbitraryImageScaling = false;
@@ -1582,6 +1599,8 @@ public:
             if (zoomIn) {
                 if (m_pbuffer->img_zoom_in_mode_inline == 0)
                     return; // no zoom
+                if (zoomInForDPI(width, height, maxw, maxh, m_pbuffer->img_zoom_in_scale_inline))
+                    return;
                 arbitraryImageScaling = m_pbuffer->img_zoom_in_mode_inline == 2;
                 maxScale = m_pbuffer->img_zoom_in_scale_inline;
             } else {
@@ -1594,6 +1613,8 @@ public:
             if (zoomIn) {
                 if (m_pbuffer->img_zoom_in_mode_block == 0)
                     return; // no zoom
+                if (zoomInForDPI(width, height, maxw, maxh, m_pbuffer->img_zoom_in_scale_block))
+                    return;
                 arbitraryImageScaling = m_pbuffer->img_zoom_in_mode_block == 2;
                 maxScale = m_pbuffer->img_zoom_in_scale_block;
             } else {
@@ -1779,7 +1800,12 @@ public:
             if (usingHarfbuzz && !isObject) {
                 // While we have the hb_script here, we'll update m_flags[i]
                 // with LCHAR_LOCKED_SPACING if the script is cursive
-                hb_script_t script = hb_unicode_script(_hb_unicode_funcs, m_text[i]);
+                const lChar32 ch = m_text[i];
+                hb_script_t script;
+                if (ch < 0x80) // most of all text, and HarfBuzz takes longer to find out
+                    script = (ch | 0x20) >= 'a' && (ch | 0x20) <= 'z' ? HB_SCRIPT_LATIN : HB_SCRIPT_COMMON;
+                else
+                    script = hb_unicode_script(_hb_unicode_funcs, ch);
                 if (script != HB_SCRIPT_COMMON && script != HB_SCRIPT_INHERITED && script != HB_SCRIPT_UNKNOWN) {
                     if (script != prevScript) {
                         if (prevScript != HB_SCRIPT_COMMON) {

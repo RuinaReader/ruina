@@ -18,7 +18,9 @@
 
 package org.eu.nl.syu.yareader.library
 
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -45,6 +47,7 @@ data class ImportResult(val status: ItemStatus, val encryption: BookEncryption? 
 
 /**
  * Makes one file after the other a book of the library. Nothing that goes wrong with one of them matters to the others.
+ * Only [prepare] can be used for many at once.
  *
  * What it has read is only saved with [save], many books at once. That is much faster than one by one.
  *
@@ -89,87 +92,176 @@ class BookImporter(
     val waitingCount: Int get() = waiting.size
 
     /**
+     * The file of a book is ready for [read]: opened, copied if the app gets one of its own, and it is known what is in it.
+     *
+     * @property result if it is no book, or can't be read
+     * @property fingerprint of the file, if that is known already
+     */
+    class PreparedBook internal constructor(
+        internal val item: ImportItem,
+        internal val result: ImportResult? = null,
+        internal val file: BookHandle? = null,
+        internal var copy: PreparedCopy? = null,
+        internal val fingerprint: String? = null,
+        internal val encryption: BookEncryption? = null,
+    )
+
+    /** For a file that is not to be looked at. */
+    fun refused(item: ImportItem, status: ItemStatus) = PreparedBook(item, ImportResult(status))
+
+    /**
+     * Does what needs no other book, no engine and no library, so many files can be prepared at once, on any threads.
+     * What it returns has to be given to [read] or [discard].
+     *
+     * @param isStopped nobody wants the book any more. It may be a big one
+     */
+    fun prepare(item: ImportItem, way: Way, isStopped: () -> Boolean = { false }): PreparedBook {
+        SyncFolderRules.whyNotBook(item.name)?.let { return refused(item, it) }
+        if (DocumentFormat.byExtension(item.name) == DocumentFormat.PDF && !isPdfSupported) return refused(item, ItemStatus.PdfNotSupported)
+        var book: PreparedBook? = null
+        val failure = attempt(item) {
+            when (val opened = storage.open(item.address)) {
+                is OpenResult.Opened -> null.also { book = if (way == Way.COPY) prepareCopy(item, opened.book, isStopped) else prepareLink(item, opened.book) }
+                is OpenResult.Failed -> throw opened.cause
+                else -> ImportResult(ItemStatus.ReadFailed)
+            }
+        }
+        return book ?: PreparedBook(item, failure)
+    }
+
+    /** Another app has to give its file only once, and what is examined is what will be kept. */
+    private fun prepareCopy(item: ImportItem, file: BookHandle, isStopped: () -> Boolean): PreparedBook = file.use {
+        val size = file.parts().size.takeIf { it > 0 }
+        val copy = file.stream().use { storage.prepareCopy(StoppableStream(it, isStopped), size) }
+        var kept: BookHandle? = null
+        var isGood = false
+        try {
+            kept = PlainFile(copy.file, file.name)
+            val encryption = EncryptionDetector.detect(kept.parts(), item.address.entryInArchive)
+            PreparedBook(item, null, kept, copy, copy.fingerprint, encryption).also { isGood = true }
+        } finally {
+            if (!isGood) {
+                kept?.close()
+                storage.discard(copy)
+            }
+        }
+    }
+
+    private fun prepareLink(item: ImportItem, file: BookHandle): PreparedBook {
+        var isGood = false
+        try {
+            val encryption = EncryptionDetector.detect(file.parts(), item.address.entryInArchive)
+            // Of an archive the engine wants the one of the book in it
+            val isArchive = item.address.entryInArchive != null || item.name.endsWith(".zip", ignoreCase = true)
+            val fingerprint = if (isArchive || file.forEngine() is EngineInput.InMemory) null else file.stream().use(::fingerprintOf)
+            return PreparedBook(item, null, file, null, fingerprint, encryption).also { isGood = true }
+        } finally {
+            if (!isGood) file.close()
+        }
+    }
+
+    private class StoppableStream(source: InputStream, private val isStopped: () -> Boolean) : FilterInputStream(source) {
+        override fun read(b: ByteArray, off: Int, len: Int): Int =
+            if (isStopped()) throw IOException("the import was stopped") else super.read(b, off, len)
+    }
+
+    /** For a book of [prepare] that isn't wanted any more. */
+    fun discard(book: PreparedBook) {
+        book.file?.close()
+        book.copy?.let(storage::discard)
+        book.copy = null
+    }
+
+    /** [prepare] and [read] in one. */
+    suspend fun read(item: ImportItem, way: Way): ImportResult? = read(prepare(item, way))
+
+    /**
+     * @param prepared used up in any case
      * @param isKnown the library has a book of this address, which is only read again
      * @param isInPlace whether a book of the library still has its file. If not, this file takes its place
      * @return null if the book is good and waits for [save]
      */
-    suspend fun read(item: ImportItem, way: Way, isKnown: Boolean = false, isInPlace: (BookInfo) -> Boolean = storage::hasFileOf): ImportResult? {
-        SyncFolderRules.whyNotBook(item.name)?.let { return ImportResult(it) }
-        if (DocumentFormat.byExtension(item.name) == DocumentFormat.PDF && !isPdfSupported) return ImportResult(ItemStatus.PdfNotSupported)
-        return try {
-            when (val opened = storage.open(item.address)) {
-                is OpenResult.Opened -> opened.book.use { read(item, it, way, isKnown, isInPlace) }
-                is OpenResult.Failed -> throw opened.cause
-                else -> ImportResult(ItemStatus.ReadFailed)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            log.error("cannot read '${item.address}'", e)
-            ImportResult(ItemStatus.ReadFailed)
-        } catch (e: Exception) {
-            log.error("cannot import '${item.address}'", e)
-            ImportResult(ItemStatus.Failed)
-        } catch (_: OutOfMemoryError) {
-            log.error("'${item.address}' is too big for the memory of this device")
-            ImportResult(ItemStatus.ReadFailed)
-        }
+    suspend fun read(prepared: PreparedBook, isKnown: Boolean = false, isInPlace: (BookInfo) -> Boolean = storage::hasFileOf): ImportResult? = try {
+        prepared.result ?: attempt(prepared.item) { readPrepared(prepared, prepared.file!!, isKnown, isInPlace) }
+    } finally {
+        discard(prepared)
     }
 
-    private suspend fun read(item: ImportItem, file: BookHandle, way: Way, isKnown: Boolean, isInPlace: (BookInfo) -> Boolean): ImportResult? {
-        var copy: PreparedCopy? = null
-        try {
-            // First of all: then another app has to give its file only once, and what is examined is what will be kept
-            if (way == Way.COPY) {
-                val size = file.parts().size.takeIf { it > 0 }
-                copy = file.stream().use { storage.prepareCopy(it, size) }
-                if (isDuplicate(copy.fingerprint, isInPlace)) return ImportResult(ItemStatus.SkippedCopy)
-            }
-            var encryption = copyOr(file, copy) { EncryptionDetector.detect(it.parts(), item.address.entryInArchive) }
-            var isDecrypted = false
-            if (encryption != null && encryption.isEncrypted) {
-                // An extension would get the whole archive, and the book would take its place
-                val decrypted = if (item.address.entryInArchive == null && decryption.happensOnImport(encryption)) {
-                    // The library has it with an encrypted file. A decrypted copy must not become a second book
-                    if (isKnown) return decryptKnown(item, encryption)
-                    copyOr(file, copy) { decryption.decryptForImport(encryption!!, it) { plain -> plain.inputStream().use { storage.prepareCopy(it, plain.length()) } } }
-                } else null
-                if (decrypted != null) {
-                    copy?.let(storage::discard)
-                    copy = decrypted
-                    encryption = BookEncryption.None
-                    isDecrypted = true
-                    if (isDuplicate(copy.fingerprint, isInPlace)) return ImportResult(ItemStatus.SkippedCopy)
-                } else if (decryption.skipsEncrypted()) {
-                    // Nothing could take the encryption off, and the user doesn't want it
-                    return ImportResult(ItemStatus.Encrypted, encryption)
-                }
-            }
-            val input = copy?.let { EngineInput.OnDisk(it.file) } ?: file.forEngine()
-            val book = BackgroundThread.await { load(input, file.name, item.address) }
-                ?: return ImportResult(if (encryption.isEncrypted) ItemStatus.Encrypted else ItemStatus.Failed, encryption)
-            book.info.encryption = encryption
-            // Only now is the fingerprint of a book in an archive known
-            val fingerprint = book.info.fileInfo.fingerprint
-            if (!isKnown && isDuplicate(fingerprint, isInPlace)) return ImportResult(ItemStatus.SkippedCopy, encryption)
-            // If the file was moved, the database recognizes it and keeps the reading data
-            val before = if (isKnown || fingerprint.isNullOrEmpty()) emptyList() else library.awaitFindBooksByFingerprint(fingerprint)
-            waiting.add(ReadBook(item, book.info, book.cover, copy, isDecrypted, isKnown, before))
-            copy = null
-            return null
-        } finally {
-            copy?.let(storage::discard)
-        }
+    private inline fun attempt(item: ImportItem, action: () -> ImportResult?): ImportResult? = try {
+        action()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        log.error("cannot read '${item.address}'", e)
+        ImportResult(ItemStatus.ReadFailed)
+    } catch (e: Exception) {
+        log.error("cannot import '${item.address}'", e)
+        ImportResult(ItemStatus.Failed)
+    } catch (_: OutOfMemoryError) {
+        log.error("'${item.address}' is too big for the memory of this device")
+        ImportResult(ItemStatus.ReadFailed)
     }
 
-    private inline fun <T> copyOr(file: BookHandle, copy: PreparedCopy?, use: (BookHandle) -> T): T =
-        if (copy == null) use(file) else PlainFile(copy.file, file.name).use(use)
+    private suspend fun readPrepared(book: PreparedBook, file: BookHandle, isKnown: Boolean, isInPlace: (BookInfo) -> Boolean): ImportResult? {
+        val item = book.item
+        val twins = Twins()
+        if (book.copy != null && isDuplicate(twins.of(book.fingerprint), book.fingerprint, isInPlace)) return ImportResult(ItemStatus.SkippedCopy)
+        var encryption = book.encryption
+        var isDecrypted = false
+        if (encryption != null && encryption.isEncrypted) {
+            // An extension would get the whole archive, and the book would take its place
+            val decrypted = if (item.address.entryInArchive == null && decryption.happensOnImport(encryption)) {
+                // The library has it with an encrypted file. A decrypted copy must not become a second book
+                if (isKnown) return decryptKnown(item, encryption)
+                decryption.decryptForImport(encryption, file) { plain -> plain.inputStream().use { storage.prepareCopy(it, plain.length()) } }
+            } else null
+            if (decrypted != null) {
+                book.copy?.let(storage::discard)
+                book.copy = decrypted
+                encryption = BookEncryption.None
+                isDecrypted = true
+                if (isDuplicate(twins.of(decrypted.fingerprint), decrypted.fingerprint, isInPlace)) return ImportResult(ItemStatus.SkippedCopy)
+            } else if (decryption.skipsEncrypted()) {
+                // Nothing could take the encryption off, and the user doesn't want it
+                return ImportResult(ItemStatus.Encrypted, encryption)
+            }
+        }
+        val input = book.copy?.let { EngineInput.OnDisk(it.file, it.fingerprint) } ?: file.forEngine().withFingerprint(book.fingerprint)
+        val loaded = BackgroundThread.await { load(input, file.name, item.address) }
+            ?: return ImportResult(if (encryption.isEncrypted) ItemStatus.Encrypted else ItemStatus.Failed, encryption)
+        loaded.info.encryption = encryption
+        // Only now is the fingerprint of a book in an archive known
+        val fingerprint = loaded.info.fileInfo.fingerprint
+        // If the file was moved, the database recognizes it and keeps the reading data
+        val before = if (isKnown) emptyList() else twins.of(fingerprint)
+        if (!isKnown && isDuplicate(before, fingerprint, isInPlace)) return ImportResult(ItemStatus.SkippedCopy, encryption)
+        waiting.add(ReadBook(item, loaded.info, loaded.cover, book.copy, isDecrypted, isKnown, before))
+        book.copy = null
+        return null
+    }
+
+    private fun EngineInput.withFingerprint(fingerprint: String?) = when (this) {
+        is EngineInput.OnDisk -> EngineInput.OnDisk(file, fingerprint)
+        is EngineInput.Opened -> EngineInput.Opened(descriptor, fingerprint)
+        is EngineInput.InMemory -> this
+    }
+
+    /** The books of the library with the same contents. The file and the book in it are mostly the same, so it is only asked once. */
+    private inner class Twins {
+        private var fingerprint: String? = null
+        private var books = emptyList<BookInfo>()
+
+        suspend fun of(fingerprint: String?): List<BookInfo> {
+            if (fingerprint.isNullOrEmpty()) return emptyList()
+            if (fingerprint != this.fingerprint) books = library.awaitFindBooksByFingerprint(fingerprint)
+            this.fingerprint = fingerprint
+            return books
+        }
+    }
 
     /** Whether the library, or what will be saved, has a book of the same contents and its file. */
-    private suspend fun isDuplicate(fingerprint: String?, isInPlace: (BookInfo) -> Boolean): Boolean {
-        if (fingerprint.isNullOrEmpty()) return false
-        return waiting.any { it.info.fileInfo.fingerprint == fingerprint } || library.awaitFindBooksByFingerprint(fingerprint).any(isInPlace)
-    }
+    private fun isDuplicate(twins: List<BookInfo>, fingerprint: String?, isInPlace: (BookInfo) -> Boolean): Boolean =
+        !fingerprint.isNullOrEmpty() && (waiting.any { it.info.fileInfo.fingerprint == fingerprint } || twins.any(isInPlace))
 
     private suspend fun decryptKnown(item: ImportItem, encryption: BookEncryption): ImportResult {
         val book = library.awaitFindBooksByPathName(item.address.toText()).firstOrNull() ?: return ImportResult(ItemStatus.Failed, encryption)

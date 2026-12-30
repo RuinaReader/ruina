@@ -116,9 +116,6 @@ class DesktopReader(
 
     val isFullScreen = MutableStateFlow(false)
 
-    /** What closes the window. */
-    var onExit: () -> Unit = {}
-
     val isJustClosed: Boolean get() = Utils.uptime() - leftAt < 2000
 
     // ---- Beginning and end
@@ -346,9 +343,7 @@ class DesktopReader(
                 onOpenSearch = book::search,
                 onOpenBookInfo = book::showDetails,
                 onOpenBookmarks = panels::showBookmarks,
-                onOpenRecentBooks = { navController.navigate(LibraryRoutes.History) },
-                onOpenLibrary = { screens.backOr(LibraryRoutes.Library) },
-                onOpenExit = { onExit() },
+                onExit = screens::toLibrary,
                 onNewBookmark = book::markPage,
                 onTtsPlay = book.readAloud::start,
                 onTtsPlayPause = book.readAloud::playOrPause,
@@ -364,9 +359,7 @@ class DesktopReader(
                 onRequestTtsState = { book.readAloud.state },
                 onShowGoPanel = model::requestGoOpen,
                 onStyle = model::requestStyleOpen,
-                onStartSelection = { program.services.showMessage(textOf(Res.string.reader_select_with_mouse)) },
                 onToggleFullscreen = ::toggleFullScreen,
-                onOpenBook = { screens.backOr(LibraryRoutes.Library) },
                 onBookmarkGoBack = { session.goThroughHistory(isBack = true) },
                 pageColor = paper,
                 inkColor = Color(settings.getColor(PropNames.Engine.PROP_FONT_COLOR, 0) or 0xFF000000.toInt()),

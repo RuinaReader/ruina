@@ -70,7 +70,6 @@ import org.eu.nl.syu.yareader.ui.components.WindowButtonsOnPaper
 import org.eu.nl.syu.yareader.ui.components.besideWindowButtons
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -256,17 +255,14 @@ fun ReaderScreen(
     onOpenSearch: () -> Unit = {},
     onOpenBookInfo: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
-    onOpenRecentBooks: () -> Unit = {},
-    onOpenLibrary: () -> Unit = {},
-    onOpenExit: () -> Unit = {},
+    /** To the library, wherever the book was opened. */
+    onExit: () -> Unit = {},
     onNewBookmark: () -> Unit = {},
     onTtsPlay: () -> Unit = {},
     onTtsPlayPause: () -> Unit = {},
     onShowGoPanel: () -> Unit = {},
     onStyle: () -> Unit = {},
-    onStartSelection: () -> Unit = {},
     onToggleFullscreen: () -> Unit = {},
-    onOpenBook: () -> Unit = {},
     onBookmarkGoBack: () -> Unit = {},
     pageColor: Color = Color.White,
     inkColor: Color = Color.Black,
@@ -343,7 +339,6 @@ fun ReaderScreen(
     var activeBookmarkEditIsNew by remember { mutableStateOf(false) }
     var bookmarkOverlayExpanded by remember { mutableStateOf(true) }
     var bookmarkOverlayOffset by remember { mutableStateOf(IntOffset(0, 120)) }
-    var showExitConfirm by remember { mutableStateOf(false) }
     val definitionHistoryViewModel: SearchViewModel = viewModel { SearchViewModel() }
     var openPicture by readerViewModel.openPicture
     val bookLoadingState = readerViewModel.bookLoadingState.value
@@ -452,7 +447,7 @@ fun ReaderScreen(
 
     // Pause reading timer when overlays/menus are open (but NOT for TTS)
     val tapZoneVisible = readerViewModel.tapZoneOverlayState.value.visible
-    val shouldPauseTimer = showReaderMenu || showExitConfirm || showReaderToc || showReaderGo ||
+    val shouldPauseTimer = showReaderMenu || showReaderToc || showReaderGo ||
             showReaderStyle || showReaderSelection || showReaderSearch ||
             showReaderBookmarks || showReaderBookmarkEdit || tapZoneVisible || incognitoMode ||
             readerViewModel.paused.value
@@ -464,7 +459,7 @@ fun ReaderScreen(
         }
     }
 
-    val isCovered = showExitConfirm || showReaderBookmarkEdit || showReaderSearch || showReaderBookmarks || showDefinitionHistory ||
+    val isCovered = showReaderBookmarkEdit || showReaderSearch || showReaderBookmarks || showDefinitionHistory ||
             showReaderMenu || showReaderToc || showReaderGo || showReaderTts || showReaderStyle || showReaderSelection || tapZoneVisible
     LaunchedEffect(isCovered) { onPageFree(!isCovered) }
 
@@ -473,7 +468,6 @@ fun ReaderScreen(
         enabled = isBackHandlerEnabled && (isCovered || openPicture != null || readerViewModel.focusedBookmark.value != null)
     ) {
         when {
-            showExitConfirm -> showExitConfirm = false
             openPicture != null -> openPicture = null
             readerViewModel.focusedBookmark.value != null -> {
                 bookmarkOverlayExpanded = true
@@ -616,10 +610,6 @@ fun ReaderScreen(
                         isStyleFromMenu = true
                         showReaderStyle = styleSnapshot != null
                     },
-                    onStartSelection = {
-                        showReaderMenu = false
-                        onStartSelection()
-                    },
                     onSearch = {
                         showReaderMenu = false
                         onOpenSearch()
@@ -631,18 +621,6 @@ fun ReaderScreen(
                     onToggleFullscreen = {
                         showReaderMenu = false
                         onToggleFullscreen()
-                    },
-                    onOpenBook = {
-                        showReaderMenu = false
-                        onOpenBook()
-                    },
-                    onRecentBooks = {
-                        showReaderMenu = false
-                        onOpenRecentBooks()
-                    },
-                    onOpenLibrary = {
-                        showReaderMenu = false
-                        onOpenLibrary()
                     },
                     onShowTapZones = {
                         showReaderMenu = false
@@ -657,7 +635,7 @@ fun ReaderScreen(
                     },
                     onExit = {
                         showReaderMenu = false
-                        showExitConfirm = true
+                        onExit()
                     },
                     onExtensionAction = { button ->
                         showReaderMenu = false
@@ -973,27 +951,6 @@ fun ReaderScreen(
                 if (readerViewModel.paused.value) {
                     PausedOverlay(onResume = { readerViewModel.paused.value = false })
                 }
-
-            if (showExitConfirm) {
-                AlertDialog(
-                    onDismissRequest = { showExitConfirm = false },
-                    title = { Text(stringResource(Res.string.confirmation)) },
-                    text = { Text(stringResource(Res.string.confirm_exit_app)) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            showExitConfirm = false
-                            onOpenExit()
-                        }) {
-                            Text(stringResource(Res.string.action_exit))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showExitConfirm = false }) {
-                            Text(stringResource(Res.string.cancel))
-                        }
-                    }
-                )
-            }
 
             if (showReaderSelection) {
                 // At the bottom, unless it would lie on the selected text there and not at the top

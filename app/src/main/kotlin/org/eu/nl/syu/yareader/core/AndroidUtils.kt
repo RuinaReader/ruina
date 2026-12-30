@@ -40,6 +40,7 @@ import android.os.Build
 import android.os.Environment
 import android.view.WindowManager
 import java.io.File
+import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.reader.PageBackgrounds
 
 /** The pictures that can lie behind the text of a book. */
@@ -59,7 +60,9 @@ object AndroidUtils {
         }
 
     fun retrieveAndUseDPI(activity: Activity) {
-        Utils.useDpi(activity.resources.configuration.densityDpi)
+        val resources = activity.applicationContext.resources
+        // As in browsers, a pixel of a book is one dp
+        Utils.useDpi(resources.configuration.densityDpi, ofBooks = (resources.displayMetrics.density * 96).roundToInt())
     }
 
     fun getScreenOrientation(activity: Activity): Int {

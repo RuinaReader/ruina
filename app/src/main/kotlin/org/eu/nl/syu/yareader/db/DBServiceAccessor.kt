@@ -43,7 +43,13 @@ sealed class DatabaseStartupResult {
 }
 
 /** The connection to [DBService], which has the library's database. */
-class DBServiceAccessor(private var contextWrapper: ContextWrapper) : LibraryConnection {
+class DBServiceAccessor(private val contextWrapper: ContextWrapper) : LibraryConnection {
+
+    /**
+     * Not [contextWrapper] itself: a book is still being saved when its window is gone, and that would connect the dead
+     * window again, for ever. There is none before the window is attached.
+     */
+    private val context: Context get() = contextWrapper.applicationContext ?: contextWrapper
 
     private var mLibrary: LibraryDatabase? = null
     private var mServiceBound = false
@@ -99,8 +105,8 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) : LibraryCon
             }
             if (!bindIsCalled) {
                 bindIsCalled = true
-                if (contextWrapper.bindService(
-                        Intent(contextWrapper, DBService::class.java),
+                if (context.bindService(
+                        Intent(context, DBService::class.java),
                         mServiceConnection,
                         Context.BIND_AUTO_CREATE
                     )
@@ -110,6 +116,8 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) : LibraryCon
                     return true
                 } else {
                     log.error("cannot bind DBService")
+                    // Android keeps the connection even then
+                    context.unbindService(mServiceConnection)
                     bindIsCalled = false
                     synchronized(onConnectCallbacks) {
                         onConnectCallbacks.clear()
@@ -128,7 +136,7 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) : LibraryCon
         synchronized(mLocker) {
             if (mServiceBound) {
                 // Detach our existing connection.
-                contextWrapper.unbindService(mServiceConnection)
+                context.unbindService(mServiceConnection)
             }
             mServiceBound = false
             bindIsCalled = false
@@ -165,8 +173,7 @@ class DBServiceAccessor(private var contextWrapper: ContextWrapper) : LibraryCon
 
         override fun onServiceDisconnected(className: ComponentName) {
             synchronized(mLocker) {
-                mServiceBound = false
-                bindIsCalled = false
+                // Still bound: Android connects again when the service is back, until unbind()
                 mLibrary = null
             }
             log.info("disconnected from DBService")

@@ -76,13 +76,9 @@ internal fun ReaderMenuScreen(
     onToc: () -> Unit,
     onBookmarks: () -> Unit,
     onStyle: () -> Unit,
-    onStartSelection: () -> Unit,
     onSearch: () -> Unit,
     onOptions: () -> Unit,
     onToggleFullscreen: () -> Unit,
-    onOpenBook: () -> Unit,
-    onRecentBooks: () -> Unit,
-    onOpenLibrary: () -> Unit,
     onShowTapZones: (() -> Unit)?,
     onSaveAllImages: () -> Unit,
     onExit: () -> Unit,
@@ -91,7 +87,7 @@ internal fun ReaderMenuScreen(
     val incognito = LocalIncognito.current
     val main = listOf(
         ReaderMenuAction(stringResource(Res.string.action_toc), Icons.AutoMirrored.Outlined.FormatListBulleted, onToc),
-        ReaderMenuAction(stringResource(Res.string.reader_text_settings), Icons.Outlined.TextFormat, onStyle),
+        ReaderMenuAction(stringResource(Res.string.action_style), Icons.Outlined.Palette, onStyle),
         ReaderMenuAction(stringResource(Res.string.reader_add_bookmark), Icons.Outlined.BookmarkAdd, onNewBookmark),
         ReaderMenuAction(stringResource(Res.string.action_read_aloud), Icons.Outlined.RecordVoiceOver, onTtsPlay)
     )
@@ -99,7 +95,6 @@ internal fun ReaderMenuScreen(
         listOfNotNull(
             ReaderMenuAction(stringResource(Res.string.action_search), Icons.Outlined.Search, onSearch),
             ReaderMenuAction(stringResource(Res.string.reader_see_bookmarks), Icons.Outlined.Bookmarks, onBookmarks),
-            ReaderMenuAction(stringResource(Res.string.action_select_text), Icons.Outlined.SelectAll, onStartSelection),
             ReaderMenuAction(stringResource(Res.string.action_toggle_fullscreen), Icons.Outlined.Fullscreen, onToggleFullscreen),
             ReaderMenuAction(stringResource(Res.string.save_all_images), Icons.Outlined.PhotoLibrary, onSaveAllImages),
             ReaderMenuAction(stringResource(Res.string.action_show_tap_zones), Icons.Outlined.TouchApp, onShowTapZones ?: {}).takeIf { onShowTapZones != null },
@@ -107,9 +102,6 @@ internal fun ReaderMenuScreen(
         ),
         listOf(
             ReaderMenuAction(stringResource(Res.string.dlg_book_info), Icons.Outlined.Info, onBookInfo),
-            ReaderMenuAction(stringResource(Res.string.action_recent_books_list), Icons.Outlined.History, onRecentBooks),
-            ReaderMenuAction(stringResource(Res.string.action_open_book), Icons.Outlined.FolderOpen, onOpenBook),
-            ReaderMenuAction(stringResource(Res.string.action_open_library), Icons.AutoMirrored.Outlined.LibraryBooks, onOpenLibrary),
             ReaderMenuAction(stringResource(Res.string.action_settings), Icons.Outlined.Settings, onOptions),
             ReaderMenuAction(stringResource(Res.string.action_exit), Icons.AutoMirrored.Outlined.ExitToApp, onExit)
         ),

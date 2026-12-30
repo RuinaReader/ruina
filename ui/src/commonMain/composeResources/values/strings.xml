@@ -28,7 +28,6 @@
     <string name="action_chapter_next">Next chapter</string>
     <string name="action_chapter_prev">Previous chapter</string>
     <string name="action_exit">Exit</string>
-    <string name="confirm_exit_app">Are you sure you want to exit the app?</string>
     <string name="startup_database_timeout">Database service did not respond in time</string>
     <string name="startup_database_timeout_details">The app could not finish starting because the database service did not become ready within %1$d seconds.</string>
     <string name="startup_database_newer">It was last used with a newer version of Ruina. Install that version, or one that is newer still, to open it.</string>
@@ -688,7 +687,6 @@
     <string name="book_start_reading">Start reading</string>
     <string name="book_edit">Edit</string>
     <!-- The menu and the text settings of the reader -->
-    <string name="reader_text_settings">Text</string>
     <!-- Two buttons of one menu: the first adds one, and has to fit in one line. The second shows them all -->
     <string name="reader_add_bookmark">Bookmark</string>
     <string name="reader_see_bookmarks">See bookmarks</string>
@@ -1228,7 +1226,6 @@
     <string name="pick_destination">Where to save it</string>
     <string name="replace_file">"%1$s" is there already. Replace it?</string>
     <string name="window_failed">Something went wrong, and Ruina has to close.\n\n%1$s</string>
-    <string name="reader_select_with_mouse">To select text, drag the mouse over it or click a word twice</string>
     <string name="pick_pronunciations">Choose a dictionary</string>
     <string name="speech_speed">Speed</string>
     <string name="speech_service_automatic">Automatic</string>

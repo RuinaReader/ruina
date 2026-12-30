@@ -23,15 +23,52 @@
 #include <crlog.h>
 
 #include "lvdefstreambuffer.h"
+#include "lvfasthash.h"
 
 #if (USE_SHASUM == 1)
-#include <stdio.h>
 extern "C" {
 #include <sha.h>
 }
 #endif
 
 #define CRC_BUF_SIZE 16384
+
+#if (USE_SHASUM == 1)
+static lString8 hexOf(const uint8_t* digest, int size) {
+    static const char digits[] = "0123456789abcdef";
+    lString8 res;
+    res.reserve(size * 2);
+    for (int i = 0; i < size; i++) {
+        res.append(1, digits[digest[i] >> 4]);
+        res.append(1, digits[digest[i] & 15]);
+    }
+    return res;
+}
+
+/// With the instructions of the processor for it
+static bool fastSha256(LVStream* stream, lString8& dst) {
+    const lvpos_t savepos = stream->GetPos();
+    const lvsize_t size = stream->GetSize();
+    LVFastSha256 sha256;
+    LVArray<lUInt8> buf(CRC_BUF_SIZE * 16, 0);
+    stream->SetPos(0);
+    lvsize_t done = 0;
+    while (done < size) {
+        lvsize_t bytesRead = 0;
+        if (stream->Read(buf.ptr(), buf.length(), &bytesRead) != LVERR_OK || bytesRead == 0)
+            break;
+        sha256.update(buf.ptr(), bytesRead);
+        done += bytesRead;
+    }
+    stream->SetPos(savepos);
+    if (done != size)
+        return false;
+    uint8_t digest[SHA256HashSize];
+    sha256.finish(digest);
+    dst = hexOf(digest, SHA256HashSize);
+    return true;
+}
+#endif
 
 /// Get read buffer - default implementation, with RAM buffer
 LVStreamBufferRef LVStream::GetReadBuffer(lvpos_t pos, lvpos_t size) {
@@ -83,6 +120,8 @@ lverror_t LVStream::getsha256(lString8& dst) {
     dst = lString8::empty_str;
     if (GetMode() == LVOM_READ || GetMode() == LVOM_APPEND) {
         CRLog::debug("LVStream: start to calc SHA256...");
+        if (LVFastSha256::isSupported())
+            return fastSha256(this, dst) ? LVERR_OK : LVERR_FAIL;
         lverror_t res = LVERR_FAIL;
         SHA256Context sha256;
         uint8_t digest[SHA256HashSize] = {};
@@ -118,16 +157,7 @@ lverror_t LVStream::getsha256(lString8& dst) {
                 // Format resulting hash to string
                 sharet = SHA256Result(&sha256, digest);
                 if (shaSuccess == sharet) {
-                    char str[SHA256HashSize * 2 + 1];
-                    const uint8_t* pdigest = digest;
-                    char* pstr = str;
-                    for (int i = 0; i < SHA256HashSize; i++) {
-                        snprintf(pstr, 3, "%02x", *pdigest);
-                        pdigest++;
-                        pstr += 2;
-                    }
-                    *pstr = 0;
-                    dst = str;
+                    dst = hexOf(digest, SHA256HashSize);
                     res = LVERR_OK;
                 }
             }

@@ -28,58 +28,72 @@
 
 #include <lvdocview.h>
 
+namespace {
+
+/// They are the same for every callback, so they are only looked up once: almost each call of the engine makes a bridge
+struct CallbackIds {
+    jfieldID callback;
+    jmethodID onLoadFileStart;
+    jmethodID onLoadFileFormatDetected;
+    jmethodID onLoadFileEnd;
+    jmethodID onLoadFileFirstPagesReady;
+    jmethodID onLoadFileProgress;
+    jmethodID onFormatStart;
+    jmethodID onFormatEnd;
+    jmethodID onFormatProgress;
+    jmethodID onExportProgress;
+    jmethodID onRequestReload;
+    jmethodID onLoadFileError;
+    jmethodID onExternalLink;
+    jmethodID onImageCacheClear;
+
+    explicit CallbackIds(JNIEnv *env) {
+        jclass view = env->FindClass(ENGINE_PACKAGE_SIG "/LVDocViewWrapper");
+        callback = env->GetFieldID(view, "jni_docviewCallback", "L" ENGINE_PACKAGE_SIG "/DocViewCallback;");
+        jclass cls = env->FindClass(ENGINE_PACKAGE_SIG "/DocViewCallback");
+        onLoadFileStart = env->GetMethodID(cls, "onLoadFileStart", "(Ljava/lang/String;)V");
+        onLoadFileFormatDetected = env->GetMethodID(cls, "onLoadFileFormatDetected", "(L" MODELS_PACKAGE_SIG "/DocumentFormat;)Ljava/lang/String;");
+        onLoadFileEnd = env->GetMethodID(cls, "onLoadFileEnd", "()V");
+        onLoadFileFirstPagesReady = env->GetMethodID(cls, "onLoadFileFirstPagesReady", "()V");
+        onLoadFileProgress = env->GetMethodID(cls, "onLoadFileProgress", "(I)V");
+        onFormatStart = env->GetMethodID(cls, "onFormatStart", "()V");
+        onFormatEnd = env->GetMethodID(cls, "onFormatEnd", "()V");
+        onFormatProgress = env->GetMethodID(cls, "onFormatProgress", "(I)V");
+        onExportProgress = env->GetMethodID(cls, "onExportProgress", "(I)V");
+        onRequestReload = env->GetMethodID(cls, "onRequestReload", "()Z");
+        onLoadFileError = env->GetMethodID(cls, "onLoadFileError", "(Ljava/lang/String;)V");
+        onExternalLink = env->GetMethodID(cls, "onExternalLink", "(Ljava/lang/String;Ljava/lang/String;)V");
+        onImageCacheClear = env->GetMethodID(cls, "onImageCacheClear", "()V");
+        // The ids are only valid as long as the classes are loaded
+        env->NewGlobalRef(view);
+        env->NewGlobalRef(cls);
+        env->DeleteLocalRef(view);
+        env->DeleteLocalRef(cls);
+    }
+};
+
+} // namespace
+
 LVDocViewCallbackJNIBridge::LVDocViewCallbackJNIBridge(JNIEnv *env, LVDocView *docview,
                                                        jobject jdocview)
         : m_env(env), m_docview(docview) {
-    jclass objclass = m_env->GetObjectClass(jdocview);  // LVDocViewWrapper
-    jfieldID fid = m_env->GetFieldID(objclass, "jni_docviewCallback",
-                                     "L" ENGINE_PACKAGE_SIG "/DocViewCallback;");
-    m_callbackObj = m_env->GetObjectField(jdocview, fid);
-    if (nullptr != m_callbackObj) {
-        jclass callback_class = m_env->GetObjectClass(m_callbackObj);
-        m_methodID_onLoadFileStart = m_env->GetMethodID(callback_class, "onLoadFileStart",
-                                                        "(Ljava/lang/String;)V");
-        m_methodID_onLoadFileFormatDetected = m_env->GetMethodID(callback_class,
-                                                                 "onLoadFileFormatDetected",
-                                                                 "(L" MODELS_PACKAGE_SIG "/DocumentFormat;)Ljava/lang/String;");
-        m_methodID_onLoadFileEnd = m_env->GetMethodID(callback_class, "onLoadFileEnd", "()V");
-        m_methodID_onLoadFileFirstPagesReady = m_env->GetMethodID(callback_class,
-                                                                  "onLoadFileFirstPagesReady",
-                                                                  "()V");
-        m_methodID_onLoadFileProgress = m_env->GetMethodID(callback_class, "onLoadFileProgress",
-                                                           "(I)V");
-        m_methodID_onFormatStart = m_env->GetMethodID(callback_class, "onFormatStart", "()V");
-        m_methodID_onFormatEnd = m_env->GetMethodID(callback_class, "onFormatEnd", "()V");
-        m_methodID_onFormatProgress = m_env->GetMethodID(callback_class, "onFormatProgress",
-                                                         "(I)V");
-        m_methodID_onExportProgress = m_env->GetMethodID(callback_class, "onExportProgress",
-                                                         "(I)V");
-        m_methodID_onRequestReload = m_env->GetMethodID(callback_class, "onRequestReload", "()Z");
-        m_methodID_onLoadFileError = m_env->GetMethodID(callback_class, "onLoadFileError",
-                                                        "(Ljava/lang/String;)V");
-        m_methodID_onExternalLink = m_env->GetMethodID(callback_class, "onExternalLink",
-                                                       "(Ljava/lang/String;Ljava/lang/String;)V");
-        m_methodID_onImageCacheClear = m_env->GetMethodID(callback_class, "onImageCacheClear",
-                                                          "()V");
-        m_oldCallback = m_docview->setCallback(this);
-        m_callbackIsSet = true;
-    } else {
-        m_methodID_onLoadFileStart = nullptr;
-        m_methodID_onLoadFileFormatDetected = nullptr;
-        m_methodID_onLoadFileEnd = nullptr;
-        m_methodID_onLoadFileFirstPagesReady = nullptr;
-        m_methodID_onLoadFileProgress = nullptr;
-        m_methodID_onFormatStart = nullptr;
-        m_methodID_onFormatEnd = nullptr;
-        m_methodID_onFormatProgress = nullptr;
-        m_methodID_onExportProgress = nullptr;
-        m_methodID_onRequestReload = nullptr;
-        m_methodID_onLoadFileError = nullptr;
-        m_methodID_onExternalLink = nullptr;
-        m_methodID_onImageCacheClear = nullptr;
-        m_oldCallback = nullptr;
-        m_callbackIsSet = false;
-    }
+    static const CallbackIds ids(env);
+    m_callbackObj = m_env->GetObjectField(jdocview, ids.callback);
+    m_methodID_onLoadFileStart = ids.onLoadFileStart;
+    m_methodID_onLoadFileFormatDetected = ids.onLoadFileFormatDetected;
+    m_methodID_onLoadFileEnd = ids.onLoadFileEnd;
+    m_methodID_onLoadFileFirstPagesReady = ids.onLoadFileFirstPagesReady;
+    m_methodID_onLoadFileProgress = ids.onLoadFileProgress;
+    m_methodID_onFormatStart = ids.onFormatStart;
+    m_methodID_onFormatEnd = ids.onFormatEnd;
+    m_methodID_onFormatProgress = ids.onFormatProgress;
+    m_methodID_onExportProgress = ids.onExportProgress;
+    m_methodID_onRequestReload = ids.onRequestReload;
+    m_methodID_onLoadFileError = ids.onLoadFileError;
+    m_methodID_onExternalLink = ids.onExternalLink;
+    m_methodID_onImageCacheClear = ids.onImageCacheClear;
+    m_callbackIsSet = nullptr != m_callbackObj;
+    m_oldCallback = m_callbackIsSet ? m_docview->setCallback(this) : nullptr;
 }
 
 LVDocViewCallbackJNIBridge::~LVDocViewCallbackJNIBridge() {

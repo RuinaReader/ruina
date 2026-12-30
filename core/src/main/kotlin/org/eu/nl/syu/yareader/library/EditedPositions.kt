@@ -37,6 +37,9 @@ class EditedPositions(private val store: KeyValueStore) {
         if (position != null && position != before?.lastPosition?.posText) store.changeSoon("$id" to position)
     }
 
+    /** Whether [take] would find something. */
+    fun has(bookId: Long): Boolean = store.getString("$bookId") != null
+
     /** The page for this book, if one was typed in since it was last opened. */
     fun take(bookId: Long): Position? {
         val text = store.getString("$bookId") ?: return null

@@ -33,6 +33,10 @@ import org.eu.nl.syu.yareader.models.FileInfo
 fun EngineDocument.loadDocument(book: BookHandle, address: BookAddress, metadataOnly: Boolean = false): Boolean =
     loadDocument(book.forEngine(), book.name, address.entryToOpen, metadataOnly)
 
+/** Opens a book for one of its pages, see [EngineDocument.loadForPage]. */
+fun EngineDocument.loadForPage(book: BookHandle, address: BookAddress, position: String?): EngineDocument.Loaded =
+    loadForPage(book.forEngine(), book.name, address.entryToOpen, position)
+
 /** In an archive of the library folder there is only one book for the app: the one that the engine chooses by itself. */
 val BookAddress.entryToOpen: String? get() = if (isInLibrary) null else entryInArchive
 

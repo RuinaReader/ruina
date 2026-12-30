@@ -115,6 +115,7 @@ set(SRC_LIST
     tests_archive_entry.cpp
     tests_statusbar.cpp
     tests_images.cpp
+    tests_loading.cpp
 )
 
 set(CRE_NG)

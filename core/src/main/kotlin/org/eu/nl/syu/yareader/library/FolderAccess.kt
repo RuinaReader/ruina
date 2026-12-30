@@ -28,6 +28,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.util.concurrent.ConcurrentHashMap
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.engine.EngineInput
 
@@ -290,8 +291,11 @@ class PlainFolder(private val root: File) : FolderAccess {
         return folder
     }
 
-    /** Of copies that were interrupted because the app was killed. */
+    /** Of copies that were interrupted because the app was killed. It looks at the whole folder, so not for each copy. */
     private fun deleteOldParts(folder: File) {
+        val now = System.nanoTime()
+        val last = cleaned.put(folder.path, now)
+        if (last != null && now - last < 60 * 60 * 1_000_000_000L) return
         val yesterday = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
         folder.listFiles { file -> file.name.startsWith(PART_PREFIX) && file.name.endsWith(PART_SUFFIX) }
             ?.forEach { if (it.isFile && it.lastModified() < yesterday) it.delete() }
@@ -305,6 +309,9 @@ class PlainFolder(private val root: File) : FolderAccess {
 
     private companion object {
         val log = SRLog.create("plainfolder")
+
+        /** When [deleteOldParts] has looked at a folder. */
+        val cleaned = ConcurrentHashMap<String, Long>()
     }
 }
 
@@ -319,6 +326,21 @@ internal fun File.state(root: File? = null): FileState {
     while (folder != null && folder != root && root != null && !folder.exists()) folder = folder.parentFile
     // Not canRead(): that is also true for folders that Android doesn't let the app list
     return if (folder?.list() != null) FileState.NOT_THERE else FileState.NO_ACCESS
+}
+
+/** From the start, wherever others are reading in the same file. */
+fun FileChannel.stream(): InputStream = object : InputStream() {
+    private var place = 0L
+
+    override fun read(): Int {
+        val one = ByteArray(1)
+        return if (read(one, 0, 1) == 1) one[0].toInt() and 0xFF else -1
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int =
+        if (len == 0) 0 else read(ByteBuffer.wrap(b, off, len), place).also { if (it > 0) place += it }
+
+    override fun available(): Int = (size() - place).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 }
 
 fun FileChannel.parts() = ByteSource(size()) { offset, count ->

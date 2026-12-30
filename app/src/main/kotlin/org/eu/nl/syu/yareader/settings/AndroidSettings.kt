@@ -20,13 +20,15 @@ package org.eu.nl.syu.yareader.settings
 
 import android.content.Context
 import android.util.TypedValue
+import kotlin.math.roundToInt
 
 /** The settings of the app, in Android's preference file `settings`. */
 fun androidSettings(context: Context, listener: SettingsManager.OnSettingsChangeListener? = null) =
     SettingsManager(PreferencesStore(context, "settings"), AndroidScreenUnits(context), listener)
 
 class AndroidScreenUnits(context: Context) : ScreenUnits {
-    private val resources = context.resources
+    // The one of the app is the same for its windows and services, so they agree about the density
+    private val resources = context.applicationContext.resources
 
     override val smallestWidthDp: Int
         get() = resources.configuration.smallestScreenWidthDp
@@ -34,4 +36,10 @@ class AndroidScreenUnits(context: Context) : ScreenUnits {
     override fun dpToPx(dp: Int) = dp * resources.displayMetrics.density
 
     override fun spToPx(sp: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
+
+    override val fontSize get() = spToPx(FONT_SIZE_SP).roundToInt()
+
+    private companion object {
+        const val FONT_SIZE_SP = 20f
+    }
 }

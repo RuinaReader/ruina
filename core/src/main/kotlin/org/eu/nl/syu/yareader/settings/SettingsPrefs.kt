@@ -153,6 +153,9 @@ object SettingsPrefs {
     const val PREF_KEY_BOOK_COLORS_OFFERED = "app.ui.theme.color.book.offered"
     const val PREF_KEY_SHAPING_UPDATED = "app.font.shaping.updated"
     const val PREF_KEY_HINTING_UPDATED = "app.font.hinting.updated"
+
+    /** The pixels of a dp on the screen that the stored sizes are for. */
+    const val PREF_KEY_SIZES_DENSITY = "app.sizes.density"
     const val PREF_KEY_OVERVIEW_PALETTE_SWATCH = "app.overview.palette.swatch"
     const val PREF_KEY_OVERVIEW_PALETTE_BRIGHTNESS = "app.overview.palette.brightness"
     const val PREF_KEY_LIBRARY_REMEMBER_FILTER = "app.library.remember.filter"

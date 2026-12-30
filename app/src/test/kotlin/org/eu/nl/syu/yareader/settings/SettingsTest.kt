@@ -61,6 +61,30 @@ class SettingsTest {
     }
 
     @Test
+    fun textAndMarginsStayAsLargeWhenTheDensityOfTheScreenChanges() {
+        val size = PropNames.Engine.PROP_FONT_SIZE
+        val margin = PropNames.Engine.PROP_PAGE_MARGIN_LEFT
+        val store = MemoryStore()
+        load(store, Screen(411, 2f))
+        store.change(size to "40")
+        load(store, Screen(360, 3f))
+        assertEquals("60", store.getString(size))
+        assertEquals("60", store.getString(margin))
+        assertEquals("39", store.getString(PropNames.Engine.PROP_STATUS_FONT_SIZE))
+        load(store, Screen(411, 2f))
+        assertEquals("40", store.getString(size))
+        assertEquals("40", store.getString(margin))
+    }
+
+    @Test
+    fun sizesFromBeforeTheDensityWasStoredAreForThisScreen() {
+        val store = MemoryStore(PropNames.Engine.PROP_FONT_SIZE to "47", PropNames.Engine.PROP_PAGE_MARGIN_LEFT to "25")
+        load(store)
+        assertEquals("47", store.getString(PropNames.Engine.PROP_FONT_SIZE))
+        assertEquals("25", store.getString(PropNames.Engine.PROP_PAGE_MARGIN_LEFT))
+    }
+
+    @Test
     fun aSecondStartChangesNothing() {
         val store = MemoryStore("app.ui.theme" to "DARK", PropNames.Engine.PROP_PAGE_MARGIN_LEFT to "5")
         load(store)

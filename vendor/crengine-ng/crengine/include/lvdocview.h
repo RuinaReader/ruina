@@ -416,6 +416,9 @@ private:
     CRPropRef m_doc_props;
 
     bool m_swapDone;
+    bool m_isPart;             // only some chapters of the book are there, see LoadDocumentPart()
+    double m_partPlace;        // of them in the book, from 0 to 1
+    lString32 m_partPosition;  // what LoadDocumentPart() was asked for, else empty
 
     /// edit cursor position
     ldomXPointer m_cursorPos;
@@ -472,6 +475,8 @@ protected:
     void createEmptyDocument();
     /// get document rectangle for specified cursor position, returns false if not visible
     bool getCursorDocRect(ldomXPointer ptr, lvRect& rc);
+    /// whether the layout of the open book is worth to be kept in the cache
+    bool isToBeCached() const;
     /// load document from stream (internal)
     bool loadDocumentInt(LVStreamRef stream, bool metadataOnly = false, const lString32& entryInArchive = lString32::empty_str);
     /// get section bounds for specific root node and specific section depth level, in 1/100 of percent
@@ -1104,6 +1109,13 @@ public:
     /// Without it, that is index.html or else the first suitable file.
     bool LoadDocument(LVStreamRef stream, const lChar32* contentPath, bool metadataOnly = false,
                       const lChar32* entryInArchive = nullptr);
+    /// Loads only the chapters around a position, if the book is so long that it would take a while to lay out all of it.
+    /// Its pages look as they will in the whole book, but have no numbers, and there are no contents. Nothing of it is
+    /// kept in the cache. A book that is in the cache already, or that is short, is loaded as LoadDocument() does.
+    /// @param position "/body/DocFragment[12]/...", empty for the beginning
+    /// @param isPart set to whether LoadDocument() is still to be called for the rest
+    bool LoadDocumentPart(LVStreamRef stream, const lChar32* contentPath, const lChar32* entryInArchive,
+                          const lString32& position, bool& isPart);
 
     /// save last file position
     void savePosition();

@@ -23,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.io.IOException
+import java.lang.ref.WeakReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
@@ -288,6 +289,47 @@ class OpenBookTest {
         folder.allow()
         assertNull(reader.getBookInfo())
         assertEquals(before, book(id).lastPosition?.startPos)
+    }
+
+    /**
+     * As when the window is closed: the book is still being saved when the view lets everything go.
+     *
+     * A function of its own, because Android keeps whatever a running function has had in its variables.
+     */
+    private fun openAndClose(address: String): WeakReference<ReaderView> {
+        open(address)
+        val closed = WeakReference(reader)
+        instrumentation.runOnMainSync {
+            reader.close()
+            reader.recycle()
+            reader = ReaderView(context, NoHost.make(context), database)
+        }
+        await {
+            BackgroundThread.await { }
+            database.awaitCurrentBook()
+        }
+        return closed
+    }
+
+    /** Of its own as well: who asks in a loop holds the first one that is still there. */
+    private fun areForgotten(references: List<WeakReference<*>>) = references.all { it.get() == null }
+
+    /** What still holds a view after its book is closed, also holds the window with it, for as long as the app runs. */
+    @Test
+    fun aClosedReaderIsForgotten() {
+        val file = File(linked, "one.fb2").apply { writeBytes(fb2("One")) }
+        val closed = List(3) { openAndClose(file.path) }
+        instrumentation.waitForIdleSync()
+        for (i in 1..40) {
+            if (areForgotten(closed)) return
+            // Each thread still knows what it has done last
+            instrumentation.runOnMainSync { }
+            await { BackgroundThread.await { } }
+            Runtime.getRuntime().gc()
+            Runtime.getRuntime().runFinalization()
+            Thread.sleep(50)
+        }
+        fail("${closed.map { it.get() != null }} closed readers are still in memory")
     }
 
     @Test

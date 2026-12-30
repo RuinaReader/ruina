@@ -124,7 +124,7 @@ internal fun ReaderTextBasics(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                 }
-                Text(stringResource(Res.string.reader_text_settings), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.action_style), style = MaterialTheme.typography.titleMedium)
             }
             PaperRow(props, onCommit)
             SizeRow(props, onCommit)

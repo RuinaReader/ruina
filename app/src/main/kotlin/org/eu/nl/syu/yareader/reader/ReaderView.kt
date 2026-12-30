@@ -169,6 +169,9 @@ class ReaderView(
     private var mDPI = 160
     private var mSurfaceCreated = false
 
+    /** It may still be in the window for a moment, but it has let everything go. */
+    private var mIsRecycled = false
+
     // Held while drawing: the surface must not be taken away in the middle of it
     private val mSurfaceLocker = Any()
     private val mGestureListener = GestureListener()
@@ -678,7 +681,7 @@ class ReaderView(
                 mmInBrightnessControl = false
                 return true
             }
-            if (isAnimationAllowed || !session.images.isPageMode) {
+            if (isPageFollowing) {
                 if (mmInScrollEvent) {
                     mmInScrollEvent = false
                     synchronized(mAnimationLocker) {
@@ -703,6 +706,9 @@ class ReaderView(
             }
             return true
         }
+
+        /** The page moves with the finger. There is none to move to as long as the rest of the book isn't there. */
+        private val isPageFollowing get() = session.isOpen && (isAnimationAllowed || !session.images.isPageMode)
 
         /** The finger is gone: the page goes the rest of the way by itself. With the lock of the animation. */
         private fun letPageTurn(forward: Boolean, speed: Float, acceleration: Float = 0f) {
@@ -840,7 +846,7 @@ class ReaderView(
                     updateBrightnessControl(e2.x.toInt(), e2.y.toInt())
                 return true
             }
-            if (isAnimationAllowed || !session.images.isPageMode) {
+            if (isPageFollowing) {
                 if (!mmInScrollEvent) {
                     mmScrollSpeedX = RELEASED_SPEED
                     mmScrollSpeedY = RELEASED_SPEED
@@ -915,6 +921,8 @@ class ReaderView(
         override fun onLongPress(e: MotionEvent) {
             // Notified when a long press occurs with the initial on down MotionEvent that trigged it.
             //log.debug("onLongPress(): e=$e")
+            if (!session.isOpen)
+                return
             // Examine current page at event coordinates for links, images or bookmarks
             val x: Int = e.x.toInt()
             val y: Int = e.y.toInt()
@@ -1005,7 +1013,7 @@ class ReaderView(
             if (session.selection.isBeginning && !mSelectionGestureCompleted) {
                 return true
             }
-            if (isAnimationAllowed || !session.images.isPageMode) {
+            if (isPageFollowing) {
                 if (mmInScrollEvent) {
                     mmInScrollEvent = false
                     synchronized(mAnimationLocker) {
@@ -1038,10 +1046,14 @@ class ReaderView(
     fun loadBook(
         address: BookAddress,
         bookId: Long? = null,
+        position: String? = null,
         onAnotherBook: () -> Unit = {},
+        onFirstPage: (() -> Unit)? = null,
         onDone: () -> Unit = {},
         onFailed: (Exception) -> Unit = {}
-    ) = session.load(address, bookId, onAnotherBook = onAnotherBook, onDone = onDone, onFailed = onFailed)
+    ) = session.load(
+        address, bookId, position = position, onAnotherBook = onAnotherBook, onFirstPage = onFirstPage, onDone = onDone, onFailed = onFailed
+    )
 
     private fun showProgress(progress: ReaderProgress?) {
         if (progress == null) {
@@ -1367,9 +1379,9 @@ class ReaderView(
         }
     }
 
-    fun currentPageNumber(): Int = session.images.current?.position?.pageNo?.plus(1) ?: -1
+    fun currentPageNumber(): Int = session.shownPosition?.pageNo?.plus(1) ?: -1
 
-    fun pageCount(): Int = session.images.current?.position?.pageCount ?: -1
+    fun pageCount(): Int = session.shownPosition?.pageCount ?: -1
 
     fun getBookInfo(): BookInfo? = session.book
 
@@ -1682,8 +1694,7 @@ class ReaderView(
 
     fun close() {
         BackgroundThread.ensureGUI()
-        if (session.isOpen)
-            closePicture()
+        closePicture()
         session.close { mAnimationThread.stopAnimation() }
     }
 
@@ -1927,7 +1938,7 @@ class ReaderView(
     }
 
     private fun registerBatteryReceiver() {
-        if (mBatteryReceiverRegistered) return
+        if (mBatteryReceiverRegistered || mIsRecycled) return
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         val stickyIntent = ContextCompat.registerReceiver(
             context,
@@ -2236,8 +2247,8 @@ class ReaderView(
             ReaderCommand.DCMD_ZOOM_IN -> session.run(cmd, param, onDone = onComplete ?: {})
 
             ReaderCommand.DCMD_PAGEDOWN -> {
-                if (session.isOpen) {
-                    if (isAnimationAllowed && param == 1)
+                if (session.isReadable) {
+                    if (isAnimationAllowed && param == 1 && session.isOpen)
                         animatePageTurn(1, onComplete)
                     else
                         session.run(cmd, param, onDone = onComplete ?: {})
@@ -2245,8 +2256,8 @@ class ReaderView(
             }
 
             ReaderCommand.DCMD_PAGEUP -> {
-                if (session.isOpen) {
-                    if (isAnimationAllowed && param == 1)
+                if (session.isReadable) {
+                    if (isAnimationAllowed && param == 1 && session.isOpen)
                         animatePageTurn(-1, onComplete)
                     else
                         session.run(cmd, param, onDone = onComplete ?: {})
@@ -2258,12 +2269,12 @@ class ReaderView(
             ReaderCommand.DCMD_END,
             ReaderCommand.DCMD_SCROLL_BY,
             ReaderCommand.DCMD_GO_POS -> {
-                if (session.isOpen)
+                if (session.isReadable)
                     session.run(cmd, param, onDone = onComplete ?: {})
             }
 
             ReaderCommand.DCMD_GO_PAGE -> {
-                if (session.isOpen)
+                if (session.isReadable)
                     session.run(cmd, param, onDone = onComplete ?: {})
             }
 
@@ -2607,11 +2618,20 @@ class ReaderView(
         )
     }
 
+    /** The service would keep this view otherwise, and whoever asks a disconnected accessor connects it again. */
+    private fun disconnectTTS() {
+        mTTSControlServiceAccessor?.let { accessor ->
+            accessor.ifConnected { it.setStatusListener(null) }
+            accessor.unbind()
+        }
+        mTTSControlServiceAccessor = null
+    }
+
     private fun stopTTSAndClosePanel() {
         mReaderTtsLifecycle.stopAndClosePanel(
             accessor = mTTSControlServiceAccessor,
             onSelectionClearedBackground = { mTTSSelection = null },
-            onUnbindAccessor = { mTTSControlServiceAccessor?.unbind() },
+            onUnbindAccessor = ::disconnectTTS,
             onStopService = {
                 val intent = Intent(context, TTSControlService::class.java)
                 context.stopService(intent)
@@ -2665,8 +2685,17 @@ class ReaderView(
     }
 
     override fun recycle() {
+        if (mIsRecycled) return
+        mIsRecycled = true
         mScope.cancel()
         unregisterBatteryReceiver()
+        mBrightnessIndicatorHandle.removeCallbacksAndMessages(null)
+        if (mTTSControlServiceAccessor != null) {
+            // Nobody turns the pages any more
+            disconnectTTS()
+            context.stopService(Intent(context, TTSControlService::class.java))
+            host.device.unlockOrientation()
+        }
         mAnimationThread.shutdown()
         session.dispose()
     }

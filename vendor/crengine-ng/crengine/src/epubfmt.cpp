@@ -29,6 +29,7 @@
 #include "epubfmt.h"
 
 #include <lvstreamutils.h>
+#include <lvcontaineriteminfo.h>
 #include <lvdocprops.h>
 #include <lvimg.h>
 #include <lvptrvec.h>
@@ -183,16 +184,58 @@ public:
 
 class EpubItems: public LVPtrVector<EpubItem>
 {
+    LVHashTable<lString32, EpubItem*> _byId;
 public:
+    EpubItems()
+            : _byId(256) { }
+    void add(EpubItem* item) {
+        LVPtrVector<EpubItem>::add(item);
+        // The first one counts, if there are several
+        EpubItem* known;
+        if (!_byId.get(item->id, known))
+            _byId.set(item->id, item);
+    }
     EpubItem* findById(const lString32& id) {
-        if (id.empty())
-            return NULL;
-        for (int i = 0; i < length(); i++)
-            if (get(i)->id == id)
-                return get(i);
-        return NULL;
+        EpubItem* item;
+        return !id.empty() && _byId.get(id, item) ? item : NULL;
     }
 };
+
+/// All elements with that name in the first element at the path. A book can have thousands of them, and to look for each
+/// one by its number would take longer than anything else.
+static void findElements(ldomDocument* doc, const char* path, const lChar32* name, LVArray<ldomNode*>& found) {
+    ldomNode* parent = doc->nodeFromXPath(lString32(path));
+    if (!parent)
+        return;
+    const int count = parent->getChildCount();
+    for (int i = 0; i < count; i++) {
+        ldomNode* child = parent->getChildNode(i);
+        if (child->isElement() && child->getNodeName() == name)
+            found.add(child);
+    }
+}
+
+// How long a book takes depends on its text. Below this it's there at once, even on a slow device.
+#define MIN_TEXT_FOR_PART   (600 * 1024)
+// Enough for the pages that can be seen
+#define TEXT_AROUND_A_PAGE  (24 * 1024)
+
+/// Whether to load only a part of a book: if it's a long one, and the needed file is only a small part of it
+static bool isPartWorthIt(LVContainerRef arc, const lString32& neededFile) {
+    lUInt64 text = 0, needed = 0;
+    for (int i = 0; i < arc->GetObjectCount(); i++) {
+        const LVContainerItemInfo* info = arc->GetObjectInfo(i);
+        if (!info || info->IsContainer())
+            continue;
+        lString32 name = info->GetName();
+        if (name == neededFile)
+            needed = info->GetSize();
+        name.lowercase();
+        if (name.endsWith(".xhtml") || name.endsWith(".html") || name.endsWith(".htm") || name.endsWith(".xml"))
+            text += info->GetSize();
+    }
+    return text >= MIN_TEXT_FOR_PART && needed * 4 < text;
+}
 
 //static void dumpZip( LVContainerRef arc ) {
 //    lString32 arcName = LVExtractFilenameWithoutExtension( arc->GetName() );
@@ -793,12 +836,13 @@ LVStreamRef GetEpubCoverpage(LVContainerRef arc) {
             }
         }
 
+        LVArray<ldomNode*> manifest;
+        findElements(doc, "package/manifest", U"item", manifest);
+
         // EPUB3 explicit cover declaration.
         if (coverId.empty()) {
-            for (size_t i = 1; i <= EPUB_ITEM_MAX_ITER; i++) {
-                ldomNode* item = doc->nodeFromXPath(lString32("package/manifest/item[") << fmt::decimal(i) << "]");
-                if (!item)
-                    break;
+            for (int i = 0; i < manifest.length(); i++) {
+                ldomNode* item = manifest[i];
                 lString32 properties = item->getAttributeValue("properties");
                 if (HasEpubProperty(properties, U"cover-image")) {
                     coverId = item->getAttributeValue("id");
@@ -809,10 +853,8 @@ LVStreamRef GetEpubCoverpage(LVContainerRef arc) {
         }
 
         // items
-        for (size_t i = 1; i <= EPUB_ITEM_MAX_ITER; i++) {
-            ldomNode* item = doc->nodeFromXPath(lString32("package/manifest/item[") << fmt::decimal(i) << "]");
-            if (!item)
-                break;
+        for (int i = 0; i < manifest.length(); i++) {
+            ldomNode* item = manifest[i];
             lString32 href = item->getAttributeValue("href");
             lString32 id = item->getAttributeValue("id");
             lString32 mediaType = item->getAttributeValue("media-type");
@@ -1079,7 +1121,7 @@ public:
     }
 };
 
-bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallback* progressCallback, CacheLoadingCallback* formatCallback, bool metadataOnly) {
+bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallback* progressCallback, CacheLoadingCallback* formatCallback, bool metadataOnly, EpubPart* part) {
     LVContainerRef arc = LVOpenArchieve(stream);
     if (arc.isNull())
         return false; // not a ZIP archive
@@ -1265,12 +1307,13 @@ bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
             }
         }
 
+        LVArray<ldomNode*> manifest;
+        findElements(doc, "package/manifest", U"item", manifest);
+
         // Fallback to the ePub 3 spec for cover-image, c.f. https://www.w3.org/publishing/epub3/epub-packages.html#sec-cover-image
         if (isEpub3 && coverId.empty()) {
-            for (size_t i = 1; i <= EPUB_ITEM_MAX_ITER; i++) {
-                ldomNode* item = doc->nodeFromXPath(lString32("package/manifest/item[") << fmt::decimal(i) << "]");
-                if (!item)
-                    break;
+            for (int i = 0; i < manifest.length(); i++) {
+                ldomNode* item = manifest[i];
 
                 // NOTE: Yes, plural, not a typo... -_-"
                 lString32 props = item->getAttributeValue("properties");
@@ -1370,10 +1413,8 @@ bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
 
         // items
         CRLog::debug("opf: reading items");
-        for (size_t i = 1; i <= EPUB_ITEM_MAX_ITER; i++) {
-            ldomNode* item = doc->nodeFromXPath(lString32("package/manifest/item[") << fmt::decimal(i) << "]");
-            if (!item)
-                break;
+        for (int i = 0; i < manifest.length(); i++) {
+            ldomNode* item = manifest[i];
             lString32 href = item->getAttributeValue("href");
             lString32 mediaType = item->getAttributeValue("media-type");
             lString32 id = item->getAttributeValue("id");
@@ -1453,10 +1494,10 @@ bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
                 if (page_map != NULL)
                     pageMapHref = LVCombinePaths(codeBase, page_map->href);
 
-                for (size_t i = 1; i <= EPUB_ITEM_MAX_ITER; i++) {
-                    ldomNode* item = doc->nodeFromXPath(lString32("package/spine/itemref[") << fmt::decimal(i) << "]");
-                    if (!item)
-                        break;
+                LVArray<ldomNode*> itemrefs;
+                findElements(doc, "package/spine", U"itemref", itemrefs);
+                for (int i = 0; i < itemrefs.length(); i++) {
+                    ldomNode* item = itemrefs[i];
                     EpubItem* epubItem = epubItems.findById(item->getAttributeValue("idref"));
                     if (epubItem) {
                         epubItem->nonlinear = lString32(item->getAttributeValue("linear")).lowercase() == U"no";
@@ -1512,8 +1553,29 @@ bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
             //CRLog::trace("subst: %s => %s", LCSTR(name), LCSTR(subst));
         }
     }
+    size_t firstToLoad = 0;
+    if (part) {
+        // Files without text, or that aren't there, don't become a fragment
+        int fragment = 0;
+        size_t needed = 0;
+        while (needed < spineItemsNb && !(spineItems[needed]->mediaType == "application/xhtml+xml" && ++fragment == part->fragment))
+            needed++;
+        if (needed < spineItemsNb && isPartWorthIt(arc, LVCombinePaths(codeBase, spineItems[needed]->href))) {
+            part->isUsed = true;
+            m_doc->setCacheAllowed(false);
+            part->place = needed / (double)spineItemsNb;
+            firstToLoad = needed;
+            for (int i = 1; i < part->fragment; i++) {
+                writer.OnTagOpenNoAttr(U"", U"DocFragment");
+                writer.OnTagClose(U"", U"DocFragment");
+            }
+        }
+    }
+    lvsize_t loadedText = 0;
     int lastProgressPercent = 5;
-    for (size_t i = 0; i < spineItemsNb; i++) {
+    for (size_t i = firstToLoad; i < spineItemsNb; i++) {
+        if (part && part->isUsed && loadedText >= TEXT_AROUND_A_PAGE)
+            break;
         if (progressCallback) {
             int percent = 5 + 95 * i / spineItemsNb;
             if (percent > lastProgressPercent) {
@@ -1527,6 +1589,7 @@ bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
                 CRLog::debug("Checking fragment: %s", LCSTR(name));
                 LVStreamRef stream = m_arc->OpenStream(name.c_str(), LVOM_READ);
                 if (!stream.isNull()) {
+                    loadedText += stream->GetSize();
                     appender.setCodeBase(name);
                     lString32 base = name;
                     LVExtractLastPathElement(base);
@@ -1558,6 +1621,13 @@ bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
     // is more structured than nav toc (all items have a href), but it
     // seems Sigil includes a toc.ncx for EPUB3, but does not keep it
     // up-to-date, while it does for the nav toc.
+    if (part && part->isUsed) {
+        // The contents would lead to places that aren't there
+        navHref.clear();
+        ncxHref.clear();
+        pageMapHref.clear();
+    }
+
     if (isEpub3 && !navHref.empty()) {
         // Parse toc nav if epub3
         // http://idpf.org/epub/30/spec/epub30-contentdocs.html#sec-xhtml-nav-def
@@ -1675,7 +1745,7 @@ bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
     has_pagemap = m_doc->getPageMap()->getChildCount() > 0;
 
     // If still no TOC, fallback to using the spine, as Kobo does.
-    if (!has_toc) {
+    if (!has_toc && !(part && part->isUsed)) {
         LVTocItem* baseToc = m_doc->getToc();
         for (size_t i = 0; i < spineItemsNb; i++) {
             if (spineItems[i]->mediaType == "application/xhtml+xml") {
@@ -1768,7 +1838,7 @@ bool ImportEpubDocument(LVStreamRef stream, ldomDocument* m_doc, LVDocViewCallba
     // DONE!
     if (progressCallback) {
         progressCallback->OnLoadFileEnd();
-        m_doc->compact();
+        // Without compact(): that would write to the cache what the layout reads next
         m_doc->dumpStatistics();
     }
 

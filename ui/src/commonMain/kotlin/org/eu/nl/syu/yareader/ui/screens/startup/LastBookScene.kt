@@ -84,9 +84,18 @@ class LastBookScene(
     private val ribbonTail = Path()
     private val grow = CubicBezierEasing(.5f, 0f, .15f, 1f)
 
+    private val pace = if (subject.isLaunch) 1f else HURRY
+    private val lidLength = 480f * pace
+    private val growLength = 400f * pace
+    private val fadeLength = 130f * pace
+
+    /** When the first pages have fallen and the book still isn't loaded. */
+    private val restAfter = 760f * pace
+
     override fun prepare() {
-        leaf = paintLeaf()
+        // It is waited for
         jacket = subject.loadCover()
+        leaf = paintLeaf()
         endpaper = subject.loadEndpaper()
         caption.prepare()
         prepared = true
@@ -119,8 +128,10 @@ class LastBookScene(
     }
 
     override fun draw(canvas: Canvas, now: Float): Boolean {
+        // It still lies on its shelf. Without its jacket it would be another book for a moment
+        if (!subject.isLaunch && jacket == null && !prepared) return true
         advance(now)
-        val fade = if (fadeSince == NOT_YET) 0f else progress(now, fadeSince, FADE_LENGTH)
+        val fade = if (fadeSince == NOT_YET) 0f else progress(now, fadeSince, fadeLength)
         if (fade >= 1f) return false
         canvas.faded(book, 1f - fade) { drawBook(this, now) }
         return true
@@ -137,15 +148,15 @@ class LastBookScene(
             return
         }
         if (growSince == NOT_YET) {
-            val opened = now >= openSince + LID_LENGTH * .42f
+            val opened = now >= openSince + lidLength * .42f
             if (opened && pageKnown && (lastPage != null || signals.ready)) growSince = now
             if (growSince == NOT_YET) {
-                if (restSince == NOT_YET && pageKnown && now >= openSince + REST_AFTER) restSince = now
+                if (restSince == NOT_YET && pageKnown && now >= openSince + restAfter) restSince = now
                 if (!(signals.ready && signals.skip)) return
             }
         }
         // An empty page has nothing to show once it is big: the real one takes over on the way
-        val grown = growSince + if (lastPage != null) GROW_LENGTH else GROW_LENGTH * .5f
+        val grown = growSince + if (lastPage != null) growLength else growLength * .5f
         if (fadeSince == NOT_YET && signals.ready && (signals.skip || now >= grown)) {
             fadeSince = now
             signals.leaving = true
@@ -153,8 +164,8 @@ class LastBookScene(
     }
 
     private fun drawBook(canvas: Canvas, now: Float) {
-        val turn = if (openSince == NOT_YET) 0f else easeInOut(progress(now, openSince, LID_LENGTH))
-        val size = if (growSince == NOT_YET) 0f else grow.transform(progress(now, growSince, GROW_LENGTH))
+        val turn = if (openSince == NOT_YET) 0f else easeInOut(progress(now, openSince, lidLength))
+        val size = if (growSince == NOT_YET) 0f else grow.transform(progress(now, growSince, growLength))
         val dressed = if (jacketSince == NOT_YET) 0f else progress(now, jacketSince, 180f)
         // While it waits for the reader, an open book has its spine in the middle.
         val spread = if (size > 0f) 1f - size else 1f
@@ -175,7 +186,7 @@ class LastBookScene(
                 brush.desk(canvas, mixColor(brush.deskColor, desk, dressed), subject.glowColor, .55f * turn)
             } else {
                 // The shelf goes dark
-                val night = progress(now, 0f, 200f)
+                val night = progress(now, 0f, 200f * pace)
                 brush.flood(canvas, (desk and 0x00FFFFFF) or ((255 * night).toInt() shl 24))
                 if (night >= 1f) brush.desk(canvas, desk, subject.glowColor, .55f * turn)
             }
@@ -203,7 +214,7 @@ class LastBookScene(
             book.centerX + book.bookWidth / 2f, book.centerY + book.bookHeight / 2f
         )
         if (subject.isLaunch) return
-        val moved = easeInOut(progress(now, 0f, 420f))
+        val moved = easeInOut(progress(now, 0f, 420f * pace))
         if (origin == null) {
             // It comes up from the desk
             val away = (1f - moved) * .12f
@@ -252,7 +263,7 @@ class LastBookScene(
         if (openSince == NOT_YET) return
         for (order in 0..1) for (n in 0 until LEAVES) {
             val i = if (order == 0) LEAVES - 1 - n else n
-            val turn = easeInOut(progress(now, openSince + LID_LENGTH * .38f + i * 58f, 340f))
+            val turn = easeInOut(progress(now, openSince + lidLength * .38f + i * 58f * pace, 340f * pace))
             // The last one stays, as the page on the left
             if (turn >= 1f && (i < LEAVES - 1 || (size > 0f && restSince == NOT_YET))) continue
             if ((order == 0) == (turn < .5f) && turn > 0f) drawLeaf(canvas, picture, turn)
@@ -325,12 +336,8 @@ class LastBookScene(
     private companion object {
         const val NOT_YET = -1f
         const val LEAVES = 5
-        const val LID_LENGTH = 480f
-        const val GROW_LENGTH = 400f
-        const val FADE_LENGTH = 130f
-
-        /** When the first pages have fallen and the book still isn't loaded. */
-        const val REST_AFTER = 760f
+        /** Who has tapped a book wants to read: from the shelf to the page all of it has to take less than half a second. */
+        const val HURRY = .5f
         const val REST_LENGTH = 420f
         const val TURN_PAUSE = 250f
         const val TURN_LENGTH = 760f

@@ -23,8 +23,15 @@ import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.db.BookFilters
@@ -36,6 +43,7 @@ import org.eu.nl.syu.yareader.db.awaitRecordMissingBooks
 import org.eu.nl.syu.yareader.engine.ReaderEngines
 import org.eu.nl.syu.yareader.extensions.BookExtensions
 import org.eu.nl.syu.yareader.extensions.ExtensionFulfillResult
+import org.eu.nl.syu.yareader.library.BookImporter.PreparedBook
 import org.eu.nl.syu.yareader.library.BookImporter.Way
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
@@ -71,14 +79,18 @@ class ImportJob(
     private val importer = BookImporter(storage, library, decryption, isPdfSupported)
     private var waitingSince = TimeSource.Monotonic.markNow()
 
+    /** What is still prepared is not wanted any more. */
+    @Volatile
+    private var isAbandoned = false
+
     /** The app gets copies of its own. A download ticket is redeemed, and the book it stands for is imported in its place. */
     suspend fun copyBooks(items: List<ImportItem>) {
         listener.onFound(items.size)
         extensions.awaitLoaded()
         val kinds = extensions.fulfillableKinds()
-        forEach(items) { item ->
-            val kind = item.name.substringAfterLast('.', "").lowercase()
-            if (kind in kinds) copyBookOfTicket(item, kind) else importer.read(item, Way.COPY)
+        fun kindOf(item: ImportItem) = item.name.substringAfterLast('.', "").lowercase()
+        forEach(items, { if (kindOf(it) in kinds) null else importer.prepare(it, Way.COPY, { isAbandoned }) }) { item, book ->
+            if (book == null) copyBookOfTicket(item, kindOf(item)) else importer.read(book)
         }
     }
 
@@ -92,7 +104,8 @@ class ImportJob(
         val items = files.flatMap { file -> booksOfArchive(file).ifEmpty { listOf(ImportItem(storage.addressOf(file), file.path, file.name)) } }
         listener.onFound(items.size)
         val known = library.awaitLoadBookPaths().mapTo(HashSet(), BookAddress::parse)
-        forEach(items) { item -> if (item.address in known) ImportResult(ItemStatus.SkippedCopy) else importer.read(item, Way.LINK) }
+        fun prepare(item: ImportItem) = if (item.address in known) importer.refused(item, ItemStatus.SkippedCopy) else importer.prepare(item, Way.LINK)
+        forEach(items, ::prepare) { _, book -> importer.read(book!!) }
     }
 
     private suspend fun booksOfArchive(file: File): List<ImportItem> {
@@ -131,14 +144,16 @@ class ImportJob(
         }
         var isUnfinished = false
         val items = files.map { (address, file) -> ImportItem(address, address.toText(), file.name, file.size) }
-        val isStopped = !forEach(items) { item ->
+        fun prepare(item: ImportItem): PreparedBook {
             val isDecryptedSource = item.address.toNormalText() in decrypted
-            val isKnown = item.address in known
-            when {
-                isDecryptedSource || isKnown && !isForced -> ImportResult(ItemStatus.SkippedCopy)
-                isBeingWritten(files.getValue(item.address)) -> ImportResult(ItemStatus.Unprocessed).also { isUnfinished = true }
-                else -> importer.read(item, Way.LINK, isKnown, isInPlace)
+            return when {
+                isDecryptedSource || item.address in known && !isForced -> importer.refused(item, ItemStatus.SkippedCopy)
+                isBeingWritten(files.getValue(item.address)) -> importer.refused(item, ItemStatus.Unprocessed)
+                else -> importer.prepare(item, Way.LINK)
             }
+        }
+        val isStopped = !forEach(items, ::prepare) { item, book ->
+            importer.read(book!!, isKnown = item.address in known, isInPlace).also { if (it?.status == ItemStatus.Unprocessed) isUnfinished = true }
         }
         if (scan.isStopped && !isStopped) listener.onError(ImportError.Canceled)
         if (isStopped || scan.isStopped) return LibraryResult(scan.isComplete, isCanceled = true)
@@ -150,8 +165,23 @@ class ImportJob(
     private suspend fun updateMissingBooks(found: Set<BookAddress>): Int =
         library.awaitRecordMissingBooks(findMissingChanges(storage, library.awaitBookList(BooksSorting(), BookFilters()), found))
 
-    /** @return false if it was stopped */
-    private suspend fun forEach(items: List<ImportItem>, read: suspend (ImportItem) -> ImportResult?): Boolean {
+    /**
+     * The storage is slow, but can give many files at once. The engine reads one after the other. So the files of the next
+     * books are prepared while it does that.
+     *
+     * @param prepare runs on many threads at once. Null leaves everything to [read]
+     * @param read gets the books in their order
+     * @return false if it was stopped
+     */
+    private suspend fun forEach(
+        items: List<ImportItem>,
+        prepare: (ImportItem) -> PreparedBook?,
+        read: suspend (ImportItem, PreparedBook?) -> ImportResult?,
+    ): Boolean {
+        val next = items.iterator()
+        val ahead = ArrayDeque<Deferred<PreparedBook?>>()
+        // Not a child of this one: if that is cancelled, the result of a child is lost, and with it a file
+        val preparing = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
             for (item in items) {
                 currentCoroutineContext().ensureActive()
@@ -160,16 +190,23 @@ class ImportJob(
                     listener.onError(ImportError.Canceled)
                     return false
                 }
+                while (ahead.size < AHEAD && next.hasNext()) next.next().let { ahead.add(preparing.async { prepare(it) }) }
                 listener.onStarted(item.label)
                 if (importer.waitingCount == 0) waitingSince = TimeSource.Monotonic.markNow()
-                read(item)?.let { finish(item, it) }
+                val book = ahead.first().await()
+                ahead.removeFirst()
+                read(item, book)?.let { finish(item, it) }
                 // The covers of a group are in memory, and the user wants to see that something happens
                 if (importer.waitingCount >= GROUP_SIZE || importer.waitingCount > 0 && waitingSince.elapsedNow() > GROUP_TIME) save()
             }
             save()
             return true
         } finally {
-            importer.close()
+            isAbandoned = true
+            withContext(NonCancellable) {
+                for (book in ahead) runCatching { book.await() }.getOrNull()?.let(importer::discard)
+                importer.close()
+            }
         }
     }
 
@@ -230,6 +267,9 @@ class ImportJob(
     private companion object {
         val log = SRLog.create("import")
         const val GROUP_SIZE = 10
+
+        /** Enough to keep the engine busy. More would only take memory and hold files open. */
+        const val AHEAD = 4
         val GROUP_TIME = 1.seconds
     }
 }

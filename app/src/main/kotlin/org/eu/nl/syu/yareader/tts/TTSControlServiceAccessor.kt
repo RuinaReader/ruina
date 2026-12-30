@@ -69,6 +69,9 @@ class TTSControlServiceAccessor(private val context: Context) {
         }
     }
 
+    /** Runs [action] only if the service is there already. */
+    fun ifConnected(action: (TTSControlBinder) -> Unit) = synchronized(mLocker) { mBinder?.let(action) }
+
     /**
      * Bind service to using initial contextWrapper
      */
@@ -97,6 +100,10 @@ class TTSControlServiceAccessor(private val context: Context) {
                     log.verbose("binding TTSControlService in progress...")
                 } else {
                     log.error("cannot bind TTSControlService")
+                    // Android keeps the connection even then
+                    context.unbindService(mServiceConnection)
+                    bindIsCalled = false
+                    synchronized(onConnectCallbacks) { onConnectCallbacks.clear() }
                 }
             }
         }
@@ -112,6 +119,8 @@ class TTSControlServiceAccessor(private val context: Context) {
                 bindIsCalled = false
                 mBinder = null
             }
+            // Whoever waits for the service would be kept by it
+            synchronized(onConnectCallbacks) { onConnectCallbacks.clear() }
         }
     }
 
@@ -133,11 +142,10 @@ class TTSControlServiceAccessor(private val context: Context) {
 
         override fun onServiceDisconnected(className: ComponentName) {
             synchronized(mLocker) {
-                mServiceBound = false
-                bindIsCalled = false
+                // Still bound: Android connects again when the service is back, until unbind()
                 mBinder = null
             }
-            log.info("disconnected from DBService")
+            log.info("disconnected from TTSControlService")
         }
     }
 

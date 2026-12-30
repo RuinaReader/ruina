@@ -36,7 +36,7 @@ LVDocViewWrapperPrivate::LVDocViewWrapperPrivate() {
   pdfView = nullptr;
 #endif
   m_doc->setMinFontSize(8);
-  m_doc->setMaxFontSize(320);
+  m_doc->setMaxFontSize(480);
   m_doc->Resize(360, 640);
   m_forcedScrollViewMode = false;
   m_pendingViewMode = DVM_PAGES; // doesn't affect anything here

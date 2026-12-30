@@ -59,6 +59,15 @@ class LibraryScan(val books: List<FolderEntry>, val isComplete: Boolean, val isS
     val isConclusive: Boolean get() = isComplete && !isStopped && books.isNotEmpty()
 }
 
+/** Reads all of it. As the engine writes the fingerprint of a file. */
+internal fun fingerprintOf(source: InputStream): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(64 * 1024)
+    while (true) digest.update(buffer, 0, source.read(buffer).takeIf { it > 0 } ?: return digest.toFingerprint())
+}
+
+private fun MessageDigest.toFingerprint() = "sha256:" + digest().joinToString("") { "%02x".format(it) }
+
 /** To notice when a file has changed. */
 data class FileStamp(val modifiedAt: Long, val size: Long)
 
@@ -175,7 +184,7 @@ class BookStorage(
     fun prepareCopy(source: InputStream, size: Long? = null): PreparedCopy {
         val digest = MessageDigest.getInstance("SHA-256")
         val file = ownFolder().prepare("", DigestInputStream(source, digest), size)
-        return PreparedCopy(file, "sha256:" + digest.digest().joinToString("") { "%02x".format(it) })
+        return PreparedCopy(file, digest.toFingerprint())
     }
 
     @Throws(IOException::class)

@@ -331,6 +331,8 @@ LVDocView::LVDocView(int bitsPerPixel, bool noDefaultDocument)
         , m_doc_format(doc_format_none)
         , m_callback(NULL)
         , m_swapDone(false)
+        , m_isPart(false)
+        , m_partPlace(0)
         , m_drawBufferBits(GRAY_BACKBUFFER_BITS) {
 #if (COLOR_BACKBUFFER == 1)
     m_backgroundColor = 0xFFFFFF;
@@ -793,6 +795,8 @@ void LVDocView::Clear() {
         _posBookmark = ldomXPointer();
         m_is_rendered = false;
         m_swapDone = false;
+        m_isPart = false;
+        m_partPlace = 0;
         _pos = 0;
         _page = 0;
         _posIsSet = false;
@@ -2353,7 +2357,7 @@ void LVDocView::drawStatusBar(LVDrawBuf* drawbuf, const lvRect& pageRect, int pa
     const int lastPage = pageCount - 1;
     // Of two pages, the second is the one that is read last
     const int readPage = std::min(pageIndex - pageNumber + view.pageCount - 1, lastPage);
-    const double progress = lastPage > 0 ? std::max(readPage, 0) / (double)lastPage : 1;
+    const double progress = m_isPart ? m_partPlace : lastPage > 0 ? std::max(readPage, 0) / (double)lastPage : 1;
 
     LVStatusBar::Content content;
     content.progress = progress;
@@ -2361,8 +2365,11 @@ void LVDocView::drawStatusBar(LVDrawBuf* drawbuf, const lvRect& pageRect, int pa
     content.texts[LVStatusBar::AUTHOR] = m_shownAuthors.empty() ? getAuthors() : m_shownAuthors;
     if (content.texts[LVStatusBar::TITLE].empty())
         content.texts[LVStatusBar::TITLE] = m_doc_props->getStringDef(DOC_PROP_FILE_NAME);
-    content.texts[LVStatusBar::PAGE] << fmt::decimal(pageIndex + 1) << " / " << fmt::decimal(pageCount);
-    content.texts[LVStatusBar::PERCENT] << fmt::decimal((int)(progress * 100 + 0.5)) << "%";
+    // Nobody knows them before the whole book has been laid out
+    if (!m_isPart) {
+        content.texts[LVStatusBar::PAGE] << fmt::decimal(pageIndex + 1) << " / " << fmt::decimal(pageCount);
+        content.texts[LVStatusBar::PERCENT] << fmt::decimal((int)(progress * 100 + 0.5)) << "%";
+    }
     if (m_statusBar.shows(LVStatusBar::CLOCK)) {
         m_last_clock = getTimeString();
         content.texts[LVStatusBar::CLOCK] = m_last_clock;
@@ -2374,7 +2381,7 @@ void LVDocView::drawStatusBar(LVDrawBuf* drawbuf, const lvRect& pageRect, int pa
     }
 
     LVPtrVector<LVTocItem, false> toc;
-    const bool needsChapter = m_statusBar.shows(LVStatusBar::CHAPTER) || m_statusBar.shows(LVStatusBar::CHAPTER_LEFT);
+    const bool needsChapter = !m_isPart && (m_statusBar.shows(LVStatusBar::CHAPTER) || m_statusBar.shows(LVStatusBar::CHAPTER_LEFT));
     if (m_doc && (needsChapter || m_statusBar.showsChapterMarks()))
         getFlatToc(toc);
     if (needsChapter) {
@@ -3442,24 +3449,15 @@ void LVDocView::Render(int dx, int dy, LVRendPageList* pages) {
         updateSelections();
         CRLog::debug("Render is finished");
 
-        if (!m_swapDone) {
-            lInt64 fs = m_doc_props->getInt64Def(DOC_PROP_FILE_SIZE, 0);
-            int mfs = m_props->getIntDef(PROP_MIN_FILE_SIZE_TO_CACHE,
-                                         DOCUMENT_CACHING_SIZE_THRESHOLD);
-            CRLog::info(
-                    "Check whether to swap: file size = %d, min size to cache = %d",
-                    fs, mfs);
-            if (fs >= mfs) {
-                // The page numbers go to the cache too
-                getToc();
-                CRTimerUtil timeout(100); // 0.1 seconds
-                ContinuousOperationResult res = swapToCache(timeout);
-                m_swapDone = (CR_DONE == res);
-            }
-        }
-
         updateBookMarksRanges();
     }
+}
+
+bool LVDocView::isToBeCached() const {
+    if (!m_doc || m_isPart || !m_is_rendered)
+        return false;
+    const lInt64 fs = m_doc_props->getInt64Def(DOC_PROP_FILE_SIZE, 0);
+    return fs >= m_props->getIntDef(PROP_MIN_FILE_SIZE_TO_CACHE, DOCUMENT_CACHING_SIZE_THRESHOLD);
 }
 
 /// Return a hash accounting for the rendering and the pages layout
@@ -4719,9 +4717,33 @@ bool LVDocView::LoadDocument(LVStreamRef stream, const lChar32* contentPath, boo
     return false;
 }
 
+bool LVDocView::LoadDocumentPart(LVStreamRef stream, const lChar32* contentPath, const lChar32* entryInArchive,
+                                 const lString32& position, bool& isPart) {
+    m_partPosition = position.empty() ? cs32("/") : position;
+    const bool res = LoadDocument(stream, contentPath, false, entryInArchive);
+    m_partPosition.clear();
+    isPart = res && m_isPart;
+    return res;
+}
+
+/// The fragment a position is in, from 1 on
+static int fragmentOf(const lString32& position) {
+    static const lString32 name = cs32("/DocFragment[");
+    const int start = position.pos(name);
+    if (start < 0)
+        return 1;
+    int number = 0;
+    for (int i = start + name.length(); i < position.length() && position[i] >= '0' && position[i] <= '9' && number < 1000000; i++)
+        number = number * 10 + (position[i] - '0');
+    return std::max(number, 1);
+}
+
 void LVDocView::close() {
-    if (m_doc)
+    if (m_doc && !m_isPart) {
+        if (!m_swapDone && isToBeCached())
+            updateCache();
         m_doc->updateMap(m_callback); // show save cache file progress
+    }
     createDefaultDocument(lString32::empty_str, lString32::empty_str);
 }
 
@@ -4827,7 +4849,8 @@ bool LVDocView::loadDocumentInt(LVStreamRef stream, bool metadataOnly, const lSt
         m_callback->OnLoadFileStart(fn);
     LVLock lock(getMutex());
 
-    m_doc_props->setHex(DOC_PROP_FILE_CRC32, stream->getcrc32());
+    // It is only there to find the book in the cache, and has to read all of it
+    m_doc_props->setHex(DOC_PROP_FILE_CRC32, metadataOnly ? 0 : stream->getcrc32());
     lString8 hash = stream->getsha256();
     if (!hash.empty())
         hash = cs8("sha256:") + hash;
@@ -4893,7 +4916,12 @@ bool LVDocView::loadDocumentInt(LVStreamRef stream, bool metadataOnly, const lSt
             if (m_callback)
                 m_callback->OnLoadFileFormatDetected(doc_format_epub);
             updateDocStyleSheet();
-            bool res = ImportEpubDocument(m_stream, m_doc, m_callback, this, metadataOnly);
+            EpubPart part = { fragmentOf(m_partPosition), false, 0 };
+            // Of two pages on the screen, the left one is known only by counting all pages before it
+            const bool isPartWanted = !m_partPosition.empty() && (part.fragment == 1 || getVisiblePageCount() == 1);
+            bool res = ImportEpubDocument(m_stream, m_doc, m_callback, this, metadataOnly, isPartWanted ? &part : NULL);
+            m_isPart = part.isUsed;
+            m_partPlace = part.place;
             if (!res) {
                 setDocFormat(doc_format_none);
                 createDefaultDocument(cs32("ERROR: Error reading EPUB format"), cs32("Cannot open document"));
@@ -5252,7 +5280,7 @@ bool LVDocView::loadDocumentInt(LVStreamRef stream, bool metadataOnly, const lSt
                     m_filesize = m_stream->GetSize();
                     m_doc_props->setString(DOC_PROP_FILE_SIZE, lString32::itoa(m_filesize));
                     m_doc_props->setString(DOC_PROP_FILE_PACK_SIZE, lString32::itoa(packSize));
-                    m_doc_props->setHex(DOC_PROP_FILE_CRC32, m_stream->getcrc32());
+                    m_doc_props->setHex(DOC_PROP_FILE_CRC32, metadataOnly ? 0 : m_stream->getcrc32());
                     lString8 hash = m_stream->getsha256();
                     if (!hash.empty())
                         hash = cs8("sha256:") + hash;
@@ -5724,14 +5752,26 @@ bool LVDocView::ParseDocument() {
     return true;
 }
 
-/// save unsaved data to cache file (if one is created), with timeout option
+/// save unsaved data to cache file, with timeout option. Creates the file if the book is worth it: whoever waits for the
+/// first page shouldn't wait for that too.
 ContinuousOperationResult LVDocView::updateCache(CRTimerUtil& maxTime) {
-    return m_doc->updateMap(maxTime);
+    if (!m_doc || m_isPart)
+        return CR_DONE;
+    if (m_swapDone || !isToBeCached())
+        return m_doc->updateMap(maxTime);
+    // The page numbers go to the cache too
+    getToc();
+    const ContinuousOperationResult res = swapToCache(maxTime);
+    m_swapDone = (CR_DONE == res);
+    return res;
 }
 
 /// save unsaved data to cache file (if one is created), w/o timeout
 ContinuousOperationResult LVDocView::updateCache() {
     CRTimerUtil infinite;
+    if (!m_doc || m_isPart || isToBeCached())
+        return updateCache(infinite);
+    // Whoever asks for it without a limit gets it for a small book too
     return swapToCache(infinite);
 }
 
@@ -7307,8 +7347,9 @@ void LVDocView::propsUpdateDefaults(CRPropRef props) {
         props->setString(PROP_FONT_FACE, list[0]);
     props->setStringDef(PROP_FALLBACK_FONT_FACES, fallbackFonts);
 
+    // The one to begin with doesn't grow with the largest one that is allowed
     props->limitValueMinMax(PROP_FONT_SIZE, m_min_font_size, m_max_font_size,
-                            m_min_font_size + (m_min_font_size + m_max_font_size) / 7);
+                            m_min_font_size + (m_min_font_size + std::min(m_max_font_size, 320)) / 7);
     props->limitValueList(PROP_INTERLINE_SPACE, cr_interline_spaces,
                           sizeof(cr_interline_spaces) / sizeof(int), 20);
 #if CR_INTERNAL_PAGE_ORIENTATION == 1

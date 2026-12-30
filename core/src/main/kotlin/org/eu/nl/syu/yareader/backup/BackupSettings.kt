@@ -18,7 +18,6 @@
 
 package org.eu.nl.syu.yareader.backup
 
-import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.settings.KeyValueStore
 import org.eu.nl.syu.yareader.settings.MemoryStore
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -65,8 +64,7 @@ class BackupSettings(val values: Map<String, Any>, val sizes: Map<String, Float>
         val density = device.screen.dpToPx(1)
         for ((name, size) in sizes) {
             if (SettingKind.of(name) != SettingKind.Size || !size.isFinite() || size < 0) continue
-            val pixels = size * density
-            changes[name] = "${if (name in MARGINS) ReadingDefaults.nearestMargin(pixels) else pixels.roundToInt()}"
+            changes[name] = ReadingDefaults.sizeText(name, size * density)
         }
         return changes
     }
@@ -79,11 +77,6 @@ class BackupSettings(val values: Map<String, Any>, val sizes: Map<String, Float>
     }
 
     companion object {
-        private val MARGINS = setOf(
-            PropNames.Engine.PROP_PAGE_MARGIN_TOP, PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM,
-            PropNames.Engine.PROP_PAGE_MARGIN_LEFT, PropNames.Engine.PROP_PAGE_MARGIN_RIGHT,
-        )
-
         /** Those that may leave the [device]. */
         fun of(store: KeyValueStore, device: BackupDevice): BackupSettings {
             // After an update a backup can be made before anything else has read the settings

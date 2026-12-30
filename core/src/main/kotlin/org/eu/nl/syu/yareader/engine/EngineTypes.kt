@@ -104,16 +104,19 @@ class EngineFolders(val data: File, val cache: File, val pdfFonts: () -> File?)
 
 /** The file of a book, as the engine gets it. */
 sealed interface EngineInput {
+    /** "sha256:…" of the whole file, if the app knows it. Then the engine doesn't have to read all of the file for it. */
+    val fingerprint: String? get() = null
+
     class InMemory(val bytes: ByteArray) : EngineInput
 
     /** HTML and Markdown can have their pictures in files beside it, if [file] has the name of the book. */
-    class OnDisk(val file: File) : EngineInput
+    class OnDisk(val file: File, override val fingerprint: String? = null) : EngineInput
 
     /**
      * A file that is open already and has no path that the app may use, given by its number (file descriptor). It has to
      * stay open until loading is done; an engine that goes on reading makes a duplicate.
      */
-    class Opened(val descriptor: Int) : EngineInput
+    class Opened(val descriptor: Int, override val fingerprint: String? = null) : EngineInput
 }
 
 /** What the engine knows about the file of an open book. Where that file is, only the app knows. */

@@ -59,6 +59,34 @@ object ReadingDefaults {
 
     fun nearestMargin(px: Float): Int = MARGINS.minBy { abs(it - px) }
 
+    /** What is stored for one of [SettingKind.sizes]. */
+    fun sizeText(setting: String, pixels: Float): String =
+        "${if (setting in PAGE_MARGINS) nearestMargin(pixels) else pixels.roundToInt()}"
+
+    private val PAGE_MARGINS = setOf(
+        PropNames.Engine.PROP_PAGE_MARGIN_TOP, PropNames.Engine.PROP_PAGE_MARGIN_BOTTOM,
+        PropNames.Engine.PROP_PAGE_MARGIN_LEFT, PropNames.Engine.PROP_PAGE_MARGIN_RIGHT,
+    )
+
+    /**
+     * Sizes are stored in pixels. When the [screen] has got others, because the size of the display was changed in the
+     * settings of the system or the app was moved to another device, text and margins are still as large as they were.
+     */
+    fun fitSizes(saved: KeyValueStore, screen: ScreenUnits) {
+        val density = screen.dpToPx(1)
+        if (!density.isFinite() || density <= 0) return
+        val old = saved.all[SettingsPrefs.PREF_KEY_SIZES_DENSITY]?.toString()?.toFloatOrNull()
+        if (old == density) return
+        val changes = hashMapOf<String, String?>(SettingsPrefs.PREF_KEY_SIZES_DENSITY to "$density")
+        if (old != null && old.isFinite() && old > 0) {
+            for (name in SettingKind.sizes) {
+                val pixels = saved.all[name]?.toString()?.toFloatOrNull() ?: continue
+                changes[name] = sizeText(name, pixels * density / old)
+            }
+        }
+        saved.change(changes)
+    }
+
     /** Above and below less is enough, as in most books. */
     fun verticalMargin(horizontal: Int): Int = nearestMargin((horizontal * .6f).roundToInt())
 

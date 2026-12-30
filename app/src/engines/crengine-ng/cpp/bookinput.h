@@ -27,7 +27,9 @@
  * The file of a book, given by its path, by its bytes, or as a file that is open already.
  * One of the first two isn't null, or the descriptor isn't negative. The descriptor is duplicated, so the caller can
  * close its own.
+ *
+ * @param fingerprint "sha256:…" of the whole file if the app knows it, else null
  */
-LVStreamRef openBookInput(CRJNIEnv &env, jstring path, jbyteArray bytes, jint descriptor);
+LVStreamRef openBookInput(CRJNIEnv &env, jstring path, jbyteArray bytes, jint descriptor, jstring fingerprint = nullptr);
 
 #endif // BOOKINPUT_H
