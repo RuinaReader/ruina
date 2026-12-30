@@ -38,6 +38,7 @@
 #include <lvstyles.h>
 #include <lvrend.h>
 #include <set>
+#include <vector>
 #include <lvstsheet.h>
 #include <crtxtenc.h>
 #include <crtrace.h>
@@ -2293,6 +2294,91 @@ LVStatusBar::View LVDocView::getStatusBarView() const {
     return view;
 }
 
+/// A body element with the part of the document it fills
+struct BodyBand
+{
+    ldomNode* body;
+    int top;
+    int bottom;
+};
+
+/// Finds the bodies between two heights of the document. An EPUB has one in each of its files.
+static void findBodies(ldomNode* node, int y, int top, int bottom, std::vector<BodyBand>& found) {
+    for (int i = 0; i < (int)node->getChildCount(); i++) {
+        ldomNode* child = node->getChildNode(i);
+        if (!child->isElement())
+            continue;
+        const lUInt16 id = child->getNodeId();
+        if (id != el_body && id != el_DocFragment && id != el_html)
+            continue;
+        RenderRectAccessor fmt(child);
+        const BodyBand band = { child, y + fmt.getY(), y + fmt.getY() + fmt.getHeight() };
+        if (band.bottom <= top || band.top >= bottom)
+            continue;
+        const size_t before = found.size();
+        findBodies(child, band.top, top, bottom, found);
+        if (id == el_body && found.size() == before)
+            found.push_back(band);
+        // The margins of a body are a part of its page
+        if (id == el_DocFragment && found.size() == before + 1) {
+            found.back().top = band.top;
+            found.back().bottom = band.bottom;
+        }
+    }
+}
+
+/// the color a book sets for its pages, or 0xFFFFFFFF
+static lUInt32 bodyColor(ldomNode* body) {
+    const css_style_ref_t style = body->getStyle();
+    const css_length_t color = style->background_color;
+    // What lets the page through is only drawn once, behind the text
+    const bool isOpaque = color.type == css_val_color && (color.value & 0xFF000000) == 0;
+    return isOpaque && style->visibility < css_v_hidden ? color.value : 0xFFFFFFFF;
+}
+
+ldomNode* LVDocView::getColoredBody(int pageIndex) {
+    if (pageIndex < 0 || pageIndex >= m_pages.length() || (m_pages[pageIndex]->flags & RN_PAGE_TYPE_COVER))
+        return NULL;
+    const int start = m_pages[pageIndex]->start;
+    std::vector<BodyBand> bodies;
+    findBodies(m_doc->getRootNode(), 0, start, start + std::max<int>(m_pages[pageIndex]->height, 1), bodies);
+    if (bodies.empty())
+        return NULL;
+    const lUInt32 color = bodyColor(bodies[0].body);
+    for (size_t i = 1; i < bodies.size(); i++) {
+        if (bodyColor(bodies[i].body) != color)
+            return NULL;
+    }
+    return color != 0xFFFFFFFF ? bodies[0].body : NULL;
+}
+
+void LVDocView::drawBookBackground(LVDrawBuf& drawbuf, int position, int page) {
+    const int width = drawbuf.GetWidth();
+    if (isScrollMode()) {
+        const int top = position - m_pageInsets.top;
+        std::vector<BodyBand> bodies;
+        findBodies(m_doc->getRootNode(), 0, top, top + drawbuf.GetHeight(), bodies);
+        for (size_t i = 0; i < bodies.size(); i++) {
+            const lUInt32 color = bodyColor(bodies[i].body);
+            if (color != 0xFFFFFFFF)
+                drawbuf.FillRect(0, bodies[i].top - top, width, bodies[i].bottom - top, color);
+        }
+        return;
+    }
+    const bool isPair = getVisiblePageCount() == 2;
+    const int middle = width / 2;
+    ldomNode* left = getColoredBody(page);
+    if (left)
+        drawbuf.FillRect(0, 0, isPair ? middle : width, drawbuf.GetHeight(), bodyColor(left));
+    if (isPair) {
+        // Nothing follows the last page: the empty side looks like it
+        ldomNode* right = page + 1 < m_pages.length() ? getColoredBody(page + 1) : left;
+        // The line between the pages stays
+        if (right)
+            drawbuf.FillRect(middle + 1, 0, width, drawbuf.GetHeight(), bodyColor(right));
+    }
+}
+
 void LVDocView::drawStatusBar(LVDrawBuf* drawbuf, const lvRect& pageRect, int pageIndex, int pageCount) {
     const LVStatusBar::View view = getStatusBarView();
     const int pageNumber = view.pageCount == 2 && pageRect.left >= view.pages[1].left ? 1 : 0;
@@ -2364,6 +2450,15 @@ void LVDocView::drawStatusBar(LVDrawBuf* drawbuf, const lvRect& pageRect, int pa
     LVStatusBar::Colors colors;
     colors.ink = (m_statusColor != 0xFF000000 ? m_statusColor : getTextColor()) & 0xFFFFFF;
     colors.paper = getBackgroundColor() & 0xFFFFFF;
+    if (ldomNode* body = getColoredBody(pageIndex)) {
+        colors.paper = bodyColor(body);
+        // Black or white is always legible, but the color of the book fits better
+        const css_length_t bookInk = body->getStyle()->color;
+        if (!LVStatusBar::isLegible(colors.ink, colors.paper))
+            colors.ink = bookInk.type == css_val_color ? bookInk.value & 0xFFFFFF : 0x000000;
+        if (!LVStatusBar::isLegible(colors.ink, colors.paper))
+            colors.ink = LVStatusBar::isLegible(0x000000, colors.paper) ? 0x000000 : 0xFFFFFF;
+    }
     colors.accent = m_statusAccentColor != 0xFF000000 ? m_statusAccentColor & 0xFFFFFF : colors.ink;
     m_statusBar.draw(*drawbuf, view, pageNumber, content, m_infoFont, colors);
 }
@@ -2806,6 +2901,7 @@ void LVDocView::Draw(LVDrawBuf& drawbuf, int position, int page, bool rotate, bo
         drawbuf.SetClipRect(NULL);
         drawbuf.setHidePartialGlyphs(false);
         drawPageBackground(drawbuf, 0, position);
+        drawBookBackground(drawbuf, position, -1);
         int cover_height = 0;
         if (m_pages.length() > 0 && (m_pages[0]->flags & RN_PAGE_TYPE_COVER))
             cover_height = m_pages[0]->height;
@@ -2840,6 +2936,7 @@ void LVDocView::Draw(LVDrawBuf& drawbuf, int position, int page, bool rotate, bo
 
         //drawPageBackground(drawbuf, (page * 1356) & 0xFFF, 0x1000 - (page * 1356) & 0xFFF);
         drawPageBackground(drawbuf, 0, 0);
+        drawBookBackground(drawbuf, position, page);
 
         if (page >= 0 && page < m_pages.length())
             drawPageTo(&drawbuf, *m_pages[page], &m_pageRects[0],

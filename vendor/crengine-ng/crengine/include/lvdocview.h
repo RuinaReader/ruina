@@ -441,6 +441,11 @@ private:
     void updateInfoFont();
     /// describes the visible pages for the status bar
     LVStatusBar::View getStatusBarView() const;
+    /// the body on this page if the book sets a color for it, and no other one is on the page, or NULL
+    ldomNode* getColoredBody(int pageIndex);
+    /// fills the visible pages with the color a book sets for its body. In CSS it belongs to the
+    /// whole page, not only to the box of the text
+    void drawBookBackground(LVDrawBuf& drawbuf, int position, int page);
     /// draws the status bar of a page. It replaces the page header if it was configured
     void drawStatusBar(LVDrawBuf* drawBuf, const lvRect& pageRect, int pageIndex, int pageCount);
     /// parse document from m_stream

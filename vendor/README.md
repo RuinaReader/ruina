@@ -25,6 +25,7 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - A picture is made smaller by the average of its pixels while it is read (`lvimagereducer.cpp`), so that needs no memory for the whole picture. When it is made larger, the colour of transparent pixels doesn't show at the edges. Background pictures are scaled in the same way. Tests are in `tests_images.cpp`.
 - With `crengine.style.avoid.single.lines.enabled`, at least two lines of a paragraph stay together at a page break, unless the style of the book says something else.
 - The chapters of a book that is opened from the cache have their page numbers: the table of contents was saved before it had them (`LVDocView::getToc`).
+- The background color a book sets for its `body` covers the whole page, as CSS wants it, and not only the box of the text. The status bar stays legible on it. Tests: `BookBackgroundTests`.
 
 ### Left out on purpose
 

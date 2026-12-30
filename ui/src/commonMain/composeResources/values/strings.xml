@@ -1019,6 +1019,11 @@
     <string name="device_sync_last_run">Last checked: %1$s</string>
     <string name="device_sync_options">Options</string>
     <string name="device_sync_same">Up to date</string>
+    <string name="device_sync_none_here">No books here yet</string>
+    <string name="device_sync_none_there">No books on %1$s yet</string>
+    <string name="device_sync_none_always">They'll come over soon</string>
+    <string name="device_sync_none_wifi">They'll come over once both devices are on Wi-Fi. Hotspots and mobile data don't count.</string>
+    <string name="device_sync_none_chosen">Only the books you pick are sent</string>
     <plurals name="device_sync_same_books">
         <item quantity="one">%1$d book on both</item>
         <item quantity="other">%1$d books on both</item>
