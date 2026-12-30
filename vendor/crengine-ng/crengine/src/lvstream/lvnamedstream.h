@@ -83,6 +83,11 @@ public:
     virtual lverror_t getcrc32(lUInt32& dst);
     /// calculate sha256 hash for stream if possible and cache it
     virtual lverror_t getsha256(lString8& dst);
+#if (USE_SHASUM == 1)
+    virtual void setKnownSha256(const lString8& hash) {
+        _sha256 = hash;
+    }
+#endif
 };
 
 #endif // __LVNAMEDSTREAM_H_INCLUDED__

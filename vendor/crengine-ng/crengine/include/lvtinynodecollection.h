@@ -164,6 +164,7 @@ protected:
     CVRendBlockCache _renderedBlockCache;
     CacheFile* _cacheFile;
     bool _cacheFileStale;
+    bool _isCacheAllowed;
     bool _cacheFileLeaveAsDirty;
     bool _mapped;
     bool _maperror;
@@ -294,7 +295,14 @@ public:
 
     bool swapToCacheIfNecessary();
 
+    /// Frees all nodes. Has to be called while the document is still registered: after that a node takes itself for an
+    /// empty one, and the memory of those that aren't persistent would be lost.
+    void destroyNodes();
     bool createCacheFile();
+    /// Without it, everything stays in memory: for a document that isn't what the file says
+    void setCacheAllowed(bool isAllowed) {
+        _isCacheAllowed = isAllowed;
+    }
 
     bool getHangingPunctiationEnabled() const {
         return _hangingPunctuationEnabled;

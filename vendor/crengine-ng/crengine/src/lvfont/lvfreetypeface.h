@@ -49,6 +49,7 @@
 #include <hb.h>
 #include <hb-ft.h>
 #include "lvhashtable.h"
+#include "lvshapedwords.h"
 
 #endif
 
@@ -159,6 +160,10 @@ protected:
     LVArray<hb_feature_t> _hb_features;
     // For use with SHAPING_MODE_HARFBUZZ:
     LVFontLocalGlyphCache _glyph_cache2;
+    LVShapedWords _shaped_words;
+    lChar32 _shaped_def_char; // what the words were shaped with
+    bool _shaped_with_fallback;
+    std::vector<LVShapedWords::Glyph> _shaped_glyphs, _word_glyphs; // kept to spare the allocations
     // For use with SHAPING_MODE_HARFBUZZ_LIGHT:
     LVHashTable<struct LVCharTriplet, struct LVCharPosInfo> _width_cache2;
 #endif
@@ -466,6 +471,12 @@ protected:
     bool addHBFeature(const char* tag);
     bool delHBFeature(const char* tag);
     void setupHBFeatures();
+    /// Shapes text into _hb_buffer. script: HB_SCRIPT_INVALID to let HarfBuzz find out
+    void shapeText(const lChar32* text, int len, hb_script_t script, hb_language_t language, lChar32 def_char, bool hasFallback, lUInt32 hints);
+    /// Adds what is in _hb_buffer to the glyphs, up to a character
+    void takeGlyphs(std::vector<LVShapedWords::Glyph>& glyphs, int len);
+    /// Shapes simple text into _shaped_glyphs, word by word
+    void shapeWords(const lChar32* text, int len, hb_script_t script, hb_language_t language, lChar32 def_char, bool hasFallback);
 #endif
 };
 

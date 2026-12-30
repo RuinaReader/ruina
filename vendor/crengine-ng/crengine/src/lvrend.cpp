@@ -88,7 +88,8 @@ bool gRenderScaleFontWithDPI = DEF_RENDER_SCALE_FONT_WITH_DPI;
 int scaleForRenderDPI(int value) {
     // if gRenderDPI == 0 or 96, use value as is (1px = 1px)
     if (gRenderDPI && gRenderDPI != BASE_CSS_DPI) {
-        value = value * gRenderDPI / BASE_CSS_DPI;
+        // Values are often multiplied by 256 already
+        value = (int)((lInt64)value * gRenderDPI / BASE_CSS_DPI);
     }
     return value;
 }

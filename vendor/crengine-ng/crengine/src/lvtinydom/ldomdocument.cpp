@@ -320,6 +320,7 @@ void ldomDocument::printWarning(const char* msg, int warning_id) {
 ldomDocument::~ldomDocument() {
     updateMap(); // NOLINT: Call to virtual function during destruction
     fontMan->UnregisterDocumentFonts(_docIndex);
+    destroyNodes();
     ldomNode::unregisterDocument(this);
 }
 

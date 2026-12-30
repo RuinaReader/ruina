@@ -199,6 +199,7 @@ tinyNodeCollection::tinyNodeCollection()
         , _renderedBlockCache(256)
         , _cacheFile(NULL)
         , _cacheFileStale(true)
+        , _isCacheAllowed(true)
         , _cacheFileLeaveAsDirty(false)
         , _mapped(false)
         , _maperror(false)
@@ -242,6 +243,7 @@ tinyNodeCollection::tinyNodeCollection(tinyNodeCollection& v)
         , _renderedBlockCache(256)
         , _cacheFile(NULL)
         , _cacheFileStale(true)
+        , _isCacheAllowed(true)
         , _cacheFileLeaveAsDirty(false)
         , _mapped(false)
         , _maperror(false)
@@ -371,6 +373,8 @@ bool tinyNodeCollection::swapToCacheIfNecessary() {
 bool tinyNodeCollection::createCacheFile() {
     if (_cacheFile)
         return true;
+    if (!_isCacheAllowed)
+        return false;
     CacheFile* f = new CacheFile(_DOMVersionRequested, _cacheCompressionType);
     //lString32 cacheFileName("/tmp/cr3swap.tmp");
 
@@ -755,9 +759,7 @@ void tinyNodeCollection::recycleTinyNode(lUInt32 index) {
     _nodeStyleHash = 0;
 }
 
-tinyNodeCollection::~tinyNodeCollection() {
-    if (_cacheFile)
-        delete _cacheFile;
+void tinyNodeCollection::destroyNodes() {
     // clear all elem parts
     for (int partindex = 0; partindex <= (_elemCount >> TNC_PART_SHIFT); partindex++) {
         ldomNode* part = _elemList[partindex];
@@ -780,6 +782,12 @@ tinyNodeCollection::~tinyNodeCollection() {
             _textList[partindex] = NULL;
         }
     }
+}
+
+tinyNodeCollection::~tinyNodeCollection() {
+    if (_cacheFile)
+        delete _cacheFile;
+    destroyNodes();
     delete _blobCache;
     delete _textStorage;
     delete _elemStorage;

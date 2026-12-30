@@ -31,6 +31,7 @@
  */
 
 #include <lvstring.h>
+#include "lvstream/lvfasthash.h"
 
 #include <stdlib.h>
 #include <assert.h>
@@ -1368,6 +1369,9 @@ lUInt32 calcStringHash(const lChar32* s) {
 
 /// calculates CRC32 for buffer contents
 lUInt32 lStr_crc32(lUInt32 prevValue, const void* buf, int size) {
+    uint32_t crc = prevValue;
+    if (size > 0 && buf && LVFastCrc32(crc, (const uint8_t*)buf, size))
+        return crc;
 #if (USE_ZLIB == 1)
     return crc32(prevValue, (const lUInt8*)buf, size);
 #else

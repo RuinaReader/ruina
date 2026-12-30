@@ -26,6 +26,11 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - With `crengine.style.avoid.single.lines.enabled`, at least two lines of a paragraph stay together at a page break, unless the style of the book says something else.
 - The chapters of a book that is opened from the cache have their page numbers: the table of contents was saved before it had them (`LVDocView::getToc`).
 - The background color a book sets for its `body` covers the whole page, as CSS wants it, and not only the box of the text. The status bar stays legible on it. Tests: `BookBackgroundTests`.
+- `LVDocView::LoadDocumentPart` loads only the chapters around a page, so that a long EPUB can be read at once while the rest is still loaded. The cache is written later, by `updateCache()`, and never for such a part. Tests: `tests_loading.cpp`.
+- A book is read faster: SHA-256 and CRC32 with the instructions of the processor (`lvfasthash.cpp`), the shapes of words are kept (`lvshapedwords.cpp`), Latin text needs fewer questions to the Unicode tables (`lvtextfm.cpp`), and the files of an EPUB are looked up by a table instead of one by one.
+- For the metadata alone no CRC32 is calculated, and `LVStream::setKnownSha256` takes a hash that the app knows already.
+- A document frees its nodes while it is still registered (`tinyNodeCollection::destroyNodes`). Before, a part of each closed book stayed in memory.
+- With `crengine.render.dpi` above 96, pictures aren't made larger twice, and large sizes no longer overflow (`lvtextfm.cpp`, `lvrend.cpp`).
 
 ### Left out on purpose
 

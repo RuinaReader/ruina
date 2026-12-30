@@ -212,6 +212,9 @@ public:
         return lString8::empty_str;
     }
 
+    /// tells the sha256 hash that somebody has calculated already, so that not everything is read for it once more
+    virtual void setKnownSha256(const lString8& /*hash*/) { }
+
     /// set write bytes limit to call flush(true) automatically after writing of each sz bytes
     virtual void setAutoSyncSize(lvsize_t /*sz*/) { }
 

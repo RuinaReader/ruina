@@ -581,6 +581,8 @@ LVFreeTypeFace::LVFreeTypeFace(LVMutex& mutex, FT_Library library,
         , _scale_div(1)
 #if USE_HARFBUZZ == 1
         , _glyph_cache2(globalCache)
+        , _shaped_def_char(0)
+        , _shaped_with_fallback(false)
         , _width_cache2(1024)
 #endif
 {
@@ -610,6 +612,7 @@ void LVFreeTypeFace::clearCache() {
 #if USE_HARFBUZZ == 1
     _glyph_cache2.clear();
     _width_cache2.clear();
+    _shaped_words.clear();
 #endif
 }
 
@@ -696,6 +699,9 @@ void LVFreeTypeFace::SetAntialiasMode(font_antialiasing_t mode) {
 void LVFreeTypeFace::setFeatures(int features) {
     _features = features;
     _hash = 0; // Force lvstyles.cpp calcHash(font_ref_t) to recompute the hash
+#if USE_HARFBUZZ == 1
+    _shaped_words.clear();
+#endif
 }
 
 // Synthetic thin/bold on a font that does not come with a corresponding variant.
@@ -1716,6 +1722,139 @@ bool LVFreeTypeFace::getGlyphExtraMetric(glyph_extra_metric_t metric, lUInt32 co
     return false;
 }
 
+#if USE_HARFBUZZ == 1
+
+void LVFreeTypeFace::shapeText(const lChar32* text, int len, hb_script_t script, hb_language_t language,
+                               lChar32 def_char, bool hasFallback, lUInt32 hints) {
+    hb_buffer_clear_contents(_hb_buffer);
+
+    // hb_buffer_set_replacement_codepoint(_hb_buffer, def_char);
+    // /\ This would just set the codepoint to use when parsing
+    // invalid utf8/16/32. As we provide codepoints, Harfbuzz
+    // won't use it. This does NOT set the codepoint/glyph that
+    // would be used when a glyph does not exist in that for that
+    // codepoint. There is currently no way to specify that, and
+    // it's always the .notdef/tofu glyph that is measured/drawn.
+
+    // Fill HarfBuzz buffer
+    // No need to call filterChar() on the input: HarfBuzz seems to do
+    // the right thing with symbol fonts, and we'd better not replace
+    // bullets & al unicode chars with generic equivalents, as they
+    // may be found in the fallback font.
+    // So, we don't, unless the current font has no fallback font,
+    // in which case we need to get a replacement, in the worst case
+    // def_char (?), because the glyph for 0/.notdef (tofu) has so
+    // many different looks among fonts that it would mess the text.
+    // We'll then get the '?' glyph of the fallback font only.
+    // Note: not sure if Harfbuzz is able to be fine by using other
+    // glyphs when the main codepoint does not exist by itself in
+    // the font... in which case we'll mess things up.
+    // todo: (if needed) might need a pre-pass in the fallback case:
+    // full shaping without filterChar(), and if any .notdef
+    // codepoint, re-shape with filterChar()...
+    if (hasFallback) { // It has a fallback font, add chars as-is
+        for (int i = 0; i < len; i++) {
+            hb_buffer_add(_hb_buffer, (hb_codepoint_t)(text[i]), i);
+        }
+    } else { // No fallback font, check codepoint presence or get replacement char
+        for (int i = 0; i < len; i++) {
+            hb_buffer_add(_hb_buffer, (hb_codepoint_t)filterChar(text[i], def_char), i);
+        }
+    }
+    // Note: hb_buffer_add_codepoints(_hb_buffer, (hb_codepoint_t*)text, len, 0, len)
+    // would do the same kind of loop we did above, so no speedup gain using it; and we
+    // get to be sure of the cluster initial value we set to each of our added chars.
+    hb_buffer_set_content_type(_hb_buffer, HB_BUFFER_CONTENT_TYPE_UNICODE);
+
+    // If we are provided with direction and hints, let harfbuzz know
+    if (hints) {
+        if (hints & LFNT_HINT_DIRECTION_KNOWN) {
+            if (hints & LFNT_HINT_DIRECTION_IS_RTL)
+                hb_buffer_set_direction(_hb_buffer, HB_DIRECTION_RTL);
+            else
+                hb_buffer_set_direction(_hb_buffer, HB_DIRECTION_LTR);
+        }
+        int hb_flags = HB_BUFFER_FLAG_DEFAULT; // (hb_buffer_flags_t won't let us do |= )
+        if (hints & LFNT_HINT_BEGINS_PARAGRAPH)
+            hb_flags |= HB_BUFFER_FLAG_BOT;
+        if (hints & LFNT_HINT_ENDS_PARAGRAPH)
+            hb_flags |= HB_BUFFER_FLAG_EOT;
+        hb_buffer_set_flags(_hb_buffer, (hb_buffer_flags_t)hb_flags);
+    }
+    if (language != HB_LANGUAGE_INVALID)
+        hb_buffer_set_language(_hb_buffer, language);
+    if (script != HB_SCRIPT_INVALID)
+        hb_buffer_set_script(_hb_buffer, script);
+    // Let HB guess what's not been set (script, direction, language)
+    hb_buffer_guess_segment_properties(_hb_buffer);
+
+    // Shape
+    hb_shape(_hb_font, _hb_buffer, _hb_features.ptr(), (unsigned int)_hb_features.length());
+
+    // Harfbuzz has guessed and set a direction even if we did not provide one.
+    if (hb_buffer_get_direction(_hb_buffer) == HB_DIRECTION_RTL) {
+        // "For buffers in the right-to-left (RTL) or bottom-to-top (BTT) text
+        // flow direction, the directionality of the buffer itself is reversed
+        // for final output as a matter of design. Therefore, HarfBuzz inverts
+        // the monotonic property: client programs are guaranteed that
+        // monotonically increasing initial cluster values will be returned as
+        // monotonically decreasing final cluster values."
+        // hb_buffer_reverse_clusters() puts the advance on the last char of a
+        // cluster, unlike hb_buffer_reverse() which puts it on the first, which
+        // looks more natural (like it happens when LTR).
+        // But hb_buffer_reverse_clusters() is required to have the clusters
+        // ordered as our text indices, so we can map them back to our text.
+        hb_buffer_reverse_clusters(_hb_buffer);
+    }
+}
+
+void LVFreeTypeFace::takeGlyphs(std::vector<LVShapedWords::Glyph>& glyphs, int len) {
+    const unsigned int count = hb_buffer_get_length(_hb_buffer);
+    const hb_glyph_info_t* info = hb_buffer_get_glyph_infos(_hb_buffer, 0);
+    const hb_glyph_position_t* pos = hb_buffer_get_glyph_positions(_hb_buffer, 0);
+    for (unsigned int i = 0; i < count && (int)info[i].cluster < len; i++) {
+        LVShapedWords::Glyph glyph;
+        glyph.advance = pos[i].x_advance;
+        if (_scale_mul != 1 || _scale_div != 1)
+            glyph.advance = _scale_mul * glyph.advance / _scale_div;
+        glyph.cluster = info[i].cluster;
+        glyph.found = info[i].codepoint != 0 ? 1 : 0;
+        glyphs.push_back(glyph);
+    }
+}
+
+void LVFreeTypeFace::shapeWords(const lChar32* text, int len, hb_script_t script, hb_language_t language,
+                                lChar32 def_char, bool hasFallback) {
+    if (_shaped_def_char != def_char || _shaped_with_fallback != hasFallback) {
+        // Letters that the font doesn't have were replaced with others
+        _shaped_words.clear();
+        _shaped_words.isUsable(_hb_font, _hb_features.ptr(), _hb_features.length());
+        _shaped_def_char = def_char;
+        _shaped_with_fallback = hasFallback;
+    }
+    int end;
+    for (int pos = 0; pos < len; pos = end) {
+        end = LVShapedWords::wordEnd(text, len, pos);
+        const bool spaceFollows = end < len;
+        const LVShapedWords::Glyph* glyphs;
+        int count;
+        if (!_shaped_words.find(text + pos, end - pos, spaceFollows, script, language, glyphs, count)) {
+            shapeText(text + pos, end - pos + (spaceFollows ? 1 : 0), script, language, def_char, hasFallback, LFNT_HINT_DIRECTION_KNOWN);
+            _word_glyphs.clear();
+            takeGlyphs(_word_glyphs, end - pos);
+            _shaped_words.add(text + pos, end - pos, spaceFollows, script, language, _word_glyphs);
+            glyphs = _word_glyphs.data();
+            count = (int)_word_glyphs.size();
+        }
+        for (int i = 0; i < count; i++) {
+            _shaped_glyphs.push_back(glyphs[i]);
+            _shaped_glyphs.back().cluster += pos;
+        }
+    }
+}
+
+#endif // USE_HARFBUZZ == 1
+
 lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
                                     int len,
                                     lUInt16* widths,
@@ -1768,134 +1907,45 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
          *           even if they are separate glyphs, hb_buffer_set_cluster_level()
          *           allow selecting more fine-grained cluster handling.
          */
-        unsigned int glyph_count;
-        hb_glyph_info_t* glyph_info = 0;
-        hb_glyph_position_t* glyph_pos = 0;
-        hb_buffer_clear_contents(_hb_buffer);
-
-        // hb_buffer_set_replacement_codepoint(_hb_buffer, def_char);
-        // /\ This would just set the codepoint to use when parsing
-        // invalid utf8/16/32. As we provide codepoints, Harfbuzz
-        // won't use it. This does NOT set the codepoint/glyph that
-        // would be used when a glyph does not exist in that for that
-        // codepoint. There is currently no way to specify that, and
-        // it's always the .notdef/tofu glyph that is measured/drawn.
-
-        // Fill HarfBuzz buffer
-        // No need to call filterChar() on the input: HarfBuzz seems to do
-        // the right thing with symbol fonts, and we'd better not replace
-        // bullets & al unicode chars with generic equivalents, as they
-        // may be found in the fallback font.
-        // So, we don't, unless the current font has no fallback font,
-        // in which case we need to get a replacement, in the worst case
-        // def_char (?), because the glyph for 0/.notdef (tofu) has so
-        // many different looks among fonts that it would mess the text.
-        // We'll then get the '?' glyph of the fallback font only.
-        // Note: not sure if Harfbuzz is able to be fine by using other
-        // glyphs when the main codepoint does not exist by itself in
-        // the font... in which case we'll mess things up.
-        // todo: (if needed) might need a pre-pass in the fallback case:
-        // full shaping without filterChar(), and if any .notdef
-        // codepoint, re-shape with filterChar()...
-        if (fallbackFont != NULL) { // It has a fallback font, add chars as-is
-            for (i = 0; i < (unsigned int)len; i++) {
-                hb_buffer_add(_hb_buffer, (hb_codepoint_t)(text[i]), i);
+        // Text of a simple alphabet is put together from words that were shaped before, see LVShapedWords
+        const hb_language_t language = lang_cfg ? lang_cfg->getHBLanguage() : HB_LANGUAGE_INVALID;
+        const bool isRightToLeft = (hints & LFNT_HINT_DIRECTION_KNOWN) && (hints & LFNT_HINT_DIRECTION_IS_RTL);
+        hb_script_t script;
+        bool byWords = !isRightToLeft && LVShapedWords::isSimple(text, len, script)
+                       && _shaped_words.isUsable(_hb_font, _hb_features.ptr(), _hb_features.length());
+        _shaped_glyphs.clear();
+        if (byWords) {
+            shapeWords(text, len, script, language, def_char, fallbackFont != NULL);
+            if (_shaped_words.hasToCheck() && LVShapedWords::wordEnd(text, len, 0) < len) {
+                shapeText(text, len, HB_SCRIPT_INVALID, language, def_char, fallbackFont != NULL, hints);
+                _word_glyphs.clear();
+                takeGlyphs(_word_glyphs, len);
+                byWords = _word_glyphs == _shaped_glyphs;
+                _shaped_words.checked(byWords);
+                if (!byWords)
+                    _shaped_glyphs = _word_glyphs;
             }
-        } else { // No fallback font, check codepoint presence or get replacement char
-            for (i = 0; i < (unsigned int)len; i++) {
-                hb_buffer_add(_hb_buffer, (hb_codepoint_t)filterChar(text[i], def_char), i);
-            }
-        }
-        // Note: hb_buffer_add_codepoints(_hb_buffer, (hb_codepoint_t*)text, len, 0, len)
-        // would do the same kind of loop we did above, so no speedup gain using it; and we
-        // get to be sure of the cluster initial value we set to each of our added chars.
-        hb_buffer_set_content_type(_hb_buffer, HB_BUFFER_CONTENT_TYPE_UNICODE);
-
-        // If we are provided with direction and hints, let harfbuzz know
-        if (hints) {
-            if (hints & LFNT_HINT_DIRECTION_KNOWN) {
-                if (hints & LFNT_HINT_DIRECTION_IS_RTL)
-                    hb_buffer_set_direction(_hb_buffer, HB_DIRECTION_RTL);
-                else
-                    hb_buffer_set_direction(_hb_buffer, HB_DIRECTION_LTR);
-            }
-            int hb_flags = HB_BUFFER_FLAG_DEFAULT; // (hb_buffer_flags_t won't let us do |= )
-            if (hints & LFNT_HINT_BEGINS_PARAGRAPH)
-                hb_flags |= HB_BUFFER_FLAG_BOT;
-            if (hints & LFNT_HINT_ENDS_PARAGRAPH)
-                hb_flags |= HB_BUFFER_FLAG_EOT;
-            hb_buffer_set_flags(_hb_buffer, (hb_buffer_flags_t)hb_flags);
-        }
-        if (lang_cfg) {
-            hb_buffer_set_language(_hb_buffer, lang_cfg->getHBLanguage());
-        }
-        // Let HB guess what's not been set (script, direction, language)
-        hb_buffer_guess_segment_properties(_hb_buffer);
-
-        // Some additional care might need to be taken, see:
-        //   https://www.w3.org/TR/css-text-3/#letter-spacing-property
-        if (letter_spacing_w != 0) {
+        } else {
+            shapeText(text, len, HB_SCRIPT_INVALID, language, def_char, fallbackFont != NULL, hints);
+            takeGlyphs(_shaped_glyphs, len);
+            // Some additional care might need to be taken, see:
+            //   https://www.w3.org/TR/css-text-3/#letter-spacing-property
             // Don't apply letter-spacing if the script is cursive
-            hb_script_t script = hb_buffer_get_script(_hb_buffer);
-            if (isHBScriptCursive(script))
+            if (letter_spacing_w != 0 && isHBScriptCursive(hb_buffer_get_script(_hb_buffer)))
                 letter_spacing_w = 0;
         }
         // todo: if letter_spacing, ligatures should be disabled (-liga, -clig)
         // todo: letter-spacing must not be applied at the beginning or at the end of a line
         // todo: it should be applied half-before/half-after each grapheme
         // cf in *some* minikin repositories: libs/minikin/Layout.cpp
-
-        // Shape
-        hb_shape(_hb_font, _hb_buffer, _hb_features.ptr(), (unsigned int)_hb_features.length());
-
-        // Harfbuzz has guessed and set a direction even if we did not provide one.
-#ifdef DEBUG_MEASURE_TEXT
-        bool is_rtl = false;
-#endif
-        if (hb_buffer_get_direction(_hb_buffer) == HB_DIRECTION_RTL) {
-#ifdef DEBUG_MEASURE_TEXT
-            is_rtl = true;
-#endif
-            // "For buffers in the right-to-left (RTL) or bottom-to-top (BTT) text
-            // flow direction, the directionality of the buffer itself is reversed
-            // for final output as a matter of design. Therefore, HarfBuzz inverts
-            // the monotonic property: client programs are guaranteed that
-            // monotonically increasing initial cluster values will be returned as
-            // monotonically decreasing final cluster values."
-            // hb_buffer_reverse_clusters() puts the advance on the last char of a
-            // cluster, unlike hb_buffer_reverse() which puts it on the first, which
-            // looks more natural (like it happens when LTR).
-            // But hb_buffer_reverse_clusters() is required to have the clusters
-            // ordered as our text indices, so we can map them back to our text.
-            hb_buffer_reverse_clusters(_hb_buffer);
-        }
-
-        glyph_count = hb_buffer_get_length(_hb_buffer);
-        glyph_info = hb_buffer_get_glyph_infos(_hb_buffer, 0);
-        glyph_pos = hb_buffer_get_glyph_positions(_hb_buffer, 0);
-
-        if (_scale_mul != 1 || _scale_div != 1) {
-            for (i = 0; i < glyph_count; i++) {
-                glyph_pos[i].x_advance = _scale_mul * glyph_pos[i].x_advance / _scale_div;
-                glyph_pos[i].y_advance = _scale_mul * glyph_pos[i].y_advance / _scale_div;
-                glyph_pos[i].x_offset = _scale_mul * glyph_pos[i].x_offset / _scale_div;
-                glyph_pos[i].y_offset = _scale_mul * glyph_pos[i].y_offset / _scale_div;
-            }
-        }
+        const unsigned int glyph_count = (unsigned int)_shaped_glyphs.size();
+        const LVShapedWords::Glyph* glyphs = _shaped_glyphs.data();
 
 #ifdef DEBUG_MEASURE_TEXT
-        printf("MTHB >>> measureText %x len %d is_rtl=%d [%s]\n", text, len, is_rtl, _faceName.c_str());
-        for (i = 0; i < (int)glyph_count; i++) {
-            char glyphname[32];
-            hb_font_get_glyph_name(_hb_font, glyph_info[i].codepoint, glyphname, sizeof(glyphname));
-            printf("MTHB g%d c%d(=t:%x) [%x %s]\tadvance=(%d,%d)", i, glyph_info[i].cluster,
-                   text[glyph_info[i].cluster], glyph_info[i].codepoint, glyphname,
-                   FONT_METRIC_TO_PX(glyph_pos[i].x_advance), FONT_METRIC_TO_PX(glyph_pos[i].y_advance));
-            if (glyph_pos[i].x_offset || glyph_pos[i].y_offset)
-                printf("\toffset=(%d,%d)", FONT_METRIC_TO_PX(glyph_pos[i].x_offset),
-                       FONT_METRIC_TO_PX(glyph_pos[i].y_offset));
-            printf("\n");
-        }
+        printf("MTHB >>> measureText %x len %d is_rtl=%d [%s]\n", text, len, isRightToLeft, _faceName.c_str());
+        for (i = 0; i < glyph_count; i++)
+            printf("MTHB g%d c%d(=t:%x) found=%d\tadvance=%d\n", i, glyphs[i].cluster, text[glyphs[i].cluster], glyphs[i].found,
+                   FONT_METRIC_TO_PX(glyphs[i].advance));
         printf("MTHB ---\n");
 #endif
 
@@ -1927,7 +1977,7 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
 
         FinePen pen;
         int cur_cluster = 0;
-        unsigned int hg = 0; // index in glyph_info/glyph_pos
+        unsigned int hg = 0; // index in glyphs
         int hcl = 0;         // cluster glyph at hg
         int t_notdef_start = -1;
         int t_notdef_end = -1;
@@ -1937,12 +1987,12 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
 #endif
             // Grab all glyphs that do not belong to a cluster greater that our char position
             while (hg < glyph_count) {
-                hcl = glyph_info[hg].cluster;
+                hcl = glyphs[hg].cluster;
                 if (hcl <= t) {
                     int advance = 0;
-                    if (glyph_info[hg].codepoint != 0) { // Codepoint found in this font
+                    if (glyphs[hg].found) { // Codepoint found in this font
 #ifdef DEBUG_MEASURE_TEXT
-                        printf("(found cp=%x) ", glyph_info[hg].codepoint);
+                        printf("(found) ");
 #endif
                         // Only process past notdef when the first glyph of a cluster is found.
                         // (It could happen that a cluster of 2 glyphs has its 1st one notdef
@@ -1997,13 +2047,13 @@ lUInt16 LVFreeTypeFace::measureText(const lChar32* text,
                             // And go on with the found glyph now that we fixed what was before
                         }
                         // Glyph found in this font
-                        advance = hasFinePositions() ? pen.advance(glyph_pos[hg].x_advance) : FONT_METRIC_TO_PX(glyph_pos[hg].x_advance);
+                        advance = hasFinePositions() ? pen.advance(glyphs[hg].advance) : FONT_METRIC_TO_PX(glyphs[hg].advance);
                     } else {
 #ifdef DEBUG_MEASURE_TEXT
                         printf("(glyph not found) ");
 #endif
                         // Keep the advance of .notdef/tofu in case there is no fallback font to correct them
-                        advance = hasFinePositions() ? pen.advance(glyph_pos[hg].x_advance) : FONT_METRIC_TO_PX(glyph_pos[hg].x_advance);
+                        advance = hasFinePositions() ? pen.advance(glyphs[hg].advance) : FONT_METRIC_TO_PX(glyphs[hg].advance);
                         if (t_notdef_start < 0) {
                             t_notdef_start = t;
                         }
