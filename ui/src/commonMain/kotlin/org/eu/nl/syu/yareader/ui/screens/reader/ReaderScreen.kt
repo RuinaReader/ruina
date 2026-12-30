@@ -238,6 +238,7 @@ fun ReaderScreen(
     isFullscreen: Boolean = false,
     isKeptBelowCamera: Boolean = false,
     isBackHandlerEnabled: Boolean = true,
+    delayLoading: Boolean = true,
     library: LibraryAccess? = null,
     searchDocView: EngineDocument? = null,
     searchBookInfo: BookInfo? = null,
@@ -1110,7 +1111,12 @@ fun ReaderScreen(
 
             // Not when it is complete: the page is there, and an empty screen in front of it would flash
             if (bookLoadingState.visible && !bookLoadingState.isComplete) {
-                ReaderLoadingScreen(state = bookLoadingState, look = readerViewModel.loadingBookLook.value, onBack = onBack)
+                ReaderLoadingScreen(
+                    state = bookLoadingState,
+                    look = readerViewModel.loadingBookLook.value,
+                    onBack = onBack,
+                    delayContent = delayLoading,
+                )
             }
         }
     }

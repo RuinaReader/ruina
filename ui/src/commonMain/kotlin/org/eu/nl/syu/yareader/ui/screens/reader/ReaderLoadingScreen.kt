@@ -36,7 +36,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,15 +77,22 @@ const val VERY_SLOW_AFTER = 20_000L
  * @param onBack leaves a book that could not be opened.
  */
 @Composable
-fun ReaderLoadingScreen(state: ReaderViewModel.ReaderLoadingUiState, look: BookLook?, onBack: () -> Unit) {
+fun ReaderLoadingScreen(
+    state: ReaderViewModel.ReaderLoadingUiState,
+    look: BookLook?,
+    onBack: () -> Unit,
+    delayContent: Boolean = true,
+) {
     // Usually it is over at once: only say something when it takes long
-    var isSlow by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(900)
-        isSlow = true
+    var isSlow by remember { mutableStateOf(!delayContent) }
+    if (delayContent) {
+        LaunchedEffect(Unit) {
+            delay(900)
+            isSlow = true
+        }
     }
     if (!isSlow && !state.isFailed) {
-        Surface(modifier = Modifier.fillMaxSize()) {}
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         return
     }
     BookTheme(look?.colors?.let { BookTint(it.ground, it.accent) }) {

@@ -52,6 +52,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -236,6 +237,8 @@ open class LibraryActivity : AppCompatActivity() {
 
     /** Whether there is something to see: the library, or the page of the last book. */
     private val mStartupSettled = mutableStateOf(true)
+    /** True when startup waited long enough on a book that the reader loading screen should show immediately. */
+    private var mStartupTimedOut by mutableStateOf(false)
     // The reader calls into native code as soon as it is created, so it must wait for this.
     private var mEngineReady by mutableStateOf(false)
     private var mCurrentThemeResId: Int = -1
@@ -501,6 +504,8 @@ open class LibraryActivity : AppCompatActivity() {
                 else -> StartupOpening.create(this, lastBook.takeIf { startupModeParsed == ReaderStartupMode.LAST_BOOK })
             }
             mStartupSettled.value = mStartupOpening != null
+        } else if (mRestoredReaderPath != null) {
+            mStartupSettled.value = false
         }
 
         val content: @Composable () -> Unit = {
@@ -1010,13 +1015,17 @@ open class LibraryActivity : AppCompatActivity() {
         val currentBackStackEntry by navController.currentBackStackEntryAsState()
         // After a rotation or a restore this screen is back before anything else knows which
         // book it shows. Only once: when the reader is closed it has no book any more.
-        remember(route) {
+        val isRestoredRoute = remember(route) {
+            val restored = mReaderRouteState.value == null && mRestoredReaderPath != null
             if (mReaderRouteState.value == null) {
                 mReaderRouteState.value = route
                 mRouteReaderRestoreStartPos = mRestoredReaderPosition
             }
             mRestoredReaderPosition = null
-            route
+            restored
+        }
+        LaunchedEffect(isRestoredRoute, route.filePath) {
+            if (isRestoredRoute) describeLoadingBook(route.filePath)
         }
         // Sync Activity-level state with navigation arguments
         LaunchedEffect(route.filePath, route.pageNo) {
@@ -1062,10 +1071,11 @@ open class LibraryActivity : AppCompatActivity() {
                     filePath = currentRoute.filePath
                 ),
                 look = readerViewModel.loadingBookLook.value,
-                onBack = onBackPressedDispatcher::onBackPressed
+                onBack = onBackPressedDispatcher::onBackPressed,
+                delayContent = false,
             )
         } else {
-            Surface(modifier = Modifier.fillMaxSize()) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 ReaderScreen(
                     route = currentRoute,
                     readerViewModel = readerViewModel,
@@ -1074,6 +1084,7 @@ open class LibraryActivity : AppCompatActivity() {
                     isKeptBelowCamera = effectiveSettings.getInt(PropNames.Engine.PROP_PAGE_VIEW_MODE, 1) == 0 &&
                         !effectiveSettings.getBool(PropNames.App.READER_FULLSCREEN_CUTOUT_OVERLAP, false),
                     isBackHandlerEnabled = currentBackStackEntry?.destination?.hasRoute<ReaderRoute>() == true,
+                    delayLoading = !mStartupTimedOut,
                     library = mDBServiceAccessor,
                     searchDocView = mRouteReaderView?.engineDocument,
                     searchBookInfo = readerViewModel.searchBookInfo.value,
@@ -1895,6 +1906,7 @@ open class LibraryActivity : AppCompatActivity() {
                 if (mStartupOpening?.showsBook == true) return@launch
                 snapshotFlow { mReaderRouteState.value }.first { it != null }
                 delay(SLOW_BOOK_MS)
+                mStartupTimedOut = true
                 mStartupOpening?.reveal()
                 mStartupSettled.value = true
             }
@@ -1919,6 +1931,7 @@ open class LibraryActivity : AppCompatActivity() {
             val isBookShown = readerRoute != null && !readerViewModel.bookLoadingState.value.isFailed
             if (isBookShown) awaitPageDrawn() else awaitFrame()
             mStartupOpening?.reveal(isSamePage = isBookShown && lastBook != null && lastBook.path == readerRoute?.filePath)
+            mStartupTimedOut = false
             mStartupSettled.value = true
         }
         // A picture of a book that was just opened, in case the app never gets to say goodbye
