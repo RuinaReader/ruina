@@ -1,4 +1,0 @@
-bundled save 1000 as the app: 770 ms in /tmp/tmp.XSD6q3PkrL
-bundled save 1000 in one transaction: 584 ms in /tmp/tmp.XSD6q3PkrL
-jdbc save 1000 as the app: 1492 ms in /tmp/tmp.XSD6q3PkrL
-jdbc save 1000 in one transaction: 963 ms in /tmp/tmp.XSD6q3PkrL

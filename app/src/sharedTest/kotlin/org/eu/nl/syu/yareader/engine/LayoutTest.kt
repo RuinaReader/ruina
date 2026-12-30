@@ -35,7 +35,7 @@ import org.junit.runners.Parameterized
 
 /**
  * Do pages still begin and end where they did? The expected ones were made on Linux on 30 December 2026, and have to be the
- * same on Android: `ruina-phase0/layout/REPORT.md`. Only the fonts of the app are used, so they don't depend on the device.
+ * same on Android. Only the fonts of the app are used, so they don't depend on the device.
  *
  * This file is a part of the tests of both `:app` and `:desktop`.
  *

@@ -1,5 +1,0 @@
-  one queued ahead : sent 200, BEGIN 200, END 200, CANCELED 0, no report 0, duplicate/unknown events 0, watchdog fired 0 times, total 310.2 s
-     event END(n) -> BEGIN(n+1): median 1, mean 2, p95 3, max 58, min 1 ms (n=199)
-     silence between sentences:  median 116, mean 117, p95 121, max 186, min 116 ms (n=199)
-  50 sentences stopped (11 of them before BEGIN arrived): CANCELED 50, END 0, no report 0; queued ones cancelled with them: 10, without any report: 0
-  STOP/CANCEL -> CANCELED event: median 18, mean 45, p95 29, max 1491, min 1 ms (n=50)

@@ -1,2 +1,0 @@
-  after the end    : sent 200, BEGIN 200, END 200, CANCELED 0, no report 0, duplicate/unknown events 0, watchdog fired 0 times, total 310.4 s
-     event END(n) -> BEGIN(n+1): median 3, mean 3, p95 6, max 21, min 1 ms (n=199)

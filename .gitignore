@@ -35,3 +35,5 @@ ebooks
 .android
 # The engine used to be cloned and built here, now it is in vendor and tools/engine-build
 /tools/crengine-ng-build
+# Written by the tests of the engine
+/crengine-ng.log

@@ -1,5 +1,0 @@
-  stream of our process 138815 is on sink 860 (our null sink)
-  volume [-100], BEGIN->END seconds: NO-END
-  loudest sample at our sink: 0 of 32768
-  default sink before 'alsa_output.pci-0000_00_1f.3.analog-stereo' after 'alsa_output.pci-0000_00_1f.3.analog-stereo'; sinks unchanged: yes
-  user's speech-dispatcher pids before: 520  after: 520 

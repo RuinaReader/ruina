@@ -1,9 +1,0 @@
-# Proposal for the .deb on Ubuntu 23.10 and newer. NOT TESTED: written after Ubuntu's own /etc/apparmor.d/epiphany.
-# Goes to /etc/apparmor.d/ruina-script-host; the path must be the one of the installed program.
-abi <abi/4.0>,
-include <tunables/global>
-
-profile ruina-script-host /opt/ruina/lib/app/script-host flags=(unconfined) {
-  userns,
-  include if exists <local/ruina-script-host>
-}
