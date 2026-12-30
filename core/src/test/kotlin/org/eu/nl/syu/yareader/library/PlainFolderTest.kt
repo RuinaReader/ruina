@@ -20,6 +20,7 @@ package org.eu.nl.syu.yareader.library
 
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
 import org.eu.nl.syu.yareader.engine.EngineInput
@@ -259,5 +260,21 @@ class PlainFolderTest {
         val bytes = ByteArray(300_000) { (it * 7).toByte() }
         folder.create("files", "book.epub", ByteArrayInputStream(bytes), bytes.size.toLong())
         assertArrayEquals(bytes, File(root, "files/book.epub").readBytes())
+    }
+
+    /** One file that is open can be read by several at once. */
+    @Test
+    fun aStreamOfAnOpenFileKeepsItsOwnPlace() {
+        val text = "0123456789".repeat(20_000)
+        val file = write("files/book.txt", text)
+        FileInputStream(file).use { open ->
+            val first = open.channel.stream()
+            assertEquals('0'.code, first.read())
+            assertEquals(text, open.channel.stream().readBytes().decodeToString())
+            assertEquals(text.length - 1, first.available())
+            assertEquals(text.drop(1), first.readBytes().decodeToString())
+            assertEquals(-1, first.read())
+            assertEquals("nobody else has moved", 0L, open.channel.position())
+        }
     }
 }

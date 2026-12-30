@@ -75,8 +75,20 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
         false
     }
 
-    override fun open(path: String): BookHandle =
-        OpenDocument(resolver, locate(path) ?: throw FileNotFoundException(path), path.substringAfterLast('/'))
+    override fun open(path: String): BookHandle {
+        val name = path.substringAfterLast('/')
+        // Each question to another app takes time, so it isn't asked first whether the file is there
+        idOnStorage(path)?.let { id ->
+            try {
+                val file = OpenDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, id), name)
+                if (!file.isFolder) return file
+                file.close()
+            } catch (_: IOException) {
+                // Why, is only known after a look into the folder
+            }
+        }
+        return OpenDocument(resolver, locate(path) ?: throw FileNotFoundException(path), name)
+    }
 
     override fun create(folder: String, name: String, source: InputStream, size: Long?): String = try {
         checkFileName(name)
@@ -84,8 +96,7 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
         val part = make(parent, "$PART_PREFIX${System.nanoTime()}$PART_SUFFIX")
         var renamed: Uri? = null
         try {
-            write(part, source, size)
-            if (row(part)?.canBeRenamed == true) {
+            if (write(part, source, size)?.canBeRenamed == true) {
                 // The app that has the folder doesn't replace files either, but only we look at capital letters
                 renamed = attempt("rename a copy") { DocumentsContract.renameDocument(resolver, part, freeName(name, namesIn(parent))) }
             }
@@ -144,7 +155,8 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
         false
     }
 
-    private fun write(file: Uri, source: InputStream, size: Long?) {
+    /** @return what Android says about the [file] now */
+    private fun write(file: Uri, source: InputStream, size: Long?): Row? {
         // The descriptor and not a stream: only with that it is sure that everything has reached the storage
         val target = resolver.openFileDescriptor(file, "w") ?: throw IOException("cannot write to $file")
         val copied = ParcelFileDescriptor.AutoCloseOutputStream(target).use {
@@ -157,8 +169,10 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
                 }
             }
         }
-        val written = row(file)?.size
+        val row = row(file)
+        val written = row?.size
         if (written != null && written != copied) throw IOException("$file has $written of $copied bytes")
+        return row
     }
 
     private fun make(folderId: String, name: String, type: String = "application/octet-stream"): Uri = try {
@@ -169,7 +183,7 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
 
     private fun remove(file: Uri): Boolean = attempt("delete a file") { DocumentsContract.deleteDocument(resolver, file) } == true
 
-    private fun folderFor(path: String): String = path.split('/').filter { it.isNotEmpty() }.fold(rootId()) { id, name ->
+    private fun folderFor(path: String): String = locateDirectly(path, isFolder = true)?.let(DocumentsContract::getDocumentId) ?: path.split('/').filter { it.isNotEmpty() }.fold(rootId()) { id, name ->
         val folders = children(id).filter { it.isFolder }
         (folders.firstOrNull { it.name == name } ?: folders.firstOrNull { it.name.equals(name, ignoreCase = true) })?.id
             ?: DocumentsContract.getDocumentId(make(id, name, Document.MIME_TYPE_DIR))
@@ -228,18 +242,26 @@ class DocumentFolder(private val resolver: ContentResolver, private val tree: Ur
     private fun locate(path: String, isFolder: Boolean = false): Uri? {
         val names = path.split('/').filter { it.isNotEmpty() }
         if (names.isEmpty() || ".." in names) return null
-        locateDirectly(names.joinToString("/"), isFolder)?.let { return it }
+        locateDirectly(path, isFolder)?.let { return it }
         var id = rootId()
         names.forEachIndexed { index, name -> id = child(id, name, isFolder || index < names.lastIndex) ?: return null }
         return DocumentsContract.buildDocumentUriUsingTree(tree, id)
     }
 
-    /** On device storage the id of a document is its path. Elsewhere each folder on the way has to be listed. */
-    private fun locateDirectly(path: String, isFolder: Boolean): Uri? {
+    /** On device storage the id of a document is its path. @return null if it is somewhere else, or there can't be such a file. */
+    private fun idOnStorage(path: String): String? {
         if (tree.authority != EXTERNAL_STORAGE) return null
+        val names = path.split('/').filter { it.isNotEmpty() }
+        if (names.isEmpty() || ".." in names) return null
+        val root = rootId()
+        return root + (if (root.endsWith(":")) "" else "/") + names.joinToString("/")
+    }
+
+    /** Elsewhere than on device storage, each folder on the way has to be listed. */
+    private fun locateDirectly(path: String, isFolder: Boolean): Uri? {
+        val id = idOnStorage(path) ?: return null
         return try {
-            val root = DocumentsContract.getTreeDocumentId(tree)
-            val document = DocumentsContract.buildDocumentUriUsingTree(tree, root + (if (root.endsWith(":")) "" else "/") + path)
+            val document = DocumentsContract.buildDocumentUriUsingTree(tree, id)
             resolver.query(document, arrayOf(Document.COLUMN_MIME_TYPE), null, null, null)?.use { row ->
                 document.takeIf { row.moveToFirst() && (row.getString(0) == Document.MIME_TYPE_DIR) == isFolder }
             }
@@ -279,15 +301,25 @@ class OpenDocument(private val resolver: ContentResolver, private val uri: Uri, 
     /** Not every app gives a real file: what can only be read from start to end has no size. */
     private val isRealFile = descriptor.statSize > 0
 
+    /** Some apps also open those. */
+    internal val isFolder: Boolean get() = try {
+        OsConstants.S_ISDIR(Os.fstat(descriptor.fileDescriptor).st_mode)
+    } catch (_: ErrnoException) {
+        false
+    }
+
     private val bytes by lazy { stream().use { it.readBytes() } }
 
-    override fun stream(): InputStream = try {
+    // What is open already needn't be opened again by the other app
+    override fun stream(): InputStream = if (isRealFile) channel().stream() else try {
         resolver.openInputStream(uri)
     } catch (e: SecurityException) {
         throw IOException(e)
     } ?: throw IOException("cannot read $uri")
 
-    override fun parts() = if (isRealFile) FileInputStream(descriptor.fileDescriptor).channel.parts() else ByteSource(bytes)
+    private fun channel() = FileInputStream(descriptor.fileDescriptor).channel
+
+    override fun parts() = if (isRealFile) channel().parts() else ByteSource(bytes)
 
     override fun forEngine() = if (isRealFile) EngineInput.Opened(descriptor.fd) else EngineInput.InMemory(bytes)
 
