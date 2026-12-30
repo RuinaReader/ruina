@@ -131,7 +131,7 @@ To end the host, kill it. It has nothing to save. If the app is gone, the host s
 | 0 | the app has closed the pipes |
 | 2 | refused, see `X` |
 | 3 | a message of the app has broken the rules |
-| 4 | no memory for a message |
+| 4 | no memory for a message, or a job of the script (`then`, `await`) has run out of memory |
 | 5 | the engine couldn't be started |
 | killed by `SIGSYS` (31; Java gives 159) | the filter has stopped a forbidden kernel call. Treat the extension as hostile |
 | killed by another signal | the app has killed it, or the engine has crashed |

@@ -445,6 +445,18 @@ def memory_has_a_limit():
 
 
 @test
+def job_without_memory_ends_the_host():
+    # What waits for it would wait forever
+    host, app = started()
+    with host:
+        try:
+            host.run("Promise.resolve().then(() => new Array(1e9).fill(0)); 0")
+        except Ended:
+            pass
+        equal(host.end(), NO_MEMORY)
+
+
+@test
 def garbage_near_the_limit():
     host, app = started()
     with host:

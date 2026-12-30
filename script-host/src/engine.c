@@ -392,7 +392,11 @@ static void run_jobs(void) {
     JSContext *ctx;
     // Below 0: the job has failed. Its error belongs to a promise or to nobody.
     while (JS_ExecutePendingJob(runtime, &ctx) != 0) {
-        if (JS_HasException(context)) JS_FreeValue(context, JS_GetException(context));
+        if (!JS_HasException(context)) continue;
+        JSValue error = JS_GetException(context);
+        // The engine lets no script catch that it has run out of memory. What waits for this job would wait forever.
+        if (JS_IsUncatchableError(error)) _exit(EXIT_NO_MEMORY);
+        JS_FreeValue(context, error);
     }
     while (rejection_count) {
         // Taken out first: the text of the reason can be code of the script, and that can change the list
