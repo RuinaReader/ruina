@@ -716,7 +716,8 @@ def start_and_rest():
     with host:
         time.sleep(1.5)
         status = read(f"/proc/{host.process.pid}/status")
-        print(f"    starts in {(time.monotonic() - start - 1.5) / (count + 1) * 1000:.0f} ms, needs {int(re.search(r'VmRSS:\s+(\d+)', status).group(1)) / 1024:.1f} MB at rest")
+        memory = int(re.search(r"VmRSS:\s+(\d+)", status).group(1)) / 1024
+    print(f"    starts in {(time.monotonic() - start - 1.5) / (count + 1) * 1000:.0f} ms, needs {memory:.1f} MB at rest")
 
 
 def main():
