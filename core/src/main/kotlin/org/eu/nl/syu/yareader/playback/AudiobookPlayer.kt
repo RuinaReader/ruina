@@ -23,6 +23,8 @@ import org.eu.nl.syu.yareader.audio.AudioChapter
 import org.eu.nl.syu.yareader.audio.AudioProblem
 import org.eu.nl.syu.yareader.audio.AudiobookInfo
 import org.eu.nl.syu.yareader.audio.orderedChapters
+import org.eu.nl.syu.yareader.settings.KeyValueStore
+import org.eu.nl.syu.yareader.settings.PropNames.App
 
 /**
  * The one player for audiobooks. All screens show and control the same one, and it goes on when they are
@@ -93,10 +95,19 @@ interface AudiobookPlayer {
 
     /** Takes the book out of the player. */
     fun stop()
+}
 
+/** How far the two buttons beside "Play" go, in seconds. */
+data class AudioSkips(val back: Int, val forward: Int) {
     companion object {
-        const val BACK = 10_000L
-        const val FORWARD = 30_000L
+        const val BACK = 10
+        const val FORWARD = 30
+        val CHOICES = listOf(5, 10, 15, 20, 30, 45, 60)
+
+        fun of(settings: KeyValueStore): AudioSkips {
+            fun seconds(key: String, usual: Int) = settings.getString(key)?.toIntOrNull()?.takeIf { it in 1..600 } ?: usual
+            return AudioSkips(seconds(App.AUDIO_SKIP_BACK, BACK), seconds(App.AUDIO_SKIP_FORWARD, FORWARD))
+        }
     }
 }
 

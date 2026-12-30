@@ -28,6 +28,7 @@ package org.eu.nl.syu.yareader.settings
 import org.eu.nl.syu.yareader.core.AppInfo
 import org.eu.nl.syu.yareader.core.SRLog
 import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.playback.AudioSkips
 import org.eu.nl.syu.yareader.reader.ReaderAction
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.reader.StatusBarLayout
@@ -434,6 +435,8 @@ class SettingsManager(
             PropNames.App.PROP_DOC_EMBEDDED_STYLES_DEF to "-1",
             PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED to "1",
             PropNames.App.AUDIOBOOKS_ENABLED to "1",
+            PropNames.App.AUDIO_SKIP_BACK to "${AudioSkips.BACK}",
+            PropNames.App.AUDIO_SKIP_FORWARD to "${AudioSkips.FORWARD}",
             PropNames.App.AUTO_DECRYPT_BOOKS to "0",
             PropNames.App.SYNC_DIR to "",
             PropNames.App.SYNC_AUTO_IMPORT to "1",

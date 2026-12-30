@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -77,10 +78,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -114,6 +117,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 import kotlin.math.roundToLong
+import org.eu.nl.syu.yareader.AppServices
+import org.eu.nl.syu.yareader.playback.AudioSkips
+import org.jetbrains.compose.resources.pluralStringResource
 
 private enum class Drawer { Speed, Sleep }
 
@@ -212,6 +218,7 @@ private fun Player(now: AudiobookPlayer.Now, look: TapeLook?, showIncognitoStrip
 private fun Controls(now: AudiobookPlayer.Now, position: () -> Long, onShowChapters: () -> Unit) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val speed by player.speed.collectAsState()
+    val skips = remember { AudioSkips.of(AppServices.current.settings) }
     // In whole minutes, so that the text is only made again when it changes
     val left by remember(now.chapters, now.index, speed) {
         derivedStateOf { (now.chapters.sumOf { it.durationMs } * (1f - heardShare(now.chapters, now.index, position())) / speed / 60_000f).roundToLong() * 60_000L }
@@ -241,7 +248,7 @@ private fun Controls(now: AudiobookPlayer.Now, position: () -> Long, onShowChapt
         verticalAlignment = Alignment.CenterVertically
     ) {
         Turn(Icons.Filled.SkipPrevious, Res.string.audio_previous) { player.previousChapter() }
-        Turn(Icons.Outlined.Replay10, Res.string.audio_back) { player.skip(-AudiobookPlayer.BACK) }
+        Skip(skips.back, isForward = false)
         Surface(onClick = player::toggle, modifier = Modifier.size(78.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
             Box(contentAlignment = Alignment.Center) {
                 if (now.isWaiting) {
@@ -255,7 +262,7 @@ private fun Controls(now: AudiobookPlayer.Now, position: () -> Long, onShowChapt
                 }
             }
         }
-        Turn(Icons.Outlined.Forward30, Res.string.audio_forward) { player.skip(AudiobookPlayer.FORWARD) }
+        Skip(skips.forward, isForward = true)
         Turn(Icons.Filled.SkipNext, Res.string.audio_next, isEnabled = now.index < now.chapters.lastIndex) { player.nextChapter() }
     }
     Tools(now, speed, onShowChapters)
@@ -276,6 +283,23 @@ private fun problemText(problem: AudioProblem) = stringResource(
 private fun Turn(icon: ImageVector, label: StringResource, isEnabled: Boolean = true, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = isEnabled, modifier = Modifier.size(56.dp)) {
         Icon(icon, contentDescription = stringResource(label), modifier = Modifier.size(34.dp))
+    }
+}
+
+/** An arrow around the number of seconds. */
+@Composable
+private fun Skip(seconds: Int, isForward: Boolean) {
+    val label = pluralStringResource(if (isForward) Res.plurals.audio_forward else Res.plurals.audio_back, seconds, seconds)
+    IconButton(onClick = { player.skip((if (isForward) seconds else -seconds) * 1000L) }, modifier = Modifier.size(56.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Replay, contentDescription = label, modifier = Modifier.size(34.dp).graphicsLayer { scaleX = if (isForward) -1f else 1f })
+            // A part of the drawing, so it doesn't grow with the text. The middle of the circle is a little below that of the icon
+            val size = with(LocalDensity.current) { 9.5.dp.toSp() }
+            Text(
+                "$seconds", modifier = Modifier.offset(y = 1.4.dp).clearAndSetSemantics {},
+                style = TextStyle(fontSize = size, lineHeight = size, fontWeight = FontWeight.Bold)
+            )
+        }
     }
 }
 

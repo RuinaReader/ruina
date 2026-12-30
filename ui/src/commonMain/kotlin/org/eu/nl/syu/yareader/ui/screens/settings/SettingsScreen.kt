@@ -80,6 +80,7 @@ import org.eu.nl.syu.yareader.ui.screens.reader.ChoiceButtons
 import org.eu.nl.syu.yareader.AppIcon
 import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.extensions.ExtensionSetting
+import org.eu.nl.syu.yareader.playback.AudioSkips
 import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.reader.ReaderActionRegistry
 import org.eu.nl.syu.yareader.settings.PropNames
@@ -543,6 +544,21 @@ private fun GeneralSettings(viewModel: SettingsModel, parts: SettingsParts, show
                         )
                     }
                 )
+                if (properties.getBool(PropNames.App.AUDIOBOOKS_ENABLED, true)) {
+                    val lengths = AudioSkips.CHOICES.associate { "$it" to stringResource(Res.string.audio_seconds, it) }
+                    ListPreference(
+                        title = stringResource(Res.string.audio_skip_back),
+                        currentValue = properties.getProperty(PropNames.App.AUDIO_SKIP_BACK) ?: "${AudioSkips.BACK}",
+                        entries = lengths,
+                        onValueChange = { viewModel.setSetting(PropNames.App.AUDIO_SKIP_BACK, it) }
+                    )
+                    ListPreference(
+                        title = stringResource(Res.string.audio_skip_forward),
+                        currentValue = properties.getProperty(PropNames.App.AUDIO_SKIP_FORWARD) ?: "${AudioSkips.FORWARD}",
+                        entries = lengths,
+                        onValueChange = { viewModel.setSetting(PropNames.App.AUDIO_SKIP_FORWARD, it) }
+                    )
+                }
             }
             ChapterSection(stringResource(Res.string.settings_section_importing))
             // Decrypting is only worth offering when an extension can actually do it; without

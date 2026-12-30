@@ -973,8 +973,17 @@
     <string name="audio_play">Play</string>
     <string name="audio_pause">Pause</string>
     <string name="audio_stop">Stop listening</string>
-    <string name="audio_back">Back 10 seconds</string>
-    <string name="audio_forward">Forward 30 seconds</string>
+    <plurals name="audio_back">
+        <item quantity="one">Back %1$d second</item>
+        <item quantity="other">Back %1$d seconds</item>
+    </plurals>
+    <plurals name="audio_forward">
+        <item quantity="one">Forward %1$d second</item>
+        <item quantity="other">Forward %1$d seconds</item>
+    </plurals>
+    <string name="audio_skip_back">Skip back</string>
+    <string name="audio_skip_forward">Skip forward</string>
+    <string name="audio_seconds">%1$d seconds</string>
     <string name="audio_previous">Previous chapter</string>
     <string name="audio_next">Next chapter</string>
     <string name="audio_place">Place in the chapter</string>

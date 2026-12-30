@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.eu.nl.syu.yareader.AppIcon
+import org.eu.nl.syu.yareader.AppServices
 import org.eu.nl.syu.yareader.LocalAppIcon
 import org.eu.nl.syu.yareader.core.BackgroundThread
 import org.eu.nl.syu.yareader.core.SRLog
@@ -68,7 +69,7 @@ import org.eu.nl.syu.yareader.image.BookCovers
 import org.eu.nl.syu.yareader.library.SyncFolder
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.navigation.LibraryRoutes
-import org.eu.nl.syu.yareader.playback.AudiobookPlayer
+import org.eu.nl.syu.yareader.playback.AudioSkips
 import org.eu.nl.syu.yareader.reader.Bookmark
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.ReadingDefaults
@@ -302,11 +303,12 @@ class LibraryWindow(private val program: DesktopProgram, private val engine: Rea
             controller.popBackStack(LibraryRoutes.Library, inclusive = false)
         }
         val isPlayer = controller.currentDestination?.hasRoute<AudioPlayerRoute>() == true
+        fun skips() = AudioSkips.of(AppServices.current.settings)
         val action: () -> Unit = when {
             event.key == Key.F5 -> ::syncNow
             isPlayer && event.key == Key.Spacebar -> program.audio.player::toggle
-            isPlayer && !event.isAltPressed && event.key == Key.DirectionLeft -> ({ program.audio.player.skip(-AudiobookPlayer.BACK) })
-            isPlayer && !event.isAltPressed && event.key == Key.DirectionRight -> ({ program.audio.player.skip(AudiobookPlayer.FORWARD) })
+            isPlayer && !event.isAltPressed && event.key == Key.DirectionLeft -> ({ program.audio.player.skip(-skips().back * 1000L) })
+            isPlayer && !event.isAltPressed && event.key == Key.DirectionRight -> ({ program.audio.player.skip(skips().forward * 1000L) })
             !event.isCtrlPressed -> return false
             event.key == Key.F -> ({
                 showTab(1)

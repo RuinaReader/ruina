@@ -345,6 +345,10 @@ object PropNames {
         // Decrypt encrypted books automatically when books are imported
         const val AUTO_DECRYPT_BOOKS = "app.import.decrypt.encrypted"
         const val AUDIOBOOKS_ENABLED = "app.audiobooks.enabled"
+
+        /** In seconds. See [org.eu.nl.syu.yareader.playback.AudioSkips]. */
+        const val AUDIO_SKIP_BACK = "app.audiobooks.skip.back"
+        const val AUDIO_SKIP_FORWARD = "app.audiobooks.skip.forward"
         const val HOME_LAYOUT = "app.home.layout"
 
         /** Whose last book stands on Home: [LastRead.HERE] for that of this device, everything else for all of them. */

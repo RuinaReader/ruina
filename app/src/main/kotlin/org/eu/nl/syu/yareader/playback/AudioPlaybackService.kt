@@ -52,14 +52,15 @@ class AudioPlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        val skips = AudioSkips.of(AppServices.current.settings)
         val voice = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build()
         val built = ExoPlayer.Builder(this)
             // Makes room for calls and other sounds, and doesn't go on aloud when the headphones are pulled out
             .setAudioAttributes(voice, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
-            .setSeekBackIncrementMs(AudiobookPlayer.BACK)
-            .setSeekForwardIncrementMs(AudiobookPlayer.FORWARD)
+            .setSeekBackIncrementMs(skips.back * 1000L)
+            .setSeekForwardIncrementMs(skips.forward * 1000L)
             .build()
         built.addListener(listener)
         player = built
@@ -71,10 +72,10 @@ class AudioPlaybackService : MediaSessionService() {
             .setSessionActivity(openApp)
             .setMediaButtonPreferences(
                 listOf(
-                    CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10).setPlayerCommand(Player.COMMAND_SEEK_BACK)
-                        .setDisplayName(textOf(Res.string.audio_back)).build(),
-                    CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-                        .setDisplayName(textOf(Res.string.audio_forward)).build()
+                    CommandButton.Builder(backIcon(skips.back)).setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                        .setDisplayName(textOf(Res.plurals.audio_back, skips.back, skips.back)).build(),
+                    CommandButton.Builder(forwardIcon(skips.forward)).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                        .setDisplayName(textOf(Res.plurals.audio_forward, skips.forward, skips.forward)).build()
                 )
             )
             .build()
@@ -84,6 +85,24 @@ class AudioPlaybackService : MediaSessionService() {
                 if (player?.isPlaying == true) saveProgress()
             }
         }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun backIcon(seconds: Int) = when (seconds) {
+        5 -> CommandButton.ICON_SKIP_BACK_5
+        10 -> CommandButton.ICON_SKIP_BACK_10
+        15 -> CommandButton.ICON_SKIP_BACK_15
+        30 -> CommandButton.ICON_SKIP_BACK_30
+        else -> CommandButton.ICON_SKIP_BACK
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun forwardIcon(seconds: Int) = when (seconds) {
+        5 -> CommandButton.ICON_SKIP_FORWARD_5
+        10 -> CommandButton.ICON_SKIP_FORWARD_10
+        15 -> CommandButton.ICON_SKIP_FORWARD_15
+        30 -> CommandButton.ICON_SKIP_FORWARD_30
+        else -> CommandButton.ICON_SKIP_FORWARD
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
