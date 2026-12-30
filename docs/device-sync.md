@@ -4,20 +4,52 @@ Ruina can keep your books and everything you have read the same on all your devi
 
 It is off by default. Audiobook progress and the settings of the app are not shared.
 
-## How it works
+## Connecting two devices
 
-Ruina doesn't go online. Another app keeps one folder the same on all devices, and Ruina reads and writes files in that folder:
+**Before you begin**, save what you have read on each device: *Settings → Backup & Restore → Export reading info*.
+
+1. On both devices, open *Settings → Your devices* and choose **Connect a device**. If you haven't chosen a folder for your books yet, Ruina asks for it first.
+2. On one of them choose **Show a code**, on the other **Scan a code**. Without a camera, choose **Letters** above the code and type them under **Enter a code** on the other device.
+3. Both now show a number. If it is the same, say yes.
+
+That's all. Connect a third device with any of the first two in the same way. A code works once and for 10 minutes.
+
+Devices exchange what is new while Ruina is open on both of them.
+
+**What goes over the internet:** in the same network, your devices talk to each other directly. Elsewhere they find each other with the help of public servers, and if there is no direct way, one of those passes the data on. Everything is encrypted from device to device, so the servers can't read any of it. With **Same Wi-Fi only** on the *Your devices* page, they aren't used at all.
+
+## Using it
+
+**New books:** put them into `Ruina/files` on any device. Books that you open from another app, or copy with the import page, are moved there by Ruina when sync is on. So are books that an extension has decrypted: their copies without encryption reach your other devices too.
+
+**Reading on:** open the book on another device and it continues where you stopped. If the book is already open there, a notice offers **Go there** or **Stay here**.
+
+**When devices disagree:** if you read the same book on two devices while they were apart, Home says that a book needs your decision. You see what each device knows, with the latest already selected. Your answer counts for all devices. A page or two apart is not worth a question, bookmarks from both are kept, and two versions of a note are joined.
+
+**Icons of series:** if you choose different ones on two devices, the later choice counts everywhere. An icon that is the cover of a book shows up once that book has arrived.
+
+**Deleting a book:** Ruina asks whether to delete it only on this device or on all of them. A book deleted only here isn't sent here again, unless you get it back yourself. Deleted books can be restored for 30 days under *Your devices → Options → Deleted books*, where you can also choose another time. If Syncthing shares the folder, the file always disappears from the other devices too; if you have read the book there, you are asked whether to keep your place and notes.
+
+**Choosing the books**, for devices that are connected in Ruina: *Options → Sync books* sends all books on any network, all of them on Wi-Fi only, or only the ones you pick. For the last one, hold a book in the library and tap **Sync**. Tap a device under *Your devices* to get books that are only there.
+
+## If something doesn't arrive
+
+- **Connected in Ruina:** open Ruina on both devices. If they still don't find each other, check that both are online, or in the same network with *Same Wi-Fi only*. Some guest networks keep devices apart.
+- **Battery (Syncthing):** BasicSync pauses in battery saver mode and, on battery power, below 20 %. Its first page says whether it is running, and both can be changed there.
+- **Connection (Syncthing):** the web UI shows for each device whether it is connected. Both have to be on the same network, unless Syncthing's global discovery and relays are on. A firewall on the computer has to let port 22000 (TCP and UDP) and 21027 (UDP) through.
+- **Ruina:** *Settings → Your devices → Sync now* says what is wrong, if anything is.
+- **Files called `sync-conflict`:** two devices changed the same file. Ruina ignores such copies of its status files. For a book, compare the two and delete the one you don't want.
+- **Different copies of a book:** Ruina recognizes a book by the contents of its file, so it may be renamed. A converted or re-downloaded file with other contents is another book.
+- **A device you no longer use:** remove it under *Your devices*. What it has shared stays.
+
+## Another way: Syncthing
+
+You can also let another app keep one folder the same on all devices. Ruina then reads and writes files in that folder:
 
 - your books, in `Ruina/files`
 - one small status file for each device, in the hidden folder `Ruina/files/.yareader`, and next to it the pictures you have chosen for series
 
-Any app that keeps folders the same can do this. This guide uses [Syncthing](https://syncthing.net), which has no server in between: the files go straight from one device to another. Two devices therefore have to be switched on and connected at the same time for a while. A computer that is often on makes this easier, because it passes changes on.
-
-Ruina can also connect your devices directly, without another app: *Settings → Your devices*.
-
-## Setting it up
-
-**Before you begin**, save what you have read on each device: *Settings → Backup & Restore → Export reading info*.
+Any app that keeps folders the same can do this. This guide uses [Syncthing](https://syncthing.net). Devices that are connected in Ruina don't need it.
 
 ### 1. Syncthing
 
@@ -48,29 +80,6 @@ On each device, close any open book and go to *Settings → Your devices*:
 2. Give the device a name you will recognize.
 
 The other devices show up on the same page, usually within a minute.
-
-## Using it
-
-**New books:** put them into `Ruina/files` on any device. Books that you open from another app, or copy with the import page, are moved there by Ruina when sync is on. So are books that an extension has decrypted: their copies without encryption reach your other devices too.
-
-**Reading on:** open the book on another device and it continues where you stopped. If the book is already open there, a notice offers **Go there** or **Stay here**.
-
-**When devices disagree:** if you read the same book on two devices while they were apart, Home says that a book needs your decision. You see what each device knows, with the latest already selected. Your answer counts for all devices. A page or two apart is not worth a question, bookmarks from both are kept, and two versions of a note are joined.
-
-**Icons of series:** if you choose different ones on two devices, the later choice counts everywhere. An icon that is the cover of a book shows up once that book has arrived.
-
-**Deleting a book:** Ruina asks whether to delete it only on this device or on all of them. A book deleted only here isn't sent here again, unless you get it back yourself. Deleted books can be restored for 30 days under *Your devices → Options → Deleted books*, where you can also choose another time. If Syncthing shares the folder, the file always disappears from the other devices too; if you have read the book there, you are asked whether to keep your place and notes.
-
-**Choosing the books** (direct connection): *Options → Sync books* sends all books on any network, all of them on Wi-Fi only, or only the ones you pick. For the last one, hold a book in the library and tap **Sync**. Tap a device under *Your devices* to get books that are only there.
-
-## If something doesn't arrive
-
-- **Battery:** BasicSync pauses in battery saver mode and, on battery power, below 20 %. Its first page says whether it is running, and both can be changed there.
-- **Connection:** the web UI shows for each device whether it is connected. Both have to be on the same network, unless Syncthing's global discovery and relays are on. A firewall on the computer has to let port 22000 (TCP and UDP) and 21027 (UDP) through.
-- **Ruina:** *Settings → Your devices → Sync now* says what is wrong, if anything is.
-- **Files called `sync-conflict`:** two devices changed the same file. Ruina ignores such copies of its status files. For a book, compare the two and delete the one you don't want.
-- **Different copies of a book:** Ruina recognizes a book by the contents of its file, so it may be renamed. A converted or re-downloaded file with other contents is another book.
-- **A device you no longer use:** remove it under *Your devices*. What it has shared stays.
 
 ## For developers
 
