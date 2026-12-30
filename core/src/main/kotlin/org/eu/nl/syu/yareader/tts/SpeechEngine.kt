@@ -60,6 +60,9 @@ sealed interface SpeechResult {
 enum class SpeechProblem {
     NOT_INSTALLED,
 
+    /** It is installed, but its file may not be run. */
+    NOT_ALLOWED,
+
     /** The user or the system has forbidden to start the speech service. */
     SWITCHED_OFF,
     NO_VOICE,

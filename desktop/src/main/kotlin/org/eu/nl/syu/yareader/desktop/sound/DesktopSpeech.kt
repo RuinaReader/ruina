@@ -97,6 +97,7 @@ class DesktopSpeech(folders: XdgFolders, private val settings: KeyValueStore) : 
         fun textOf(problem: SpeechProblem): String = textOf(
             when (problem) {
                 SpeechProblem.NOT_INSTALLED -> Res.string.speech_not_installed
+                SpeechProblem.NOT_ALLOWED -> Res.string.speech_not_allowed
                 SpeechProblem.SWITCHED_OFF -> Res.string.speech_switched_off
                 SpeechProblem.NO_VOICE -> Res.string.speech_no_voice
                 SpeechProblem.NOT_WORKING -> Res.string.speech_not_working

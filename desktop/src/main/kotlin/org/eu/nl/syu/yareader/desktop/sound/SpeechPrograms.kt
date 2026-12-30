@@ -73,8 +73,15 @@ internal class SpeechPrograms(
         try {
             return builder.start().also { it.outputStream.close() }
         } catch (e: IOException) {
-            throw SpeechException(SpeechProblem.NOT_INSTALLED, e)
+            throw SpeechException(if (isLocked()) SpeechProblem.NOT_ALLOWED else SpeechProblem.NOT_INSTALLED, e)
         }
+    }
+
+    /** The program is there, but its file isn't one that may be run. */
+    private fun isLocked(): Boolean {
+        val name = program.first()
+        val places = if ('/' in name) listOf(Path.of(name)) else variables["PATH"].orEmpty().split(':').filter { it.startsWith('/') }.map { Path.of(it, name) }
+        return places.any { Files.isRegularFile(it) && !Files.isExecutable(it) }
     }
 
     /** The first line of `--version`, or null. */

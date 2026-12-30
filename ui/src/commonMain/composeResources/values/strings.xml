@@ -1225,6 +1225,7 @@
     <string name="speech_service_automatic">Automatic</string>
     <string name="speech_service_system">Speech service of the system</string>
     <string name="speech_service_own">Ruina’s own speech service</string>
+    <string name="speech_not_allowed">speech-dispatcher is installed, but nobody may start it: the file has lost its permission to run.</string>
     <string name="speech_not_installed">No program for speech was found. Install speech-dispatcher and a voice for it, such as espeak-ng, and try again.</string>
     <string name="speech_switched_off">The speech service of your system, speech-dispatcher, is switched off. Allow it to start in its settings, or choose Ruina’s own service in Settings → Read Aloud.</string>
     <string name="speech_no_voice">speech-dispatcher has no voice. Install one, such as espeak-ng, and try again.</string>
