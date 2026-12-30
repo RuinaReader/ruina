@@ -27,6 +27,7 @@
 #include "lvdocviewcmd_extra.h"
 
 #include <ldomdocument.h>
+#include <lvfntman.h>
 #include <lvrend.h>
 
 LVDocViewWrapperPrivate::LVDocViewWrapperPrivate() {
@@ -44,6 +45,9 @@ LVDocViewWrapperPrivate::LVDocViewWrapperPrivate() {
 LVDocViewWrapperPrivate::~LVDocViewWrapperPrivate() {
   closeBook();
   delete m_doc;
+  // The fonts it has used are only free now. Twice, because some of them hold others for the letters they don't have
+  fontMan->gc();
+  fontMan->gc();
 }
 
 lString32 LVDocViewWrapperPrivate::getLink(int x, int y) {
