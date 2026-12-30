@@ -76,7 +76,7 @@ fun SyncStatus(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val needsClock = !hasProblem && device != null
     val now by produceState(System.currentTimeMillis(), device, needsClock, lifecycle) {
         if (!needsClock) return@produceState
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 val current = System.currentTimeMillis()
                 value = current

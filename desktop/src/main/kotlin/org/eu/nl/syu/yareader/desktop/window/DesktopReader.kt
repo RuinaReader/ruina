@@ -35,6 +35,9 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -84,7 +87,6 @@ import org.eu.nl.syu.yareader.viewmodel.LibraryViewModel
 import org.eu.nl.syu.yareader.viewmodel.MainViewModel
 import org.eu.nl.syu.yareader.viewmodel.ReaderViewModel
 import org.jetbrains.skia.Graphics
-import kotlin.math.roundToInt
 
 /** Reads books in the window. Everything is for its thread. */
 class DesktopReader(
@@ -156,8 +158,7 @@ class DesktopReader(
         model.loadingBookLook.value = shown?.first
         followed?.cancel()
         followed = scope.launch {
-            val coverWidth = (COVER_WIDTH_DP * program.screen.scale).roundToInt().coerceIn(COVER_WIDTH_DP, COVER_WIDTH)
-            val look = shown?.first ?: withTimeoutOrNull(COVER_MILLIS) { BookLooks.load(book, covers(), coverWidth) } ?: BookLooks.bound(book, coverWidth)
+            val look = shown?.first ?: withTimeoutOrNull(COVER_MILLIS) { BookLooks.load(book, covers(), COVER_WIDTH) } ?: BookLooks.bound(book, COVER_WIDTH)
             model.loadingBookLook.value = look
             follow(
                 opening.playBook(
@@ -308,12 +309,15 @@ class DesktopReader(
         LaunchedEffect(isWindowInFront) { book.setInFront(isWindowInFront) }
         val statusBar = StatusBarLayout.from(settings::getProperty).takeIf { settings.getInt(PropNames.Engine.PROP_STATUS_LINE, 1) != 0 }
         val pageHasClock = statusBar != null && StatusBarItem.CLOCK in statusBar
-        LaunchedEffect(book, isWindowInFront, pageHasClock) {
-            if (!isWindowInFront || !pageHasClock) return@LaunchedEffect
-            book.session.checkTime()
-            while (true) {
-                delay(60_000 - System.currentTimeMillis() % 60_000)
-                book.session.checkTime()
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(book, lifecycle, pageHasClock) {
+            if (!pageHasClock) return@LaunchedEffect
+            // Also while another window is used: this one can still be seen beside it
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    book.session.checkTime()
+                    delay(60_000 - System.currentTimeMillis() % 60_000)
+                }
             }
         }
         val paper = Color(settings.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF) or 0xFF000000.toInt())
@@ -418,8 +422,7 @@ class DesktopReader(
         /** By which tests find the page. */
         const val PAGE = "page"
 
-        /** Of a cover that isn't on display, in dp and max pixels. */
-        private const val COVER_WIDTH_DP = 330
+        /** Of a cover that isn't on display, in pixels. */
         private const val COVER_WIDTH = 660
         private const val COVER_MILLIS = 250L
         private const val FILE_MILLIS = 8000L

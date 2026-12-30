@@ -183,7 +183,6 @@ class ReaderSession(
             if (isOpen) {
                 isOpen = false
                 document.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
-                images.clear()
             }
         }, onClosed)
     }

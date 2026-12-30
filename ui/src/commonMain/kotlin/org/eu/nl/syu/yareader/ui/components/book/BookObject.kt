@@ -90,7 +90,7 @@ object BookLooks {
 
     // A few kilobytes for each book; working them out costs more than keeping them
     private val extras = MemoryCache<String, Extras>(600)
-    private val ready = MemoryCache<String, BookLook>(16 shl 20) { it.cover.memorySize + it.edge.memorySize }
+    private val ready = MemoryCache<String, BookLook>(24 shl 20) { it.cover.memorySize + it.edge.memorySize }
 
     // While the shelf is scrolled the other cores are needed for scrolling
     private val worker = Dispatchers.Default.limitedParallelism(1)

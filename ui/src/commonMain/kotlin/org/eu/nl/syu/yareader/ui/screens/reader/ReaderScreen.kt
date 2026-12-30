@@ -836,10 +836,10 @@ fun ReaderScreen(
                 val batteryState = readerViewModel.batteryState.value
                 val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-                // Only run the minute clock when it is shown in the top bar and the screen is active
+                // Only run the minute clock when it can be seen, also beside the window that is used
                 LaunchedEffect(showTopClock, lifecycle) {
                     if (!showTopClock) return@LaunchedEffect
-                    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                         val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
                         while (true) {
                             currentTime = formatter.format(Date())

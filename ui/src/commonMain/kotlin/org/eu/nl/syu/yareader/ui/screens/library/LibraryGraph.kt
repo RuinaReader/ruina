@@ -225,15 +225,11 @@ fun NavGraphBuilder.libraryGraph(app: AppScreens, initialPage: () -> Int) {
         var currentName by rememberSaveable { mutableStateOf(route.seriesName) }
         var action by rememberSaveable { mutableStateOf<SeriesAction?>(null) }
         val seriesIcons by library.seriesIcons.collectAsState()
-        val allBooks by library.allBooks.collectAsState()
-        val books by produceState<List<BookInfo>?>(initialValue = null, currentName, route.firstBookId, allBooks) {
+        val books by produceState<List<BookInfo>?>(initialValue = null, currentName, route.firstBookId) {
             value = withContext(Dispatchers.IO) {
                 val name = normalizeSeriesName(currentName.ifEmpty { app.findBook(route.firstBookId, "").series.orEmpty() })
                 if (name.isEmpty()) emptyList()
-                else {
-                    val source = allBooks.ifEmpty { app.connection.awaitBookList(BooksSorting(), BookFilters()) }
-                    groupBooksBySeries(source)[name].orEmpty()
-                }
+                else groupBooksBySeries(app.connection.awaitBookList(BooksSorting(), BookFilters()))[name].orEmpty()
             }
         }
         SeriesActionDialogs(

@@ -43,9 +43,9 @@ import org.eu.nl.syu.yareader.ui.components.LocalIncognito
 import org.eu.nl.syu.yareader.ui.theme.LocalIsDarkTheme
 import org.eu.nl.syu.yareader.ui.theme.gray
 
-/** The papers of the last two books: each 800x616 bitmap is ~2 MB. */
+/** The papers of the last few books. */
 private object Endpapers {
-    private val papers = MemoryCache<Int, ImageBitmap>(2)
+    private val papers = MemoryCache<Int, ImageBitmap>(4)
 
     fun cached(colors: IntArray): ImageBitmap? = papers[colors.contentHashCode()]
 

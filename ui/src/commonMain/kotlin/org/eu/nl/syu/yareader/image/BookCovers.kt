@@ -154,7 +154,7 @@ class BookCovers(
         private val loader = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private val requests = HashMap<String, Deferred<ImageBitmap?>>()
         private val ready = MemoryCache<String, ImageBitmap>(
-            (Runtime.getRuntime().maxMemory() / 32).coerceIn(2L shl 20, 16L shl 20).toInt()
+            (Runtime.getRuntime().maxMemory() / 16).coerceIn(2L shl 20, 32L shl 20).toInt()
         ) { it.memorySize }
 
         fun clearMemory() = ready.clear()
