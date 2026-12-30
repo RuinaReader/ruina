@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import org.eu.nl.syu.yareader.AppServices
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.ui.platform.isWideWindow
 import org.eu.nl.syu.yareader.ui.icons.Icons
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -290,7 +291,7 @@ private fun LibraryTabScreen(
             isFabExpanded = false
         }
     }
-    Box(modifier = Modifier.fillMaxSize().pullRefresh(refreshState)) {
+    Box(modifier = Modifier.fillMaxSize().pullRefresh(refreshState, enabled = !hasMouse)) {
         LibraryCatalogScreen(
             viewModel = viewModel,
             bookCoverManager = bookCoverManager,
@@ -305,11 +306,14 @@ private fun LibraryTabScreen(
             onRefresh = onRefreshLibrary
         )
 
-        PullRefreshIndicator(
-            refreshing = isLoading,
-            state = refreshState,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
+        // A wheel pulls it down but never lets go of it. There is a button instead
+        if (!hasMouse) {
+            PullRefreshIndicator(
+                refreshing = isLoading,
+                state = refreshState,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        }
 
         if (isFabExpanded) {
             Box(

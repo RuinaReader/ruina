@@ -76,6 +76,7 @@ import org.eu.nl.syu.yareader.ui.components.book.LiftIndication
 import org.eu.nl.syu.yareader.ui.components.tape.CASE_RATIO
 import org.eu.nl.syu.yareader.ui.components.tape.Cassette
 import org.eu.nl.syu.yareader.ui.components.tape.rememberTapeLook
+import org.eu.nl.syu.yareader.ui.platform.hasMouse
 import org.eu.nl.syu.yareader.ui.resources.*
 import org.eu.nl.syu.yareader.ui.screens.library.BookSectionTitle
 import org.eu.nl.syu.yareader.ui.components.EmptyPage
@@ -98,7 +99,7 @@ fun AudiobooksScreen(onOpenAudiobook: (Long) -> Unit, onOpenPlayer: (Long) -> Un
     val isScanning by library.isScanning.collectAsState()
     val refresh = rememberPullRefreshState(isScanning, onRefresh = { library.rescan() })
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().pullRefresh(refresh)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().pullRefresh(refresh, enabled = !hasMouse)) {
         val isWide = maxWidth >= 600.dp
         val side = if (isWide) 32.dp else 18.dp
         val shown = books
@@ -143,7 +144,7 @@ fun AudiobooksScreen(onOpenAudiobook: (Long) -> Unit, onOpenPlayer: (Long) -> Un
                 TabTopGround { if (grid.firstVisibleItemIndex > 0) Int.MAX_VALUE else grid.firstVisibleItemScrollOffset }
             }
         }
-        PullRefreshIndicator(refreshing = isScanning && shown != null, state = refresh, modifier = Modifier.align(Alignment.TopCenter))
+        if (!hasMouse) PullRefreshIndicator(refreshing = isScanning && shown != null, state = refresh, modifier = Modifier.align(Alignment.TopCenter))
     }
 }
 
