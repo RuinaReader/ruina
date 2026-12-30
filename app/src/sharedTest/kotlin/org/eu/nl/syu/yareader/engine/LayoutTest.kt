@@ -34,20 +34,23 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /**
- * Do pages still begin and end where they did? The expected ones were made on 28 December 2026 on a phone, and are the
- * same on Linux: `ruina-phase0/layout/REPORT.md`. Only the fonts of the app are used, so they don't depend on the device.
+ * Do pages still begin and end where they did? The expected ones were made on Linux on 30 December 2026, and have to be the
+ * same on Android: `ruina-phase0/layout/REPORT.md`. Only the fonts of the app are used, so they don't depend on the device.
  *
  * This file is a part of the tests of both `:app` and `:desktop`.
  *
- * If a change of the layout is wanted, the files in `assets/layout` have to be made anew.
+ * If a change of the layout is wanted, make them anew on Linux:
+ * `RUINA_NEW_LAYOUT=$PWD/app/src/androidTest/assets/layout ./gradlew :desktop:test --tests '*LayoutTest'`,
+ * and look at how much changes in them.
  */
 @RunWith(Parameterized::class)
 class LayoutTest(private val name: String, private val options: Map<String, String>) {
 
     @Test
     fun pagesAreAsBefore() {
-        val expected = TestEngine.asset("layout/$name.txt").decodeToString().trimEnd().lines()
         val actual = TestEngine.run { if ("pixels" in options) pixels() else layout() }
+        System.getenv("RUINA_NEW_LAYOUT")?.let { File(it, "$name.txt").writeText(actual.joinToString("\n", postfix = "\n")) }
+        val expected = TestEngine.asset("layout/$name.txt").decodeToString().trimEnd().lines()
         // The first difference says more than thousands of lines
         expected.zip(actual).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> assertEquals(a, b) }
         assertEquals(expected.size, actual.size)
@@ -132,6 +135,8 @@ class LayoutTest(private val name: String, private val options: Map<String, Stri
         for (edge in listOf("left", "right")) set("crengine.page.margin.$edge", side)
         for (edge in listOf("top", "bottom")) set("crengine.page.margin.$edge", ReadingDefaults.verticalMargin(side))
         set("crengine.textlang.embedded.langs.enabled", 1)
+        set("font.kerning.enabled", 1)
+        set("crengine.style.avoid.single.lines.enabled", 1)
         set("crengine.style.space.condensing.percent", 75)
         set("crengine.style.max.added.letter.spacing.percent", 3)
         // A picture must not show the time
