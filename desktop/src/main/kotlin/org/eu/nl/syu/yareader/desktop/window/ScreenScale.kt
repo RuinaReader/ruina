@@ -30,7 +30,7 @@ import org.eu.nl.syu.yareader.core.SRLog
 /** How much larger than usual the desktop wants programs to draw. Java doesn't know: it says 1 on scaled screens too. */
 object ScreenScale {
     private val log = SRLog.create("scale")
-    private const val USUAL_DPI = 96f
+    const val USUAL_DPI = 96f
     private val POSSIBLE = .5f..5f
 
     /** @return 1 if nothing is known */

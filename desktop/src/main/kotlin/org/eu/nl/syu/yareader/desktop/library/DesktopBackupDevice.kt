@@ -21,7 +21,7 @@ package org.eu.nl.syu.yareader.desktop.library
 import kotlin.math.roundToInt
 import org.eu.nl.syu.yareader.backup.BackupDevice
 import org.eu.nl.syu.yareader.core.BackgroundThread
-import org.eu.nl.syu.yareader.core.Utils
+import org.eu.nl.syu.yareader.desktop.window.ScreenScale
 import org.eu.nl.syu.yareader.dictionary.WordLookup
 import org.eu.nl.syu.yareader.reader.ReaderEngineObjectsAccessor
 import org.eu.nl.syu.yareader.settings.PropNames.App
@@ -31,7 +31,6 @@ import org.eu.nl.syu.yareader.settings.SettingsManager
 /** What the program knows about settings from another device. Speech isn't there yet, so its settings stay as they are. */
 class DesktopBackupDevice(override val screen: DesktopScreen) : BackupDevice {
     override val isPhone get() = false
-
 
     override suspend fun find(setting: String, name: String): String? = when (setting) {
         App.BACKGROUND_IMAGE, App.BACKGROUND_IMAGE_DAY, App.BACKGROUND_IMAGE_NIGHT -> name.takeIf { it in PICTURES }
@@ -59,7 +58,8 @@ class DesktopScreen(val scale: Float) : ScreenUnits {
 
     /** What the engine takes by itself is for the narrow pixels of a phone. */
     override val fontSize get() = (FONT_SIZE * scale).roundToInt()
-    val dpi get() = (Utils.DPI_BASE * scale).roundToInt()
+    /** For sizes in points: those of other programs on a computer, not those of a phone. */
+    val dpi get() = (ScreenScale.USUAL_DPI * scale).roundToInt()
 
     private companion object {
         const val FONT_SIZE = 20

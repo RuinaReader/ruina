@@ -365,12 +365,13 @@ private fun FontTab(props: SRProperties, scroll: ScrollState, onCommit: (SRPrope
         Text(text = stringResource(Res.string.size), style = MaterialTheme.typography.labelLarge)
         Slider(
             value = sliderFontPt,
-            onValueChange = {
-                sliderFontPt = it
+            onValueChange = { sliderFontPt = it },
+            // The book is set again for every change, so only when the finger is lifted
+            onValueChangeFinished = {
                 onCommit {
                     setInt(
                         PropNames.Engine.PROP_FONT_SIZE,
-                        Utils.convertUnits(it, Utils.Units.PT, Utils.Units.PX).roundToInt()
+                        Utils.convertUnits(sliderFontPt, Utils.Units.PT, Utils.Units.PX).roundToInt()
                     )
                 }
             },
@@ -988,10 +989,9 @@ private fun DiscreteNumberControl(
         Text(text = label, style = MaterialTheme.typography.bodyLarge)
         Slider(
             value = sliderValue,
-            onValueChange = {
-                sliderValue = it
-                onSet(nearestValue(values, it.roundToInt()))
-            },
+            onValueChange = { sliderValue = it },
+            // The book is set again for every change, so only when the finger is lifted
+            onValueChangeFinished = { onSet(nearestValue(values, sliderValue.roundToInt())) },
             valueRange = values.first().toFloat()..values.last().toFloat()
         )
         TextStepper(

@@ -26,8 +26,8 @@
 package org.eu.nl.syu.yareader.reader
 
 object ReaderStyleLimits {
-    const val MIN_FONT_SIZE_PT = 3f
-    const val MAX_FONT_SIZE_PT = 30f
+    const val MIN_FONT_SIZE_PT = 4f
+    const val MAX_FONT_SIZE_PT = 40f
     // Smaller can't be read, and larger is a title and not a status bar
     const val MIN_STATUS_FONT_SIZE_PT = 4f
     const val MAX_STATUS_FONT_SIZE_PT = 12f
