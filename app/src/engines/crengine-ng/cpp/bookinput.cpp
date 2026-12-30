@@ -34,6 +34,8 @@ class DescriptorStream : public LVStream {
   lvsize_t m_size;
   lvpos_t m_pos = 0;
   lString8 m_hash;
+  lUInt32 m_crc = 0;
+  bool m_hasCrc = false;
 
 public:
   DescriptorStream(int fd, lvsize_t size) : m_fd(fd), m_size(size) {}
@@ -97,6 +99,20 @@ public:
     dst = m_hash;
     return LVERR_OK;
   }
+
+  void setKnownSha256(const lString8 &hash) override { m_hash = hash; }
+
+  // The engine asks for it more than once
+  lverror_t getcrc32(lUInt32 &dst) override {
+    if (!m_hasCrc) {
+      lverror_t res = LVStream::getcrc32(m_crc);
+      if (res != LVERR_OK)
+        return res;
+      m_hasCrc = true;
+    }
+    dst = m_crc;
+    return LVERR_OK;
+  }
 };
 
 LVStreamRef openDescriptor(int descriptor) {
@@ -117,10 +133,16 @@ LVStreamRef openDescriptor(int descriptor) {
 } // namespace
 
 LVStreamRef openBookInput(CRJNIEnv &env, jstring path, jbyteArray bytes,
-                          jint descriptor) {
-  if (bytes != nullptr)
-    return env.jbyteArrayToStream(bytes);
-  if (path != nullptr)
-    return LVOpenFileStream(env.fromJavaString(path).c_str(), LVOM_READ);
-  return openDescriptor(descriptor);
+                          jint descriptor, jstring fingerprint) {
+  LVStreamRef stream =
+      bytes != nullptr ? env.jbyteArrayToStream(bytes)
+      : path != nullptr
+          ? LVOpenFileStream(env.fromJavaString(path).c_str(), LVOM_READ)
+          : openDescriptor(descriptor);
+  if (fingerprint != nullptr && !stream.isNull()) {
+    const lString8 known = UnicodeToUtf8(env.fromJavaString(fingerprint));
+    if (known.startsWith("sha256:"))
+      stream->setKnownSha256(known.substr(7));
+  }
+  return stream;
 }

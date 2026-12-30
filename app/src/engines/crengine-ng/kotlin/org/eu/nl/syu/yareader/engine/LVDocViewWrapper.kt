@@ -95,8 +95,20 @@ class LVDocViewWrapper : EngineDocument {
             return false
         }
         synchronized(mSyncObject) {
-            return loadDocument_native(mNativeDataPointer, input.path, input.bytes, input.descriptor, name, entryInArchive, metadataOnly)
+            return loadDocument_native(mNativeDataPointer, input.path, input.bytes, input.descriptor, input.fingerprint, name, entryInArchive, metadataOnly)
         }
+    }
+
+    override fun loadForPage(input: EngineInput, name: String, entryInArchive: String?, position: String?): EngineDocument.Loaded {
+        BackgroundThread.ensureBackground()
+        if (0L == mNativeDataPointer) {
+            log.error("Attempt to call a native function with an uninitialized object.")
+            return EngineDocument.Loaded.NOTHING
+        }
+        val result = synchronized(mSyncObject) {
+            loadForPage_native(mNativeDataPointer, input.path, input.bytes, input.descriptor, input.fingerprint, name, entryInArchive, position)
+        }
+        return EngineDocument.Loaded.entries[result]
     }
 
     override fun getLoadedFile(): LoadedFile? {
@@ -809,10 +821,22 @@ class LVDocViewWrapper : EngineDocument {
         path: String?,
         bytes: ByteArray?,
         descriptor: Int,
+        fingerprint: String?,
         name: String,
         entryInArchive: String?,
         metadataOnly: Boolean
     ): Boolean
+
+    private external fun loadForPage_native(
+        instance: Long,
+        path: String?,
+        bytes: ByteArray?,
+        descriptor: Int,
+        fingerprint: String?,
+        name: String,
+        entryInArchive: String?,
+        position: String?
+    ): Int
 
     private external fun getLoadedFile_native(instance: Long, file: LoadedFile): Boolean
 

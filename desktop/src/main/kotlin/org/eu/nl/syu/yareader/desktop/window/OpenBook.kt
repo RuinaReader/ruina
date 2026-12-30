@@ -138,21 +138,37 @@ internal class OpenBook(
             val isFromOutside = reader.filesFromOutside[route.filePath] == ""
             val hold = DeviceSync.current.hold(address.takeIf { !isFromOutside }, isReader = true, bookId = route.bookId)
             this@OpenBook.hold = hold
-            session.load(address, route.bookId, isFromOutside, onAnotherBook = hold::becomesUnknown, onDone = { begin(hold) }, onFailed = { fail(address, it) })
+            // Where a chapter begins, or a page that was typed, is only known when the whole book is there
+            val isPageKnown = beginning.chapter < 0 && !beginning.isReadAloud && route.bookId?.let(reader.edited::has) != true
+            session.load(
+                address, route.bookId, isFromOutside, beginning.place, onAnotherBook = hold::becomesUnknown,
+                onFirstPage = if (isPageKnown) ::beginAhead else null,
+                onDone = { begin(hold) }, onFailed = { fail(address, it) }
+            )
         }
+    }
+
+    private var isShown = false
+
+    /** The page is there, the rest of the book follows. */
+    private fun beginAhead() {
+        isShown = true
+        model.completeBookLoading()
+        scope.launch { takeFocus() }
     }
 
     private fun begin(hold: DeviceSync.Hold) {
         val book = session.book ?: return
-        session.goTo(beginning.place)
         hold.becomes(book)
         reader.filesFromOutside.computeIfPresent(route.filePath) { _, _ -> book.fileInfo.pathNameWA }
         DeviceSync.current.request()
         model.bookTitle.value = book.title
         scope.launch {
             panels.begin(beginning.chapter, book.id?.let(reader.edited::take))
-            model.completeBookLoading()
-            takeFocus()
+            if (!isShown) {
+                model.completeBookLoading()
+                takeFocus()
+            }
             if (beginning.isReadAloud) readAloud.start()
             delay(REST_MILLIS)
             if (!main.incognitoMode.value) {
@@ -267,7 +283,7 @@ internal class OpenBook(
     // ---- Moving in the book
 
     fun turn(direction: Int) {
-        if (session.isOpen) page.turnTo(direction)
+        if (session.isReadable) page.turnTo(direction)
     }
 
     /** @param number from 1 on */
@@ -279,7 +295,7 @@ internal class OpenBook(
     fun goByChapter(direction: Int) = run(ReaderCommand.DCMD_MOVE_BY_CHAPTER, direction)
 
     private fun run(command: ReaderCommand, param: Int = 0) {
-        if (session.isOpen) session.run(command, param)
+        if (session.isReadable) session.run(command, param)
     }
 
     private val isScrolled get() = !session.images.isPageMode
@@ -310,7 +326,11 @@ internal class OpenBook(
     /** To wait here for a second click would hold up everybody who only wants to turn a page or see the menu. */
     override fun onClick(at: Offset): Boolean {
         firstClick = null
-        if (!session.isOpen) return true
+        if (!session.isOpen) {
+            // What is below the pointer can't be asked for yet
+            if (session.isPageAhead) turn(sideOf(at))
+            return true
+        }
         if (session.selection.isThere) {
             session.selection.clear()
             return true

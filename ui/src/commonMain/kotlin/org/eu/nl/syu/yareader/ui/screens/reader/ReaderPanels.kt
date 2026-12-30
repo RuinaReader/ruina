@@ -50,8 +50,8 @@ class ReaderPanels(private val model: ReaderViewModel, private val session: Read
     // ---- Pages and chapters
 
     /** From 1 on, -1 if there is no page yet. */
-    val page: Int get() = session.images.current?.position?.pageNo?.plus(1) ?: -1
-    val pageCount: Int get() = session.images.current?.position?.pageCount ?: -1
+    val page: Int get() = session.shownPosition?.pageNo?.plus(1) ?: -1
+    val pageCount: Int get() = session.shownPosition?.pageCount ?: -1
 
     /**
      * Which way to turn for a page that is next to what is shown: 1 or -1, or 0 if it can be seen already. A wide screen
@@ -61,7 +61,7 @@ class ReaderPanels(private val model: ReaderViewModel, private val session: Read
      * @return null if it is farther away
      */
     fun directionTo(number: Int): Int? {
-        val shown = session.images.current?.position?.pageMode?.takeIf { it > 0 } ?: return null
+        val shown = session.shownPosition?.pageMode?.takeIf { it > 0 } ?: return null
         return Math.floorDiv(number - page, shown).takeIf { it in -1..1 }
     }
 
@@ -105,7 +105,7 @@ class ReaderPanels(private val model: ReaderViewModel, private val session: Read
     }
 
     private fun positionText(): String? {
-        val position = session.images.current?.position ?: return null
+        val position = session.shownPosition ?: return null
         val percent = NumberFormat.getPercentInstance(SettingsManager.activeLang.locale).apply {
             minimumFractionDigits = 0
             maximumFractionDigits = 1

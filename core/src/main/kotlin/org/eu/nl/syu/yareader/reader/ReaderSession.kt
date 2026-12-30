@@ -64,12 +64,14 @@ import org.eu.nl.syu.yareader.library.OpenResult
 import org.eu.nl.syu.yareader.library.addOwnCopy
 import org.eu.nl.syu.yareader.library.hasFileOf
 import org.eu.nl.syu.yareader.library.loadDocument
+import org.eu.nl.syu.yareader.library.loadForPage
 import org.eu.nl.syu.yareader.library.updateBookInfo
 import org.eu.nl.syu.yareader.models.BookAddress
 import org.eu.nl.syu.yareader.models.BookInfo
 import org.eu.nl.syu.yareader.models.DocumentFormat
 import org.eu.nl.syu.yareader.models.DocumentTOCItem
 import org.eu.nl.syu.yareader.models.FileInfo
+import org.eu.nl.syu.yareader.models.PositionProperties
 import org.eu.nl.syu.yareader.settings.PropNames
 import org.eu.nl.syu.yareader.settings.SRProperties
 import org.eu.nl.syu.yareader.settings.SettingsManager
@@ -127,6 +129,20 @@ class ReaderSession(
             _state.update { it.copy(isOpen = value) }
         }
 
+    /**
+     * The page where the user has stopped can be seen, but the rest of the book is still being loaded: a long one takes a
+     * while. That page stays until [isOpen], and who turns pages in the meantime gets there then.
+     */
+    @Volatile
+    var isPageAhead = false
+        private set
+
+    /** The user can turn pages, even if some of them come a bit later. */
+    val isReadable: Boolean get() = isOpen || isPageAhead
+
+    /** What the user wanted while there was only that page. For the main thread. */
+    private val waiting = ArrayList<() -> Unit>()
+
     @Volatile
     private var isReady = false
 
@@ -175,16 +191,30 @@ class ReaderSession(
     /** Saves the book and closes it. */
     fun close(onClosed: () -> Unit = {}) {
         BackgroundThread.ensureGUI()
+        val isLoading = loading?.isActive == true
         loading?.cancel()
-        if (!isOpen) return
+        waiting.clear()
+        if (!isOpen) {
+            // Otherwise the engine would keep a book that nobody reads
+            if (isLoading) onEngine(::closeDocument)
+            return
+        }
         cancelCaching()
         save()
         onEngine({
             if (isOpen) {
                 isOpen = false
-                document.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
+                closeDocument()
             }
         }, onClosed)
+    }
+
+    /** On the thread of the engine. */
+    private fun closeDocument() {
+        isPageAhead = false
+        contents = null
+        _state.update { it.copy(page = 0, pageCount = 0, percent = 0, chapter = null, canGoBack = false) }
+        document.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
     }
 
     /** Nothing can be used after this. Close the book first. */
@@ -218,12 +248,17 @@ class ReaderSession(
      * was called, or everything is done, only the book that was asked for is in use.
      * @param onFailed with a [NoFileException] if there is no file to open
      * @param isFromOutside a file that the library may have at another place. If it doesn't, it gets a copy.
+     * @param position where to begin, if that isn't where the user has stopped
+     * @param onFirstPage the page can be seen already, but the book is so long that it isn't open yet, see [isPageAhead].
+     * After it comes [onDone], or [onFailed]. Null if another page is wanted.
      */
     fun load(
         address: BookAddress,
         bookId: Long? = null,
         isFromOutside: Boolean = false,
+        position: String? = null,
         onAnotherBook: () -> Unit = {},
+        onFirstPage: (() -> Unit)? = null,
         onDone: () -> Unit = {},
         onFailed: (Exception) -> Unit = {},
     ) {
@@ -231,6 +266,8 @@ class ReaderSession(
         log.info("load($address, id=$bookId)")
         save()
         loading?.cancel()
+        waiting.clear()
+        val opening = Opening(position, onAnotherBook, onFirstPage)
         loading = scope.launch {
             try {
                 val stored = findStored(address, bookId)
@@ -240,14 +277,16 @@ class ReaderSession(
                     draw()
                     return@launch
                 }
-                val isKnownPlace = open(place, stored ?: library.awaitLoadBookInfo(FileInfo(place.toText())), isFromOutside, onAnotherBook)
+                val isKnownPlace = open(place, stored ?: library.awaitLoadBookInfo(FileInfo(place.toText())), isFromOutside, opening)
                 isOpen = true
+                isPageAhead = false
                 hideProgress()
                 // Without this, nothing counted until something had been in front of the page
                 if (surface.isInFront) clock.start()
                 draw()
                 onDone()
                 saveOpened(isKnownPlace)
+                waiting.toList().also { waiting.clear() }.forEach { it() }
             } catch (e: Exception) {
                 // If it was given up, the session already belongs to another book, or it is over
                 ensureActive()
@@ -257,6 +296,9 @@ class ReaderSession(
             }
         }
     }
+
+    /** What whoever has asked for a book wants, see [load]. */
+    private class Opening(val position: String?, val onAnotherBook: () -> Unit, val onFirstPage: (() -> Unit)?)
 
     private suspend fun findStored(address: BookAddress, bookId: Long?): BookInfo? =
         bookId?.let { id -> library.awaitFindBooks(BookInfo().apply { this.id = id }).firstOrNull { it.id == id } }
@@ -270,7 +312,7 @@ class ReaderSession(
      *
      * @return whether it is known where the user has stopped reading. Then the page is there.
      */
-    private suspend fun open(address: BookAddress, stored: BookInfo?, isFromOutside: Boolean, onAnotherBook: () -> Unit): Boolean {
+    private suspend fun open(address: BookAddress, stored: BookInfo?, isFromOutside: Boolean, opening: Opening): Boolean {
         val asked = stored?.let(::BookInfo) ?: newBook(address)
         if (asked.notReadingYet) BookStyles.useDefaults(asked, areStylesWanted)
         // Between opening the file and the "try" nothing may interrupt this, or it would never be closed
@@ -280,7 +322,7 @@ class ReaderSession(
             isOpen = false
             book = asked
             lastSaved = null
-            document.processCommand(ReaderCommand.DCMD_CLOSE_BOOK, 0)
+            closeDocument()
             when (result) {
                 is OpenResult.Opened -> result.book
                 is OpenResult.NotThere -> throw NoFileException(address, FileState.NOT_THERE)
@@ -292,12 +334,14 @@ class ReaderSession(
             currentCoroutineContext().ensureActive()
             val read = newBook(address)
             withEngine {
-                loadFile(file, address, asked)
+                // What another app gives can't always be read twice, and it can be any book
+                val isPageWanted = opening.onFirstPage != null && !isFromOutside && address.place !is BookAddress.Place.FromOutside
+                if (!isPageWanted || !loadForPage(file, address, asked, opening)) loadFile(file, address, asked)
                 document.updateBookInfo(read, address, file.name, genres())
             }
             val found: BookInfo
             if (OpenedBook.isToBeFound(address, stored, read, isFromOutside)) {
-                onAnotherBook()
+                opening.onAnotherBook()
                 val candidates = library.awaitFindBooks(read)
                 val known = withContext(Dispatchers.IO) { OpenedBook.choose(candidates, storage::hasFileOf) }
                 found = when {
@@ -324,11 +368,11 @@ class ReaderSession(
                 clock.reset(found.lastPosition?.readingTime ?: 0L)
                 document.setBookmarks(found)
                 showDetails(found)
-                // Some of them depend on the book, such as the language of its text
+                // Some of them depend on the book, such as the language of its text. Usually that was known before
                 useSettings()
                 document.requestRender()
                 contents = document.getTOC()
-                val place = found.lastPosition?.startPos
+                val place = opening.position ?: found.lastPosition?.startPos
                 if (place != null) moveTo(place)
                 updateState()
                 place != null
@@ -338,18 +382,51 @@ class ReaderSession(
         }
     }
 
+    /**
+     * Shows the page where the user has stopped, before the rest of a long book is loaded.
+     *
+     * @return whether the whole book is there already
+     */
+    private fun loadForPage(file: BookHandle, address: BookAddress, look: BookInfo, opening: Opening): Boolean {
+        prepareLoading(look)
+        val place = opening.position ?: look.lastPosition?.startPos
+        when (load { document.loadForPage(file, address, place) }) {
+            EngineDocument.Loaded.NOTHING -> throw IOException("Cannot read document")
+            EngineDocument.Loaded.WHOLE -> return true
+            EngineDocument.Loaded.PART -> Unit
+        }
+        document.setBookmarks(look)
+        showDetails(look)
+        if (place != null) moveTo(place)
+        images.invalidate()
+        if (images.prepare(0) == null) return false
+        hideProgress()
+        isPageAhead = true
+        surface.show(images)
+        opening.onFirstPage?.let { tell -> BackgroundThread.postGUI { if (isPageAhead || isOpen) tell() } }
+        return false
+    }
+
     @Throws(IOException::class)
     private fun loadFile(file: BookHandle, address: BookAddress, look: BookInfo) {
+        prepareLoading(look)
+        if (!load { document.loadDocument(file, address) }) throw IOException("Cannot read document")
+    }
+
+    /** All that changes the layout comes before it is made: a long book takes a while to be laid out again. */
+    private fun prepareLoading(look: BookInfo) {
         BackgroundThread.ensureBackground()
         resizeBeforeLoading()
         showProgress(ReaderProgress.Step.LOADING, 0)
+        applied = null
+        applySettings(look.language)
         useStyles(BookStyles.commands(look))
-        val isLoaded = try {
-            document.loadDocument(file, address)
-        } catch (e: OutOfMemoryError) {
-            throw IOException("The book is too big for the memory of this device", e)
-        }
-        if (!isLoaded) throw IOException("Cannot read document")
+    }
+
+    private fun <T> load(work: () -> T): T = try {
+        work()
+    } catch (e: OutOfMemoryError) {
+        throw IOException("The book is too big for the memory of this device", e)
     }
 
     private fun useStyles(commands: Map<ReaderCommand, Int>) = commands.forEach { (command, value) -> document.processCommand(command, value) }
@@ -434,6 +511,8 @@ class ReaderSession(
 
     private fun showFailed(address: BookAddress) {
         isOpen = false
+        isPageAhead = false
+        waiting.clear()
         book = null
         _state.value = ReaderState()
         BackgroundThread.executeBackground {
@@ -443,7 +522,10 @@ class ReaderSession(
         }
     }
 
-    private fun showProgress(step: ReaderProgress.Step, percent: Int) = _state.update { it.copy(progress = ReaderProgress(step, percent)) }
+    private fun showProgress(step: ReaderProgress.Step, percent: Int) {
+        // Who can read already isn't waiting
+        if (!isPageAhead) _state.update { it.copy(progress = ReaderProgress(step, percent)) }
+    }
 
     private fun hideProgress() = _state.update { it.copy(progress = null) }
 
@@ -465,7 +547,8 @@ class ReaderSession(
 
         override fun onFormatEnd() {
             hideProgress()
-            draw()
+            // While a book is loaded, its page is drawn at the end of that
+            if (isOpen) draw()
             keepInCache()
             contents = document.getTOC()
         }
@@ -582,10 +665,23 @@ class ReaderSession(
     fun setSettings(all: SRProperties) {
         settings = SRProperties(all)
         isTimeKeptWhenFinished = all.getBool(PropNames.App.IGNORE_READING_TIME_WHEN_FINISHED, true)
-        BackgroundThread.postBackground(::useSettings)
+        BackgroundThread.postBackground {
+            applied = null
+            useSettings()
+        }
     }
 
     private fun useSettings() {
+        applySettings(book?.language)
+        keepClearOfCamera()
+        redraw()
+    }
+
+    /** What the engine has got for the book that is being opened, else null. On its thread. */
+    private var applied: SRProperties? = null
+
+    /** @param language of the text, null if it isn't known */
+    private fun applySettings(language: String?) {
         BackgroundThread.ensureBackground()
         val props = SRProperties(settings)
         // Those that each book has for itself, see BookStyles
@@ -598,7 +694,6 @@ class ReaderSession(
         useBackground(props.getProperty(PropNames.App.BACKGROUND_IMAGE, ""))
         backgroundColor = props.getColor(PropNames.Engine.PROP_BACKGROUND_COLOR, 0xFFFFFF)
         // Has no effect when using legacy rendering
-        val language = book?.language
         if (!language.isNullOrEmpty() && props.getBool(PropNames.App.TEXTLANG_FALLBACK_MAIN_LANG_AUTOSET, true)) {
             props.setProperty(PropNames.Engine.PROP_TEXTLANG_MAIN_LANG, language)
         }
@@ -609,9 +704,9 @@ class ReaderSession(
         if (readingFont.isNotEmpty() && props.getProperty(serif, "") == SettingsManager.Defaults.GFF[serif].orEmpty()) {
             props.setProperty(serif, readingFont)
         }
+        if (props == applied) return
         document.applySettings(props)
-        keepClearOfCamera()
-        redraw()
+        applied = props
     }
 
     private fun useBackground(id: String) {
@@ -679,6 +774,12 @@ class ReaderSession(
     /** Draws the current page as soon as the engine has time. Can be called from any thread. */
     fun draw(onDrawn: () -> Unit = {}) {
         if (!isReady) return
+        if (isPageAhead) {
+            // The engine is busy for a while, but the picture is there
+            surface.show(images)
+            BackgroundThread.postBackground(onDrawn)
+            return
+        }
         if (surface.isTurning) {
             // The page is drawn when the turn is over
             BackgroundThread.postBackground(onDrawn)
@@ -698,6 +799,8 @@ class ReaderSession(
     }
 
     private fun drawPage() {
+        // Somewhere in a book that is only being opened
+        if (isPageAhead) return
         if (!isOpen && images.width == MIN_SIZE && images.height == MIN_SIZE) {
             // Nothing to show yet: the surface gets its real size soon, and it is drawn then
             return
@@ -722,6 +825,9 @@ class ReaderSession(
         }
     }
 
+    /** Of the page that is shown. Null as long as nobody knows its number, see [isPageAhead]. */
+    val shownPosition: PositionProperties? get() = images.current?.position?.takeIf { isOpen }
+
     // ---- Moving in the book
 
     /**
@@ -731,6 +837,10 @@ class ReaderSession(
      * @param onDone only if the engine could do it
      */
     fun run(command: ReaderCommand, param: Int = 0, isDrawn: Boolean = true, onDone: () -> Unit = {}) {
+        if (isPageAhead) {
+            if (command in MOVES) BackgroundThread.executeGUI { if (isPageAhead) waiting += { run(command, param, isDrawn, onDone) } else run(command, param, isDrawn, onDone) }
+            return
+        }
         var isDone = false
         onEngine({
             isDone = document.processCommand(command, param)
@@ -836,7 +946,10 @@ class ReaderSession(
         return place?.startPos ?: book?.lastPosition?.startPos
     }
 
+    /** Null as long as no book is open. */
     fun contentsNow(): DocumentTOCItem? {
+        // The engine can be busy for a while
+        if (!isOpen) return null
         var result: DocumentTOCItem? = null
         waitForEngine { result = document.getTOC() }
         return result
@@ -896,7 +1009,7 @@ class ReaderSession(
     /** A copy of the book as it is read now. The book itself only gets its position from time to time, or never in incognito mode. */
     fun bookAtPage(): BookInfo? {
         val copy = BookInfo(book ?: return null)
-        val position = images.current?.position ?: return copy
+        val position = shownPosition ?: return copy
         val isAtEnd = position.pageCount > 0 && position.pageNo + 1 >= position.pageCount
         copy.setLastPosition((copy.lastPosition ?: Bookmark().apply { type = Bookmark.TYPE_LAST_POSITION }).apply {
             percent = if (isAtEnd) 10000 else position.percent
@@ -947,7 +1060,7 @@ class ReaderSession(
     fun bookmarkOfSelection(): Bookmark? {
         val selected = selection.current ?: return null
         val text = selected.text?.ifEmpty { null } ?: return null
-        val page = images.current?.position?.pageNo?.plus(1)
+        val page = shownPosition?.pageNo?.plus(1)
         return Bookmark().apply {
             type = Bookmark.TYPE_COMMENT
             startPos = selected.startXPtr

@@ -18,9 +18,14 @@
 
 package org.eu.nl.syu.yareader.reader
 
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.lang.ref.WeakReference
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -192,9 +197,158 @@ class ReaderSessionTest {
         }
     }
 
+    /** So long that its first page comes before the rest. Another one each time, or the engine would have it in its cache. */
+    private fun writeLongBook(chapters: Int = 120) {
+        val id = System.nanoTime()
+        val file = ByteArrayOutputStream()
+        ZipOutputStream(file).use { zip ->
+            fun add(name: String, text: String) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(text.toByteArray())
+            }
+            add("mimetype", "application/epub+zip")
+            add("META-INF/container.xml", """<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>""")
+            add("book.opf", """<package version="3.0" xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>A long book $id</dc:title><dc:language>en</dc:language></metadata><manifest>""" +
+                (1..chapters).joinToString("") { """<item id="c$it" href="c$it.xhtml" media-type="application/xhtml+xml"/>""" } + "</manifest><spine>" +
+                (1..chapters).joinToString("") { """<itemref idref="c$it"/>""" } + "</spine></package>")
+            for (chapter in 1..chapters) add("c$chapter.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter $chapter</h1>""" +
+                (1..20).joinToString("") { "<p>" + "Paragraph $it of chapter $chapter goes on and on, as they do in long books. ".repeat(6) + "</p>" } + "</body></html>")
+        }
+        place.folder.write("files/long.epub", file.toByteArray())
+        address = "stream:/files/long.epub"
+    }
+
+    /** What could be seen of the book: the page before all of it was loaded, if there was one, and then the page at the end. */
+    private fun ReaderSession.openWatched(id: Long? = null, position: String? = null, onFirstPage: ReaderSession.() -> Unit = {}): List<String?> {
+        val seen = mutableListOf<String?>()
+        await {
+            withContext(TaskQueues.main.asDispatcher()) {
+                suspendCancellableCoroutine { waiting ->
+                    load(BookAddress.parse(address), id, position = position, onFirstPage = {
+                        assertTrue(isPageAhead)
+                        assertFalse(isOpen)
+                        assertNull(state.value.progress)
+                        assertNull(shownPosition)
+                        seen += images.current?.let { "${it.position.pageHeight} ${it.position.y}" }
+                        onFirstPage()
+                    }, onDone = { waiting.resume(Unit) }, onFailed = { waiting.resumeWithException(it) })
+                }
+            }
+        }
+        settle()
+        assertTrue(isOpen)
+        assertFalse(isPageAhead)
+        return seen
+    }
+
+    @Test
+    fun theFirstPageOfALongBookComesBeforeTheRest() {
+        writeLongBook()
+        val first = session()
+        assertEquals(1, first.openWatched().size)
+        assertEquals(1, first.state.value.page)
+        val pages = first.state.value.pageCount
+        assertTrue("$pages", pages > 100)
+        val chapters = await { first.contents() }!!.children.orEmpty().size
+        first.goToPage(pages / 2)
+        val place = onMain { first.placeNow() }
+        first.end()
+
+        // The engine may have it in its cache now. Another file with the same text is new for it
+        val kept = stored()
+        assertEquals("${pages / 2}/$pages", kept.lastPosition!!.posText)
+        val second = session()
+        second.openWatched(kept.id)
+        assertEquals(pages / 2, second.state.value.page)
+        assertEquals(place, onMain { second.placeNow() })
+        assertEquals(chapters, await { second.contents() }!!.children.orEmpty().size)
+    }
+
+    @Test
+    fun aPageThatIsTurnedWhileALongBookIsLoadedIsTurnedAfterThat() {
+        writeLongBook()
+        val session = session()
+        val seen = session.openWatched {
+            run(ReaderCommand.DCMD_PAGEDOWN, 1)
+            run(ReaderCommand.DCMD_PAGEDOWN, 1)
+            // The page that is there doesn't need the engine
+            val before = screen.shown
+            draw()
+            assertEquals(before + 1, screen.shown)
+        }
+        assertEquals(1, seen.size)
+        assertEquals(3, session.state.value.page)
+    }
+
+    @Test
+    fun aLongBookCanBeLeftBeforeItIsLoaded() {
+        writeLongBook()
+        val session = session()
+        val hasPage = CompletableDeferred<Unit>()
+        var isDone = false
+        onMain { session.load(BookAddress.parse(address), onFirstPage = { hasPage.complete(Unit) }, onDone = { isDone = true }, onFailed = { hasPage.completeExceptionally(it) }) }
+        await { hasPage.await() }
+        onMain { session.close() }
+        settle()
+        assertFalse(isDone)
+        assertFalse(session.isOpen)
+        assertFalse(session.isPageAhead)
+        assertNull("The engine still has the book", await { session.contents() }?.children?.ifEmpty { null })
+        address = "stream:/files/story.epub"
+        session.open()
+        assertEquals(1, session.state.value.page)
+    }
+
+    @Test
+    fun aBookCanBeginAtABookmark() {
+        writeLongBook()
+        val first = session().open()
+        first.goToPage(50)
+        val place = onMain { first.placeNow() }
+        first.goToPage(2)
+        first.end()
+        val second = session()
+        second.openWatched(books().first { it.fileInfo.pathNameWA == address }.id, position = place)
+        assertEquals(50, second.state.value.page)
+    }
+
     private fun ReaderSession.end() {
         onMain { close() }
         settle()
+    }
+
+    /** A function of its own, because Android keeps whatever a running function has had in its variables. */
+    private fun forget(use: (ReaderSession) -> Unit): WeakReference<ReaderSession> {
+        val session = session()
+        use(session)
+        onMain { session.close(); session.dispose() }
+        sessions -= session
+        return WeakReference(session)
+    }
+
+    /** Of its own as well: who asks in a loop holds the first one that is still there. */
+    private fun areForgotten(references: List<WeakReference<*>>) = references.all { it.get() == null }
+
+    /** What still holds a session after its book is closed, also holds the window it was in, for as long as the app runs. */
+    @Test
+    fun aClosedSessionIsForgotten() {
+        val read = List(3) { forget { it.open() } }
+        writeLongBook()
+        val leftEarly = forget { session ->
+            val hasPage = CompletableDeferred<Unit>()
+            onMain { session.load(BookAddress.parse(address), onFirstPage = { hasPage.complete(Unit) }, onFailed = { hasPage.completeExceptionally(it) }) }
+            await { hasPage.await() }
+        }
+        for (i in 1..40) {
+            // Each thread still knows what it has done last
+            settle()
+            Runtime.getRuntime().gc()
+            if (areForgotten(read + leftEarly)) break
+            await { delay(50) }
+        }
+        assertEquals("read", List(3) { false }, read.map { it.get() != null })
+        assertNull("left early", leftEarly.get())
+        assertEquals("pictures", allocated, released)
     }
 
     private suspend fun waitUntil(what: String, condition: suspend () -> Boolean) {

@@ -103,7 +103,7 @@ The reader does this, in this order:
 
 1. `processCommand(DCMD_CLOSE_BOOK)`, then `resize()`.
 2. `processCommand()` with `DCMD_SET_INTERNAL_STYLES`, `DCMD_SET_DOC_FONTS`, `DCMD_SET_TEXT_FORMAT`, `DCMD_SET_REQUESTED_DOM_VERSION` and `DCMD_SET_RENDER_BLOCK_RENDERING_FLAGS`. They are skipped when the book comes from another app as a stream.
-3. `loadDocument()`. If it returns `false`, the reader shows an error.
+3. `loadForPage()` for a book of the library. An engine that doesn't have it loads all of the book there. If it returns `PART`, the settings are applied and the wanted page is drawn at once; then steps 2 and 3 follow again, now with `loadDocument()`, while the user is already looking at that page. Other books only get `loadDocument()`. If nothing can be loaded, the reader shows an error.
 4. `setBookmarks()`, `updateBookInfo()`, `applySettings()`, `requestRender()`, `getTOC()`.
 5. `goToPosition()` with the saved position.
 6. `getPositionProps(null)`, then `renderPage()` into a `PixelTarget` of the size given to `resize()`.
@@ -164,7 +164,7 @@ The others are only logged or do nothing.
 
 ### Files
 
-The app decides where a book is; the engine only gets its file, its bytes, or the number of a file that is open already (`EngineInput`), the name of the file, and for an archive maybe the entry that is wanted. After loading it says in `getLoadedFile()` which entry it has opened and how big everything is. It must never put a path into `BookInfo`.
+The app decides where a book is; the engine only gets its file, its bytes, or the number of a file that is open already (`EngineInput`), the name of the file, and for an archive maybe the entry that is wanted. If `EngineInput.fingerprint` isn't null, the app has calculated the hash of the whole file already, and the engine can use it instead of reading everything once more. After loading it says in `getLoadedFile()` which entry it has opened and how big everything is. It must never put a path into `BookInfo`.
 
 ### Pictures
 

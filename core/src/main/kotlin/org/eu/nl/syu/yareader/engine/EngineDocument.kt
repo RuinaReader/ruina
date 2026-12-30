@@ -72,6 +72,21 @@ interface EngineDocument {
         metadataOnly: Boolean = false
     ): Boolean
 
+    /** What [loadForPage] has done. */
+    enum class Loaded { NOTHING, PART, WHOLE }
+
+    /**
+     * Open a book so that one of its pages can be drawn as soon as possible. If it takes long to lay out all of it, only
+     * what is around that page is loaded. That page has to look as it will in the whole book, but doesn't have to know its number.
+     *
+     * After [Loaded.PART], nothing but drawing that page is asked of the document until [loadDocument] has loaded the rest.
+     * An engine that is always fast, or can't do this, doesn't need this function.
+     *
+     * @param position made by this engine, null for the first page
+     */
+    fun loadForPage(input: EngineInput, name: String, entryInArchive: String?, position: String?): Loaded =
+        if (loadDocument(input, name, entryInArchive)) Loaded.WHOLE else Loaded.NOTHING
+
     /** Null if no book is open. */
     fun getLoadedFile(): LoadedFile?
 

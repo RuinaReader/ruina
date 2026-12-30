@@ -996,7 +996,8 @@ open class LibraryActivity : AppCompatActivity() {
         mStartupOpening = null
         detachReaderRouteNativeHost()
         super.onDestroy()
-        mDBServiceAccessor.unbind()
+        // The book that was open is still being saved on that thread, and needs the library for it
+        BackgroundThread.postBackground { BackgroundThread.postGUI { mDBServiceAccessor.unbind() } }
         mReaderViews.forEach { it.recycle() }
         mReaderViews.clear()
         mEngineObjects?.let { ReaderEngineObjectsAccessor.releaseEngineObject(it) }
@@ -1388,24 +1389,28 @@ open class LibraryActivity : AppCompatActivity() {
             indeterminate = true,
             filePath = route.filePath
         )
+        // Where a chapter begins, or a page that was typed, is only known when the whole book is there
+        val isPageKnown = mPendingChapter < 0 && route.bookId?.let(mEditedPositions::has) != true
+        var isShown = false
         readerView.loadBook(
             address,
             route.bookId,
+            position = restoreStartPos,
             onAnotherBook = hold::becomesUnknown,
+            onFirstPage = if (isPageKnown) {
+                {
+                    isShown = true
+                    mRouteReaderLoadedPath = route.filePath
+                    readerViewModel.completeBookLoading()
+                    reportFullyDrawn()
+                }
+            } else null,
             onDone = {
                 mRouteReaderLoadedPath = route.filePath
-                readerView.restorePosition(restoreStartPos)
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoaded")
                 maybeShowTapZoneOverlay(readerView)
-                readerViewModel.updateBookLoading(
-                    phase = ReaderViewModel.ReaderLoadingPhase.RenderingFirstPage,
-                    message = textOf(Res.string.loading),
-                    progress = 100,
-                    indeterminate = false,
-                    filePath = route.filePath
-                )
                 readerViewModel.bookTitle.value = readerView.getBookInfo()?.title
-                finishBookLoading(readerView)
+                finishBookLoading(readerView, isShown)
             },
             onFailed = { exception ->
                 NavigationCoordinator.traceUiEvent("LibraryActivity", "readerRoute:documentLoadFailed")
@@ -1967,8 +1972,10 @@ open class LibraryActivity : AppCompatActivity() {
     /**
      * The book has been loaded, at the place where it was left. If it is to be opened somewhere else,
      * it goes there before anybody gets to see it.
+     *
+     * @param isShown its page can be seen already
      */
-    private fun finishBookLoading(readerView: ReaderView) {
+    private fun finishBookLoading(readerView: ReaderView, isShown: Boolean) {
         readerView.getBookInfo()?.let { mReaderHold?.becomes(it) }
         DeviceSync.current.request()
         val chapter = mPendingChapter
@@ -1976,6 +1983,7 @@ open class LibraryActivity : AppCompatActivity() {
         val edited = readerView.getBookInfo()?.id?.let(mEditedPositions::take)
         lifecycleScope.launch {
             readerView.panels?.begin(chapter, edited)
+            if (isShown) return@launch
             readerViewModel.completeBookLoading()
             reportFullyDrawn()
         }
@@ -1990,6 +1998,8 @@ open class LibraryActivity : AppCompatActivity() {
             while (true) {
                 // Nothing to wait for if the reader has been left
                 val readerView = mRouteReaderView ?: break
+                // The picture is there, and the engine is busy with the rest of the book
+                if (readerView.session.isPageAhead) return@withTimeoutOrNull
                 if (readerView.width > 0 && readerView.session.images.width == readerView.width) break
                 awaitFrame()
             }
