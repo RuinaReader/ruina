@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+#
+# Ruina - An open-source ebook reader
+# Copyright (C) 2026 Ruina Contributors
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+# Makes ruina-<number>-linux-<processor>.tar.gz and ruina_<number>_<processor>.deb in build/linux-package.
+#
+#   tools/linux-package/build.sh
+#
+# Needs Podman or Docker, dpkg-deb, zip and a JDK 25 with jlink and jpackage (JAVA_HOME). It makes no sound and opens no window.
+
+set -euo pipefail
+
+here=$(realpath "$(dirname "$0")")
+top=$(realpath "$here/../..")
+cd "$top"
+: "${JAVA_HOME:?Set it to a JDK 25}"
+number=$(git rev-list --count HEAD)
+processor=$(uname -m)
+case "$processor" in
+    x86_64) debian=amd64 jna=linux-x86-64 sqlite=linux_x64 ;;
+    aarch64) debian=arm64 jna=linux-aarch64 sqlite=linux_arm64 ;;
+    *) echo "There is no package for $processor" >&2; exit 1 ;;
+esac
+
+out="$top/build/linux-package"
+rm -rf "$out"
+mkdir -p "$out/input"
+
+natives=$("$here/build-natives.sh" | tail -n 1)
+./gradlew -q :desktop:packageJars
+
+# ---- What belongs to the program
+
+cp desktop/build/package/jars/*.jar "$out/input/"
+# The libraries come for all systems, and these are the biggest part of the package
+foreign() { # JAR PATTERN KEPT
+    unzip -Z1 "$1" | grep -E "$2" | grep -vF "$3" | zip -q -d "$1" -@ > /dev/null
+}
+foreign "$out"/input/iroh-*.jar '^(win32|linux|darwin)-[^/]*/.' "$jna/"
+foreign "$out"/input/jna-*.jar '/(lib)?jnidispatch\.[a-z]+$' "/$jna/"
+foreign "$out"/input/sqlite-bundled-jvm-*.jar '^natives/[^/]*/.' "$sqlite/"
+
+git ls-files -z -- app/src/main/assets | rsync -a --from0 --files-from=- ./ "$out/files/"
+mv "$out/files/app/src/main/assets" "$out/input/resources"
+# There are no PDF files here
+rm -r "$out/files" "$out/input/resources/pdf-fonts"
+install -m 755 -s "$natives/libcrengine_ng_jni.so" "$natives/script-host" "$out/input/"
+
+# ---- With a Java of its own
+
+"$JAVA_HOME/bin/jlink" --output "$out/runtime" --strip-debug --no-header-files --no-man-pages --compress zip-6 --generate-cds-archive \
+    --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,jdk.crypto.ec,jdk.localedata,jdk.net,jdk.security.auth,jdk.unsupported
+"$JAVA_HOME/bin/jpackage" --type app-image --name ruina --dest "$out" --input "$out/input" --runtime-image "$out/runtime" \
+    --main-jar desktop.jar --main-class org.eu.nl.syu.yareader.desktop.MainKt \
+    --app-version "$number" --vendor "Ruina Contributors" \
+    --java-options --enable-native-access=ALL-UNNAMED \
+    --java-options "-Druina.version=$number" \
+    --java-options '-Druina.resources=$APPDIR/resources' \
+    --java-options '-Druina.engine=$APPDIR/libcrengine_ng_jni.so' \
+    --java-options '-Druina.scripts=$APPDIR/script-host'
+rm -r "$out/input" "$out/runtime"
+
+mkdir "$out/ruina/share"
+cp "$here/ruina.desktop" COPYING "$out/ruina/share/"
+cp icons_src/ruina/logo/ruina-midnight.svg "$out/ruina/share/ruina.svg"
+commit=$(git rev-parse HEAD)
+cat > "$out/ruina/share/README.txt" <<TEXT
+Ruina $number, an e-book reader
+
+bin/ruina starts it. Without a package, ./add-to-menu.sh puts it into the menu of your desktop.
+It needs Fontconfig and OpenGL. For audiobooks it uses libmpv, and speech-dispatcher for reading aloud.
+
+Free software under the GNU General Public License 3 or later, see COPYING. The licenses of what it is made of are in the app
+under About, and those of Java in lib/runtime/legal.
+Source code of this version: https://github.com/syulze/ruina/tree/$commit
+TEXT
+
+# ---- The two packages
+
+name="ruina-$number-linux-$processor"
+mv "$out/ruina" "$out/$name"
+install -m 755 "$here/add-to-menu.sh" "$out/$name/"
+tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"
+
+deb="$out/deb"
+mkdir -p "$deb"/{DEBIAN,opt,usr/bin,usr/share/{applications,icons/hicolor/scalable/apps,doc/ruina}}
+mv "$out/$name" "$deb/opt/ruina"
+rm "$deb/opt/ruina/add-to-menu.sh"
+ln -s /opt/ruina/bin/ruina "$deb/usr/bin/ruina"
+mv "$deb/opt/ruina/share/ruina.desktop" "$deb/usr/share/applications/"
+mv "$deb/opt/ruina/share/ruina.svg" "$deb/usr/share/icons/hicolor/scalable/apps/"
+mv "$deb/opt/ruina/share/README.txt" "$deb/usr/share/doc/ruina/copyright"
+chmod -R u=rwX,go=rX "$deb"
+cat > "$deb/DEBIAN/control" <<TEXT
+Package: ruina
+Version: $number
+Architecture: $debian
+Maintainer: syulze <git@syu.nl.eu.org>
+Installed-Size: $(du -sk "$deb/opt" | cut -f1)
+Section: text
+Priority: optional
+Homepage: https://github.com/syulze/ruina
+Depends: libc6 (>= 2.35), libfontconfig1, libgl1, libgcc-s1, libstdc++6, libx11-6, libxext6, libxi6, libxrender1, libxtst6
+Recommends: libmpv2 | libmpv1, speech-dispatcher, xdg-desktop-portal, avahi-daemon
+Description: E-book reader
+ Reads fb2, epub, mobi, doc, docx, odt, rtf, txt, html, Markdown and chm, plays audiobooks and reads aloud.
+ Keeps books and reading progress the same on all your devices, without an account.
+TEXT
+dpkg-deb --root-owner-group -Zxz --build "$deb" "$out/ruina_${number}_$debian.deb" > /dev/null
+rm -r "$deb"
+ls -lh "$out"

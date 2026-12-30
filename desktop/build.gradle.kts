@@ -71,6 +71,12 @@ tasks.named<JavaExec>("run") {
     jvmArgumentProviders.add { listOf("-Druina.version=${version.get()}") }
 }
 
+// For tools/linux-package
+tasks.register<Sync>("packageJars") {
+    from(tasks.jar, configurations.runtimeClasspath)
+    into(layout.buildDirectory.dir("package/jars"))
+}
+
 tasks.test {
     systemProperties(programFiles)
     // Whoever runs the tests may be listening to something. From the start: a player that is there already keeps its output

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Ruina
+GenericName=E-book reader
+Comment=Read and listen to your books
+Exec=ruina %F
+Icon=ruina
+Terminal=false
+Categories=Office;Viewer;Literature;
+Keywords=ebook;epub;book;reader;audiobook;library;
+MimeType=application/epub+zip;application/x-fictionbook+xml;application/x-zip-compressed-fb2;application/x-mobipocket-ebook;application/vnd.amazon.mobi8-ebook;application/vnd.ms-htmlhelp;
+StartupWMClass=org-eu-nl-syu-yareader-desktop-MainKt

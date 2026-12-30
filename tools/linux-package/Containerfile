@@ -1,0 +1,23 @@
+# The oldest system that the packages have to run on: what is linked here needs no newer C library
+FROM docker.io/library/ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
+    cmake \
+    curl \
+    libfontconfig1-dev \
+    libdigest-sha-perl \
+    openjdk-17-jdk-headless \
+    patch \
+    pkg-config \
+    python3 \
+    xz-utils \
+ && rm -rf /var/lib/apt/lists/*
+
+# Only for jni.h
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+
+WORKDIR /src
