@@ -129,8 +129,8 @@ if command -v makepkg > /dev/null; then
     ln "$out/$name.tar.gz" "$arch/"
     sum=$(sha256sum "$out/$name.tar.gz" | cut -d' ' -f1)
     sed "s/@NUMBER@/$number/; s/@PROCESSOR@/$processor/; s/@SUM@/$sum/" "$here/PKGBUILD" > "$arch/PKGBUILD"
-    # The settings of the one who builds it would put it somewhere else, or sign it with their key
-    (cd "$arch" && PKGDEST="$out" SRCDEST="$arch" BUILDDIR="$arch" PKGEXT=.pkg.tar.zst PACKAGER="syulze <git@syu.nl.eu.org>" \
+    # Not by the settings of the one who builds it, and without the list of all programs they have
+    (cd "$arch" && PACMAN=true PKGDEST="$out" SRCDEST="$arch" BUILDDIR="$arch" PKGEXT=.pkg.tar.zst PACKAGER="syulze <git@syu.nl.eu.org>" \
         makepkg --nodeps --nosign --noconfirm)
     rm -r "$arch"
 else
