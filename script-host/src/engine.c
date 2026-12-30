@@ -390,12 +390,14 @@ static void on_rejection(JSContext *ctx, JSValueConst promise, JSValueConst reas
 
 static void run_jobs(void) {
     JSContext *ctx;
+    int result;
     // Below 0: the job has failed. Its error belongs to a promise or to nobody.
-    while (JS_ExecutePendingJob(runtime, &ctx) != 0) {
+    while ((result = JS_ExecutePendingJob(runtime, &ctx)) != 0) {
         if (!JS_HasException(context)) continue;
         JSValue error = JS_GetException(context);
         // The engine lets no script catch that it has run out of memory. What waits for this job would wait forever.
-        if (JS_IsUncatchableError(error)) _exit(EXIT_NO_MEMORY);
+        // Without memory for the error either, it is null.
+        if (JS_IsUncatchableError(error) || (result < 0 && JS_IsNull(error))) _exit(EXIT_NO_MEMORY);
         JS_FreeValue(context, error);
     }
     while (rejection_count) {
