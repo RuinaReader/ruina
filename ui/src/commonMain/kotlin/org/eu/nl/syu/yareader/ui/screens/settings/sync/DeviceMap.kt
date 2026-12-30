@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +55,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import org.jetbrains.compose.resources.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -117,7 +120,7 @@ internal enum class DeviceKind(val size: DpSize, val round: Dp, val mark: Dp, va
 internal data class MappedDevice(val id: String, val name: String, val note: String, val kind: DeviceKind, val icon: AppIcon, val isAway: Boolean = false)
 
 /**
- * The user's devices and how they stand to each other. Two are next to each other, three in a triangle, more in a circle.
+ * The user's devices and how they stand to each other. Two are next to each other, three in a triangle, four in a circle, more on a spine.
  * As long as nothing happens, nothing moves; when something is sent, a small book walks along the line and sews it.
  *
  * @param devices the first one is this device.
@@ -126,6 +129,7 @@ internal data class MappedDevice(val id: String, val name: String, val note: Str
 internal fun DeviceMap(devices: List<MappedDevice>, tie: (String, String) -> Tie, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val line = MaterialTheme.colorScheme.primary
     val broken = MaterialTheme.colorScheme.error
+    if (devices.size > MAX_IN_CIRCLE) return DeviceSpine(devices, tie, onOpen, line, broken, modifier)
     BoxWithConstraints(modifier.fillMaxWidth().height(heightFor(devices.size))) {
         val places = remember(devices.size, maxWidth) { placesFor(devices.size, minOf(maxWidth, 460.dp), maxWidth) }
         val walked = remember { Animatable(0f) }
@@ -139,7 +143,7 @@ internal fun DeviceMap(devices: List<MappedDevice>, tie: (String, String) -> Tie
         }
         passage?.let { passed ->
             val there = devices.indexOfFirst { it.id == passed.device }
-            if (there > 0) WalkingBook(places[if (passed.isToHere) there else 0], places[if (passed.isToHere) 0 else there]) { walked.value }
+            if (there > 0) WalkingBook(listOf(places[0], places[there]).let { if (passed.isToHere) it.reversed() else it }) { walked.value }
         }
         devices.forEachIndexed { i, device ->
             // Below it, the text of the one on top would be in the way of the lines
@@ -151,6 +155,99 @@ internal fun DeviceMap(devices: List<MappedDevice>, tie: (String, String) -> Tie
                 else Modifier.offset(places[i].x - TEXT / 2, places[i].y + ICON / 2 - 2.dp).width(TEXT)
             )
         }
+    }
+}
+
+/**
+ * For more devices than a circle has room for. One thread goes down from this device, like the one in the spine of a book, and
+ * the others are sewn to it on both sides. It only shows how they stand to this device.
+ */
+@Composable
+private fun DeviceSpine(devices: List<MappedDevice>, tie: (String, String) -> Tie, onOpen: (String) -> Unit, line: Color, broken: Color, modifier: Modifier) {
+    val here = devices[0]
+    val others = devices.drop(1)
+    val rows = (others.size + 1) / 2
+    val rowHeight = ROW * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+    BoxWithConstraints(modifier.fillMaxWidth().height(SPINE_TOP + rowHeight * rows)) {
+        val middle = maxWidth / 2
+        val top = 44.dp
+        fun isLeft(i: Int) = i % 2 == 0
+        fun rowAt(i: Int) = SPINE_TOP + rowHeight * (i / 2) + rowHeight / 2
+        val walked = remember { Animatable(0f) }
+        val passage by rememberPassage(walked) { passed -> others.any { it.id == passed.device } }
+        val there = others.indexOfFirst { it.id == passage?.device }
+        val way = if (there < 0) emptyList() else listOf(
+            DpOffset(middle, top), DpOffset(middle, rowAt(there)), DpOffset(middle + (BRANCH + SMALL_ICON / 2) * (if (isLeft(there)) -1 else 1), rowAt(there))
+        ).let { if (passage?.isToHere == true) it.reversed() else it }
+        Canvas(Modifier.fillMaxSize()) {
+            val x = middle.toPx()
+            val ties = others.map { tie(here.id, it.id) }
+            // Where the book has already been, in distances from this device
+            val down = if (there < 0) 0f else (rowAt(there) - top).toPx()
+            val whole = down + (BRANCH + SMALL_ICON / 2).toPx()
+            val sewn = if (there < 0) null else if (passage?.isToHere == true) whole * (1 - walked.value)..whole else 0f..whole * walked.value
+            fun after(distance: Float) = sewn?.let { it.start - distance..it.endInclusive - distance }
+            var y = (top + here.kind.size.height / 2 + here.kind.foot + GAP / 2).toPx()
+            for (row in 0 until rows) {
+                val next = rowAt(row * 2).toPx()
+                // The thread is whole as far as there is a device that has everything
+                val isWhole = ties.drop(row * 2).any { it == Tie.Same }
+                drawThread(Offset(x, y), Offset(x, next), if (isWhole) Tie.Same else Tie.Behind, after(y - top.toPx()).takeIf { row <= there / 2 }, line, broken)
+                y = next
+            }
+            for (i in others.indices) {
+                val side = if (isLeft(i)) -1 else 1
+                val at = rowAt(i).toPx()
+                val start = KNOT.toPx() * 2
+                drawThread(Offset(x + side * start, at), Offset(x + side * BRANCH.toPx(), at), ties[i], after(down + start).takeIf { i == there }, line, broken)
+            }
+            for (row in 0 until rows) drawCircle(line, KNOT.toPx(), Offset(x, rowAt(row * 2).toPx()))
+        }
+        if (way.isNotEmpty()) WalkingBook(way) { walked.value }
+        DeviceShape(here, Modifier.offset(middle - ICON / 2, top - ICON / 2).size(ICON).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { onOpen(here.id) }.semantics { contentDescription = "${here.name}, ${here.note}" })
+        DeviceText(here, TextAlign.Start, Modifier.offset(middle + ICON / 2 + 4.dp, top - 22.dp).widthIn(max = middle - ICON / 2 - 4.dp))
+        others.forEachIndexed { i, device ->
+            val width = minOf(middle - BRANCH, 260.dp)
+            Row(
+                Modifier.offset(if (isLeft(i)) middle - BRANCH - width else middle + BRANCH, rowAt(i) - rowHeight / 2).size(width, rowHeight).clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { onOpen(device.id) }.semantics { contentDescription = "${device.name}, ${device.note}" }
+                    .padding(start = if (isLeft(i)) 6.dp else 0.dp, end = if (isLeft(i)) 0.dp else 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
+            ) {
+                // The bigger drawing keeps its place next to the thread
+                if (!isLeft(i)) SmallShape(device)
+                DeviceText(device, if (isLeft(i)) TextAlign.End else TextAlign.Start, Modifier.weight(1f), nameLines = 2, noteLines = 3)
+                if (isLeft(i)) SmallShape(device)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallShape(device: MappedDevice) =
+    Box(Modifier.size(SMALL_ICON), contentAlignment = Alignment.Center) { DeviceShape(device, Modifier.requiredSize(ICON).scale(SMALL)) }
+
+private const val MAX_IN_CIRCLE = 4
+private const val SMALL = .7f
+private val SMALL_ICON = 66.dp
+private val SPINE_TOP = 92.dp
+private val ROW = 88.dp
+private val BRANCH = 28.dp
+private val KNOT = 3.5.dp
+
+/** A straight piece of thread. See [drawTie]. */
+private fun DrawScope.drawThread(from: Offset, to: Offset, tie: Tie, sewn: ClosedFloatingPointRange<Float>?, color: Color, broken: Color) {
+    val length = hypot(to.x - from.x, to.y - from.y)
+    val width = 2.dp.toPx()
+    val along = (to - from) / length
+    val gap = 6.dp.toPx()
+    val count = ((length + gap) / 15.dp.toPx()).roundToInt().coerceAtLeast(1)
+    for (i in 0 until count) {
+        val first = (length + gap) / count * i
+        val last = first + (length + gap) / count - gap
+        val isSewn = if (sewn == null) tie != Tie.Behind else first >= sewn.start && last <= sewn.endInclusive
+        if (isSewn) drawLine(if (tie == Tie.Disagree) broken else color, from + along * first, from + along * last, width, StrokeCap.Round)
+        else drawCircle(color, width * .55f, from + along * ((first + last) / 2), alpha = .7f)
     }
 }
 
@@ -275,15 +372,15 @@ private fun Foot(width: Dp, height: Dp) =
     Box(Modifier.requiredSize(width, height).clip(RoundedCornerShape(bottomStart = height, bottomEnd = height)).background(MaterialTheme.colorScheme.outline))
 
 @Composable
-private fun DeviceText(device: MappedDevice, align: TextAlign, modifier: Modifier) {
+private fun DeviceText(device: MappedDevice, align: TextAlign, modifier: Modifier, nameLines: Int = 1, noteLines: Int = 2) {
     // Said by the device itself
     Column(modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(
-            device.name, Modifier.fillMaxWidth(), textAlign = align, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            device.name, Modifier.fillMaxWidth(), textAlign = align, maxLines = nameLines, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleSmall, fontFamily = Literata, fontWeight = FontWeight.SemiBold
         )
         Text(
-            device.note, Modifier.fillMaxWidth(), textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            device.note, Modifier.fillMaxWidth(), textAlign = align, maxLines = noteLines, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -308,17 +405,26 @@ private fun rememberPassage(walked: Animatable<Float, *>, isShown: (DirectSync.P
 }
 
 @Composable
-private fun WalkingBook(from: DpOffset, to: DpOffset, walked: () -> Float) {
+private fun WalkingBook(way: List<DpOffset>, walked: () -> Float) {
     Canvas(Modifier.fillMaxSize()) {
         val share = walked()
-        val start = from.toPx(this)
-        val end = to.toPx(this)
         val steps = abs(sin(share * PI.toFloat() * STEPS))
-        val at = start + (end - start) * share + Offset(0f, -10.dp.toPx() - 6.dp.toPx() * steps)
+        val at = along(way.map { it.toPx(this) }, share) + Offset(0f, -10.dp.toPx() - 6.dp.toPx() * steps)
         // It comes out of one device and goes into the other
         val alpha = (minOf(share, 1 - share) * 7f - .35f).coerceIn(0f, 1f)
         drawBook(at, alpha, 5f * sin(share * PI.toFloat() * STEPS))
     }
+}
+
+/** @return the place after this share of the way. */
+private fun along(way: List<Offset>, share: Float): Offset {
+    val lengths = way.zipWithNext { a, b -> (b - a).getDistance() }
+    var left = lengths.sum() * share
+    for ((i, length) in lengths.withIndex()) {
+        if (left <= length) return way[i] + (way[i + 1] - way[i]) * (left / length)
+        left -= length
+    }
+    return way.last()
 }
 
 private fun DrawScope.drawBook(middle: Offset, alpha: Float, tilt: Float) = rotate(tilt, middle) {
