@@ -80,6 +80,10 @@ class LibraryProcessingAccessor(private var context: Context) {
                     log.verbose("binding LibraryProcessingService in progress...")
                 } else {
                     log.error("cannot bind LibraryProcessingService")
+                    // Android keeps the connection even then
+                    context.unbindService(mServiceConnection)
+                    bindIsCalled = false
+                    synchronized(onConnectCallbacks) { onConnectCallbacks.clear() }
                 }
             }
         }
@@ -95,6 +99,7 @@ class LibraryProcessingAccessor(private var context: Context) {
                 bindIsCalled = false
                 mBinder = null
             }
+            synchronized(onConnectCallbacks) { onConnectCallbacks.clear() }
         }
     }
 
@@ -116,8 +121,7 @@ class LibraryProcessingAccessor(private var context: Context) {
 
         override fun onServiceDisconnected(className: ComponentName) {
             synchronized(mLocker) {
-                mServiceBound = false
-                bindIsCalled = false
+                // Still bound: Android connects again when the service is back, until unbind()
                 mBinder = null
             }
             log.info("disconnected from LibraryProcessingService")
