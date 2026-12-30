@@ -158,6 +158,9 @@ public:
     void draw(LVDrawBuf& buf, const View& view, int pageNumber, const Content& content,
               const LVFontRef& font, const Colors& colors) const;
 
+    /// If small text in this color can be read without effort
+    static bool isLegible(lUInt32 ink, lUInt32 paper);
+
     /// A part of ink on paper, but never so little that it is hard to read
     static lUInt32 legibleTone(lUInt32 ink, lUInt32 paper, double part);
 private:

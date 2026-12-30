@@ -100,6 +100,10 @@ static double contrast(lUInt32 a, lUInt32 b) {
     return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
+bool LVStatusBar::isLegible(lUInt32 ink, lUInt32 paper) {
+    return contrast(ink, paper) >= LEGIBLE_CONTRAST;
+}
+
 lUInt32 LVStatusBar::legibleTone(lUInt32 ink, lUInt32 paper, double part) {
     const lUInt32 tone = mixColors(ink, paper, part);
     return contrast(tone, paper) >= LEGIBLE_CONTRAST ? tone : (ink & 0xFFFFFF);

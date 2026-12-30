@@ -23,6 +23,7 @@ The engine that lays out and draws the books. GPL v2 or later, see [`crengine-ng
 - In English text a line doesn't begin with a dash: it stays with the word before it (`textlang.cpp`). Upstream has this as a part of the line breaking below. Test: `noDashAtTheStartOfALine`.
 - If a line has little empty space without it, there is no third hyphen in a row, and the last line of a paragraph is not a part of a word (`lvtextfm.cpp`). Test: `aLastLineIsAWholeWord`.
 - With `crengine.style.avoid.single.lines.enabled`, at least two lines of a paragraph stay together at a page break, unless the style of the book says something else.
+- The background color a book sets for its `body` covers the whole page, as CSS wants it, and not only the box of the text. The status bar stays legible on it. Tests: `BookBackgroundTests`.
 
 ### Left out on purpose
 

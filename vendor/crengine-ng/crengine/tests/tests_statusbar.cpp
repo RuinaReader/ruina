@@ -575,3 +575,72 @@ TEST(StatusBarInDocumentTests, showsTheTitleOfTheLibrary) {
     ASSERT_TRUE(view.LoadDocument(TESTS_DATADIR "hello_fb2.fb2"));
     EXPECT_EQ(before, widthOfTitle());
 }
+
+// The color a book sets for its pages
+
+/// Draws the first page of a book with the reader's own colors: light gray on nearly black
+static void s_drawPageOf(const char* bodyStyle, bool isScroll, bool hasOwnStyle, LVColorDrawBuf& buf) {
+    lString8 html("<html><head><style>body { margin: 20px; ");
+    html << bodyStyle << " } div { background-color: #FF0000; margin: 40px }</style></head><body><p>First words.</p><div>In a box.</div>";
+    for (int i = 0; i < 60; i++)
+        html << "<p>Nobody in the village had seen the lamp go out before, not even in winter.</p>";
+    html << "</body></html>";
+    LVDocView view(32, false);
+    view.setStyleSheet(cs8("body, div, p { display: block }"));
+    CRPropRef props = LVCreatePropsContainer();
+    props->setString(PROP_FONT_FACE, "FreeSerif");
+    props->setString(PROP_STATUS_FONT_FACE, "FreeSerif");
+    props->setInt(PROP_STATUS_FONT_SIZE, 20);
+    props->setInt(PROP_STATUS_LINE, 1);
+    props->setString(PROP_STATUS_ITEMS_LEFT, "page");
+    props->setHex(PROP_BACKGROUND_COLOR, 0x101010);
+    props->setHex(PROP_FONT_COLOR, 0xD0D0D0);
+    props->setBool(PROP_EMBEDDED_STYLES, hasOwnStyle);
+    view.propsApply(props);
+    view.setViewMode(isScroll ? DVM_SCROLL : DVM_PAGES, 1);
+    view.Resize(buf.GetWidth(), buf.GetHeight());
+    ASSERT_TRUE(view.LoadDocument(LVCreateStringStream(html), U"page.html"));
+    view.checkRender();
+    view.Draw(buf, 0, isScroll ? -1 : 0, false, false);
+}
+
+static bool s_hasColor(LVColorDrawBuf& buf, int top, int bottom, bool (*isIt)(lUInt32)) {
+    for (int y = top; y < bottom; y++) {
+        for (int x = 0; x < buf.GetWidth(); x++) {
+            if (isIt(buf.GetPixel(x, y) & 0xFFFFFF))
+                return true;
+        }
+    }
+    return false;
+}
+
+TEST(BookBackgroundTests, coversTheWholePage) {
+    LVColorDrawBuf buf(600, 800, 32);
+    s_drawPageOf("background-color: #FFFFFF; color: #000000", false, true, buf);
+    int others = 0;
+    for (int y = 0; y < 800; y++) {
+        for (int x = 0; x < 600; x += 599)
+            others += (buf.GetPixel(x, y) & 0xFFFFFF) != 0xFFFFFF;
+    }
+    EXPECT_EQ(0, others);
+    // The status bar can be read on it, and boxes on the page are still there
+    EXPECT_TRUE(s_hasColor(buf, 0, 24, [](lUInt32 color) { return luminance(color) < 0.2; }));
+    EXPECT_TRUE(s_hasColor(buf, 0, 800, [](lUInt32 color) { return color == 0xFF0000; }));
+}
+
+TEST(BookBackgroundTests, coversTheWidthWhenScrolling) {
+    LVColorDrawBuf buf(600, 800, 32);
+    s_drawPageOf("background-color: #FFFFFF; color: #000000", true, true, buf);
+    EXPECT_EQ(0xFFFFFFu, buf.GetPixel(0, 400) & 0xFFFFFF);
+    EXPECT_EQ(0xFFFFFFu, buf.GetPixel(599, 400) & 0xFFFFFF);
+}
+
+TEST(BookBackgroundTests, isTheReadersOwnWithoutOne) {
+    LVColorDrawBuf buf(600, 800, 32);
+    s_drawPageOf("color: #000000", false, true, buf);
+    EXPECT_EQ(0x101010u, buf.GetPixel(0, 0) & 0xFFFFFF);
+    EXPECT_EQ(0x101010u, buf.GetPixel(599, 799) & 0xFFFFFF);
+    s_drawPageOf("background-color: #FFFFFF", false, false, buf);
+    EXPECT_EQ(0x101010u, buf.GetPixel(0, 0) & 0xFFFFFF);
+    EXPECT_EQ(0x101010u, buf.GetPixel(300, 600) & 0xFFFFFF);
+}
