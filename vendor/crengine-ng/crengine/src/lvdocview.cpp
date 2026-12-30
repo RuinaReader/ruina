@@ -1085,8 +1085,12 @@ LVTocItem* LVDocView::getToc() {
     // Avoid calling updatePageNumbers() in that case (as it is expensive
     // and would delay book opening when loaded from cache - it will be
     // called when it is really needed: after next full rendering)
-    if (!m_doc->isTocFromCacheValid() || !m_doc->getToc()->hasValidPageNumbers())
+    if (!m_doc->isTocFromCacheValid() || !m_doc->getToc()->hasValidPageNumbers()) {
+        // Asking for the first page number would render the document otherwise, and save it to
+        // the cache with a TOC that is marked as valid, but has no page numbers yet
+        CHECK_RENDER("getToc()")
         updatePageNumbers(m_doc->getToc());
+    }
     return m_doc->getToc();
 }
 
@@ -3356,6 +3360,8 @@ void LVDocView::Render(int dx, int dy, LVRendPageList* pages) {
                     "Check whether to swap: file size = %d, min size to cache = %d",
                     fs, mfs);
             if (fs >= mfs) {
+                // The page numbers go to the cache too
+                getToc();
                 CRTimerUtil timeout(100); // 0.1 seconds
                 ContinuousOperationResult res = swapToCache(timeout);
                 m_swapDone = (CR_DONE == res);

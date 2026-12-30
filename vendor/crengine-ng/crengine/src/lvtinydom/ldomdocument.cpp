@@ -1427,6 +1427,10 @@ bool ldomDocument::loadCacheFileContent(CacheLoadingCallback* formatCallback, LV
             CRLog::error("TOC data deserialization is failed");
             return false;
         }
+        // Earlier versions could save it before it had its page numbers
+        int count = m_toc.getChildCount();
+        if (count > 1 && m_toc.getChild(count - 1)->getPage() <= 0)
+            m_toc.invalidatePageNumbers();
     }
     if (progressCallback)
         progressCallback->OnLoadFileProgress(85);
